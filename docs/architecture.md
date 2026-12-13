@@ -1,5 +1,11 @@
 # Architecture
 
+> **Moving to AWS (ADR [1310](adr/1310-one-target-aws.md), 2026-12-14).** The owner decided to move
+> the host entirely to AWS: one target, a Node host on one EC2 box with Postgres beside it, and a
+> Lambda function as the sandbox. Stages 68 to 74 and 97 do the move. Until each lands, this
+> document describes the host as built, on Cloudflare. The Cloudflare fleet is frozen at its release
+> of the day.
+
 **Composable OS** is a platform for composing products on a trusted host on Cloudflare. Its first
 product is the **CRM** (its host, what is deployed, is `hosts/crm/host.ts`): an AI-native CRM
 that each organisation deploys to its own Cloudflare account. What is deployed is called the

@@ -150,3 +150,10 @@ repository holds the products that share a deployment, and builds and deploys th
 deployment of its own: insurance, he added, "will be deployed to a different AWS account". A repository for each product was offered and not chosen. This narrows
 [ADR 1101](1101-postgres-the-only-database.md)'s decision 5 from one fleet for every product to
 one fleet for each group.
+
+## Amended 2026-12-14: the infrastructure code is in the private repository
+[ADR 1310](1310-one-target-aws.md) decision 5: the OpenTofu that puts the fleet on AWS is kept only
+in the private repository that holds the gym and trades products and the fleet. This repository
+publishes the host image, the sandbox function and `cos`, and documents the contract the
+infrastructure meets (the SSM parameter `cos deploy` reads). The CRM's public repository has no
+infrastructure code and is not deployed.

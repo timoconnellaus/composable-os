@@ -131,3 +131,13 @@ database, which is the code stage 67 changes.
 
 ADR 1101 (2026-12-08) replaced the two databases this ADR planned, and stage 67 built it: Cloudflare
 installs are on Postgres too, through Hyperdrive.
+
+## Amended 2026-12-14: one target, AWS
+[ADR 1310](1310-one-target-aws.md) (the owner's interview "Moving entirely to AWS"): there is one
+target, AWS. Cloudflare is not kept as a second target, and the Cloudflare fleet is frozen at its
+release of the day while stages 68 to 74 replace each Workers part and delete it. What this ADR
+says about two targets, a target named in a product's definition and the sandbox boundary "by
+target" is reversed. Its AWS decisions stand except where ADR 1310 changes them. The host runs on
+one EC2 box, not ECS. Postgres runs on the box, not RDS. The OpenTofu module is in the private
+product repository, not this one. The residency reason is narrowed to "what we store stays in
+Sydney".

@@ -1,403 +1,539 @@
 # Stage 70: Deploying to AWS
 
 Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architecture.md)
-(Deployment), ADRs [1100](../adr/1100-two-targets-cloudflare-and-aws.md),
-[0163](../adr/0163-deploy-engine-over-the-cloudflare-api.md),
-[0210](../adr/0210-hosted-deployments-on-workers-for-platforms.md),
-[0400](../adr/0400-a-general-host-and-products.md),
-[0422](../adr/0422-client-repos-and-one-command-as-built.md),
-[0450](../adr/0450-client-environments.md),
-[0610](../adr/0610-three-homes-for-a-client-hosted-by-default.md) and
-[0611](../adr/0611-one-host-a-database-per-client.md); stages
-[66](66-one-host-many-clients.md), [67](67-postgres.md), [68](68-host-on-node.md) and
-[69](69-lambda-sandbox.md); `scripts/release/build-release.ts`, `packages/release/src`
-(`install.ts`, `deploy.ts`, `update.ts`, `preflight.ts`, `attestation.ts`, `cloudflare.ts`),
-`packages/create-composable-os/src/main.ts` and `client-repo.ts`,
-`packages/product/src/index.ts`, `.github/workflows/release.yml` and `install-test.yml`.
+(Deployment; the fleet, the registry and hostnames), ADRs
+[1310](../adr/1310-one-target-aws.md) (the decisions this stage builds),
+[1101](../adr/1101-postgres-the-only-database.md), [1180](../adr/1180-products-in-repositories-of-their-own.md),
+[0162](../adr/0162-release-verification.md), [0163](../adr/0163-deploy-engine-over-the-cloudflare-api.md),
+[0164](../adr/0164-update-procedure-preflight-and-rollback.md),
+[0613](../adr/0613-the-registry-and-the-clients-environment.md),
+[0618](../adr/0618-the-operators-commands-for-a-host-of-many-clients.md),
+[0619](../adr/0619-hostnames-and-cos-front.md) and [1092](../adr/1092-the-checks-sandbox.md); stages
+[66](66-one-host-many-clients.md), [67](67-postgres.md), [68](68-host-on-node.md),
+[69](69-lambda-sandbox.md), [71](71-models-vectors-mail-on-aws.md),
+[92](92-products-in-their-own-repositories.md) and [97](97-live-on-aws.md);
+`scripts/release/build-release.ts`, `push-checks-image.ts`, `packages/release/src` (`deploy.ts`,
+`fleet.ts`, `update.ts`, `preflight.ts`, `attestation.ts`, `cloudflare.ts`),
+`packages/create-composable-os/src/main.ts`, `product-repo.ts`, `postgres-deployment.ts` and
+`fleet/`, `apps/operator`, `apps/front`, `apps/checks`, `.github/workflows/release.yml`,
+`install-test.yml` and `fleet-operate.yml`.
 
-Status: **spec proposed (2026-11-26)**. Not built until its interview settles the questions at its end.
+Status: **spec proposed (revised 2026-12-14 for one target, ADR 1310; first proposed 2026-11-26)**.
+Not built until the owner agrees it.
 
-> Note, 2026-12-08 ([ADR 1101](../adr/1101-postgres-the-only-database.md)): Postgres is the only
-> database, so there is one migration set, not a Postgres set beside a SQLite one (decision 2
-> above), and the release carries only it. Stage 67 already makes the Cloudflare side what the table
-> under "Clients and the registry" gives for AWS: a schema per client, the registry as a schema, a
-> transaction per client in place of a bookmark. Because both targets share the migrations, this
-> spec's rule that a migration is additive unless marked breaking is read by both deploys; its
-> interview says whether Cloudflare's honours the mark. A bespoke client's web app is a published
-> screen version served by the host (stage 75), not a Worker in a namespace (ADR 1101's decision 6),
-> which bears on question 3. The spec still needs its interview.
+> Revised 2026-12-14 ([ADR 1310](../adr/1310-one-target-aws.md)). AWS is the only target. The
+> proposal of 2026-11-26 put a second release beside the Workers one, an OpenTofu module in
+> `infra/aws` in this repository, and the host on ECS Fargate with RDS Multi-AZ, a load balancer
+> and a NAT gateway (about US$150 to US$250 a month for live alone). The owner chose instead one
+> EC2 box for staging and live with Postgres on it, CloudFront in front, about US$30 a month for
+> both, and the OpenTofu kept only in the private product repository. The four questions of the
+> first proposal are answered by ADR 1310 and removed (see "Questions answered by ADR 1310").
+> The owner's answers later the same day (ADR 1310 decisions 26 to 33) settle two questions of
+> this revision: the builder's checks run as a Lambda function, built in stage 69 (decision 26),
+> and the box starts as a t4g.small (decision 31).
 
 ## Goal
 
-A release can be put on AWS as it is put on Cloudflare. Anyone creates the infrastructure in their
-own AWS account with an OpenTofu module that ships with the product, then runs `cos deploy`, which
-migrates every client's schema and switches the host to the new release with no downtime. Every
-store that holds data is in the region the deployment names. The first use is a health product
-that must keep its data in Australia.
+A product repository puts its fleet on AWS. Its own OpenTofu creates one box and what surrounds
+it; `cos fleet install` and `cos fleet upgrade` (together "the deploy", `cos deploy` in ADR 1310)
+put a release on that box, migrate every client's schema and restart the fleet's processes. This
+repository publishes what the deploy needs (the host image, the sandbox function and `cos`) and
+documents the contract the infrastructure meets. Staging goes up on AWS in this stage, and screen
+work is checked on it from then on.
 
-## What exists today (from the code)
+## What exists today (from the code, `main` at 2026-12-14)
 
-- **A release is one tarball in Workers format.** `scripts/release/build-release.ts` bundles every
-  Worker as `wrangler deploy --dry-run` would upload it, adds the app's static assets, the SQLite
-  migrations, the client kit and `manifest.json`, and writes a byte-reproducible `tar.gz`, the
-  manifest alone and `SHA256SUMS`. `release.yml` builds it twice and compares the hashes, attests
-  build provenance, drafts the GitHub Release, runs `install-test.yml` on it and publishes.
-- **Verification** (`attestation.ts`, `source.ts`): a deployment refuses files that do not match
-  `SHA256SUMS` and a provenance attestation made by `release.yml` in the product's repository.
-- **The deploy engine talks to the Cloudflare REST API** (ADR 0163; `cloudflare.ts`, 932 lines).
-  `installRelease` finds or creates resources by name, applies migrations over D1's REST API,
-  writes the deployment state and uploads the Workers. Every step looks before it changes, so a
-  re-run converges.
-- **The engine creates the infrastructure too:** D1, R2, KV, queues and Vectorize indexes are made
-  by `provisionResources` (`deploy.ts`). There is no separate infrastructure step.
-- **Deployment state is a row in the database** (`core_install`; `DeploymentState` in
-  `deploy.ts`).
-- **An update** (`runUpdate`, `update.ts`): pause automations, take a D1 bookmark, migrate,
-  create resources the release adds, switch all Workers, smoke check `/api/health`, resume. A
-  failure redeploys the previous bundle and restores the bookmark, so data written since is lost.
-  `cos rollback` (`runRollback`) does the same on request. A self-updater runs the same update
-  from inside the app (the `updater` port in `packages/core/src/operation.ts`).
-- **Preflight** (`preflight.ts`) refuses a target that is not newer, an active extension on an
-  unsupported contract, a database newer than the target, and a missing required secret.
-- **The `cos` CLI** (`packages/create-composable-os/src/main.ts`): `install`, `upgrade`,
-  `rollback`, `status`, `uninstall`, each over the Cloudflare API with a token. In a client repo,
-  `deploy` (`client-repo.ts`) checks the org's extensions and the apps' types, verifies the
-  release `product.ts` names, installs or upgrades the host, stores the org's extensions in the
-  bucket, lists secrets a person must set and uploads the web app.
-- **The product definition** (`packages/product/src/index.ts`): `ClientProductDefinition` has
-  `platform`, `packs`, `web`, `mobile`, `environments`, `gatekeepers` and `location`, a Cloudflare
-  location hint that the code itself calls "a preference, not a guarantee" (ADR 0580). It has no
-  field for where the host runs.
-- **The install test** (`install-test.yml`) installs release N in a test Cloudflare account,
-  smoke tests it with Playwright, proves a failing migration rolls back with data restored,
-  upgrades to N+1 and tears down. It skips cleanly when the account's secrets are not set.
-- **Stage 66** specifies, for Cloudflare, a registry of clients, hostnames, settings and
-  encrypted secrets in a D1 database only the operator writes. It is not built.
-- **Not anywhere:** a container image, an AWS client, infrastructure as code, a Postgres
-  migration runner, a target in the product definition. `.nvmrc` pins Node 24.
+- **A release is one tarball of Workers.** `scripts/release/build-release.ts` bundles every Worker
+  as `wrangler deploy --dry-run` would upload it, adds cos-app's static assets, the Postgres
+  migrations (`packages/db/postgres`), the client kit and `manifest.json`, and writes a
+  byte-reproducible `tar.gz`, the manifest beside it and `SHA256SUMS`. `release.yml` builds it
+  twice, compares the hashes, attests provenance, drafts the release, runs `install-test.yml` and
+  publishes. A product repository builds its own release the same way with `cos release build`
+  (stage 92 step 3, `product-repo.ts`); every manifest names `platform: { version, commit }` and its
+  host definition, and `--checksums-only` serves a private repository (ADR 1180 decision 10).
+- **The only container image is the builder's checks** (`apps/checks/Dockerfile`), pushed to the
+  Cloudflare account's registry by `scripts/release/push-checks-image.ts` and run as a Cloudflare
+  Container (ADR 1092). The host itself has no image.
+- **The deploy engine talks to the Cloudflare REST API** (`packages/release/src`: `cloudflare.ts`
+  1,370 lines, `deploy.ts` 1,080, `fleet.ts` 557, `update.ts` 329). It finds or makes each resource
+  by name, uploads the Workers, binds a fleet's registry, buckets, keys and Hyperdrive
+  (`fleet.ts`), and on an update pauses, migrates, switches every Worker and smoke checks
+  `/api/health`. Every step looks before it changes, so a re-run converges.
+- **A fleet's database is Neon, reached through Hyperdrive** (stage 67). `cos` takes the
+  connection string as a secret input (`COS_FLEET_DATABASE_URL`, `postgres-deployment.ts`) and
+  finds the deployment by its Hyperdrive configuration. Backups are Neon's branches; an upgrade asks
+  the person to confirm one was taken.
+- **`cos` reaches a fleet's clients through the operator's Worker** (`apps/operator`, ADR 0618):
+  `cos client add`, `export`, `import`, `remove`, `hostname add`, `secret set`, `sender add` and
+  the rest send a signed request to it, and it alone writes the registry.
+- **Hostnames** (ADR 0619): a client's staff, desk and callback hostnames on the fleet's domain are
+  Workers Custom Domains on cos-app; a client's own domain is a Cloudflare for SaaS custom hostname,
+  proved by its CNAME and its `_cos-client` TXT record, and routed to cos-front (`apps/front`), which
+  looks the hostname up exactly, removes every header that could name a client and hands the
+  request to the client's web target.
+- **The fleet is operated from this repository** (`fleet-operate.yml`, `fleet-staging-check.yml`),
+  in the `fleet` and `fleet-live` environments, with the fleet's Cloudflare token and Neon
+  connection string as their secrets. Stage 92 step 5 (the private repository filled, with the
+  fleet's host and workflows) is not built. Live is at `composableos.app`, staging at
+  `staging.composableos.app`; staging's Workers are named with `-staging`.
+- **The product definition** (`packages/product/src/index.ts`) has `location`, a Cloudflare
+  location hint (ADR 0580). A host definition (`defineHost`) has names and a `resourcePrefix`, no
+  region.
+- **Not anywhere:** an image of the host, an AWS client, infrastructure code of any kind (there is
+  no `infra/` directory), a deploy over SSM, a backup of our own.
 
-## Decided by the owner (2026-11-26)
+## Decided by the owner
+
+From ADR 1310 (2026-12-14), which replaces the table of 2026-11-26. The numbers are the ADR's.
 
 | # | Decision |
 | --- | --- |
-| 1 | Two targets. AWS is Node in containers on ECS, RDS Postgres and S3. The region is a setting; the first use is ap-southeast-2 |
-| 2 | A Postgres migration set beside the SQLite set |
-| 7 | A schema per client in one Postgres database. No table gains a client column |
-| 10 | Pack and extension code on AWS runs in a Lambda function with no network access |
-| 11 | The AWS infrastructure ships as an OpenTofu module with the product, usable by us or anyone in their own AWS account. OpenTofu creates the infrastructure; `cos deploy` runs migrations and puts a release on it, as on Cloudflare |
-| 13 | The whole host is wanted on AWS, in stages |
-| 15 | The build starts after stage 66 lands |
+| 1 | AWS is the only target. The platform is a Node host on a box with Postgres |
+| 2 | The Cloudflare fleet is frozen at its current release; each pull request replaces a Workers piece and deletes the old one |
+| 5 | The infrastructure code is OpenTofu, kept only in the private repository that holds the gym and trades products and the fleet. This repository publishes the host image, the sandbox function and `cos`. The SSM parameter `/<name>/deployment` is the contract between them |
+| 6 | Only the host leaves Cloudflare now. A client's own domain is served by CloudFront with an ACM certificate for that domain |
+| 9 | One AWS account holds staging and live, paid for and set up by the owner. Each fleet has its own name prefix, and with it its own network, database, bucket, tofu state key and IAM roles, each scoped to that prefix |
+| 10 | Everything we store stays in Sydney (ap-southeast-2) |
+| 11 | About US$30 a month for staging and live together: one EC2 box (t4g.small) runs both fleets as containers, a web, a worker and a connections process each; Postgres on the same box, one database per fleet, a schema per client; CloudFront in front through a VPC origin; the box's own public address for calls out, no NAT and no load balancer. RDS, Multi-AZ, a load balancer, NAT and Fargate are switches in the module, off by default |
+| 12 | Accepted: a deploy restarts a container (a few seconds); if the box dies the fleets are down for minutes while a new one starts and restores; staging shares the box's CPU with live; losing the Sydney region is not covered |
+| 13 | Postgres's write-ahead log archived to S3 continuously (wal-g), a base backup nightly, a plain `pg_dump` nightly kept 30 days; the bucket versioned and in Sydney only; a restore onto a fresh box is part of this stage's acceptance |
+| 18 | Pack code, extension code and Code Mode scripts run in a Lambda function with no network, one call per run (stage 69) |
+| 26 | The builder's checks run as a Lambda function built from the checks image, in subnets with no route out, not as a Fargate task (replacing decision 21's Fargate). Stage 69 builds it; this stage's module and deploy put it in the account |
+| 24 | The host image is built by the release and published to GHCR; the box pulls it. `cos deploy` reaches the box through SSM Run Command: no SSH and no open port |
+| 25 | Tests run in Node against a real Postgres; local development is Node and Postgres in Docker |
+| 31 | The box starts as a t4g.small. Step 1 measures its memory; it moves up if needed |
 
 ## The design in one page
 
 ```
- release.yml ─► GitHub Release: Workers tarball (unchanged) + AWS tarball + image in the registry
-                                        │ verified by cos (SHA256SUMS, provenance)
- person ─► tofu apply ─► the module ────┼──────────────────────────────────────────────┐
- person ─► cos deploy ──────────────────┘                                              ▼
-   1 read the deployment's parameter   ┌───────────── one AWS region ───────────────────────┐
-   2 copy the image into ECR           │ ALB + certificate + WAF ─► ECS: web  ·  ECS: worker │
-   3 run the operator task: migrate    │        operator task (migrate, client commands)    │
-   4 new task definitions, roll        │ RDS Postgres: registry + a schema per client       │
-   5 sandbox function: new version     │ S3 files · Lambda sandbox (no network) · secrets   │
-   6 smoke check, record               │ logs, alarms, backups                              │
-                                       └────────────────────────────────────────────────────┘
+ release ─► GitHub Release: manifest · SHA256SUMS · sandbox function zip · client kit
+        └─► GHCR: the host image, by digest (one image: web, worker, connections, operator)
+
+ private repository ─► tofu apply ─► the module ─► /<name>/deployment (SSM parameter)
+ private repository ─► cos fleet install | upgrade ─────┐
+   1 verify the release; read /<name>/deployment          │ AWS API only (SSM, Lambda, S3)
+   2 preflight                                            ▼
+   3 SSM: pull the image by digest      ┌──────── ap-southeast-2, one account ────────────┐
+   4 SSM: operator container: migrate   │ CloudFront (one per fleet, VPC origin)           │
+   5 Lambda: publish the sandbox and     │   │ fleet's port only                            │
+     the checks function                 │   │                                              │
+   6 SSM: write the fleet's units,       │   ▼                                              │
+        restart web, worker, connections │ the box (t4g.small, public address for calls out)│
+   7 smoke check through CloudFront;     │  staging: web · worker · connections · Postgres  │
+     the sandbox's no-network check      │  live:    web · worker · connections · Postgres  │
+   8 write /<name>/release               │ S3: files and backups per fleet · Lambda sandbox │
+                                         └──────────────────────────────────────────────────┘
 ```
 
-- **OpenTofu owns what exists:** network, database, bucket, services, function, roles, keys.
-- **`cos` owns what runs on it:** the image, the schemas, the clients, the release recorded.
-- **Nothing reaches the database from outside the network.** Every `cos` command that touches
-  data runs as a short task inside it.
+- **The private repository's OpenTofu owns what exists:** network, box, CloudFront, buckets,
+  function, roles, alarms, the backup units on the box.
+- **`cos` owns what runs on it:** the image, the processes and their settings, the schemas, the
+  clients, the sandbox function's code, the release recorded.
+- **Nothing reaches the box from outside but CloudFront,** and CloudFront reaches only each fleet's
+  web port. `cos` reaches it through the SSM API with the deployer's AWS credentials.
 
 ## The model
 
-### The AWS release
+### What this repository publishes
 
-One version and one tag for both targets. The Workers tarball does not change by a byte. The
-release gains:
+- **The host image.** One image runs as `web`, `worker`, `connections` or `operator` by its command
+  (stage 68 builds the processes; decision 17 the connections process). `linux/arm64` (the box is
+  Graviton); `linux/amd64` as well, for local development on other machines. Built from the same
+  commit as the rest of the release, with a pinned base image. It is pushed to GHCR and named in
+  the manifest by digest; `cos` deploys only the digest a verified manifest names.
+- **The sandbox function's package** (stage 69): a zip, named in the manifest by its SHA-256.
+- **The checks image** (stage 69, ADR 1092), pushed to GHCR and named in the manifest by digest,
+  `linux/arm64` only. Lambda takes images only from ECR in its own account, so the deploy copies
+  it there (below).
+- **`cos`** with the AWS engine (below), published to npm as today.
+- **The manifest** gains `image` (registry, repository and digest for each architecture),
+  `sandbox` (file and hash), `checks` (the checks image's digest), and `contract`, the lowest
+  deployment contract number the release runs on. `SHA256SUMS` covers the manifest and the zip;
+  the images are covered by their digests in the manifest. A public release keeps its provenance attestation; a private repository's release is
+  checked by checksums only (ADR 1180 decision 10). No new trust path.
+- **The contract** (below), as a document and a JSON Schema.
 
-- **A container image,** built from the same commit, holding the host as stage 68 builds it. One
-  image runs as `web`, `worker` or `operator` by its command. It is pushed to the repository's
-  container registry by digest, for `linux/arm64` and `linux/amd64`.
-- **An AWS tarball,** `<prefix>-<version>-aws.tar.gz`, with its manifest beside it: the Postgres
-  migrations (stage 67), the sandbox function's package (stage 69), the OpenTofu module and
-  `manifest.json`. Built reproducibly and checked by building twice, as the Workers tarball is.
-- **The AWS manifest** names the image by digest, the sandbox package by hash, each migration and
-  whether it is additive (below), the secrets and settings the host reads, the extension contract
-  and the module contract it needs.
-- **Signing:** `SHA256SUMS` lists the new files; provenance is attested for the tarball, the
-  manifest and the image (the image's attestation is pushed to the registry). `cos` verifies the
-  manifest exactly as it verifies today's, and deploys the image only by the digest the verified
-  manifest names. No new trust path.
-- Whether two image builds give the same digest (a pinned base image, fixed timestamps) is
-  checked in step 2. If they cannot, the manifest's digest is still what is attested and deployed.
+**Which repository builds the fleet's image.** The fleet's host has the gym and trades products
+compiled in (`COS_PRODUCTS`, stage 92 Part A), which this repository never sees. So `cos release
+build` builds the image as well as the release, and a product repository publishes its own: the
+private repository's image goes to its own GHCR, as a private package, and the box pulls it with a
+read-only token. This repository's `release.yml` builds and publishes the fixture host's image the
+same way, so the build is tested where it is written. This reads ADR 1310 decision 24 ("built by
+this repository's release") as "built by the release tooling this repository publishes".
 
-### The OpenTofu module
+### The contract
 
-`infra/aws` in this repository, shipped inside the AWS tarball and tagged with the release. A
-root module in the operator's own repository pins it to a version. It creates:
+`docs/deploying-to-aws.md` (new) describes what infrastructure a deploy needs, so the private
+module can be written and checked without this repository holding one. It is versioned by a
+contract number; the release's manifest names the lowest it runs on, and `cos` refuses a parameter
+whose number is lower, naming the change to make. The same shape is published as
+`deployment-contract.schema.json` in the release, so the private module's tests can check their
+output against it.
+
+- **The parameter `/<name>/deployment`** (SSM, standard tier, a JSON string), where `<name>` is the
+  fleet's name prefix (`composable-staging`, `composable-live`). It holds: `contract`; `region`;
+  the box's instance id; the fleet's web, connections and Postgres ports on the box; the fleet's
+  files bucket and backup bucket; the sandbox function's name and the security group its runs use;
+  the CloudFront distribution and its domain; the parameter path under which the fleet's secrets
+  live (`/<name>/secret/…`); the GHCR repository and the parameter holding its read token; the log
+  group; and the checks function's name and its ECR repository.
+- **What the box must provide:** Docker; the SSM agent, with the box registered as a managed
+  instance; a Postgres server for each fleet reachable from that fleet's containers on the port the
+  parameter names, with an administrative role whose password is in `/<name>/secret/postgres`;
+  `/srv/cos/<name>/`, owned by root, where `cos` writes the fleet's unit files and environment; and
+  the way each fleet's containers get that fleet's AWS credentials (below). The containers
+  themselves are `cos`'s: the module installs none.
+- **What the deployer role must be allowed:** `ssm:SendCommand` on the box with the AWS-RunShellScript
+  document, and reading the command's output; reading and writing `/<name>/*` parameters; Lambda
+  `UpdateFunctionCode` and `PublishVersion` on the fleet's sandbox function; CloudFront distribution
+  tenants (or distributions, step 1) under the fleet's prefix; pushing to the fleet's checks ECR
+  repository, and `UpdateFunctionCode` and `PublishVersion` on the fleet's checks function.
+  Nothing else.
+- **What the host's processes are allowed,** through the fleet's role: the fleet's files bucket,
+  invoking the fleet's sandbox function and checks function, the fleet's log group, and what
+  stage 71 adds (SES, Bedrock). Never Secrets Manager, SSM or another fleet's anything.
+
+### The shape the module builds (for the private repository)
+
+What the contract asks for, at the owner's cost (decision 11). Built in the private repository;
+listed here so the two stay one design.
 
 | Part | What |
 | --- | --- |
-| Network | A VPC over two zones: public subnets (load balancer), private subnets (tasks, with one NAT gateway for calls out), isolated subnets (database, sandbox). An S3 gateway endpoint |
-| Database | RDS Postgres 16 or later (stage 67), encrypted, in the isolated subnets, reachable only from the tasks, directly and with no pooler between (stage 68 holds a listening connection). Multi-AZ on by default. Automated backups with point-in-time restore. Deletion protection and a final snapshot |
-| Files | One S3 bucket: no public access, encrypted, versioned, old versions removed after a set number of days |
-| Host | An ECS cluster on Fargate with stage 68's two services, `web` and `worker`, and an `operator` task definition that never runs as a service |
-| Sandbox | The Lambda function of stage 69, in subnets with no route out, with the rules stage 69 sets (it may reach the host's door and nothing else, names included), and a role that can do nothing but write its log |
-| Entry | An application load balancer, HTTPS only, with ACM certificates for the deployment's domains, a health check on `/api/health`, and a WAF rule that limits requests per address |
-| Secrets | Empty Secrets Manager entries under one prefix, and a KMS key for clients' given secrets and for stage 73's stored credentials |
-| Watching | CloudWatch log groups with a retention period; alarms to one SNS topic: 5xx rate, unhealthy targets, tasks below the wanted count, database CPU, storage and connections, sandbox errors |
-| Access | A task role and an execution role per process, and a `deployer` policy holding exactly what `cos` needs, usable by a person or by CI through GitHub's OIDC |
+| Network | One VPC for the box, one zone. A public subnet for the box (its own address carries calls out: GHCR, SSM, AWS APIs, providers). An S3 gateway endpoint (free). Peered with it, stage 69's sandbox VPC: subnets with no route out and no VPC endpoint, for the sandbox function and the checks function, with DNS Firewall blocking every name |
+| The box | One t4g.small, Amazon Linux 2023, gp3 root volume and a separate gp3 data volume for Postgres. Security group: inbound only from CloudFront's VPC origin, only on the fleets' web ports. Instance metadata v2 with a hop limit of 1, so a container cannot read the box's own credentials. EC2 auto recovery on |
+| Postgres | A Postgres 17 server per fleet, as a container on the box, its data on the data volume, listening only on the fleet's container network. One database per fleet, a schema per client (ADR 1101 decision 2) |
+| Backups | wal-g pushes each fleet's WAL to that fleet's backup bucket continuously and a base backup nightly; a nightly `pg_dump` of each fleet's database goes to the same bucket. Buckets versioned, encrypted, Sydney only; dumps expire after 30 days, base backups and WAL after 14 |
+| Entry | A CloudFront distribution per fleet with a VPC origin to the box on that fleet's web port, HTTPS only, caching off for everything but the hashed static assets, a certificate for `*.<fleet domain>` and the apex. Client domains as below |
+| Files | A bucket per fleet: no public access, encrypted, versioned, old versions removed after 30 days |
+| Sandbox | Stage 69's function per fleet, in the subnet with no route out, with a security group whose one rule reaches the box's sandbox door, and a role that can only write its log |
+| Checks | Stage 69's checks function per fleet (decision 26): built from the checks image in a private ECR repository per fleet, in the sandbox subnets with the sandbox's security group, its timeout the checks' five minutes plus a margin, a role that can only write its log. No VPC endpoint: Lambda pulls the image outside the network |
+| Secrets | SSM SecureString parameters under `/<name>/secret/`, with AWS's own key. No customer-managed KMS key by default (US$1 a month each). The fleet's keys file (`cos fleet keys`) is one of them |
+| Watching | A log group per fleet, kept 30 days. Alarms to one SNS topic by email: the box's status check, the data volume over 80 %, CloudFront 5xx rate, a base backup or a dump older than 26 hours |
+| Access | Per fleet: a deployer role (the contract's list, usable by the private repository's workflows through GitHub's OIDC) and a host role. The box's own role: SSM, pulling the token parameter, assuming each fleet's host role. Nothing else |
+| Switches, off | `rds`, `multi_az`, `load_balancer`, `nat`, `fargate_host` (decision 11). Turning one on changes the parameter and needs no code change |
+| State | An S3 bucket, versioned and encrypted, one key per fleet, with OpenTofu's lock. The module generates no secret, so the state holds none |
 
-- **Inputs:** `name`, `region`, `domains`, `alarm_email`, and sizes with defaults: the Postgres
-  version, database class and storage, Multi-AZ, backup days, task CPU, memory and count, log
-  days, `nat` (one or one per zone).
-- **Outputs:** the load balancer's address, the DNS records to add (certificate validation and
-  the hostnames), and one SSM parameter, `/<name>/deployment`, holding everything `cos` needs: the
-  cluster, services, task definition templates, function, bucket, repository, subnets, key, log
-  groups and the module's contract number.
-- **State:** an S3 bucket in the same region, versioned and encrypted, with a lock. The module
-  never generates a secret value (the database's master password is managed by RDS), so the state
-  holds none; CI checks a plan's state for sensitive values.
-- **Versioning:** the module carries a contract number. A release's manifest says the lowest it
-  runs on. `cos deploy` refuses infrastructure that is behind and names the `tofu apply` to run.
-  A newer module always runs the release already deployed, so the order is: apply, then deploy.
-- **Names:** every resource is named from `name`. `cos infra init` writes the root module and its
-  variables file from `product.ts`, so the name is still written once.
+**Each fleet's AWS credentials on a shared box.** The containers cannot reach the box's metadata
+(the hop limit). A small unit on the box, installed by the module, assumes each fleet's host role
+every 45 minutes and writes the credentials to `/srv/cos/<name>/aws/credentials.json` (0400, root);
+`cos` mounts that file read-only into the fleet's containers and points the SDK at it through
+`credential_process`. So staging's processes hold staging's role and nothing of live's. Root on the
+box holds both: the box is one trust domain, and that is part of decision 12's accepted risk. ECS
+on the same box would give each process its own role without this unit; it is question 1.
 
-### The target in the product definition
+### The deploy
 
-```ts
-target?: { aws: { region: string; domains: string[] } }   // absent: Cloudflare, as today
-```
+The AWS engine is a new part of `packages/release`, used by `cos` only. It replaces
+`cloudflare.ts`, `fleet.ts` and the Workers half of `deploy.ts` and `update.ts`, which are deleted
+when it lands (decision 2): the frozen Cloudflare fleet keeps the CLI of its own release.
 
-On `ClientProductDefinition`. It is written at the first deploy and never changed: `cos deploy`
-refuses when the deployment it finds is on the other target or in another region. `location` is
-refused beside an AWS target. No account id is written anywhere: `cos` uses the credentials it is
-given (the standard AWS chain) and finds the deployment by name and region. Each environment
-(ADR 0450) is its own deployment with its own root module, named as on Cloudflare
-(`<id>-staging`).
+- **`cos fleet install`** on a box with no fleet: verify the release; read the parameter and check
+  it against the contract; preflight; pull the image; run the operator container to create the
+  fleet's database, its registry and the host's database roles; generate the master secret into
+  `/<name>/secret/`; then as an upgrade from nothing.
+- **`cos fleet upgrade`:**
+  1. Verify the release and read `/<name>/deployment`.
+  2. Preflight, as today (`preflight.ts`): a newer version, the extensions' contracts, the database
+     not newer than the release, the required secrets set.
+  3. SSM: `docker pull` the image by digest, logged in with the token the parameter names.
+  4. SSM: run the operator container once (`docker run --rm … operator migrate`): the registry
+     first, then each client's schema, each client's set in one transaction under that client's
+     lock (stage 67). A failure rolls that client back, stops the deploy, and leaves the running
+     processes as they were.
+  5. Lambda: upload the sandbox zip and publish a version. Copy the checks image by digest from
+     GHCR into the fleet's ECR repository, point the checks function at it and publish a version.
+     The host is started with both version numbers in its settings, so old and new host code each
+     call the functions they were built with; no alias is moved.
+  6. SSM: write the fleet's unit files and environment file (0600) under `/srv/cos/<name>/`, from
+     the release's process list and the secrets under `/<name>/secret/`, then restart `web`,
+     `worker` and `connections`. The few seconds this takes is decision 12's accepted blip; the
+     worker finishes its claimed jobs or lets their claims lapse (stage 68), so no job is lost.
+  7. Smoke check `/api/health` through the fleet's CloudFront domain, and run the sandbox's
+     boundary check from inside the function (decision 18).
+  8. Write `/<name>/release`: version, image digest, sandbox version, the last runs.
+  A re-run converges: each step looks before it changes. Every SSM command's output is read back
+  and shown with secrets redacted.
+- **Migrations are additive unless marked breaking.** A lint refuses a drop, a rename or a tightened
+  constraint without the mark, because a rollback runs the previous release on the newer schema.
+  A release with a breaking migration stops the fleet's processes before it migrates, and the
+  upgrade says so before it starts.
+- **`cos fleet rollback`** restarts the previous release's image with its sandbox version. It does
+  not rewind the database and refuses to cross a breaking migration. Rewinding data is a restore,
+  a person's decision.
+- **`cos fleet status`** reads the parameter, `/<name>/release`, each container's state (through
+  SSM), the last base backup and dump times from the backup bucket, and the health check.
+- **The client commands** (`cos client add`, `list`, `hostname`, `setting`, `secret set`,
+  `sender add`, `export`, `import`, `remove`, `pause`, `preview`) run the operator container through
+  SSM in place of the operator's Worker; what each does is unchanged (ADR 0618). `apps/operator`
+  is deleted. Only the operator container writes the registry; the host's database role can read it
+  and write nothing in it.
+- **Where the deploy runs:** the private repository's workflows, in its `fleet` and `fleet-live`
+  environments (the owner a required reviewer on both), with AWS credentials from GitHub's OIDC in
+  place of the Cloudflare token and the Neon connection string. A person can run the same commands
+  from a machine with the deployer role. This repository's `fleet-operate.yml` and
+  `fleet-staging-check.yml` move there with stage 92 step 5 and are not ported here.
+- **The region and the name** are written once, in the host definition: `defineHost` gains
+  `aws: { region }` (default `ap-southeast-2`); the name prefix is the host's id and the
+  environment (`composable-staging`, `composable-live`). `location` (ADR 0580) is removed from the
+  product definition. No account id is written anywhere: `cos` uses the standard AWS credential
+  chain.
 
-### What `cos` does on AWS
+### Client domains
 
-The AWS engine is a new package beside `packages/release`, used by the CLI only.
+- **The fleet's own hostnames** (a client's staff, desk and callback hostnames, the builder's
+  preview) are under the fleet's domain and reach its distribution through one wildcard record and
+  one wildcard certificate. DNS stays on Cloudflare (decision 6), so the record is DNS only, not
+  proxied.
+- **A client's own domain** gets its own certificate: `cos client hostname add` creates a
+  CloudFront distribution tenant on the fleet's multi-tenant distribution with a CloudFront-managed
+  certificate for that one name, and prints the two records the client adds (the certificate's
+  validation and the CNAME), with the `_cos-client` TXT record as today. The registry marks the
+  hostname verified only when the certificate is issued and the TXT record names the client
+  (ADR 0619). If step 1 finds tenants unfit, the same command creates a distribution per client
+  domain with an ACM certificate in `us-east-1`, which CloudFront requires; the certificate holds a
+  name, not data.
+- **cos-front's rules move into the web process:** a request whose hostname is a client's own
+  domain is looked up exactly in the registry, stripped of every header that could name a client,
+  and handed to the client's web target with the client fixed from the registry. The three rules
+  that keep clients apart on the fleet's domain (client code only on a client's own domain, exact
+  same-origin writes, `__Host-` cookies) are unchanged. `apps/front` is deleted.
+- **This stage builds the mechanism; stage 97 moves the gym's staff domain** onto it, at the
+  cut-over.
 
-- **`cos deploy` / `cos install`:** verify the release; read `/<name>/deployment`; preflight;
-  copy the image into the deployment's ECR repository by digest; run the operator task to
-  migrate; register task definitions from the module's templates with the image filled in; roll
-  both services; publish the sandbox function's new version and move its alias; smoke check;
-  write the state. A re-run converges, as today.
-- **Task definitions are shared work.** The module owns size, roles, network and logging in a
-  template; `cos` owns the image and the list of secrets. A size changed by `tofu apply` takes
-  effect at the next `cos deploy`.
-- **Migrations** run in the operator task, first for the registry, then for each client's schema,
-  each client's set in one transaction under that client's lock (stage 67). A failure rolls that
-  client back exactly, with nothing lost, and the deploy stops before any service changes.
-- **Zero downtime:** services roll with every old task kept until a new one is healthy. The old
-  release therefore runs against the new schema for some minutes. So a Postgres migration is
-  **additive** unless marked breaking: a lint refuses a drop, a rename or a tightened constraint
-  without the mark. A release with a breaking migration takes a snapshot first and stops the
-  services while it migrates.
-- **`cos upgrade`** is the same procedure to a newer version. Preflight's checks are today's.
-- **`cos rollback`** puts the previous release's image and sandbox package back. **It does not
-  rewind the database:** the previous release runs on the newer schema, which additive migrations
-  allow, and nothing written since is lost. It refuses to cross a breaking migration. Rewinding
-  data is a restore (below), a person's decision.
-- **`cos status`** reads AWS directly: the release recorded, each service's wanted and running
-  tasks, target health, the database's state, the last backup and the last restore test.
-  `--residency` prints the residency statement from the live account.
-- **`cos uninstall`** empties what `cos` put there and tells the person to run `tofu destroy`.
-  It never deletes infrastructure.
-- **Deployment state** is an SSM parameter (`/<name>/release`): version, digests, the last runs.
+### The client's web app on AWS
 
-### Clients and the registry
+A client's own web app is a published screen version served by the host (ADR 1101 decision 6,
+stage 75), not a Worker. On AWS the web process serves it at the client's own domain, through that
+domain's CloudFront tenant and the front rules above. Nothing of a client's runs outside the box
+and the sandbox. `templates/client/apps/web`'s Worker goes with stage 97.
 
-As stage 66 specifies, with these differences:
+### Backups and restore
 
-| Stage 66 on Cloudflare | On AWS |
+- **Continuous:** wal-g archives each fleet's WAL to its backup bucket within a minute
+  (`archive_timeout` 60 s), with a base backup nightly; a restore can name any minute in the last
+  14 days.
+- **Nightly dumps:** a `pg_dump` of each fleet's database, kept 30 days: a copy readable without
+  wal-g, and the source for restoring one client's schema by hand (the procedure is documented).
+- **A restore** rewinds a whole fleet's database. It is the owner's decision, run by a person
+  following the private repository's runbook: a fresh box from the module (or the same box), the
+  fleet's Postgres restored by wal-g to the minute named, `cos fleet upgrade` to the release
+  recorded, the health check.
+- **The drill** (acceptance 7): the staging fleet restored onto a fresh box from its backups, timed,
+  every client's schema version and row counts compared with the source at that minute. The time it
+  takes is written in the runbook as the fleet's restore time.
+
+### Logs and residency
+
+- **The host's request log** holds method, route pattern, status, duration, client id and request
+  id, never an address, a query string or a body. Postgres logs no statement parameters.
+  CloudFront's access logs are off.
+- **Where data is at rest:** the box's volumes and their snapshots, if any; the files and backup
+  buckets; CloudWatch Logs; SSM parameters; Lambda (code only); the state bucket (no personal data).
+  All in `ap-southeast-2`. CloudFront caches only hashed static assets. Certificates and DNS hold
+  names. Model calls and outside providers may run elsewhere (decision 10; stage 71).
+
+### Cost
+
+Estimated in Sydney at on-demand prices, both fleets together; step 1 replaces the estimate with
+the first month's bill.
+
+| Item | US$ a month |
 | --- | --- |
-| A Durable Object per client | A schema per client, `c_<id>`, in the one database |
-| The registry is a D1 database of the host | The registry is the schema `cos_registry` in the same database |
-| A single-client deployment has no registry | Every AWS deployment has the registry, with one client or many |
-| Only `cos` with the account's token writes it | Only the operator task writes it: the host connects as a database role that can read the registry and write nothing in it |
-| A bookmark per client, restored on failure | A transaction per client. Point-in-time restore is of the whole database |
-| A location hint per client | The deployment's region |
-| A client's web app in a namespace behind `cos-front` | Not in this stage (Out of scope) |
+| t4g.small | about 15.50 |
+| gp3 volumes (root 20 GB, data 30 GB) | about 4.80 |
+| The box's public IPv4 address | 3.65 |
+| S3: files, backups, dumps, state | about 1 to 2 |
+| CloudWatch Logs and alarms | about 2 to 3 |
+| ECR: the checks image, a few versions kept | under 0.50 |
+| CloudFront, Lambda, SSM | within their free allowances at today's use |
+| **Total** | **about 27 to 29** |
 
-`cos client add`, `list`, `hostname`, `setting`, `secret set`, `export`, `import` and `remove`
-each run the operator task. A client's export is its schema as a Postgres dump, its files and its
-secrets; it imports into another AWS deployment. Hostnames are rows in the registry; the
-certificate that covers them is the module's.
-
-### Secrets
-
-| Kind | Where | How it reaches the host |
-| --- | --- | --- |
-| The database's master password | Secrets Manager, managed and rotated by RDS | Read by the operator task only. The host's roles sign in with IAM database authentication |
-| The master secret that every client's auth secrets are derived from (stage 66) | Secrets Manager, generated once by `cos` at the first install | Injected as an environment variable when a task starts |
-| The operator's own (provider keys, gatekeepers' OAuth apps) | Secrets Manager, set by a person with `cos secret set` | The same |
-| A client's given secrets | The registry, encrypted under the KMS key. `cos` encrypts on the person's machine, so the plain value is never in a task's parameters or a log | The host may decrypt; only the operator may encrypt |
-
-The rule holds as follows. Auth secrets are still env-only: they are never in Postgres, the
-image, the state or a log. ECS injects them with the execution role, and the host's own task role
-cannot read Secrets Manager, so no code in the host can fetch a secret it was not started with.
-Policy (the approval floor, the identity provider, sign-up) is in the registry, which the host
-cannot write. Preflight refuses a deploy that names a required secret that has no value.
-
-### What "first class" requires
-
-- **Health:** the load balancer checks `/api/health` on every task; the smoke check is today's
-  `healthSmoke`.
-- **Backups tested by a restore:** `cos restore-test` restores the database to a moment into a
-  temporary instance, checks every client's schema version and row counts against the live one,
-  and deletes it. `cos status` shows the date of the last pass and warns after 45 days.
-- **A real restore** is the module's: an input names the moment or snapshot, and `tofu apply`
-  brings the database up from it. It rewinds every client.
-- **Logs without personal data:** the host's request log holds method, route pattern, status,
-  duration, client id and request id, never an address, a query string or a body. Postgres is set
-  to log no statement parameters and terse errors. Load balancer access logs are off by default.
-- **Erase** (ADR 0320) reaches a client's schema and file prefix at once. Old file versions and
-  database backups age out after the periods the module sets; the statement says how long.
-- **The residency statement.** Data at rest is held by: RDS and its backups and snapshots; the
-  files bucket; CloudWatch Logs; Secrets Manager and the SSM parameters; ECR and Lambda (code
-  only); the state bucket (no personal data). All are regional services created in `region`.
-  Nothing is replicated to another region. IAM, DNS and certificates hold names only. Services
-  outside AWS that a deployment turns on (stages 71 and 73) are listed by name.
+Memory is the tight part: 2 GB for six Node processes and two Postgres servers. The box starts as a
+t4g.small (decision 31). Step 1 measures its memory; if it does not fit, the next size
+(t4g.medium, 4 GB) adds about US$15, and step 1 records the move.
 
 ### CI
 
-- **In ordinary CI, no account:** `tofu validate` and the module's tests with mocked providers;
-  the AWS engine against a fake of the AWS APIs, as the Cloudflare engine is tested.
-- **`install-test-aws.yml`,** in a dedicated AWS account through GitHub's OIDC, skipped cleanly
-  without it: `tofu apply` at the smallest sizes; install N; the Playwright smoke; a failing
-  migration leaves N running and the data untouched; upgrade to N+1 while a loop of requests runs
-  and none fails; `cos rollback`; `cos restore-test`; `tofu destroy`. A sweeper removes anything
-  a failed run left.
-- **When:** on every release, gating publication as the Cloudflare test does, and weekly.
-- **Cost:** about an hour a run, most of it waiting for the database. Estimated at under US$2 a
-  run and under US$20 a month; the first runs' bills replace the estimate.
+- **In this repository, no AWS account:** the image is built twice and its digest compared where
+  the build allows; the AWS engine is tested against a fake of the SSM, Lambda and CloudFront APIs,
+  as the Cloudflare engine is tested today; and an **install test on a box in CI** runs the image
+  with Docker and Postgres on the runner: install N, the Playwright smoke, a failing migration that
+  leaves N running and the data untouched, upgrade to N+1, rollback. The sandbox is the local one
+  (decision 25). `install-test.yml`'s Cloudflare account test is replaced by it.
+- **In the private repository,** against the AWS staging fleet: the staging check, ported from
+  `fleet-staging-check.yml`, runs on each release before live is offered it.
+
+## Questions answered by ADR 1310
+
+The first proposal's four questions, and where each is settled:
+
+1. **Whose account:** one account, the owner's, holding staging and live (decision 9).
+2. **Losing the region:** accepted; backups stay in Sydney only (decisions 12 and 13).
+3. **A client's web app on AWS:** served by the host as a published screen version, at the client's
+   own domain through CloudFront ("The client's web app on AWS" above).
+4. **The cost floor:** about US$30 a month for both fleets (decision 11; "Cost" above).
+
+Two questions of this revision, answered on 2026-12-14:
+
+5. **The builder's checks, Fargate or Lambda:** a Lambda function built from the checks image,
+   with no route out (decision 26). Stage 69 step 8 builds it; this stage puts it in the module
+   and the deploy. No ECR VPC endpoints are needed.
+6. **The box's size:** a t4g.small to start; step 1 measures its memory and it moves up if needed
+   (decision 31).
 
 ## Out of scope
 
-- **A client's own web app on AWS.** It reaches an AWS host over HTTPS with the typed client, as
-  the mobile app does. Where its code runs, and what replaces the binding's trusted visitor
-  address, is its own stage (question 3).
-- The in-app self-updater on AWS. Settings shows the version; updates are `cos`.
-- Moving a deployment or a client between Cloudflare and AWS.
-- Restoring one client from a backup as a command (the procedure is documented).
-- Usage per client beyond database and file size.
-- A CDN, more than one region, Aurora, RDS Proxy, Kubernetes.
-- Models, vectors, mail (stage 71), the assistant (72), connections (73), live screens (74).
+- A single-client install (`cos install`, `npm create composable-os`) and a client repository's
+  `cos deploy` to an account of its own: with one target, both go with the Cloudflare engine, and
+  stage 97 deletes them (decision 30). What a client repository's deploy does against a fleet is a
+  later stage.
+- The in-app self-updater. Settings shows the version; upgrades are `cos`.
+- Mail, models and search by meaning (stage 71). Until it lands, staging sends no mail: staff sign
+  in with a password or the first-admin token.
+- The assistant, connections and live screens (stages 72 to 74). Video (decision 7).
+- Moving a client or a fleet from Cloudflare: the gym is installed again (stage 97).
+- More than one box, RDS, a load balancer, NAT, Fargate for the host: switches in the module, off.
 
 ## Acceptance criteria
 
-1. A release carries the AWS tarball, manifest and image; all three are in `SHA256SUMS` or
-   attested, and `cos` refuses a manifest or an image digest that does not verify.
-2. The Workers tarball of a commit is byte-identical with and without the AWS build.
-3. `tofu apply` in an empty account, then `cos install`, gives a host at its domain that passes
-   the Playwright smoke, with no step in the AWS console.
-4. `tofu plan` straight after `cos deploy` shows no change.
-5. An upgrade under a loop of requests completes with no failed request.
+1. A release carries the image (by digest), the sandbox zip and the manifest; `cos` refuses a
+   manifest, zip or image that does not verify, and deploys the image only by its digest.
+2. The contract document and its schema exist; `cos` refuses a parameter that does not match it or
+   whose contract number is too low, naming what is missing.
+3. In the private repository, `tofu apply` in the owner's account and then `cos fleet install` give
+   a staging fleet at its domain that passes the Playwright smoke, with no step in the AWS console.
+4. `tofu plan` straight after a deploy shows no change.
+5. An upgrade completes with the fleet unavailable for under 15 seconds, measured by a loop of
+   requests through CloudFront.
 6. A migration made to fail for one of three clients leaves that client's schema as it was, the
-   services on the old release and the other two usable.
-7. `cos rollback` returns to the previous release and keeps a record written after the upgrade.
-8. `cos client add` makes a working client; a session for one client is refused at another's
-   hostname; the host's database role cannot write the registry (tested by trying).
-9. No secret value is in the state, the image, a task definition, a log or Postgres in the clear.
-10. `cos restore-test` passes, and fails when a table is dropped from the restored copy.
-11. After the smoke journeys, no log group contains the seeded person's name, email or address.
-12. `cos status --residency` lists every store with its region and fails if one is elsewhere.
-13. `install-test-aws.yml` passes on a release and leaves the account empty.
-14. `docs/deploying.md`, `docs/architecture.md`, `CONTEXT.md` and the `start-client-app` skill
-    say what is now true; `apps/marketing/SITE.md` is checked against it.
+   processes on the old release and the other two clients usable.
+7. **The restore drill:** the staging fleet's database restored onto a fresh box to a named minute,
+   with every client's schema version and row counts matching the source at that minute; the time
+   is recorded. A nightly dump restores into an empty Postgres.
+8. `cos fleet rollback` returns to the previous release and keeps a record written after the
+   upgrade.
+9. The box answers nothing from the internet but through CloudFront, and only on the fleets' web
+   ports (checked from outside); there is no SSH key and port 22 is closed.
+10. Staging's processes cannot read live's bucket, invoke live's sandbox function or connect to
+    live's Postgres (tested by trying); the host's database role cannot write the registry.
+11. `cos client add` makes a working client; `cos client hostname add` gives a client's own domain a
+    certificate and serves it through the front rules; a session for one client is refused at
+    another's hostname.
+12. No secret value is in the state, the image, a unit file in the repository, a log or Postgres in
+    the clear.
+13. After the smoke journeys, the log group holds none of the seeded person's name, email or
+    address.
+14. The install test on a box in CI passes in this repository's CI.
+15. The month's bill for both fleets is within US$35, or the owner has accepted the difference.
+16. `docs/deploying.md`, `docs/deploying-to-aws.md`, `docs/architecture.md`, `CONTEXT.md` and the
+    `start-client-app` skill say what is now true; `apps/marketing/SITE.md` is checked against it.
 
 ## Dependencies
 
-Stages 67, 68 and 69 (so stage 66 before them). An AWS account for the install test and a domain
-whose DNS a person can edit. This spec assumes stage 67 gives a database handle opened on a named
-schema with the client's lock, and stage 68 gives the host a client's environment read from the
-registry through an interface; this stage builds the registry's tables and commands behind it.
+- **Stage 68** (the host on Node: the processes, the queue in Postgres, files on S3) and **stage
+  69** (the sandbox function).
+- **Stage 92 step 5, re-aimed:** the private repository filled, with the fleet's host, its
+  workflows and environments. Its first release goes on the AWS staging fleet this stage makes, not
+  on the frozen Cloudflare one.
+- **The owner:** the AWS account, its first administrator, the GitHub OIDC trust, the private
+  repository's environments, and the DNS records on Cloudflare for the staging domain.
 
 ## Migrations and numbers
 
-No SQLite migration. The registry's Postgres migrations are their own set beside the host's. The
-first build step claims a block for its ADRs in [`docs/parallel-work.md`](../parallel-work.md).
+No host migration. The registry's schema is unchanged; the host's database roles are made by the
+operator container, not by a migration. The first build step claims a block for its ADRs in
+[`docs/parallel-work.md`](../parallel-work.md).
 
 ## Suggested build order
 
-1. **Spike in a real account:** a hand-written module (network, database, one service, the load
-   balancer) running a placeholder image and one operator task. Record the time to create and to
-   deploy, a month's cost at the smallest live sizes, and each fact marked below as to confirm.
-2. **The AWS release:** the image, the AWS tarball and manifest, attestations, in `release.yml`.
-3. **The module,** complete, with its tests and its outputs.
-4. **The target in `product.ts`, `cos infra init` and the AWS engine:** locate, preflight, copy,
-   operator task, switch, smoke, state; `cos deploy` and `cos install` against fakes.
-5. **The registry on Postgres** and the `cos client` commands; migrations for every client.
-6. **Upgrade, rollback, status and uninstall;** additive and breaking migrations and the lint.
-7. **Secrets:** the master secret, the KMS key, `cos secret set`, the roles.
-8. **Operations:** the log rule and its test, alarms, `cos restore-test`, the residency report.
-9. **`install-test-aws.yml`,** wired into the release.
-10. **Export, import and remove a client.**
-11. **Docs, the skill and the site.**
+Steps marked "private" are done in `Composable-OS/products`; their pull requests there are recorded
+here.
 
-Steps 2 and 3 can run side by side; 5 and 7 after 4.
+1. **Spike in the owner's account** (private): the module's first cut by hand, the box with a
+   placeholder image, a VPC origin to it, one SSM command, wal-g to S3. Record: memory with both
+   fleets' processes, that a VPC origin reaches a box with its own public address, that CloudFront
+   distribution tenants and their managed certificates work for one client domain, wal-g's
+   archive lag, and the month's cost.
+2. **The image and the sandbox package in the release:** the Dockerfile, `cos release build`
+   building and pushing it, the manifest's `image`, `sandbox` and `contract`, `release.yml` for the
+   fixture host.
+3. **The contract:** `docs/deploying-to-aws.md`, the schema, the parameter's reader in `cos`.
+4. **The AWS engine:** locate, preflight, pull, migrate, sandbox version, units, restart, smoke,
+   record; `cos fleet install` and `upgrade` against fakes; the install test on a box in CI; the
+   Cloudflare engine, `apps/operator` and the Cloudflare install test deleted.
+5. **The client commands over SSM;** rollback, status; additive and breaking migrations and the
+   lint.
+6. **The module, complete** (private): every part of the table above, its tests against the schema,
+   the credentials unit, the backup units, alarms. Staging goes up: acceptance 3, 4, 5, 9, 10.
+7. **Client domains:** the tenant per domain, `cos client hostname add`, the front rules in the web
+   process, `apps/front` deleted.
+8. **Moved to stage 69 step 8.** The builder's checks are built there as a Lambda function
+   (decision 26), with `cos-checks` and its container deleted. This stage keeps only the checks
+   function in the module (step 6) and in the deploy (step 4).
+9. **Backups and the restore drill** (private): the runbook, the drill on staging, its time
+   recorded.
+10. **Docs, the skill and the site.**
 
-To confirm in step 1: the Postgres version RDS offers in the region; that IAM database
-authentication works with the driver's pool; how many certificates one listener takes; that
-Lambda in an isolated subnet starts within stage 69's budget; OpenTofu's S3 state lock; prices.
+Steps 2 and 3 can run side by side; 6 after 1 and 3; 7 after 4.
 
 ## Decided by this spec, open to override
 
-- **One release, two sets of files.** The Workers tarball is untouched.
-- **ECS pulls only from ECR in the region,** never from the public registry at run time.
-- **Every AWS deployment has the registry,** even with one client: one shape, not two.
-- **One database role for the host and one for the operator,** not a role per client.
-- **`cos` never runs `tofu` and never creates infrastructure.** No secret is in the state.
-- **Rollback is of code, not data,** and migrations are additive by default.
-- **Operator commands are tasks inside the network,** not a public admin endpoint.
-- **Certificates are the module's;** a client's own domain is added to `domains` and applied.
-- **Fargate, one NAT gateway, Multi-AZ on for live.** No CDN: the load balancer is the only way in.
-- **The AWS SDK,** not a hand-written client. **One target** for every environment of a product.
+- **No module in this repository and no `cos infra init`.** A root module written by `cos` would be
+  infrastructure code in the public repository by another name. This repository ships the contract
+  document and its schema instead; the private repository writes the module and tests it against
+  the schema.
+- **A product repository builds and publishes its own image** with `cos release build`; this
+  repository publishes the fixture host's.
+- **A Postgres server per fleet on the box,** not two databases in one server: wal-g archives a
+  whole server, so one server would make every restore of live rewind staging too, and decision 9
+  gives each fleet its own database.
+- **`cos` writes the processes' units on the box at each deploy;** the module installs Docker,
+  Postgres, the backup units and the credentials unit, and nothing of the host. The release decides
+  what processes it runs.
+- **The sandbox is called by version number, not through an alias,** so a rollback is one restart.
+- **`cos` creates a client domain's CloudFront tenant,** as it creates the Cloudflare for SaaS
+  hostname today; a client's domain is client data, not infrastructure in the module.
+- **SSM SecureString for secrets, with AWS's own key;** no Secrets Manager or customer KMS key by
+  default, for cost.
+- **The restore drill is a runbook, not a command.** `cos fleet status` shows the last backup times.
+- **Base backups and WAL kept 14 days,** dumps 30 days.
 
 ## Questions for the owner
 
-1. **Whose AWS account holds the first product: ours, or the company's own?** Recommended: its
-   own account, created for it, with us as the operator. A health product's data is then in an
-   account its owner controls, and leaving needs no move.
-2. **Is losing the whole region an accepted risk at first?** Multi-AZ covers a data centre.
-   Copying backups to Melbourne (ap-southeast-4) would keep data in Australia and cover Sydney,
-   at more cost and a second region in the residency statement. Recommended: accept the risk now,
-   say so in the statement, and add the copy when a client asks for it.
-3. **Does the first AWS product need its own web app at launch, and may that run on Cloudflare?**
-   A web app on Cloudflare keeps nothing but every request passes through it. Recommended: launch
-   with the staff app and the mobile app, and give the web app on AWS its own stage, because a
-   residency promise is simplest when nothing of the product runs outside the region.
-4. **The smallest live shape is estimated at US$150 to US$250 a month before use** (database in
-   two zones, load balancer, NAT gateway, a few small tasks), and staging about half. Is that
-   floor acceptable? Recommended: yes for live; staging in one zone. Step 1 replaces the estimate.
+1. **The containers on the box: plain Docker driven by SSM, or ECS on the box?** Decision 24 chose
+   SSM Run Command. With plain Docker, each fleet's AWS role reaches its processes through a small
+   unit of our own (above). ECS with the box as its only instance costs nothing more, gives each
+   process its own role, injects secrets at start and runs the operator container as a task; the
+   deploy would then call ECS's API instead of sending shell commands, still with no SSH and no open
+   port. **Recommended: keep SSM and plain Docker** as decided: fewer moving parts on one box, and
+   the credentials unit is small. Say if ECS is preferred.
+2. **Which certificate shape for client domains?** CloudFront's multi-tenant distributions (a
+   tenant and a managed certificate per domain) are the fit; a distribution per domain is the
+   fallback. **Recommended: tenants,** if step 1 confirms them.
 
 ## Status
 
-Spec proposed (2026-11-26). No build step is built yet.
+Spec proposed (revised 2026-12-14; first proposed 2026-11-26). Not agreed: no step is buildable
+until the owner answers the questions above and agrees the spec. Each build step changes its own
+line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: stage 68, an AWS test account — Spike in a real account: time, cost and the facts to confirm
+- **Step 1** — not built — needs: stage 68, the owner's AWS account, the owner's agreement on the spec — Spike in the owner's account (private)
 
-- **Step 2** — not built — needs: step 1, stage 69 — The AWS release: image, tarball, manifest, attestations
+- **Step 2** — not built — needs: stage 68, stage 69 — The image and the sandbox package in the release
 
-- **Step 3** — not built — needs: step 1, stage 69 — The OpenTofu module, complete, with tests and outputs
+- **Step 3** — not built — needs: step 1 — The contract: the document, the schema, the parameter's reader
 
-- **Step 4** — not built — needs: step 2, step 3 — The target in `product.ts`, `cos infra init` and the AWS engine
+- **Step 4** — not built — needs: step 2, step 3 — The AWS engine; the install test on a box in CI; the Cloudflare engine and the operator's Worker deleted
 
-- **Step 5** — not built — needs: step 4 — The registry on Postgres and the `cos client` commands
+- **Step 5** — not built — needs: step 4 — The client commands over SSM; rollback, status; additive and breaking migrations
 
-- **Step 6** — not built — needs: step 4 — Upgrade, rollback, status, uninstall; additive and breaking migrations
+- **Step 6** — not built — needs: step 1, step 3, stage 92 step 5 — The module, complete (private); staging up on AWS
 
-- **Step 7** — not built — needs: step 4 — Secrets: master secret, KMS key, `cos secret set`, roles
+- **Step 7** — not built — needs: step 4, step 6 — Client domains: tenants, `cos client hostname add`, the front rules in the web process
 
-- **Step 8** — not built — needs: step 5, step 6, step 7 — Operations: logs, alarms, restore test, residency report
+- **Step 8** — superseded — by stage 69 step 8 (ADR 1310 decision 26) — The builder's checks off Cloudflare Containers
 
-- **Step 9** — not built — needs: step 8, an AWS test account — `install-test-aws.yml`, wired into the release
+- **Step 9** — not built — needs: step 6 — Backups and the restore drill (private)
 
-- **Step 10** — not built — needs: step 5 — Export, import and remove a client
-
-- **Step 11** — not built — needs: step 9, step 10 — Docs, the skill and the site
+- **Step 10** — not built — needs: step 5, step 7, step 9 — Docs, the skill and the site
