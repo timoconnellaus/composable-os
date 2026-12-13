@@ -43,10 +43,15 @@ const DAY_SHORT_KEYS = [
   "gym.programs.sundayShort",
 ];
 
-/** A session's day by name: `Monday` (or its first three letters). */
-export function dayName(day: number, short = false): string {
-  const key = (short ? DAY_SHORT_KEYS : DAY_KEYS)[day - 1];
+/** A session's day by name: `Monday` (or its first three letters); none for a numbered session. */
+export function dayName(day: number | undefined, short = false): string {
+  const key = day ? (short ? DAY_SHORT_KEYS : DAY_KEYS)[day - 1] : undefined;
   return key ? t(key) : "";
+}
+
+/** A session by its day when it has one, else by its number: `Mon` or `Session 2`. */
+function sessionWord(session: { day?: number }, index: number, short = false): string {
+  return session.day ? dayName(session.day, short) : t("gym.programs.sessionN", { n: index + 1 });
 }
 
 // --- Sets as the builder words them --------------------------------------------------------------
@@ -61,6 +66,8 @@ export function restText(seconds: number): string {
 export function setTarget(set: SetTarget): string {
   if (set.kind === "reps") return set.repsMax ? `${set.reps}–${set.repsMax}` : String(set.reps);
   if (set.kind === "time") return t("gym.programs.secondsShort", { seconds: set.seconds });
+  if (set.kind === "distance") return t("gym.programs.metres", { metres: set.metres });
+  if (set.kind === "max") return t("gym.programs.max");
   return set.holds && set.holds > 1
     ? t("gym.programs.holdsHold", { holds: set.holds, seconds: set.seconds })
     : t("gym.programs.secondsHold", { seconds: set.seconds });
@@ -132,7 +139,7 @@ export function setCells(set: SetTarget, count?: number): SetCellData[] {
       value: set.repsMax ? `${set.reps}–${set.repsMax}` : String(set.reps),
       whole: true,
     });
-  else
+  else if (set.kind === "time" || set.kind === "hold")
     cells.push({
       key: "seconds",
       label: set.kind === "hold" ? t("gym.programs.hold") : t("gym.programs.time"),
@@ -365,7 +372,7 @@ export function copyRulesOf(
   if (sets.some((set) => set.load)) rules.push({ id: "load", rule: { kind: "load", step: 2.5 } });
   if (sets.some((set) => set.kind === "reps"))
     rules.push({ id: "reps", rule: { kind: "reps", step: 1 } });
-  if (sets.some((set) => set.kind !== "reps"))
+  if (sets.some((set) => set.kind === "time" || set.kind === "hold"))
     rules.push({ id: "seconds", rule: { kind: "seconds", step: 5 } });
   return rules.map((r) => ({
     ...r,
@@ -462,14 +469,18 @@ export function placeWords(layout: Layout, at: Place): string {
   const block = at.block !== undefined ? session.blocks[at.block] : undefined;
   const item = block && at.item !== undefined ? block.items[at.item] : undefined;
   const label = item?.label ?? block?.label;
-  return `${words[0]}, ${dayName(session.day, true)}${label ? ` ${label}` : ""}`;
+  return `${words[0]}, ${sessionWord(session, at.session ?? 0, true)}${label ? ` ${label}` : ""}`;
 }
 
 /** A session's place in the program: `Base · Week 1 · Monday` (a week's label is its phase). */
 export function sessionWhen(layout: Layout, week: number, session: number): string {
   const w = layout.weeks[week];
   const s = w?.sessions[session];
-  return [w?.label?.trim(), t("gym.programs.weekN", { n: week + 1 }), s ? dayName(s.day) : ""]
+  return [
+    w?.label?.trim(),
+    t("gym.programs.weekN", { n: week + 1 }),
+    s ? sessionWord(s, session) : "",
+  ]
     .filter(Boolean)
     .join(" · ");
 }
@@ -483,7 +494,7 @@ export function sessionChoice(
 ): string {
   const s = layout.weeks[week]?.sessions[session];
   if (!s) return "";
-  return [withWeek ? t("gym.programs.weekN", { n: week + 1 }) : "", dayName(s.day), s.name]
+  return [withWeek ? t("gym.programs.weekN", { n: week + 1 }) : "", sessionWord(s, session), s.name]
     .filter(Boolean)
     .join(" · ");
 }
@@ -529,7 +540,7 @@ export function contentsOf(
     week.sessions.forEach((session, s) => {
       group?.rows.push({
         id: `week-${w}-session-${s}`,
-        title: session.name,
+        title: session.name ?? t("gym.programs.sessionN", { n: s + 1 }),
         detail: dayName(session.day),
         level: "inner",
         state: s === (open.session ?? 0) ? "current" : "rest",
@@ -867,6 +878,8 @@ function cellOf(p: Prescription | undefined, names: BankNames | null, rounds = f
 
 /** A set with only what it asks for (reps, a time, a hold), so sets that differ in load run together. */
 function mainOnly(kind: SetTarget["kind"], set: Record<string, unknown>): SetTarget {
+  if (kind === "distance") return { kind, metres: set.metres } as SetTarget;
+  if (kind === "max") return { kind, of: set.of } as SetTarget;
   return (
     kind === "reps"
       ? { kind, reps: set.reps, ...(set.repsMax ? { repsMax: set.repsMax } : {}) }
@@ -877,7 +890,8 @@ function mainOnly(kind: SetTarget["kind"], set: Record<string, unknown>): SetTar
 /** What a set asks for as a table cell reads it: `5`, `6–8`, `0:08`. */
 function cellTarget(set: SetTarget): string {
   if (set.kind === "reps") return set.repsMax ? `${set.reps}–${set.repsMax}` : String(set.reps);
-  return restText(set.seconds);
+  if (set.kind === "time" || set.kind === "hold") return restText(set.seconds);
+  return setTarget(set);
 }
 
 /** The loads of some sets on one line: `60–70%`, `10 kg`, nothing when none has one. */
@@ -1128,8 +1142,8 @@ export function firstWeekSessions(
 ): { id: string; label: string; name: string; facts: string }[] {
   return (layout.weeks[0]?.sessions ?? []).map((s, i) => ({
     id: `s${i}`,
-    label: dayName(s.day, true),
-    name: s.name,
+    label: sessionWord(s, i, true),
+    name: s.name ?? "",
     facts: s.focus ?? "",
   }));
 }

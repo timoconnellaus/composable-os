@@ -70,7 +70,8 @@ the sidebar with its settings link, then the places across the business. The own
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
   exercise bank, who has what, and Progressions (their list until the library screen is drawn;
-  each person's levels and level changes are left out of the menu). The builder is "the sheet" (the owner,
+  each person's levels and level changes are left out of the menu, and so are the gym's phases and
+  saved warm-ups, kept in the class program builder). The builder is "the sheet" (the owner,
   2026-12-12): a block is a letter in the margin with a line down it, an exercise a flat row whose
   sets are a grid of cells typed into, a progression a ladder of levels each with its own sets, a
   week's sessions tabs (a class's by day, one person's numbered). One person's program shows where
@@ -139,6 +140,12 @@ The reasons are written elsewhere; read them, do not copy them here.
   `course` kind, shown as Online), done from the day a person joins in numbered sessions, sold as
   a course; a membership plan ticked "Includes online courses" gives every online course; the
   program library and linked copies.
+- [ADR 1290](../../docs/adr/1290-class-programs-follow-the-timetable.md): a class program's
+  sessions are numbered 1, 2, 3 (no weekday); each class in the timetable runs one of them, set on
+  its series, and a class type runs a queue of programs from a start week.
+- [ADR 1300](../../docs/adr/1300-the-class-program-builder.md): the class program builder: the
+  gym's phases (Base, Build, Peak, Deload, Test), kinds of block, the set table, a coach's note no
+  member sees, saved warm-ups.
 - [Stage 79's spec](../../docs/stages/79-places-and-presets.md).
 - The mockups in [`.kim/mockups/`](../../.kim/mockups/).
 

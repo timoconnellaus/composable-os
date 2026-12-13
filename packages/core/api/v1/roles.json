@@ -84,8 +84,10 @@
       "read": [
         "programs.assignment",
         "programs.exercise",
+        "programs.phase",
         "programs.progression",
-        "programs.session"
+        "programs.session",
+        "programs.warmup"
       ],
       "operations": [
         "access.mine",

@@ -132,8 +132,8 @@ function layout(): Layout {
   };
 }
 
-/** Bookings' class type (stage 78, ADR 0980), which Programs requires. */
-const BOOKINGS = { knownObjects: ["bookings.classtype"] };
+/** Bookings' class type (stage 78, ADR 0980), which Programs requires, and its series (ADR 1290). */
+const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
 
 function hostWith() {
   const host = createTestHost(programs, {

@@ -23,8 +23,9 @@ describe("a program as data", () => {
     const { layout, problems } = layoutOf(PROGRAM, bank);
     expect(problems).toEqual([]);
     expect(validateDocument(LAYOUT_SCHEMA, layout)).toMatchObject({ ok: true });
+    // A class program's sessions are numbered, with no weekday (ADR 1290).
     const [monday, thursday] = layout.weeks[0]?.sessions ?? [];
-    expect([monday?.day, thursday?.day]).toEqual([1, 4]);
+    expect([monday?.day, thursday?.name]).toEqual([undefined, "Thursday"]);
     expect(monday?.warmup).toEqual({
       text: "Wrists, shoulders and a light forward fold\n- Wrist circles",
       exercises: [{ exercise: idOf("Scap push ups"), sets: [{ kind: "reps", reps: 10 }] }],
@@ -56,7 +57,7 @@ describe("a program as data", () => {
       exercises: [
         {
           exercise: idOf("Ring rows"),
-          sets: Array(4).fill({ kind: "reps", reps: 5, tempo: "5050", load: 10 }),
+          sets: Array(4).fill({ kind: "reps", reps: 5, tempo: "5050", rpe: 7 }),
         },
       ],
       notes: [{ text: "elevate the feet to make it harder" }],

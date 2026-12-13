@@ -39,5 +39,6 @@ export const EXERCISE_OPTIONS = {
     { value: "reps", label: "Reps" },
     { value: "time", label: "Time" },
     { value: "hold", label: "Hold" },
+    { value: "distance", label: "Distance" },
   ],
 } as const satisfies Record<string, readonly { value: string; label: string }[]>;

@@ -10642,7 +10642,7 @@
     },
     {
       "name": "x.programs.classToday",
-      "description": "A class type's sessions on a date (default today, UTC), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. Notes for coaches only are left out for members. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A class type's sessions on a date (default today, UTC), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId: that one class's), with the classes whose number the week lacks in `missing`; a member, who does not read the timetable, gets every session of the week. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -10657,6 +10657,12 @@
           "date": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "seriesId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "One weekly class (bookings.series): the session it runs"
           }
         },
         "required": ["classTypeId"],
@@ -10686,8 +10692,12 @@
                   "type": ["number", "null"]
                 },
                 "number": {
-                  "description": "Session 1, 2, 3 of its assignment, in order (stage 93 step 19)",
+                  "description": "Session 1, 2, 3 of its assignment, in order (stage 93 step 19); of its week when weekly",
                   "type": ["number", "null"]
+                },
+                "weekly": {
+                  "type": "boolean",
+                  "description": "A queued class program's session (stage 93 step 20): run on any day of its week; its sets are logged with the class's date"
                 },
                 "day": {
                   "type": ["number", "null"]
@@ -10785,6 +10795,17 @@
                     "required": ["id", "name", "video", "cues", "measure", "last"],
                     "additionalProperties": false
                   }
+                },
+                "label": {
+                  "type": "string",
+                  "description": "How a person reads it: Handstands 1 · Press day, or Bodyweight for one a week"
+                },
+                "series": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The weekly classes (bookings.series) that run it that day; empty when not known (a member, or a session dated by weekday)"
                 }
               },
               "required": [
@@ -10802,13 +10823,35 @@
                 "focus",
                 "state",
                 "plan",
-                "exercises"
+                "exercises",
+                "label",
+                "series"
               ],
               "additionalProperties": false
             }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seriesId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": ["string", "null"]
+                },
+                "number": {
+                  "type": "number"
+                }
+              },
+              "required": ["seriesId", "title", "number"],
+              "additionalProperties": false
+            },
+            "description": "Weekly classes that day whose session number the week does not have: they run none"
           }
         },
-        "required": ["date", "sessions"],
+        "required": ["date", "sessions", "missing"],
         "additionalProperties": false
       },
       "invalidates": [],
@@ -11371,6 +11414,11 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Staff: the person. A member is always themselves."
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "A queued class session (weekly): the class's date, in the session's week (default today)"
           }
         },
         "required": ["sessionId", "item", "setNumber", "actual"],
@@ -11901,8 +11949,12 @@
                 "type": ["number", "null"]
               },
               "number": {
-                "description": "Session 1, 2, 3 of its assignment, in order (stage 93 step 19)",
+                "description": "Session 1, 2, 3 of its assignment, in order (stage 93 step 19); of its week when weekly",
                 "type": ["number", "null"]
+              },
+              "weekly": {
+                "type": "boolean",
+                "description": "A queued class program's session (stage 93 step 20): run on any day of its week; its sets are logged with the class's date"
               },
               "day": {
                 "type": ["number", "null"]
@@ -12013,6 +12065,11 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Staff: the person. A member is always themselves."
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "A queued class session (weekly): the class's date, whose sets are read"
           }
         },
         "required": ["sessionId"],
@@ -12037,8 +12094,12 @@
                 "type": ["number", "null"]
               },
               "number": {
-                "description": "Session 1, 2, 3 of its assignment, in order (stage 93 step 19)",
+                "description": "Session 1, 2, 3 of its assignment, in order (stage 93 step 19); of its week when weekly",
                 "type": ["number", "null"]
+              },
+              "weekly": {
+                "type": "boolean",
+                "description": "A queued class program's session (stage 93 step 20): run on any day of its week; its sets are logged with the class's date"
               },
               "day": {
                 "type": ["number", "null"]
@@ -12305,8 +12366,12 @@
                   "type": ["number", "null"]
                 },
                 "number": {
-                  "description": "Session 1, 2, 3 of its assignment, in order (stage 93 step 19)",
+                  "description": "Session 1, 2, 3 of its assignment, in order (stage 93 step 19); of its week when weekly",
                   "type": ["number", "null"]
+                },
+                "weekly": {
+                  "type": "boolean",
+                  "description": "A queued class program's session (stage 93 step 20): run on any day of its week; its sets are logged with the class's date"
                 },
                 "day": {
                   "type": ["number", "null"]

@@ -161,7 +161,13 @@ export function NewProgram({
   const sourceLayout = layoutOf(source);
 
   const weeks = chosenWeeks ?? (sourceLayout?.weeks.length || 8);
-  const sourceDays = [...new Set(sourceLayout?.weeks[0]?.sessions.map((s) => s.day) ?? [])];
+  const sourceDays = [
+    ...new Set(
+      (sourceLayout?.weeks[0]?.sessions ?? [])
+        .map((s) => s.day)
+        .filter((d): d is number => d !== undefined),
+    ),
+  ];
   const days =
     chosenDays ?? (sourceDays.length ? sourceDays : forClass ? [1, 3, 5] : spreadDays(3));
   const sourcePhases = sourceLayout?.weeks.map((w) => w.label?.trim() ?? "") ?? [];

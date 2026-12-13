@@ -2192,12 +2192,12 @@ export function ProgramDocument({
                     <SessionHeader
                       className="self-stretch"
                       kind={person ? "person" : "class"}
-                      title={session.name}
+                      title={session.name ?? ""}
                       titleEdit={
                         <InlineEdit
                           className="-ml-1.5"
                           label={t("gym.programs.sessionName")}
-                          value={session.name}
+                          value={session.name ?? ""}
                           onValueChange={(name) =>
                             change(layoutEdits.setSession(layout, at, { name }))
                           }

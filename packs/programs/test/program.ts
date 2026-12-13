@@ -33,7 +33,6 @@ export const PROGRAM: ProgramData = {
       sessions: [
         {
           name: "Monday",
-          day: 1,
           focus: "Slow, controlled reps",
           warmup: {
             text: "Wrists, shoulders and a light forward fold\n- Wrist circles",
@@ -93,7 +92,7 @@ export const PROGRAM: ProgramData = {
                 {
                   label: "A2",
                   exercises: [
-                    { exercise: "Ring rows", sets: reps(5, 4, { tempo: "5050", load: 10 }) },
+                    { exercise: "Ring rows", sets: reps(5, 4, { tempo: "5050", rpe: 7 }) },
                   ],
                   notes: [{ text: "elevate the feet to make it harder" }],
                 },
@@ -148,7 +147,6 @@ export const PROGRAM: ProgramData = {
         },
         {
           name: "Thursday",
-          day: 4,
           blocks: [
             {
               label: "A",
