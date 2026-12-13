@@ -437,8 +437,11 @@ export function ClassBuilder({
             aria-label={t("gym.programs.builder.notPublishedYet")}
           />
         ) : null}
-        {state === "saved" ? <CheckIcon className="size-4" aria-hidden /> : null}
-        {state === "saved" ? t("gym.programs.builder.saved") : t("gym.programs.builder.saving")}
+        {/* A phone has no room for it beside the title (The session, phone). */}
+        <span className={cn("flex items-center gap-1", phone && "sr-only")}>
+          {state === "saved" ? <CheckIcon className="size-4" aria-hidden /> : null}
+          {state === "saved" ? t("gym.programs.builder.saved") : t("gym.programs.builder.saving")}
+        </span>
       </span>
     );
   const undoTip = undoLabel(base);
@@ -625,13 +628,15 @@ export function ClassBuilder({
   const runsOf = layout.phases ?? [];
   const strip = (
     <ul
-      className="flex gap-2 overflow-x-auto pb-1 phone:-mx-4 phone:px-4"
+      className="flex min-w-0 gap-2 overflow-x-auto pb-1 phone:-mx-4 phone:px-4"
       data-testid="phase-strip"
     >
-      {tiles.map((tile) => (
+      {tiles.map((tile, i) => (
         <WeekTileView
           key={tile.week}
           tile={tile}
+          joinLeft={tile.run !== null && tiles[i - 1]?.run === tile.run}
+          joinRight={tile.run !== null && tiles[i + 1]?.run === tile.run}
           phone={phone}
           name={phaseOf(tile.phase)?.name ?? ""}
           colour={phaseOf(tile.phase)?.colour ?? null}
@@ -734,12 +739,7 @@ export function ClassBuilder({
           }
         />
       ))}
-      <li
-        className={cn(
-          "flex shrink-0 flex-col gap-1",
-          phone ? "w-14" : "w-24 flex-1 min-w-24 max-w-52",
-        )}
-      >
+      <li className={cn("flex shrink-0 flex-col gap-1", phone ? "w-11" : "w-34")}>
         {phone ? null : (
           <span className="text-xs text-muted-foreground tabular-nums">
             {layout.weeks.length + 1}
@@ -748,7 +748,7 @@ export function ClassBuilder({
         <Pressable
           className={cn(
             "grid place-items-center rounded-md border border-dashed border-border text-foreground hover:bg-muted",
-            phone ? "h-14" : "h-16",
+            phone ? "h-11" : "h-16",
           )}
           press={{
             onClick: () => {
@@ -767,7 +767,7 @@ export function ClassBuilder({
   // --- The session pills ---
   const pillRow = (
     <ul
-      className="flex items-center gap-2 overflow-x-auto pb-1 phone:-mx-4 phone:px-4"
+      className="flex min-w-0 items-center gap-2 overflow-x-auto pb-1 phone:-mx-4 phone:px-4"
       data-testid="session-pills"
     >
       {pills.map((pill, i) => (
@@ -949,7 +949,7 @@ export function ClassBuilder({
     <TooltipProvider delayDuration={300}>
       <div
         style={page}
-        className="relative flex flex-col"
+        className="relative flex min-w-0 flex-col"
         data-testid="program-builder"
         data-save={state}
         data-mode={mode}
@@ -975,14 +975,14 @@ export function ClassBuilder({
           description={isNew || mode === "whole" ? null : title}
           tabs={
             mode === "whole" ? null : (
-              <div className="flex flex-col gap-3 pt-2">
+              <div className="flex min-w-0 flex-col gap-3 pt-2">
                 {strip}
                 {pillRow}
               </div>
             )
           }
         />
-        <div className="flex flex-col gap-4 px-6 py-6 phone:px-4 phone:pb-24">
+        <div className="flex min-w-0 flex-col gap-4 px-6 py-6 phone:px-4 phone:pb-24">
           {isNew ? (
             <Input
               autoFocus
@@ -1084,6 +1084,8 @@ export function ClassBuilder({
 /** One week's tile on the strip: its phase's colour, solid when written, striped when it repeats. */
 function WeekTileView({
   tile,
+  joinLeft,
+  joinRight,
   phone,
   name,
   colour,
@@ -1098,6 +1100,9 @@ function WeekTileView({
   menu,
 }: {
   tile: WeekTile;
+  /** The week before is in the same run of its phase: the two tiles meet (one band a phase). */
+  joinLeft: boolean;
+  joinRight: boolean;
   phone: boolean;
   name: string;
   colour: string | null;
@@ -1118,7 +1123,8 @@ function WeekTileView({
     <li
       className={cn(
         "flex shrink-0 flex-col gap-1",
-        phone ? (tile.repeat ? "w-14" : "w-24") : "min-w-24 flex-1",
+        phone ? (tile.repeat ? "w-12" : "w-16") : "w-34",
+        joinLeft && "-ml-2",
       )}
       onContextMenu={(e) => {
         e.preventDefault();
@@ -1130,8 +1136,10 @@ function WeekTileView({
       <div
         className={cn(
           "relative flex flex-col justify-between overflow-hidden rounded-md p-3 text-foreground",
-          phone ? "h-14 p-2" : "h-16",
+          phone ? "h-11 px-2 py-1 text-xs" : "h-16",
           !colour && "bg-muted",
+          joinLeft && "rounded-l-none border-l border-foreground/30",
+          joinRight && "rounded-r-none",
           selected && "ring-2 ring-foreground ring-inset",
         )}
         style={
@@ -1165,7 +1173,10 @@ function WeekTileView({
         ) : (
           <>
             <Pressable
-              className="relative z-10 w-fit truncate text-sm font-semibold"
+              className={cn(
+                "relative z-10 w-fit truncate font-semibold",
+                phone ? "text-xs" : "text-sm",
+              )}
               press={{
                 onClick: onName,
                 "aria-label": t("gym.programs.builder.phaseOfWeek", { n }),
@@ -1302,7 +1313,9 @@ function SessionPill({
             press={{
               onClick: onSelect,
               "aria-current": selected ? "true" : undefined,
-              "aria-label": t("gym.programs.builder.pill", { n: number, name }),
+              "aria-label": named
+                ? t("gym.programs.builder.pill", { n: number, name })
+                : t("gym.programs.sessionN", { n: number }),
             }}
           >
             {name}

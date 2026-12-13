@@ -672,7 +672,7 @@ function BlockKinds({
   const trigger = (
     <Button
       variant="ghost"
-      className="text-muted-foreground"
+      className="self-start text-muted-foreground"
       aria-expanded={open}
       onClick={() => onOpenChange(!open)}
     >
@@ -712,7 +712,7 @@ function BlockKinds({
       </>
     );
   return (
-    <div className="flex flex-col gap-2 self-stretch">
+    <div className={cn("flex flex-col gap-2", open && "w-full")}>
       {trigger}
       {open ? (
         <div
@@ -973,6 +973,7 @@ function CardView({
           name={name}
           rounds={rounds}
           coachNote={coachNote}
+          weighted={lookup.exercise(p.exercise)?.measure === "weight_reps"}
           onChange={(next, label) =>
             onChange({ ...item, exercises: [next, ...item.exercises.slice(1)] }, label)
           }
@@ -1062,27 +1063,39 @@ function LevelTable({ item, lookup }: { item: Item; lookup: Lookup }) {
 
 // --- An open card ----------------------------------------------------------------------------------
 
-type Extra = "percent" | "rpe" | "tempo";
+/** A column's name in the set table: Load, % of best, RPE, Tempo. */
+const columnWord = (k: "load" | "percent" | "rpe" | "tempo") =>
+  k === "load" ? t("gym.programs.load") : t(`gym.programs.column.${k}`);
+
+type Extra = "load" | "percent" | "rpe" | "tempo";
 
 function OpenCard({
   p,
   name,
   rounds,
   coachNote,
+  weighted,
   onChange,
 }: {
   p: Prescription;
   name: string;
   rounds: number | null;
   coachNote: boolean;
+  /** Its exercise is lifted with a load: the load column is always there. */
+  weighted: boolean;
   onChange: (next: Prescription, label: string) => void;
 }) {
   const [added, setAdded] = useState<Extra[]>([]);
   const counted = countedOf(p.sets[0]);
   const has = (k: Extra) =>
     p.sets.some((s) => (s as unknown as Record<string, unknown>)[k] !== undefined);
-  const extras = (["percent", "rpe", "tempo"] as const).filter((k) => has(k) || added.includes(k));
-  const offer = columnsToOffer(p.sets, extras);
+  const extras = (["load", "percent", "rpe", "tempo"] as const).filter(
+    (k) => has(k) || added.includes(k) || (k === "load" && weighted),
+  );
+  const offer = columnsToOffer(
+    p.sets,
+    extras.filter((k) => k !== "load"),
+  );
   const sets = (next: SetTarget[]) =>
     onChange(
       { ...p, sets: next },
@@ -1170,7 +1183,7 @@ function OpenCard({
               </DropdownMenu>
             </TableHead>
             {extras.map((k) => (
-              <TableHead key={k}>{t(`gym.programs.column.${k}`)}</TableHead>
+              <TableHead key={k}>{columnWord(k)}</TableHead>
             ))}
             <TableHead className="w-10 text-right">
               {offer.length ? (
@@ -1222,7 +1235,7 @@ function OpenCard({
                   <TypedCell
                     label={t("gym.programs.builder.setColumn", {
                       n: i + 1,
-                      column: t(`gym.programs.column.${k}`),
+                      column: columnWord(k),
                     })}
                     value={String((set as unknown as Record<string, unknown>)[k] ?? "")}
                     onCommit={(text) => {
@@ -1379,7 +1392,9 @@ function WarmupCard({
             ) : null}
           </span>
           <span className="text-sm text-muted-foreground">
-            {t("gym.programs.builder.nExercises", { n: exercises.length })}
+            {exercises.length === 1
+              ? t("gym.programs.builder.oneExercise")
+              : t("gym.programs.builder.nExercises", { n: exercises.length })}
           </span>
         </Pressable>
         <Button

@@ -238,6 +238,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       "training.ts",
       "display.ts",
       "exercise-options.ts",
+      "timetable.ts",
     ].map((file) => [file, readFileSync(join(root, "packs/programs", file), "utf8")]),
   );
   // And Courses (stage 42), which requires Programs, the same way, for its e2e specs.

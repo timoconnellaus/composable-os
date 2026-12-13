@@ -396,6 +396,8 @@ export function NewProgram({
                     className={phone ? "h-11" : "h-9"}
                     size={phone ? "touch" : "default"}
                     value="class"
+                    // A new class program starts in the gym's first phase, so it waits for them.
+                    disabled={phaseList.isPending}
                   >
                     {t("gym.programs.aClass")}
                   </ToggleGroupItem>

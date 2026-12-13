@@ -292,6 +292,80 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   await expect(page.getByRole("button", { name: /^New / })).toHaveCount(0);
 });
 
+// Stage 93 step 21: a class program is built in the class builder (gym.figcraft, "Class builder"):
+// it opens at once with one week and session 1, a block and its first exercise are added in place,
+// the card opens on its sets, a session and a week are added, undo takes the last change back, the
+// session is reordered, and Publish makes version 1. What the host holds is read back.
+test("a coach builds a class program and publishes it", async ({ page }) => {
+  test.setTimeout(180_000);
+  const bank = await setUp(page);
+  const rowName = (
+    await op<{ values: { name: string } }>(page.request, "record.get", {
+      object: "programs.exercise",
+      id: bank.row,
+    })
+  ).values.name;
+  await page.goto(block("programs-builder", "ProgramWorkspace"));
+  await page
+    .getByTestId("program-list")
+    .getByRole("button", { name: "New program" })
+    .first()
+    .click();
+  await page.getByTestId("new-program").getByRole("radio", { name: "A class" }).click();
+  const builder = page.getByTestId("program-builder");
+  await expect(builder).toBeVisible();
+  // A new program: its name first, one week and session 1.
+  const title = unique("Strength ");
+  await builder.getByLabel("Program name").fill(title);
+  await builder.getByLabel("Program name").press("Enter");
+  await expect(builder.getByTestId("week-tile")).toHaveCount(1);
+  await expect(builder.getByTestId("session-pill")).toHaveCount(1);
+  // A block of rounds, its first exercise found by typing.
+  await builder.getByRole("button", { name: "Block", exact: true }).click();
+  await builder.getByTestId("block-kinds").getByRole("button", { name: "Rounds" }).click();
+  await builder.getByLabel("Search exercises").fill(rowName);
+  await builder.getByRole("option", { name: rowName }).click();
+  const card = builder.getByTestId("class-card").first();
+  await expect(card).toContainText(rowName);
+  await expect(builder.getByTestId("class-block").first()).toContainText("A");
+  // The card opens on its sets.
+  await card.getByRole("button", { name: `A1 ${rowName}` }).click();
+  await expect(card.getByTestId("set-table")).toBeVisible();
+  await card.getByRole("button", { name: "More rest" }).click();
+  await saved(builder);
+  // A second session, then a second week; undo takes the week back.
+  await builder.getByRole("button", { name: "Add a session" }).click();
+  await expect(builder.getByTestId("session-pill")).toHaveCount(2);
+  await builder.getByRole("button", { name: "Add a week" }).click();
+  await expect(builder.getByTestId("week-tile")).toHaveCount(2);
+  await builder.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(builder.getByTestId("week-tile")).toHaveCount(1);
+  // Reorder folds session 1 to one line a card, each with its handle.
+  await builder.getByRole("button", { name: "Session 1", exact: true }).click();
+  await builder.getByRole("button", { name: "Reorder", exact: true }).click();
+  await expect(builder).toHaveAttribute("data-mode", "reorder");
+  await expect(builder.getByRole("img", { name: "Drag A1" })).toBeVisible();
+  await builder.getByRole("button", { name: "Done", exact: true }).click();
+  await saved(builder);
+  // Published as version 1; the host holds the class program with its block and sessions.
+  await builder.getByTestId("publish").first().click();
+  await expect(builder.getByTestId("builder-said")).toHaveText("Published as version 1");
+  const made = await op<{ items: { id: string; values: Record<string, unknown> }[] }>(
+    page.request,
+    "record.list",
+    { object: "programs.program", filter: { field: "title", op: "eq", value: title } },
+  );
+  type Held = { blocks: { items: unknown[] }[] };
+  const program = made.items[0] as {
+    values: { kind: string; layout: { weeks: { sessions: Held[] }[] } };
+  };
+  expect(program.values.kind).toBe("class");
+  expect(program.values.layout.weeks).toHaveLength(1);
+  const [first, second] = program.values.layout.weeks[0]?.sessions ?? [];
+  expect(second?.blocks).toEqual([]);
+  expect(first?.blocks[0]?.items[0]).toMatchObject({ exercises: [{ exercise: bank.row }] });
+});
+
 // On a phone the session is read down the page: a long warm-up wraps inside the screen and is
 // never cut at its edge (the sheet, 2026-12-12). Layout only a browser can measure, so it is here.
 test("a coach reads a long warm-up on a phone", { tag: "@phone" }, async ({ page }) => {

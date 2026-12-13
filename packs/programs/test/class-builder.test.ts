@@ -265,7 +265,7 @@ describe("undo and Publish's list", () => {
     const names: Record<string, string> = { ex_hollow: "Hollow hold" };
     const list = publishChanges(published, working, (id) => names[id] ?? id);
     expect(list.map((c) => [c.where, c.what])).toEqual([
-      ["Session 2", "Added"],
+      ["Every week", "Session 2 added"],
       ["Week 2", "Made different from its phase's first week"],
       ["Week 2 · Session 1 · B1", "Hollow hold 8 → 10"],
     ]);

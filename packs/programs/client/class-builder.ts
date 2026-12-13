@@ -959,14 +959,16 @@ export function publishChanges(
   for (let n = sb; n < sa; n += 1)
     out.push({
       id: `session-${n}`,
-      where: t("gym.programs.sessionN", { n: n + 1 }),
-      what: t("gym.programs.removed"),
+      // A session is added or removed in every week.
+      where: t("gym.programs.builder.everyWeek"),
+      what: changeWords.sessionRemoved(n + 1),
     });
   for (let n = sa; n < sb; n += 1)
     out.push({
       id: `session-${n}`,
-      where: t("gym.programs.sessionN", { n: n + 1 }),
-      what: t("gym.programs.added"),
+      // A session is added or removed in every week.
+      where: t("gym.programs.builder.everyWeek"),
+      what: changeWords.sessionAdded(n + 1),
     });
   // Each week's sessions, as they run.
   const weeks = Math.min(before.weeks.length, working.weeks.length);
