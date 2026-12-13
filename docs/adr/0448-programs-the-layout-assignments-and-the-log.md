@@ -329,3 +329,11 @@ weeks named by their phases) is made by the pack's client (`startingLayout`) and
 layout schema stays the rule. Proof: `packs/programs/test/standing.test.ts`, `sheet.test.ts`,
 `apps/runner/test/programs-history.test.ts` and `programs-coach.test.ts`, and
 `apps/app/e2e/programs.spec.ts`.
+
+*Amended 2026-12-13:* a class program's sessions are numbered, not tied to weekdays; each weekly
+class in the timetable runs one session number, and a class type runs a queue of programs, each
+from a start week. See [ADR 1290](1290-class-programs-follow-the-timetable.md). Not built yet.
+
+*Amended 2026-12-13:* the class program builder is redesigned, and the layout gains the gym's
+phases by reference, block kinds, a card's two notes and saved warm-ups; class programs carry no
+weights. See [ADR 1300](1300-the-class-program-builder.md). Not built yet.

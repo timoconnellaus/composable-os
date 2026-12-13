@@ -190,7 +190,7 @@ describe("a program as data (criterion 8)", () => {
     expect(again).toMatchObject({ programId: first.programId, outcome: "unchanged" });
     const thursday = JSON.parse(JSON.stringify(DATA)) as ProgramData;
     const second = thursday.weeks[0]?.sessions[1];
-    if (second) second.day = 5;
+    if (second) second.name = "Pull";
     const changed = await run<Out>(
       "x.programs.programSave",
       { program: thursday, key },

@@ -2940,7 +2940,12 @@ order, retries what fails and outlives the screen; fourteen blocks (the program 
 exercise bank, today and session, class today, history and progress, past sessions, the coach's
 client view; web and native) are built on it. In development
 `apps/app` mounts any pack's web block at `/blocks` (ADR 0424, amended); the bank, the builder and
-the client view are its screens in the admin (stage 47, ADR 0660).
+the client view are its screens in the admin (stage 47, ADR 0660). Decided, not built (stage 93 step 20,
+ADR 1290): a class program's sessions are numbered with no weekday, each weekly class
+(`bookings.series`) runs one, and a class type runs a queue of programs, each from a start week. The
+class program builder is redesigned (stage 93 step 21, ADR 1300): the gym's phases as labels on a
+strip of weeks with looped repeats, cards that open, block kinds, a reorder view, the whole program
+as a grid, saving as you go with Publish, one undo, and the same on a phone.
 
 **Bookings** (`packs/bookings`, stage 31a, step 3 the spine, steps 4 and 5 spending and the
 waitlist; [ADRs 0504](adr/0504-the-bookings-pack.md) and [0520](adr/0520-a-waitlist-on-a-claimant.md)):

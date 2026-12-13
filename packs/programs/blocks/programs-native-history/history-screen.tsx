@@ -66,7 +66,8 @@ export function historyProps(
 const short = (logged: LoggedSet, target: ReturnType<typeof sessionSets>[number]["target"]) =>
   target !== null &&
   ((target.kind === "reps" && (logged.actual.reps ?? 0) < (target.reps ?? 0)) ||
-    (target.kind !== "reps" && (logged.actual.seconds ?? 0) < (target.seconds ?? 0)));
+    ((target.kind === "time" || target.kind === "hold") &&
+      (logged.actual.seconds ?? 0) < (target.seconds ?? 0)));
 
 /** A past session's props: its sets by exercise, in the plan's order, each as it was logged. */
 export function pastSessionProps(

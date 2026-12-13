@@ -37,7 +37,7 @@ One exercise of the bank every program is built from.
 | `secondType` | `select` | Second type |   | one of `strength`, `power`, `muscle`, `muscularEndurance`, `conditioning`, `aerobicEndurance`, `skill`, `mobility`, `stability`, `recovery` | Another kind of training it also is, never the main one. Counts half. |
 | `area` | `multiSelect` | Body areas |   | one of `push`, `pull`, `legs`, `core`, `fullBody` | What it works: one or two of push, pull, legs, core and full body. |
 | `joints` | `multiSelect` | Joints and regions |   | one of `shoulders`, `wrists`, `spine`, `hips`, `legs`, `core`, `upper` |   |
-| `measure` | `select` | Measured by | yes | one of `weight_reps`, `reps`, `time`, `hold`; default `"reps"` | What one set of it records. |
+| `measure` | `select` | Measured by | yes | one of `weight_reps`, `reps`, `time`, `hold`, `distance`; default `"reps"` | What one set of it records. |
 | `easier` | `relation` | Easier versions |   | to `programs.exercise`, many |   |
 | `harder` | `relation` | Harder versions |   | to `programs.exercise`, many |   |
 
@@ -186,6 +186,7 @@ A published version of a program given to a person or to a class type from a sta
 | `startDate` | `date` | Starts | yes |   |   |
 | `endDate` | `date` | Ends |   |   |   |
 | `sessionCount` | `number` | Sessions |   | min 0; read-only |   |
+| `weekly` | `boolean` | Runs by session number |   | read-only | A class program in its class type's queue: each weekly class runs the session its timetable line names, from the start week until the next program starts. |
 | `numbered` | `boolean` | Done in order |   | read-only |   |
 | `startLevel` | `select` | Starting level |   | one of `pick`, `test`, `first`; read-only |   |
 | `state` | `select` | State |   | one of `generating`, `active`, `ended`, `cancelled` |   |
@@ -259,7 +260,8 @@ A published version of a program given to a person or to a class type from a sta
       "endDate",
       "state",
       "numbered",
-      "startLevel"
+      "startLevel",
+      "weekly"
     ],
     "write": []
   },
@@ -271,7 +273,8 @@ A published version of a program given to a person or to a class type from a sta
       "classType",
       "startDate",
       "endDate",
-      "state"
+      "state",
+      "weekly"
     ],
     "when": {
       "field": "kind",
@@ -313,6 +316,7 @@ One dated session of an assignment: its plan as the assigned version had it, and
 | `date` | `date` | Date | yes |   |   |
 | `week` | `number` | Week |   | min 1; max 52; read-only |   |
 | `number` | `number` | Session |   | min 1; read-only |   |
+| `weekly` | `boolean` | Run at every class of its week |   | read-only | A queued class program's session: dated by its week's first day, run on any day of that week by the classes whose series names its number. |
 | `day` | `number` | Day of the week |   | min 1; max 7; read-only |   |
 | `position` | `number` | Place in its week |   | read-only | The session's index in its week of the layout, from 0. |
 | `key` | `text` | Key |   | read-only | Assignment, week and place: one session per place. |
@@ -387,6 +391,7 @@ One dated session of an assignment: its plan as the assigned version had it, and
       "date",
       "week",
       "number",
+      "weekly",
       "day",
       "position",
       "focus",
@@ -409,6 +414,7 @@ One dated session of an assignment: its plan as the assigned version had it, and
       "date",
       "week",
       "number",
+      "weekly",
       "day",
       "position",
       "focus",
@@ -594,6 +600,105 @@ One change of a person's level on a progression: from, to, who and why. A positi
 
 </details>
 
+## Phase (`programs.phase`)
+
+One of the gym's phases (Base, Build, Peak): a name, a colour and what it is for. A program's weeks are put in them, and they look the same in every program.
+
+|  |  |
+| --- | --- |
+| Plural | Phases |
+| Title field | `name` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 27 |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`signedIn`](/reference/behaviours/#signedin), [`unique`](/reference/behaviours/#unique) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `colour` | `select` | Colour | yes | one of `sky`, `emerald`, `violet`, `amber`, `rose`, `teal`, `orange`, `indigo`, `grey`; default `"sky"` |   |
+| `purpose` | `text` | What it is for |   |   |   |
+| `order` | `number` | Order |   | min 0 |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New phase",
+    "fields": [
+      "name",
+      "colour",
+      "purpose"
+    ]
+  },
+  "signedIn": {
+    "read": [
+      "name",
+      "colour",
+      "purpose"
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "name"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+## Warm-up (`programs.warmup`)
+
+A warm-up written once and reused by sessions of any program.
+
+|  |  |
+| --- | --- |
+| Plural | Warm-ups |
+| Title field | `name` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 28 |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`signedIn`](/reference/behaviours/#signedin) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `content` | `document` | Warm-up | yes |   | Its words and its exercises with their sets. |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New warm-up",
+    "fields": [
+      "name",
+      "content"
+    ]
+  },
+  "signedIn": {
+    "read": [
+      "name",
+      "content"
+    ]
+  }
+}
+```
+
+</details>
+
 ## Logged set (`programs.log`)
 
 One set someone did: the exercise, the target and what was done, how hard it felt, the level taken, and who recorded it. The table training data comes from.
@@ -699,6 +804,14 @@ One set someone did: the exercise, the target and what was done, how hard it fel
 ```
 
 </details>
+
+## Fields on other objects
+
+### On `bookings.series`
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `sessionNumber` | `number` | Program session |   | min 1; max 14 | The session of its class type's program this class runs each week: 1, 2, 3. Empty runs session 1. A number the week does not have runs no session. |
 
 ## Views
 

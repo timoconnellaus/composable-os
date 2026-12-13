@@ -18,6 +18,12 @@ const programs = createProgramsHooks(
       values: handstandProgram.values,
     },
     "access.mine": staffAccess,
+    "x.programs.phaseList": {
+      phases: [
+        { id: "phs_base", name: "Base", colour: "sky", purpose: null, programs: 1 },
+        { id: "phs_build", name: "Build", colour: "emerald", purpose: null, programs: 1 },
+      ],
+    },
   }),
 );
 

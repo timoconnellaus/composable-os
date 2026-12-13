@@ -14,6 +14,7 @@ pointed here from `AGENTS.md`.
 | [`import-content`](import-content/SKILL.md) | A company's existing posts and pictures loaded with `cos content import` |
 | [`import-courses`](import-courses/SKILL.md) | Courses, videos and students moved from a course platform with `cos courses import` |
 | [`import-programs`](import-programs/SKILL.md) | A gym's programs loaded from a coach's documents as data, over MCP (`x.programs.programSave`) |
+| [`design-screens`](design-screens/SKILL.md) | A screen designed with the owner: kim rounds, a running mockup, then docs, FigCraft frames and the build |
 | [`product-gym`](product-gym/SKILL.md) | What the Gym product is: its packs, words, places, known gaps and files; read before work that touches it |
 | [`product-tradies`](product-tradies/SKILL.md) | What the Tradies product is: who it is for, where its plan stands, known gaps and where its files will live; read before work that touches it |
 

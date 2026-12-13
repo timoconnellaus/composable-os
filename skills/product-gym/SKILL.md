@@ -70,13 +70,19 @@ the sidebar with its settings link, then the places across the business. The own
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
   exercise bank, who has what, and Progressions (their list until the library screen is drawn;
-  each person's levels and level changes are left out of the menu). The builder is "the sheet" (the owner,
+  each person's levels and level changes are left out of the menu, and so are the gym's phases and
+  saved warm-ups, kept in the class program builder). The builder is "the sheet" (the owner,
   2026-12-12): a block is a letter in the margin with a line down it, an exercise a flat row whose
   sets are a grid of cells typed into, a progression a ladder of levels each with its own sets, a
   week's sessions tabs (a class's by day, one person's numbered). One person's program shows where
   they stand on each exercise beside it. "New program" opens its own page, for a class or for one
   person. Its frames are on the Programs page of `design/apps/gym.figcraft` ("Session", "New
-  program"); a ladder's rungs are **levels**, never steps.
+  program"); a ladder's rungs are **levels**, never steps. Decided and built 2026-12-13 (stage 93 steps 20
+  and 21, ADRs 1290 and 1300, PR #912): a class program's sessions are numbered with no weekday
+  and it starts on a Monday (the demo's sessions are Push and pull, Legs, Skills), and its
+  builder is Hevy-like cards: the gym's phases as labels on a strip of weeks, looped
+  repeats, block kinds, no weights, saving as you go with Publish. Mockups:
+  `.kim/mockups/class-builder-*.html`.
 - **Members**: Members (everyone, memberships to sort, memberships, passes) and Inbox; Member
   settings.
 - **Events**: events and their tickets; Event settings.
@@ -135,6 +141,12 @@ The reasons are written elsewhere; read them, do not copy them here.
   `course` kind, shown as Online), done from the day a person joins in numbered sessions, sold as
   a course; a membership plan ticked "Includes online courses" gives every online course; the
   program library and linked copies.
+- [ADR 1290](../../docs/adr/1290-class-programs-follow-the-timetable.md): a class program's
+  sessions are numbered 1, 2, 3 (no weekday); each class in the timetable runs one of them, set on
+  its series, and a class type runs a queue of programs from a start week.
+- [ADR 1300](../../docs/adr/1300-the-class-program-builder.md): the class program builder: the
+  gym's phases (Base, Build, Peak, Deload, Test), kinds of block, the set table, a coach's note no
+  member sees, saved warm-ups.
 - [Stage 79's spec](../../docs/stages/79-places-and-presets.md).
 - The mockups in [`.kim/mockups/`](../../.kim/mockups/).
 
@@ -151,7 +163,7 @@ The reasons are written elsewhere; read them, do not copy them here.
   `equipment:location-from-place`, which carries each item's old free-text place into its
   Location (Equipment 0.2.0, `fieldOptions.carry`) once. An equipment item's **Location** is a
   pick-or-add list (the owner, 2026-12-11): never call it a place, which is a menu section.
-- `packages/demo-data/src/gym`: the demo gym.
+- `products/gym/demo/`: the demo gym (its class program and client programs in `training.ts`).
 - `products/gym/scenarios/`: scenario tests.
 - `products/released.json`: the release's packs per product; a pack a product drops is retired here.
 

@@ -682,7 +682,15 @@ export const classTypes: Out<"my.list"> = {
 
 export const classToday: Out<"x.programs.classToday"> = {
   date: TODAY,
-  sessions: [{ ...handstandToday, exercises: exercisesOf(handstandClass) }],
+  sessions: [
+    {
+      ...handstandToday,
+      label: handstandToday.name ?? "",
+      series: [],
+      exercises: exercisesOf(handstandClass),
+    },
+  ],
+  missing: [],
 };
 
 // --- Past sessions --------------------------------------------------------------------------------
@@ -736,7 +744,7 @@ const pastLogs = (
                 opts.by,
               ),
             );
-          } else {
+          } else if (set.kind === "time" || set.kind === "hold") {
             out.push(
               logged(
                 item.label,

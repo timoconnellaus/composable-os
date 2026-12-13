@@ -1,4 +1,5 @@
-// The program builder (stage 96 step 11, redrawn as the sheet 2026-12-12): the designed screens
+// The program builder (stage 96 step 11, redrawn as the sheet 2026-12-12; a class program's is the
+// class builder, class-builder.tsx, stage 93 step 21): the designed screens
 // over one program's working copy. BuilderView (gym.figcraft, "Session") is the open program, its
 // session drawn by hand in its place and edited where it stands (builder-parts.tsx), for a class
 // or for one person (where that person stands on each exercise is the host's
@@ -88,6 +89,7 @@ import {
   type UseLevelCounts,
 } from "./builder-parts.tsx";
 import { BuilderView } from "./builder-view.tsx";
+import { ClassBuilder, type ClassBuilderHooks } from "./class-builder.tsx";
 import { HistoryView } from "./history-view.tsx";
 import { NewProgram, type NewProgramHooks } from "./new-program.tsx";
 import { type ListHooks, ProgramList } from "./program-list.tsx";
@@ -128,6 +130,7 @@ function levelCountsOf(programs: BuilderHooks, programId: string): UseLevelCount
 /** The hooks the builder calls. */
 export type BuilderHooks = ListHooks &
   NewProgramHooks &
+  ClassBuilderHooks &
   Pick<
     ProgramsHooks,
     | "useAssign"
@@ -304,6 +307,18 @@ export function ProgramEditor({
       </Alert>
     );
   const layout = copy.layout;
+  // A class program is built in the class builder (stage 93 step 21, ADR 1300); one person's and
+  // online programs keep the sheet.
+  if (kind === "class")
+    return (
+      <ClassBuilder
+        programs={programs}
+        programId={programId}
+        copy={copy}
+        backHref={backHref}
+        onBack={onBack}
+      />
+    );
 
   // The bank's names, once the program's own exercises are read (else a missing one is unknown).
   const entries: BankEntry[] = [...(bankPage.data?.items ?? []), ...(own.data?.items ?? [])].map(

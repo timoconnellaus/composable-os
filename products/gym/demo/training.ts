@@ -10,6 +10,7 @@ import {
   localInstant,
   type Random,
   ref,
+  weekday,
 } from "@composable-os/demo-data";
 import type { Member } from "./members.ts";
 
@@ -388,8 +389,7 @@ const CLASS_PROGRAM = {
     {
       sessions: [
         {
-          name: "Monday",
-          day: 1,
+          name: "Push and pull",
           warmup: {
             text: "Wrists and shoulders",
             exercises: [
@@ -417,8 +417,7 @@ const CLASS_PROGRAM = {
           ],
         },
         {
-          name: "Wednesday",
-          day: 3,
+          name: "Legs",
           blocks: [
             block("A", 4, [
               levels("A1", "Legs", [
@@ -432,8 +431,7 @@ const CLASS_PROGRAM = {
           ],
         },
         {
-          name: "Friday",
-          day: 5,
+          name: "Skills",
           blocks: [
             block("A", 5, [all("A1", ["Planche lean", 15, "sec"]), all("A2", ["Chin up", 6])]),
             block("B", 3, [all("B1", ["Dragon flag", 4]), all("B2", ["Bridge", 30, "sec"])]),
@@ -616,16 +614,19 @@ export function trainingSteps(o: DemoOptions, r: Random, list: Member[]): DemoSt
       at: at(-59),
     });
   }
-  // The class program on Bodyweight Strength from four weeks back.
+  // The class program on Bodyweight Strength from the Monday four weeks back (a class program
+  // starts on a Monday, the first day of its first week).
+  const fourWeeksBack = addDays(o.anchor, -28);
+  const classStart = addDays(fourWeeksBack, -weekday(fourWeeksBack));
   steps.push({
     key: "assign:class",
     op: "x.programs.assign",
     input: {
       programId: ref("program:class"),
       classTypeId: ref("classtype:strength"),
-      startDate: addDays(o.anchor, -28),
+      startDate: classStart,
     },
-    at: at(-29),
+    at: at(-35),
     makes: { object: "programs.assignment", idField: "assignmentId" },
   });
   // Client programs to a dozen regulars, started two to four weeks ago.

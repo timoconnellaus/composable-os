@@ -151,7 +151,11 @@ function PastSession({
                 <LoggedRow
                   programs={programs}
                   set={s.logged}
-                  timed={s.target ? s.target.kind !== "reps" : s.logged.actual.seconds !== null}
+                  timed={
+                    s.target
+                      ? s.target.kind === "time" || s.target.kind === "hold"
+                      : s.logged.actual.seconds !== null
+                  }
                   onCorrected={() => detail.refetch?.()}
                 />
               ) : (

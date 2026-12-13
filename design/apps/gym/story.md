@@ -106,6 +106,16 @@ Freestanding hold is assessed in weeks 1, 4, 6 and 8: 4 of 8 held 5 s in week 1,
 In today's class Nina is on Heel pulls at 5:42 pm, and at 6:21 pm she logs the assessment: 4 s,
 then 6 s (last time 4 s, Tue 24 Nov).
 
+In the class builder (stage 93 step 21) Handstands, term 4 is titled **Handstands · Nov–Dec**. It
+has 8 weeks in four phases from the gym's list: Base (weeks 1 to 4, weeks 2 to 4 repeat week 1),
+Deload (5), Build (6 and 7, week 7 repeats 6) and Test (8). Week 3's Balance day was made
+different. Its three sessions are Press day (A Press, 4 rounds: A1 Press to handstand, the
+Handstand line's library progression, rest 2:00; A2 Compression lift 8, rest 1:00. B Balance, EMOM
+10: B1 Wall-free hold, Kai's own three levels), Balance day and Press day 2. Today Tess, signed in,
+made three changes that no class sees until they are published: week 6 Compression lift 8 → 10,
+week 6 Wall-free hold 0:20 → 0:30, and session 3 added to every week. Earlier versions: version 4
+by Kai on Wed 2 Dec, version 3 by Kai on Wed 18 Nov, version 2 by Tess on Wed 4 Nov.
+
 **Nina's goals:** a freestanding handstand for 30 s (set with Tess, Mon 12 Oct; at Heel pulls since
 Tue 17 Nov); back squat 80 kg for 5 (set with Tess, Mon 12 Oct; 67.5 kg now, from 55 kg in
 August); pancake, chest to the floor (her own, Mon 2 Nov; hands 20 cm from the floor since Mon 26

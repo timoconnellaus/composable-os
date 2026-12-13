@@ -17,7 +17,11 @@
     "x.programs.assign",
     "x.programs.draft",
     "x.programs.standing",
-    "x.programs.levelCounts"
+    "x.programs.levelCounts",
+    "x.programs.phaseList",
+    "x.programs.exercisesUpsert",
+    "x.programs.phaseDelete",
+    "x.programs.progressionWrite"
   ],
   "files": [
     "program-editor.tsx",
@@ -29,6 +33,11 @@
     "weeks-view.tsx",
     "history-view.tsx",
     "programs-view.tsx",
+    "class-builder.tsx",
+    "class-session.tsx",
+    "class-reorder.tsx",
+    "whole-program.tsx",
+    "phase-labels.tsx",
     "LICENSE"
   ],
   "dependsOn": [
@@ -58,7 +67,11 @@
     "ui-dialog",
     "ui-tabs",
     "ui-utils",
-    "ui-search-select"
+    "ui-search-select",
+    "ui-tooltip",
+    "ui-checkbox",
+    "ui-table",
+    "ui-pressable"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"

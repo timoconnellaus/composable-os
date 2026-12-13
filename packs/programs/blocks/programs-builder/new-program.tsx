@@ -1,23 +1,23 @@
-// The new program page (design/apps/gym.figcraft, "New program" and "New program, for one
-// person"): one page for a class and for one person. A class's program starts from a copy of the
-// class's current one, another program or nothing; a person's from the program library (their own
-// programs, the ones saved to the library, other people's) or nothing. A copy can be made harder by
-// a rule. Then its name, the class's days or the person's sessions a week, and its weeks with
-// their phases, which come filled in and are moved on the strip. It holds no rules: the layout it
-// starts with is made by the pack's client (`startingLayout`) and saved by the host's
-// `record.create`, whose schema says what a layout may hold and who may make which program.
+// The new program page (design/apps/gym.figcraft, "New program, for one person"). A class program
+// is not set up here: chosen, it is made at once and opens straight in the class builder, with one
+// Base week and session 1 (stage 93 step 21, decision 58, ADR 1300; "Class builder", a-new-program).
+// One person's program starts from the program library (their own programs, the ones saved to the
+// library, other people's) or nothing. A copy can be made harder by a rule. Then its name, the
+// person's sessions a week, and its weeks with their phases, which come filled in and are moved on
+// the strip. It holds no rules: the layout it starts with is made by the pack's client
+// (`startingLayout`, `newClassLayout`) and saved by the host's `record.create`, whose schema says
+// what a layout may hold and who may make which program.
 import { plural } from "@composable-os/client";
 import {
-  dayName,
   harderRules,
   initialsOf,
   type Layout,
   movePhase,
+  newClassLayout,
   type PhaseSpanData,
   PROGRAM,
   type ProgramsHooks,
   phaseSpans,
-  programFacts,
   type RecordOut,
   spreadDays,
   startingLayout,
@@ -37,7 +37,6 @@ import { PhaseStrip } from "../programs-parts/phase-strip.tsx";
 import { PhaseWeek } from "../programs-parts/phase-week.tsx";
 import { ProgramPickRow } from "../programs-parts/program-pick-row.tsx";
 import { ProgramPicker } from "../programs-parts/program-picker.tsx";
-import { StartFromPreview } from "../programs-parts/start-from-preview.tsx";
 import { StartFromTile } from "../programs-parts/start-from-tile.tsx";
 import { WeeksStepper } from "../programs-parts/weeks-stepper.tsx";
 import { Alert, AlertTitle } from "../ui-alert/alert.tsx";
@@ -57,12 +56,7 @@ import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.ts
 /** The hooks the page calls. */
 export type NewProgramHooks = Pick<
   ProgramsHooks,
-  | "useClassProgram"
-  | "useClassTypes"
-  | "useCreateProgram"
-  | "usePeople"
-  | "useProgramAccess"
-  | "usePrograms"
+  "useCreateProgram" | "usePhases" | "usePeople" | "useProgramAccess" | "usePrograms"
 >;
 
 const WEEKS_MAX = 52;
@@ -131,14 +125,13 @@ export function NewProgram({
   // Whoever may draft is staff, who write class programs too; a coach writes one person's.
   const staff = programs.useProgramAccess([]).draft;
   const [chosenFor, setFor] = useState<"class" | "person" | null>(null);
-  const forClass = (chosenFor ?? (staff ? "class" : "person")) === "class";
-  const classTypes = programs.useClassTypes(forClass);
-  const [classType, setClassType] = useState("");
+  // Staff choose who a program is for first; a class program opens straight in the builder.
+  const choosing = staff && chosenFor !== "person";
+  const phaseList = programs.usePhases();
   const [person, setPerson] = useState<{ id: string; name: string } | null>(null);
   const [search, setSearch] = useState("");
   const people = programs.usePeople(search);
-  const running = programs.useClassProgram(forClass ? classType : "");
-  const [from, setFrom] = useState<"current" | "other" | "library" | "blank" | null>(null);
+  const [from, setFrom] = useState<"library" | "blank" | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [rule, setRule] = useState("same");
@@ -150,20 +143,19 @@ export function NewProgram({
 
   const all = list.data?.items ?? [];
   const byId = new Map(all.map((program) => [program.id, program]));
-  // The class's current program: the one its classes run now, else the last one written for it.
-  const current = forClass
-    ? (byId.get(running.data ?? "") ??
-      all.find((p) => classType && p.values.classType === classType))
-    : undefined;
-  const mode = from ?? (forClass ? (current ? "current" : "blank") : "library");
-  const source =
-    mode === "current" ? current : mode === "blank" ? undefined : byId.get(picked ?? "");
+  const mode = from ?? "library";
+  const source = mode === "blank" ? undefined : byId.get(picked ?? "");
   const sourceLayout = layoutOf(source);
 
   const weeks = chosenWeeks ?? (sourceLayout?.weeks.length || 8);
-  const sourceDays = [...new Set(sourceLayout?.weeks[0]?.sessions.map((s) => s.day) ?? [])];
-  const days =
-    chosenDays ?? (sourceDays.length ? sourceDays : forClass ? [1, 3, 5] : spreadDays(3));
+  const sourceDays = [
+    ...new Set(
+      (sourceLayout?.weeks[0]?.sessions ?? [])
+        .map((s) => s.day)
+        .filter((d): d is number => d !== undefined),
+    ),
+  ];
+  const days = chosenDays ?? (sourceDays.length ? sourceDays : spreadDays(3));
   const sourcePhases = sourceLayout?.weeks.map((w) => w.label?.trim() ?? "") ?? [];
   const phases =
     chosenPhases?.length === weeks
@@ -176,8 +168,7 @@ export function NewProgram({
     typedName ?? (source ? t("gym.programs.nameOfACopy", { name: titleOf(source) }) : "");
   const first = person?.name.split(/\s+/)[0] ?? "";
 
-  const classes = classTypes.data?.items ?? [];
-  const who = forClass ? Boolean(classType) : Boolean(person);
+  const who = Boolean(person);
   const ready = who && name.trim().length > 0 && days.length > 0;
   const submit = async () => {
     setFailed(null);
@@ -186,18 +177,38 @@ export function NewProgram({
         object: PROGRAM,
         values: {
           title: name.trim(),
-          kind: forClass ? "class" : "client",
-          ...(forClass ? { classType } : { person: person?.id }),
+          kind: "client",
+          person: person?.id,
           // Started from another program, it is a linked copy: it names where it came from.
           ...(source ? { copiedFrom: source.id } : {}),
           layout: startingLayout({
             weeks,
             phases,
             days,
-            forClass,
+            forClass: false,
             from: sourceLayout,
             rule: harderRules().find((r) => r.id === rule),
           }),
+        },
+      });
+      onOpen(made.id);
+    } catch (error) {
+      setFailed((error as { message?: string }).message ?? t("gym.programs.notCreated"));
+    }
+  };
+
+  // A class program: made at once, in the gym's first phase (Base), and opened in the builder.
+  const startClass = async () => {
+    setFailed(null);
+    try {
+      // The gym's phases in their order: a new gym's first is Base.
+      const base = phaseList.data?.phases[0];
+      const made = await create.mutateAsync({
+        object: PROGRAM,
+        values: {
+          title: t("gym.programs.untitledProgram"),
+          kind: "class",
+          layout: newClassLayout(base?.id),
         },
       });
       onOpen(made.id);
@@ -251,33 +262,18 @@ export function NewProgram({
         onChange: (event) => setQuery(event.target.value),
       }}
       rows={
-        forClass ? (
-          found.map((program) =>
-            pickRow(
-              program,
-              program.values.kind === "class"
-                ? `${weeksOf(program)} · ${t("gym.programs.classProgram")}`
-                : weeksOf(program),
-            ),
-          )
-        ) : (
-          <>
-            {group(t("gym.programs.namesPrograms", { name: first }), theirs, (p) =>
-              pickRow(p, weeksOf(p)),
-            )}
-            {group(t("gym.programs.savedToTheLibrary"), saved, (p) => pickRow(p, weeksOf(p), true))}
-            {group(t("gym.programs.otherPeoples"), others, (p) => pickRow(p, weeksOf(p)))}
-          </>
-        )
+        <>
+          {group(t("gym.programs.namesPrograms", { name: first }), theirs, (p) =>
+            pickRow(p, weeksOf(p)),
+          )}
+          {group(t("gym.programs.savedToTheLibrary"), saved, (p) => pickRow(p, weeksOf(p), true))}
+          {group(t("gym.programs.otherPeoples"), others, (p) => pickRow(p, weeksOf(p)))}
+        </>
       }
     />
   );
 
-  const tile = (
-    key: "current" | "other" | "library" | "blank",
-    title: string,
-    detail: string,
-  ): ReactNode => (
+  const tile = (key: "library" | "blank", title: string, detail: string): ReactNode => (
     <StartFromTile
       key={key}
       className="min-w-0 desk:flex-1 phone:self-stretch"
@@ -387,10 +383,11 @@ export function NewProgram({
                   type="single"
                   variant="outline"
                   spacing={1}
-                  value={forClass ? "class" : "person"}
+                  value={chosenFor ?? ""}
                   onValueChange={(value) => {
-                    if (!value) return;
-                    setFor(value as "class" | "person");
+                    if (value === "class") void startClass();
+                    if (value !== "person") return;
+                    setFor("person");
                     setFrom(null);
                     setPicked(null);
                   }}
@@ -399,6 +396,8 @@ export function NewProgram({
                     className={phone ? "h-11" : "h-9"}
                     size={phone ? "touch" : "default"}
                     value="class"
+                    // A new class program starts in the gym's first phase, so it waits for them.
+                    disabled={phaseList.isPending}
                   >
                     {t("gym.programs.aClass")}
                   </ToggleGroupItem>
@@ -413,266 +412,180 @@ export function NewProgram({
               }
             />
           ) : null}
-          {forClass ? (
-            <FormRow
-              className="self-stretch"
-              label={t("gym.programs.class")}
-              control={
-                <Select
-                  value={classType}
-                  onValueChange={(value) => {
-                    setClassType(value);
-                    setFrom(null);
-                    setPicked(null);
-                  }}
-                >
-                  <SelectTrigger
-                    className={phone ? "h-11 self-stretch" : "h-9 w-95"}
-                    size={phone ? "touch" : "default"}
-                    aria-label={t("gym.programs.class")}
-                  >
-                    <SelectValue placeholder={t("gym.programs.chooseAClass")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {classes.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {String(c.values.name ?? c.id)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              }
-            />
-          ) : (
-            <FormRow
-              className="self-stretch"
-              label={t("gym.programs.for")}
-              control={
-                <>
-                  <SearchSelect
-                    className={phone ? "self-stretch" : "w-95"}
-                    label={t("gym.programs.person")}
-                    placeholder={t("gym.programs.chooseAPerson")}
-                    value={person?.id ?? null}
-                    options={[
-                      ...(person
-                        ? [
-                            {
-                              value: person.id,
-                              label: person.name,
-                              detail: initialsOf(person.name),
-                            },
-                          ]
-                        : []),
-                      ...(people.data?.items ?? [])
-                        .filter((p) => p.id !== person?.id)
-                        .map((p) => ({
-                          value: p.id,
-                          label: p.name ?? p.email ?? p.id,
-                          ...(p.name && p.email ? { detail: p.email } : {}),
-                        })),
-                    ]}
-                    onQueryChange={setSearch}
-                    onValueChange={(value) => {
-                      const found = (people.data?.items ?? []).find((p) => p.id === value);
-                      if (found)
-                        setPerson({ id: found.id, name: found.name ?? found.email ?? found.id });
-                      setPicked(null);
-                    }}
-                  />
-                  {lastOfPerson ? (
-                    <PersonSummary
-                      className="self-stretch"
-                      hasGoal={false}
-                      hasLevels={false}
-                      goal=""
-                      levels=""
-                      last={titleOf(lastOfPerson)}
+          {choosing ? null : (
+            <>
+              <FormRow
+                className="self-stretch"
+                label={t("gym.programs.for")}
+                control={
+                  <>
+                    <SearchSelect
+                      className={phone ? "self-stretch" : "w-95"}
+                      label={t("gym.programs.person")}
+                      placeholder={t("gym.programs.chooseAPerson")}
+                      value={person?.id ?? null}
+                      options={[
+                        ...(person
+                          ? [
+                              {
+                                value: person.id,
+                                label: person.name,
+                                detail: initialsOf(person.name),
+                              },
+                            ]
+                          : []),
+                        ...(people.data?.items ?? [])
+                          .filter((p) => p.id !== person?.id)
+                          .map((p) => ({
+                            value: p.id,
+                            label: p.name ?? p.email ?? p.id,
+                            ...(p.name && p.email ? { detail: p.email } : {}),
+                          })),
+                      ]}
+                      onQueryChange={setSearch}
+                      onValueChange={(value) => {
+                        const found = (people.data?.items ?? []).find((p) => p.id === value);
+                        if (found)
+                          setPerson({ id: found.id, name: found.name ?? found.email ?? found.id });
+                        setPicked(null);
+                      }}
                     />
-                  ) : null}
-                </>
-              }
-            />
-          )}
-          <FormRow
-            className="self-stretch"
-            label={t("gym.programs.startFrom")}
-            control={
-              <>
-                <OptionTiles
-                  className="self-stretch"
-                  tiles={
-                    forClass ? (
-                      <>
-                        {current
-                          ? tile(
-                              "current",
-                              t("gym.programs.aCopyOfTheCurrentProgram"),
-                              titleOf(current),
-                            )
-                          : null}
-                        {tile(
-                          "other",
-                          t("gym.programs.anotherProgram"),
-                          t("gym.programs.anyProgramAnyClass"),
-                        )}
-                        {tile(
-                          "blank",
-                          t("gym.programs.blank"),
-                          t("gym.programs.weeksAndSessionsOnly"),
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        {tile(
-                          "library",
-                          t("gym.programs.programLibrary"),
-                          first
-                            ? t("gym.programs.namesSavedOnesOrAnyones", { name: first })
-                            : t("gym.programs.savedOnesOrAnyones"),
-                        )}
-                        {tile(
-                          "blank",
-                          t("gym.programs.blank"),
-                          t("gym.programs.weeksAndSessionsOnly"),
-                        )}
-                      </>
-                    )
-                  }
-                />
-                {mode === "other" || mode === "library" ? picker : null}
-                {source && forClass ? (
-                  <StartFromPreview
-                    className="self-stretch"
-                    name={titleOf(source)}
-                    facts={programFacts(source.values.layout)}
-                    rule={<HarderSelect value={rule} onValueChange={setRule} phone={phone} />}
-                  />
-                ) : null}
-                {source && !forClass ? (
-                  <MakeHarder
-                    rule={<HarderSelect value={rule} onValueChange={setRule} phone={phone} />}
-                  />
-                ) : null}
-              </>
-            }
-          />
-          <FormRow
-            className="self-stretch"
-            label={t("gym.programs.name")}
-            control={
-              <Input
-                className={phone ? "h-11 self-stretch" : "h-9 w-95"}
-                aria-label={t("gym.programs.name")}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
+                    {lastOfPerson ? (
+                      <PersonSummary
+                        className="self-stretch"
+                        hasGoal={false}
+                        hasLevels={false}
+                        goal=""
+                        levels=""
+                        last={titleOf(lastOfPerson)}
+                      />
+                    ) : null}
+                  </>
+                }
               />
-            }
-          />
-          {forClass ? (
-            <FormRow
-              className="self-stretch"
-              label={t("gym.programs.classDays")}
-              control={
-                <ToggleGroup
-                  className="flex-wrap"
-                  type="multiple"
-                  variant="outline"
-                  spacing={1}
-                  value={days.map(String)}
-                  onValueChange={(values) => setDays(values.map(Number).sort((a, b) => a - b))}
-                >
-                  {[1, 2, 3, 4, 5, 6, 7].map((day) => (
-                    <ToggleGroupItem
-                      key={day}
-                      className={phone ? "h-11" : "h-9"}
-                      size={phone ? "touch" : "default"}
-                      value={String(day)}
-                      aria-label={dayName(day)}
+              <FormRow
+                className="self-stretch"
+                label={t("gym.programs.startFrom")}
+                control={
+                  <>
+                    <OptionTiles
+                      className="self-stretch"
+                      tiles={
+                        <>
+                          {tile(
+                            "library",
+                            t("gym.programs.programLibrary"),
+                            first
+                              ? t("gym.programs.namesSavedOnesOrAnyones", { name: first })
+                              : t("gym.programs.savedOnesOrAnyones"),
+                          )}
+                          {tile(
+                            "blank",
+                            t("gym.programs.blank"),
+                            t("gym.programs.weeksAndSessionsOnly"),
+                          )}
+                        </>
+                      }
+                    />
+                    {mode === "library" ? picker : null}
+                    {source ? (
+                      <MakeHarder
+                        rule={<HarderSelect value={rule} onValueChange={setRule} phone={phone} />}
+                      />
+                    ) : null}
+                  </>
+                }
+              />
+              <FormRow
+                className="self-stretch"
+                label={t("gym.programs.name")}
+                control={
+                  <Input
+                    className={phone ? "h-11 self-stretch" : "h-9 w-95"}
+                    aria-label={t("gym.programs.name")}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                }
+              />
+              <FormRow
+                className="self-stretch"
+                label={t("gym.programs.sessionsAWeek")}
+                control={
+                  <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    spacing={1}
+                    value={String(days.length)}
+                    onValueChange={(value) => value && setDays(spreadDays(Number(value)))}
+                  >
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <ToggleGroupItem
+                        key={n}
+                        className={phone ? "h-11 min-w-11" : "h-9 min-w-9"}
+                        size={phone ? "touch" : "default"}
+                        value={String(n)}
+                        aria-label={t("gym.programs.perWeek", {
+                          sessions: plural(n, "session"),
+                        })}
+                      >
+                        {n}
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
+                }
+              />
+              <FormRow
+                className="self-stretch"
+                label={t("gym.programs.weeksAndPhases")}
+                control={
+                  <>
+                    <WeeksStepper
+                      value={String(weeks)}
+                      fewerPress={{
+                        "aria-label": t("gym.programs.oneWeekFewer"),
+                        disabled: weeks <= 1,
+                        onClick: () => {
+                          setWeeks(weeks - 1);
+                          setPhases(null);
+                        },
+                      }}
+                      morePress={{
+                        "aria-label": t("gym.programs.oneWeekMore"),
+                        disabled: weeks >= WEEKS_MAX,
+                        onClick: () => {
+                          setWeeks(weeks + 1);
+                          setPhases(null);
+                        },
+                      }}
+                    />
+                    <div
+                      className="max-w-full overflow-x-auto phone:self-stretch"
+                      data-testid="phase-strip"
                     >
-                      {dayName(day, true)}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              }
-            />
-          ) : (
-            <FormRow
-              className="self-stretch"
-              label={t("gym.programs.sessionsAWeek")}
-              control={
-                <ToggleGroup
-                  type="single"
-                  variant="outline"
-                  spacing={1}
-                  value={String(days.length)}
-                  onValueChange={(value) => value && setDays(spreadDays(Number(value)))}
-                >
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <ToggleGroupItem
-                      key={n}
-                      className={phone ? "h-11 min-w-11" : "h-9 min-w-9"}
-                      size={phone ? "touch" : "default"}
-                      value={String(n)}
-                      aria-label={t("gym.programs.perWeek", {
-                        sessions: plural(n, "session"),
-                      })}
-                    >
-                      {n}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              }
-            />
+                      {strip}
+                    </div>
+                  </>
+                }
+              />
+              {failed ? (
+                <Alert className="self-stretch" variant="destructive" data-testid="not-created">
+                  <AlertTitle>{failed}</AlertTitle>
+                </Alert>
+              ) : null}
+              <FormFooter
+                className="self-stretch"
+                create={t("gym.programs.createAndOpenSession1")}
+                cancelPress={{ onClick: onCancel }}
+                createPress={{ disabled: !ready || create.isPending, onClick: () => void submit() }}
+              />
+            </>
           )}
-          <FormRow
-            className="self-stretch"
-            label={t("gym.programs.weeksAndPhases")}
-            control={
-              <>
-                <WeeksStepper
-                  value={String(weeks)}
-                  fewerPress={{
-                    "aria-label": t("gym.programs.oneWeekFewer"),
-                    disabled: weeks <= 1,
-                    onClick: () => {
-                      setWeeks(weeks - 1);
-                      setPhases(null);
-                    },
-                  }}
-                  morePress={{
-                    "aria-label": t("gym.programs.oneWeekMore"),
-                    disabled: weeks >= WEEKS_MAX,
-                    onClick: () => {
-                      setWeeks(weeks + 1);
-                      setPhases(null);
-                    },
-                  }}
-                />
-                <div
-                  className="max-w-full overflow-x-auto phone:self-stretch"
-                  data-testid="phase-strip"
-                >
-                  {strip}
-                </div>
-              </>
-            }
-          />
-          {failed ? (
+          {choosing && failed ? (
             <Alert className="self-stretch" variant="destructive" data-testid="not-created">
               <AlertTitle>{failed}</AlertTitle>
             </Alert>
           ) : null}
-          <FormFooter
-            className="self-stretch"
-            create={
-              forClass
-                ? t("gym.programs.createAndOpenWeek1")
-                : t("gym.programs.createAndOpenSession1")
-            }
-            cancelPress={{ onClick: onCancel }}
-            createPress={{ disabled: !ready || create.isPending, onClick: () => void submit() }}
-          />
         </div>
       </div>
     </div>

@@ -8,6 +8,7 @@ import { validateDocument, z } from "@composable-os/sdk";
 import { type BankExercise, norm } from "./draft.ts";
 import {
   type Block,
+  classProblems,
   type Item,
   LAYOUT_SCHEMA,
   type Layout,
@@ -17,6 +18,7 @@ import {
   type Prescription,
   type Session,
   type SetTarget,
+  weekProblems,
 } from "./layout.ts";
 
 const load = z
@@ -27,6 +29,20 @@ const load = z
   .optional()
   .describe("Kilograms added to the body (a vest, a belt, a bar), in quarters");
 const rest = z.number().int().min(0).max(1800).optional().describe("Seconds of rest after the set");
+const percent = z
+  .number()
+  .min(30)
+  .max(110)
+  .multipleOf(0.5)
+  .optional()
+  .describe("% of best: the load as a percentage of the person's one-rep max, 70");
+const rpe = z
+  .number()
+  .min(1)
+  .max(10)
+  .multipleOf(0.5)
+  .optional()
+  .describe("How hard it should feel, RPE 1 to 10 in halves");
 
 const SET = z
   .discriminatedUnion("kind", [
@@ -41,6 +57,8 @@ const SET = z
         .optional()
         .describe("The top of a range: 8-12 reps is reps 8, repsMax 12"),
       load,
+      percent,
+      rpe,
       tempo: z
         .string()
         .regex(/^[0-9X]{4}$/, "Four characters from 0-9 and X: 32X1")
@@ -59,6 +77,8 @@ const SET = z
         .max(7200)
         .describe("Seconds of work: 30 sec is 30, 2 min is 120"),
       load,
+      percent,
+      rpe,
       rest,
     }),
     z.object({
@@ -74,11 +94,28 @@ const SET = z
           "Holds in the set when more than one: 3 reps with a 5 sec hold is seconds 5, holds 3",
         ),
       load,
+      percent,
+      rpe,
+      rest,
+    }),
+    z.object({
+      kind: z.literal("distance"),
+      metres: z.number().int().min(1).max(100_000).describe("Metres: a 30 m carry is 30"),
+      load,
+      rpe,
+      rest,
+    }),
+    z.object({
+      kind: z.literal("max"),
+      of: z.enum(["reps", "time"]).describe("As many reps as they can, or as long as they can"),
+      load,
+      percent,
+      rpe,
       rest,
     }),
   ])
   .describe(
-    "One set's target: reps (an exercise counted in reps), time (worked for seconds) or hold (a static hold)",
+    "One set's target: reps (an exercise counted in reps), time (worked for seconds), hold (a static hold), distance (metres) or max (as many as they can). A class program carries no load: use percent or rpe",
   );
 
 const PRESCRIPTION = z.object({
@@ -107,8 +144,20 @@ const PRESCRIPTION = z.object({
     .max(300)
     .optional()
     .describe(
-      "The coach's words beside the numbers, kept as written: legs as straight as possible, a video link",
+      "The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link",
     ),
+  eachSide: z.boolean().optional().describe("Done on each side: 8 each side"),
+  byRound: z
+    .boolean()
+    .optional()
+    .describe("In a rounds block: one set a round (R1, R2, R3); left out, one set done each round"),
+  coachNote: z
+    .string()
+    .trim()
+    .min(1)
+    .max(600)
+    .optional()
+    .describe("For coaches only: never shown to a member or on the TV"),
 });
 
 const NOTE = z.object({
@@ -212,8 +261,46 @@ const ITEM = z
     "One item of a block: exercises for everyone, levels, or both (at least one); or a progression alone",
   );
 
+const minutes = z.number().int().min(1).max(180);
+const FORMAT = z
+  .discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("rounds"),
+      rounds: z.number().int().min(1).max(50),
+      rest: z.number().int().min(0).max(1800).optional().describe("Seconds after each round"),
+    }),
+    z.object({
+      kind: z.literal("everyMinute"),
+      every: z.number().int().min(1).max(10).describe("Every N minutes: 1 is EMOM"),
+      minutes: minutes.describe("Minutes in all"),
+    }),
+    z.object({ kind: z.literal("amrap"), minutes }),
+    z.object({
+      kind: z.literal("intervals"),
+      rounds: z.number().int().min(1).max(100),
+      work: z.number().int().min(1).max(1800).describe("Seconds of work"),
+      rest: z.number().int().min(0).max(1800).describe("Seconds of rest"),
+    }),
+    z.object({ kind: z.literal("forTime"), cap: minutes.optional().describe("Cap in minutes") }),
+    z.object({ kind: z.literal("practice"), minutes }),
+    z.object({
+      kind: z.literal("ladder"),
+      from: z.number().int().min(1).max(100),
+      to: z.number().int().min(1).max(100),
+      step: z.number().int().min(1).max(50),
+    }),
+    z.object({
+      kind: z.literal("deathBy"),
+      from: z.number().int().min(1).max(50).optional().describe("Reps in the first minute"),
+    }),
+  ])
+  .describe(
+    "The kind of block and its settings: rounds, everyMinute (EMOM), amrap, intervals (work and rest, Tabata), forTime (optional cap), practice, ladder or deathBy",
+  );
+
 const BLOCK = z.object({
   label: z.string().trim().min(1).max(4).describe("A, B, …; unique in its session"),
+  format: FORMAT.optional(),
   rounds: z
     .number()
     .int()
@@ -254,18 +341,31 @@ const SESSION = z.object({
     .trim()
     .min(1)
     .max(60)
-    .describe("As the coach named it: Monday, Session A, Pull day"),
+    .optional()
+    .describe(
+      "Its name, after its number: Press day, Pull day. Sessions are numbered by their order in the week",
+    ),
   day: z
     .number()
     .int()
     .min(1)
     .max(7)
+    .optional()
     .describe(
-      "Day of its week, Monday 1 to Sunday 7: an assignment dates the session from its start date with it",
+      "A client program only: day of its week, Monday 1 to Sunday 7, which dates the session from the start date. A class program has none: each weekly class runs a session by number",
     ),
   focus: z.string().trim().min(1).max(200).optional().describe("What the session is about"),
   warmup: z
     .object({
+      saved: z
+        .string()
+        .trim()
+        .min(1)
+        .max(200)
+        .optional()
+        .describe(
+          "A saved warm-up, by its id or exact name: reused as it is, no words or exercises here",
+        ),
       text: z
         .string()
         .trim()
@@ -321,6 +421,10 @@ export const PROGRAM_DATA = z.object({
     .array(
       z.object({
         label: z.string().trim().min(1).max(60).optional().describe("Week 1, Deload week"),
+        repeat: z
+          .boolean()
+          .optional()
+          .describe("Repeats the first week of its phase: no sessions of its own"),
         sessions: z.array(SESSION).max(14),
       }),
     )
@@ -329,6 +433,22 @@ export const PROGRAM_DATA = z.object({
     .describe(
       "Its weeks in order, each with its sessions; a program of one repeating week is one week",
     ),
+  phases: z
+    .array(
+      z.object({
+        phase: z
+          .string()
+          .trim()
+          .min(1)
+          .max(200)
+          .describe("One of the gym's phases, by its id or exact name: Base, Build, Deload"),
+        from: z.number().int().min(1).max(52).describe("Its first week, 1 the program's first"),
+        to: z.number().int().min(1).max(52).describe("Its last week"),
+      }),
+    )
+    .max(52)
+    .optional()
+    .describe("The program's phases in order, never sharing a week"),
   notes: NOTES,
 });
 export type ProgramData = z.infer<typeof PROGRAM_DATA>;
@@ -337,6 +457,29 @@ export type ProgramData = z.infer<typeof PROGRAM_DATA>;
 export interface ProgramProblem {
   path: string;
   message: string;
+}
+
+/** A record named by its id or its exact name. */
+interface Named {
+  id: string;
+  name: string;
+}
+
+/** A record's id from its id or exact name, or why it cannot be found. */
+function findNamed(
+  list: readonly Named[],
+  given: string,
+  what: string,
+): string | { problem: string } {
+  const byId = list.find((x) => x.id === given);
+  if (byId) return byId.id;
+  const hits = list.filter((x) => norm(x.name) === norm(given));
+  if (hits.length === 1) return (hits[0] as Named).id;
+  return {
+    problem: hits.length
+      ? `${hits.length} ${what}s are called "${given}": name it by its id`
+      : `no ${what} is called "${given}"`,
+  };
 }
 
 /** The bank by id and by name as matched. */
@@ -376,6 +519,7 @@ export function layoutOf(
   data: ProgramData,
   bank: readonly BankExercise[],
   progressions: readonly { id: string; name: string }[] = [],
+  named: { phases?: readonly Named[]; warmups?: readonly Named[] } = {},
 ): { layout: Layout; problems: ProgramProblem[] } {
   const find = bankLookup(bank);
   const findProgression = (named: string): string | null => {
@@ -392,15 +536,32 @@ export function layoutOf(
       exercise: typeof found === "string" ? p.exercise : found.id,
       sets: p.sets.map((s) => clean({ ...s }) as SetTarget),
       ...(p.note ? { note: p.note } : {}),
+      ...(p.eachSide ? { eachSide: true } : {}),
+      ...(p.byRound ? { byRound: true } : {}),
+      ...(p.coachNote ? { coachNote: { text: p.coachNote } } : {}),
     };
   };
+  const phases = (data.phases ?? []).map((run, i) => {
+    const found = findNamed(named.phases ?? [], run.phase, "phase");
+    if (typeof found !== "string")
+      problems.push({ path: `phases.${i}.phase`, message: found.problem });
+    return { phase: typeof found === "string" ? found : run.phase, from: run.from, to: run.to };
+  });
   const layout: Layout = {
     weeks: data.weeks.map((week, w) => ({
       ...(week.label ? { label: week.label } : {}),
+      ...(week.repeat ? { repeat: true } : {}),
       sessions: week.sessions.map((session, s): Session => {
         const at = `weeks.${w}.sessions.${s}`;
+        let saved: string | undefined;
+        if (session.warmup?.saved) {
+          const found = findNamed(named.warmups ?? [], session.warmup.saved, "saved warm-up");
+          if (typeof found === "string") saved = found;
+          else problems.push({ path: `${at}.warmup.saved`, message: found.problem });
+        }
         const warmup = session.warmup
           ? clean({
+              saved: saved ?? session.warmup.saved,
               text: session.warmup.text,
               exercises: session.warmup.exercises?.length
                 ? session.warmup.exercises.map((p, i) =>
@@ -410,14 +571,15 @@ export function layoutOf(
             })
           : undefined;
         return {
-          name: session.name,
-          day: session.day,
+          ...(session.name ? { name: session.name } : {}),
+          ...(session.day !== undefined ? { day: session.day } : {}),
           ...(session.focus ? { focus: session.focus } : {}),
-          ...(warmup && (warmup.text || warmup.exercises) ? { warmup } : {}),
+          ...(warmup && (warmup.saved || warmup.text || warmup.exercises) ? { warmup } : {}),
           blocks: session.blocks.map((block, b): Block => {
             const bat = `${at}.blocks.${b}`;
             return {
               label: block.label,
+              ...(block.format ? { format: clean({ ...block.format }) as Block["format"] } : {}),
               ...(block.name ? { name: block.name } : {}),
               ...(block.rounds ? { rounds: block.rounds } : {}),
               ...(block.roundsText ? { roundsText: block.roundsText } : {}),
@@ -509,8 +671,11 @@ export function layoutOf(
         };
       }),
     })),
+    ...(phases.length ? { phases } : {}),
     ...notesOf(data.notes),
   };
+  for (const p of weekProblems(layout)) problems.push(p);
+  if (data.kind === "class") for (const p of classProblems(layout)) problems.push(p);
   const checked = validateDocument(LAYOUT_SCHEMA, layout);
   if (!checked.ok) {
     // An exercise the bank does not have is already said, in words that say what to do.
@@ -540,6 +705,9 @@ export function dataOf(
     exercise: x.exercise,
     sets: x.sets.map((s) => ({ ...s })),
     ...(x.note ? { note: x.note } : {}),
+    ...(x.eachSide ? { eachSide: true } : {}),
+    ...(x.byRound ? { byRound: true } : {}),
+    ...(x.coachNote ? { coachNote: x.coachNote.text } : {}),
   });
   const notes = (n: Note[] | undefined) => (n?.length ? { notes: n.map((x) => ({ ...x })) } : {});
   return {
@@ -556,13 +724,15 @@ export function dataOf(
       : {}),
     weeks: layout.weeks.map((w) => ({
       ...(w.label ? { label: w.label } : {}),
+      ...(w.repeat ? { repeat: true } : {}),
       sessions: w.sessions.map((s) => ({
-        name: s.name,
-        day: s.day,
+        ...(s.name ? { name: s.name } : {}),
+        ...(s.day !== undefined ? { day: s.day } : {}),
         ...(s.focus ? { focus: s.focus } : {}),
         ...(s.warmup
           ? {
               warmup: {
+                ...(s.warmup.saved ? { saved: s.warmup.saved } : {}),
                 ...(s.warmup.text ? { text: s.warmup.text } : {}),
                 ...(s.warmup.exercises?.length ? { exercises: s.warmup.exercises.map(p) } : {}),
               },
@@ -570,6 +740,7 @@ export function dataOf(
           : {}),
         blocks: s.blocks.map((b) => ({
           label: b.label,
+          ...(b.format ? { format: { ...b.format } } : {}),
           ...(b.rounds ? { rounds: b.rounds } : {}),
           ...(b.name ? { name: b.name } : {}),
           ...(b.roundsText ? { roundsText: b.roundsText } : {}),
@@ -613,6 +784,7 @@ export function dataOf(
         ...notes(s.notes),
       })),
     })),
+    ...(layout.phases?.length ? { phases: layout.phases.map((r) => ({ ...r })) } : {}),
     ...notes(layout.notes),
   };
 }
