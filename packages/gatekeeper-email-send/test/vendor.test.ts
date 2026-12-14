@@ -3,7 +3,6 @@ import type { SupportedResource } from "@composable-os/gatekeeper-interface/gate
 import { describe, expect, it } from "vitest";
 import senderConfigurator from "../src/configurator/sender-configurator-ui";
 import { assertSenderAllowed, senderFromUrl, senderUrl } from "../src/sender";
-import { isRefusedBeforeSending, isRetryableRefusal } from "../src/transport";
 
 // The RPC stub types of a Fetcher<GatekeeperUser> returned over RPC collapse to `never`, so the
 // account is driven through this narrow view.
@@ -106,17 +105,6 @@ describe("sender addresses", () => {
     expect(() => assertSenderAllowed("crm@example.com", " , ")).toThrow(/ALLOWED_SENDER_DOMAINS/);
     expect(() => assertSenderAllowed("crm@example.com", "example.com")).not.toThrow();
     expect(() => assertSenderAllowed("crm@sub.example.com", "example.com")).toThrow();
-  });
-});
-
-describe("Email Service errors", () => {
-  it("classifies refusals by code", () => {
-    const coded = (code: string) => Object.assign(new Error(code), { code });
-    expect(isRefusedBeforeSending(coded("E_SENDER_NOT_VERIFIED"))).toBe(true);
-    expect(isRefusedBeforeSending(coded("E_DELIVERY_FAILED"))).toBe(false);
-    expect(isRefusedBeforeSending(new Error("socket hang up"))).toBe(false);
-    expect(isRetryableRefusal(coded("E_RATE_LIMIT_EXCEEDED"))).toBe(true);
-    expect(isRetryableRefusal(coded("E_SENDER_NOT_VERIFIED"))).toBe(false);
   });
 });
 

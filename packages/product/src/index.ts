@@ -649,13 +649,16 @@ export function clientLocation(
  * `cos deploy` says which are missing. `{}` installs a gatekeeper with its defaults.
  */
 export interface GatekeeperSettings {
-  /** Outbound email through Cloudflare Email Service (packages/gatekeeper-email-send). */
+  /** Outbound email through Amazon SES (packages/gatekeeper-email-send, stage 71). */
   "email-send"?: {
     /** Domains mail may be sent from, comma separated (`gym.example`). */
     ALLOWED_SENDER_DOMAINS?: string;
     /** The org's own domains, comma separated: mail to them is internal. */
     INTERNAL_DOMAINS?: string;
-    /** The `send_email` binding's limits (Cloudflare Email Service). */
+    /**
+     * Limits for a Cloudflare deploy's mail binding. The gatekeeper has sent through SES since
+     * stage 71 and has no such binding; stage 97 deletes this with the Cloudflare deploy.
+     */
     sendEmail?: {
       allowedSenderAddresses?: string[];
       destinationAddress?: string;

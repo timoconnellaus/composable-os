@@ -1,7 +1,8 @@
 # @composable-os/gatekeeper-email-send
 
 Worker `cos-gatekeeper-email-send`: an outbound gatekeeper that sends email through
-[Cloudflare Email Service](https://developers.cloudflare.com/email-service/). It is ours, not
+[Amazon SES](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html) in Sydney
+(stage 71, ADR 1310 decision 22). It is ours, not
 vendored. It is built on `@composable-os/gatekeeper-kit` and implements the Cloudflare OS gatekeeper interface
 (`@composable-os/gatekeeper-interface`). Every email is an approval-queue action, and nothing is sent until
 the host applies that action. See `docs/stages/06-integrations.md`, "Own outbound gatekeepers".
@@ -97,8 +98,9 @@ Agent text never goes into the prose.
 
 - Applying an id again is a no-op.
 - If the activation dies mid-send, the outcome becomes unknown and is never retried.
-- An Email Service refusal (`E_SENDER_NOT_VERIFIED` and similar) fails terminally.
-- `E_RATE_LIMIT_EXCEEDED` and `E_DAILY_LIMIT_EXCEEDED` are retryable.
+- An SES refusal (`MessageRejected`, an unverified MAIL FROM, a paused or suspended account, a
+  request AWS did not let in, any other 4xx) fails terminally.
+- SES's limits (`TooManyRequestsException`, `LimitExceededException`, a 429) are retryable.
 
 Other errors are an unknown outcome, so the email is not resent. Resolution is serialized, and the
 host applies in its own order. The gatekeeper does not block a later action behind an earlier
@@ -107,23 +109,25 @@ review. `rejectAction(n)` drops the email, and `revertAction` throws.
 
 ## Transport
 
-`src/transport.ts` is the only code that touches Email Service. It uses the `send_email` binding
-`EMAIL` and its structured `send()`:
+`src/transport.ts` is the only code that touches the mail service: `sesTransport`, SES v2's
+`SendEmail` (`POST https://email.ap-southeast-2.amazonaws.com/v2/email/outbound-emails`) with
+`Content.Simple`, signed with SigV4 by `@composable-os/aws`. The structured send carries every
+part of a message (from, to, cc, bcc, reply-to, subject, text, HTML, the two unsubscribe headers
+and the attachments), so no MIME is built here. `SES_ERRORS` maps each error SES answers to what
+it proves: refused, refused for now (a limit) or unknown; a 5xx or no answer is unknown. A
+recipient on SES's suppression list is not an error: SES accepts the message and drops it for
+that address. Sources, checked 2026-12-14:
 
-```ts
-env.EMAIL.send({ from, to, cc, bcc, subject, text, html, replyTo })
-// → Promise<{ messageId: string }>
-```
+- <https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html>
+- <https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_Message.html> (headers, attachments)
 
-The binding throws `Error`s with a `code` such as `E_SENDER_NOT_VERIFIED`. The binding is declared
-in `wrangler.jsonc` as `"send_email": [{ "name": "EMAIL" }]`, and `wrangler types` gives `SendEmail`
-with `send(builder: EmailMessageBuilder)`. Sources, checked 2026-11-05:
+The keys come from the environment (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, secrets) while
+this runs as a Worker, and from the box's role once stage 73 moves it into the connections
+process. With no keys, a send is refused before anything leaves.
 
-- <https://developers.cloudflare.com/email-service/api/send-emails/workers-api/>
-- <https://developers.cloudflare.com/email-service/> (onboard each sender domain first)
-
-The tests bind `EMAIL` to a fake entrypoint with the same `send()` shape (`test/worker.ts`,
-`FakeEmail`). They do that through miniflare's current-worker service binding.
+`test/ses.test.ts` is the transport's contract: the request it builds and the error table, against
+recorded SES answers. The other tests bind `SES_FETCHER` (tests only) to a fake SES in the test Worker
+(`test/worker.ts`, `FakeSes`), through miniflare's current-worker service binding.
 
 ## Configuration
 
@@ -131,8 +135,10 @@ The tests bind `EMAIL` to a fake entrypoint with the same `send()` shape (`test/
 | --- | --- |
 | `ALLOWED_SENDER_DOMAINS` | Comma-separated sender domains. If empty, every sender is refused with a clear error. |
 | `INTERNAL_DOMAINS` | Comma-separated colleague domains for `email.internal`. If empty, nothing is internal. |
+| `SES_REGION` | SES's region; `ap-southeast-2` (Sydney) when empty. |
 
-There are no secrets and no public routes. The Worker is reached only through a service binding
+Secrets: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, the keys SES is called with. There are
+no public routes. The Worker is reached only through a service binding
 from the integration host.
 
 ## Scripts

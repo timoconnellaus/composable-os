@@ -32,6 +32,7 @@ const BUNDLED_PACKAGES = [
   "agent-core",
   "agent-voice",
   "auth",
+  "aws",
   "calendar-file",
   "client",
   "core",

@@ -3,7 +3,7 @@
 const MAX_ADDRESS_LENGTH = 254;
 
 // A deliberately plain address grammar: local@domain.tld, no display names, quotes, comments or
-// whitespace, so nothing an approver reads differs from what Email Service receives.
+// whitespace, so nothing an approver reads differs from what SES receives.
 const ADDRESS =
   /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/;
 

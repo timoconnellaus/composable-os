@@ -3,12 +3,12 @@ import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
 // Keep in step with wrangler.jsonc. The tests run the Worker through test/worker.ts, which adds a
-// host-like harness and a fake Email Service binding.
+// host-like harness and a fake SES.
 const compatibilityDate = "2026-09-04";
 const compatibilityFlags = ["allow_irrevocable_stub_storage"];
 
-// Miniflare's marker for "this Worker": binds EMAIL to the test Worker's own FakeEmail entrypoint,
-// which has the `send()` shape of Email Service's `send_email` binding.
+// Miniflare's marker for "this Worker": binds SES_FETCHER to the test Worker's own FakeSes
+// entrypoint, which answers as SES v2's SendEmail does.
 const kCurrentWorker = Symbol.for("miniflare.kCurrentWorker");
 
 // wrangler.jsonc's Text rule, for the Vite module graph the tests load the Worker through (which
@@ -48,10 +48,13 @@ export default defineConfig({
         bindings: {
           ALLOWED_SENDER_DOMAINS: "example.com, Example.org",
           INTERNAL_DOMAINS: "example.com,corp.example.com",
+          // Keys to sign with; the fake SES checks only that a request is signed for SES.
+          AWS_ACCESS_KEY_ID: "AKIDTEST",
+          AWS_SECRET_ACCESS_KEY: "test-secret",
         },
         serviceBindings: {
           // The plugin's types only admit string names; miniflare accepts the symbol.
-          EMAIL: { name: kCurrentWorker as unknown as string, entrypoint: "FakeEmail" },
+          SES_FETCHER: { name: kCurrentWorker as unknown as string, entrypoint: "FakeSes" },
         },
       },
     }),

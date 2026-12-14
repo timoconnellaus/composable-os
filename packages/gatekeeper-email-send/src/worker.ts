@@ -1,6 +1,6 @@
-// cos-gatekeeper-email-send: an auto-provisioned gatekeeper that sends email through Cloudflare
-// Email Service. Each sender address is a resource; its facet turns every `send()` into an
-// approval-queue action and only hands the email to Email Service once the action is applied.
+// cos-gatekeeper-email-send: an auto-provisioned gatekeeper that sends email through Amazon SES in
+// Sydney (stage 71, transport.ts). Each sender address is a resource; its facet turns every
+// `send()` into an approval-queue action and only hands the email to SES once the action is applied.
 // README.md explains the design.
 //
 // No capnweb-validate decorators (the CRM app's dev server cannot transform them): every RPC input
@@ -91,6 +91,7 @@ import {
   isRefusedBeforeSending,
   isRetryableRefusal,
   sendEmail,
+  sesTransportFromEnv,
 } from "./transport";
 import type {
   EmailSendMessage,
@@ -114,7 +115,7 @@ const SENDER_RESOURCE: SupportedResource = {
   urlPattern: SENDER_URL_PATTERN,
   title: "Sender address",
   description:
-    "Send email from one address through Cloudflare Email Service. Every email waits for " +
+    "Send email from one address through Amazon SES. Every email waits for " +
     "approval, except email to colleagues when your workspace auto-approves it.",
   icon: MAIL_ICON,
   grantable: true,
@@ -306,7 +307,7 @@ const sendDefinition = (internal: boolean, kind?: ActionKind, autoApprovable?: b
   kind: kind ?? (internal ? INTERNAL_KIND : SEND_KIND),
   autoApprovable: autoApprovable ?? (internal || kind !== undefined),
   delivery: "continue-with-simulation" as const,
-  // A crash between handing the email to Email Service and recording it must not send it twice.
+  // A crash between handing the email to SES and recording it must not send it twice.
   claimBeforeApply: true,
   describe: (email: StoredEmail) => describeSend(email, internal),
   apply: async (email: StoredEmail, host: EmailHost, ctx: { id: number }) => {
@@ -332,7 +333,7 @@ const SEND_DEFINITIONS = {
 
 const actions = defineActions<EmailHost, Actions>(
   SEND_DEFINITIONS,
-  // Email Service has no per-user authority to pin: the Worker's own binding sends every email,
+  // SES has no per-user authority to pin: the gatekeeper's own keys send every email,
   // and apply re-checks the sender domain against the current configuration instead.
   { fence: "none", vendorId: "email-send" },
 );
@@ -629,6 +630,18 @@ export class EmailSendGatekeeper
     return actions.bind(this.#journal, this.#host);
   }
 
+  // SES, built once per facet so its keys are read once (transport.ts).
+  #ses: EmailTransport | null = null;
+
+  #transport(): EmailTransport {
+    const fake = this.env.SES_FETCHER;
+    this.#ses ??= sesTransportFromEnv(
+      this.env,
+      fake ? (input, init) => fake.fetch(input as RequestInfo, init) : undefined,
+    );
+    return this.#ses;
+  }
+
   #sender(): string {
     // Props come from getGatekeeperClassFor, which validated them; re-parse anyway so a facet
     // never sends from anything but a plain address.
@@ -665,8 +678,7 @@ export class EmailSendGatekeeper
     }
     let messageId: string;
     try {
-      // The binding is structurally an EmailTransport; tests bind EMAIL to a fake with send().
-      const transport: EmailTransport = this.env.EMAIL;
+      const transport = this.#transport();
       ({ messageId } = await sendEmail(transport, {
         from: email.from,
         to: message.to,
@@ -707,12 +719,12 @@ export class EmailSendGatekeeper
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       // Rate and quota limits: refused, so a later retry is safe.
-      if (isRetryableRefusal(error)) throw new Error(`Email Service refused for now: ${detail}`);
+      if (isRetryableRefusal(error)) throw new Error(`SES refused for now: ${detail}`);
       if (isRefusedBeforeSending(error)) {
-        throw new ActionApplyError(`Email Service refused this email: ${detail}`);
+        throw new ActionApplyError(`SES refused this email: ${detail}`);
       }
       throw new ActionOutcomeUnknownError(
-        `Email Service failed while sending, so the email may or may not have gone out: ${detail}`,
+        `SES failed while sending, so the email may or may not have gone out: ${detail}`,
       );
     }
     this.#record(id, email, { status: "sent", sentAt: new Date().toISOString(), messageId });
@@ -725,7 +737,7 @@ export class EmailSendGatekeeper
    */
   async #deliverEach(id: number, email: StoredEmail, stops: Record<string, string>): Promise<void> {
     const { message } = email;
-    const transport: EmailTransport = this.env.EMAIL;
+    const transport = this.#transport();
     let messageId = "";
     let sent = 0;
     for (const to of message.to) {
@@ -757,13 +769,13 @@ export class EmailSendGatekeeper
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         if (sent === 0 && isRetryableRefusal(error)) {
-          throw new Error(`Email Service refused for now: ${detail}`);
+          throw new Error(`SES refused for now: ${detail}`);
         }
         if (sent === 0 && isRefusedBeforeSending(error)) {
-          throw new ActionApplyError(`Email Service refused this email: ${detail}`);
+          throw new ActionApplyError(`SES refused this email: ${detail}`);
         }
         throw new ActionOutcomeUnknownError(
-          `Email Service failed after ${sent} of ${message.to.length} copies, so some may not have gone out: ${detail}`,
+          `SES failed after ${sent} of ${message.to.length} copies, so some may not have gone out: ${detail}`,
         );
       }
     }
@@ -1193,12 +1205,12 @@ export class GatekeeperVendor extends WorkerEntrypoint<Cloudflare.Env> {
   async describe(): Promise<VendorDescription> {
     return {
       displayName: "Email sending",
-      url: "https://developers.cloudflare.com/email-service/",
+      url: "https://aws.amazon.com/ses/",
       logo: MAIL_ICON,
       tagline: "Send email from your domain",
       description:
         "Let automations and extensions send email from your organization's own domain through " +
-        "Cloudflare Email Service. Every email is shown for approval before it goes out.",
+        "Amazon SES. Every email is shown for approval before it goes out.",
       autoProvisionsAccount: true,
       providesAuth: false,
     };
