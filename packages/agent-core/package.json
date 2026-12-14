@@ -8,7 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./compaction": "./src/compaction/index.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./test/message-store-cases.ts"
   },
   "scripts": {
     "typecheck": "tsgo --noEmit",

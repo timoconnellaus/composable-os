@@ -2,7 +2,7 @@
 // asynchronous (stage 72 step 2): the thread is rows in the client's Postgres schema
 // (`PostgresMessageStore` in @composable-os/core), written by one process at a time under the
 // thread's lock. `MemoryMessageStore` is for tests and tools; `describeMessageStore`
-// (`@composable-os/agent-core/testing`) is the behaviour every store passes.
+// (`@composable-os/agent-core/testing`, test/message-store-cases.ts) is the behaviour every store passes.
 //
 // `SqliteMessageStore` is the synchronous store over a Durable Object's SQLite (FTS5). It stays
 // only for the Durable Objects that still use it (AssistantAgent and BuilderAgent) and is deleted
@@ -293,7 +293,10 @@ export class SqliteMessageStore {
 
 /** A word with its accents taken off, as the stores' search sees it (café is cafe). */
 function withoutAccents(word: string): string {
-  return word.normalize("NFD").replace(/[\u0300-\u036f]+/g, "").normalize("NFC");
+  return word
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]+/g, "")
+    .normalize("NFC");
 }
 
 /** An in-memory store with the same behaviour (search is a plain prefix match). */
@@ -364,9 +367,11 @@ export class MemoryMessageStore implements MessageStore {
     return this.#messages
       .filter((m) => !m.deletedAt && isSearchable(m))
       .filter((m) => {
-        const words = (readableText(m).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(
-          withoutAccents,
-        );
+        const words = (
+          readableText(m)
+            .toLowerCase()
+            .match(/[\p{L}\p{N}]+/gu) ?? []
+        ).map(withoutAccents);
         return wanted.every((t) => words.some((w) => w.startsWith(t)));
       })
       .reverse()

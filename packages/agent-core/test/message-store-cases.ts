@@ -3,11 +3,12 @@
 // cannot drift. The search cases are the queries the SQLite store (FTS5) answered in its tests;
 // each store must return the same messages for them (stage 72, criterion 5).
 //
-// Exported as `@composable-os/agent-core/testing`; it imports vitest, so only tests load it.
+// Exported as `@composable-os/agent-core/testing` (a test file: it imports vitest, so only tests
+// load it).
 import type { A2uiPart } from "@composable-os/agent-a2ui";
 import { describe, expect, it } from "vitest";
-import type { MessageStore } from "./store.ts";
-import type { NewMessage } from "./thread.ts";
+import type { MessageStore } from "../src/store.ts";
+import type { NewMessage } from "../src/thread.ts";
 
 const words = (text: string): NewMessage["parts"] => [{ type: "text", text }];
 

@@ -23,7 +23,6 @@ const THREAD = "user:spike";
 /** The advisory lock's key for a thread: one 64-bit number from its name. */
 const LOCK_SQL = "SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS ok";
 
-
 // -------------------------------------------------------------------------------------------
 // The two processes
 
@@ -179,7 +178,8 @@ function child(kind, url) {
   };
 }
 
-const pct = (sorted, p) => sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
+const pct = (sorted, p) =>
+  sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
 
 async function stats(admin, dbName) {
   const { rows } = await admin.query(

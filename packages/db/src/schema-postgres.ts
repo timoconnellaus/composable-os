@@ -1206,8 +1206,16 @@ export interface CoreAgentJobWorkTable {
   grant_usage: ColumnType<JsonValue, JsonInput, JsonInput>;
   filled: ColumnType<number, number | undefined, number>;
   lease: ColumnType<string | null, string | null | undefined, string | null>;
-  lease_expires_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
-  awaited_until: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  lease_expires_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  awaited_until: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
