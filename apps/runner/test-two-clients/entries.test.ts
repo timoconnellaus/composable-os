@@ -552,38 +552,52 @@ describe("gatekeepers on a many-client host (B1)", () => {
   });
 });
 
+/** What a client object's call ends in: its error's message, or "answered". */
+async function outcome(namespace: DurableObjectNamespace, name: string): Promise<string> {
+  try {
+    await (
+      namespace.getByName(name) as unknown as { supportedResources(): Promise<unknown> }
+    ).supportedResources();
+    return "answered";
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 describe("Durable Objects, Workflows and minted entrypoints decide their client themselves", () => {
   it("an object refuses a name with no client, or a client the registry does not have", async () => {
-    // A native promise of the call's outcome: an RPC promise handed to `expect` is read twice.
-    const gate = async (name: string) =>
-      await (env as unknown as Env).CODE_MODE_GATE.getByName(name).acquire(1000);
-    await expect(gate("user-1")).rejects.toThrow(/named <client>:<name>/);
-    await expect(gate("gym-nobody:user-1")).rejects.toThrow();
+    // A call the object takes answers that there is no such connection; a refused one never
+    // reaches it. (The integration host stands for every client object here: Code Mode's gate,
+    // which did, is a lease row since stage 68 step 4.)
+    const raw = (env as unknown as Env).INTEGRATION_HOST;
+    const reached = /No connection/;
+    await expect(outcome(raw, "user-1")).resolves.toMatch(/named <client>:<name>/);
+    await expect(outcome(raw, "gym-nobody:user-1")).resolves.not.toMatch(reached);
     // With the raw namespace, code without the host's key cannot name a client's object: the
     // plain `<client>:<name>`, a made-up proof and another name's proof are refused (S1).
-    await expect(gate(`${b.id}:user-1`)).rejects.toThrow(/named <client>:<name>/);
-    await expect(gate(`${b.id}:${"0".repeat(32)}:user-1`)).rejects.toThrow();
+    await expect(outcome(raw, `${b.id}:user-1`)).resolves.toMatch(/named <client>:<name>/);
+    await expect(outcome(raw, `${b.id}:${"0".repeat(32)}:user-1`)).resolves.not.toMatch(reached);
     const otherProof = clientObjectName(b.id as ClientId, b.generation, "user-9", KEY).split(
       ":",
     )[1];
-    await expect(gate(`${b.id}:${otherProof}:user-1`)).rejects.toThrow();
-    expect(
-      typeof (await gate(clientObjectName(a.id as ClientId, a.generation, "user-1", KEY))),
-    ).toBe("string");
+    await expect(outcome(raw, `${b.id}:${otherProof}:user-1`)).resolves.not.toMatch(reached);
+    await expect(
+      outcome(raw, clientObjectName(a.id as ClientId, a.generation, "user-1", KEY)),
+    ).resolves.toMatch(reached);
     // Through each client's environment the same caller's name is two objects.
-    const aGate = (await clientEnv(a.id)).CODE_MODE_GATE.getByName("user-2");
-    const bGate = (await clientEnv(b.id)).CODE_MODE_GATE.getByName("user-2");
-    expect(typeof (await aGate.acquire(60_000))).toBe("string");
-    expect(typeof (await bGate.acquire(60_000))).toBe("string");
-    expect(await aGate.acquire(60_000)).toBeNull();
+    const viaA = (await clientEnv(a.id)).INTEGRATION_HOST;
+    const viaB = (await clientEnv(b.id)).INTEGRATION_HOST;
+    await expect(outcome(viaA, "user-2")).resolves.toMatch(reached);
+    await expect(outcome(viaB, "user-2")).resolves.toMatch(reached);
+    expect(viaA.idFromName("user-2").equals(viaB.idFromName("user-2"))).toBe(false);
   });
 
   it("an object named for an earlier client of the same id is refused (#515, S3)", async () => {
     // What gym-a's objects were called before it was removed and added again: another generation.
     const earlier = clientObjectName(a.id as ClientId, "f6".repeat(16), "user-3", KEY);
-    await expect(
-      (async () => await (env as unknown as Env).CODE_MODE_GATE.getByName(earlier).acquire(1000))(),
-    ).rejects.toThrow(/not the host's for its client/);
+    await expect(outcome((env as unknown as Env).INTEGRATION_HOST, earlier)).resolves.toMatch(
+      /not the host's for its client/,
+    );
   });
 
   it("an object's code holds its client's environment only, and signs for its own client only (#515, S2)", async () => {
@@ -614,8 +628,10 @@ describe("Durable Objects, Workflows and minted entrypoints decide their client 
       expect(clientOf(objectEnv)).toBe(a.id);
       expect(perClientMissing(objectEnv, "MCP_RESOURCE_NOT_A_NAME")).toMatch(/each client's own/);
       // Its namespaces are gym-a's wrappers: the same name through them is gym-a's object.
-      const viaObject = (objectEnv.CODE_MODE_GATE as DurableObjectNamespace).idFromName("user-s2");
-      const viaA = (await clientEnv(a.id)).CODE_MODE_GATE.idFromName("user-s2");
+      const viaObject = (objectEnv.INTEGRATION_HOST as DurableObjectNamespace).idFromName(
+        "user-s2",
+      );
+      const viaA = (await clientEnv(a.id)).INTEGRATION_HOST.idFromName("user-s2");
       expect(viaObject.equals(viaA)).toBe(true);
       // Nothing is written through it.
       expect(Reflect.set(objectEnv, "REGISTRY", {})).toBe(false);
@@ -1215,9 +1231,13 @@ refreshOnEachCall(Probe);
 describe("a warm object of a client that stops being served (review of #512, M2; #515)", () => {
   it("refuses its next call once the registry pauses the client, and serves again on resume", async () => {
     const registry = twoClientRegistryDb(env);
-    const gate = (await clientEnv(b.id)).CODE_MODE_GATE.getByName("warm-user");
-    const acquire = async () => await gate.acquire(1_000);
-    expect(typeof (await acquire())).toBe("string");
+    // A warm integration host of gym-b: a call it takes answers that there is no such connection.
+    const host = (await clientEnv(b.id)).INTEGRATION_HOST;
+    const stub = host.getByName("warm-user") as unknown as {
+      supportedResources(): Promise<unknown>;
+    };
+    const call = async () => await stub.supportedResources();
+    await expect(call()).rejects.toThrow(/No connection/);
     // An object of each kind of method, warm: a sync one, an inherited one, one that answers a
     // promise without being an async function (#515: no method is skipped for how it is written).
     const ctx = {
@@ -1237,7 +1257,7 @@ describe("a warm object of a client that stops being served (review of #512, M2;
     try {
       // The object's isolate reads the registry's stamp at most every 10 seconds.
       await new Promise((resolve) => setTimeout(resolve, 10_500));
-      await expect(acquire()).rejects.toThrow(/not served now|paused/);
+      await expect(call()).rejects.toThrow(/not served now|paused/);
       for (const call of [
         () => probe.sync(),
         () => probe.inheritedSync(),
@@ -1254,8 +1274,9 @@ describe("a warm object of a client that stops being served (review of #512, M2;
     }
     await new Promise((resolve) => setTimeout(resolve, 10_500));
     // A stub of a reset object stays broken: a new one reaches the object again.
-    const fresh = (await clientEnv(b.id)).CODE_MODE_GATE.getByName("warm-user");
-    await expect((async () => await fresh.acquire(1_000))()).resolves.toBeDefined();
+    await expect(outcome((await clientEnv(b.id)).INTEGRATION_HOST, "warm-user")).resolves.toMatch(
+      /No connection/,
+    );
     expect(await probe.sync()).toBe(1);
   }, 40_000);
 });

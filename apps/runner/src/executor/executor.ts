@@ -10,6 +10,7 @@
 // (src/executor/host.ts) that carries the principal, the deadline and the run's logs. A reused
 // worker therefore holds no run state, and the entry module patches no globals.
 import {
+  acquireCodeModeLease,
   type CodeCaller,
   type CodeResult,
   createTestSimulation,
@@ -20,6 +21,7 @@ import {
   type ProducerRun,
   type RunToolInput,
   type RunToolResult,
+  releaseCodeModeLease,
   type SourceIssue,
   toolRunStanding,
 } from "@composable-os/core";
@@ -41,7 +43,6 @@ import {
 import { buildProducer, producerWorkerCode, producerWorkerId } from "../extensions/producers.ts";
 import { recordRun } from "../extensions/runs.ts";
 import { type BuildEnv, prepare, workspaceStub } from "./build-cache.ts";
-import type { CodeModeGate } from "./code-gate.ts";
 import {
   type AutomationRunContext,
   type HostEnv,
@@ -76,7 +77,6 @@ export const CALLER_ERRORS: ReadonlySet<string> = new Set([
 
 export interface ExecutorEnv extends HostEnv, BuildEnv {
   LOADER: WorkerLoader;
-  CODE_MODE_GATE: DurableObjectNamespace<CodeModeGate>;
 }
 
 export interface ExecutorOptions {
@@ -713,8 +713,9 @@ export class Executor {
         durationMs: Date.now() - started,
       };
     }
-    const gate = this.#env.CODE_MODE_GATE.getByName(input.caller.user.id);
-    const lease = await gate.acquire(this.#codeTimeoutMs + 5_000);
+    // One script per user at a time: a lease row in the client's schema (stage 68 step 4).
+    const userId = input.caller.user.id;
+    const lease = await acquireCodeModeLease(this.#env.DB, userId, this.#codeTimeoutMs + 5_000);
     if (!lease) {
       return {
         ok: false,
@@ -752,7 +753,7 @@ export class Executor {
       );
     } finally {
       dispose(worker);
-      await gate.release(lease);
+      await releaseCodeModeLease(this.#env.DB, userId, lease);
     }
     const response =
       "error" in outcome

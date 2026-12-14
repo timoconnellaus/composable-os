@@ -162,12 +162,6 @@ export const HelloWorkflow = shell(WorkflowEntrypoint, "HelloWorkflow", (r) => r
 ]);
 export type HelloWorkflow = Runner.HelloWorkflow;
 
-export const CodeModeGate = shell(DurableObject, "CodeModeGate", (r) => r.CodeModeGate, [
-  "acquire",
-  "release",
-]);
-export type CodeModeGate = Runner.CodeModeGate;
-
 export const WorkspaceTransfer = shell(
   WorkerEntrypoint,
   "WorkspaceTransfer",
