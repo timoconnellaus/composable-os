@@ -1031,8 +1031,9 @@ library is handed an object with a key-value namespace's methods over that table
 maintenance sweeps its expired keys. `/oauth/consent` signs the user in through
 the identity adapter and grants scopes `read`, `write` and (admins only) `admin`; effective
 permission is role ∩ scopes. Each authorization is a **connected app** (`core_connected_app`),
-which is also the MCP session; revoking it stops its tokens at once. `/mcp` is the Agents SDK's
-stateless Streamable HTTP handler with an MCP SDK v2 server per request
+which is also the MCP session; revoking it stops its tokens at once. `/mcp` is the MCP SDK's own
+stateless Streamable HTTP handler (`createMcpHandler` from `@modelcontextprotocol/server`, stage 72
+step 5; `mcp/transport.ts`) with an MCP SDK v2 server per request
 (`apps/app/src/server/mcp/`): curated tools (operations flagged `mcp: { curated: true }`),
 `describe_operations` / `call_operation` for every other MCP-exposed operation, the
 `crm://schema` resource and server instructions. Calls run as actor `mcp` with origin
