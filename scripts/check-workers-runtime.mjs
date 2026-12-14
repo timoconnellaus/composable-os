@@ -56,6 +56,9 @@ Object.assign(KEPT, {
   "apps/runner/src/integrations/host.ts": S73,
   "apps/runner/src/integrations/queue.ts": S73,
   "apps/runner/src/runner.ts": `${S73}: the runner's Workers suite binds its entry (test/worker.ts)`,
+  "apps/app/test/deployment-env.ts":
+    "stages 72, 74 and 97: the setup file of the app's Workers suites, deleted with the last",
+  "apps/runner/test/workers-env.ts": `${S73}: the setup file of the runner's Workers suites`,
   "apps/runner/test/worker.ts": `${S73}: the main module of the runner's Workers suite`,
   "apps/runner/test/fake-connection.ts": S73,
   "apps/runner/test/products/runtime.ts": `${S73}: the products suite deploys through the integration host`,
