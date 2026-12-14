@@ -66,18 +66,14 @@ without it. Set it even with Cloudflare Access (any random value): it keeps the 
 
 `pnpm dev` creates `apps/app/.dev.vars` from `.dev.vars.example`; put local secrets there,
 including provider keys (`AI_KEY_DEEPSEEK`, `AI_KEY_OPENAI`, …), `TYPESAFE_API_KEY`,
-`GOOGLE_CLIENT_*` and `CF_ACCESS_*`. Every name in the file reaches the Worker.
+`GOOGLE_CLIENT_*` and `CF_ACCESS_*`. Every name in the file reaches the host.
 
-That needs one adjustment. Once a Worker declares `secrets`, Wrangler and the Vite plugin load
-only the declared names from `.dev.vars` and silently drop the rest, and Wrangler has no list of
-optional secrets. Listing the optional ones as `required` would make every deploy demand every
-provider's key. So `vite dev` (only) widens the declaration to every name `.dev.vars` sets
-(`apps/app/dev-secrets.ts`, through the Cloudflare plugin's `config` hook in `vite.config.ts`).
-Builds and deploys read `wrangler.jsonc` unchanged, so a deploy still requires
-`BETTER_AUTH_SECRET`, and `wrangler types` still generates `Env` from `secrets.required`. Optional
-secrets are therefore not in the generated `Env`; code reads them as optional. `apps/app/test-node`
-checks this against Wrangler's own loader. Plain `wrangler dev` on `apps/app` is not widened, so use
-`pnpm dev`. `crm-runner` declares no secrets and loads all of its `.dev.vars`.
+`pnpm dev` runs the host on Node (stage 68 step 7): `apps/app/node/dev.mjs` reads the process
+environment and every name in `apps/app/.dev.vars`, and starts the host with the role `all` and
+Vite's dev server in one process. Start its services first with `docker compose up -d` (Postgres and
+MinIO, `compose.yaml`). Until stages 71 to 74 land it has no models or mail, no assistant or builder
+chat, no connections and no live screens, and the bindings later steps of stage 68 bring answer
+"not on the Node host yet" (`apps/app/src/node/pending.ts`).
 
 The database locally is a Postgres container (`node scripts/postgres.mjs`, Docker, port 54329)
 that every checkout on the machine shares, each with a schema of its own; `pnpm dev` starts it and

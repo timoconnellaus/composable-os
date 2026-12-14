@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// `pnpm dev` (stage 68 step 7, ADR 1310 decision 25): the host on Node, with the role `all`, and
+// Vite's dev server for the app in the same process. Like node/main.mjs it is an entry, one of the
+// modules that read the process environment (scripts/check-process-env.mjs): it reads it, adds
+// local development's settings (.dev.vars, the local Postgres and the checkout's schema, the
+// packs dev-setup chose), loads src/server.ts through Vite and starts the host from it, so a page,
+// a server function and an API call all reach the one host. `docker compose up -d` (compose.yaml
+// at the repository's root) starts Postgres and MinIO; scripts/dev-setup.mjs (the `predev`)
+// applies the migrations.
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
+import { createServer } from "vite";
+import { devPostgresTarget } from "../dev-database.ts";
+
+const APP = fileURLToPath(new URL("..", import.meta.url));
+const REPO = fileURLToPath(new URL("../../..", import.meta.url));
+const PORT = Number(process.env.PORT ?? 5173);
+
+/** A file dev-setup wrote under .wrangler (its name kept from the Workers' local state), or "". */
+function setupFile(name) {
+  const file = new URL(`../.wrangler/${name}`, import.meta.url);
+  return existsSync(file) ? readFileSync(file, "utf8").trim() : "";
+}
+
+const devVars = existsSync(`${APP}/.dev.vars`)
+  ? parseEnv(readFileSync(`${APP}/.dev.vars`, "utf8"))
+  : {};
+const postgres = devPostgresTarget(process.env, REPO);
+const origin = `http://localhost:${PORT}`;
+const e2e = process.env.COS_E2E_DEV_SERVER === "1";
+
+const source = {
+  ...devVars,
+  ...process.env,
+  COS_ROLE: process.env.COS_ROLE ?? "all",
+  NODE_ENV: "development",
+  PORT: String(PORT),
+  HOST: process.env.HOST ?? "localhost",
+  DATABASE_URL: postgres.url,
+  COS_SCHEMA: postgres.schema,
+  APP_ORIGIN: process.env.APP_ORIGIN ?? origin,
+  // Local dev delivers some packs as org extensions (dev-setup.mjs); the runner reads the flag
+  // only in a Vite development build.
+  COS_ORG_EXTENSIONS: setupFile("org-extensions.sha256"),
+  COS_DEV_ORG_PACKS: "1",
+  // A client-shaped local host (COS_DEV_PACKS, scripts/dev-setup.mjs).
+  ...(setupFile("cos-packs") ? { COS_PACKS: setupFile("cos-packs") } : {}),
+};
+// The e2e suite's browser-only build of the client template (e2e/browser-build.spec.ts) calls this
+// host from its own static server's origin, as a client's web address would: that origin is let in.
+if (e2e) {
+  const statik = `http://localhost:${Number(process.env.E2E_STATIC_PORT ?? 5183)}`;
+  source.API_ALLOWED_ORIGINS = [devVars.API_ALLOWED_ORIGINS, statik].filter(Boolean).join(",");
+}
+
+const vite = await createServer({
+  root: APP,
+  configFile: `${APP}/vite.config.ts`,
+  server: { port: PORT, strictPort: true, host: source.HOST },
+  plugins: [
+    {
+      // The caller's address, decided here as the production entry decides it (src/node/http.ts):
+      // the socket's, never a header the browser sent.
+      name: "cos-dev-caller-address",
+      configureServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          const socket = req.socket.remoteAddress ?? "";
+          delete req.headers["cf-connecting-ip"];
+          if (socket) req.headers["cf-connecting-ip"] = socket.replace(/^::ffff:/, "");
+          next();
+        });
+      },
+    },
+  ],
+});
+
+let host;
+try {
+  const server = await vite.environments.ssr.runner.import("/src/server.ts");
+  host = server.startHost(server.readSettings(source));
+} catch (error) {
+  console.error(`cos-host: ${error?.message ?? error}`);
+  await vite.close();
+  process.exit(1);
+}
+await vite.listen();
+vite.printUrls();
+console.log(`cos-host: ${host.settings.role}, schema ${postgres.schema}`);
+
+let stopping = false;
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.once(signal, async () => {
+    if (stopping) return;
+    stopping = true;
+    await vite.close();
+    await host.close();
+    process.exit(0);
+  });
+}

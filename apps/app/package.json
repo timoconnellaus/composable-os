@@ -6,9 +6,9 @@
   "type": "module",
   "scripts": {
     "predev": "node ../../scripts/dev-setup.mjs",
-    "dev": "vite dev",
+    "dev": "node node/dev.mjs",
     "build": "vite build",
-    "preview": "vite preview",
+    "start": "node node/main.mjs",
     "deploy": "node ../../scripts/deploy.mjs",
     "types": "wrangler types --strict-vars=false",
     "typecheck": "wrangler types --strict-vars=false --check && tsgo --noEmit && tsgo --noEmit -p tsconfig.node.json",
@@ -64,7 +64,6 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
-    "@cloudflare/vite-plugin": "1.67.0",
     "@cloudflare/vitest-plugin": "1.5.1",
     "@composable-os/client": "workspace:*",
     "@composable-os/config": "workspace:*",
