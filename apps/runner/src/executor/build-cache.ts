@@ -4,7 +4,9 @@
 // hashes), so `extension.check` on a working copy, `extension.propose` of the same files, approval
 // and every cold tool worker share one build and one type check. The work happens here, in the
 // stateless caller.
+
 import type { SourceIssue } from "@composable-os/core";
+import type { Sandbox, SandboxWorker } from "@composable-os/db/sandbox";
 import { buildExtension } from "../extensions/build.ts";
 import {
   type ExtensionWorkspace,
@@ -30,7 +32,7 @@ export function workspaceStub(env: BuildEnv): ExtensionWorkspace {
 }
 
 /** The checker's Dynamic Worker: reused across checks, so it has a stable id. */
-function checkerWorker(loader: WorkerLoader): WorkerStub {
+function checkerWorker(loader: Sandbox): SandboxWorker {
   return loader.get(checkerWorkerId(), () => ({
     compatibilityDate: "2026-10-01",
     // The compiler bundle was built for nodejs_compat (scripts/bundle.mjs sets process.browser).
@@ -48,7 +50,7 @@ interface CheckerEntrypoint {
 
 /** Type-checks extension source in the checker worker. */
 export async function typecheck(
-  loader: WorkerLoader,
+  loader: Sandbox,
   files: Record<string, string>,
 ): Promise<SourceIssue[]> {
   const checker = checkerWorker(loader).getEntrypoint() as unknown as CheckerEntrypoint;
@@ -57,7 +59,7 @@ export async function typecheck(
 
 /** Builds and checks `files` (no cache). */
 export async function compile(
-  loader: WorkerLoader,
+  loader: Sandbox,
   files: Record<string, string>,
 ): Promise<BuildRecord> {
   const built = buildExtension(files, (await loadSucrase()).transform);
@@ -69,7 +71,7 @@ export async function compile(
 /** The build of `source`, from the cache or built now (and cached). */
 export async function prepare(
   env: BuildEnv,
-  loader: WorkerLoader,
+  loader: Sandbox,
   source: BuildSource,
 ): Promise<{ sourceHash: string; build: BuildRecord; cached: boolean }> {
   const ws = workspaceStub(env);

@@ -3,8 +3,11 @@
 //
 // - it opens the process's pool (`pooledDatabase`) and binds it where stage 67's code reads the
 //   database (HYPERDRIVE), in place of Hyperdrive;
-// - it binds the fleet's bucket as BLOBS (S3, MinIO locally) and the rate limits its role counts,
-//   in the process (stage 68 step 9);
+// - it binds the fleet's bucket as BLOBS (S3; the local S3 in development) and the rate limits its
+//   role counts, in the process (stage 68 step 9);
+// - it binds the Sandbox port as LOADER: the local sandbox (child processes) with COS_SANDBOX=local,
+//   which settings.ts allows only in development and tests (stage 68 step 10); stage 69 brings the
+//   deployment's;
 // - it builds `Env` from the settings, binds what later steps bring as stand-ins (pending.ts), and
 //   constructs the runner's entry in process as RUNNER: `web` and `worker` both hold the runner and
 //   call it as a function;
@@ -26,6 +29,7 @@ import { type AppParts, hostFetch, hostScheduled } from "../server/entry.ts";
 import { type Cron, createSchedule, type Schedule } from "./crons.ts";
 import { type Held, processHeld } from "./held.ts";
 import { pendingBindings } from "./pending.ts";
+import { localSandbox } from "./sandbox.ts";
 import { type HostSettings, runsWorker, SHUTDOWN_GRACE_MS, servesHttp } from "./settings.ts";
 
 export interface NodeHost {
@@ -81,11 +85,13 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
   });
   const sweep = setInterval(() => limits.sweep(), 60_000);
   sweep.unref();
+  const sandbox = settings.sandbox === "local" ? localSandbox() : null;
   const env = {
     ...settings.vars,
     ...pendingBindings(),
     ...limits.bindings,
     ...(settings.bucket ? { BLOBS: s3Bucket(settings.bucket) } : {}),
+    ...(sandbox ? { LOADER: sandbox } : {}),
     HYPERDRIVE: database.binding,
   } as unknown as Env;
   const ctx = runnerContext(env, held);
@@ -138,6 +144,7 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
         crons?.stop();
         clearInterval(sweep);
         const finished = await held.drain(graceMs);
+        sandbox?.close();
         await database.close().catch(() => {});
         return finished;
       })();

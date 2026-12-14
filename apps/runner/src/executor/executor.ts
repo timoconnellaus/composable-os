@@ -9,6 +9,7 @@
 // Each call passes the run's context as RPC arguments: the request and a per-run host RpcTarget
 // (src/executor/host.ts) that carries the principal, the deadline and the run's logs. A reused
 // worker therefore holds no run state, and the entry module patches no globals.
+
 import {
   acquireCodeModeLease,
   type CodeCaller,
@@ -26,6 +27,7 @@ import {
   toolRunStanding,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import type { Sandbox, SandboxWorker } from "@composable-os/db/sandbox";
 import {
   type AutomationRunRequest,
   type ExtensionManifest,
@@ -76,12 +78,12 @@ export const CALLER_ERRORS: ReadonlySet<string> = new Set([
 ]);
 
 export interface ExecutorEnv extends HostEnv, BuildEnv {
-  LOADER: WorkerLoader;
+  LOADER: Sandbox;
 }
 
 export interface ExecutorOptions {
   /** Worker Loader to use (tests wrap it to count loads). Defaults to env.LOADER. */
-  loader?: WorkerLoader;
+  loader?: Sandbox;
   toolTimeoutMs?: number;
   manifestTimeoutMs?: number;
   codeTimeoutMs?: number;
@@ -177,7 +179,7 @@ function isResponse(value: unknown): value is RunResponse {
  * (module evaluation failed, the isolate died, the CPU limit) is `crashed`.
  */
 async function invoke<E, R>(
-  worker: WorkerStub,
+  worker: SandboxWorker,
   timeoutMs: number,
   fn: (entrypoint: E) => Promise<R>,
   host?: RunHost,
@@ -217,7 +219,7 @@ async function invoke<E, R>(
 
 export class Executor {
   readonly #env: ExecutorEnv;
-  readonly #loader: WorkerLoader;
+  readonly #loader: Sandbox;
   readonly #toolTimeoutMs: number;
   readonly #manifestTimeoutMs: number;
   readonly #codeTimeoutMs: number;
@@ -739,7 +741,7 @@ export class Executor {
       operations: [],
     };
     const host = new RunHost(this.#env, run);
-    let worker: WorkerStub | undefined;
+    let worker: SandboxWorker | undefined;
     let outcome: Awaited<
       ReturnType<typeof invoke<CodeEntrypoint, Awaited<ReturnType<CodeEntrypoint["run"]>>>>
     >;

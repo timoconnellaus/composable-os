@@ -29,6 +29,7 @@ import { keepVectorsApart, RUNNER_METHODS } from "./client-bindings.ts";
 import { ENV_NAME_PATTERNS, ENV_NAMES } from "./client-env-names.ts";
 import type { CrmDb } from "./handle.ts";
 import { type ClientId, validateClientId } from "./registry.ts";
+import type { Sandbox } from "./sandbox.ts";
 
 // --- The copy ----------------------------------------------------------------------------------
 
@@ -494,12 +495,12 @@ function draftObjects(live: DurableObjectNamespace): DurableObjectNamespace {
 }
 
 /** Worker Loader in a draft: every id under `draft:`, so no warm isolate is live's. */
-function draftLoader(live: WorkerLoader): WorkerLoader {
+function draftLoader(live: Sandbox): Sandbox {
   return Object.freeze({
-    get: (id: string | null, getCode: Parameters<WorkerLoader["get"]>[1]) =>
+    get: (id: string | null, getCode: Parameters<Sandbox["get"]>[1]) =>
       live.get(id === null ? null : `draft:${id}`, getCode),
-    load: (code: Parameters<WorkerLoader["load"]>[0]) => live.load(code),
-  }) as WorkerLoader;
+    load: (code: Parameters<Sandbox["load"]>[0]) => live.load(code),
+  });
 }
 
 /** What the runner offers for a draft: its methods, as the draft of a client or of the one. */
@@ -603,7 +604,7 @@ export function buildDraftEnvironment<E extends object>(live: E, parts: DraftPar
         out[name] = draftRunner((parts.runner ?? value) as DraftRunnerEntry, parts.client);
         continue;
       case "LOADER":
-        out[name] = draftLoader(value as WorkerLoader);
+        out[name] = draftLoader(value as Sandbox);
         continue;
     }
     // A kept-apart binding with no draft's part above is left out (rate limits are the client's

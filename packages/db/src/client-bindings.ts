@@ -23,6 +23,7 @@ import {
   PROOF,
 } from "./client-proofs.ts";
 import { type ClientId, isClientId } from "./registry.ts";
+import type { Sandbox } from "./sandbox.ts";
 
 /** Why a wrapper refused a call: the message names the rule, never another client. */
 export class ClientPartError extends Error {
@@ -552,17 +553,17 @@ export function clientWorkerIdPrefix(client: ClientId): string {
  * name under this client. `get(null, …)` names no warm worker and goes through as it is; `load`
  * takes no id. A single-client deployment's LOADER is the real one, its ids unchanged.
  */
-export function keepLoaderApart(loader: WorkerLoader, client: ClientId): WorkerLoader {
+export function keepLoaderApart(loader: Sandbox, client: ClientId): Sandbox {
   const prefix = clientWorkerIdPrefix(client);
   return {
-    get: (id: string | null, getCode: Parameters<WorkerLoader["get"]>[1]) => {
+    get: (id: string | null, getCode: Parameters<Sandbox["get"]>[1]) => {
       if (id !== null && (typeof id !== "string" || id.length === 0)) {
         refuse("A Worker Loader id is a non-empty string, or null");
       }
       return loader.get(id === null ? null : `${prefix}${id}`, getCode);
     },
-    load: (code: Parameters<WorkerLoader["load"]>[0]) => loader.load(code),
-  } as WorkerLoader;
+    load: (code: Parameters<Sandbox["load"]>[0]) => loader.load(code),
+  };
 }
 
 // --- The checks sandbox: the client names the container ---------------------------------------

@@ -4,6 +4,7 @@
 // small wrapper over the per-run host RpcTarget so `ops.call` returns values and throws errors.
 // The entry captures console output and returns the script's default export. Patching console is
 // fine here: the worker runs once and is thrown away.
+import type { SandboxCode } from "@composable-os/db/sandbox";
 import { GATEKEEPER_MODULES, renamedMessage } from "@composable-os/sdk";
 import { COMPATIBILITY_DATE } from "../executor/worker-code.ts";
 import { loadSucrase } from "../sucrase.ts";
@@ -163,7 +164,7 @@ export default class extends WorkerEntrypoint {
 `;
 
 /** The throwaway worker for one script: new code every run, so LOADER.load() with no id. */
-export function codeWorkerCode(script: string): WorkerLoaderWorkerCode {
+export function codeWorkerCode(script: string): SandboxCode {
   return {
     compatibilityDate: COMPATIBILITY_DATE,
     mainModule: "entry.js",

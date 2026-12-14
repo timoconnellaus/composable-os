@@ -14,7 +14,7 @@ export const PENDING_BINDINGS: Readonly<Record<string, string>> = Object.freeze(
   ROUTINE_DELIVERY: "stage 68 step 8 (routine-delivery jobs)",
   AUTOMATION_WORKFLOW: "stage 68 step 8 (the workflow engine)",
   HELLO_WORKFLOW: "stage 68 step 8 (deleted)",
-  LOADER: "stage 68 step 10 (the Sandbox port)",
+  LOADER: "stage 69 (the sandbox function); in development COS_SANDBOX=local",
   ASSISTANT: "stage 72 (the assistant)",
   AGENT_JOB: "stage 72 (the assistant)",
   BUILDER: "stage 72 (the builder chat)",

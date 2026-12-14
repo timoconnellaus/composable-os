@@ -8,6 +8,7 @@
 // globals (Date, Math.random, timers, fetch, console), so a warm isolate starts every run the same.
 //
 // scripts/bundle.mjs hashes this file into RUNTIME_HASH, so editing the entry changes every id.
+import type { SandboxCode } from "@composable-os/db/sandbox";
 import {
   GATEKEEPER_MODULES,
   type GatekeeperModuleName,
@@ -122,7 +123,7 @@ export default class extends WorkerEntrypoint {
 export function extensionWorkerCode(
   built: Record<string, string>,
   modules: readonly HostModule[],
-): WorkerLoaderWorkerCode {
+): SandboxCode {
   const code: Record<string, string> = {
     [ENTRY]: entryModule(modules),
     [SDK_MODULE]: SDK_BUNDLE,
