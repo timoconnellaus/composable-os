@@ -696,7 +696,7 @@ Spec agreed (2026-12-14). Each build step changes its own line here (CONTRIBUTIN
 
 - **Step 5** — built — commit cb1af12f0 — The queue: jobs, schedules and firings, one-off wake-ups, the notices helper: `@composable-os/core/queue` and `@composable-os/db/notices`, migration 1755 (`core_jobs`, `core_schedule_firings`); not wired (step 8)
 
-- **Step 6** — not built — needs: step 5 — The workflow engine
+- **Step 6** — in progress — branch `aws/COS-91` — The workflow engine
 
 - **Step 7** — not built — needs: step 1, step 2 — The switch: the Node entries, roles, the runner in process, `pnpm dev` on Node
 
