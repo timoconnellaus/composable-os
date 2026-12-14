@@ -710,4 +710,4 @@ Spec agreed (2026-12-14). Each build step changes its own line here (CONTRIBUTIN
 
 - **Step 12** — not built — needs: step 11 — End to end against the Node host, in the full suite
 
-- **Step 13** — not built — needs: step 12 — Docs and the ADR
+- **Step 13** — built — commit 9a8e459b2 — Docs and the ADR: ADR 1311 (the processes, the jobs and what wakes them, the workflow engine, extension source as rows, rate limits in the process); dated notes on ADRs 0004, 0043, 0091, 0130, 0171, 0615 and 1230; `docs/architecture.md`, `CONTEXT.md` and `CONTRIBUTING.md` brought up to the Node host
