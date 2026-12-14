@@ -1252,7 +1252,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
    ├─ compaction planner (pure cost model, alarm before cache expiry)
    ├─ memory writer (inline, Jev-gated) ──► core_memory
    ├─ voice (agent-voice: withVoice, own socket per call) ─ AssemblyAI STT + TTS, direct
-   └─ spawns ──► AgentJob DO  name job:<jobId>   (assistant.subagent; brief, grant, budget)
+   └─ spawns ──► agent job: rows + slices on the queue (worker process)   (assistant.subagent)
                     └─ stages change sets; reports progress to the parent; never chats
  cos-runner: AutomationWorkflow ─ personal routine ─ gates (plain, Jev) ─ step "message me"
    ─► Queue cos-routine-delivery ─► cos-app queue() ─► AssistantAgent
@@ -1284,15 +1284,19 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   `core_memory_refs`, and only the chat can write it, never an agent (ADR 0342). **Routines** are personal automations on the existing engine
   (`core_automations` with `scope = 'personal'`, plus `core_routine`) that message the thread. Their
   Workflow runs plain then Jev gates and queues ids on `cos-routine-delivery`, which cos-app consumes
-  to post the message, since cos-runner cannot bind back to cos-app (ADR 0343). Longer work runs as **agents**, child `AgentJob` objects
-  (`job:<id>`, `apps/app/src/server/assistant/job.ts`) that stage changes for review and never block
+  to post the message, since cos-runner cannot bind back to cos-app (ADR 0343). Longer work runs as **agents**: a job's
+  row, its working rows (`core_agent_job_work`, `core_agent_job_message`) and its slices on the
+  client's queue, run by the worker process (`apps/app/src/server/assistant/job.ts`, stage 72 step
+  4; the `AgentJob` Durable Object is gone), that stage changes for review and never block
   (ADR 0344). `agent.start` checks a **grant** in code against what its starter may do, the judge's
   `grant.leastPrivilege` checks it against the brief (off: the person confirms it first), and a job
-  queues behind the limits in `core_agent_job`. It works in slices on its alarm, as actor `assistant`
+  queues behind the limits in `core_agent_job`. It works in slices of 8 model steps, one at a time
+  (a slice holds the job's lease; a watchdog wake-up past the lease runs it again if its process
+  died), as actor `assistant`
   with session `job:<id>`, and a guard in the pipeline routes every write: an empty field, a note or
   a task applies at once, anything else goes into the job's change set, and something outside the
-  grant comes back as its own card. Its report joins the thread, and it deletes its storage, keeping
-  only a reminder alarm while changes wait. Approvals can be tapped, typed or spoken
+  grant comes back as its own card. Its report joins the thread, and it deletes its working rows,
+  keeping only its work row and a reminder wake-up while changes wait. Approvals can be tapped, typed or spoken
   (`approval.decide`), with a Jev intent check on the person's own words and a second step for high
   risk that the server enforces, the two-step button or the exact phrase (ADR 0345). Rich messages are
   **A2UI** from a versioned catalogue (ADR 0346); plugins (ADR 0347) were withdrawn by ADR 1090;

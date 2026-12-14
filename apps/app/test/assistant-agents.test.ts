@@ -2,7 +2,6 @@
 // and the spoken approval of 12): the person's AssistantAgent, AgentJob objects with their alarms,
 // the in-process tools and the scripted model, over real Postgres. The stand-in judge answers
 // `grant.leastPrivilege` and `approval.intent` (AI_FAKE_MODEL).
-import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import {
@@ -17,8 +16,11 @@ import {
   resolveActingUser,
   routineAgentStarter,
 } from "@composable-os/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { runDue } from "@composable-os/core/queue";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
+import { type AgentJobEnv, runAgentSlice } from "../src/server/assistant/job.ts";
+import { AGENT_SLICE, type SlicePayload } from "../src/server/assistant/job-host.ts";
 import { agentJobsFor, type OperationsEnv } from "../src/server/operations.ts";
 import { threadState as state, turn } from "./assistant-helpers.ts";
 import { rawSql } from "./database.ts";
@@ -112,6 +114,55 @@ afterEach(() => {
   fakeStandIn.holdAgent = null;
 });
 
+// The worker process's part (stage 72 step 4): agents' slices are jobs on the client's queue, run
+// here every 50 ms. Each slice starts and the queue lets go, as the worker's kind does.
+let pumping: ReturnType<typeof setInterval> | null = null;
+beforeAll(() => {
+  let running = false;
+  const kind = {
+    ...AGENT_SLICE,
+    async handle(batch: { jobs: readonly { payload: SlicePayload; ack(): void }[] }) {
+      for (const job of batch.jobs) {
+        void runAgentSlice(env as unknown as AgentJobEnv, job.payload.jobId, job.payload.reason);
+        job.ack();
+      }
+    },
+  };
+  pumping = setInterval(() => {
+    if (running) return;
+    running = true;
+    runDue({ db, kinds: [kind as never] })
+      .catch(() => {})
+      .finally(() => {
+        running = false;
+      });
+  }, 50);
+});
+afterAll(() => {
+  if (pumping) clearInterval(pumping);
+});
+
+/** The job's working rows, and its waiting wake-ups (a slice's or the reminder). */
+const stored = async (jobId: string) => {
+  const work = await rawSql.first<{ n: number }>(
+    "SELECT count(*) AS n FROM core_agent_job_work WHERE job_id = ?",
+    jobId,
+  );
+  const messages = await rawSql.first<{ n: number }>(
+    "SELECT count(*) AS n FROM core_agent_job_message WHERE job_id = ?",
+    jobId,
+  );
+  const reminder = await rawSql.first<{ due_at: string }>(
+    "SELECT due_at FROM core_jobs WHERE kind = 'agent-slice' AND key = ? AND state = 'waiting'",
+    `${jobId}:remind`,
+  );
+  return {
+    rows: Number(work?.n ?? 0) + Number(messages?.n ?? 0),
+    messages: Number(messages?.n ?? 0),
+    reminder: reminder?.due_at ?? null,
+  };
+};
+
 describe("agents", () => {
   it("runs in the background: fills what is empty, stages what is not, and Approve all applies it", async () => {
     const m = await member();
@@ -131,7 +182,7 @@ describe("agents", () => {
     const chat = await turn(m.principal, { text: "hello" });
     expect(chat.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
 
-    release();
+    fakeStandIn.holdAgent = null;
     const job = await finished(m, start.jobId);
     expect(job.state).toBe("done");
     expect(job.fieldsFilled).toBe(1);
@@ -286,35 +337,22 @@ describe("what an agent is told and may do", () => {
     expect(sent).not.toContain("memory_propose");
   });
 
-  it("deletes its storage when done, and keeps a reminder while changes wait", async () => {
+  it("deletes its rows when done, and keeps a reminder while changes wait", async () => {
     const m = await member();
     const clean = await orgIn(m, "Clean Ltd");
     const staged = await orgIn(m, "Staged Ltd", "https://staged.example.com");
-    const stored = async (jobId: string) => {
-      const stub = (appEnv as unknown as { AGENT_JOB: DurableObjectNamespace }).AGENT_JOB;
-      return runInDurableObject(
-        stub.get(stub.idFromName(`job:${jobId}`)),
-        async (_o, s: DurableObjectState) => ({
-          tables: s.storage.sql
-            .exec<{ n: number }>(
-              // d1-names: the Durable Object's own SQLite storage, not the database.
-              "SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name LIKE 'job_%'",
-            )
-            .toArray()[0]?.n,
-          alarm: await s.storage.getAlarm(),
-        }),
-      );
-    };
     const done = started(await research(m, [clean.id]));
     await finished(m, done.jobId);
-    await vi.waitFor(async () => expect((await stored(done.jobId)).tables).toBe(0), {
+    await vi.waitFor(async () => expect((await stored(done.jobId)).rows).toBe(0), {
       timeout: 5_000,
     });
     const waiting = started(await research(m, [staged.id]));
     await finished(m, waiting.jobId);
-    await vi.waitFor(async () => expect((await stored(waiting.jobId)).alarm).not.toBeNull(), {
+    await vi.waitFor(async () => expect((await stored(waiting.jobId)).reminder).not.toBeNull(), {
       timeout: 5_000,
     });
+    // What the agent read and said is gone; only the work row stays for the reminder.
+    expect((await stored(waiting.jobId)).messages).toBe(0);
     const pendings = (await invokeByName(
       "approval.list",
       { status: "awaiting_review" },
@@ -323,25 +361,56 @@ describe("what an agent is told and may do", () => {
     expect(pendings.pendingCount).toBeGreaterThan(0);
 
     // The reminder: the person hears about it, and it comes back while changes wait.
-    const stub = (appEnv as unknown as { AGENT_JOB: DurableObjectNamespace }).AGENT_JOB;
-    const object = stub.get(stub.idFromName(`job:${waiting.jobId}`));
-    await runDurableObjectAlarm(object);
+    await runAgentSlice(env as unknown as AgentJobEnv, waiting.jobId, "remind");
     const notice = await rawSql.first<{ title: string }>(
       "SELECT title FROM core_notifications WHERE user_id = ? AND type = 'approval.pending' AND title LIKE '%has changes waiting%'",
       m.user.id,
     );
     expect(notice?.title).toContain("Account research");
-    expect((await stored(waiting.jobId)).alarm).not.toBeNull();
+    expect((await stored(waiting.jobId)).reminder).not.toBeNull();
 
-    // Once decided, nothing is left: the next alarm deletes the rest.
+    // Once decided, nothing is left: the next reminder deletes the rest.
     const job = await status(m, waiting.jobId);
     await invokeByName(
       "approval.decide",
       { changeSetId: job.changeSetId, decision: "reject", via: "tap" },
       human(m.user),
     );
-    await runDurableObjectAlarm(object);
-    expect((await stored(waiting.jobId)).tables).toBe(0);
+    await runAgentSlice(env as unknown as AgentJobEnv, waiting.jobId, "remind");
+    expect(await stored(waiting.jobId)).toEqual({ rows: 0, messages: 0, reminder: null });
+  });
+
+  it("a slice cut off is run again once its lease has passed, and carries on from its rows", async () => {
+    const m = await member();
+    const org = await orgIn(m, "Crashed Ltd");
+    // The first slice never comes back, as if its process had died mid-step.
+    fakeStandIn.holdAgent = new Promise<void>(() => {});
+    const start = started(await research(m, [org.id]));
+    // The slice is working (it holds the lease): a second slice for it leaves it alone.
+    await vi.waitFor(
+      async () => {
+        const row = await rawSql.first<{ lease: string | null }>(
+          "SELECT lease FROM core_agent_job_work WHERE job_id = ?",
+          start.jobId,
+        );
+        expect(row?.lease).toBeTruthy();
+      },
+      { timeout: 5_000, interval: 50 },
+    );
+    await runAgentSlice(env as unknown as AgentJobEnv, start.jobId);
+    // Its process died: the lease is past, and the watchdog wake-up is due.
+    await rawSql.run(
+      "UPDATE core_agent_job_work SET lease = 'a-dead-process', lease_expires_at = now() - interval '1 second' WHERE job_id = ?",
+      start.jobId,
+    );
+    await rawSql.run(
+      "UPDATE core_jobs SET due_at = now() WHERE kind = 'agent-slice' AND key = ? AND state = 'waiting'",
+      start.jobId,
+    );
+    fakeStandIn.holdAgent = null;
+    const job = await finished(m, start.jobId);
+    expect(job.state).toBe("done");
+    expect(job.fieldsFilled).toBe(1);
   });
 
   it("an awaited agent answers inside the reply, with no card", async () => {

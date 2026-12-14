@@ -1208,8 +1208,8 @@ _Avoid_: note (that is on a record), fact
 
 ### Agent
 
-Longer work the assistant hands off so the chat can carry on: an `AgentJob` Durable Object, a
-**job** in code, with a brief, records by id, the memory read at start and a **grant**. **Awaited**:
+Longer work the assistant hands off so the chat can carry on: a **job** in code, run a slice at
+a time by the worker process, with a brief, records by id, the memory read at start and a **grant**. **Awaited**:
 the reply waits for it, with no card, until a time limit. **Background**: a progress card, results
 later. It stages what needs review and never asks; a person can stop it, not chat with it (ADR
 0344).
@@ -1244,8 +1244,8 @@ _Avoid_: reminder, alert, task
 
 ### Agent (UI) / job (code)
 
-Longer work the assistant hands off: an `AgentJob` Durable Object named `job:<jobId>`, awaited or in
-the background, with a brief, the records, read-only memory and a **grant**. It stages changes for
+Longer work the assistant hands off: a job's row and its slices on the client's queue (keyed by
+the job's id), awaited or in the background, with a brief, the records, read-only memory and a **grant**. It stages changes for
 review and never chats. "Agents" in the UI; `job` in code and storage (ADR 0344). A CRM **Task** is
 a to-do on a record, and a **job change** is a person's new employer: both unrelated.
 _Avoid_: task, subagent (in UI copy), worker
@@ -4252,7 +4252,7 @@ its pipeline (seeded Trades and Projects). Charged at a **fixed price** (its acc
 approved variations) or by **time and materials** (the labour and materials used). Its
 **accepted**, **signed off** and **invoiced** facts are the host's: the Accepted, Signed off and
 Invoiced stages need them, and only the act they record sets them (ADR 0750). A plain project is a
-job with no site or visits. Not an **agent**'s job (an `AgentJob` in code).
+job with no site or visits. Not an **agent**'s job (`core_agent_job` in code).
 _Avoid_: ticket, work order, project record (say job)
 
 ### Visit

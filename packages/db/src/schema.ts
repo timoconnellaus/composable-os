@@ -3528,6 +3528,30 @@ export interface CoreAssistantMessageTable {
 }
 
 /**
+ * Migration 1781 (stage 72 step 4): an agent's working state between slices, in place of the
+ * AgentJob Durable Object's SQLite.
+ */
+export interface CoreAgentJobWorkTable {
+  job_id: string;
+  phase: string;
+  spec: ColumnType<unknown, string, string>;
+  usage: ColumnType<unknown, string, string>;
+  grant_usage: ColumnType<unknown, string, string>;
+  filled: ColumnType<number, number | undefined, number>;
+  lease: string | null;
+  lease_expires_at: string | null;
+  awaited_until: string | null;
+  updated_at: string;
+}
+
+/** Migration 1781 (stage 72 step 4): an agent's conversation, in order. */
+export interface CoreAgentJobMessageTable {
+  job_id: string;
+  seq: number;
+  message: ColumnType<unknown, string, string>;
+}
+
+/**
  * Migration 1756 (stage 68 step 4): Code Mode's lease, one per user at a time (in place of the
  * CodeModeGate Durable Object).
  */
@@ -5221,6 +5245,8 @@ export interface CoreDatabase {
   core_connected_app: CoreConnectedAppTable;
   core_code_mode_lease: CoreCodeModeLeaseTable;
   core_assistant_message: CoreAssistantMessageTable;
+  core_agent_job_work: CoreAgentJobWorkTable;
+  core_agent_job_message: CoreAgentJobMessageTable;
   core_oauth_kv: CoreOAuthKvTable;
   core_audit_read_counts: CoreAuditReadCountsTable;
   core_audit_purges: CoreAuditPurgesTable;

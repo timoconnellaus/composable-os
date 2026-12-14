@@ -35,7 +35,7 @@ import { type AiAppEnv, aiContextFor } from "./ai.ts";
 import { approvalExpiryDays } from "./approval-expiry.ts";
 import type { AssistantAgent } from "./assistant/agent.ts";
 import { threadStub } from "./assistant/http.ts";
-import { type AgentJob, jobName } from "./assistant/job.ts";
+import { agentJobHost } from "./assistant/job-host.ts";
 import { clientKeyOf } from "./client-key.ts";
 import { type DeskEnv, deskHostFor } from "./desk.ts";
 import { hostMailFor } from "./host-mail.ts";
@@ -69,36 +69,16 @@ export interface OperationsEnv extends AiAppEnv, DeskEnv {
   COS_UPDATE_TOKEN?: string;
   /** Each person's assistant thread (ADR 0340): thread.* operations and erase reach it. */
   ASSISTANT?: DurableObjectNamespace<AssistantAgent>;
-  /** One object per agent (ADR 0344). */
-  AGENT_JOB?: DurableObjectNamespace<AgentJob>;
   /** The host's auth secret: the keys of check-in codes and PINs are derived from it (ADR 0783). */
   BETTER_AUTH_SECRET?: string;
 }
 
-/** The agents' objects as operations see them (ADR 0344). */
-export function agentJobsFor(env: OperationsEnv): AgentJobHost | undefined {
-  const namespace = env.AGENT_JOB;
-  if (!namespace) return undefined;
-  const stub = (jobId: string) => namespace.get(namespace.idFromName(jobName(jobId)));
-  return {
-    async begin(jobId) {
-      await stub(jobId).begin(jobId);
-    },
-    async stop(jobId) {
-      await stub(jobId).stop(jobId);
-    },
-    async wait(jobId, ms) {
-      try {
-        return await stub(jobId).wait(jobId, ms);
-      } catch {
-        // It restarted: it carries on by its alarm, and the card takes over.
-        return false;
-      }
-    },
-    async scrub(jobId, scrub) {
-      await stub(jobId).scrub(jobId, scrub);
-    },
-  };
+/**
+ * Agents as operations see them (ADR 0344): their slices on the client's queue, run by the worker
+ * process (stage 72 step 4, job-host.ts).
+ */
+export function agentJobsFor(env: OperationsEnv): AgentJobHost {
+  return agentJobHost(env.DB, jobScopeOf(env));
 }
 
 /**

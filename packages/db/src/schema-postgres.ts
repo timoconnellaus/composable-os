@@ -1198,6 +1198,25 @@ export interface CoreAssistantMessageTable {
   deleted_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
+export interface CoreAgentJobWorkTable {
+  job_id: string;
+  phase: string;
+  spec: ColumnType<JsonValue, JsonInput, JsonInput>;
+  usage: ColumnType<JsonValue, JsonInput, JsonInput>;
+  grant_usage: ColumnType<JsonValue, JsonInput, JsonInput>;
+  filled: ColumnType<number, number | undefined, number>;
+  lease: ColumnType<string | null, string | null | undefined, string | null>;
+  lease_expires_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  awaited_until: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreAgentJobMessageTable {
+  job_id: string;
+  seq: ColumnType<number, number, number>;
+  message: ColumnType<JsonValue, JsonInput, JsonInput>;
+}
+
 export interface CoreCodeModeLeaseTable {
   user_id: string;
   token: string;
@@ -4657,6 +4676,8 @@ export interface PostgresCoreDatabase {
   core_connected_app: CoreConnectedAppTable;
   core_code_mode_lease: CoreCodeModeLeaseTable;
   core_assistant_message: CoreAssistantMessageTable;
+  core_agent_job_work: CoreAgentJobWorkTable;
+  core_agent_job_message: CoreAgentJobMessageTable;
   core_oauth_kv: CoreOAuthKvTable;
   core_contact_choice: CoreContactChoiceTable;
   core_contact_stop_token: CoreContactStopTokenTable;

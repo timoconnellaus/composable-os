@@ -35,7 +35,7 @@ import { type Held, processHeld } from "./held.ts";
 import { pendingBindings } from "./pending.ts";
 import { localSandbox } from "@composable-os/db/local-sandbox";
 import { type HostSettings, runsWorker, SHUTDOWN_GRACE_MS, servesHttp } from "./settings.ts";
-import { type BackgroundWorker, startWorker } from "./worker.ts";
+import { appJobKinds, type BackgroundWorker, startWorker } from "./worker.ts";
 
 export interface NodeHost {
   readonly settings: HostSettings;
@@ -120,6 +120,7 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
         startWorker({
           env,
           runner: { runnerJobKinds, minuteTick },
+          appJobKinds,
           connectionString: settings.databaseUrl,
           hold: (work) => held.hold(work),
         }),
