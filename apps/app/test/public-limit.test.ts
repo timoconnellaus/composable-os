@@ -8,7 +8,7 @@
 // - the template's stop route never says "done" when the host refused (M1);
 // - sign-in codes from one address are one count, whichever kind of sign-in;
 // - the status page says when the limits are not bound (M4).
-import { env } from "cloudflare:workers";
+
 import {
   addressKey,
   clientAddressSecret,
@@ -16,6 +16,7 @@ import {
   getPractitionerIdentity,
 } from "@composable-os/auth";
 import { memoryRateLimit } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { getHealth } from "../src/server/health.ts";
 import {

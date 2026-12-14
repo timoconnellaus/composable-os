@@ -3,11 +3,12 @@
 // many-client host: its derived and given secrets) runs every operation that takes no input, as
 // an admin, through the UI's pipeline; no output, error or log line holds any of the values,
 // and nor does the database afterwards.
-import { env } from "cloudflare:workers";
+
 import { runTurn } from "@composable-os/agent-core";
 import type { Principal } from "@composable-os/auth";
 import { coreRegistry } from "@composable-os/core";
 import { catalogue } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { aiContextFor } from "../src/server/ai.ts";
 import { runOperation } from "../src/server/operations.ts";

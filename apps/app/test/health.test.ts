@@ -1,5 +1,5 @@
-import { env } from "cloudflare:workers";
 import { expectedSchemaVersion, MIGRATIONS_TABLE } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import type { RunnerRpc } from "@composable-os/runner/rpc";
 import { describe, expect, it } from "vitest";
 import { getHealth, healthResponse } from "../src/server/health.ts";

@@ -3,7 +3,6 @@
 // thread, the browser's played milliseconds decide what was heard, dictation only types, usage is
 // logged, and erase reaches the words not heard.
 import { runInDurableObject } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import {
   fakeModels,
@@ -12,6 +11,7 @@ import {
   type TranscriptItem,
   type VoicePrefs,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { type AssistantHttpEnv, handleSocket, threadStub } from "../src/server/assistant/http.ts";
 import { speechProviders, voiceContextFor } from "../src/server/assistant/voice.ts";

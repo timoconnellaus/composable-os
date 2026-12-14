@@ -7,6 +7,7 @@ import { build } from "esbuild";
 import { mergeConfig } from "vitest/config";
 import { configuratorSpecs } from "./src/components/integrations/configurator/vite-plugin.ts";
 import { knownFailures } from "./test/known-failures.ts";
+import { ON_WORKERS } from "./test/on-workers.ts";
 
 /**
  * ASSEMBLYAI_LIVE=1 only (test/voice-live.test.ts): the key from .dev.vars, which the pool's
@@ -57,7 +58,8 @@ async function companyWebScript(): Promise<string> {
 
 const config = mergeConfig(
   defineWorkersTestConfig({
-    include: ["src/**/*.test.ts", "test/**/*.test.{ts,tsx}"],
+    // Only the files still on the Workers pool (test/on-workers.ts); the rest run in Node.
+    include: Object.keys(ON_WORKERS),
     workers: async () => ({
       // Bindings and vars come from wrangler.jsonc; main is TanStack Start's entry, which these
       // tests do not load (they exercise src/server/* directly).

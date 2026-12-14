@@ -3,7 +3,6 @@
 // the in-process tools and the scripted model, over real Postgres. The stand-in judge answers
 // `grant.leastPrivilege` and `approval.intent` (AI_FAKE_MODEL).
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import {
   type AssistantEvent,
@@ -17,6 +16,7 @@ import {
   resolveActingUser,
   routineAgentStarter,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
 import { agentJobsFor, type OperationsEnv } from "../src/server/operations.ts";

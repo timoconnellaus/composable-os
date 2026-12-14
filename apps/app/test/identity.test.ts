@@ -1,6 +1,7 @@
 // The identity middleware's decisions (src/server/identity.ts), run in workerd against real Postgres.
-import { env } from "cloudflare:workers";
+
 import { ACCESS_JWT_HEADER, awaitingFirstUser, type IdentityEnv } from "@composable-os/auth";
+import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AUD, createAccessKeys, TEAM } from "../../../packages/auth/test/access-jwt.ts";
 import { authorize, isPublicPath, refusesAnonymous } from "../src/server/identity.ts";

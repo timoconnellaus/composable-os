@@ -2,7 +2,6 @@
 // the person's AssistantAgent Durable Object, its in-process MCP tools and the scripted model, over
 // real Postgres. The stand-in judge answers `memory.write` and `memory.condition` (AI_FAKE_MODEL).
 import { runInDurableObject } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import {
   type AssistantEvent,
@@ -14,6 +13,7 @@ import {
   resolveActingUser,
   type ThreadMemoryState,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
 import { runOperation } from "../src/server/operations.ts";

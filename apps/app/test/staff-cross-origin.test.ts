@@ -8,9 +8,10 @@
 // The same rule (`staffCookieAllowed`, src/server/staff-origin.ts) holds wherever a staff cookie is
 // read: the token exchange (the second review's exploit), media, the agreement PDFs, TanStack
 // Start's server functions and /api/* routes, the assistant's socket and the MCP consent page.
-import { env } from "cloudflare:workers";
+
 import { createCustomerAuth, customerIdentity } from "@composable-os/auth";
 import { coreInvoker, handleMedia, inviteCustomer, issueDeviceSession } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SOCKET_PATH } from "../src/server/assistant/http.ts";
 import { handleAgreementPdf } from "../src/server/http/agreement-pdf.ts";

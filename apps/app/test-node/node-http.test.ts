@@ -4,8 +4,8 @@
 
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { createHeld } from "@composable-os/core/held";
 import { afterEach, describe, expect, it } from "vitest";
-import { createHeld } from "../src/node/held.ts";
 import { toRequest, writeResponse } from "../src/node/http.ts";
 
 let server: Server | null = null;

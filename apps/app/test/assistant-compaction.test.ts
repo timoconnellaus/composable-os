@@ -2,11 +2,11 @@
 // with the scripted model, real Postgres and the real idle alarm. The planner's maths has its own unit
 // tests in agent-core; these cover what the object does with it.
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import { replayCacheReport } from "@composable-os/agent-core";
 import type { Principal } from "@composable-os/auth";
 import { fakeStandIn, invokeByName, resolveActingUser } from "@composable-os/core";
 import { flag, jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
 import { runScheduledMaintenance } from "../src/server/purge.ts";

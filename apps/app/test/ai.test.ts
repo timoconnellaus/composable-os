@@ -1,8 +1,9 @@
 // In-app AI through cos-app's adapter (ADRs 0150-0156): without AI everything says so; with the
 // local stand-ins (AI_FAKE_MODEL) Settings → AI tests a role, summaries generate, and the
 // post-commit hook embeds new records so Similar records finds them. Keys never reach the database.
-import { env } from "cloudflare:workers";
+
 import type { Principal } from "@composable-os/auth";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { aiEnvView } from "../src/server/ai.ts";
 import { runOperation } from "../src/server/operations.ts";

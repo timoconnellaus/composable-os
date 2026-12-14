@@ -1,12 +1,13 @@
 // Real AssemblyAI, opt-in: `ASSEMBLYAI_LIVE=1 pnpm exec vitest run test/voice-live.test.ts`. The
 // key comes from .dev.vars through the test pool's env, and CI never runs this. It speaks a
 // sentence, feeds that audio to speech-to-text, and checks the words come back.
-import { env } from "cloudflare:workers";
+
 import {
   AssemblyAISpeech,
   AssemblyAITranscriber,
   type SpokenSegment,
 } from "@composable-os/agent-voice";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 
 const { AI_KEY_ASSEMBLYAI: key = "", ASSEMBLYAI_LIVE } = env as unknown as {

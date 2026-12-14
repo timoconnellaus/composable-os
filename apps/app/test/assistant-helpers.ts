@@ -1,7 +1,8 @@
 // What the assistant tests share: a turn and the thread, through the host's own HTTP handlers.
-import { env } from "cloudflare:workers";
+
 import type { Principal } from "@composable-os/auth";
 import type { AssistantEvent, AssistantThreadState } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { expect } from "vitest";
 import { type AssistantHttpEnv, handleState, handleTurn } from "../src/server/assistant/http.ts";
 

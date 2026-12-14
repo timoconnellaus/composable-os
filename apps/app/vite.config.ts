@@ -10,6 +10,7 @@ import { packBlocks } from "./pack-blocks-plugin.ts";
 import pkg from "./package.json" with { type: "json" };
 import { packScreens } from "./screens-plugin.ts";
 import { configuratorSpecs } from "./src/components/integrations/configurator/vite-plugin.ts";
+import { IMPORT_CLOUDFLARE } from "./src/node/import-cloudflare.ts";
 
 function gitCommit(): string {
   // A build in CI names its commit; else the local checkout.
@@ -33,18 +34,9 @@ const here = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 // spike's finding, docs/research/host-on-node-spike.md). `vite build` makes dist/server/server.js
 // and dist/client, which node/main.mjs serves; `pnpm dev` (node/dev.mjs) runs Vite's dev server
 // in the same process as the host. The `cloudflare:*` modules that code not yet moved still
-// imports resolve to the stand-ins in src/node (workers-shim.ts says what they are for).
-/**
- * Under `pnpm dev` the dependencies run as Node loads them, but for those that import the Workers'
- * modules, which only the aliases above can answer.
- */
-const IMPORT_CLOUDFLARE = [
-  "agents",
-  "@cloudflare/workers-oauth-provider",
-  "@cloudflare/computer",
-  "@cloudflare/containers",
-  "capnweb",
-];
+// imports resolve to the stand-ins in src/node (workers-shim.ts says what they are for); under
+// `pnpm dev` the dependencies run as Node loads them, but for those that import the Workers'
+// modules (src/node/import-cloudflare.ts).
 
 export default defineConfig(({ command }) => ({
   // `#/…` is src/ (tsconfig paths), as in `import { callOp } from "#/lib/operations"`.

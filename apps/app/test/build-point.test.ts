@@ -3,9 +3,10 @@
 // first; Build takes what the frame sends only from the frame's window at its origin, in our shape;
 // and the names reach the turn's tail: the scripted builder (AI_FAKE_MODEL) answers "what am I
 // pointing at?" from its <context> block, and the chat keeps the chips over the message.
-import { env } from "cloudflare:workers";
+
 import type { Principal } from "@composable-os/auth";
 import { type AssistantEvent, invoke, resolveActingUser } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fromFrame, PREVIEW_MESSAGE } from "../src/components/build/build-preview.tsx";
 import {

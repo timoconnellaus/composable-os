@@ -66,8 +66,10 @@ function logFailure(message: string, error: unknown): void {
 }
 
 /**
- * The process's own held work, for what is handed no context of its own: the `waitUntil` of the
- * `cloudflare:workers` stand-in (workers-shim.ts), which code still written for Workers imports.
+ * The process's own held work, for what is handed no context of its own: work an operation, the
+ * assistant or an extension's model call starts and does not wait for, and the `waitUntil` of the
+ * `cloudflare:workers` stand-in (apps/app/src/node/workers-shim.ts) for the parts stages 69 to 74
+ * replace. The Node host's shutdown drains it (apps/app/src/node/host.ts).
  */
 let process_: Held | null = null;
 

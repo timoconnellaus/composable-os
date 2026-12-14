@@ -6,7 +6,6 @@
 // shared by two devices, a byte-stable prefix across turns, search, delete, unread, and erase.
 
 import { evictDurableObject } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import {
   type AssistantEvent,
@@ -16,6 +15,7 @@ import {
   type ThreadServerFrame,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import {
   type AssistantHttpEnv,

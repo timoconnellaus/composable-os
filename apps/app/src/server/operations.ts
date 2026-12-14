@@ -1,3 +1,4 @@
+import { processHeld } from "@composable-os/core/held";
 import type { CrmDb } from "@composable-os/db";
 import type { Bucket } from "@composable-os/db/bucket";
 // The UI adapter for the operations registry (ADR 0003): turns a signed-in Principal plus an
@@ -10,7 +11,6 @@ import type { Bucket } from "@composable-os/db/bucket";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { buildPreviewFor } from "./build/preview-port.ts";
 import "./built-screens.ts";
-import { waitUntil } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import {
   type AgentJobHost,
@@ -235,13 +235,9 @@ interface ShippedInstall {
 // environment is its own object, and each client's database needs its own install.
 const shippedInstalls = new WeakMap<object, ShippedInstall>();
 
-/** waitUntil inside a request, so the work outlives it; outside one (tests) the promise runs. */
+/** Held by the process, so the work outlives its request and shutdown waits for it. */
 function outlive(work: Promise<unknown>): void {
-  try {
-    waitUntil(work);
-  } catch {
-    // Outside a request: the promise still runs.
-  }
+  processHeld().waitUntil(work);
 }
 
 function startShippedInstall(

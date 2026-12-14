@@ -1,8 +1,9 @@
 // The UI adapter for operations (src/server/operations.ts), run in workerd against real Postgres.
-import { env } from "cloudflare:workers";
+
 import type { Principal } from "@composable-os/auth";
 import type { CoreInput, CoreOutput, Person } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { callOp } from "../src/lib/operations.ts";
 import { parseOperationCall, runOperation } from "../src/server/operations.ts";

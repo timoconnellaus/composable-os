@@ -3,7 +3,6 @@
 // the thing itself with buttons and the why facts, counts as unread, posts once per run, stays
 // quiet when there is nothing to send, and a failure shows on the routine, not in the chat.
 import { runInDurableObject } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import type { A2uiPart } from "@composable-os/agent-a2ui";
 import type { Principal } from "@composable-os/auth";
 import {
@@ -15,6 +14,7 @@ import {
   routineDefinitionSchema,
   type TranscriptItem,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { type AssistantHttpEnv, handleState, handleTurn } from "../src/server/assistant/http.ts";
 import { routineDeliveryKind } from "../src/server/assistant/routines.ts";

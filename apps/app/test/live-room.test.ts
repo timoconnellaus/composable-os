@@ -4,7 +4,7 @@
 // lapsed, a session signed out or a device revoked closes the socket at the next message. Every
 // frame a socket receives here is read. The two-client suite (test-two-clients/live.test.ts) holds
 // one client's tickets and topics apart from another's.
-import { env } from "cloudflare:workers";
+
 import {
   type LiveCaller,
   liveTicketKey,
@@ -12,6 +12,7 @@ import {
   newId,
   signLiveTicket,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { announceLive, liveSocket } from "../src/server/live/index.ts";
 import { LIVE_CLOSE } from "../src/server/live/room.ts";

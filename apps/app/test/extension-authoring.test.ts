@@ -3,8 +3,9 @@
 // crm://schema, and is refused by call_operation; the in-app Assistant, an MCP client of the same
 // server acting as actor `assistant`, is offered none of them either. A person (the operator under
 // a support grant, through the app's own calls) still reaches them, as the builder does.
-import { env } from "cloudflare:workers";
+
 import { coreRegistry, EXTENSION_AUTHORING_OPERATIONS } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { activeUser } from "../src/server/acting-user.ts";
 import { connectAssistantMcp } from "../src/server/assistant/mcp-client.ts";

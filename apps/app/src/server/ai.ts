@@ -6,7 +6,7 @@
 // back to full-text. AI_FAKE_MODEL=true (local dev and e2e only) answers every role with
 // deterministic stand-ins and keeps vectors in memory, since neither Workers AI nor Vectorize runs
 // locally.
-import { waitUntil } from "cloudflare:workers";
+
 import {
   type AdjudicatorDeps,
   type AiAdmin,
@@ -37,6 +37,7 @@ import {
   type VectorStore,
   vectorizeStore,
 } from "@composable-os/core";
+import { processHeld } from "@composable-os/core/held";
 import { type CrmDb, databaseOf } from "@composable-os/db";
 import { voiceContextFor } from "./assistant/voice.ts";
 import { clientKeyOf } from "./client-key.ts";
@@ -99,13 +100,9 @@ export function judgeOf(env: AiAppEnv, db: CrmDb): Judge {
   return judgeFor(env, { loadSettings: () => loadJudgeSettings(db.query) });
 }
 
-/** waitUntil when inside a request; outside one (tests, crons) the promise just runs. */
+/** Held by the process, so the work outlives its request and shutdown waits for it. */
 function schedule(work: Promise<unknown>) {
-  try {
-    waitUntil(work);
-  } catch {
-    // Outside a request: the promise still runs.
-  }
+  processHeld().waitUntil(work);
 }
 
 /** Settings → AI's reach: the Cloudflare API. */
@@ -184,11 +181,7 @@ export function embeddingHook(
       .finally(() => {
         held.draining = null;
       });
-    try {
-      waitUntil(held.draining);
-    } catch {
-      // Outside a request (tests): the promise still runs.
-    }
+    processHeld().waitUntil(held.draining);
   };
 }
 
@@ -243,11 +236,7 @@ export function adjudicationHook(): (event: QueuedEvent, ctx: InvocationContext)
       ...deps
     } = ctx;
     const run = adjudicatePendingAction(deps satisfies AdjudicatorDeps, event.actionId);
-    try {
-      waitUntil(run);
-    } catch {
-      // Outside a request (tests): the promise still runs.
-    }
+    processHeld().waitUntil(run);
   };
 }
 

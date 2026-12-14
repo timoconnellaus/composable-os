@@ -1,10 +1,11 @@
 // The setup wizard's AI step (ADR 0167, amended 2026-11-06): it states what the deployment's
 // model roles really resolve to, from ai.settings, on the shipped defaults and on the
 // `deepseek-flash` preset set through AI_MODEL_ROLES, with readiness problems in plain words.
-import { env } from "cloudflare:workers";
+
 import type { Principal } from "@composable-os/auth";
 import type { CoreOutput } from "@composable-os/core";
 import { modelRolesVar } from "@composable-os/core/ai-roles";
+import { env } from "@composable-os/db/testing/env";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";

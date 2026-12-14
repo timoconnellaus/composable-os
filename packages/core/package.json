@@ -29,6 +29,7 @@
     "./queue": "./src/queue/index.ts",
     "./workflows": "./src/workflows/index.ts",
     "./rate-limits": "./src/rate-limits.ts",
+    "./held": "./src/held.ts",
     "./extension-check": "./src/extensions/check.ts",
     "./extension-source": "./src/extensions/source.ts",
     "./http-contract": "./src/http/contract.ts"

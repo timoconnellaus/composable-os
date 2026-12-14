@@ -8,7 +8,7 @@
 // imported student can play a lesson's video and someone else cannot; rows that match nothing are
 // reported with their file and line and the rest imports; a student's own progress since is kept;
 // no AI actor can run any of it.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   applyPlan,
@@ -25,6 +25,7 @@ import {
   refreshSchemaRegistry,
   setVideoHost,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { toManifest } from "@composable-os/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {

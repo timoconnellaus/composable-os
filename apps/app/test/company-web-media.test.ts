@@ -3,7 +3,7 @@
 // (test/fixtures/company-web); the test is the browser, talking only to https://shop.test. A
 // published post's picture comes back through the template's media route; a draft's is not found;
 // nothing but the id, the width and the customer's cookie crosses to the host.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   applyPlan,
@@ -12,6 +12,7 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { manifestSchema } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { mediaStoreFor } from "../src/server/media.ts";

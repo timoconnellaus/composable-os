@@ -8,7 +8,7 @@
 // There is no module-level `env` here: the Node host has none (the entry hands its settings to
 // `startHost`). Reading it is an empty object.
 
-import { processHeld } from "./held.ts";
+import { processHeld } from "@composable-os/core/held";
 
 class Base {
   protected ctx: unknown;

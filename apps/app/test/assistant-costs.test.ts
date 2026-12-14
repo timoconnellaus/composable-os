@@ -2,9 +2,9 @@
 // against the real objects' SQLite: rows read and statements per read of a long thread. The local
 // runtime does not bill, so the counts come from each statement's cursor.
 import { runInDurableObject } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import { resolveActingUser } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
 

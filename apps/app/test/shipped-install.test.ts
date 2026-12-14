@@ -8,9 +8,9 @@
 // with its one-read check, is tested in apps/runner/test/shipped-stamp.test.ts): what is tested is
 // how cos-app waits on it, which needs an install that never settles or settles when told to.
 
-import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import type { ShippedInstallResult } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import type { RunnerRpc } from "@composable-os/runner/rpc";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { type ApiEnv, handleApi } from "../src/server/http/api.ts";

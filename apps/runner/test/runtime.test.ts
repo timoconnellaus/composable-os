@@ -39,7 +39,9 @@ describe("sandbox", () => {
     );
     await expect(call(admin, `x.${id}.fetchIt`, {})).rejects.toMatchObject({
       code: "extension_error",
-      message: expect.stringMatching(/not permitted to access the internet|no network access|fetch/i),
+      message: expect.stringMatching(
+        /not permitted to access the internet|no network access|fetch/i,
+      ),
     });
   });
 

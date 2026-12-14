@@ -6,7 +6,7 @@
 // (running the business, eject, propose, approve, publish, identity, policy, billing); the
 // Assistant hands a design request to Build; and the monthly limit (step 7): a notice once at 80%,
 // no turn at the limit, while Undo, the preview, Publish and History keep working.
-import { env } from "cloudflare:workers";
+
 import type { Principal } from "@composable-os/auth";
 import {
   type AssistantEvent,
@@ -19,6 +19,7 @@ import {
   resolveActingUser,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeEach, describe, expect, it } from "vitest";
 import { aiContextFor } from "../src/server/ai.ts";
 import type { BuildChatState } from "../src/server/build/agent.ts";

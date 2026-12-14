@@ -8,7 +8,6 @@
 // extension passes (the text, the fields, the labels) can reach a header, so an extension cannot
 // bill its calls to another tenant.
 
-import { waitUntil } from "cloudflare:workers";
 import {
   type AiEnv,
   AiNotConfiguredError,
@@ -22,15 +21,12 @@ import {
   modelRunnerFromEnv,
   platformAiAllowed,
 } from "@composable-os/core";
+import { processHeld } from "@composable-os/core/held";
 import type { CrmDb } from "@composable-os/db";
 
-/** waitUntil when inside a request; outside one the promise just runs. */
+/** Held by the process, so the work outlives its request and shutdown waits for it. */
 function schedule(work: Promise<unknown>) {
-  try {
-    waitUntil(work);
-  } catch {
-    // Outside a request: the promise still runs.
-  }
+  processHeld().waitUntil(work);
 }
 
 /** The registry-backed runner for cos-runner's environment, or null without AI. */
