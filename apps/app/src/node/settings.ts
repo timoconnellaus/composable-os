@@ -1,0 +1,146 @@
+// The Node host's settings (stage 68 step 7, ADR 1310): the process environment, read once at
+// start by the entry (node/main.mjs, node/dev.mjs) and handed here as a plain record. No other
+// module reads `process.env` (scripts/check-process-env.mjs). What the code reads as `Env` is
+// built from it in the shape the Workers' bindings and vars gave: every variable the process was
+// given, over the defaults the two `wrangler.jsonc` files declared (`DEFAULT_VARS`), with
+// COS_DATABASE "postgres". The database binding (the pool) and the runner are added by the host
+// (host.ts), not here.
+
+/** What a process runs: HTTP (`web`), the background work (`worker`), or both (`all`). */
+export const ROLES = ["web", "worker", "all"] as const;
+export type Role = (typeof ROLES)[number];
+
+/** Named now, filled by stage 73: the process that alone holds provider credentials. */
+export const RESERVED_ROLES = ["connections"] as const;
+
+/** How long a process finishes what it holds after SIGTERM before it exits (the spec's 30 s). */
+export const SHUTDOWN_GRACE_MS = 30_000;
+
+/**
+ * The vars the app's and the runner's `wrangler.jsonc` declared with a value of their own: what a
+ * variable the process was not given reads. Every other var they declared was empty, which an
+ * unset variable reads the same as (`""` and missing are one to the code).
+ */
+export const DEFAULT_VARS: Readonly<Record<string, string>> = Object.freeze({
+  IDENTITY_PROVIDER: "better-auth",
+  AUTH_ALLOW_SIGNUP: "false",
+  APPROVAL_EXPIRY_DAYS: "7",
+  MCP_ACCESS_TOKEN_TTL: "3600",
+  VECTORIZE_DIMENSIONS: "384",
+  AI_SECRET_SCRIPTS: "cos-app,cos-runner",
+  COS_PACKS: "*",
+  INTEGRATIONS_FAKE_PROVIDER: "false",
+  COS_DATABASE: "postgres",
+});
+
+/** The process's own settings, which are not part of `Env`. */
+const HOST_SETTINGS = [
+  "COS_ROLE",
+  "PORT",
+  "HOST",
+  "DATABASE_URL",
+  "COS_POOL_SIZE",
+  "COS_CALLER_ADDRESS_HEADER",
+  "COS_SANDBOX",
+  "NODE_ENV",
+] as const;
+
+export interface HostSettings {
+  role: Role;
+  /** Where `web` listens. */
+  port: number;
+  host: string;
+  /** The fleet's Postgres (a connection string): one pool per process over it. */
+  databaseUrl: string;
+  /** The pool's size (stage 70 sets it for the box). */
+  poolSize: number;
+  /**
+   * The header the caller's address is read from, which only a trusted proxy in front of the box
+   * sets (CloudFront's, stage 70 names it); unset, the socket's own address (local development).
+   */
+  callerAddressHeader: string | null;
+  /** Whether this process is development or a test (`NODE_ENV`), which the local sandbox needs. */
+  development: boolean;
+  /**
+   * Where pack, extension and Code Mode code runs (`COS_SANDBOX`): `local`, a child process on the
+   * developer's machine (stage 68 step 10), allowed only in development and tests, never a security
+   * boundary; or null, the deployment's (stage 69's Lambda).
+   */
+  sandbox: "local" | null;
+  /** The vars and secrets the code reads as `Env`. */
+  vars: Record<string, string>;
+}
+
+/** The role a process was started with. `connections` is reserved for stage 73. */
+export function parseRole(value: string | undefined): Role {
+  const role = (value ?? "").trim();
+  if ((ROLES as readonly string[]).includes(role)) return role as Role;
+  if ((RESERVED_ROLES as readonly string[]).includes(role)) {
+    throw new Error(
+      `COS_ROLE=${role} is not on this host yet: the connections process is stage 73's`,
+    );
+  }
+  throw new Error(
+    `COS_ROLE must be one of ${ROLES.join(", ")} (got ${JSON.stringify(value ?? "")})`,
+  );
+}
+
+/** Whether `role` serves HTTP. */
+export function servesHttp(role: Role): boolean {
+  return role === "web" || role === "all";
+}
+
+/** Whether `role` runs the background work. */
+export function runsWorker(role: Role): boolean {
+  return role === "worker" || role === "all";
+}
+
+function positiveInteger(name: string, value: string | undefined, fallback: number): number {
+  if (value === undefined || value.trim() === "") return fallback;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new Error(`${name} must be a positive whole number (got ${JSON.stringify(value)})`);
+  }
+  return parsed;
+}
+
+/**
+ * The host's settings from the process environment `source` (the entry's `process.env`): its
+ * role, where it listens, its database and pool, and the `Env` vars. Refuses to start without a
+ * database or with an unknown role.
+ */
+export function readSettings(source: Readonly<Record<string, string | undefined>>): HostSettings {
+  const role = parseRole(source.COS_ROLE);
+  const databaseUrl = source.DATABASE_URL?.trim();
+  if (!databaseUrl) throw new Error("DATABASE_URL is not set: the host has no database to reach");
+  const vars: Record<string, string> = { ...DEFAULT_VARS };
+  for (const [name, value] of Object.entries(source)) {
+    if (value === undefined || (HOST_SETTINGS as readonly string[]).includes(name)) continue;
+    vars[name] = value;
+  }
+  // Better Auth's origin is the deployment's (the spike's note): APP_ORIGIN when it is not given.
+  if (!vars.BETTER_AUTH_URL && vars.APP_ORIGIN) vars.BETTER_AUTH_URL = vars.APP_ORIGIN;
+  const header = source.COS_CALLER_ADDRESS_HEADER?.trim().toLowerCase();
+  const nodeEnv = source.NODE_ENV?.trim();
+  const development = nodeEnv === "development" || nodeEnv === "test";
+  const sandbox = source.COS_SANDBOX?.trim() || null;
+  if (sandbox !== null && sandbox !== "local") {
+    throw new Error(`COS_SANDBOX must be "local" or unset (got ${JSON.stringify(sandbox)})`);
+  }
+  if (sandbox === "local" && !development) {
+    throw new Error(
+      "COS_SANDBOX=local runs code in a child process with no boundary: only with NODE_ENV=development or test",
+    );
+  }
+  return {
+    role,
+    port: positiveInteger("PORT", source.PORT, 8080),
+    host: source.HOST?.trim() || "0.0.0.0",
+    databaseUrl,
+    poolSize: positiveInteger("COS_POOL_SIZE", source.COS_POOL_SIZE, 10),
+    callerAddressHeader: header ? header : null,
+    development,
+    sandbox,
+    vars,
+  };
+}

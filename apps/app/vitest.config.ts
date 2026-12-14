@@ -100,7 +100,8 @@ const config = mergeConfig(
         ],
       }),
     }),
-    setupFiles: postgresSetupFiles([]),
+    // The deployment's environment, which the Node host hands over at start (stage 68 step 7).
+    setupFiles: postgresSetupFiles(["./test/deployment-env.ts"]),
   }),
   {
     // Gatekeeper resource pickers: the vendored configurator specs, rendered with our runtime.

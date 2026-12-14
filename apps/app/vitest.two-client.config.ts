@@ -66,6 +66,8 @@ const webApp = (name: string, props?: Record<string, string>) => ({
 const config = mergeConfig(
   defineWorkersTestConfig({
     include: ["test-two-clients/**/*.test.ts"],
+    // The deployment's environment, which the Node host hands over at start (stage 68 step 7).
+    setupFiles: ["./test/deployment-env.ts"],
     // Two products (stage 92 Part D): gym-a runs the fixture, gym-b its variant fixture-b.
     catalogue: TEST_CATALOGUE,
     workers: async () => ({

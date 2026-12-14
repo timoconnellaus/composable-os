@@ -1,0 +1,131 @@
+// The Node host (stage 68 step 7, ADR 1310): one image, a role per process. `startNodeHost` is
+// what the entry calls once it has read the process environment (node/main.mjs, node/dev.mjs):
+//
+// - it opens the process's pool (`pooledDatabase`) and binds it where stage 67's code reads the
+//   database (HYPERDRIVE), in place of Hyperdrive;
+// - it builds `Env` from the settings, binds what later steps bring as stand-ins (pending.ts), and
+//   constructs the runner's entry in process as RUNNER: `web` and `worker` both hold the runner and
+//   call it as a function;
+// - it starts the app (`startApp`) and the runner (`startRunner`) with that environment, once;
+// - `fetch` serves one request as the Workers' `fetch` entry did, held until it settles;
+// - the `worker` role fires the Workers' cron triggers on their schedules (until stage 68 step 8
+//   replaces them with the schedule list, the jobs and NOTIFY);
+// - `close` stops taking work, waits for what the process holds for up to the grace, and ends the
+//   pool.
+
+import { servesManyClients } from "@composable-os/db/client-entries";
+import { runnerCallerProps } from "@composable-os/db/client-proofs";
+import { pooledDatabase } from "@composable-os/db/postgres-fleet";
+import Runner, { type RunnerEntry, startRunner } from "@composable-os/runner/runner";
+import { startApp } from "../server/app.ts";
+import { type AppParts, hostFetch, hostScheduled } from "../server/entry.ts";
+import { type Cron, createSchedule, type Schedule } from "./crons.ts";
+import { type Held, processHeld } from "./held.ts";
+import { pendingBindings } from "./pending.ts";
+import { type HostSettings, runsWorker, SHUTDOWN_GRACE_MS } from "./settings.ts";
+
+export interface NodeHost {
+  readonly settings: HostSettings;
+  /** The deployment's environment, as the code reads it. */
+  readonly env: Env;
+  /** What the process holds: requests in flight and the work they started. */
+  readonly held: Held;
+  /** One request, through the app's entries. Refused once the host is closing. */
+  fetch(request: Request): Promise<Response>;
+  /** Whether the host is closing: it takes no new work. */
+  readonly closing: boolean;
+  /**
+   * Stops taking work, waits up to `graceMs` for what it holds, and ends the pool. True when all
+   * of it finished in time.
+   */
+  close(graceMs?: number): Promise<boolean>;
+}
+
+/** The answer to a request that reaches a host that is shutting down. */
+function closingResponse(): Response {
+  return new Response("The host is restarting", {
+    status: 503,
+    headers: { "retry-after": "5", connection: "close" },
+  });
+}
+
+/** A runtime context for the runner's entry: its held work and, on many clients, its caller. */
+function runnerContext(env: Env, held: Held): ExecutionContext {
+  const host = env as unknown as Record<string, string | undefined>;
+  return {
+    waitUntil: (work: Promise<unknown>) => held.waitUntil(work),
+    passThroughOnException() {},
+    // The app is the runner's only caller (`callAs` checks it): in process, the proof is made
+    // here from the host's props key, as the deploy made the service binding's.
+    props:
+      servesManyClients(env) && host.COS_PROPS_KEY && host.COS_HOST_ENVIRONMENT
+        ? runnerCallerProps(host.COS_PROPS_KEY, host.COS_HOST_ENVIRONMENT as never)
+        : {},
+  } as unknown as ExecutionContext;
+}
+
+/** Starts the host in this process: the database, the runner, the app and, by role, the crons. */
+export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost {
+  const database = pooledDatabase(settings.databaseUrl, { max: settings.poolSize });
+  const held = processHeld();
+  const env = {
+    ...settings.vars,
+    ...pendingBindings(),
+    HYPERDRIVE: database.binding,
+  } as unknown as Env;
+  const ctx = runnerContext(env, held);
+  // One environment for both: the runner's code reads the same settings and bindings.
+  startRunner(env as never);
+  const runnerEntry: RunnerEntry = new Runner(ctx, env as never);
+  (env as unknown as { RUNNER: RunnerEntry }).RUNNER = runnerEntry;
+  const app = startApp(env);
+  const appCtx = {
+    waitUntil: (work: Promise<unknown>) => held.waitUntil(work),
+    passThroughOnException() {},
+    props: {},
+  } as unknown as ExecutionContext;
+
+  let closing = false;
+  let closed: Promise<boolean> | null = null;
+  const fire = async (cron: Cron, at: Date) => {
+    await app.ready();
+    const controller = {
+      cron,
+      scheduledTime: at.getTime(),
+      noRetry() {},
+    } as unknown as ScheduledController;
+    // The runner's minute tick; the app's maintenance and ten-minute crons.
+    if (cron === "* * * * *") await runnerEntry.scheduled(controller);
+    else hostScheduled(controller, env, appCtx);
+  };
+  const crons: Schedule | null = runsWorker(settings.role)
+    ? createSchedule({ run: (cron, at) => held.hold(() => fire(cron, at)) })
+    : null;
+  crons?.start();
+
+  return {
+    settings,
+    env,
+    held,
+    get closing() {
+      return closing;
+    },
+    fetch(request) {
+      if (closing) return Promise.resolve(closingResponse());
+      return held.hold(async () => {
+        await app.ready();
+        return hostFetch(request, env, appCtx, parts);
+      });
+    },
+    close(graceMs = SHUTDOWN_GRACE_MS) {
+      closed ??= (async () => {
+        closing = true;
+        crons?.stop();
+        const finished = await held.drain(graceMs);
+        await database.close().catch(() => {});
+        return finished;
+      })();
+      return closed;
+    },
+  };
+}

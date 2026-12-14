@@ -94,6 +94,19 @@ export const MODULE_STATE = {
     "keyed by the auth secret the keys are derived from: a client's keys are only its secret's",
   ],
   "apps/app/src/server/request-env.ts#current": ["call", "the request's environment"],
+  "apps/app/src/server/request-env.ts#deployment": [
+    "independent",
+    "the deployment's own environment, set once at start (stage 68 step 7)",
+  ],
+  "apps/app/src/server.ts#host": ["independent", "the process's one host, started once"],
+  "apps/app/src/node/held.ts#process_": [
+    "independent",
+    "the process's held work, which shutdown waits for; no record",
+  ],
+  "apps/runner/src/runner.ts#started": [
+    "independent",
+    "the deployment's own environment the runner was started with, once (stage 68 step 7)",
+  ],
   "apps/app/src/server/request-env.ts#inFlight": ["call", "one object per request in flight"],
 
   // --- apps/runner ---------------------------------------------------------------------------

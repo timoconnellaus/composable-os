@@ -1,19 +1,18 @@
 // The environment code below an entry reads when it is not handed one (stage 66 step 4, ADR 0615):
 // TanStack Start's middleware, its server functions and the routes that do not get the fetch
-// handler's `env`. Until stage 66 they read the module-level `env` of `cloudflare:workers`; on a
-// many-client host that is the host's own, never a client's, so they read `requestEnv()`: the
-// environment of the client the entry decided, held for the length of the request (and of
-// anything it starts, `waitUntil` included) by AsyncLocalStorage.
+// handler's `env`. They read `requestEnv()`: the environment of the client the entry decided, held
+// for the length of the request (and of anything it starts, `waitUntil` included) by
+// AsyncLocalStorage.
 //
-// This is the one module of the app that imports the module-level `env`
-// (scripts/check-module-env.mjs refuses any other).
+// The deployment's own environment is handed here once, at start, by the entry
+// (`setDeploymentEnv`: the Node host's `startHost`, stage 68 step 7; the Workers test pool's setup
+// for the suites still on it). There is no module-level `env`: the Node host has none.
 //
 // Single-client deployment: the fetch entry holds the one client's environment here too
-// (`singleClientEnv`: the module `env` with `DB` its schema's
-// handle, stage 67 step 12), or its preview's draft scope on its preview origin (stage 87 step 2);
-// outside a request, `requestEnv()` is that same environment.
+// (`singleClientEnv`: the deployment's env with `DB` its schema's handle, stage 67 step 12), or its
+// preview's draft scope on its preview origin (stage 87 step 2); outside a request, `requestEnv()`
+// is that same environment.
 
-import { env as workerEnv } from "cloudflare:workers";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { provideRequestScope } from "@composable-os/auth";
 import {
@@ -41,23 +40,37 @@ export function runAsRequest<T>(run: () => T): T {
   return inFlight.run({}, run);
 }
 
-// On a host that serves many clients (stage 66 step 5, ADR 0617), what core keeps at module level
-// is kept per client: each entry runs its client's code in that client's scope (`runInClientEnv`),
-// and code outside every client's scope is refused rather than given another client's.
-if (servesManyClients(workerEnv)) {
-  provideClientScope(new AsyncLocalStorage<ClientScope>(), { unscoped: "refuse" });
-  // Every call that enters one of the app's client objects, in that client's scope.
-  provideObjectScope((env, run) => runInClientEnv(env as Env, run));
-  // The product's name each client's people read (stage 66 step 9): its own, from its scope.
-  setClientLabelSource(currentClientLabel);
+let deployment: Env | null = null;
+
+/**
+ * Hands the deployment's own environment to this module, once, at start. On a host that serves
+ * many clients (stage 66 step 5, ADR 0617), what core keeps at module level is kept per client from
+ * here on: each entry runs its client's code in that client's scope (`runInClientEnv`), and code
+ * outside every client's scope is refused rather than given another client's.
+ */
+export function setDeploymentEnv(env: Env): void {
+  if (deployment) {
+    if (deployment === env) return;
+    throw new Error("The deployment's environment is set once, at start");
+  }
+  deployment = env;
+  if (servesManyClients(env)) {
+    provideClientScope(new AsyncLocalStorage<ClientScope>(), { unscoped: "refuse" });
+    // Every call that enters one of the app's client objects, in that client's scope.
+    provideObjectScope((clientEnv, run) => runInClientEnv(clientEnv as Env, run));
+    // The product's name each client's people read (stage 66 step 9): its own, from its scope.
+    setClientLabelSource(currentClientLabel);
+  }
 }
 
 /**
- * The deployment's own environment, for what a Worker reads once at load (the product's label,
- * the Stream host, the staff codes given for the module `env`): the host's values, never a
- * client's. Stage 66 step 5 moves those reads per client.
+ * The deployment's own environment, for what the host reads once at start (the product's label,
+ * the Stream host, the staff codes): the host's values, never a client's.
  */
-export const deploymentEnv: Env = workerEnv;
+export function deploymentEnv(): Env {
+  if (!deployment) throw new Error("The host has not started: no deployment environment yet");
+  return deployment;
+}
 
 /**
  * Runs `run` with `env` as the request's environment: what the entries do once they decide. It
@@ -82,7 +95,8 @@ export function runInClientEnv<T>(env: Env, run: () => T): T {
 export function requestEnv(): Env {
   const env = current.getStore();
   // A single-client deployment's preview (stage 87 step 2) holds its draft scope here too.
-  if (!servesManyClients(workerEnv)) return env ?? singleClientEnv(workerEnv);
+  const host = deploymentEnv();
+  if (!servesManyClients(host)) return env ?? singleClientEnv(host);
   if (env) return env;
   throw new Error(
     "No client for this code: on a many-client host it runs only inside an entry that decided one",
