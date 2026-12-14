@@ -696,7 +696,7 @@ Spec agreed (2026-12-14). Each build step changes its own line here (CONTRIBUTIN
 
 - **Step 5** — built — commit cb1af12f0 — The queue: jobs, schedules and firings, one-off wake-ups, the notices helper: `@composable-os/core/queue` and `@composable-os/db/notices`, migration 1755 (`core_jobs`, `core_schedule_firings`); not wired (step 8)
 
-- **Step 6** — built — commit MERGE — The workflow engine: `@composable-os/core/workflows` (the port, instances, steps, events and slices on the queue, a lease per instance), migration 1757 (`core_workflow_instances`, `core_workflow_steps`, `core_workflow_events`), with its Node suite; not wired (step 8)
+- **Step 6** — built — commit 38d79e64b — The workflow engine: `@composable-os/core/workflows` (the port, instances, steps, events and slices on the queue, a lease per instance), migration 1757 (`core_workflow_instances`, `core_workflow_steps`, `core_workflow_events`), with its Node suite; not wired (step 8)
 
 - **Step 7** — not built — needs: step 1, step 2 — The switch: the Node entries, roles, the runner in process, `pnpm dev` on Node
 
