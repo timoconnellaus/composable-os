@@ -40,7 +40,6 @@ import {
 import { type CrmDb, databaseOf } from "@composable-os/db";
 import { voiceContextFor } from "./assistant/voice.ts";
 import { clientKeyOf } from "./client-key.ts";
-import { bothCommitHooks, type LiveEnv, liveCommitHook } from "./live/index.ts";
 
 export interface AiAppEnv extends AiEnv {
   /** "true": stand-in speech providers (local dev and e2e only), like AI_FAKE_MODEL. */
@@ -255,11 +254,9 @@ export function adjudicationHook(): (event: QueuedEvent, ctx: InvocationContext)
 export function aiContextFor(env: AiAppEnv, db: CrmDb) {
   const models = modelsFor(env, db);
   const vectors = vectorStoreFor(env);
-  // The embedding drain, and the client's live room told what a commit changed (ADR 1030).
-  const onCommitted = bothCommitHooks(
-    embeddingHook(db, models, vectors),
-    liveCommitHook(env as LiveEnv),
-  );
+  // The embedding drain. What a commit changed reaches live screens by a notice in its own batch
+  // (stage 74), not here.
+  const onCommitted = embeddingHook(db, models, vectors);
   // With a real Vectorize binding, cos-runner's events consumer embeds committed changes (it has
   // the same bindings, ADR 0154 amendment); the in-memory dev store is filled here instead.
   const index = env.VECTORIZE as VectorizeLike | undefined;

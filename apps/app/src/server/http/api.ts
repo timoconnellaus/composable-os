@@ -84,7 +84,7 @@ import { perClientMissing } from "@composable-os/db/client-entries";
 import { type PreviewEnv, previewPrincipal } from "../build/preview.ts";
 import { sendSignInCode, signInMailProblem } from "../host-mail.ts";
 import { integrationRuntimeFor } from "../integrations.ts";
-import { type LiveEnv, liveCommitHook, liveSignerFor } from "../live/index.ts";
+import { type LiveEnv, liveSignerFor } from "../live/index.ts";
 import {
   automationWiring,
   duringShippedInstall,
@@ -258,15 +258,7 @@ export async function outsideContext(
     ...(integrations ? { integrations } : {}),
     // Likewise: me.code and me.pin.set (stage 51, ADR 0783).
     ...personCodeKeysEntry(env),
-    // What a commit changed reaches the client's live room (stage 83, ADR 1030).
-    ...liveCommitEntry(env),
   };
-}
-
-/** `{ onCommitted }` telling the client's live room what a commit changed, or nothing. */
-function liveCommitEntry(env: ApiEnv) {
-  const onCommitted = liveCommitHook(env as LiveEnv);
-  return onCommitted ? { onCommitted } : {};
 }
 
 /** `{ live }`: the signer of a live read's ticket, or nothing. */

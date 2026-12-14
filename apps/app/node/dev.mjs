@@ -91,6 +91,14 @@ try {
   process.exit(1);
 }
 await vite.listen();
+// The live sockets (stage 74): an upgrade on their two paths goes to the host; Vite's own (its
+// module reloading) is Vite's.
+const LIVE_PATHS = new Set(["/api/v1/live", "/live"]);
+vite.httpServer?.on("upgrade", (req, socket, head) => {
+  if (LIVE_PATHS.has(new URL(req.url ?? "/", "http://x").pathname)) {
+    server.devUpgrade(req, socket, head);
+  }
+});
 vite.printUrls();
 console.log(`cos-host: ${host.settings.role}, schema ${postgres.schema}`);
 

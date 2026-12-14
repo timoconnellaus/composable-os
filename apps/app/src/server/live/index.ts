@@ -1,85 +1,47 @@
-// Live updates in cos-app (stage 83 step 1, ADR 1030): the client's live room, what tells it a
-// commit's topics, its two socket addresses and the signer of a live read's ticket.
+// Live updates in the web process (stage 83 step 1, ADR 1030; on Node, stage 74): the two socket
+// addresses, which hand the socket to the process's live sockets (sockets.ts), and the signer of a
+// live read's ticket.
 //
 //   GET /api/v1/live   staff and native callers, from any origin the HTTP surface allows
 //   GET /live          on the desk origin: a screen (an enrolled device)
 //
-// Neither reads a credential: the socket's first message is a ticket, which the room checks.
-import { waitUntil } from "cloudflare:workers";
+// Neither reads a credential: the socket's first message is a ticket, which the sockets check. A
+// write tells them what it changed with a notice in its own transaction (core's live/notice.ts),
+// heard on the process's one listening connection (src/node/host.ts).
 import {
   apiOriginCheck,
-  type CommitEvent,
-  isLiveTopic,
   type LiveTicketSigner,
   liveTicketSigner,
   parseAllowedOrigins,
 } from "@composable-os/core";
-import type { LiveRoom } from "./room.ts";
+import type { CrmDb } from "@composable-os/db";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
+import type { LiveSockets } from "./sockets.ts";
+import { takeSocket } from "./upgrade.ts";
 
 /** The app's socket, beside the HTTP surface. */
 export const LIVE_SOCKET_PATH = "/api/v1/live";
 /** The screen's socket, on the desk origin. */
 export const DESK_LIVE_PATH = "/live";
-/** The room's name inside the client's namer: one room per client. */
-const ROOM = "live";
 
 export interface LiveEnv {
-  LIVE_ROOM?: DurableObjectNamespace<LiveRoom>;
+  /** The web process's live sockets (src/node/host.ts); absent in a process that holds none. */
+  LIVE_SOCKETS?: LiveSockets;
+  DB: CrmDb;
   BETTER_AUTH_SECRET?: string;
   COS_CLIENT_ID?: string;
   API_ALLOWED_ORIGINS?: string;
 }
 
-/** Tells the client's room what a commit changed. Never throws: a write never fails for it. */
-export async function announceLive(env: LiveEnv, topics: readonly string[]): Promise<void> {
-  const room = env.LIVE_ROOM;
-  const own = topics.filter(isLiveTopic);
-  if (!room || !own.length) return;
-  try {
-    await room.getByName(ROOM).announce(own);
-  } catch (error) {
-    console.error("live topics could not be announced", error);
-  }
-}
-
-/** `{ onCommitted }` that announces a commit's topics after the answer, or nothing here. */
-export function liveCommitHook(env: LiveEnv): ((event: CommitEvent) => void) | undefined {
-  if (!env.LIVE_ROOM) return undefined;
-  return (event) => {
-    if (!event.topics.length) return;
-    const sent = announceLive(env, event.topics);
-    try {
-      waitUntil(sent);
-    } catch {
-      // Outside a request (tests): the promise still runs.
-    }
-  };
-}
-
-/** Two post-commit hooks as one (the embedding drain and the live room). */
-export function bothCommitHooks(
-  a: ((event: CommitEvent) => void) | undefined,
-  b: ((event: CommitEvent) => void) | undefined,
-): ((event: CommitEvent) => void) | undefined {
-  if (!a || !b) return a ?? b;
-  return (event) => {
-    try {
-      a(event);
-    } finally {
-      b(event);
-    }
-  };
-}
-
-/** The signer of this client's live tickets, or none without the staff auth secret. */
+/** The signer of this client's live tickets, or none without the staff auth secret or sockets. */
 export function liveSignerFor(env: LiveEnv): LiveTicketSigner | undefined {
-  if (!env.BETTER_AUTH_SECRET || !env.LIVE_ROOM) return undefined;
+  if (!env.BETTER_AUTH_SECRET || !env.LIVE_SOCKETS) return undefined;
   return liveTicketSigner({ secret: env.BETTER_AUTH_SECRET, client: env.COS_CLIENT_ID ?? "" });
 }
 
 /**
- * A socket request, handed to the client's room. `origin` decides who may open one from a
- * browser: the HTTP surface's rule at `/api/v1/live`, the desk's own page at the desk's `/live`.
+ * A socket request, taken for the client's live sockets. `surface` decides who may open one from
+ * a browser: the HTTP surface's rule at `/api/v1/live`, the desk's own page at the desk's `/live`.
  */
 export async function liveSocket(
   request: Request,
@@ -96,6 +58,13 @@ export async function liveSocket(
       ? apiOriginCheck(request, parseAllowedOrigins(env.API_ALLOWED_ORIGINS)).ok
       : !origin || origin === new URL(request.url).origin;
   if (!allowed) return new Response("This origin may not open the live socket", { status: 403 });
-  if (!env.LIVE_ROOM) return new Response("Live updates are not set up here", { status: 503 });
-  return env.LIVE_ROOM.getByName(ROOM).fetch(request);
+  const sockets = env.LIVE_SOCKETS;
+  const accept = sockets ? takeSocket(request) : undefined;
+  if (!sockets || !accept) {
+    return new Response("Live updates are not set up here", { status: 503 });
+  }
+  const client = { scope: jobScopeOf(env), env };
+  accept((socket) => sockets.open(socket, client));
+  // Not sent: the socket's handshake is the answer (src/node/upgrade.ts).
+  return new Response(null, { status: 204 });
 }

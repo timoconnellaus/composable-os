@@ -1,6 +1,7 @@
 // The `web` process's HTTP server (stage 68 step 7): the client's built files from `clientDir`,
-// every other request through the host. On close it stops accepting connections, and the host
-// finishes what it holds (host.ts).
+// every other request through the host, and an upgrade request (a live socket, stage 74) through
+// the host's `upgrade`. On close it stops accepting connections, and the host finishes what it
+// holds (host.ts).
 
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
@@ -91,6 +92,7 @@ export async function serveHost(
       res.end("Internal error");
     }
   });
+  server.on("upgrade", (req, socket, head) => host.upgrade(req, socket, head));
   const port = options.port ?? settings.port;
   const hostname = options.hostname ?? settings.host;
   await new Promise<void>((resolve, reject) => {

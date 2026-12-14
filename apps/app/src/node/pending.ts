@@ -13,7 +13,6 @@ export const PENDING_BINDINGS: Readonly<Record<string, string>> = Object.freeze(
   ASSISTANT: "stage 72 (the assistant)",
   AGENT_JOB: "stage 72 (the assistant)",
   BUILDER: "stage 72 (the builder chat)",
-  LIVE_ROOM: "stage 74 (live screens)",
   INTEGRATION_HOST: "stage 73 (connections)",
   FAKE_ACCOUNT: "stage 73 (connections)",
   FAKE_PROVIDER: "stage 73 (connections)",

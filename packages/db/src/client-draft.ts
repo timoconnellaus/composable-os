@@ -365,29 +365,6 @@ export function draftVectors<V extends VectorIndex>(own: V, live: V, ownNamespac
   }) as unknown as V;
 }
 
-/** The draft's own objects: every name under `draft/` of the client's. */
-function draftObjects(live: DurableObjectNamespace): DurableObjectNamespace {
-  const named = (name: unknown) => {
-    if (typeof name !== "string" || name.length === 0) {
-      throw new RangeError("A Durable Object name is a non-empty string");
-    }
-    return `${DRAFT_PREFIX}${name}`;
-  };
-  return Object.freeze({
-    idFromName: (name: string) => live.idFromName(named(name)),
-    idFromString: () => {
-      throw new RangeError("idFromString cannot be kept to the draft: name the object instead");
-    },
-    newUniqueId: () => {
-      throw new RangeError("newUniqueId makes an object with no name, which is no draft's");
-    },
-    get: (id: DurableObjectId, options?: DurableObjectNamespaceGetDurableObjectOptions) =>
-      live.get(id, options),
-    getByName: (name: string, options?: DurableObjectNamespaceGetDurableObjectOptions) =>
-      live.getByName(named(name), options),
-  }) as unknown as DurableObjectNamespace;
-}
-
 /** Worker Loader in a draft: every id under `draft:`, so no warm isolate is live's. */
 function draftLoader(live: Sandbox): Sandbox {
   return Object.freeze({
@@ -480,8 +457,9 @@ export function buildDraftEnvironment<E extends object>(live: E, parts: DraftPar
         );
         continue;
       }
-      case "LIVE_ROOM":
-        out[name] = draftObjects(value as DurableObjectNamespace);
+      // The client's live sockets (stage 74): a draft's socket is held under its own scope.
+      case "LIVE_SOCKETS":
+        out[name] = value;
         continue;
       case "INTEGRATION_HOST":
         out[name] = refusingNamespace(name, record);

@@ -7,6 +7,7 @@ import {
   clientObjectNamer,
   keepBucketApart,
   keepChecksApart,
+  keepLiveSocketsApart,
   keepLoaderApart,
   keepObjectsApart,
   keepRunnerApart,
@@ -147,7 +148,6 @@ export const BINDING_WRAPPERS: ReadonlyArray<{
       applies: named(
         "ASSISTANT",
         "AGENT_JOB",
-        "LIVE_ROOM",
         "BUILDER",
         "INTEGRATION_HOST",
         "FAKE_ACCOUNT",
@@ -159,6 +159,8 @@ export const BINDING_WRAPPERS: ReadonlyArray<{
     { applies: named("RUNNER"), wrap: keepRunnerApart as BindingWrapper },
     // Review of #520, M3: the client in every Worker Loader id.
     { applies: named("LOADER"), wrap: keepLoaderApart as BindingWrapper },
+    // Stage 74: a socket under its own client's scope only.
+    { applies: named("LIVE_SOCKETS"), wrap: keepLiveSocketsApart as BindingWrapper },
     // Stage 87 step 4 (ADR 1092): the client names its own checks container.
     { applies: named("CHECKS_SANDBOX"), wrap: keepChecksApart as BindingWrapper },
   ].map((entry) => Object.freeze(entry)),

@@ -354,7 +354,7 @@ export function isObjectName(
 const objectIdClient = new WeakMap<DurableObjectId, ClientId>();
 
 /**
- * A Durable Object namespace (ASSISTANT, AGENT_JOB, LIVE_ROOM, BUILDER,
+ * A Durable Object namespace (ASSISTANT, AGENT_JOB, BUILDER,
  * INTEGRATION_HOST, FAKE_ACCOUNT, FAKE_PROVIDER), kept apart: every object is named by the
  * client's namer (`idFromName`, `getByName`), and `get` opens only an id made by a wrapper for the
  * same client. `idFromString` (a hex id says nothing of whose it is) and `newUniqueId` (an object
@@ -416,6 +416,33 @@ export function keepLoaderApart(loader: Sandbox, client: ClientId): Sandbox {
       return loader.get(id === null ? null : `${prefix}${id}`, getCode);
     },
     load: (code: Parameters<Sandbox["load"]>[0]) => loader.load(code),
+  };
+}
+
+// --- Live sockets: a socket held under its own client's scope ---------------------------------
+
+/** The web process's live sockets (apps/app's server/live/sockets.ts), as a client reaches them. */
+export interface LiveSocketsBinding {
+  open(socket: unknown, client: { scope: string; env: unknown }): void;
+}
+
+/**
+ * The live sockets (LIVE_SOCKETS, stage 74), kept apart: a client's entry opens a socket only
+ * under its own scope (its id, or its draft's `<id>~draft`), so a notice for another client never
+ * reaches it, and it has nothing else of them (no notice, no other client's sockets). A
+ * single-client deployment's LIVE_SOCKETS is the real one.
+ */
+export function keepLiveSocketsApart(
+  sockets: LiveSocketsBinding,
+  client: ClientId,
+): LiveSocketsBinding {
+  return {
+    open(socket, opened) {
+      if (opened.scope !== client && opened.scope !== `${client}~draft`) {
+        refuse("A live socket is opened under its own client's scope only");
+      }
+      sockets.open(socket, opened);
+    },
   };
 }
 

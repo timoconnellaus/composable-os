@@ -8,6 +8,8 @@
 // next; OAuth 2.1 and /mcp (src/server/mcp/handler.ts) wrap TanStack Start, which handles every
 // other request.
 
+import type { IncomingMessage } from "node:http";
+import type { Duplex } from "node:stream";
 import handler from "@tanstack/react-start/server-entry";
 import { type NodeHost, startNodeHost } from "./node/host.ts";
 import type { HostSettings } from "./node/settings.ts";
@@ -53,6 +55,16 @@ function devHostAfterEdit(): Promise<NodeHost | null> {
     return host;
   })();
   return restarting;
+}
+
+/**
+ * Under `pnpm dev`, an upgrade request Vite's server does not take (a live socket, stage 74): to
+ * the host serving now. The Node entry's own server hands them to its host (node/serve.ts).
+ */
+export function devUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
+  const serving = devHosts[DEV_HOST]?.host ?? host;
+  if (serving) serving.upgrade(req, socket, head);
+  else socket.destroy();
 }
 
 /** The host serving now under `pnpm dev` (the last copy's), for the dev entry to close on exit. */
