@@ -3,10 +3,11 @@
 // (ADR 1190, file-database.ts, which points `env.HYPERDRIVE` at it when loaded). The setup file
 // (postgres-env-db.ts) and the test's `./database.ts` (postgres-database.ts) share it: a setup file
 // runs in the test file's own module graph.
-import { env } from "cloudflare:workers";
+
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { hyperdriveConnection } from "../src/postgres-fleet.ts";
 import { meterPostgres } from "./database-meter.ts";
+import { env } from "./env.ts";
 import { FILE_SCHEMA } from "./file-database.ts";
 import { retryingConnect } from "./postgres-connect-retry.ts";
 
