@@ -34,6 +34,7 @@
     "./registry-senders": "./src/registry-senders.ts",
     "./callbacks": "./src/callbacks.ts",
     "./front": "./src/front.ts",
+    "./notices": "./src/notices.ts",
     "./testing/vitest": "./testing/vitest.ts",
     "./testing/postgres-baseline": "./testing/postgres-baseline.ts",
     "./testing/env": "./testing/env.ts",

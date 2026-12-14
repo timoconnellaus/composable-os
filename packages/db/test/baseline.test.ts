@@ -1,6 +1,7 @@
 // The Postgres baseline (stage 67 step 3): the generated tables (packages/db/postgres/baseline.sql),
 // the hand-ported views (views.sql) and triggers (triggers/*.sql) apply to a fresh schema in one
-// batch, every table and column of the reviewed type map (types.tsv) is there with its mapped type
+// batch, and the migrations after it (postgres/migrations/) after it; every table and column of the
+// reviewed type map (types.tsv) is there with its mapped type
 // and nothing else is, and the first ported triggers raise the SQLite rule codes, or store nothing
 // where SQLite said RAISE(IGNORE). The rest of the triggers' tests are in triggers.test.ts.
 import { CompiledQuery, type Kysely, sql } from "kysely";
@@ -8,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CrmDb } from "../src/handle.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { freshSchema, testPool } from "../testing/postgres.ts";
-import { baselineStatements, migrations, read } from "../testing/postgres-baseline.ts";
+import { baselineStatements, migrationFiles, read } from "../testing/postgres-baseline.ts";
 
 /** The map's Postgres types as information_schema names them. */
 const DATA_TYPE: Record<string, string> = {
@@ -57,12 +58,11 @@ beforeAll(async () => {
   drop = fresh.drop;
   db = createPostgresCrmDb({ connection: pool, schema: fresh.schema });
   q = db.query as unknown as typeof q;
-  // The baseline, then the migrations after it: the type map holds the columns of both.
-  await db.batch(
-    [...baselineStatements(), ...migrations().flatMap((migration) => migration.queries)].map(
-      (statement) => CompiledQuery.raw(statement),
-    ),
-  );
+  await db.batch(baselineStatements().map((statement) => CompiledQuery.raw(statement)));
+  // The migrations after the baseline, whose tables the type map holds too (stage 68 step 5 on).
+  for (const migration of migrationFiles()) {
+    await db.batch(migration.queries.map((statement) => CompiledQuery.raw(statement)));
+  }
 });
 
 afterAll(async () => {

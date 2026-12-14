@@ -132,7 +132,7 @@ const WITH_DATABASES = [TWO_CLIENTS.a, TWO_CLIENTS.b, TWO_CLIENTS.paused, TWO_CL
  * (createClientSchema), its version the baseline's.
  */
 export async function buildTwoClients(connection: PostgresConnection): Promise<void> {
-  const [fleet, { baseline, migrations, read }, { CompiledQuery }] = await Promise.all([
+  const [fleet, { baseline, migrationFiles, read }, { CompiledQuery }] = await Promise.all([
     import("../src/postgres-fleet.ts"),
     import("./postgres-baseline.ts"),
     import("kysely"),
@@ -203,9 +203,13 @@ export async function buildTwoClients(connection: PostgresConnection): Promise<v
   const { migrateClientSchema, expectedVersion } = await import("../src/postgres-operator.ts");
   for (const c of WITH_DATABASES) {
     await fleet.createClientSchema(connection, c.id, baseline());
-    const report = await migrateClientSchema(fleet.clientDatabase(connection, c.id), migrations(), {
-      expected: expectedVersion(version, migrations()),
-    });
+    const report = await migrateClientSchema(
+      fleet.clientDatabase(connection, c.id),
+      migrationFiles(),
+      {
+        expected: expectedVersion(version, migrationFiles()),
+      },
+    );
     if (report.failed) throw new Error(`${c.id}: ${report.failed.name}: ${report.failed.error}`);
   }
 }

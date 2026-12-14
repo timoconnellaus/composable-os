@@ -12,7 +12,7 @@ import {
 } from "../src/postgres-operator.ts";
 import { fleetConnection } from "../src/registry-kind.ts";
 import type { RegistryStatements } from "../src/registry-statements.ts";
-import { baseline, migrations } from "./postgres-baseline.ts";
+import { baseline, migrationFiles } from "./postgres-baseline.ts";
 
 /** A schema's handle in the shape of the statements the tests write. */
 export function asD1(db: CrmDb): RegistryStatements {
@@ -36,8 +36,8 @@ export function twoClientDatabase(env: object, client: string): CrmDb {
  */
 export async function makeTwoClientDatabase(env: object, client: string): Promise<number> {
   await createClientSchema(fleetConnection(env), client, baseline());
-  const report = await migrateClientSchema(twoClientDatabase(env, client), migrations(), {
-    expected: expectedVersion(baseline().version, migrations()),
+  const report = await migrateClientSchema(twoClientDatabase(env, client), migrationFiles(), {
+    expected: expectedVersion(baseline().version, migrationFiles()),
   });
   if (report.failed) throw new Error(`${report.failed.name}: ${report.failed.error}`);
   return report.level.schemaVersion ?? baseline().version;
