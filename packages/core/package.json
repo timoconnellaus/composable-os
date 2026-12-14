@@ -25,6 +25,7 @@
     "./judge-routine-gate": "./src/judge/questions/routine-gate.ts",
     "./adjudicator-agreement": "./src/adjudicator/agreement.ts",
     "./cron": "./src/automations/cron.ts",
+    "./queue": "./src/queue/index.ts",
     "./extension-check": "./src/extensions/check.ts",
     "./http-contract": "./src/http/contract.ts"
   },

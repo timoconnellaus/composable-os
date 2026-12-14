@@ -853,6 +853,31 @@ export interface CoreAutomationOutboxTable {
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
+export interface CoreJobsTable {
+  id: string;
+  kind: string;
+  key: ColumnType<string | null, string | null | undefined, string | null>;
+  payload: ColumnType<JsonValue, JsonInput, JsonInput>;
+  due_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  attempts: ColumnType<number, number | undefined, number>;
+  claim: ColumnType<string | null, string | null | undefined, string | null>;
+  claim_expires_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  state: ColumnType<string, string | undefined, string>;
+  last_error: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  finished_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreScheduleFiringsTable {
+  schedule: string;
+  minute: ColumnType<Instant, Instant | Date, Instant | Date>;
+  fired_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreAutomationRunRecordsTable {
   object_type: string;
   record_id: string;
@@ -4507,6 +4532,8 @@ export interface PostgresCoreDatabase {
   core_automation_binding: CoreAutomationBindingTable;
   core_automation_counters: CoreAutomationCountersTable;
   core_automation_outbox: CoreAutomationOutboxTable;
+  core_jobs: CoreJobsTable;
+  core_schedule_firings: CoreScheduleFiringsTable;
   core_automation_run_records: CoreAutomationRunRecordsTable;
   core_automation_runs: CoreAutomationRunsTable;
   core_automations: CoreAutomationsTable;

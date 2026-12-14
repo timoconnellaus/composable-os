@@ -726,6 +726,36 @@ export interface CoreAutomationOutboxTable {
   created_at: string;
 }
 
+/**
+ * Migration 1755 (stage 68 step 5): the queue of our own, in the client's schema. A job: its kind,
+ * a key for a one-off wake-up, its payload, when it is due, its claim and its state.
+ */
+export interface CoreJobsTable {
+  id: string;
+  kind: string;
+  key: string | null;
+  payload: ColumnType<unknown, string, string>;
+  due_at: string;
+  attempts: ColumnType<number, number | undefined, number>;
+  claim: string | null;
+  claim_expires_at: string | null;
+  state: ColumnType<
+    "waiting" | "done" | "dead",
+    "waiting" | "done" | "dead" | undefined,
+    "waiting" | "done" | "dead"
+  >;
+  last_error: string | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+/** Migration 1755: a schedule's firing, one per schedule and minute. */
+export interface CoreScheduleFiringsTable {
+  schedule: string;
+  minute: string;
+  fired_at: string;
+}
+
 /** Migration 0172 (ADR 0172): a person's notification channels per type and the digest. */
 export interface CoreNotificationPreferenceTable {
   user_id: string;
@@ -5123,6 +5153,8 @@ export interface CoreDatabase {
   core_notifications: CoreNotificationsTable;
   core_automation_binding: CoreAutomationBindingTable;
   core_automation_outbox: CoreAutomationOutboxTable;
+  core_jobs: CoreJobsTable;
+  core_schedule_firings: CoreScheduleFiringsTable;
   core_notification_preference: CoreNotificationPreferenceTable;
   core_notification_delivery: CoreNotificationDeliveryTable;
   core_assistant_conversation: CoreAssistantConversationTable;
