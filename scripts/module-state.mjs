@@ -110,10 +110,6 @@ export const MODULE_STATE = {
   "apps/app/src/server/request-env.ts#inFlight": ["call", "one object per request in flight"],
 
   // --- apps/runner ---------------------------------------------------------------------------
-  "apps/runner/src/index.ts#loading": [
-    "independent",
-    "the promise of the runner's own module (src/runner.ts), loaded once per isolate (ADR 1230)",
-  ],
   "apps/runner/src/extensions/shipped-list.ts#orgCache": [
     "client",
     "a client's own extensions, by client environment then content hash",
@@ -351,10 +347,6 @@ export const MODULE_STATE = {
   "packages/core/src/product.ts#definitionRefused": [
     "independent",
     "whether the deployment's own pinned product was refused (it then runs with none), read only where no client scope is held: a single client",
-  ],
-  "apps/app/src/server.ts#productRead": [
-    "independent",
-    "the one read of the deployment's own pinned product (COS_PRODUCT_DEFINITION, stage 81 step 6) per isolate; a many-client host's clients name theirs in their scope",
   ],
 
   // --- packages/product and packages/sdk -----------------------------------------------------
