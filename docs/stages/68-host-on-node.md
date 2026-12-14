@@ -686,7 +686,7 @@ above.
 
 Spec agreed (2026-12-14). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — built — commit 123a4b380 — Prove the app on Node: TanStack Start serves the app from Node with no adapter; the stand-ins and every Workers-only API in `docs/research/host-on-node-spike.md` (the spike's code stays on the unmerged branch `aws/COS-86-spike`)
+- **Step 1** — built — PR #918 — Prove the app on Node: TanStack Start serves the app from Node with no adapter; the stand-ins and every Workers-only API in `docs/research/host-on-node-spike.md` (the spike's code stays on the unmerged branch `aws/COS-86-spike`)
 
 - **Step 2** — not built — needs: step 1 — Tests on Node: the Node test setup and helper; `packages/core` and `packages/db` off the Workers pool
 
