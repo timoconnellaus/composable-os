@@ -218,12 +218,16 @@ export async function runProbe({ client, now = new Date(), context = true, textM
   }
 
   // 5. embed.
-  for (const m of embedModels) {
+  // Sizes to try: a 1024-dimension vector is 4 kB, and the box has 2 GB (stage 70), so smaller
+  // sizes count if they retrieve as well.
+  const sizes = (id) =>
+    id.includes("titan-embed-text-v2") ? [1024, 512, 256] : id.includes("nova") ? [1024, 384, 256] : [undefined];
+  for (const m of embedModels) for (const size of sizes(m.modelId)) {
     const route = chooseRoute(m.modelId, catalogueIds);
     if (!route) continue;
     let dims;
     const embedCheck = await check("recall@1 on 6 CRM texts", async () => {
-      const vec = async (s) => parseEmbedding(await client.invoke(route.modelId, embedBody(route.modelId, s), route.region));
+      const vec = async (s) => parseEmbedding(await client.invoke(route.modelId, embedBody(route.modelId, s, size), route.region));
       const queries = [];
       const docs = [];
       for (const [q, d] of RETRIEVAL) {
@@ -234,7 +238,7 @@ export async function runProbe({ client, now = new Date(), context = true, textM
       const s = checkRetrieval(queries, docs);
       return { ok: s.passed === s.total, detail: `${s.passed}/${s.total}, ${dims} dimensions${s.failures.length ? `; ${s.failures.join("; ")}` : ""}` };
     });
-    roles.push({ role: "embed", model: m.modelId, route, checks: [embedCheck], dimensions: dims });
+    roles.push({ role: "embed", model: size ? `${m.modelId} @ ${size}` : m.modelId, route, checks: [embedCheck], dimensions: dims });
   }
 
   const at = now.toISOString();

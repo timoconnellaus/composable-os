@@ -10,6 +10,7 @@ import {
   toConverse,
   embedBody,
   credentialsFromEnv,
+  canonicalPath,
 } from "./bedrock.mjs";
 import { checkClassify, checkDictation, checkExtract, checkRetrieval, cosine } from "./checks.mjs";
 import { renderReport } from "./report.mjs";
@@ -52,6 +53,14 @@ test("SigV4 adds the session token and escapes a model id's colon in the path", 
   });
   assert.equal(headers["x-amz-security-token"], "T");
   assert.match(headers.authorization, /SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date;x-amz-security-token/);
+});
+
+test("SigV4's canonical path encodes the sent path again (a model id's colon becomes %253A)", () => {
+  assert.equal(
+    canonicalPath(`/model/${encodeURIComponent("amazon.titan-embed-text-v2:0")}/invoke`),
+    "/model/amazon.titan-embed-text-v2%253A0/invoke",
+  );
+  assert.equal(canonicalPath("/"), "/");
 });
 
 test("credentials: a Bedrock API key wins; access keys otherwise; none is an error", () => {

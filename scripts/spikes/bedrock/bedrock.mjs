@@ -60,14 +60,13 @@ export function signRequest({
   const names = Object.keys(all).sort();
   const canonicalHeaders = names.map((n) => `${n}:${String(all[n]).trim().replace(/\s+/g, " ")}\n`).join("");
   const signedHeaders = names.join(";");
-  const canonicalPath =
-    u.pathname === "/" ? "/" : u.pathname.split("/").map((seg) => rfc3986(seg)).join("/");
+  const path = canonicalPath(u.pathname);
   const query = [...u.searchParams.entries()]
     .map(([k, v]) => [rfc3986(k), rfc3986(v)])
     .sort(([a, x], [b, y]) => (a === b ? (x < y ? -1 : 1) : a < b ? -1 : 1))
     .map(([k, v]) => `${k}=${v}`)
     .join("&");
-  const canonicalRequest = [method, canonicalPath, query, canonicalHeaders, signedHeaders, payloadHash].join("\n");
+  const canonicalRequest = [method, path, query, canonicalHeaders, signedHeaders, payloadHash].join("\n");
   const scope = `${day}/${region}/${service}/aws4_request`;
   const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, sha256(canonicalRequest)].join("\n");
   let key = hmac(`AWS4${credentials.secretAccessKey}`, day);
@@ -80,6 +79,10 @@ export function signRequest({
     authorization: `AWS4-HMAC-SHA256 Credential=${credentials.accessKeyId}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`,
   };
 }
+
+/** SigV4's canonical path for a non-S3 service: the already-encoded path encoded again. */
+export const canonicalPath = (pathname) =>
+  pathname === "/" ? "/" : pathname.split("/").map((seg) => rfc3986(seg)).join("/");
 
 const lower = (h) => Object.fromEntries(Object.entries(h).map(([k, v]) => [k.toLowerCase(), v]));
 
