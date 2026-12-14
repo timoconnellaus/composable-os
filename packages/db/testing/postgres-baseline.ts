@@ -6,7 +6,11 @@
 // stage 67 step 5).
 import pg from "pg";
 import { assertSchemaName, EXTENSIONS_SCHEMA } from "../src/postgres.ts";
-import { baselineFrom, type PostgresBaseline } from "../src/postgres-files.ts";
+import {
+  baselineFrom,
+  type PostgresBaseline,
+  splitPostgresStatements,
+} from "../src/postgres-files.ts";
 import {
   baselineMigrationName,
   POSTGRES_MIGRATIONS_TABLE_SQL,
@@ -50,6 +54,26 @@ export const baseline = (): PostgresBaseline => {
 /** Every statement of the baseline, in the order it applies. */
 export const baselineStatements = (): string[] => [...baseline().statements];
 
+/** A migration after the baseline: its file name and its statements. */
+export interface MigrationFile {
+  name: string;
+  statements: string[];
+}
+
+/**
+ * The migrations after the baseline (`postgres/migrations/NNNN_name.sql`), in name order, as
+ * `applyMigrations` applies them: what a test's schema has on top of the baseline, as a client's
+ * schema has once the release's migrations are applied.
+ */
+export const migrationFiles = (): MigrationFile[] =>
+  Object.keys(files)
+    .filter((path) => path.startsWith("../postgres/migrations/") && path.endsWith(".sql"))
+    .sort()
+    .map((path) => ({
+      name: path.slice("../postgres/migrations/".length),
+      statements: splitPostgresStatements(files[path] as string),
+    }));
+
 /**
  * How many of the baseline's statements one transaction of `buildSchema` applies. A transaction
  * holds a lock on every object it makes until it commits, and the whole baseline in one makes
@@ -61,8 +85,9 @@ export const STATEMENTS_PER_TRANSACTION = 40;
 
 /**
  * Makes `schema` (it must not exist) and builds the whole baseline in it: tables, seed rows,
- * search, views and triggers, `core_migrations` with the baseline recorded, and `core_meta`'s
- * schema version as the migration runner leaves it.
+ * search, views and triggers, `core_migrations` with the baseline recorded, then every migration
+ * after it (`migrationFiles`), each recorded, and `core_meta`'s schema version as the migration
+ * runner leaves it.
  *
  * For tests: a schema only its own test file uses, so the build needs neither the client's lock nor
  * one transaction (a failed build leaves a half-built schema, which the file's `dropSchema` drops).
@@ -96,6 +121,10 @@ export async function buildSchema(
       ...baselineStatements(),
       POSTGRES_MIGRATIONS_TABLE_SQL,
       `INSERT INTO core_migrations (name) VALUES ('${baselineMigrationName(baseline().version)}')`,
+      ...migrationFiles().flatMap((migration) => [
+        ...migration.statements,
+        `INSERT INTO core_migrations (name) VALUES ('${migration.name.replaceAll("'", "''")}')`,
+      ]),
     ];
     if (options.schemaVersion !== undefined) {
       all.push(
