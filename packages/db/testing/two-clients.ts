@@ -132,7 +132,7 @@ const WITH_DATABASES = [TWO_CLIENTS.a, TWO_CLIENTS.b, TWO_CLIENTS.paused, TWO_CL
  * (createClientSchema), its version the baseline's.
  */
 export async function buildTwoClients(connection: PostgresConnection): Promise<void> {
-  const [fleet, { baseline, read }, { CompiledQuery }] = await Promise.all([
+  const [fleet, { baseline, migrationFiles, read }, { CompiledQuery }] = await Promise.all([
     import("../src/postgres-fleet.ts"),
     import("./postgres-baseline.ts"),
     import("kysely"),
@@ -199,5 +199,17 @@ export async function buildTwoClients(connection: PostgresConnection): Promise<v
   ]);
   // As the operator's `cos client add` makes each (stage 67 step 11), one at a time: a schema's
   // whole baseline is one transaction, and the lock table is the server's.
-  for (const c of WITH_DATABASES) await fleet.createClientSchema(connection, c.id, baseline());
+  // Then the files after the baseline, as its `migrate` applies them.
+  const { migrateClientSchema, expectedVersion } = await import("../src/postgres-operator.ts");
+  for (const c of WITH_DATABASES) {
+    await fleet.createClientSchema(connection, c.id, baseline());
+    const report = await migrateClientSchema(
+      fleet.clientDatabase(connection, c.id),
+      migrationFiles(),
+      {
+        expected: expectedVersion(version, migrationFiles()),
+      },
+    );
+    if (report.failed) throw new Error(`${c.id}: ${report.failed.name}: ${report.failed.error}`);
+  }
 }

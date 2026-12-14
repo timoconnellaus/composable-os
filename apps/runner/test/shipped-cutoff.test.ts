@@ -10,24 +10,24 @@ import { ClientRunner } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin } from "./helpers.ts";
 
-/** This deployment, with the workspace object's commit of `id` never answering: a cut-off. */
+/**
+ * This deployment, with the workspace's commit of `id` never answering: a cut-off. The workspace is
+ * rows of the client's schema (stage 68 step 3); a commit starts with the batch that claims its
+ * extension (`core_extension_source`), which here never returns for `id`.
+ */
 function cutOffAt(id: string): Env {
-  const namespace = env.EXTENSION_WORKSPACE;
-  const getByName = (name: string) => {
-    const stub = namespace.getByName(name);
-    return new Proxy(stub, {
-      get(target, property) {
-        if (property === "commitShipped") {
-          return (shippedId: string) =>
-            shippedId === id ? new Promise(() => {}) : target.commitShipped(shippedId);
-        }
-        // Every other method as the real object answers it (an RPC stub's methods are not bound).
-        const methods = target as unknown as Record<PropertyKey, (...args: unknown[]) => unknown>;
-        return (...args: unknown[]) => methods[property]?.(...args);
-      },
-    });
+  const db = env.DB;
+  const batch: typeof db.batch = (statements) => {
+    const first = statements[0] as { sql?: string; parameters?: readonly unknown[] } | undefined;
+    if (first?.sql?.includes("core_extension_source") && first.parameters?.[0] === id) {
+      return new Promise(() => {});
+    }
+    return db.batch(statements);
   };
-  return { ...env, EXTENSION_WORKSPACE: { ...namespace, getByName } as never };
+  return {
+    ...env,
+    DB: new Proxy(db, { get: (t, p) => (p === "batch" ? batch : Reflect.get(t, p)) }),
+  };
 }
 
 const installed = async () =>

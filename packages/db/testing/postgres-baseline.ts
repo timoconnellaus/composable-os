@@ -6,14 +6,11 @@
 // stage 67 step 5).
 import pg from "pg";
 import { assertSchemaName, EXTENSIONS_SCHEMA } from "../src/postgres.ts";
-import {
-  baselineFrom,
-  type PostgresBaseline,
-  splitPostgresStatements,
-} from "../src/postgres-files.ts";
+import { baselineFrom, migrationsFrom, type PostgresBaseline } from "../src/postgres-files.ts";
 import {
   baselineMigrationName,
   POSTGRES_MIGRATIONS_TABLE_SQL,
+  type PostgresMigration,
 } from "../src/postgres-migrations.ts";
 import { dropQueryReaderStatements, queryReaderStatements } from "../src/query-sql.ts";
 
@@ -54,25 +51,14 @@ export const baseline = (): PostgresBaseline => {
 /** Every statement of the baseline, in the order it applies. */
 export const baselineStatements = (): string[] => [...baseline().statements];
 
-/** A migration after the baseline: its file name and its statements. */
-export interface MigrationFile {
-  name: string;
-  statements: string[];
-}
-
 /**
  * The migrations after the baseline (`postgres/migrations/NNNN_name.sql`), in name order, as
- * `applyMigrations` applies them: what a test's schema has on top of the baseline, as a client's
- * schema has once the release's migrations are applied.
+ * `migrateClientSchema` applies them: what a test's schema has on top of the baseline, as a
+ * client's schema has once the release's migrations are applied. The one reading of the files for
+ * every test schema (`buildSchema`, baseline.test.ts, the two-client fixtures); dev's schema reads
+ * them with the same `migrationsFrom` (scripts/dev-postgres.mjs).
  */
-export const migrationFiles = (): MigrationFile[] =>
-  Object.keys(files)
-    .filter((path) => path.startsWith("../postgres/migrations/") && path.endsWith(".sql"))
-    .sort()
-    .map((path) => ({
-      name: path.slice("../postgres/migrations/".length),
-      statements: splitPostgresStatements(files[path] as string),
-    }));
+export const migrationFiles = (): PostgresMigration[] => migrationsFrom(byName);
 
 /**
  * How many of the baseline's statements one transaction of `buildSchema` applies. A transaction
@@ -122,7 +108,7 @@ export async function buildSchema(
       POSTGRES_MIGRATIONS_TABLE_SQL,
       `INSERT INTO core_migrations (name) VALUES ('${baselineMigrationName(baseline().version)}')`,
       ...migrationFiles().flatMap((migration) => [
-        ...migration.statements,
+        ...migration.queries,
         `INSERT INTO core_migrations (name) VALUES ('${migration.name.replaceAll("'", "''")}')`,
       ]),
     ];

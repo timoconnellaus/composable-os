@@ -130,13 +130,11 @@ export interface FleetKeys {
 
 /**
  * The props of the bindings the engine adds, signed with the props key by the caller (`cos`,
- * with packages/db's `runnerCallerProps` and `operatorCallerProps`): this
+ * with packages/db's `runnerCallerProps`): this
  * package names no key scheme of its own.
  */
 export interface FleetProps {
   runnerCaller: Record<string, string>;
-  /** The operator's Worker's binding to the runner's `WorkspaceTransfer` (stage 87 step 11). */
-  operatorCaller: Record<string, string>;
 }
 
 export interface FleetDeployInput {
@@ -376,23 +374,11 @@ export function fleetBindings(
     const blobs = bindingOf(app, "BLOBS");
     const kv = bindingOf(app, "OAUTH_KV");
     const index = bindingOf(app, "VECTORIZE");
-    add.push(
-      env("COS_HOST_ENVIRONMENT", f.environment),
-      {
-        type: "r2_bucket",
-        name: "EXPORTS",
-        bucket_name: names.exportsBucket,
-      },
-      // A client's extension workspace, carried by its export and import (stage 87 step 11): the
-      // runner's one entrypoint for it, with props only the deploy sets.
-      {
-        type: "service",
-        name: "RUNNER_WORKSPACE",
-        service: workerName(runner.name),
-        entrypoint: "WorkspaceTransfer",
-        props: fleet.props.operatorCaller,
-      },
-    );
+    add.push(env("COS_HOST_ENVIRONMENT", f.environment), {
+      type: "r2_bucket",
+      name: "EXPORTS",
+      bucket_name: names.exportsBucket,
+    });
     if (blobs) {
       const bucket = String(blobs.bucket_name).match(/^\$R2_NAME\((.+)\)$/)?.[1];
       if (bucket) {

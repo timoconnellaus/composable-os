@@ -7,9 +7,8 @@
 // fleet's database (HYPERDRIVE: the registry's schema and every client's), the files bucket, the
 // exports bucket, OAuth's key-value and the search index, and holds the host's keys so that a
 // leaving client's secrets can be opened for it (`exportClientSecrets`). No Worker of the host binds
-// it. It binds one
-// entrypoint of the host (stage 87 step 11): the runner's `WorkspaceTransfer`, with props only the
-// deploy can set, which carries a client's extension workspace while the client is held still.
+// it. A client's extension source is rows of its schema (stage 68 step 3), so it moves with the
+// database's parts; the runner's `WorkspaceTransfer` (stage 87 step 11) is gone.
 //
 // **Who may call it.** Only a request with `Authorization: Bearer <COS_OPERATOR_TOKEN>`, compared
 // in constant time; with no token set (or one under 32 characters) every request is refused. The
@@ -53,12 +52,6 @@ import { type ClientId, clientIdProblem } from "./registry.ts";
 import { exportClientSecrets, type HostKeys } from "./registry-secrets.ts";
 import type { RegistryStatements } from "./registry-statements.ts";
 import { readClient } from "./registry-writes.ts";
-import {
-  flagsProblem,
-  transferPathProblem,
-  type WorkspaceFlags,
-  type WorkspaceTransferRpc,
-} from "./workspace-transfer.ts";
 
 export interface OperatorEnv extends HostKeys {
   /**
@@ -74,11 +67,6 @@ export interface OperatorEnv extends HostKeys {
   VECTORIZE?: Vectorize;
   COS_HOST_ENVIRONMENT?: string;
   COS_OPERATOR_TOKEN?: string;
-  /**
-   * The runner's `WorkspaceTransfer` (stage 87 step 11): a service binding whose props the deploy
-   * engine fixes (`operatorCallerProps`). Absent on an operator's Worker deployed before.
-   */
-  RUNNER_WORKSPACE?: WorkspaceTransferRpc;
 }
 
 /** The shortest operator token accepted: `cos` makes 43 characters (32 random bytes). */
@@ -188,7 +176,7 @@ function postgresMigrationsOf(value: unknown): PostgresMigration[] {
 /**
  * The actions on a client's database (stage 67 step 11); what has no meaning on Postgres (a place,
  * a bookmark, a restore) is refused with what to do instead. Returns undefined for an action on the
- * shared stores, the workspace or the exports bucket.
+ * shared stores or the exports bucket.
  */
 async function actOnDatabase(env: OperatorEnv, body: Body, deps: OperatorDeps): Promise<unknown> {
   const connection = postgresOf(env);
@@ -346,45 +334,6 @@ async function act(env: OperatorEnv, body: Body, deps: OperatorDeps): Promise<un
       }
       return { files, next: listed.truncated ? listed.cursor : null };
     }
-    case "export-workspace-page": {
-      // A page of the client's extension workspace (stage 87 step 11) into the exports bucket,
-      // under `<key>/workspace/<path>`, while the client is `moving`: the runner refuses otherwise.
-      const client = await clientOf(env, body.client);
-      const key = exportKeyOf(client, body.exportKey);
-      const cursor = typeof body.cursor === "string" ? body.cursor : null;
-      const page = await workspaceOf(env).exportPage(client.id, cursor);
-      const files: { path: string; size: number; sha256: string }[] = [];
-      for (const file of page.files) {
-        const problem = transferPathProblem(file.path);
-        if (problem) throw new OperatorError(`the workspace answered ${problem}`, 500);
-        await env.EXPORTS.put(`${key}/workspace/${file.path}`, file.bytes);
-        files.push({
-          path: file.path,
-          size: file.bytes.byteLength,
-          sha256: await sha256Hex(file.bytes.slice().buffer as ArrayBuffer),
-        });
-      }
-      return { files, next: page.next, ...(page.flags ? { flags: page.flags } : {}) };
-    }
-    case "import-workspace-page": {
-      // Files (base64) and, last, the flags into the client's extension workspace (stage 87
-      // step 11), while the client is paused and imported: the runner refuses otherwise.
-      const client = await clientOf(env, body.client);
-      const given = Array.isArray(body.files) ? body.files : [];
-      const files = given.map((file: { path?: unknown; base64?: unknown }) => {
-        const problem = transferPathProblem(file?.path);
-        if (problem) throw new OperatorError(problem);
-        if (typeof file.base64 !== "string") throw new OperatorError(`${file.path}: no base64`);
-        return { path: file.path as string, bytes: fromBase64(file.base64) };
-      });
-      let flags: WorkspaceFlags | undefined;
-      if (body.flags !== undefined) {
-        const problem = flagsProblem(body.flags);
-        if (problem) throw new OperatorError(problem);
-        flags = body.flags as WorkspaceFlags;
-      }
-      return workspaceOf(env).importPage(client.id, { files, ...(flags ? { flags } : {}) });
-    }
     case "export-manifest": {
       const client = await clientOf(env, body.client);
       const key = exportKeyOf(client, body.exportKey);
@@ -445,24 +394,6 @@ async function act(env: OperatorEnv, body: Body, deps: OperatorDeps): Promise<un
     default:
       throw new OperatorError("no such action", 404);
   }
-}
-
-/** The runner's `WorkspaceTransfer`, or a refusal naming what to do when it is not bound. */
-function workspaceOf(env: OperatorEnv): WorkspaceTransferRpc {
-  if (!env.RUNNER_WORKSPACE) {
-    throw new OperatorError(
-      "this operator's Worker does not bind the runner's workspace (RUNNER_WORKSPACE): deploy the release again",
-      501,
-    );
-  }
-  return env.RUNNER_WORKSPACE;
-}
-
-function fromBase64(text: string): Uint8Array {
-  const binary = atob(text);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
 }
 
 function migrationsOf(value: unknown): Migration[] {

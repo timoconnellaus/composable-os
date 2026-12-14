@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ROLE_PRESETS } from "@composable-os/core/ai-roles";
 import type { Migration } from "@composable-os/db";
-import { operatorCallerProps, runnerCallerProps } from "@composable-os/db/client-proofs";
+import { runnerCallerProps } from "@composable-os/db/client-proofs";
 import { splitPostgresStatements } from "@composable-os/db/postgres-files";
 import type { RegistryStatements } from "@composable-os/db/postgres-operator";
 import { firstAdminEmail } from "@composable-os/db/registry";
@@ -222,7 +222,6 @@ function fleetInput(keys: KeysFile, environment: FleetEnvironment): FleetDeployI
     keys,
     props: {
       runnerCaller: runnerCallerProps(keys.propsKey, environment),
-      operatorCaller: operatorCallerProps(keys.propsKey, environment),
     },
   };
 }

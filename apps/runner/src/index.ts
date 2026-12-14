@@ -168,41 +168,6 @@ export const CodeModeGate = shell(DurableObject, "CodeModeGate", (r) => r.CodeMo
 ]);
 export type CodeModeGate = Runner.CodeModeGate;
 
-export const WorkspaceTransfer = shell(
-  WorkerEntrypoint,
-  "WorkspaceTransfer",
-  (r) => r.WorkspaceTransfer,
-  ["exportPage", "importPage"],
-);
-export type WorkspaceTransfer = Runner.WorkspaceTransfer;
-
-export const ExtensionWorkspace = shell(
-  DurableObject,
-  "ExtensionWorkspace",
-  (r) => r.ExtensionWorkspace,
-  [
-    "sourceOf",
-    "cachedBuild",
-    "storeBuild",
-    "cachedSummary",
-    "storeSummary",
-    "commit",
-    "shipped",
-    "commitShipped",
-    "holdsShipped",
-    "versions",
-    "files",
-    "workingCopy",
-    "listWorkspace",
-    "writeFiles",
-    "commitWorkingCopy",
-    "exportTransfer",
-    "importTransfer",
-    "eject",
-  ],
-);
-export type ExtensionWorkspace = Runner.ExtensionWorkspace;
-
 export const ConnectCallback = shell(
   WorkerEntrypoint,
   "ConnectCallback",

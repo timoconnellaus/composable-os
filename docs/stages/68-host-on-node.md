@@ -690,7 +690,7 @@ Spec agreed (2026-12-14). Each build step changes its own line here (CONTRIBUTIN
 
 - **Step 2** — built — commit eb5cfb88b — Tests on Node: `defineNodeTestConfig` and `@composable-os/db/testing/env`; `packages/core` and `packages/db` run in Node (only `packages/db/test/client-bindings.test.ts` stays on the Workers pool until steps 8 and 9); `scripts/check-workers-runtime.mjs` keeps them off it
 
-- **Step 3** — not built — needs: step 2 — Extension source as rows; `ExtensionWorkspace` deleted
+- **Step 3** — in progress — branch `aws/COS-88` — Extension source as rows; `ExtensionWorkspace` deleted
 
 - **Step 4** — not built — needs: step 2 — The Code Mode lease and the MCP OAuth store as rows; `CodeModeGate` and `OAUTH_KV` deleted
 

@@ -161,7 +161,6 @@ export const BINDING_WRAPPERS: ReadonlyArray<{
         "AGENT_JOB",
         "LIVE_ROOM",
         "BUILDER",
-        "EXTENSION_WORKSPACE",
         "CODE_MODE_GATE",
         "INTEGRATION_HOST",
         "FAKE_ACCOUNT",

@@ -2929,3 +2929,33 @@ core_wrong_guess	guess_key	TEXT	text	kysely-text
 core_wrong_guess	window_start	TEXT	timestamptz	judgment	the start of a quarter-hour or hour window (guesses.ts windowStart)
 core_wrong_guess	wrong	INTEGER	bigint	kysely-number	
 core_wrong_guess	locked_until	TEXT	timestamptz	judgment	parsed with Date.parse and compared with now (guesses.ts)
+core_extension_source	extension_id	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_source	head	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_source	changed	-	boolean	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_source	ejected_at	-	timestamptz	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_source	shipped_hash	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_source	shipped_commit	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_source	revision	-	bigint	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_blob	hash	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_blob	text	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	extension_id	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	version_id	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	parent	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	seq	-	bigint	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	message	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	author_name	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	author_email	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	at	-	timestamptz	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	files	-	jsonb	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	source_hash	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_working	extension_id	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_working	path	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_working	text	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_build	key	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_build	build	-	jsonb	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_build	stored_at	-	timestamptz	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_summary	extension_id	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_summary	version_id	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_summary	base	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_summary	text	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_summary	model	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column

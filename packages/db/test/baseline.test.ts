@@ -61,7 +61,7 @@ beforeAll(async () => {
   await db.batch(baselineStatements().map((statement) => CompiledQuery.raw(statement)));
   // The migrations after the baseline, whose tables the type map holds too (stage 68 step 5 on).
   for (const migration of migrationFiles()) {
-    await db.batch(migration.statements.map((statement) => CompiledQuery.raw(statement)));
+    await db.batch(migration.queries.map((statement) => CompiledQuery.raw(statement)));
   }
 });
 
