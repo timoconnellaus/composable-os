@@ -230,7 +230,6 @@ describe("a fleet on Postgres", () => {
       },
       props: {
         runnerCaller: { caller: "a", proof: "p" },
-        operatorCaller: { caller: "o", proof: "p" },
       },
     };
     const database = memoryDeployment();

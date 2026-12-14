@@ -702,11 +702,6 @@ export function buildDraftEnvironment<E extends object>(live: E, parts: DraftPar
       case "CODE_MODE_GATE":
         out[name] = draftObjects(value as DurableObjectNamespace);
         continue;
-      // The working copies are the business's code, not its data: one for live and the draft,
-      // each database holding its own install of a commit.
-      case "EXTENSION_WORKSPACE":
-        out[name] = value;
-        continue;
       case "INTEGRATION_HOST":
         out[name] = refusingNamespace(name, record);
         continue;
