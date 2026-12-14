@@ -96,9 +96,9 @@ Settings → Platform → Integrations. Under Cloudflare Access, add the person 
 visit makes the account with what the invite says. Without an invite, a first Access visit is a
 member.
 
-`crm-app` also binds a KV namespace, `OAUTH_KV`, for MCP OAuth clients, grants and hashed
-tokens, made by name on the first deploy. Connecting
-Claude is described in [`mcp.md`](mcp.md).
+MCP OAuth clients, grants and hashed tokens are rows in the client's own schema
+(`core_oauth_kv`, stage 68 step 4); there is no KV namespace to make. Connecting Claude is
+described in [`mcp.md`](mcp.md).
 
 ### Rate limits
 
