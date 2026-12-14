@@ -4,16 +4,11 @@
 // configured" for them (ADR 1310 decision 12). None is reached by sign-in and records.
 //
 // - `refused(name, by)`: any call fails, saying which step or stage brings it.
-// - The two queues drop what is sent, logged once, until step 8 makes it jobs in the change's
-//   own batch.
-// Steps 3 and 4 need none: extension source, Code Mode's lease and the MCP OAuth store are rows.
+// Steps 3, 4 and 8 need none: extension source, Code Mode's lease, the MCP OAuth store, jobs and
+// workflow instances are rows.
 
 /** Which step of stage 68, or which stage, brings each binding to the Node host. */
 export const PENDING_BINDINGS: Readonly<Record<string, string>> = Object.freeze({
-  AUTOMATION_EVENTS: "stage 68 step 8 (jobs in the change's batch)",
-  ROUTINE_DELIVERY: "stage 68 step 8 (routine-delivery jobs)",
-  AUTOMATION_WORKFLOW: "stage 68 step 8 (the workflow engine)",
-  HELLO_WORKFLOW: "stage 68 step 8 (deleted)",
   LOADER: "stage 69 (the sandbox function); in development COS_SANDBOX=local",
   ASSISTANT: "stage 72 (the assistant)",
   AGENT_JOB: "stage 72 (the assistant)",
@@ -51,24 +46,9 @@ export function refused(binding: string): object {
   );
 }
 
-/** A queue producer that drops what it is sent, logged once per process. */
-function droppingQueue(binding: string, log: (message: string) => void): object {
-  let told = false;
-  const drop = async () => {
-    if (told) return;
-    told = true;
-    log(`${binding}: messages are dropped on the Node host until ${PENDING_BINDINGS[binding]}`);
-  };
-  return { send: drop, sendBatch: drop };
-}
-
 /** The pending bindings, as the Node host binds them until their step lands. */
-export function pendingBindings(
-  log: (message: string) => void = console.warn,
-): Record<string, object> {
+export function pendingBindings(): Record<string, object> {
   const bindings: Record<string, object> = {};
   for (const name of Object.keys(PENDING_BINDINGS)) bindings[name] = refused(name);
-  bindings.AUTOMATION_EVENTS = droppingQueue("AUTOMATION_EVENTS", log);
-  bindings.ROUTINE_DELIVERY = droppingQueue("ROUTINE_DELIVERY", log);
   return bindings;
 }

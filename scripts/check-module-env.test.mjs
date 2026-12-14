@@ -124,7 +124,6 @@ test("a real env reached from a class that should hold a client's is caught (#51
     "export class X extends ClientDurableObject(DurableObject<Env>) { m() { return this.env.DB; } }",
     "export class X extends ClientDurableObject(withVoice(Agent<Env>)) { m() { return this.env; } }",
     "export class E extends WorkerEntrypoint<Env> { m() { return this.env; } }",
-    "export class W extends WorkflowEntrypoint<Env, P> { run() { return this.env; } }",
     "class Compiler { constructor(readonly env: Scope) {} m() { return this.env.fields; } }",
     "class Compiler { env: Scope; m() { return this.env; } }",
     'import { requestEnv } from "./server/request-env.ts";',

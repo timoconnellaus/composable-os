@@ -9,8 +9,8 @@
 // - files (BLOBS): written under `draft/`, read from there and then, where the draft has none,
 //   from live's;
 // - search (VECTORIZE): its own namespace, a query answered from it and from live's;
-// - queues and Workflows: each message and instance stamped as the draft's, so its consumer and
-//   its run act on the copy again (`draftMessageOf`, `draftParamsOf`);
+// - jobs and workflow instances: rows in the copy's own schema, so the worker runs them on the
+//   copy (`@composable-os/db/job-scopes`, stage 68 step 8);
 // - live-update rooms: objects named under `draft/`;
 // - Worker Loader: ids under `draft:`, so no warm isolate is shared with live;
 // - the runner: called as the draft (`callAsDraft`, `callDraft`), so its work is in a draft scope
@@ -365,112 +365,6 @@ export function draftVectors<V extends VectorIndex>(own: V, live: V, ownNamespac
   }) as unknown as V;
 }
 
-/** What a message a draft scope sends carries around its body. */
-export interface DraftMessage<Body = unknown> {
-  cosDraft: 1;
-  body: Body;
-}
-
-/**
- * A queue in a draft scope: every message goes as `{ cosDraft: 1, body }` through the client's
- * own queue (which stamps the client around it), so its consumer acts on the copy
- * (`draftMessageOf`). A body shaped like a draft's message is only a body, wrapped again.
- */
-export function draftQueue<Body>(live: Queue<Body>): Queue<Body> {
-  const raw = live as unknown as Queue<DraftMessage<Body>>;
-  const wrap = (body: Body): DraftMessage<Body> => ({ cosDraft: 1, body });
-  return Object.freeze({
-    metrics: async () => {
-      throw new RangeError("metrics() is not for one client's draft");
-    },
-    send: (body: Body, options?: QueueSendOptions) => raw.send(wrap(body), options),
-    sendBatch: (messages: Iterable<MessageSendRequest<Body>>, options?: QueueSendBatchOptions) =>
-      raw.sendBatch(
-        [...messages].map((message) => ({ ...message, body: wrap(message.body) })),
-        options,
-      ),
-  }) as unknown as Queue<Body>;
-}
-
-/** A message's draft body, or null when it is not a draft's message. */
-export function draftMessageOf<Body>(body: unknown): { body: Body } | null {
-  if (!body || typeof body !== "object") return null;
-  const message = body as Partial<DraftMessage<Body>>;
-  return message.cosDraft === 1 && "body" in message ? { body: message.body as Body } : null;
-}
-
-/** What a Workflow instance a draft scope makes carries around its params. */
-export interface DraftParams<Params = unknown> {
-  cosDraft: 1;
-  params: Params;
-}
-
-/** A draft's Workflow instances are `draft-<id>` under the client's own. */
-export const DRAFT_INSTANCE_PREFIX = "draft-";
-
-/**
- * A Workflow in a draft scope: each instance's id is `draft-<id>` and its params `{ cosDraft: 1,
- * params }`, through the client's own Workflow, so its run acts on the copy (`draftParamsOf`).
- */
-export function draftWorkflow<Params>(live: Workflow<Params>): Workflow<Params> {
-  const raw = live as unknown as Workflow<DraftParams<Params>>;
-  const id = (value: unknown) => {
-    if (typeof value !== "string" || value.length === 0) {
-      throw new RangeError("A Workflow instance id is a non-empty string");
-    }
-    return `${DRAFT_INSTANCE_PREFIX}${value}`;
-  };
-  const shown = (instance: WorkflowInstance): WorkflowInstance => {
-    if (!instance.id.startsWith(DRAFT_INSTANCE_PREFIX)) {
-      throw new RangeError("The Workflow answered with an instance that is not the draft's");
-    }
-    return {
-      id: instance.id.slice(DRAFT_INSTANCE_PREFIX.length),
-      pause: () => instance.pause(),
-      resume: () => instance.resume(),
-      terminate: (o?: WorkflowInstanceTerminateOptions) => instance.terminate(o),
-      restart: (o?: WorkflowInstanceRestartOptions) => instance.restart(o),
-      delete: () => instance.delete(),
-      status: () => instance.status(),
-      sendEvent: (event: { type: string; payload: unknown }) => instance.sendEvent(event),
-      subscribe: (o?: WorkflowInstanceSubscribeOptions) => instance.subscribe(o),
-    } as WorkflowInstance;
-  };
-  const options = (input?: WorkflowInstanceCreateOptions<Params>) => {
-    const { params, id: asked, ...rest } = input ?? {};
-    return {
-      ...rest,
-      id: id(asked ?? crypto.randomUUID()),
-      params: { cosDraft: 1 as const, params: params as Params },
-    };
-  };
-  return Object.freeze({
-    get: async (value: string) => shown(await raw.get(id(value))),
-    create: async (input?: WorkflowInstanceCreateOptions<Params>) =>
-      shown(await raw.create(options(input))),
-    createBatch: async (input: WorkflowInstanceCreateOptions<Params>[]) => {
-      if (!Array.isArray(input)) throw new RangeError("A draft's Workflow batch is a list");
-      return (await raw.createBatch(input.map(options))).map(shown);
-    },
-    deleteBatch: async () => {
-      throw new RangeError("deleteBatch is not offered to a draft");
-    },
-  }) as unknown as Workflow<Params>;
-}
-
-/** A Workflow run's draft params, or null when it is not a draft's instance. */
-export function draftParamsOf<Params>(
-  instanceId: string,
-  params: unknown,
-): { params: Params } | null {
-  if (!params || typeof params !== "object") return null;
-  const stamped = params as Partial<DraftParams<Params>>;
-  if (stamped.cosDraft !== 1 || !("params" in stamped)) return null;
-  // The id says so too: `draft-` after the client's part, or at the start on a single client.
-  if (!instanceId.includes(DRAFT_INSTANCE_PREFIX)) return null;
-  return { params: stamped.params as Params };
-}
-
 /** The draft's own objects: every name under `draft/` of the client's. */
 function draftObjects(live: DurableObjectNamespace): DurableObjectNamespace {
   const named = (name: unknown) => {
@@ -548,7 +442,6 @@ const LEFT_OUT = new Set([
   "BUILDER",
   "FAKE_ACCOUNT",
   "FAKE_PROVIDER",
-  "ROUTINE_DELIVERY",
   "STREAM_API_TOKEN",
   "STREAM_SIGNING_JWK",
   "STREAM_SIGNING_KEY_ID",
@@ -587,13 +480,6 @@ export function buildDraftEnvironment<E extends object>(live: E, parts: DraftPar
         );
         continue;
       }
-      case "AUTOMATION_EVENTS":
-        out[name] = draftQueue(value as Queue);
-        continue;
-      case "AUTOMATION_WORKFLOW":
-      case "HELLO_WORKFLOW":
-        out[name] = draftWorkflow(value as Workflow);
-        continue;
       case "LIVE_ROOM":
         out[name] = draftObjects(value as DurableObjectNamespace);
         continue;

@@ -39,14 +39,8 @@ import { type GrantGuard, outsideSession } from "./assistant/grants.ts";
 import type { AssistantThreadStore } from "./assistant/threads.ts";
 import { allowsAudience, isOpenOutside, OUTSIDE_RISK_CLASSES } from "./audiences.ts";
 import { eventOriginOf, isBulkOperation, recordEventMessages } from "./automations/events.ts";
-import {
-  deliverOutbox,
-  type OutboxEntry,
-  outboxEntries,
-  outboxInserts,
-} from "./automations/outbox.ts";
 import { createTestSimulation, type TestSimulation } from "./automations/simulate.ts";
-import type { AutomationHost, EventSink } from "./automations/types.ts";
+import type { AutomationHost, AutomationQueueMessage, EventSink } from "./automations/types.ts";
 import type { BuildPreview } from "./build/copy.ts";
 import { checkCarriedClock } from "./carried-clock.ts";
 import { clientState, inDatabaseScope } from "./client-scope.ts";
@@ -1728,9 +1722,9 @@ async function invokeOnce<O extends AnyOperation>(
     );
   }
 
-  // The record changes become automation events (ADR 0130), written to the outbox in this same
-  // batch (ADR 0171) and sent after commit: a failed send is retried by cos-runner's cron.
-  let outbox: OutboxEntry[] = [];
+  // The record changes become automation events (ADR 0130), jobs in this same batch (stage 68
+  // step 8): they exist if and only if the change commits, and the commit's notice wakes the worker.
+  let events: AutomationQueueMessage[] = [];
   if (ctx.events && changes.length) {
     const origin = eventOriginOf({
       actor: ctx.actor,
@@ -1740,8 +1734,8 @@ async function invokeOnce<O extends AnyOperation>(
       auditId,
       bulk: isBulkOperation(op.name, bulkSize),
     });
-    outbox = outboxEntries(recordEventMessages(auditId, now, origin, changes));
-    statements.push(...outboxInserts(ctx.db, outbox, now));
+    events = recordEventMessages(auditId, now, origin, changes);
+    statements.push(...ctx.events.statements(ctx.db, events, now));
   }
   if (op.risk !== "read" && ctx.inBatch) {
     statements.push(...ctx.inBatch({ kind: "applied", output, deferred: Boolean(deferred) }));
@@ -1788,8 +1782,8 @@ async function invokeOnce<O extends AnyOperation>(
     }
   }
 
-  // Committed: send the events (one send per outbox row, usually one per operation).
-  if (ctx.events && outbox.length) await deliverOutbox(ctx.db, ctx.events, outbox);
+  // Committed: the events' jobs with it.
+  if (events.length) ctx.events?.committed?.(events);
 
   if (deferred) {
     const checked = op.output.safeParse(await runAfterCommit(deferred));
@@ -3034,7 +3028,7 @@ async function invokeOutside<O extends AnyOperation>(
     );
   }
 
-  let outbox: OutboxEntry[] = [];
+  let events: AutomationQueueMessage[] = [];
   if (ctx.events && changes.length) {
     const eventOrigin = eventOriginOf({
       actor,
@@ -3044,8 +3038,8 @@ async function invokeOutside<O extends AnyOperation>(
       auditId,
       bulk: false,
     });
-    outbox = outboxEntries(recordEventMessages(auditId, now, eventOrigin, changes));
-    statements.push(...outboxInserts(ctx.db, outbox, now));
+    events = recordEventMessages(auditId, now, eventOrigin, changes);
+    statements.push(...ctx.events.statements(ctx.db, events, now));
   }
   if (!isRead && ctx.inBatch) {
     statements.push(...ctx.inBatch({ kind: "applied", output, deferred: Boolean(deferred) }));
@@ -3083,7 +3077,7 @@ async function invokeOutside<O extends AnyOperation>(
       console.error("post-commit hook failed", op.name, errorForLog(error));
     }
   }
-  if (ctx.events && outbox.length) await deliverOutbox(ctx.db, ctx.events, outbox);
+  if (events.length) ctx.events?.committed?.(events);
 
   if (deferred) {
     let late: unknown;

@@ -7,9 +7,6 @@
   // The Workers test pool's entry, which exports the classes of the bindings below: the app runs on
   // Node (src/server.ts, node/main.mjs; stage 68 step 7), and this file goes in step 11.
   "main": "./test/worker.ts",
-  // Daily maintenance: Trash purge (ADR 0018), approvals, storage retention (ADR 0090). Every 10
-  // minutes: the embedding catch-up for semantic search (ADR 0154; does nothing without AI).
-  "triggers": { "crons": ["17 3 * * *", "*/10 * * * *"] },
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
@@ -18,22 +15,6 @@
   // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD) are listed in
   // .dev.vars.example and docs/deploying.md.
   "secrets": { "required": ["BETTER_AUTH_SECRET"] },
-  // Automation events (ADR 0130): committed record changes and approval decisions go to this
-  // queue; cos-runner consumes it and starts automation runs.
-  "queues": {
-    "producers": [{ "binding": "AUTOMATION_EVENTS", "queue": "cos-automation-events" }],
-    // A routine's messages (ADR 0343): cos-runner produces them, and this Worker delivers each
-    // into its owner's thread. cos-runner cannot bind back to cos-app (a cycle on first deploy).
-    "consumers": [
-      {
-        "queue": "cos-routine-delivery",
-        "max_batch_size": 10,
-        "max_batch_timeout": 5,
-        "max_retries": 3,
-        "dead_letter_queue": "cos-routine-delivery-dlq"
-      }
-    ]
-  },
   // Synced email bodies (ADR 0112), shared with cos-runner: the database keeps a snippet only.
   "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "cos-blobs" }],
   // OAuth 2.1 for /mcp (ADR 0021): clients, grants and hashed tokens are rows in the client's

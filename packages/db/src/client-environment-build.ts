@@ -9,10 +9,8 @@ import {
   keepChecksApart,
   keepLoaderApart,
   keepObjectsApart,
-  keepQueueApart,
   keepRunnerApart,
   keepVectorsApart,
-  keepWorkflowApart,
 } from "./client-bindings.ts";
 import {
   adoptDraftMark,
@@ -145,14 +143,6 @@ export const BINDING_WRAPPERS: ReadonlyArray<{
     // Stage 66 step 4 (client-bindings.ts, ADR 0615).
     { applies: named("BLOBS"), wrap: keepBucketApart as BindingWrapper },
     { applies: named("VECTORIZE"), wrap: keepVectorsApart as BindingWrapper },
-    {
-      applies: named("AUTOMATION_EVENTS", "ROUTINE_DELIVERY"),
-      wrap: keepQueueApart as BindingWrapper,
-    },
-    {
-      applies: named("AUTOMATION_WORKFLOW", "HELLO_WORKFLOW"),
-      wrap: keepWorkflowApart as BindingWrapper,
-    },
     {
       applies: named(
         "ASSISTANT",

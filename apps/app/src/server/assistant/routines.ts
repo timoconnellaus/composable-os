@@ -28,7 +28,7 @@ import {
   routinesQuery,
   routineWhy,
 } from "@composable-os/core";
-import { announceLive, type LiveEnv } from "../live/index.ts";
+import { type JobKind, ROUTINE_DELIVERY_RULES } from "@composable-os/core/queue";
 import type { OperationsEnv } from "../operations.ts";
 import { assistantThreadsFor, extensionHostFor } from "../operations.ts";
 
@@ -183,29 +183,26 @@ export async function deliverRoutineMessage(
 }
 
 /**
- * The cos-routine-delivery consumer: each message into its owner's thread, and live topics from
- * cos-runner to the client's live room (ADR 1031).
+ * The `routine-delivery` job kind (stage 68 step 8): each job into its owner's thread. No process
+ * on the Node host handles it until stage 72 brings the assistant, so deliveries wait as jobs.
  */
-export async function handleRoutineDeliveries(
-  batch: MessageBatch<RoutineDeliveryMessage>,
-  env: OperationsEnv,
-): Promise<void> {
-  const threads = assistantThreadsFor(env);
-  for (const item of batch.messages) {
-    // A commit cos-runner made outside a tool's run, for the live room (ADR 1031).
-    if (item.body.kind === "live") {
-      await announceLive(env as LiveEnv, Array.isArray(item.body.topics) ? item.body.topics : []);
-      item.ack();
-      continue;
-    }
-    const { userId, routineId, runId } = item.body;
-    try {
-      if (!threads) throw new Error("The assistant is not available on this deployment");
-      await threads.deliverRoutine(userId, { routineId, runId });
-      item.ack();
-    } catch (error) {
-      console.error("routine delivery failed, retrying", errorForLog(error));
-      item.retry({ delaySeconds: 30 });
-    }
-  }
+export function routineDeliveryKind(env: OperationsEnv): JobKind<RoutineDeliveryMessage> {
+  return {
+    ...ROUTINE_DELIVERY_RULES,
+    async handle(batch) {
+      const threads = assistantThreadsFor(env);
+      for (const job of batch.jobs) {
+        const { userId, routineId, runId } = job.payload;
+        try {
+          if (!threads) throw new Error("The assistant is not available on this deployment");
+          if (!userId || !routineId || !runId) throw new Error("Not a routine's delivery");
+          await threads.deliverRoutine(userId, { routineId, runId });
+          job.ack();
+        } catch (error) {
+          console.error("routine delivery failed, retrying", errorForLog(error));
+          job.retry({ error });
+        }
+      }
+    },
+  };
 }

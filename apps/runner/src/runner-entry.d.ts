@@ -3,15 +3,20 @@
 // file in place of runner.ts (package.json's `exports`, the `types` condition), so the runner's
 // source is checked against its own `Env` only, by its own typecheck; runner.ts checks that its
 // class matches this shape (`ENTRY_SHAPE`).
+import type { JobKind } from "@composable-os/core/queue";
 import type { RunnerRpc } from "./rpc.ts";
 
-/** The runner's entry, as the host holds it: its RPC methods, and its minute tick. */
-export interface RunnerEntry extends RunnerRpc {
-  scheduled(controller: ScheduledController): Promise<void>;
-}
+/** The runner's entry, as the host holds it: its RPC methods. */
+export type RunnerEntry = RunnerRpc;
 
 declare const Runner: new (ctx: ExecutionContext, env: never) => RunnerEntry;
 export default Runner;
 
 /** Sets the runner up once, from the deployment's own environment, before its first call. */
 export function startRunner(env: never): void;
+
+/** The runner's job kinds in one scope's environment (stage 68 step 8). */
+export function runnerJobKinds(env: never): JobKind<never>[];
+
+/** The runner's minute schedule for one client (stage 68 step 8). */
+export function minuteTick(env: never, at: Date): Promise<unknown>;

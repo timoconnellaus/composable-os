@@ -469,7 +469,9 @@ describe("events", () => {
     const done = await call(
       "fixture.myUpdate",
       { object: ORDER, id, values: { note: "with events" } },
-      outside(a.principal, { events: { send: async (messages) => void sent.push(...messages) } }),
+      outside(a.principal, {
+        events: { statements: () => [], committed: (messages) => void sent.push(...messages) },
+      }),
     );
     expect(done.ok, JSON.stringify(done)).toBe(true);
     expect(sent).toHaveLength(1);

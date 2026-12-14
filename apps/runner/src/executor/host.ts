@@ -22,6 +22,7 @@ import {
   type IntakeRuntime,
   intakeRuntime,
   invokeByName,
+  jobsEventSink,
   type LooksAfterLimit,
   type MineLimit,
   OperationError,
@@ -32,9 +33,7 @@ import {
   parseFloor,
   prepareRoutineMail,
   publicLimitBindings,
-  queueEventSink,
   type RateLimitBinding,
-  type RoutineDeliveryMessage,
   refreshSchemaRegistry,
   resolveExtensionOperation,
   sendReadyTexts,
@@ -45,6 +44,7 @@ import {
   type WritesLimit,
 } from "@composable-os/core";
 import { type CrmDb, jsonColumnOf } from "@composable-os/db";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { inClientScope } from "../client-scope.ts";
 import { runModelRole } from "../extensions/ai.ts";
@@ -58,7 +58,6 @@ import {
   WOULD_HAVE_SENT,
 } from "../integrations/code.ts";
 import { hostFor, integrationRuntime } from "../integrations/runtime.ts";
-import { liveQueueHook } from "../live.ts";
 import { HOST_METHODS, type HostModule, isGatekeeperModule, isHostModule } from "./worker-code.ts";
 
 export const MAX_LOGS = 200;
@@ -71,7 +70,6 @@ export interface HostEnv {
    * automations, as the same write made from the admin does (stage 42: a student's first
    * progress row, written by the Courses `progress` tool, assigns their session programs).
    */
-  AUTOMATION_EVENTS?: Queue;
   AI?: unknown;
   AI_GATEWAY_ID?: string;
   /**
@@ -85,8 +83,6 @@ export interface HostEnv {
    */
   PUBLIC_CALLER_RATE_LIMIT?: RateLimitBinding;
   PUBLIC_CODE_SURGE_RATE_LIMIT?: RateLimitBinding;
-  /** cos-runner's way to cos-app (ADR 0343), which also carries live topics (ADR 1031). */
-  ROUTINE_DELIVERY?: Queue<RoutineDeliveryMessage>;
 }
 
 /** A Code Mode run (ADR 0042): the script acts as the connected user, not as an extension. */
@@ -389,11 +385,9 @@ export class RunHost extends RpcTarget {
     return intakeRuntime(this.#env.TURNSTILE_SECRET_KEY);
   }
 
-  /** The events queue for a tool's own calls, where this Worker has one. */
+  /** Where a tool's own calls' events go: jobs in the client's queue (stage 68 step 8). */
   #events(): { events?: EventSink } {
-    return this.#env.AUTOMATION_EVENTS
-      ? { events: queueEventSink(this.#env.AUTOMATION_EVENTS) }
-      : {};
+    return { events: jobsEventSink(jobScopeOf(this.#env)) };
   }
 
   /**
@@ -539,8 +533,6 @@ export class RunHost extends RpcTarget {
         extension: { id: run.extensionId, permissions: run.permissions },
         reason: `Automation ${automation.automationId}`,
         ...this.#marks(),
-        // An automation's commits reach the live room through the queue (ADR 1031).
-        ...(automation.simulate ? {} : liveQueueHook(this.#env)),
         ...(await this.#tools(operation)),
         ...(automation.events ? { events: automation.events } : {}),
         ...(automation.events && embedsFromEvents(this.#env) ? { embedViaEvents: true } : {}),
@@ -632,7 +624,6 @@ export class RunHost extends RpcTarget {
           reason: caller.reason ?? "Code Mode script",
           // A script's integration.call checks recipients against the person's words, too.
           ...(caller.request ? { personsWords: caller.request } : {}),
-          ...liveQueueHook(this.#env),
           approvalExpiryDays: caller.approvalExpiryDays,
         });
         reply = { ok: true, value };

@@ -38,7 +38,6 @@ import {
   secondSteps,
 } from "../approvals/steps.ts";
 import { approvalDecidedMessages, emitEvents, eventOriginOf } from "../automations/events.ts";
-import { deliverOutbox, emitDurably, outboxEntries, outboxInserts } from "../automations/outbox.ts";
 import type { ApprovalDecidedMessage, EventSink } from "../automations/types.ts";
 import { assertDiscountsUnchanged, type DiscountSnapshot } from "../discounts/terms.ts";
 import {
@@ -949,7 +948,7 @@ async function emitDecisions(
   bindings?: ReadonlyMap<string, Record<string, string>>,
 ): Promise<void> {
   if (!ctx.events) return;
-  await emitDurably(
+  await emitEvents(
     ctx.pipeline.crm,
     ctx.events,
     decisionMessages(
@@ -1606,23 +1605,23 @@ async function rejectActions(
   const outbound = [...targets, ...cascaded].filter((r) => r.connection_id !== null);
   const output = { results, counts: counts(results) };
   if (!outbound.length && !ctx.events) return output;
-  // The decisions are known now: their events go in this batch's outbox (ADR 0171).
+  // The decisions are known now: their events are jobs in this batch (stage 68 step 8).
   const events = ctx.events;
-  const outbox = events
-    ? outboxEntries(
-        decisionMessages(
-          [...targets, ...cascaded],
-          () => "rejected",
-          { actor: "human", userId: ctx.user.id, origin: ctx.origin, operation: ctx.operation },
-          ctx.now,
-        ),
+  const messages = events
+    ? decisionMessages(
+        [...targets, ...cascaded],
+        () => "rejected",
+        { actor: "human", userId: ctx.user.id, origin: ctx.origin, operation: ctx.operation },
+        ctx.now,
       )
     : [];
-  if (outbox.length) ctx.write(...outboxInserts(ctx.pipeline.crm, outbox, ctx.now));
+  if (events && messages.length) {
+    ctx.write(...events.statements(ctx.pipeline.crm, messages, ctx.now));
+  }
   const integrations = ctx.integrations;
   return ctx.afterCommit(async () => {
     await rejectOnFacets(integrations, outbound);
-    if (events && outbox.length) await deliverOutbox(ctx.pipeline.crm, events, outbox);
+    if (events && messages.length) events.committed?.(messages);
     return output;
   });
 }
@@ -2106,7 +2105,7 @@ export async function expirePendingActions(
   integrations?: IntegrationRuntime,
   events?: EventSink,
 ): Promise<number> {
-  // With a CrmDb the expiry events go through the outbox (ADR 0171); a bare Kysely sends directly.
+  // With a CrmDb the expiry events are jobs (stage 68 step 8); a bare Kysely emits none.
   const crm = isCrmDb(database) ? database : null;
   const db: Kysely<CoreDatabase> = crm ? crm.query : (database as Kysely<CoreDatabase>);
   // Expired outbound items are dropped on their facets too (see rejectOnFacets).
@@ -2140,8 +2139,7 @@ export async function expirePendingActions(
       },
       now,
     );
-    if (crm) await emitDurably(crm, events, messages, now);
-    else await emitEvents(events, messages);
+    if (crm) await emitEvents(crm, events, messages, now);
   }
   return rows.length;
 }

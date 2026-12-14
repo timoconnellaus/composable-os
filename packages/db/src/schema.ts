@@ -771,16 +771,6 @@ export interface CoreAutomationBindingTable {
   revoke_reason: string | null;
 }
 
-/** Migration 0171 (ADR 0171): automation events written with the change, sent after commit. */
-export interface CoreAutomationOutboxTable {
-  id: string;
-  messages: string;
-  attempts: ColumnType<number, number | undefined, number>;
-  next_at: string;
-  last_error: string | null;
-  created_at: string;
-}
-
 /**
  * Migration 1755 (stage 68 step 5): the queue of our own, in the client's schema. A job: its kind,
  * a key for a one-off wake-up, its payload, when it is due, its claim and its state.
@@ -5267,7 +5257,6 @@ export interface CoreDatabase {
   core_automation_counters: CoreAutomationCountersTable;
   core_notifications: CoreNotificationsTable;
   core_automation_binding: CoreAutomationBindingTable;
-  core_automation_outbox: CoreAutomationOutboxTable;
   core_jobs: CoreJobsTable;
   core_schedule_firings: CoreScheduleFiringsTable;
   core_workflow_instances: CoreWorkflowInstancesTable;

@@ -33,8 +33,7 @@
 //   real `env`, which the runtime passes) other than by passing it straight to `super`;
 // - reads `this.env` (or `this["env"]`, `this[k]`), binds `this` to a name (`const s = this`,
 //   `{ env } = this`), or passes `this` to `Reflect.*` or `Object.*`, in a class that is neither an
-//   entry (a `WorkerEntrypoint` or `WorkflowEntrypoint`, which decides the client from the real
-//   `env`) nor a `ClientDurableObject(...)` (whose `this.env` is its client's), nor has an `env` of
+//   entry (a `WorkerEntrypoint`, which decides the client from the real `env`) nor a `ClientDurableObject(...)` (whose `this.env` is its client's), nor has an `env` of
 //   its own.
 //
 // What a lint cannot make sound is said in ADR 0615, "What remains convention": a computed property
@@ -67,15 +66,13 @@ export const SCANNED = {
   ctxExports: ["apps/runner/src/integrations/host.ts", "apps/runner/src/integrations/fake.ts"],
   /**
    * Durable Object classes that are not a client's: the fake gatekeeper's (each refuses to be built
-   * on a host of many clients); the host's own in packages/db (`ParkingLedger`,
-   * which checks its own name's proof); the mixin that is the client objects'
-   * base; and the Node host's stand-in for `cloudflare:workers` (stage 68 step 7), whose base
+   * on a host of many clients); the mixin that is the client objects' base; and the Node host's
+   * stand-in for `cloudflare:workers` (stage 68 step 7), whose base
    * classes keep what their constructor is given, as the runtime's did.
    */
   hostObjects: [
     "apps/app/src/node/workers-shim.ts",
     "apps/runner/src/integrations/fake.ts",
-    "packages/db/src/client-parking.ts",
     "packages/db/src/client-objects.ts",
   ],
   /**
@@ -200,7 +197,7 @@ const OBJECT_BASES = {
   agents: ["Agent", "AIChatAgent", "McpAgent"],
   partyserver: ["Server"],
 };
-const ENTRY_BASES = new Set(["WorkerEntrypoint", "WorkflowEntrypoint"]);
+const ENTRY_BASES = new Set(["WorkerEntrypoint"]);
 const OBJECT_BASE_NAMES = new Set(Object.values(OBJECT_BASES).flat());
 
 function parse(text, file = "file.ts") {

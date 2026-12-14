@@ -10,6 +10,7 @@ import {
   errorForLog,
   expirePendingActions,
   finishOutsideRemoval,
+  jobsEventSink,
   measureStorage,
   notifyOverdueEraseRequests,
   parseFloor,
@@ -23,7 +24,6 @@ import {
   purgeRoutineMail,
   purgeRunHistory,
   purgeWrongGuesses,
-  queueEventSink,
   runAgreementRetention,
   runAuditPurge,
   runOrderNotices,
@@ -33,6 +33,7 @@ import {
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
 import type { Bucket } from "@composable-os/db/bucket";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { blobStoreFor, integrationRuntimeFor } from "./integrations.ts";
 import type { RunnerBinding } from "./runner.ts";
 
@@ -42,7 +43,6 @@ export interface PurgeEnv {
   /** cos-runner: expired outbound items are dropped on their gatekeepers. */
   RUNNER?: RunnerBinding;
   /** Expired approvals wake the automation runs waiting on them (ADR 0130). */
-  AUTOMATION_EVENTS?: Queue;
   /** The files binding: screen version files the sweep finds no row for are deleted from it. */
   BLOBS?: Bucket;
 }
@@ -72,7 +72,7 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
     db,
     now,
     integrationRuntimeFor(env),
-    env.AUTOMATION_EVENTS ? queueEventSink(env.AUTOMATION_EVENTS) : undefined,
+    jobsEventSink(jobScopeOf(env)),
   );
   if (expired) console.log(`approvals: ${expired} pending action(s) expired`);
 

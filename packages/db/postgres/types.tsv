@@ -497,12 +497,6 @@ core_automation_counters	automation_id	TEXT	text	kysely-text
 core_automation_counters	hour	TEXT	text	kysely-text	
 core_automation_counters	runs	INTEGER	bigint	kysely-number	
 core_automation_counters	writes	INTEGER	bigint	kysely-number	
-core_automation_outbox	id	TEXT	text	kysely-text	
-core_automation_outbox	messages	TEXT	jsonb	check-json	
-core_automation_outbox	attempts	INTEGER	bigint	kysely-number	
-core_automation_outbox	next_at	TEXT	timestamptz	name-instant	
-core_automation_outbox	last_error	TEXT	text	kysely-text	
-core_automation_outbox	created_at	TEXT	timestamptz	name-instant	
 core_automation_run_records	object_type	TEXT	text	kysely-text	
 core_automation_run_records	record_id	TEXT	text	kysely-text	
 core_automation_run_records	run_id	TEXT	text	kysely-text	

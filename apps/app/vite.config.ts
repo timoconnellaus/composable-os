@@ -74,7 +74,6 @@ export default defineConfig(({ command }) => ({
     alias: {
       "#": here("./src"),
       "cloudflare:workers": here("./src/node/workers-shim.ts"),
-      "cloudflare:workflows": here("./src/node/workflows-shim.ts"),
       "cloudflare:email": here("./src/node/email-shim.ts"),
       ...hostAlias(),
       ...productsAlias(),

@@ -1,21 +1,20 @@
-// AutomationWorkflow (ADR 0130): one Cloudflare Workflow instance per automation run. It replays
-// the automation's `run` one step at a time:
+// AutomationWorkflow (ADR 0130): one workflow instance per automation run, on the workflow engine of
+// our own since stage 68 step 8 (the port of `@composable-os/core/workflows`, in the client's
+// schema). It replays the automation's `run` one step at a time:
 //
 //   start ─► advance:0 ─► (do: journal it; review pause per queued action)
 //                      ─► (sleep: step.sleep)  (waitForEvent: step.waitForEvent)  ─► advance:1 …
 //                      ─► (done: finish)
 //
-// Each advance is a Workflow `step.do`, so a finished advance is never repeated (its result,
-// including the extension step's value, is stored by Workflows) and a restart or redeploy resumes
-// at the next one. Sleeps and waits are Workflow sleeps and waits: durable and free while waiting.
+// Each advance is a `step.do`, so a finished advance is never repeated (its result, including the
+// extension step's value, is stored by the engine) and a restart resumes at the next one. Sleeps
+// and waits are the engine's: a row and a wake-up, nothing held while waiting.
 import {
-  WorkflowEntrypoint,
-  type WorkflowEvent,
+  NonRetryableError,
+  type StepConfig,
+  type WorkflowDefinition,
   type WorkflowStep,
-  type WorkflowStepConfig,
-} from "cloudflare:workers";
-import { NonRetryableError } from "cloudflare:workflows";
-import { workflowRun } from "@composable-os/db/client-entries";
+} from "@composable-os/core/workflows";
 import type { AutomationEvent, AutomationJournalEntry } from "@composable-os/sdk";
 import { inClientScope } from "../client-scope.ts";
 import { Executor } from "../executor/executor.ts";
@@ -66,241 +65,229 @@ const isHeldBack = (error: unknown) =>
 
 type Decision = "approved" | "rejected" | "failed" | "expired";
 
-export class AutomationWorkflow extends WorkflowEntrypoint<Env, AutomationRunParams> {
-  override async run(event: WorkflowEvent<AutomationRunParams>, step: WorkflowStep) {
-    // The client the instance was created for (stage 66, ADR 0615): its id `<client>_<id>` and
-    // its stamped params must agree, or it refuses; a single-client deployment's, as given.
-    const { env, params } = await workflowRun<Env, AutomationRunParams>(this.env, event);
-    // Its work is all in steps, and each step enters the client's scope itself (`durable`): the
-    // runtime does not carry a scope set here into a step's callback (stage 66 step 5, ADR 0617).
-    return this.#run(env, params, step);
-  }
+/** The name the engine knows AutomationWorkflow by. */
+export const AUTOMATION_WORKFLOW = "automation";
 
-  async #run(env: Env, params: AutomationRunParams, step: WorkflowStep) {
-    try {
-      if (params.delaySeconds) {
-        // Debounce: later updates in the window land on this same instance id (coalesced).
-        await step.sleep("debounce", params.delaySeconds * 1000);
+/** AutomationWorkflow over one scope's environment, for its engine. */
+export function automationWorkflowDefinition(env: Env): WorkflowDefinition<AutomationRunParams> {
+  return {
+    name: AUTOMATION_WORKFLOW,
+    run: (event, step) => runAutomation(env, event.payload, step),
+  };
+}
+
+async function runAutomation(env: Env, params: AutomationRunParams, step: WorkflowStep) {
+  try {
+    if (params.delaySeconds) {
+      // Debounce: later updates in the window land on this same instance id (coalesced).
+      await step.sleep("debounce", params.delaySeconds * 1000);
+    }
+    const started = await durable(env, step, "start", BOOKKEEPING, () => startRun(env, params));
+    if ("stopped" in started) return { status: started.stopped };
+    const runEvent = started.event as AutomationEvent;
+    // A routine has no extension code: its checks, then "message me in my chat" (ADR 0343).
+    if (isRoutineRun(params)) {
+      const checked = await durable(env, step, "checks", ADVANCE_RETRIES, () =>
+        checkRoutineRun(env, params),
+      );
+      if (checked.deliver) {
+        await durable(env, step, "deliver", BOOKKEEPING, () => queueRoutineDelivery(env, params));
       }
-      const started = await durable(env, step, "start", BOOKKEEPING, () => startRun(env, params));
-      if ("stopped" in started) return { status: started.stopped };
-      const runEvent = started.event as AutomationEvent;
-      // A routine has no extension code: its checks, then "message me in my chat" (ADR 0343).
-      if (isRoutineRun(params)) {
-        const checked = await durable(env, step, "checks", ADVANCE_RETRIES, () =>
-          checkRoutineRun(env, params),
+      await durable(env, step, "finish", BOOKKEEPING, () =>
+        finishRun(env, params.runId, "completed", checked.reason ? { reason: checked.reason } : {}),
+      );
+      return { status: "completed" };
+    }
+    const journal: AutomationJournalEntry[] = [...(params.journal ?? [])];
+
+    for (let i = 0; i < MAX_ADVANCES; i++) {
+      let outcome: Awaited<ReturnType<typeof advanceRun>> | { held: string } | undefined;
+      for (let held = 0; ; held++) {
+        outcome = await durable(
+          env,
+          step,
+          held ? `advance:${i}:held:${held}` : `advance:${i}`,
+          ADVANCE_RETRIES,
+          async () => {
+            try {
+              return await advanceRun(env, new Executor(env), params, runEvent, journal);
+            } catch (error) {
+              if (error instanceof PermanentStepError) {
+                throw new NonRetryableError(`${error.code}: ${error.message}`);
+              }
+              // Held back, not failed: the step waits and is tried again (ADR 0573).
+              if (isHeldBack(error)) return { held: String((error as Error).message) };
+              throw error;
+            }
+          },
         );
-        if (checked.deliver) {
-          await durable(env, step, "deliver", BOOKKEEPING, () => queueRoutineDelivery(env, params));
+        if (!("held" in outcome)) break;
+        const wait = HOLD_WAITS[held];
+        if (!wait) {
+          await durable(env, step, `held-out:${i}`, BOOKKEEPING, () =>
+            notifyHeld(env, params, "gave_up"),
+          );
+          await durable(env, step, `held-fail:${i}`, BOOKKEEPING, () =>
+            finishRun(env, params.runId, "failed", {
+              error: {
+                code: "held_back",
+                message:
+                  "The approval queue stayed full for 48 minutes, so the rest was not sent. " +
+                  "Retry the run once there is room: what it already sent is not sent again.",
+              },
+            }),
+          );
+          return { status: "failed" };
         }
+        if (held === 0) {
+          await durable(env, step, `held-notice:${i}`, BOOKKEEPING, () =>
+            notifyHeld(env, params, "held"),
+          );
+        }
+        await durable(env, step, `holding:${i}:${held}`, BOOKKEEPING, () =>
+          markWaiting(env, params.runId, {
+            status: "waiting",
+            until: new Date(Date.now() + 15 * 60_000).toISOString(),
+            reason: HELD_REASON,
+          }),
+        );
+        await step.sleep(`held:${i}:${held}`, wait);
+        await durable(env, step, `unheld:${i}:${held}`, BOOKKEEPING, () =>
+          markRunning(env, params.runId),
+        );
+      }
+      if (!outcome || "held" in outcome) return { status: "failed" };
+      if (outcome.stopped || !outcome.advance) return { status: outcome.stopped ?? "stopped" };
+      const advance = outcome.advance;
+
+      if (advance.kind === "done") {
         await durable(env, step, "finish", BOOKKEEPING, () =>
-          finishRun(
-            env,
-            params.runId,
-            "completed",
-            checked.reason ? { reason: checked.reason } : {},
-          ),
+          finishRun(env, params.runId, "completed"),
         );
         return { status: "completed" };
       }
-      const journal: AutomationJournalEntry[] = [...(params.journal ?? [])];
 
-      for (let i = 0; i < MAX_ADVANCES; i++) {
-        let outcome: Awaited<ReturnType<typeof advanceRun>> | { held: string } | undefined;
-        for (let held = 0; ; held++) {
-          outcome = await durable(
-            env,
-            step,
-            held ? `advance:${i}:held:${held}` : `advance:${i}`,
-            ADVANCE_RETRIES,
-            async () => {
-              try {
-                return await advanceRun(env, new Executor(env), params, runEvent, journal);
-              } catch (error) {
-                if (error instanceof PermanentStepError) {
-                  throw new NonRetryableError(`${error.code}: ${error.message}`);
-                }
-                // Held back, not failed: the step waits and is tried again (ADR 0573).
-                if (isHeldBack(error)) return { held: String((error as Error).message) };
-                throw error;
-              }
-            },
+      if (advance.kind === "do") {
+        journal.push({ name: advance.name, kind: "do", value: advance.value ?? null });
+        // Review pause: each action the step queued waits for a person's decision.
+        for (const [k, pending] of outcome.pending.entries()) {
+          await durable(env, step, `review:${i}:${k}`, BOOKKEEPING, () =>
+            markWaiting(env, params.runId, {
+              status: "review",
+              until: pending.expiresAt,
+              changeSetId: pending.changeSetId,
+            }),
           );
-          if (!("held" in outcome)) break;
-          const wait = HOLD_WAITS[held];
-          if (!wait) {
-            await durable(env, step, `held-out:${i}`, BOOKKEEPING, () =>
-              notifyHeld(env, params, "gave_up"),
+          let decision: Decision;
+          try {
+            const decided = await step.waitForEvent<{ decision?: Decision }>(`decision:${i}:${k}`, {
+              type: reviewEventType(pending.actionId),
+              timeout: pending.timeoutMs,
+            });
+            decision = decided.payload?.decision ?? "approved";
+          } catch {
+            decision = "expired";
+          }
+          if (decision === "expired") {
+            await durable(env, step, `expired:${i}`, BOOKKEEPING, () =>
+              finishRun(env, params.runId, "expired", {
+                reason: "The change it queued was not approved before it expired",
+              }),
             );
-            await durable(env, step, `held-fail:${i}`, BOOKKEEPING, () =>
+            return { status: "expired" };
+          }
+          if (decision === "failed") {
+            await durable(env, step, `failed:${i}`, BOOKKEEPING, () =>
               finishRun(env, params.runId, "failed", {
-                error: {
-                  code: "held_back",
-                  message:
-                    "The approval queue stayed full for 48 minutes, so the rest was not sent. " +
-                    "Retry the run once there is room: what it already sent is not sent again.",
-                },
+                error: { code: "apply_failed", message: "The approved change failed to apply" },
               }),
             );
             return { status: "failed" };
           }
-          if (held === 0) {
-            await durable(env, step, `held-notice:${i}`, BOOKKEEPING, () =>
-              notifyHeld(env, params, "held"),
+          if (decision === "rejected") {
+            const spec = await durable(env, step, `rejected:${i}:${k}`, BOOKKEEPING, () =>
+              loadRunSpec(env, params.automationId),
             );
+            const rule = spec?.onRejected ?? "stop";
+            if (rule !== "continue") {
+              if (typeof rule === "object" && spec) {
+                await durable(env, step, `notify:${i}:${k}`, BOOKKEEPING, () =>
+                  notifyRejected(env, params, { spec }, pending.actionId),
+                );
+              }
+              await durable(env, step, `cancel:${i}`, BOOKKEEPING, () =>
+                finishRun(env, params.runId, "cancelled", {
+                  reason: "A change it queued was rejected",
+                }),
+              );
+              return { status: "cancelled" };
+            }
           }
-          await durable(env, step, `holding:${i}:${held}`, BOOKKEEPING, () =>
-            markWaiting(env, params.runId, {
-              status: "waiting",
-              until: new Date(Date.now() + 15 * 60_000).toISOString(),
-              reason: HELD_REASON,
-            }),
-          );
-          await step.sleep(`held:${i}:${held}`, wait);
-          await durable(env, step, `unheld:${i}:${held}`, BOOKKEEPING, () =>
+          await durable(env, step, `resume:${i}:${k}`, BOOKKEEPING, () =>
             markRunning(env, params.runId),
           );
         }
-        if (!outcome || "held" in outcome) return { status: "failed" };
-        if (outcome.stopped || !outcome.advance) return { status: outcome.stopped ?? "stopped" };
-        const advance = outcome.advance;
+        continue;
+      }
 
-        if (advance.kind === "done") {
-          await durable(env, step, "finish", BOOKKEEPING, () =>
-            finishRun(env, params.runId, "completed"),
-          );
-          return { status: "completed" };
-        }
-
-        if (advance.kind === "do") {
-          journal.push({ name: advance.name, kind: "do", value: advance.value ?? null });
-          // Review pause: each action the step queued waits for a person's decision.
-          for (const [k, pending] of outcome.pending.entries()) {
-            await durable(env, step, `review:${i}:${k}`, BOOKKEEPING, () =>
-              markWaiting(env, params.runId, {
-                status: "review",
-                until: pending.expiresAt,
-                changeSetId: pending.changeSetId,
-              }),
-            );
-            let decision: Decision;
-            try {
-              const decided = await step.waitForEvent<{ decision?: Decision }>(
-                `decision:${i}:${k}`,
-                { type: reviewEventType(pending.actionId), timeout: pending.timeoutMs },
-              );
-              decision = decided.payload?.decision ?? "approved";
-            } catch {
-              decision = "expired";
-            }
-            if (decision === "expired") {
-              await durable(env, step, `expired:${i}`, BOOKKEEPING, () =>
-                finishRun(env, params.runId, "expired", {
-                  reason: "The change it queued was not approved before it expired",
-                }),
-              );
-              return { status: "expired" };
-            }
-            if (decision === "failed") {
-              await durable(env, step, `failed:${i}`, BOOKKEEPING, () =>
-                finishRun(env, params.runId, "failed", {
-                  error: { code: "apply_failed", message: "The approved change failed to apply" },
-                }),
-              );
-              return { status: "failed" };
-            }
-            if (decision === "rejected") {
-              const spec = await durable(env, step, `rejected:${i}:${k}`, BOOKKEEPING, () =>
-                loadRunSpec(env, params.automationId),
-              );
-              const rule = spec?.onRejected ?? "stop";
-              if (rule !== "continue") {
-                if (typeof rule === "object" && spec) {
-                  await durable(env, step, `notify:${i}:${k}`, BOOKKEEPING, () =>
-                    notifyRejected(env, params, { spec }, pending.actionId),
-                  );
-                }
-                await durable(env, step, `cancel:${i}`, BOOKKEEPING, () =>
-                  finishRun(env, params.runId, "cancelled", {
-                    reason: "A change it queued was rejected",
-                  }),
-                );
-                return { status: "cancelled" };
-              }
-            }
-            await durable(env, step, `resume:${i}:${k}`, BOOKKEEPING, () =>
-              markRunning(env, params.runId),
-            );
-          }
-          continue;
-        }
-
-        if (advance.kind === "sleep") {
-          await durable(env, step, `sleeping:${i}`, BOOKKEEPING, () =>
-            markWaiting(env, params.runId, {
-              status: "waiting",
-              step: { name: advance.name, kind: "sleep" },
-              until: new Date(Date.now() + advance.ms).toISOString(),
-            }),
-          );
-          await step.sleep(`sleep:${i}`, advance.ms);
-          await durable(env, step, `woke:${i}`, BOOKKEEPING, () => markRunning(env, params.runId));
-          journal.push({ name: advance.name, kind: "sleep", value: null });
-          continue;
-        }
-
-        // waitForEvent: the declared event, or null on timeout.
-        await durable(env, step, `waiting:${i}`, BOOKKEEPING, () =>
+      if (advance.kind === "sleep") {
+        await durable(env, step, `sleeping:${i}`, BOOKKEEPING, () =>
           markWaiting(env, params.runId, {
             status: "waiting",
-            step: { name: advance.name, kind: "waitForEvent" },
-            until: new Date(Date.now() + advance.timeoutMs).toISOString(),
+            step: { name: advance.name, kind: "sleep" },
+            until: new Date(Date.now() + advance.ms).toISOString(),
           }),
         );
-        let value: unknown = null;
-        try {
-          const received = await step.waitForEvent(`wait:${i}`, {
-            type: advance.event,
-            timeout: advance.timeoutMs,
-          });
-          value = received.payload ?? null;
-        } catch {
-          value = null;
-        }
+        await step.sleep(`sleep:${i}`, advance.ms);
         await durable(env, step, `woke:${i}`, BOOKKEEPING, () => markRunning(env, params.runId));
-        journal.push({ name: advance.name, kind: "waitForEvent", value });
+        journal.push({ name: advance.name, kind: "sleep", value: null });
+        continue;
       }
-      await durable(env, step, "too-long", BOOKKEEPING, () =>
-        finishRun(env, params.runId, "failed", {
-          error: { code: "too_many_steps", message: `More than ${MAX_ADVANCES} steps` },
+
+      // waitForEvent: the declared event, or null on timeout.
+      await durable(env, step, `waiting:${i}`, BOOKKEEPING, () =>
+        markWaiting(env, params.runId, {
+          status: "waiting",
+          step: { name: advance.name, kind: "waitForEvent" },
+          until: new Date(Date.now() + advance.timeoutMs).toISOString(),
         }),
       );
-      return { status: "failed" };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      const code = /^([a-z_]+): /.exec(message)?.[1] ?? "step_failed";
-      await durable(env, step, "fail", BOOKKEEPING, () =>
-        finishRun(env, params.runId, "failed", { error: { code, message } }),
-      );
-      return { status: "failed", error: message };
+      let value: unknown = null;
+      try {
+        const received = await step.waitForEvent(`wait:${i}`, {
+          type: advance.event,
+          timeout: advance.timeoutMs,
+        });
+        value = received.payload ?? null;
+      } catch {
+        value = null;
+      }
+      await durable(env, step, `woke:${i}`, BOOKKEEPING, () => markRunning(env, params.runId));
+      journal.push({ name: advance.name, kind: "waitForEvent", value });
     }
+    await durable(env, step, "too-long", BOOKKEEPING, () =>
+      finishRun(env, params.runId, "failed", {
+        error: { code: "too_many_steps", message: `More than ${MAX_ADVANCES} steps` },
+      }),
+    );
+    return { status: "failed" };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const code = /^([a-z_]+): /.exec(message)?.[1] ?? "step_failed";
+    await durable(env, step, "fail", BOOKKEEPING, () =>
+      finishRun(env, params.runId, "failed", { error: { code, message } }),
+    );
+    return { status: "failed", error: message };
   }
 }
 
-/**
- * `step.do` for plain-JSON results. Its `Serializable<T>` typing rejects `unknown` JSON values
- * (journaled step results), so results are typed by the callback instead.
- */
+/** `step.do` in the client's scope: each step enters it (stage 66 step 5, ADR 0617). */
 function durable<T>(
   env: Env,
   step: WorkflowStep,
   name: string,
-  config: WorkflowStepConfig,
+  config: StepConfig,
   fn: () => Promise<T>,
 ): Promise<T> {
-  // The step's callback runs with no client scope: the runtime does not carry the run's
-  // AsyncLocalStorage into it, so each step enters its client's scope again (stage 66 step 5,
-  // ADR 0617).
-  // biome-ignore lint/suspicious/noExplicitAny: see above; every value here is plain JSON.
-  return (step.do as any)(name, config, () => inClientScope(env, fn)) as Promise<T>;
+  return step.do(name, config, () => inClientScope(env, fn));
 }

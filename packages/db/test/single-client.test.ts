@@ -1,11 +1,11 @@
 // A single-client deployment on Postgres (stage 67 step 12): its environment is the real env with
 // `DB` the handle for its one schema (`COS_SCHEMA`) through HYPERDRIVE, the same object for every
-// request and every entry (the app's and runner's requests, queues, crons, Workflows, minted
+// request and every entry (the app's and runner's requests, the worker's jobs and schedules, minted
 // entrypoints and Durable Objects), and refused when it says Postgres and cannot be, or has another
 // `DB` bound too.
 
 import { describe, expect, it } from "vitest";
-import { decideRequest, propsClientEnvironment, workflowRun } from "../src/client-entries.ts";
+import { decideRequest, propsClientEnvironment } from "../src/client-entries.ts";
 import {
   clientForRequest,
   environmentFor,
@@ -13,6 +13,7 @@ import {
   singleClientEnv,
 } from "../src/client-environment.ts";
 import { ClientObject } from "../src/client-objects.ts";
+import { jobScopeOf, SINGLE_SCOPE, scopeEnvironment, servedScopes } from "../src/job-scopes.ts";
 import { env } from "../testing/env.ts";
 
 // A host's env, of which only these three are read here.
@@ -35,12 +36,16 @@ describe("a single client on Postgres", () => {
     expect(db?.DB?.query).toBeDefined();
   });
 
-  it("is what every single-client entry runs with: a request, a minted entrypoint, a Workflow, an object", async () => {
+  it("is what every single-client entry runs with: a request, a minted entrypoint, a job, an object", async () => {
     const one = singleClientEnv(host);
     const request = await decideRequest(host, new Request("https://staff.example/"), ["staff"]);
     expect("env" in request && request.env).toBe(one);
     expect(await propsClientEnvironment(host, undefined, "callback")).toBe(one);
-    expect((await workflowRun(host, { instanceId: "run-1", payload: {} })).env).toBe(one);
+    // The worker's one scope (stage 68 step 8): the single schema, and no client's.
+    expect(await servedScopes(host)).toEqual([{ scope: SINGLE_SCOPE, env: one }]);
+    expect(await scopeEnvironment(host, SINGLE_SCOPE)).toBe(one);
+    expect(await scopeEnvironment(host, "gym-a")).toBeNull();
+    expect(jobScopeOf(one)).toBe(SINGLE_SCOPE);
     const ctx = { id: { name: "thread-1" } } as unknown as DurableObjectState;
     expect(new ClientObject(ctx, host).env).toBe(one);
   });

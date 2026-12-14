@@ -1,4 +1,4 @@
-// cos-runner: runs extension code, automations and Workflows (ADR 0004). Reached by cos-app over a
+// cos-runner: runs extension code and automations (ADR 0004). Reached by cos-app over a
 // service binding. Self-contained and account-agnostic: no account or resource IDs are committed
 // (ADR 0012); the database is reached through Hyperdrive, set by the deploy engine.
 {
@@ -19,42 +19,6 @@
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
-  "workflows": [
-    {
-      "binding": "HELLO_WORKFLOW",
-      "name": "cos-hello",
-      "class_name": "HelloWorkflow"
-    },
-    // Stage 5 (ADR 0130): every automation run is one instance; its id is derived from the run's
-    // idempotency key, so a duplicate event never starts a second run.
-    {
-      "binding": "AUTOMATION_WORKFLOW",
-      "name": "cos-automation",
-      "class_name": "AutomationWorkflow"
-    }
-  ],
-  // Automation events (ADR 0130): cos-app and this Worker produce committed record changes and
-  // approval decisions; this Worker consumes them and starts runs. Failed batches retry, then go
-  // to the dead-letter queue.
-  "queues": {
-    "producers": [
-      { "binding": "AUTOMATION_EVENTS", "queue": "cos-automation-events" },
-      // A routine's messages (ADR 0343): cos-app consumes this and owns the person's thread.
-      { "binding": "ROUTINE_DELIVERY", "queue": "cos-routine-delivery" }
-    ],
-    "consumers": [
-      {
-        "queue": "cos-automation-events",
-        "max_batch_size": 100,
-        "max_batch_timeout": 5,
-        "max_retries": 5,
-        "dead_letter_queue": "cos-automation-events-dlq"
-      }
-    ]
-  },
-  // Schedules and date-relative triggers (ADR 0130): every minute, evaluated in the automation
-  // timezone (Settings → Automations). Cron triggers themselves are UTC.
-  "triggers": { "crons": ["* * * * *"] },
   // Automation runs per minute, per automation (ADR 0130). Above it the automation auto-pauses
   // and admins are notified. namespace_id must be unique within the account.
   "ratelimits": [

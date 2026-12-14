@@ -27,12 +27,10 @@ export const WORKERS_MODULES = ["cloudflare:workers", "cloudflare:workflows", "c
  * (stage 68's build order, docs/stages/68-host-on-node.md).
  */
 export const KEPT = {
-  "packages/db/src/client-parking.ts":
-    "stage 68 step 8: the parking ledger, a Durable Object, deleted with parking",
   "packages/db/test/client-bindings.test.ts":
-    "stage 68 steps 8 and 9: the queue, Workflow, key-value and object wrappers it tests are deleted, and the bucket's becomes an S3 key prefix on MinIO",
+    "stages 69 and 72 to 74: the Durable Object, Worker Loader and runner wrappers it tests go with the parts those stages replace (the queue and Workflow wrappers went in stage 68 step 8, the bucket's in step 9)",
   "packages/db/vitest.workers.config.ts":
-    "stage 68 steps 8 and 9: the Workers config of client-bindings.test.ts, deleted with it",
+    "stages 69 and 72 to 74: the Workers config of client-bindings.test.ts, deleted with it",
 };
 
 const SOURCE = /\.(?:[cm]?[jt]s|tsx)$/;

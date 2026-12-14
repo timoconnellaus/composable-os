@@ -18,7 +18,13 @@ export interface ServedClient<C = unknown> {
 export interface TickOptions<C> {
   clients: readonly ServedClient<C>[];
   schedules: readonly Schedule<C>[];
-  kinds: readonly JobKind<never>[];
+  /** The kinds each client's due jobs are handed to (with `runJobs` left out). */
+  kinds?: readonly JobKind<never>[];
+  /**
+   * Runs a client's due jobs in place of `runDue` over `kinds`: the worker hands them to its waker,
+   * which runs one client at a time.
+   */
+  runJobs?: (client: ServedClient<C>) => Promise<RunDueResult | undefined>;
   at: Date;
   /** Each client's `runDue` budget. */
   budget?: RunBudget;
@@ -48,12 +54,14 @@ export async function minuteTick<C>(options: TickOptions<C>): Promise<ClientTick
         options.at,
         client.context,
       );
-      tick.jobs = await runDue({
-        db: client.db,
-        kinds: options.kinds,
-        budget: options.budget,
-        claimMs: options.claimMs,
-      });
+      tick.jobs = options.runJobs
+        ? await options.runJobs(client)
+        : await runDue({
+            db: client.db,
+            kinds: options.kinds ?? [],
+            budget: options.budget,
+            claimMs: options.claimMs,
+          });
     } catch (error) {
       tick.error = error;
       console.error(`queue: the tick failed for client ${client.id}`, error);

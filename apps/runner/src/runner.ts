@@ -1,12 +1,11 @@
 // cos-runner's code, loaded at the isolate's first event by the main module, src/index.ts, which
 // stands in for every class exported here that the runtime instantiates (ADR 1230). cos-app calls
-// it over the RUNNER service binding using RPC: liveness, the stage 0 Workflow, and the extension
-// host. Since ADR 0043 the host is split: code runs here, in
+// it as RUNNER (in process on the Node host): liveness and the extension host. Since ADR 0043 the
+// host is split: code runs here, in
 // the stateless entrypoint (the executor: tools, manifest evaluation, type checks, Code Mode), so
 // runs proceed in parallel; git, working copies and the build cache stay in the workspace DO.
 import { WorkerEntrypoint } from "cloudflare:workers";
 import {
-  type AutomationQueueMessage,
   type AutomationTestInput,
   type AutomationTestReport,
   beginProductSetup,
@@ -19,15 +18,14 @@ import {
   errorForLog,
   type IntegrationRuntime,
   installShippedExtensions,
+  jobsEventSink,
   loadAutomationSettings,
   type ProducerResult,
   type ProducerRun,
   parseFloor,
-  queueEventSink,
   type RunToolInput,
   type RunToolResult,
   releaseWaitingRoutineMessages,
-  retryOutbox,
   runAccountingDue,
   runAckDue,
   runAgreementsDue,
@@ -62,15 +60,6 @@ import { RUNNER_METHODS } from "@composable-os/db/client-bindings";
 import { previewCopyOf } from "@composable-os/db/client-draft";
 import {
   clientEnvironment,
-  consumeByClient,
-  consumeDeadLetters,
-  consumeFanOut,
-  consumeLiveAndDraft,
-  consumeParked,
-  fanOutCron,
-  isDeadLetterQueue,
-  isFanOutQueue,
-  isParkingQueue,
   isRunnerCaller,
   NoClientError,
   servesManyClients,
@@ -80,24 +69,24 @@ import {
   refuseFakeGatekeeper,
   singleClientEnv,
 } from "@composable-os/db/client-environment";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { clientNameOf, setProductLabel } from "@composable-os/product";
-import { dispatchAutomationMessages, runDeferredDue } from "./automations/dispatch.ts";
+import { runDeferredDue } from "./automations/dispatch.ts";
+import { automationEngine, automationWorkflow, runnerJobKinds } from "./automations/engine.ts";
 import { automationHost } from "./automations/host.ts";
 import { pollIntegrationEvents } from "./automations/integration-events.ts";
 import { runAutomationCron } from "./automations/schedule.ts";
 import { type ChecksEnv, runChecks } from "./checks/sandbox.ts";
 import { inClientScope, provideRunnerClientScope } from "./client-scope.ts";
 import { Executor, type ExecutorOptions } from "./executor/executor.ts";
-import { embedFromEvents } from "./extensions/embeddings.ts";
 import { packsProblem } from "./extensions/shipped-list.ts";
 import { recordInstall, stampedInstall } from "./extensions/shipped-stamp.ts";
 import { extensionWorkspace } from "./extensions/workspace.ts";
-import type { HelloOutput } from "./hello-workflow.ts";
 import { fakeProviderFetch, seedInboxMessage } from "./integrations/fake.ts";
 import { runOrdersTick } from "./integrations/payments.ts";
 import { availableVendors, integrationRuntime } from "./integrations/runtime.ts";
 import { runNotificationCron } from "./notifications/deliver.ts";
-import type { PingResult, RunnerRpc, WorkflowRunStatus } from "./rpc.ts";
+import type { PingResult, RunnerRpc } from "./rpc.ts";
 
 let started: Env | null = null;
 
@@ -134,7 +123,6 @@ export function startRunner(workerEnv: Env): void {
   if (problem) console.error(`cos-runner: ${problem}`);
 }
 
-export { ParkingLedger } from "@composable-os/db/client-parking";
 export {
   type AutomationRunParams,
   type CandidateOrigin,
@@ -143,8 +131,6 @@ export {
   type StartResult,
   startRuns,
 } from "./automations/dispatch.ts";
-export { AutomationWorkflow } from "./automations/workflow.ts";
-export { HelloWorkflow } from "./hello-workflow.ts";
 export { ConnectCallback, HostHookInitiator } from "./integrations/entrypoints.ts";
 export {
   FakeAccount,
@@ -156,10 +142,9 @@ export {
   FakeVerifier,
 } from "./integrations/fake.ts";
 export { IntegrationHost, PaymentSink } from "./integrations/host.ts";
-export type { PingResult, RunnerRpc, WorkflowRunStatus } from "./rpc.ts";
-
+export type { PingResult, RunnerRpc } from "./rpc.ts";
 /** The client's extension workspace: versions, working copies, the build cache (rows). */
-export { extensionWorkspace };
+export { automationEngine, automationWorkflow, extensionWorkspace, runnerJobKinds };
 
 /**
  * The extension host: execution in this isolate (the executor), source in the client's schema.
@@ -214,22 +199,6 @@ export class ClientRunner implements RunnerRpc {
       throw new Error(problem);
     }
     return { ok: true, worker: "cos-runner", time: new Date().toISOString() };
-  }
-
-  async startHelloWorkflow(name: string): Promise<{ id: string }> {
-    const instance = await this.#env.HELLO_WORKFLOW.create({ params: { name } });
-    return { id: instance.id };
-  }
-
-  async helloWorkflowStatus(id: string): Promise<WorkflowRunStatus> {
-    const instance = await this.#env.HELLO_WORKFLOW.get(id);
-    const status = await instance.status();
-    return {
-      id,
-      status: status.status,
-      output: (status.output as HelloOutput | undefined) ?? null,
-      error: status.error ? `${status.error.name}: ${status.error.message}` : null,
-    };
   }
 
   // ExtensionHost (ADR 0025, ADR 0043).
@@ -371,50 +340,13 @@ export class ClientRunner implements RunnerRpc {
   }
 }
 
-/** The queue of automation events (wrangler.jsonc's consumer). */
-const AUTOMATION_EVENTS_QUEUE = "cos-automation-events";
-
-/**
- * The automation events consumer (ADR 0130) on one environment: a batch at a time. A failed
- * batch is retried (and dead-lettered after max_retries); run creation is idempotent, so a retry
- * never doubles.
- */
-async function consumeAutomationEvents(
-  env: Env,
-  batch: MessageBatch<AutomationQueueMessage>,
-): Promise<void> {
-  // A draft scope's events (stage 87 step 2) run on the draft's copy, the rest on `env`.
-  await consumeLiveAndDraft<Env, AutomationQueueMessage>(env, batch, (scope, share) =>
-    scope === env
-      ? consumeOwnEvents(env, share)
-      : inClientScope(scope, () => consumeOwnEvents(scope, share)),
-  );
-}
-
-/** The automation events of one scope: live's, or a draft's. */
-async function consumeOwnEvents(
-  env: Env,
-  batch: MessageBatch<AutomationQueueMessage>,
-): Promise<void> {
-  try {
-    const messages = batch.messages.map((m) => m.body);
-    await dispatchAutomationMessages(env, messages);
-    // Semantic search: embed the records this batch changed (ADR 0154). Never throws.
-    await embedFromEvents(env, messages);
-    batch.ackAll();
-  } catch (error) {
-    console.error("automation events: batch failed, retrying", errorForLog(error));
-    batch.retryAll({ delaySeconds: 10 });
-  }
-}
-
 /**
  * cos-runner's entry. Only the host's own Workers reach it: it has no public route (`workers_dev`
  * off, no routes), and cos-app is bound to it. On a single-client deployment its methods run on
  * its own `env`, as always. On a many-client host (stage 66, ADR 0615) every call names the
  * client, `callAs(<client>, <method>, args)` (cos-app's RUNNER wrapper does it), and the methods
- * on the runner itself refuse: there is no client to run them as. Its crons fan out, one message
- * per client, and its queues and Workflows act as the client stamped on each message and instance.
+ * on the runner itself refuse: there is no client to run them as. Its background work is the
+ * worker's (stage 68 step 8): the schedule list and the jobs in each client's schema.
  */
 export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
   constructor(ctx: ExecutionContext, env: Env) {
@@ -535,12 +467,6 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
   ping() {
     return this.#self().ping();
   }
-  startHelloWorkflow(name: string) {
-    return this.#self().startHelloWorkflow(name);
-  }
-  helloWorkflowStatus(id: string) {
-    return this.#self().helloWorkflowStatus(id);
-  }
   commit(input: Parameters<ExtensionHost["commit"]>[0]) {
     return this.#self().commit(input);
   }
@@ -629,77 +555,20 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
     return this.#self().cancelRun(runId);
   }
 
-  /**
-   * The runner's queues: automation events (ADR 0130) and, on a many-client host, its crons'
-   * fan-out. Each automation event acts as the client its sender's wrapper stamped on it; one
-   * client's failing batch is retried and nobody else's.
-   */
-  override async queue(batch: MessageBatch<unknown>): Promise<void> {
-    if (!servesManyClients(this.env)) {
-      await consumeAutomationEvents(
-        singleClientEnv(this.env),
-        batch as MessageBatch<AutomationQueueMessage>,
-      );
-      return;
-    }
-    // By the queue the batch came from, never by what a message looks like (review of #512, M1).
-    if (isFanOutQueue(batch.queue)) {
-      await consumeFanOut(this.env, batch, async (clientEnv, tick) => {
-        await inClientScope(clientEnv, () => minuteTick(clientEnv, new Date(tick.scheduledTime)));
-      });
-      return;
-    }
-    if (isParkingQueue(batch.queue)) {
-      await consumeParked(this.env, batch, {
-        // cos-automation-events' consumer: 5 retries, 10 s apart (wrangler.jsonc).
-        [AUTOMATION_EVENTS_QUEUE]: {
-          consume: (clientEnv, share) =>
-            inClientScope(clientEnv, () =>
-              consumeAutomationEvents(clientEnv, share as MessageBatch<AutomationQueueMessage>),
-            ),
-          maxRetries: 5,
-          retryDelaySeconds: 10,
-        },
-      });
-      return;
-    }
-    if (isDeadLetterQueue(batch.queue)) {
-      consumeDeadLetters(batch);
-      return;
-    }
-    await consumeByClient<Env, AutomationQueueMessage>(this.env, batch, (clientEnv, share) =>
-      inClientScope(clientEnv, () => consumeAutomationEvents(clientEnv, share)),
-    );
-  }
-
-  /**
-   * `* * * * *`: schedules and the daily date-relative scan (ADR 0130), the automation events
-   * outbox retry (ADR 0171), integration events (webhooks, sync) as triggers (ADR 0173) and
-   * notification delivery (ADR 0172) and the duplicate scan (ADR 0247). Each
-   * step is independent: one failing is logged and does not stop the others. On a many-client
-   * host the tick fans out, one message per client served, and each runs as it is consumed.
-   */
-  override async scheduled(controller: ScheduledController): Promise<void> {
-    if (servesManyClients(this.env)) {
-      await fanOutCron(this.env, controller);
-      return;
-    }
-    await minuteTick(singleClientEnv(this.env), new Date(controller.scheduledTime));
-  }
-
   override async fetch(_request: Request): Promise<Response> {
     return new Response("cos-runner is reached over RPC", { status: 404 });
   }
 }
 
 /**
- * One minute cron tick: each step's result, or null when it failed (logged).
+ * The runner's minute schedule (`* * * * *` in the worker's schedule list, stage 68 step 8), for
+ * one client: each step's result, or null when it failed (logged).
  *
  * While the kill switch is engaged (by an admin, or by the self-updater for the length of an
- * update, ADR 0164) the tick only reads it: no outbox retry, no integration events, no
- * notification delivery. Their work stays queued (outbox rows, unconsumed events, notices past
- * the delivery cursor) for the first tick after release, so nothing fires mid-migration and
- * nothing is lost. Unreadable settings count as engaged.
+ * update, ADR 0164) the tick only reads it: no integration events, no notification delivery.
+ * Their work stays where it is (unconsumed events, notices past the delivery cursor) for the first
+ * tick after release, so nothing fires mid-migration and nothing is lost. Unreadable settings
+ * count as engaged.
  */
 export async function minuteTick(env: Env, at: Date) {
   const settings = await minuteStep("kill switch", () => loadAutomationSettings(env.DB.query));
@@ -707,7 +576,6 @@ export async function minuteTick(env: Env, at: Date) {
     return {
       paused: true,
       schedules: null,
-      outbox: null,
       integrationEvents: null,
       notifications: null,
       duplicates: null,
@@ -731,17 +599,6 @@ export async function minuteTick(env: Env, at: Date) {
   const schedules = await minuteStep("schedules", () => runAutomationCron(env, at));
   // Runs held back by the runs-per-minute rail start as it allows (ADR 0573): shaped, not lost.
   const deferredRuns = await minuteStep("deferred runs", () => runDeferredDue(env, at));
-  const outbox = await minuteStep("outbox", () =>
-    retryOutbox(
-      env.DB,
-      async (messages) => {
-        await dispatchAutomationMessages(env, messages, { now: at });
-        // As the queue consumer does: retried record events also re-embed (ADR 0154).
-        await embedFromEvents(env, messages);
-      },
-      { now: at },
-    ),
-  );
   const integrationEvents = await minuteStep("integration events", () =>
     pollIntegrationEvents(env, { now: at }),
   );
@@ -767,7 +624,7 @@ export async function minuteTick(env: Env, at: Date) {
     runPublishDue(env.DB, {
       clock: () => at,
       floor: parseFloor(env.APPROVAL_FLOOR),
-      ...(env.AUTOMATION_EVENTS ? { events: queueEventSink(env.AUTOMATION_EVENTS) } : {}),
+      events: jobsEventSink(jobScopeOf(env)),
     }),
   );
   // The published-text index (stage 38, ADR 0700): caught up with what the objects declare.
@@ -783,7 +640,7 @@ export async function minuteTick(env: Env, at: Date) {
     runRecurringDue(env.DB, {
       clock: () => at,
       floor: parseFloor(env.APPROVAL_FLOOR),
-      ...(env.AUTOMATION_EVENTS ? { events: queueEventSink(env.AUTOMATION_EVENTS) } : {}),
+      events: jobsEventSink(jobScopeOf(env)),
     }),
   );
   // Waitlists (stage 31a, ADR 0520): places handed to a waitlist go to its first waiters, as the
@@ -792,7 +649,7 @@ export async function minuteTick(env: Env, at: Date) {
   const waitlist = await minuteStep("waitlist", () =>
     runWaitlistDue(env.DB, {
       floor: parseFloor(env.APPROVAL_FLOOR),
-      ...(env.AUTOMATION_EVENTS ? { events: queueEventSink(env.AUTOMATION_EVENTS) } : {}),
+      events: jobsEventSink(jobScopeOf(env)),
     }),
   );
   // Timed moves (stage 31a step 7, ADR 0550): records a declared moment has passed move as the
@@ -800,7 +657,7 @@ export async function minuteTick(env: Env, at: Date) {
   const timedMoves = await minuteStep("timed moves", () =>
     runTimedMovesDue(env.DB, {
       floor: parseFloor(env.APPROVAL_FLOOR),
-      ...(env.AUTOMATION_EVENTS ? { events: queueEventSink(env.AUTOMATION_EVENTS) } : {}),
+      events: jobsEventSink(jobScopeOf(env)),
     }),
   );
   // The roster (stage 45, ADRs 0623 and 0624): offers past their cut-off lapse; once a day the
@@ -885,7 +742,6 @@ export async function minuteTick(env: Env, at: Date) {
   return {
     paused: false,
     schedules,
-    outbox,
     integrationEvents,
     notifications,
     duplicates,
@@ -927,4 +783,6 @@ async function minuteStep<T>(name: string, run: () => Promise<T>): Promise<T | n
 export const ENTRY_SHAPE: {
   Runner: typeof import("./runner-entry.d.ts").default;
   startRunner: typeof import("./runner-entry.d.ts").startRunner;
-} = { Runner, startRunner };
+  runnerJobKinds: typeof import("./runner-entry.d.ts").runnerJobKinds;
+  minuteTick: typeof import("./runner-entry.d.ts").minuteTick;
+} = { Runner, startRunner, runnerJobKinds, minuteTick };

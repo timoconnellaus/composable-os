@@ -844,15 +844,6 @@ export interface CoreAutomationCountersTable {
   writes: ColumnType<number, number | undefined, number>;
 }
 
-export interface CoreAutomationOutboxTable {
-  id: string;
-  messages: ColumnType<JsonValue, JsonInput, JsonInput>;
-  attempts: ColumnType<number, number | undefined, number>;
-  next_at: ColumnType<Instant, Instant | Date, Instant | Date>;
-  last_error: ColumnType<string | null, string | null | undefined, string | null>;
-  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
-}
-
 export interface CoreJobsTable {
   id: string;
   kind: string;
@@ -4625,7 +4616,6 @@ export interface PostgresCoreDatabase {
   core_audit_redactions: CoreAuditRedactionsTable;
   core_automation_binding: CoreAutomationBindingTable;
   core_automation_counters: CoreAutomationCountersTable;
-  core_automation_outbox: CoreAutomationOutboxTable;
   core_jobs: CoreJobsTable;
   core_schedule_firings: CoreScheduleFiringsTable;
   core_workflow_instances: CoreWorkflowInstancesTable;

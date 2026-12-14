@@ -91,12 +91,6 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   COS_DATABASE: HOST("where a single client's records are (postgres): read by its environment"),
   COS_SCHEMA: HOST("a single client's schema on Postgres: read by its environment"),
   COS_HOST_ENVIRONMENT: HOST("which environment the deployment holds; read by the directory"),
-  // Each Worker's own fan-out queue (stage 66 step 4): a cron's one message per client.
-  CLIENT_FANOUT: HOST("the crons' fan-out: one message per client, sent by the host"),
-  // Each Worker's own parking queue and its ledgers (stage 66 step 4; #515, S5): a paused
-  // client's messages wait apart from the crons' ticks, counted and capped per client.
-  CLIENT_PARKING: HOST("every client's parked messages: the host's queue, never a client's"),
-  CLIENT_PARKING_LEDGER: HOST("every client's parking ledger (client-parking.ts)"),
   // The host's two proof keys (client-proofs.ts; #515, S4): never in a client's environment.
   COS_BINDING_KEY: HOST("names every client's objects (client-proofs.ts): never rotated in place"),
   COS_PROPS_KEY: HOST("signs props for every client (client-proofs.ts)"),
@@ -173,10 +167,6 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   // --- Shared bindings and credentials with a part per client (step 4's wrappers) ------------
   BLOBS: APART("a key prefix per client, added on write and removed on list"),
   VECTORIZE: APART("a namespace per client"),
-  AUTOMATION_EVENTS: APART("the client stamped on every message"),
-  ROUTINE_DELIVERY: APART("the client stamped on every message"),
-  AUTOMATION_WORKFLOW: APART("the client in the instance id and beside the params"),
-  HELLO_WORKFLOW: APART("the client in the instance id and beside the params"),
   ASSISTANT: APART("the client in every object's name"),
   AGENT_JOB: APART("the client in every object's name"),
   LIVE_ROOM: APART("the client in every object's name"),

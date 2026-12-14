@@ -1,15 +1,12 @@
-// cos-app's entries (src/server.ts exports them): `fetch`, `queue` and `scheduled`. Each decides
-// the client first, then runs as before on that client's environment (stage 66 step 4, ADR 0615).
+// cos-app's entry for a request (the Node host's `fetch`), and the app's scheduled work for one
+// client (`runAppCron`, which the worker's schedule list runs, stage 68 step 8). A request's entry
+// decides the client first, then runs on that client's environment (stage 66 step 4, ADR 0615).
 //
 // - fetch: the hostname the request reached, among the registry's verified staff hostnames. An
 //   unknown hostname is a plain 404 before any other code; a client paused, moving or whose
 //   schema is behind gets "being updated". Then everything below runs on the client's `env`, and
 //   code that reads no `env` of its own (TanStack Start's middleware, its server functions, the
 //   routes) reads it through `requestEnv()`, held for the request.
-// - queue: cos-routine-delivery's messages carry the client the runner's wrapper stamped on
-//   them; the fan-out queue's carry one client's cron tick each.
-// - scheduled: on a many-client host a cron tick only fans out, one message per client served,
-//   and each client's work runs when its message is consumed.
 //
 // A single-client deployment (no REGISTRY) takes none of these steps: one constant check, then
 // the same code as before on the real `env`.
@@ -24,30 +21,19 @@ import {
   isMediaPath,
   isScreenVersionsPath,
   parseAllowedOrigins,
-  type RoutineDeliveryMessage,
 } from "@composable-os/core";
 import { isCallbackHostname, isCallbackRequest } from "@composable-os/db/callbacks";
 import { isDraftScope } from "@composable-os/db/client-draft";
 import {
-  consumeByClient,
-  consumeDeadLetters,
-  consumeFanOut,
-  consumeParked,
   decideRequest,
-  fanOutCron,
-  isDeadLetterQueue,
-  isFanOutQueue,
-  isParkingQueue,
   servesManyClients,
   unknownHostResponse,
 } from "@composable-os/db/client-entries";
-import { singleClientEnv } from "@composable-os/db/client-environment";
 import { type FrontEnv, frontFetch } from "@composable-os/db/front";
 import { runAdjudicatorCron } from "./adjudicator.ts";
 import { runEmbeddingCron } from "./ai.ts";
 import { type AssistantHttpEnv, handleSocket, SOCKET_PATH } from "./assistant/http.ts";
 import { runAgentJobCron } from "./assistant/job-cron.ts";
-import { handleRoutineDeliveries } from "./assistant/routines.ts";
 import { type PreviewEnv, previewFetch } from "./build/preview.ts";
 import { isDeskRequest } from "./desk.ts";
 import { HOST_HEALTH_PATH, hostHealthResponse } from "./health.ts";
@@ -86,10 +72,12 @@ import {
 import { handleSupportRoute, isSupportRoute } from "./support.ts";
 
 /**
- * The 10-minute cron in wrangler.jsonc: semantic search's embedding catch-up (ADR 0154), the
- * policy adjudicator's sweep (ADR 0204) and the blob deletion queue's retry (ADR 0320).
+ * The ten-minute schedule: semantic search's embedding catch-up (ADR 0154), the policy
+ * adjudicator's sweep (ADR 0204) and the blob deletion queue's retry (ADR 0320).
  */
 export const EMBEDDING_CRON = "*/10 * * * *";
+/** The daily maintenance schedule (03:17 UTC): purges and sweeps (purge.ts). */
+export const MAINTENANCE_CRON = "17 3 * * *";
 
 /**
  * The surfaces of a client's hostnames the app serves on a many-client host: its staff address and
@@ -319,7 +307,7 @@ async function callbackFetch(request: Request, env: Env): Promise<Response> {
   return runner.gatekeeperCallback(callback.vendor, request);
 }
 
-/** One cron's work for one environment: the real `env`, or one client's. */
+/** One of the app's schedules for one environment: the real `env`, or one client's. */
 export async function runAppCron(env: Env, cron: string): Promise<void> {
   if (cron === EMBEDDING_CRON) {
     // Each step on its own: one failing does not stop the others (the ctx.waitUntil of before).
@@ -334,70 +322,4 @@ export async function runAppCron(env: Env, cron: string): Promise<void> {
     return;
   }
   await runScheduledMaintenance(env);
-}
-
-/** The `scheduled` entry. */
-export function hostScheduled(
-  controller: ScheduledController,
-  env: Env,
-  ctx: ExecutionContext,
-): void {
-  if (servesManyClients(env)) {
-    // One message per client served; each client's work runs as its message is consumed.
-    ctx.waitUntil(fanOutCron(env, controller));
-    return;
-  }
-  const clientEnv = singleClientEnv(env);
-  if (controller.cron === EMBEDDING_CRON) {
-    ctx.waitUntil(runEmbeddingCron(clientEnv));
-    ctx.waitUntil(runAdjudicatorCron(clientEnv));
-    ctx.waitUntil(runBlobDeletionCron(clientEnv));
-    ctx.waitUntil(runAgentJobCron(clientEnv));
-    return;
-  }
-  ctx.waitUntil(runScheduledMaintenance(clientEnv));
-}
-
-/** The `queue` entry: routine deliveries (ADR 0343) and, on a many-client host, cron fan-outs. */
-export async function hostQueue(batch: MessageBatch<unknown>, env: Env): Promise<void> {
-  if (!servesManyClients(env)) {
-    // A routine's message from cos-runner (ADR 0343), into its owner's thread.
-    await handleRoutineDeliveries(
-      batch as MessageBatch<RoutineDeliveryMessage>,
-      singleClientEnv(env) as unknown as AssistantHttpEnv,
-    );
-    return;
-  }
-  // By the queue the batch came from, never by what a message looks like (review of #512, M1).
-  if (isFanOutQueue(batch.queue)) {
-    await consumeFanOut(env, batch, (clientEnv, tick) =>
-      runInClientEnv(clientEnv, () => runAppCron(clientEnv, tick.cron)),
-    );
-    return;
-  }
-  if (isParkingQueue(batch.queue)) {
-    await consumeParked(env, batch, {
-      // cos-routine-delivery's consumer: 3 retries, 10 s apart (wrangler.jsonc).
-      [ROUTINE_DELIVERY_QUEUE]: { consume: deliverRoutines, maxRetries: 3, retryDelaySeconds: 10 },
-    });
-    return;
-  }
-  if (isDeadLetterQueue(batch.queue)) {
-    consumeDeadLetters(batch);
-    return;
-  }
-  await consumeByClient<Env, RoutineDeliveryMessage>(env, batch, deliverRoutines);
-}
-
-/** The queue cos-runner sends a routine's messages to (wrangler.jsonc's consumer). */
-export const ROUTINE_DELIVERY_QUEUE = "cos-routine-delivery";
-
-/** One client's routine deliveries, in its environment. */
-function deliverRoutines(clientEnv: Env, share: MessageBatch<unknown>): Promise<void> {
-  return runInClientEnv(clientEnv, () =>
-    handleRoutineDeliveries(
-      share as MessageBatch<RoutineDeliveryMessage>,
-      clientEnv as unknown as AssistantHttpEnv,
-    ),
-  );
 }

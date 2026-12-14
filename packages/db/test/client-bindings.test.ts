@@ -10,19 +10,15 @@ import {
   clientObjectName,
   clientObjectNamer,
   clientVectorId,
-  clientWorkflowId,
   isObjectName,
   keepChecksApart,
   keepLoaderApart,
   keepObjectsApart,
-  keepQueueApart,
   keepRunnerApart,
   keepVectorsApart,
-  keepWorkflowApart,
   objectNameParts,
   RUNNER_METHODS,
 } from "../src/client-bindings.ts";
-import { stampOf, workflowClientOf } from "../src/client-entries.ts";
 import { ENV_NAME_PATTERNS, ENV_NAMES } from "../src/client-env-names.ts";
 import { hasBindingWrapper } from "../src/client-environment.ts";
 import type { ClientId } from "../src/registry.ts";
@@ -222,137 +218,6 @@ describe("search (VECTORIZE): a namespace per client, ids no other client can na
     const wrapped = keepVectorsApart(leaky as unknown as Vectorize, A);
     expect((await wrapped.query([1])).matches).toEqual([]);
     expectNoWayBack(a, index);
-  });
-});
-
-/** A queue stand-in that records what was sent. */
-function recordingQueue() {
-  const sent: { body: unknown; options?: unknown }[] = [];
-  return {
-    sent,
-    metrics: async () => ({ backlogCount: 0, backlogBytes: 0 }),
-    send: async (body: unknown, options?: unknown) => {
-      sent.push({ body, options });
-      return { metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } } };
-    },
-    sendBatch: async (messages: Iterable<{ body: unknown }>) => {
-      for (const m of messages) sent.push({ body: m.body });
-      return { metadata: { metrics: { backlogCount: 0, backlogBytes: 0 } } };
-    },
-  };
-}
-
-describe("queues: the client stamped on every message", () => {
-  it("stamps each message with the client, whatever its body says", async () => {
-    covers("queue", "send", "sendBatch", "metrics");
-    const queue = recordingQueue();
-    const a = keepQueueApart(queue as unknown as Queue<unknown>, A);
-    await a.send({ kind: "record", id: "1" });
-    await a.send({ cosClient: "gym-b", body: { kind: "forged" } });
-    await a.sendBatch([{ body: { kind: "batch" } }]);
-    expect(queue.sent.map((m) => stampOf(m.body)?.client)).toEqual(["gym-a", "gym-a", "gym-a"]);
-    // The consumer reads A's stamp, and the forged "stamp" is only A's body.
-    expect(stampOf(queue.sent[1]?.body)).toEqual({
-      client: "gym-a",
-      body: { cosClient: "gym-b", body: { kind: "forged" } },
-    });
-    await expect(a.send("text", { contentType: "text" })).rejects.toThrow(ClientPartError);
-    await expect(a.metrics()).rejects.toThrow(ClientPartError);
-    expectNoWayBack(a, queue);
-  });
-
-  it("is read by the consumer only with a valid stamp", () => {
-    expect(stampOf({ kind: "record" })).toBeNull();
-    expect(stampOf({ cosClient: "Admin", body: 1 })).toBeNull();
-    expect(stampOf({ cosClient: "gym-a" })).toBeNull();
-    expect(stampOf(null)).toBeNull();
-  });
-});
-
-/** A Workflow stand-in: one id space, an existing id refused. */
-function fakeWorkflow() {
-  const instances = new Map<string, { id: string; params: unknown }>();
-  const handle = (id: string) =>
-    ({
-      id,
-      status: async () => ({ status: "queued" }),
-      pause: async () => {},
-      resume: async () => {},
-      terminate: async () => {},
-      restart: async () => {},
-      delete: async () => {},
-      sendEvent: async () => {},
-      subscribe: async () => ({}),
-    }) as unknown as WorkflowInstance;
-  return {
-    instances,
-    get: async (id: string) => {
-      if (!instances.has(id)) throw new Error("instance.not_found");
-      return handle(id);
-    },
-    create: async (options: { id: string; params: unknown }) => {
-      if (instances.has(options.id)) throw new Error("already exists");
-      instances.set(options.id, options);
-      return handle(options.id);
-    },
-    createBatch: async (list: { id: string; params: unknown }[]) =>
-      list.map((options) => {
-        instances.set(options.id, options);
-        return handle(options.id);
-      }),
-    deleteBatch: async (ids: string[]) => {
-      for (const id of ids) instances.delete(id);
-      return { deleted: ids.map((id) => ({ id })), errors: [] };
-    },
-  };
-}
-
-describe("Workflows: the client in the instance id and beside the params", () => {
-  it("prefixes every id and stamps every params; get reaches only the client's", async () => {
-    const workflow = fakeWorkflow();
-    const a = keepWorkflowApart(workflow as unknown as Workflow<{ n: number }>, A);
-    const b = keepWorkflowApart(workflow as unknown as Workflow<{ n: number }>, B);
-    const made = await a.create({ id: "run-1", params: { n: 1 } });
-    expect(made.id).toBe("run-1");
-    await b.create({ id: "run-1", params: { n: 2 } });
-    expect([...workflow.instances.keys()].sort()).toEqual(["gym-a_run-1", "gym-b_run-1"]);
-    expect(workflow.instances.get("gym-a_run-1")?.params).toEqual({
-      cosClient: "gym-a",
-      params: { n: 1 },
-    });
-    expect((await a.get("run-1")).id).toBe("run-1");
-    // B's instance, by its stored id or a forged one, is not reachable from A.
-    await expect(a.get("gym-b_run-1")).rejects.toThrow(/not_found/);
-    await expect(a.get("../gym-b_run-1")).rejects.toThrow(ClientPartError);
-    const anonymous = await a.create({ params: { n: 3 } });
-    expect(workflow.instances.has(`gym-a_${anonymous.id}`)).toBe(true);
-    const batch = await a.createBatch([{ id: "run-2", params: { n: 4 } }]);
-    expect(batch.map((i) => i.id)).toEqual(["run-2"]);
-    await expect(a.createBatch({ count: 3 })).rejects.toThrow(ClientPartError);
-    expect(clientWorkflowId(A, "run-1")).toBe("gym-a_run-1");
-    expectNoWayBack(a, workflow);
-  });
-
-  it("cannot delete B's instances, by B's id or by B's stored id", async () => {
-    covers("workflow", "get", "create", "createBatch", "deleteBatch");
-    const workflow = fakeWorkflow();
-    const a = keepWorkflowApart(workflow as unknown as Workflow<{ n: number }>, A);
-    const b = keepWorkflowApart(workflow as unknown as Workflow<{ n: number }>, B);
-    await b.create({ id: "run-9", params: { n: 9 } });
-    const result = await a.deleteBatch(["run-9", "gym-b_run-9"]);
-    expect(result.deleted.map((d) => d.id)).toEqual(["run-9", "gym-b_run-9"]);
-    expect(workflow.instances.has("gym-b_run-9")).toBe(true);
-    expect((await b.get("run-9")).id).toBe("run-9");
-  });
-
-  it("runs as a client only when the id and the stamp agree", () => {
-    expect(workflowClientOf("gym-a_run-1", { cosClient: "gym-a", params: { n: 1 } })).toEqual({
-      client: "gym-a",
-      params: { n: 1 },
-    });
-    expect(workflowClientOf("gym-a_run-1", { cosClient: "gym-b", params: {} })).toBeNull();
-    expect(workflowClientOf("run-1", { cosClient: "gym-a", params: {} })).toBeNull();
-    expect(workflowClientOf("gym-a_run-1", { n: 1 })).toBeNull();
   });
 });
 
@@ -559,8 +424,6 @@ describe("every method of every wrapper (review of #512, S2)", () => {
     const fakeRunner = { callAs: () => undefined };
     const wrappers: Record<string, object> = {
       vectors: keepVectorsApart(fakeIndex() as unknown as Vectorize, A),
-      queue: keepQueueApart(recordingQueue() as unknown as Queue<unknown>, A),
-      workflow: keepWorkflowApart(fakeWorkflow() as unknown as Workflow<unknown>, A),
       objects: keepObjectsApart(real.PROBE, A, clientObjectNamer(HOST, A, null)),
       runner: keepRunnerApart(fakeRunner, A) as object,
       loader: keepLoaderApart({ get: () => null, load: () => null } as unknown as WorkerLoader, A),

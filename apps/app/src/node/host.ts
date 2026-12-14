@@ -13,8 +13,8 @@
 //   call it as a function;
 // - it starts the app (`startApp`) and the runner (`startRunner`) with that environment, once;
 // - `fetch` serves one request as the Workers' `fetch` entry did, held until it settles;
-// - the `worker` role fires the Workers' cron triggers on their schedules (until stage 68 step 8
-//   replaces them with the schedule list, the jobs and NOTIFY);
+// - the `worker` role runs the background work (worker.ts, stage 68 step 8): the schedule list,
+//   each client's jobs, woken by NOTIFY, a timer and the minute tick;
 // - `close` stops taking work, waits for what the process holds for up to the grace, and ends the
 //   pool.
 
@@ -23,14 +23,19 @@ import { servesManyClients } from "@composable-os/db/client-entries";
 import { runnerCallerProps } from "@composable-os/db/client-proofs";
 import { pooledDatabase } from "@composable-os/db/postgres-fleet";
 import { s3Bucket } from "@composable-os/db/s3-bucket";
-import Runner, { type RunnerEntry, startRunner } from "@composable-os/runner/runner";
+import Runner, {
+  minuteTick,
+  type RunnerEntry,
+  runnerJobKinds,
+  startRunner,
+} from "@composable-os/runner/runner";
 import { startApp } from "../server/app.ts";
-import { type AppParts, hostFetch, hostScheduled } from "../server/entry.ts";
-import { type Cron, createSchedule, type Schedule } from "./crons.ts";
+import { type AppParts, hostFetch } from "../server/entry.ts";
 import { type Held, processHeld } from "./held.ts";
 import { pendingBindings } from "./pending.ts";
 import { localSandbox } from "./sandbox.ts";
 import { type HostSettings, runsWorker, SHUTDOWN_GRACE_MS, servesHttp } from "./settings.ts";
+import { type BackgroundWorker, startWorker } from "./worker.ts";
 
 export interface NodeHost {
   readonly settings: HostSettings;
@@ -40,6 +45,8 @@ export interface NodeHost {
   readonly held: Held;
   /** One request, through the app's entries. Refused once the host is closing. */
   fetch(request: Request): Promise<Response>;
+  /** The `worker` role's background work, once it has started (null in a `web` process). */
+  readonly worker: Promise<BackgroundWorker> | null;
   /** Whether the host is closing: it takes no new work. */
   readonly closing: boolean;
   /**
@@ -108,26 +115,23 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
 
   let closing = false;
   let closed: Promise<boolean> | null = null;
-  const fire = async (cron: Cron, at: Date) => {
-    await app.ready();
-    const controller = {
-      cron,
-      scheduledTime: at.getTime(),
-      noRetry() {},
-    } as unknown as ScheduledController;
-    // The runner's minute tick; the app's maintenance and ten-minute crons.
-    if (cron === "* * * * *") await runnerEntry.scheduled(controller);
-    else hostScheduled(controller, env, appCtx);
-  };
-  const crons: Schedule | null = runsWorker(settings.role)
-    ? createSchedule({ run: (cron, at) => held.hold(() => fire(cron, at)) })
+  const worker = runsWorker(settings.role)
+    ? app.ready().then(() =>
+        startWorker({
+          env,
+          runner: { runnerJobKinds, minuteTick },
+          connectionString: settings.databaseUrl,
+          hold: (work) => held.hold(work),
+        }),
+      )
     : null;
-  crons?.start();
+  worker?.catch((error: unknown) => console.error("cos-host: the worker did not start:", error));
 
   return {
     settings,
     env,
     held,
+    worker,
     get closing() {
       return closing;
     },
@@ -141,9 +145,10 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
     close(graceMs = SHUTDOWN_GRACE_MS) {
       closed ??= (async () => {
         closing = true;
-        crons?.stop();
+        const stopping = worker?.then((started) => started.stop()).catch(() => {});
         clearInterval(sweep);
         const finished = await held.drain(graceMs);
+        await stopping;
         sandbox?.close();
         await database.close().catch(() => {});
         return finished;

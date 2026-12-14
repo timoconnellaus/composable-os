@@ -2,7 +2,7 @@
 // AssistantAgent: "send me a morning briefing" gives a read-back with a backtest, a delivery holds
 // the thing itself with buttons and the why facts, counts as unread, posts once per run, stays
 // quiet when there is nothing to send, and a failure shows on the routine, not in the chat.
-import { createMessageBatch, runInDurableObject } from "cloudflare:test";
+import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import type { A2uiPart } from "@composable-os/agent-a2ui";
 import type { Principal } from "@composable-os/auth";
@@ -17,7 +17,7 @@ import {
 } from "@composable-os/core";
 import { describe, expect, it } from "vitest";
 import { type AssistantHttpEnv, handleState, handleTurn } from "../src/server/assistant/http.ts";
-import { handleRoutineDeliveries } from "../src/server/assistant/routines.ts";
+import { routineDeliveryKind } from "../src/server/assistant/routines.ts";
 import { assistantThreadsFor, runOperation } from "../src/server/operations.ts";
 
 const ORIGIN = "https://crm.test";
@@ -187,18 +187,33 @@ describe("delivery", () => {
     expect(second.items).toHaveLength(first.items.length);
   });
 
-  it("delivers from the queue, and acks", async () => {
+  it("delivers a routine-delivery job, and acks it", async () => {
     const person = await member();
     const routineId = await create(person, turnDefinition);
-    const batch = createMessageBatch<RoutineDeliveryMessage>("cos-routine-delivery", [
-      {
-        id: "m1",
-        timestamp: new Date(),
-        attempts: 1,
-        body: { v: 1, routineId, runId: "arn_delivery_3", userId: await userIdOf(person) },
-      },
-    ]);
-    await handleRoutineDeliveries(batch, appEnv);
+    const acked: string[] = [];
+    const payload: RoutineDeliveryMessage = {
+      v: 1,
+      routineId,
+      runId: "arn_delivery_3",
+      userId: await userIdOf(person),
+    };
+    await routineDeliveryKind(appEnv).handle({
+      kind: "routine-delivery",
+      jobs: [
+        {
+          id: "job_1",
+          kind: "routine-delivery",
+          key: null,
+          payload,
+          attempts: 1,
+          ack: () => acked.push("job_1"),
+          retry: () => {},
+        },
+      ],
+      ackAll: () => {},
+      retryAll: () => {},
+    });
+    expect(acked).toEqual(["job_1"]);
     const state = await thread(person);
     expect(state.items.some((i) => whyOf(i)?.runId === "arn_delivery_3")).toBe(true);
   });

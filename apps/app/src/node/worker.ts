@@ -1,0 +1,221 @@
+// The `worker` role's background work (stage 68 step 8, ADR 1310 decision 14): what the Workers'
+// queues, Workflows and cron triggers did, over the queue of our own in each client's schema.
+//
+// - **The schedule list** (`HOST_SCHEDULES`): the runner's minute tick, the app's ten-minute steps
+//   and the daily maintenance, at the times their cron triggers had. Each minute, for each client
+//   served, the schedules due are fired once: a firing row keyed by schedule and minute is inserted
+//   before the handler runs, so a repeated tick or a second `worker` does not run it twice.
+// - **Jobs** (automation events, workflow slices; routine deliveries wait until stage 72) are run
+//   by `runDue` in the scope's schema, one run at a time per scope (the waker), handed to the
+//   runner's kinds.
+// - **What wakes them**: the notice a commit that enqueued jobs sends (`cos_jobs`, the scope as its
+//   payload) on the process's one listening connection; a timer for work due within the minute;
+//   and the minute tick, which visits every client served, so a notice missed while the worker was
+//   down costs at most a minute. After the listening connection was cut, every served scope is
+//   woken (catch-up).
+// - **A paused, moving or behind client** is not served: the tick leaves it out and a notice for it
+//   runs nothing, so its work waits in its schema and runs at the first tick after it is served.
+//   One client's failing jobs or schedules delay no other's.
+//
+// `stop()` (SIGTERM) takes no more work: the clock and the listener stop, the runs in flight finish
+// (a job cut off is claimed again once its claim lapses) and the connection closes.
+import {
+  createWaker,
+  JOBS_CHANNEL,
+  type JobKind,
+  minuteTick,
+  type RunDueResult,
+  runDue,
+  type Schedule,
+  type ServedClient,
+  type Waker,
+} from "@composable-os/core/queue";
+import { type ServedScope, scopeEnvironment, servedScopes } from "@composable-os/db/job-scopes";
+import { createNotices, type Notices } from "@composable-os/db/notices";
+import { EMBEDDING_CRON, MAINTENANCE_CRON, runAppCron } from "../server/entry.ts";
+import { runInClientEnv } from "../server/request-env.ts";
+
+/** What the worker needs of the runner, in process. */
+export interface WorkerRunner {
+  /** The runner's job kinds in one scope's environment. */
+  runnerJobKinds(env: never): JobKind<never>[];
+  /** The runner's minute schedule for one client. */
+  minuteTick(env: never, at: Date): Promise<unknown>;
+}
+
+/** How long one scope's run of due jobs goes on before it lets the others have a turn. */
+export const RUN_BUDGET_MS = 30_000;
+/** Clients whose minute runs at once. */
+export const TICK_CONCURRENCY = 4;
+
+/** The schedule list: today's three cron triggers, one entry each (UTC). */
+export function hostSchedules(runner: WorkerRunner): Schedule<Env>[] {
+  return [
+    {
+      name: "runner-minute",
+      cron: "* * * * *",
+      handler: async (env, minute) => {
+        await runner.minuteTick(env as never, minute);
+      },
+    },
+    {
+      name: "app-ten-minutes",
+      cron: EMBEDDING_CRON,
+      handler: (env) => runAppCron(env, EMBEDDING_CRON),
+    },
+    {
+      name: "app-maintenance",
+      cron: MAINTENANCE_CRON,
+      handler: (env) => runAppCron(env, MAINTENANCE_CRON),
+    },
+  ];
+}
+
+/** Calls `run` at the start of each minute, from the next one, until stopped. */
+export function minuteClock(options: {
+  run: (minute: Date) => Promise<unknown>;
+  now?: () => number;
+  log?: (message: string, error: unknown) => void;
+}): { start(): void; stop(): void } {
+  const now = options.now ?? Date.now;
+  const log = options.log ?? ((message, error) => console.error(`cos-host: ${message}:`, error));
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let stopped = true;
+  const next = () => {
+    if (stopped) return;
+    timer = setTimeout(
+      () => {
+        const minute = new Date(Math.floor(now() / 60_000) * 60_000);
+        options.run(minute).catch((error: unknown) => log("the minute tick failed", error));
+        next();
+      },
+      60_000 - (now() % 60_000),
+    );
+    // The clock alone does not keep the process up.
+    (timer as { unref?: () => void }).unref?.();
+  };
+  return {
+    start() {
+      if (!stopped) return;
+      stopped = false;
+      next();
+    },
+    stop() {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      timer = null;
+    },
+  };
+}
+
+export interface BackgroundWorker {
+  /** Fires the minute's schedules and runs every served client's jobs now (tests, the fake cron). */
+  tick(at?: Date): Promise<void>;
+  /** Runs a scope's due jobs now, or once more after the run in flight. */
+  wake(scope: string): void;
+  /** Resolves when no run is in flight or queued (tests). */
+  idle(): Promise<void>;
+  /** Stops taking work and waits for the runs in flight. */
+  stop(): Promise<void>;
+}
+
+export interface WorkerOptions {
+  /** The deployment's environment. */
+  env: Env;
+  runner: WorkerRunner;
+  /** The fleet database (the pool's connection string), for the listening connection. */
+  connectionString: string;
+  /** Holds each piece of work so shutdown waits for it. */
+  hold<T>(work: () => Promise<T>): Promise<T>;
+  /** Leaves the clock off (tests drive `tick`). */
+  clock?: boolean;
+  log?: (message: string, error?: unknown) => void;
+}
+
+const NOTHING_RAN: RunDueResult = {
+  batches: 0,
+  ran: 0,
+  acked: 0,
+  retried: 0,
+  dead: 0,
+  more: false,
+  nextDueAt: null,
+};
+
+/** Starts the worker's background work in this process. */
+export async function startWorker(options: WorkerOptions): Promise<BackgroundWorker> {
+  const { env, runner } = options;
+  const log =
+    options.log ?? ((message, error) => console.error(`cos-worker: ${message}`, error ?? ""));
+  const schedules = hostSchedules(runner);
+  let stopped = false;
+
+  const runScope = (scope: string): Promise<RunDueResult> =>
+    options.hold(async () => {
+      const scoped = await scopeEnvironment(env, scope);
+      if (!scoped) return NOTHING_RAN;
+      return runInClientEnv(scoped, () =>
+        runDue({
+          db: scoped.DB,
+          kinds: runner.runnerJobKinds(scoped as never),
+          budget: { ms: RUN_BUDGET_MS },
+        }),
+      );
+    });
+  const waker: Waker = createWaker({
+    run: runScope,
+    onError: (scope, error) => log(`the jobs of ${scope} failed`, error),
+  });
+
+  const tick = async (at: Date = new Date()) => {
+    if (stopped) return;
+    const served: ServedScope<Env>[] = await servedScopes(env);
+    const clients: ServedClient<Env>[] = served.map(({ scope, env: scoped }) => ({
+      id: scope,
+      db: scoped.DB,
+      context: scoped,
+    }));
+    await minuteTick<Env>({
+      clients,
+      schedules: schedules.map((schedule) => ({
+        ...schedule,
+        handler: (scoped, minute) => runInClientEnv(scoped, () => schedule.handler(scoped, minute)),
+      })),
+      at,
+      concurrency: TICK_CONCURRENCY,
+      runJobs: async (client) => {
+        waker.wake(client.id);
+        return undefined;
+      },
+    });
+  };
+
+  const notices: Notices = createNotices({
+    connectionString: options.connectionString,
+    onError: (error) => log("the listening connection", error),
+  });
+  // Every served scope runs its due jobs: at start (work that waited while no worker ran), and
+  // after the listening connection was cut (notices sent while it was down are lost).
+  const catchUp = async () => {
+    for (const { scope } of await servedScopes(env)) waker.wake(scope);
+  };
+  const unlisten = await notices.listen(JOBS_CHANNEL, (scope) => waker.wake(scope), { catchUp });
+  await options.hold(catchUp).catch((error: unknown) => log("the first catch-up failed", error));
+
+  const clock = minuteClock({ run: (minute) => options.hold(() => tick(minute)) });
+  if (options.clock !== false) clock.start();
+
+  return {
+    tick,
+    wake: (scope) => waker.wake(scope),
+    idle: () => waker.idle(),
+    async stop() {
+      if (stopped) return;
+      stopped = true;
+      clock.stop();
+      await unlisten().catch(() => {});
+      await waker.stop();
+      await notices.close().catch(() => {});
+    },
+  };
+}

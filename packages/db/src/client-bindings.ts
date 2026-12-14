@@ -11,7 +11,7 @@
 //   binding (packages/db/test/client-bindings.test.ts walks each one);
 // - what comes back is the caller's own view: keys, ids and names without the client's part.
 //
-// The other side of a stamp (a queue consumer, a Workflow, a Durable Object) reads it with the
+// The other side of a stamp (a Durable Object) reads it with the
 // functions in client-entries.ts. A single-client deployment never builds any of this.
 import type { Bucket, BucketObject, BucketObjectBody } from "./bucket.ts";
 import {
@@ -265,153 +265,6 @@ export function keepVectorsApart<V extends VectorIndex>(index: V, client: Client
   return wrapped as unknown as V;
 }
 
-// --- Queues: the client stamped beside every message -----------------------------------------
-
-/** A message as a client's queue sends it: the body untouched, the client beside it. */
-export interface StampedMessage<Body = unknown> {
-  cosClient: ClientId;
-  body: Body;
-}
-
-/**
- * A queue (AUTOMATION_EVENTS, ROUTINE_DELIVERY), kept apart: every message the client sends goes
- * as `{ cosClient, body }`, stamped by the wrapper. Nothing in the body can change the stamp (a
- * body shaped like a stamp is only a body, stamped again), and the consumer (client-entries.ts,
- * `stampOf`) acts on each message as the client stamped, refusing a message with none. Only the
- * host's own Workers produce to its queues, all through this wrapper. `metrics()` (every
- * client's backlog) is refused.
- */
-export function keepQueueApart<Body>(queue: Queue<Body>, client: ClientId): Queue<Body> {
-  const stamp = (body: Body): StampedMessage<Body> => ({ cosClient: client, body });
-  const contentType = (type: QueueContentType | undefined): QueueContentType | undefined => {
-    // The stamp is an object: it travels as structured data, never as text or bytes.
-    if (type === undefined || type === "v8" || type === "json") return type;
-    return refuse(`A client's message is sent as v8 or json, not ${type}`);
-  };
-  const raw = queue as unknown as Queue<StampedMessage<Body>>;
-  const wrapped = {
-    metrics: async () => refuse("metrics() counts every client's messages: not for one client"),
-    send: async (body: Body, options?: QueueSendOptions) => {
-      const type = contentType(options?.contentType);
-      return raw.send(stamp(body), { ...options, ...(type ? { contentType: type } : {}) });
-    },
-    sendBatch: async (
-      messages: Iterable<MessageSendRequest<Body>>,
-      options?: QueueSendBatchOptions,
-    ) =>
-      raw.sendBatch(
-        [...messages].map((message) => {
-          const type = contentType(message.contentType);
-          return { ...message, body: stamp(message.body), ...(type ? { contentType: type } : {}) };
-        }),
-        options,
-      ),
-  };
-  return wrapped as unknown as Queue<Body>;
-}
-
-// --- Workflows: the client in the instance id and beside the params --------------------------
-
-/** What separates the client from the caller's id in a Workflow instance id. */
-export const WORKFLOW_ID_SEPARATOR = "_";
-
-/** The params a client's Workflow instance is created with: the caller's, the client beside. */
-export interface StampedParams<Params = unknown> {
-  cosClient: ClientId;
-  params: Params;
-}
-
-/** Workflow instance ids: letters, digits, `-` and `_`, 100 at most (Cloudflare's limits). */
-const WORKFLOW_ID = /^[a-zA-Z0-9_][a-zA-Z0-9_-]*$/;
-const WORKFLOW_ID_MAX = 100;
-
-/**
- * The stored id of a client's instance: `<client>_<id>`. A client id never holds `_`, so the
- * first `_` ends it, and no id a client can pass makes another's.
- */
-export function clientWorkflowId(client: ClientId, id: unknown): string {
-  if (typeof id !== "string" || id.length === 0)
-    refuse("A Workflow instance id is a non-empty string");
-  const stored = `${client}${WORKFLOW_ID_SEPARATOR}${id}`;
-  if (!WORKFLOW_ID.test(id) || stored.length > WORKFLOW_ID_MAX) {
-    refuse("Not a Workflow instance id: letters, digits, - and _, and short enough for the client");
-  }
-  return stored;
-}
-
-function ownInstance(client: ClientId, instance: WorkflowInstance): WorkflowInstance {
-  const prefix = `${client}${WORKFLOW_ID_SEPARATOR}`;
-  if (!instance.id.startsWith(prefix)) refuse("The Workflow answered with another's instance");
-  return {
-    id: instance.id.slice(prefix.length),
-    pause: () => instance.pause(),
-    resume: () => instance.resume(),
-    terminate: (options?: WorkflowInstanceTerminateOptions) => instance.terminate(options),
-    restart: (options?: WorkflowInstanceRestartOptions) => instance.restart(options),
-    delete: () => instance.delete(),
-    status: () => instance.status(),
-    sendEvent: (event: { type: string; payload: unknown }) => instance.sendEvent(event),
-    subscribe: (options?: WorkflowInstanceSubscribeOptions) => instance.subscribe(options),
-  } as WorkflowInstance;
-}
-
-/**
- * A Workflow (AUTOMATION_WORKFLOW, HELLO_WORKFLOW), kept apart: every instance id is
- * `<client>_<id>` (an id the caller leaves out is made for it), so `get` reaches only the
- * client's instances; the params go as `{ cosClient, params }`, and the Workflow acts as the
- * client only when the two agree (client-entries.ts, `workflowClientOf`). A batch by count
- * (instances with made-up ids) and `deleteBatch` by raw ids are refused or kept to the client.
- */
-export function keepWorkflowApart<Params>(
-  workflow: Workflow<Params>,
-  client: ClientId,
-): Workflow<Params> {
-  const raw = workflow as unknown as Workflow<StampedParams<Params>>;
-  const options = (
-    input: WorkflowInstanceCreateOptions<Params> | undefined,
-  ): WorkflowInstanceCreateOptions<StampedParams<Params>> => {
-    const { params, id, ...rest } = input ?? {};
-    return {
-      ...rest,
-      id: clientWorkflowId(client, id ?? crypto.randomUUID()),
-      params: { cosClient: client, params: params as Params },
-    };
-  };
-  const wrapped = {
-    get: async (id: string) => ownInstance(client, await raw.get(clientWorkflowId(client, id))),
-    create: async (input?: WorkflowInstanceCreateOptions<Params>) =>
-      ownInstance(client, await raw.create(options(input))),
-    createBatch: async (
-      input: WorkflowBatchCreateOptions<Params> | WorkflowInstanceCreateOptions<Params>[],
-    ) => {
-      if (Array.isArray(input)) {
-        const created = await raw.createBatch(input.map(options));
-        return created.map((instance) => ownInstance(client, instance));
-      }
-      if (!input.instances) return refuse("A client's Workflow batch names its instances");
-      const result = await raw.createBatch({ instances: input.instances.map(options) });
-      const prefix = `${client}${WORKFLOW_ID_SEPARATOR}`;
-      return {
-        created: result.created.map((instance) => ownInstance(client, instance)),
-        errors: result.errors.map((error) => ({
-          ...error,
-          ...(error.id?.startsWith(prefix) ? { id: error.id.slice(prefix.length) } : {}),
-        })),
-      };
-    },
-    deleteBatch: async (ids: string[]) => {
-      const prefix = `${client}${WORKFLOW_ID_SEPARATOR}`;
-      const result = await raw.deleteBatch(ids.map((id) => clientWorkflowId(client, id)));
-      const own = (id: string) => (id.startsWith(prefix) ? id.slice(prefix.length) : id);
-      return {
-        deleted: result.deleted.map((entry) => ({ ...entry, id: own(entry.id) })),
-        errors: result.errors.map((error) => ({ ...error, id: own(error.id) })),
-      };
-    },
-  };
-  return wrapped as unknown as Workflow<Params>;
-}
-
 // --- Durable Object namespaces: the client in every object's name ----------------------------
 
 /** What separates the client, the proof and the caller's name in a Durable Object's name. */
@@ -606,8 +459,6 @@ export interface ClientRunnerEntry {
  */
 export const RUNNER_METHODS = [
   "ping",
-  "startHelloWorkflow",
-  "helloWorkflowStatus",
   "commit",
   "shipped",
   "commitShipped",

@@ -7,6 +7,7 @@ import type { Bucket } from "@composable-os/db/bucket";
 // with a different actor and origin.
 
 // The screens this build holds, for screens.mine (stage 47).
+import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { buildPreviewFor } from "./build/preview-port.ts";
 import "./built-screens.ts";
 import { waitUntil } from "cloudflare:workers";
@@ -20,10 +21,10 @@ import {
   errorForLog,
   type InvocationContext,
   invokeByName,
+  jobsEventSink,
   OperationError,
   type Origin,
   parseFloor,
-  queueEventSink,
   type RateLimitBinding,
   resolveActingUser,
   type SerializedOperationError,
@@ -56,7 +57,6 @@ export interface OperationsEnv extends AiAppEnv, DeskEnv {
   /** The runner, in process: the extension host (ADR 0025). */
   RUNNER?: RunnerBinding;
   /** The automation events queue (ADR 0130): committed changes start automations in cos-runner. */
-  AUTOMATION_EVENTS?: Queue;
   /** Code Mode runs per user (Workers Rate Limiting, ADR 0043). */
   CODE_MODE_RATE_LIMIT?: RateLimitBinding;
   /** Synced email bodies and the media library (the fleet's bucket, ADR 0112). */
@@ -143,15 +143,15 @@ export function extensionHostFor(env: OperationsEnv): ExtensionHost | undefined 
 }
 
 /**
- * The automation wiring for an invocation (ADR 0130): committed record changes go to the
- * AUTOMATION_EVENTS queue, and automation.test / run / retry / replay / cancel reach cos-runner.
+ * The automation wiring for an invocation (ADR 0130): a change's record events are jobs in its own
+ * batch (stage 68 step 8), and automation.test / run / retry / replay / cancel reach the runner.
  */
 export function automationWiring(env: OperationsEnv): {
   events?: EventSink;
   automationHost?: AutomationHost;
 } {
   const out: { events?: EventSink; automationHost?: AutomationHost } = {};
-  if (env.AUTOMATION_EVENTS) out.events = queueEventSink(env.AUTOMATION_EVENTS);
+  out.events = jobsEventSink(jobScopeOf(env));
   if (env.RUNNER) {
     const stub = runner({ RUNNER: env.RUNNER });
     out.automationHost = {

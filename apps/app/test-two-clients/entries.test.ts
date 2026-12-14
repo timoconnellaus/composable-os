@@ -7,14 +7,7 @@
 // With step 6's secrets and addresses, every sign-in is driven end to end at one client and
 // refused at the other: device tokens, staff and customer browser sessions, MCP consent and
 // exchange, the native handoff, calendar feed addresses and support tokens.
-import {
-  createExecutionContext,
-  createMessageBatch,
-  createScheduledController,
-  env,
-  getQueueResult,
-  waitOnExecutionContext,
-} from "cloudflare:test";
+import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import {
   createIdentityProvider,
@@ -31,6 +24,7 @@ import {
 } from "@composable-os/core";
 import { unknownHostResponse } from "@composable-os/db/client-entries";
 import { clientOf, environmentFor } from "@composable-os/db/client-environment";
+import { jobScopeOf, scopeEnvironment, servedScopes } from "@composable-os/db/job-scopes";
 import {
   NOT_STAFF_HOSTNAMES,
   setUpTwoClients,
@@ -41,7 +35,7 @@ import { asD1 } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { threadStub } from "../src/server/assistant/http.ts";
 import { builderStub } from "../src/server/build/http.ts";
-import { type AppParts, hostFetch, hostQueue, hostScheduled } from "../src/server/entry.ts";
+import { type AppParts, hostFetch } from "../src/server/entry.ts";
 import { createAppHandler } from "../src/server/mcp/handler.ts";
 import { requestEnv } from "../src/server/request-env.ts";
 import { SUPPORT_TOKEN_ISSUER } from "../src/server/support.ts";
@@ -658,69 +652,16 @@ describe("what code below an entry could reach through exports (review of #512, 
   });
 });
 
-describe("the crons and the queue (criterion 7)", () => {
-  it("a cron tick fans out one message per client served, and runs no client's work", async () => {
-    const sent: unknown[] = [];
-    const fanOut = {
-      sendBatch: async (messages: Iterable<{ body: unknown }>) => {
-        for (const m of messages) sent.push(m.body);
-      },
-    };
-    const ctx = createExecutionContext();
-    hostScheduled(
-      createScheduledController({ cron: "17 3 * * *", scheduledTime: 1_000 }),
-      { ...host, CLIENT_FANOUT: fanOut } as unknown as Env,
-      ctx,
-    );
-    await waitOnExecutionContext(ctx);
-    expect((sent as { client: string }[]).map((m) => m.client).sort()).toEqual(["gym-a", "gym-b"]);
-  });
-
-  it("each client's tick and each routine delivery runs as its client, acked or retried alone", async () => {
-    // A fleet binds the parking queue (step 7): the suite holds it.
-    const withParking = {
-      ...host,
-      CLIENT_PARKING: { send: async () => undefined },
-    } as unknown as Env;
-    const tick = (client: string) => ({
-      cosFanOut: 1,
-      client,
-      cron: "17 3 * * *",
-      scheduledTime: 1,
-    });
-    // The fan-out queue's batch: each tick in its client's environment, one at a time.
-    const ticks = createMessageBatch<unknown>("cos-app-fanout", [
-      { id: "t-a", timestamp: new Date(), attempts: 1, body: tick(a.id) },
-      { id: "t-b", timestamp: new Date(), attempts: 1, body: tick(b.id) },
-      { id: "t-p", timestamp: new Date(), attempts: 1, body: tick(paused.id) },
-    ]);
-    const tickCtx = createExecutionContext();
-    await hostQueue(ticks, withParking);
-    const ticked = await getQueueResult(ticks, tickCtx);
-    expect(ticked.explicitAcks.sort()).toEqual(["t-a", "t-b", "t-p"]);
-    // The delivery queue's batch: a tick-shaped body here is only a message with no stamp.
-    const batch = createMessageBatch<unknown>("cos-routine-delivery", [
-      // A routine's message for a user A does not have: A's delivery fails and is retried alone.
-      {
-        id: "r-a",
-        timestamp: new Date(),
-        attempts: 1,
-        body: { cosClient: a.id, body: { userId: "user-nobody", routineId: "r", runId: null } },
-      },
-      // No stamp: never acted on.
-      {
-        id: "r-none",
-        timestamp: new Date(),
-        attempts: 1,
-        body: { userId: A.userId, routineId: "r", runId: null },
-      },
-      { id: "r-tick", timestamp: new Date(), attempts: 1, body: tick(a.id) },
-    ]);
-    const ctx = createExecutionContext();
-    await hostQueue(batch, withParking);
-    const result = await getQueueResult(batch, ctx);
-    expect(result.explicitAcks).toEqual([]);
-    expect(result.retryMessages.map((m) => m.msgId).sort()).toEqual(["r-a", "r-none", "r-tick"]);
+describe("the worker's scopes (stage 68 step 8, criterion 8)", () => {
+  it("are the clients served: a paused client's work waits in its schema, and none is another's", async () => {
+    const served = await servedScopes(host as unknown as Env);
+    expect(served.map((s) => s.scope).sort()).toEqual([a.id, b.id].sort());
+    expect(await scopeEnvironment(host as unknown as Env, paused.id)).toBeNull();
+    expect(await scopeEnvironment(host as unknown as Env, "not-a-client")).toBeNull();
+    expect(await scopeEnvironment(host as unknown as Env, "single")).toBeNull();
+    const own = await scopeEnvironment(host as unknown as Env, a.id);
+    expect(own && jobScopeOf(own)).toBe(a.id);
+    expect(own?.DB).toBe(served.find((s) => s.scope === a.id)?.env.DB);
   });
 });
 
