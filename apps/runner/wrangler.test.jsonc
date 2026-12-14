@@ -1,11 +1,14 @@
-// cos-runner: runs extension code and automations (ADR 0004). Reached by cos-app over a
-// service binding. Self-contained and account-agnostic: no account or resource IDs are committed
-// (ADR 0012); the database is reached through Hyperdrive, set by the deploy engine.
+// cos-runner's Workers test config (stage 68 step 11, ADR 1310): the runner runs in the Node host's
+// process (apps/app/src/node/host.ts) and is never deployed as a Worker. What is left here is what
+// the test files still on the Workers pool need (test/on-workers.ts): Worker Loader (stage 69),
+// the integration host, the fake providers and the fake gatekeeper (stage 73), and the vars
+// `wrangler types` reads into `Env` (worker-configuration.d.ts) until stage 97 step 4 writes `Env`
+// by hand. The bucket is S3 and the rate limits are counted in the process (stage 68 step 9):
+// host-env.d.ts types them, and the suites' setup files bind them.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cos-runner",
-  // The Workers test pool's entry, which exports the classes of the bindings below: the runner runs
-  // in the Node host's process (stage 68 step 7), and this file goes in step 11.
+  // The Workers test pool's entry, which exports the classes of the bindings below.
   "main": "test/worker.ts",
   // sucrase is a module of its own, loaded on first use (src/sucrase.ts). Its import is kept as
   // written, so it must be made from a file at src/'s top. Wrangler then names the Text modules
@@ -15,33 +18,6 @@
   "rules": [{ "type": "ESModule", "globs": ["*generated/sucrase.js"] }],
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "allow_irrevocable_stub_storage"],
-  // Internal only: cos-app reaches it through a service binding, never a public URL.
-  "workers_dev": false,
-  "preview_urls": false,
-  "observability": { "enabled": true },
-  // Automation runs per minute, per automation (ADR 0130). Above it the automation auto-pauses
-  // and admins are notified. namespace_id must be unique within the account.
-  "ratelimits": [
-    {
-      "name": "AUTOMATION_RATE_LIMIT",
-      "namespace_id": "4201",
-      "simple": { "limit": 60, "period": 60 }
-    },
-    // The limits on public operations (ADR 0940): a pack tool's calls are counted per caller
-    // (order starts, form answers, code checks), and code checks pass the host-wide surge rate
-    // while wrong codes are over the ceiling. The same namespaces as cos-app's bindings of the
-    // same names, so the two Workers share each count.
-    {
-      "name": "PUBLIC_CALLER_RATE_LIMIT",
-      "namespace_id": "4112",
-      "simple": { "limit": 10, "period": 60 }
-    },
-    {
-      "name": "PUBLIC_CODE_SURGE_RATE_LIMIT",
-      "namespace_id": "4115",
-      "simple": { "limit": 30, "period": 10 }
-    }
-  ],
   // Worker Loader: the Dynamic Workers that run extension code (ADR 0006). Repeat code (tools,
   // manifest evaluation, the type checker) uses LOADER.get with a stable id; only Code Mode
   // scripts use LOADER.load (ADR 0043).
@@ -73,8 +49,6 @@
       ]
     }
   ],
-  // Email bodies of synced mail (ADR 0112): the database keeps a snippet only (cost audit U1).
-  "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "cos-blobs" }],
   // Gatekeepers (ADR 0007): each is a Worker's GatekeeperVendor entrypoint, enabled per
   // deployment by an admin. Deploy the gatekeeper Workers you use and add their bindings here
   // (GATEKEEPER_GOOGLE → cos-gatekeeper-google, …); see docs/integrations.md. The fake provider

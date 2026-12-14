@@ -61,9 +61,9 @@ const config = mergeConfig(
     // Only the files still on the Workers pool (test/on-workers.ts); the rest run in Node.
     include: Object.keys(ON_WORKERS),
     workers: async () => ({
-      // Bindings and vars come from wrangler.jsonc; main is TanStack Start's entry, which these
+      // Bindings and vars come from wrangler.test.jsonc; main is TanStack Start's entry, which these
       // tests do not load (they exercise src/server/* directly).
-      wrangler: { configPath: "./wrangler.jsonc" },
+      wrangler: { configPath: "./wrangler.test.jsonc" },
       main: "./test/worker.ts",
       // env.DB is the test file's own schema on Postgres (stage 67).
       miniflare: withPostgres({

@@ -18,7 +18,7 @@ export const runnerTestConfig = (
     include,
     catalogue,
     workers: async () => ({
-      wrangler: { configPath: "./wrangler.jsonc" },
+      wrangler: { configPath: "./wrangler.test.jsonc" },
       // env.DB is the test file's own schema on Postgres (stage 67).
       miniflare: withPostgres({
         bindings: {
@@ -168,5 +168,6 @@ export const runnerTestConfig = (
         ],
       }),
     }),
-    setupFiles: postgresSetupFiles(setupFiles),
+    // The bucket and the rate limits the Node host binds (test/workers-env.ts, stage 68 step 11).
+    setupFiles: postgresSetupFiles(["./test/workers-env.ts", ...setupFiles]),
   });

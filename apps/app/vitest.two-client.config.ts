@@ -71,7 +71,7 @@ const config = mergeConfig(
     // Two products (stage 92 Part D): gym-a runs the fixture, gym-b its variant fixture-b.
     catalogue: TEST_CATALOGUE,
     workers: async () => ({
-      wrangler: { configPath: "./wrangler.jsonc" },
+      wrangler: { configPath: "./wrangler.test.jsonc" },
       main: "./test-two-clients/worker.ts",
       // A fleet on Postgres: the registry and the clients' schemas in the run's own database
       // through HYPERDRIVE (stage 67 step 10).

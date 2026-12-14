@@ -18,7 +18,7 @@ describe("cos-runner RPC", () => {
   });
 
   it("serves nothing over HTTP (it is reached over RPC)", async () => {
-    const response = await runner.fetch("http://runner/anything");
+    const response = await runner.fetch(new Request("http://runner/anything"));
     expect(response.status).toBe(404);
   });
 });

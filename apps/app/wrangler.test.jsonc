@@ -1,24 +1,20 @@
-// cos-app: TanStack Start UI and server functions (ADR 0004). Self-contained and account-agnostic:
-// no account or resource IDs are committed (ADR 0012); the database is reached through Hyperdrive, set by the deploy engine
-// on first deploy. Secrets are listed in .dev.vars.example and docs/deploying.md.
+// cos-app's Workers test config (stage 68 step 11, ADR 1310): the app runs on Node (src/node,
+// node/main.mjs) and is never deployed as a Worker. What is left here is what the test files still
+// on the Workers pool need (test/on-workers.ts): the Durable Objects stages 72 and 74 replace, and
+// the vars and secrets `wrangler types` reads into `Env` (worker-configuration.d.ts) until stage
+// 97 step 4 writes `Env` by hand. The bucket is S3 and the rate limits are counted in the process
+// (stage 68 step 9): host-env.d.ts types them, and the suites' setup files bind them.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cos-app",
-  // The Workers test pool's entry, which exports the classes of the bindings below: the app runs on
-  // Node (src/server.ts, node/main.mjs; stage 68 step 7), and this file goes in step 11.
+  // The Workers test pool's entry, which exports the classes of the bindings below.
   "main": "./test/worker.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true },
-  "upload_source_maps": true,
   // Secrets are set with `wrangler secret put` and never committed. Optional ones (BETTER_AUTH_URL,
   // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD) are listed in
   // .dev.vars.example and docs/deploying.md.
   "secrets": { "required": ["BETTER_AUTH_SECRET"] },
-  // Synced email bodies (ADR 0112), shared with cos-runner: the database keeps a snippet only.
-  "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "cos-blobs" }],
-  // OAuth 2.1 for /mcp (ADR 0021): clients, grants and hashed tokens are rows in the client's
-  // schema (core_oauth_kv, stage 68 step 4), not a KV namespace.
   // The in-app assistant (ADR 0340): one AssistantAgent Durable Object per user (`user:<id>`),
   // on the Agents SDK, with SQLite storage for the thread and hibernatable WebSockets.
   "durable_objects": {
@@ -41,126 +37,6 @@
     { "tag": "v3", "new_sqlite_classes": ["AgentJob"] },
     { "tag": "v4", "new_sqlite_classes": ["LiveRoom"] },
     { "tag": "v5", "new_sqlite_classes": ["BuilderAgent"] }
-  ],
-  // Workers Rate Limiting (ADR 0056, docs/deploying.md). Limits are per Cloudflare location and
-  // approximate; change them here and redeploy. namespace_id must be an integer unique within
-  // the account: change these if another Worker in your account already uses them.
-  "ratelimits": [
-    // Every /mcp request, per connected app.
-    { "name": "MCP_RATE_LIMIT", "namespace_id": "4101", "simple": { "limit": 120, "period": 60 } },
-    // Non-read operations over MCP, per connected app.
-    {
-      "name": "MCP_WRITE_RATE_LIMIT",
-      "namespace_id": "4102",
-      "simple": { "limit": 30, "period": 60 }
-    },
-    // Code Mode runs, per user.
-    {
-      "name": "CODE_MODE_RATE_LIMIT",
-      "namespace_id": "4103",
-      "simple": { "limit": 10, "period": 60 }
-    },
-    // A customer's calls over the HTTP surface, per account and operation (stage 22, 23).
-    {
-      "name": "CUSTOMER_RATE_LIMIT",
-      "namespace_id": "4104",
-      "simple": { "limit": 60, "period": 60 }
-    },
-    // Customer sign-in code requests, per email address asked for (stage 22).
-    {
-      "name": "CUSTOMER_CODE_RATE_LIMIT",
-      "namespace_id": "4105",
-      "simple": { "limit": 3, "period": 60 }
-    },
-    // Sign-in code requests and attempts, per client address, keyed by a hash of it (stage 23):
-    // one count for staff, customer and practitioner sign-in (ADR 0940), at a level a gym's own
-    // network does not reach; the per-mailbox limit does the real work.
-    {
-      "name": "CUSTOMER_CODE_ADDRESS_RATE_LIMIT",
-      "namespace_id": "4106",
-      "simple": { "limit": 60, "period": 60 }
-    },
-    // Customer sign-in codes sent to new addresses that only "anyone starting a subscription"
-    // lets sign in, for the whole host: one key (ADR 0459).
-    {
-      "name": "CUSTOMER_CODE_NEW_RATE_LIMIT",
-      "namespace_id": "4107",
-      "simple": { "limit": 20, "period": 60 }
-    },
-    // A staff member's calendar feed (stage 45 step 5, ADR 0628): fetches per feed, keyed by a
-    // hash of its token. A calendar app fetches every few minutes at most.
-    {
-      "name": "STAFF_FEED_RATE_LIMIT",
-      "namespace_id": "4108",
-      "simple": { "limit": 10, "period": 60 }
-    },
-    // Calendar feed fetches per client address, hashed, before any token is looked up. A
-    // calendar provider fetches many people's feeds from a few addresses: room for a team.
-    {
-      "name": "STAFF_FEED_ADDRESS_RATE_LIMIT",
-      "namespace_id": "4109",
-      "simple": { "limit": 120, "period": 60 }
-    },
-    // A customer's calendar feed (stage 62 step 1, ADR 0890): fetches per feed, keyed by a hash of
-    // its token, as the staff feed's. Its own namespace, so the two feeds never share a bucket.
-    {
-      "name": "CUSTOMER_FEED_RATE_LIMIT",
-      "namespace_id": "4890",
-      "simple": { "limit": 10, "period": 60 }
-    },
-    // Customer calendar feed fetches per client address, hashed, before any token is looked up.
-    {
-      "name": "CUSTOMER_FEED_ADDRESS_RATE_LIMIT",
-      "namespace_id": "4891",
-      "simple": { "limit": 120, "period": 60 }
-    },
-    // Calls to the desk origin (the enrolled tablet, ADR 0649) per client address: a tablet makes
-    // a few a minute; codes and enrolment codes are guessed nowhere near fast enough.
-    { "name": "DESK_RATE_LIMIT", "namespace_id": "4151", "simple": { "limit": 60, "period": 60 } },
-    // The limits on calls from outside the org to operations open to the public (ADR 0940,
-    // packages/core/src/public-limits.ts). Per client address, keyed by a hash of the address (an
-    // IPv6 address by its /64) and the operation: for floods only, set high, since many people
-    // share one address (a venue's wifi, a gym's network, a carrier's NAT).
-    // read: 600 a minute per address and operation.
-    {
-      "name": "PUBLIC_RATE_LIMIT",
-      "namespace_id": "4110",
-      "simple": { "limit": 600, "period": 60 }
-    },
-    // write: 120 a minute per address and operation.
-    {
-      "name": "PUBLIC_WRITE_RATE_LIMIT",
-      "namespace_id": "4111",
-      "simple": { "limit": 120, "period": 60 }
-    },
-    // Per caller, tight: order starts, order.checkout, subscription.start, code checks and form
-    // answers, per signed-in account or a guest's order or personal link (10 a minute per caller
-    // and group). cos-runner binds it in the same namespace, for a pack tool's calls.
-    {
-      "name": "PUBLIC_CALLER_RATE_LIMIT",
-      "namespace_id": "4112",
-      "simple": { "limit": 10, "period": 60 }
-    },
-    // A client app's Worker that names no visitor (an older template): one bucket for the client
-    // app per operation, at a level a whole site's traffic does not reach.
-    {
-      "name": "PUBLIC_SHARED_RATE_LIMIT",
-      "namespace_id": "4113",
-      "simple": { "limit": 6000, "period": 60 }
-    },
-    // asset: pictures and video (media.serve, media.play), 1,200 a minute per address.
-    {
-      "name": "PUBLIC_ASSET_RATE_LIMIT",
-      "namespace_id": "4114",
-      "simple": { "limit": 1200, "period": 60 }
-    },
-    // Host-wide, used only while wrong promo codes are over the hour's ceiling: code checks for
-    // everyone at 30 every 10 seconds until the hour ends. cos-runner binds it too.
-    {
-      "name": "PUBLIC_CODE_SURGE_RATE_LIMIT",
-      "namespace_id": "4115",
-      "simple": { "limit": 30, "period": 10 }
-    }
   ],
   "vars": {
     // "true" in .dev.vars only (local development, `pnpm dev` adds it): a test environment, where

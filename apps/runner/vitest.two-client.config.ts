@@ -1,4 +1,4 @@
-// The runner as a many-client host's (stage 66 step 4, ADR 0615): the committed wrangler.jsonc,
+// The runner as a many-client host's (stage 66 step 4, ADR 0615): its Workers test config,
 // plus what the deploy engine adds for a fleet deployment and never commits (step 7): the
 // registry on Postgres. Its suite is test-two-clients/:
 // two clients on one deployment, through the runner's real entries.
@@ -14,10 +14,12 @@ import { bundleGatekeeper, FAKE_EMAIL_SERVICE } from "./vitest.gatekeepers.ts";
 
 const config = defineWorkersTestConfig({
   include: ["test-two-clients/**/*.test.ts"],
+  // The bucket and the rate limits the Node host binds (stage 68 step 11).
+  setupFiles: ["./test/workers-env.ts"],
   // Two products (stage 92 Part D): gym-a runs the fixture, gym-b its variant fixture-b.
   catalogue: TEST_CATALOGUE,
   workers: async () => ({
-    // The committed wrangler.jsonc as a many-client deployment has it: no fake gatekeeper.
+    // The Workers test config as a many-client deployment had it: no fake gatekeeper.
     wrangler: {
       configPath: manyClientWranglerConfig(fileURLToPath(new URL(".", import.meta.url))),
     },
