@@ -1,5 +1,11 @@
 # First deploy
 
+> **Stage 68 (ADR 1310):** the app and the runner run on Node and are no longer Cloudflare
+> Workers; stage 70 ([70-deploy-to-aws.md](stages/70-deploy-to-aws.md)) deploys them on AWS. Their
+> `wrangler.jsonc` is now `wrangler.test.jsonc`, a test-only config; a release carries no app or
+> runner Worker, and `pnpm run deploy` refuses. What this page says of deploying `crm-app` and
+> `crm-runner` to Cloudflare describes the hosts installed before stage 68.
+
 The shortest path for one owner on their own Cloudflare account: `cos install` with a Postgres
 database. [`deploying.md`](deploying.md) is the full reference.
 

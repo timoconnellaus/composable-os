@@ -33,7 +33,7 @@ export interface InstallReleaseInput {
   state: DeploymentState;
   /** Secret values to set, per manifest Worker name. */
   secrets: Record<string, Record<string, string>>;
-  /** A fleet deployment's keys and signed props (stage 66 step 7), when `state.fleet` is set. */
+  /** A fleet deployment's keys (stage 66 step 7), when `state.fleet` is set. */
   fleet?: FleetDeployInput;
   /**
    * The origin parsed from the connection string (sent to Hyperdrive, never kept) and the database

@@ -26,7 +26,8 @@ whole thing by hand. Design: [ADR 0007](adr/0007-integrations-are-gatekeepers.md
 2. Set its secrets (`wrangler secret put …`, listed in its `wrangler.jsonc` and README) and its
    `BASE_URL` var to `https://<crm-origin>/gatekeeper/<name>` (the OAuth redirect URI to register
    with the provider is under it, e.g. `…/gatekeeper/google/oauth`).
-3. Bind it to cos-runner: add to `apps/runner/wrangler.jsonc` `services`
+3. Bind it to cos-runner (before stage 68; since then the runner runs on Node, its config is
+   the test-only `wrangler.test.jsonc`, and stage 73 brings connections to AWS): add to `apps/runner/wrangler.jsonc` `services`
    `{ "binding": "GATEKEEPER_<NAME>", "service": "cos-gatekeeper-<name>", "entrypoint": "GatekeeperVendor" }`
    (for example `GATEKEEPER_EMAIL_SEND` → `cos-gatekeeper-email-send`), and deploy cos-runner.
 4. Set cos-runner's `APP_ORIGIN` var to the CRM's public origin (a fallback; the app passes the

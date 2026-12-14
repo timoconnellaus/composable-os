@@ -2199,9 +2199,12 @@ describe("cos fleet install", () => {
       const fleetDb = world.database(FLEET_CONNECTION_STRING);
       expect(fleetDb.prepared).toBe(true);
       expect(fleetDb.calls[0]).toBe("prepare");
-      expect(world.cf.scripts.get("demo-app")?.secrets.get("COS_PROPS_KEY")).toBe(
-        keysFile.propsKey,
+      // The keys go to the operator's Worker only: the app and the runner, which held them too, run
+      // on Node since stage 68 (ADR 1310).
+      expect(world.cf.scripts.get("demo-operator")?.secrets.get("COS_ROOT_KEY")).toBe(
+        keysFile.rootKey,
       );
+      expect(world.cf.scripts.get("demo-app")?.secrets.has("COS_PROPS_KEY")).toBe(false);
       for (const name of ["rootKey", "secretsPrivateKey", "bindingKey", "propsKey"]) {
         expect(output).not.toContain(keysFile[name]);
       }
@@ -2234,8 +2237,8 @@ describe("cos fleet install", () => {
       );
       expect(upgrade.code).toBe(1);
       expect(upgrade.output).toContain("is not this live deployment's");
-      expect(world.cf.scripts.get("demo-app")?.secrets.get("COS_PROPS_KEY")).toBe(
-        keysFile.propsKey,
+      expect(world.cf.scripts.get("demo-operator")?.secrets.get("COS_ROOT_KEY")).toBe(
+        keysFile.rootKey,
       );
     } finally {
       world.server.close();

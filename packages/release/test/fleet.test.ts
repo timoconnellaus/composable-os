@@ -1,6 +1,8 @@
 // A fleet deployment, a host of many clients (stage 66 step 7, ADR 0618): what the deploy engine
 // adds, checked against ADR 0615's list ("What a many-client deployment binds"), and that a
-// single-client deployment's uploads have none of it.
+// single-client deployment's uploads have none of it. The app and the runner are not Workers since
+// stage 68 (ADR 1310), so the engine adds nothing to them (the fixture release still carries a
+// Worker of each role, as the engine's single-client tests use them, until stage 97).
 import { describe, expect, it } from "vitest";
 import {
   CloudflareClient,
@@ -8,7 +10,6 @@ import {
   deployWorkers,
   type FleetDeployInput,
   fleetDeploymentNames,
-  fleetDurableObjectMigration,
   installRelease,
   openBundle,
   provisionDeployment,
@@ -23,9 +24,6 @@ const KEYS: FleetDeployInput = {
     secretsPrivateKey: "secrets-key-secrets-key-secrets-key-secret",
     bindingKey: "binding-key-binding-key-binding-key-bindin",
     propsKey: "props-key-props-key-props-key-props-key-pro",
-  },
-  props: {
-    runnerCaller: { caller: "cos-app", proof: "p-caller" },
   },
 };
 
@@ -74,7 +72,7 @@ const secrets = {
 };
 
 describe("a fleet deployment", () => {
-  it("binds every item of ADR 0615's list, from the engine, on the app and the runner", async () => {
+  it("binds what ADR 0615's list still holds, on the fleet's own Workers, and nothing on the app or the runner", async () => {
     const { cf, api } = await setup();
     const bundle = await openBundle(
       (await buildFixtureRelease({ version: "1.0.0", fleet: true })).bundle,
@@ -87,53 +85,34 @@ describe("a fleet deployment", () => {
       fleet: KEYS,
       postgres: testPostgres(),
     });
-    for (const [worker, q] of [
-      ["demo-app", "demo-app"],
-      ["demo-runner", "demo-runner"],
-    ] as const) {
+    // No fan-out or parking queue, no parking ledger, no key and no props on the app or the
+    // runner: they run on Node since stage 68 (ADR 1310).
+    for (const worker of ["demo-app", "demo-runner"]) {
       const b = bindingsOf(cf, worker);
-      // The registry is a schema in the fleet's database, reached through HYPERDRIVE.
-      expect(named(b, "COS_REGISTRY")).toMatchObject({ text: "postgres" });
-      expect(named(b, "HYPERDRIVE")).toMatchObject({ type: "hyperdrive" });
-      expect(named(b, "REGISTRY")).toBeUndefined();
-      expect(named(b, "COS_HOST_ENVIRONMENT")).toMatchObject({ text: "live" });
-      expect(named(b, "COS_CALLBACK_HOSTNAME")).toMatchObject({ text: "callback.fleet.example" });
-      expect(named(b, "CLIENT_FANOUT")).toMatchObject({ type: "queue", queue_name: `${q}-fanout` });
-      expect(named(b, "CLIENT_PARKING")).toMatchObject({
-        type: "queue",
-        queue_name: `${q}-parking`,
-      });
-      expect(named(b, "CLIENT_PARKING_LEDGER")).toMatchObject({
-        type: "durable_object_namespace",
-        class_name: "ParkingLedger",
-      });
-      const set = cf.scripts.get(worker)?.secrets;
-      for (const key of [
-        "COS_ROOT_KEY",
-        "COS_SECRETS_PRIVATE_KEY",
-        "COS_BINDING_KEY",
-        "COS_PROPS_KEY",
+      for (const name of [
+        "CLIENT_FANOUT",
+        "CLIENT_PARKING",
+        "CLIENT_PARKING_LEDGER",
+        "COS_HOST_ENVIRONMENT",
+        "COS_CALLBACK_HOSTNAME",
+        "CHECKS_SANDBOX",
       ]) {
-        expect(set?.has(key), `${worker} ${key}`).toBe(true);
+        expect(named(b, name), `${worker} ${name}`).toBeUndefined();
       }
-      expect(cf.scripts.get(worker)?.secrets.get("COS_BINDING_KEY")).not.toBe(
-        cf.scripts.get(worker)?.secrets.get("COS_PROPS_KEY"),
-      );
-      // The ledger's class, added by a migration of the fleet's own after the release's.
-      expect(cf.scripts.get(worker)?.migrationTag).toMatch(/(^|\+)fleet$/);
+      expect([...(cf.scripts.get(worker)?.secrets.keys() ?? [])]).not.toContain("COS_ROOT_KEY");
+      expect(cf.scripts.get(worker)?.migrationTag ?? "").not.toMatch(/fleet$/);
     }
-    // The app's binding to the runner carries the props without which callAs refuses.
-    expect(named(bindingsOf(cf, "demo-app"), "RUNNER")).toMatchObject({
-      service: "demo-runner",
-      props: KEYS.props.runnerCaller,
-    });
-    // The operator's Worker: the registry, files, exports, and the keys to open secrets. No
-    // key-value: the MCP OAuth store is rows in each client's schema (stage 68 step 4).
+    expect(named(bindingsOf(cf, "demo-app"), "RUNNER")?.props).toBeUndefined();
+    expect([...cf.queues.keys()].filter((q) => /fanout|parking/.test(q))).toEqual([]);
+    // The operator's Worker: the registry, exports, and the keys to open secrets. No key-value:
+    // the MCP OAuth store is rows in each client's schema (stage 68 step 4); no files bucket: the
+    // app's went with its Worker (files are on S3, stage 68 step 9).
     const op = bindingsOf(cf, "demo-operator");
-    for (const name of ["HYPERDRIVE", "COS_REGISTRY", "BLOBS", "EXPORTS", "COS_HOST_ENVIRONMENT"]) {
+    for (const name of ["HYPERDRIVE", "COS_REGISTRY", "EXPORTS", "COS_HOST_ENVIRONMENT"]) {
       expect(named(op, name), name).toBeTruthy();
     }
     expect(named(op, "OAUTH_KV")).toBeFalsy();
+    expect(named(op, "BLOBS")).toBeFalsy();
     // No binding to the host: a client's extension source moves with its database (stage 68
     // step 3), so the runner's WorkspaceTransfer of stage 87 step 11 is gone.
     expect(
@@ -147,34 +126,6 @@ describe("a fleet deployment", () => {
     expect(named(bindingsOf(cf, "demo-gatekeeper-test"), "BASE_URL")).toMatchObject({
       text: "https://callback.fleet.example/gatekeeper/test",
     });
-    // Queues: the fan-out and parking queues with a batch of one, each with a DLQ, and every DLQ
-    // consumed by the Worker of its queue.
-    const consumers = new Map(
-      [...cf.queues.values()].map((q) => [
-        q.name,
-        q.consumers.map((c) => ({
-          script: c.script_name,
-          settings: c.settings,
-          dlq: c.dead_letter_queue,
-        })),
-      ]),
-    );
-    for (const [queue, script] of [
-      ["demo-app-fanout", "demo-app"],
-      ["demo-app-parking", "demo-app"],
-      ["demo-runner-fanout", "demo-runner"],
-      ["demo-runner-parking", "demo-runner"],
-    ]) {
-      expect(consumers.get(queue as string)).toEqual([
-        {
-          script,
-          settings: { batch_size: 1, max_wait_time_ms: 1000, max_retries: 3 },
-          dlq: `${queue}-dlq`,
-        },
-      ]);
-      expect(consumers.get(`${queue}-dlq`)?.[0]?.script).toBe(script);
-    }
-    expect(consumers.get("demo-automation-events-dlq")?.[0]?.script).toBe("demo-runner");
     // The fleet's database, and the exports bucket that keeps a removed client's export 90 days.
     expect([...cf.hyperdrive.values()].map((h) => h.name)).toEqual(["demo"]);
     expect(cf.r2Lifecycle.get("demo-exports")).toMatchObject({
@@ -209,7 +160,7 @@ describe("a fleet deployment", () => {
     ).rejects.toThrow(/needs its keys/);
   });
 
-  it("gives staging its own Workers, registry and queues: nothing shared with live", async () => {
+  it("gives staging its own Workers, registry and exports: nothing shared with live", async () => {
     const { cf, api } = await setup();
     const bundle = await openBundle(
       (await buildFixtureRelease({ version: "1.0.0", fleet: true })).bundle,
@@ -236,9 +187,10 @@ describe("a fleet deployment", () => {
       postgres: testPostgres(),
     });
     expect([...cf.hyperdrive.values()].map((h) => h.name).sort()).toEqual(["demo", "demo-staging"]);
+    const op = bindingsOf(cf, "demo-operator-staging");
+    expect(named(op, "COS_HOST_ENVIRONMENT")).toMatchObject({ text: "staging" });
+    expect(named(op, "EXPORTS")).toMatchObject({ bucket_name: "demo-exports-staging" });
     const app = bindingsOf(cf, "demo-app-staging");
-    expect(named(app, "COS_HOST_ENVIRONMENT")).toMatchObject({ text: "staging" });
-    expect(named(app, "CLIENT_FANOUT")).toMatchObject({ queue_name: "demo-app-fanout-staging" });
     expect(named(app, "RUNNER")).toMatchObject({ service: "demo-runner-staging" });
     // The runner's Workflows exist, by their staging names: uploading the runner makes none.
     expect(cf.workflows.get("demo-automation-staging")).toMatchObject({
@@ -473,53 +425,15 @@ describe("a single-client deployment", () => {
   });
 });
 
-describe("a fleet's Durable Object migrations", () => {
-  const history = [
-    { tag: "v1", new_sqlite_classes: ["A"] },
-    { tag: "v2", new_sqlite_classes: ["B"] },
-  ];
-  it("adds the ledger's class once, after the release's steps, and follows the release after", () => {
-    expect(fleetDurableObjectMigration(history, undefined)).toEqual({
-      new_tag: "v2+fleet",
-      steps: [
-        { new_sqlite_classes: ["A"] },
-        { new_sqlite_classes: ["B"] },
-        { new_sqlite_classes: ["ParkingLedger"] },
-      ],
-    });
-    // A single-client Worker becoming a fleet's: the ledger only.
-    expect(fleetDurableObjectMigration(history, "v2")).toEqual({
-      old_tag: "v2",
-      new_tag: "v2+fleet",
-      steps: [{ new_sqlite_classes: ["ParkingLedger"] }],
-    });
-    expect(fleetDurableObjectMigration(history, "v2+fleet")).toBeUndefined();
-    // A later release's step, after the fleet's.
-    expect(
-      fleetDurableObjectMigration(
-        [...history, { tag: "v3", new_sqlite_classes: ["C"] }],
-        "v2+fleet",
-      ),
-    ).toEqual({ old_tag: "v2+fleet", new_tag: "v3+fleet", steps: [{ new_sqlite_classes: ["C"] }] });
-    expect(() => fleetDurableObjectMigration(history, "v9+fleet")).toThrow(/not in this release/);
-    // A Worker whose release has no Durable Object steps: the fleet's alone, tagged `fleet`.
-    expect(fleetDurableObjectMigration([], undefined)).toEqual({
-      new_tag: "fleet",
-      steps: [{ new_sqlite_classes: ["ParkingLedger"] }],
-    });
-    expect(fleetDurableObjectMigration([], "fleet")).toBeUndefined();
-    expect(fleetDurableObjectMigration(history, "fleet")?.new_tag).toBe("v2+fleet");
-  });
-});
-
 // Stage 87 step 4 (ADR 1092): the checks sandbox on a fleet. cos-checks is a fleet Worker with a
 // container; the engine makes its container application with the release's image from the
-// account's registry, ties it to the Worker's Durable Object namespace, and binds the runner to
-// it. An upgrade of a fleet installed before it provisions it; a later release rolls it forward.
+// account's registry and ties it to the Worker's Durable Object namespace. An upgrade of a fleet
+// installed before it provisions it; a later release rolls it forward. The runner's binding to it
+// went with the runner's Worker (stage 68, ADR 1310); stage 69 runs the checks on AWS.
 describe("the checks sandbox on a fleet", () => {
   const IMAGE = (tag: string) => `registry.cloudflare.com/${ACCOUNT}/demo-checks:${tag}`;
 
-  it("makes the container application and binds the runner to cos-checks", async () => {
+  it("makes the container application", async () => {
     const { cf, api } = await setup();
     const bundle = await openBundle(
       (await buildFixtureRelease({ version: "1.0.0", fleet: true, checks: true })).bundle,
@@ -546,13 +460,8 @@ describe("the checks sandbox on a fleet", () => {
         rollouts: [],
       },
     ]);
-    expect(named(bindingsOf(cf, "demo-runner"), "CHECKS_SANDBOX")).toEqual({
-      type: "service",
-      name: "CHECKS_SANDBOX",
-      service: "demo-checks",
-    });
-    // Only the runner sends checks: the app has no binding to the sandbox.
-    expect(named(bindingsOf(cf, "demo-app"), "CHECKS_SANDBOX")).toBeUndefined();
+    // Nothing binds it: the runner that sent it checks is not a Worker since stage 68.
+    expect(named(bindingsOf(cf, "demo-runner"), "CHECKS_SANDBOX")).toBeUndefined();
   });
 
   it("provisions it on an upgrade of a fleet installed without it, then rolls a new image out", async () => {
@@ -569,7 +478,6 @@ describe("the checks sandbox on a fleet", () => {
       postgres: testPostgres(),
     });
     expect(cf.scripts.has("demo-checks")).toBe(false);
-    expect(named(bindingsOf(cf, "demo-runner"), "CHECKS_SANDBOX")).toBeUndefined();
 
     // The upgrade, as cos fleet upgrade runs it: what is missing provisioned, then the Workers.
     const upgrade = async (version: string) => {
@@ -583,9 +491,6 @@ describe("the checks sandbox on a fleet", () => {
       await deployWorkers({ api, bundle, state: st, secrets, fleet: KEYS });
     };
     await upgrade("1.1.0");
-    expect(named(bindingsOf(cf, "demo-runner"), "CHECKS_SANDBOX")).toMatchObject({
-      service: "demo-checks",
-    });
     const made = [...cf.containerApplications.values()];
     expect(made.map((a) => [a.name, a.configuration.image, a.rollouts])).toEqual([
       ["demo-checks-checkscontainer", IMAGE("1.1.0"), []],
@@ -602,9 +507,8 @@ describe("the checks sandbox on a fleet", () => {
     expect([...cf.containerApplications.values()][0]?.rollouts).toHaveLength(1);
   });
 
-  // Without the image or the permission, a fleet degrades: cos-checks runs no container, the
-  // runner is not bound to it (Build says the tests did not run) and one line says what to set
-  // up. A later upgrade with both adds the application and the binding.
+  // Without the image or the permission, a fleet degrades: cos-checks runs no container and one
+  // line says what to set up. A later upgrade with both adds the application.
   const release = async (version: string, over: { checksImagePushed?: boolean } = {}) =>
     openBundle((await buildFixtureRelease({ version, fleet: true, checks: true, ...over })).bundle);
   const upgradeTo = async (
@@ -624,7 +528,7 @@ describe("the checks sandbox on a fleet", () => {
     await deployWorkers({ api, bundle, state: st, secrets, fleet: KEYS, log });
   };
 
-  it("without the release's image, makes no application and no binding, then adds both when a later release has it", async () => {
+  it("without the release's image, makes no application, then makes it when a later release has it", async () => {
     const { cf, api } = await setup();
     const lines: string[] = [];
     const installed = await installRelease({
@@ -636,7 +540,7 @@ describe("the checks sandbox on a fleet", () => {
       log: (line) => lines.push(line),
       postgres: testPostgres(),
     });
-    // cos-checks is deployed, as a plain Worker: no container, no application, nothing bound.
+    // cos-checks is deployed, as a plain Worker: no container, no application.
     expect(cf.scripts.get("demo-checks")?.versions.at(-1)?.metadata.containers).toBeUndefined();
     expect(cf.containerApplications.size).toBe(0);
     expect(named(bindingsOf(cf, "demo-runner"), "CHECKS_SANDBOX")).toBeUndefined();
@@ -653,9 +557,6 @@ describe("the checks sandbox on a fleet", () => {
     expect(cf.scripts.get("demo-checks")?.versions.at(-1)?.metadata.containers).toEqual([
       { class_name: "ChecksContainer" },
     ]);
-    expect(named(bindingsOf(cf, "demo-runner"), "CHECKS_SANDBOX")).toMatchObject({
-      service: "demo-checks",
-    });
   });
 
   it("when the token may not use Containers (403 listing), deploys without them, then adds them once it may", async () => {
@@ -682,12 +583,9 @@ describe("the checks sandbox on a fleet", () => {
     cf.containersRefused = undefined;
     await upgradeTo(api, installed, await release("1.1.0"));
     expect(cf.containerApplications.size).toBe(1);
-    expect(named(bindingsOf(cf, "demo-runner"), "CHECKS_SANDBOX")).toMatchObject({
-      service: "demo-checks",
-    });
   });
 
-  it("when making the application is refused (403), leaves the runner unbound", async () => {
+  it("when making the application is refused (403), deploys the Worker without it", async () => {
     const { cf, api } = await setup();
     cf.containersRefused = "create";
     const lines: string[] = [];
@@ -729,7 +627,7 @@ describe("the checks sandbox on a fleet", () => {
     ).rejects.toThrow(/another Durable Object namespace/);
   });
 
-  it("leaves a single-client deployment without cos-checks or the binding", async () => {
+  it("leaves a single-client deployment without cos-checks", async () => {
     const { cf, api } = await setup();
     const bundle = await openBundle(
       (await buildFixtureRelease({ version: "1.0.0", fleet: true, checks: true })).bundle,

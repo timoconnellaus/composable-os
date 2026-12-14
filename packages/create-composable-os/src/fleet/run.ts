@@ -16,7 +16,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ROLE_PRESETS } from "@composable-os/core/ai-roles";
 import type { Migration } from "@composable-os/db";
-import { runnerCallerProps } from "@composable-os/db/client-proofs";
 import { splitPostgresStatements } from "@composable-os/db/postgres-files";
 import type { RegistryStatements } from "@composable-os/db/postgres-operator";
 import { firstAdminEmail } from "@composable-os/db/registry";
@@ -217,13 +216,9 @@ export function bundlePostgresMigrations(bundle: ReleaseBundle): Migration[] {
   }));
 }
 
-function fleetInput(keys: KeysFile, environment: FleetEnvironment): FleetDeployInput {
-  return {
-    keys,
-    props: {
-      runnerCaller: runnerCallerProps(keys.propsKey, environment),
-    },
-  };
+/** The keys a fleet deploy sets (the operator's Worker's, stage 68: the app and runner are not Workers). */
+function fleetInput(keys: KeysFile): FleetDeployInput {
+  return { keys };
 }
 
 function databaseName(s: Session, environment: FleetEnvironment): string {
@@ -500,7 +495,7 @@ async function fleetInstall(flags: Flags, deps: Deps): Promise<number> {
     bundle,
     state,
     secrets: { [app.name]: appSecrets },
-    fleet: fleetInput(keys, environment),
+    fleet: fleetInput(keys),
     postgres: {
       origin,
       database: await openDeploymentDatabase(postgres.url, { fleet: true }, deps),
@@ -608,7 +603,7 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
   };
   if (modelRoles !== undefined) deps.io.out(`  model roles: ${modelRolesLabel(flags, modelRoles)}`);
   let previous: ReleaseBundle | null = null;
-  const fleet = fleetInput(keys, environment);
+  const fleet = fleetInput(keys);
   return withContext(`fleet upgrade ${environment}`, flags, deps, s, state, async (context) => {
     let ctx = context;
     if (forced?.migration) {

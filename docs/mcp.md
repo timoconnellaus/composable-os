@@ -285,6 +285,9 @@ Pending actions expire after `APPROVAL_EXPIRY_DAYS` (default 7). The daily cron 
 
 Plain vars in `apps/app/wrangler.jsonc` (change them in your fork):
 
+> Since stage 68 (ADR 1310) the app runs on Node: these are its settings (`apps/app/src/node/settings.ts`),
+> and the file is `wrangler.test.jsonc`, a test-only config. Stage 70 deploys the app on AWS.
+
 | Name | Default | Purpose |
 | --- | --- | --- |
 | `APPROVAL_EXPIRY_DAYS` | `7` | Days before a Pending action expires |

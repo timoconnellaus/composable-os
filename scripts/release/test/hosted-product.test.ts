@@ -17,7 +17,7 @@ import {
   stableStringify,
 } from "@composable-os/release";
 import { describe, expect, it } from "vitest";
-import { collectAssets, productsOfArgs, productsToBuild } from "../build-release.ts";
+import { productsOfArgs, productsToBuild } from "../build-release.ts";
 import { generateManifest, readDeployablePackages, type WorkerBuild } from "../manifest-lib.ts";
 import { mergeReleaseParts } from "../merge.ts";
 
@@ -33,7 +33,6 @@ const THROWAWAY = "cosstg-";
 
 /** A release manifest for `product` from the repository's real configs, with fixture modules. */
 async function manifestOf(product: HostDefinition): Promise<ReleaseManifest> {
-  const assets = await collectAssets(join(HERE, "testdata", "fixture-assets"));
   const builds: WorkerBuild[] = [];
   for (const pkg of readDeployablePackages(ROOT)) {
     const body = `// fixture module for ${pkg.dir}\nexport default {};\n`;
@@ -43,7 +42,6 @@ async function manifestOf(product: HostDefinition): Promise<ReleaseManifest> {
       modules: [
         { name: "index.js", type: "esm", sha256: await sha256Hex(body), size: body.length },
       ],
-      ...(pkg.role === "app" ? { assets: { config: {}, files: assets.files } } : {}),
     });
   }
   return generateManifest(
@@ -182,16 +180,18 @@ describe("the hosted product's release manifest", () => {
       expect(name === "composable" || name.startsWith("composable-"), name).toBe(true);
       expect(ACCOUNT_HOLDS).not.toContain(name);
     }
-    // A fleet installs the app, the runner, the email-send gatekeeper and every fleet Worker
-    // (the operator, cos-front and the checks sandbox).
+    // A fleet installs the email-send gatekeeper and every fleet Worker (the operator and the
+    // checks sandbox). The app and the runner are not Workers since stage 68 (ADR 1310): they run
+    // on Node, and stage 70 deploys them on AWS.
     for (const name of [
-      "composable-app",
-      "composable-runner",
       "composable-operator",
+      "composable-checks",
       "composable-gatekeeper-email-send",
     ]) {
       expect(workers).toContain(name);
     }
+    expect(workers).not.toContain("composable-app");
+    expect(workers).not.toContain("composable-runner");
     const fleet = manifest.workers.filter(isFleetWorker).map((w) => w.name);
     expect(fleet.length).toBeGreaterThanOrEqual(2);
     for (const name of fleet) expect(name.startsWith("composable-")).toBe(true);

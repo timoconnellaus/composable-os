@@ -1536,7 +1536,7 @@ docs/
   guides/              cross-cutting guides, published on the docs site (ADR 0930)
   ui-rules.md          the rules every staff, customer and public screen follows
 scripts/
-  deploy.mjs           a dry run of a deploy from a checkout (`pnpm run deploy`)
+  deploy.mjs           `pnpm run deploy`: refuses (the app and runner run on Node, stage 68; AWS in stage 70)
   dev-setup.mjs        local .dev.vars + this checkout's schema in the local Postgres (runs before `pnpm dev`)
   postgres.mjs         the local Postgres container for development and tests
   vendor-gatekeepers.mjs  re-copy the vendored cloudflare-os packages from an upstream checkout

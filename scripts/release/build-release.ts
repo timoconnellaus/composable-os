@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Builds a release (ADR 0053, ADR 0160): every Worker bundled exactly as `wrangler deploy` would
-// upload it (`wrangler deploy --dry-run --outdir`, the repository's pinned wrangler), cos-app's
-// static assets, the core migrations and the manifest, packed into one deterministic tar.gz.
+// upload it (`wrangler deploy --dry-run --outdir`, the repository's pinned wrangler), the Postgres
+// files, the client kit and the manifest, packed into one deterministic tar.gz. The app and the
+// runner are not among its Workers since stage 68 (ADR 1310): they run on Node, and stage 70
+// builds and deploys them on AWS.
 //
 //   <out>/<prefix>-<version>.tar.gz          the bundle (manifest.json, modules/, assets/, migrations/)
 //   <out>/<prefix>-<version>.manifest.json   the manifest alone, for preflight without the bundle
@@ -62,7 +64,6 @@ import { repositoryPackIds } from "@composable-os/product/packs";
 import { type KitCatalog, kitProducts, type Product } from "@composable-os/products";
 import {
   assertUnresolved,
-  assetHash,
   clientKitEntry,
   formatSums,
   isVersion,
@@ -118,32 +119,6 @@ async function collectModules(outDir: string) {
   if (problems.length)
     throw new Error(`unresolved module imports in ${outDir}:\n- ${problems.join("\n- ")}`);
   return { mainModule: main.name, modules };
-}
-
-/** Reads a static-asset directory, honouring its .assetsignore (exact names). */
-export async function collectAssets(dir: string) {
-  let ignore = new Set<string>([".assetsignore"]);
-  try {
-    ignore = new Set([
-      ".assetsignore",
-      ...readFileSync(join(dir, ".assetsignore"), "utf8")
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean),
-    ]);
-  } catch {}
-  const files: Record<string, { hash: string; size: number }> = {};
-  const blobs = new Map<string, Uint8Array>();
-  for (const file of walk(dir)) {
-    const rel = posix(relative(dir, file));
-    if (ignore.has(rel)) continue;
-    const bytes = new Uint8Array(readFileSync(file));
-    const path = `/${rel}`;
-    const hash = await assetHash(bytes, path);
-    files[path] = { hash, size: bytes.length };
-    blobs.set(hash, bytes);
-  }
-  return { files, blobs };
 }
 
 function run(cwd: string, command: string, args: string[], env: Record<string, string> = {}) {
@@ -314,11 +289,12 @@ async function buildOne(
     })();
   const commit =
     typeof args.commit === "string" ? args.commit : (process.env.GITHUB_SHA ?? platformCommit);
+  // The pinned wrangler, as a released Worker (the operator's) has it.
   const wranglerVersion = JSON.parse(
-    readFileSync(join(ROOT, "apps/app/node_modules/wrangler/package.json"), "utf8"),
+    readFileSync(join(ROOT, "apps/operator/node_modules/wrangler/package.json"), "utf8"),
   ).version as string;
 
-  // 1. Build every package (turbo): the runner and gatekeepers write their dry-run bundles to dist/.
+  // 1. Build every package (turbo): each released Worker writes its dry-run bundle to dist/.
   // CORE_SCHEMA_VERSION is written from the migration files first, whatever turbo's cache holds.
   if (!args["skip-build"]) {
     run(ROOT, "node", ["packages/db/scripts/schema-version.mjs"]);
@@ -326,42 +302,14 @@ async function buildOne(
   }
 
   const packages = readDeployablePackages(ROOT);
-  const scratch = mkdtempSync(join(tmpdir(), "cos-release-"));
   const builds: WorkerBuild[] = [];
   const moduleBlobs = new Map<string, Uint8Array>();
+  // Static assets: none since stage 68 (cos-app's were the only ones), kept as the bundle's format.
   const assetBlobs = new Map<string, Uint8Array>();
-  try {
-    for (const pkg of packages) {
-      const dir = join(ROOT, pkg.dir);
-      let outDir = join(dir, "dist");
-      let assets: WorkerBuild["assets"];
-      if (pkg.role === "app") {
-        // vite build wrote dist/server (the Worker) and dist/client (assets); wrangler bundles the
-        // redirected config the Cloudflare Vite plugin left in .wrangler/deploy.
-        outDir = join(scratch, "app");
-        run(
-          dir,
-          "pnpm",
-          ["exec", "wrangler", "deploy", "--dry-run", "--outdir", outDir],
-          productEnv,
-        );
-        const collected = await collectAssets(join(dir, "dist/client"));
-        const generated = JSON.parse(readFileSync(join(dir, "dist/server/wrangler.json"), "utf8"));
-        const { directory: _directory, binding: _binding, ...config } = generated.assets ?? {};
-        assets = { config, files: collected.files };
-        for (const [hash, bytes] of collected.blobs) assetBlobs.set(hash, bytes);
-      }
-      const { mainModule, modules } = await collectModules(outDir);
-      for (const m of modules) moduleBlobs.set(m.sha256, m.bytes);
-      builds.push({
-        pkg,
-        mainModule,
-        modules: modules.map(({ bytes: _bytes, ...m }) => m),
-        ...(assets ? { assets } : {}),
-      });
-    }
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
+  for (const pkg of packages) {
+    const { mainModule, modules } = await collectModules(join(ROOT, pkg.dir, "dist"));
+    for (const m of modules) moduleBlobs.set(m.sha256, m.bytes);
+    builds.push({ pkg, mainModule, modules: modules.map(({ bytes: _bytes, ...m }) => m) });
   }
 
   const manifest = await generateManifest(
