@@ -300,7 +300,7 @@ gets the best model available.
 Spec agreed (2026-12-14). No build step is built yet. Each build step changes its own
 line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: the owner's AWS account with model access — Spike: what Bedrock and SES offer, the embed model, pgvector on the box
+- **Step 1** — in progress — branch `aws/COS-120` — Spike: what Bedrock and SES offer, the embed model, pgvector on the box
 
 - **Step 2** — not built — needs: step 1, stage 68 step 7 — Bedrock: the provider, the profiles, the defaults, usage; Workers AI and AI Gateway deleted
 
