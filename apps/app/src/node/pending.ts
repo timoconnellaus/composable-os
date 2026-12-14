@@ -106,7 +106,9 @@ function memoryKv(): object {
       const entry = live(key);
       if (!entry) return null;
       const as = typeof type === "string" ? type : type?.type;
-      return as === "json" ? JSON.parse(entry.value) : entry.value;
+      // A key-value store's text, as the OAuth library put it: no database column.
+      const text = entry.value;
+      return as === "json" ? JSON.parse(text) : text;
     },
     async put(
       key: string,
