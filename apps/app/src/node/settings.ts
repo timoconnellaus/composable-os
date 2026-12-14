@@ -43,6 +43,12 @@ const HOST_SETTINGS = [
   "COS_CALLER_ADDRESS_HEADER",
   "COS_SANDBOX",
   "NODE_ENV",
+  "COS_BUCKET",
+  "COS_BUCKET_REGION",
+  "COS_BUCKET_ENDPOINT",
+  "COS_BUCKET_ACCESS_KEY_ID",
+  "COS_BUCKET_SECRET_ACCESS_KEY",
+  "COS_RATE_LIMIT_KEYS",
 ] as const;
 
 export interface HostSettings {
@@ -67,6 +73,19 @@ export interface HostSettings {
    * boundary; or null, the deployment's (stage 69's Lambda).
    */
   sandbox: "local" | null;
+  /**
+   * The fleet's bucket (`COS_BUCKET`, stage 68 step 9): its region, and for another S3 than AWS's
+   * (MinIO locally) its endpoint and keys. Without keys the SDK's chain finds the box's role. Null
+   * when unset: then any use of BLOBS fails, saying so.
+   */
+  bucket: {
+    bucket: string;
+    region: string;
+    endpoint?: string;
+    credentials?: { accessKeyId: string; secretAccessKey: string };
+  } | null;
+  /** The most keys the in-process rate limits hold together (`COS_RATE_LIMIT_KEYS`). */
+  rateLimitKeys: number;
   /** The vars and secrets the code reads as `Env`. */
   vars: Record<string, string>;
 }
@@ -132,6 +151,23 @@ export function readSettings(source: Readonly<Record<string, string | undefined>
       "COS_SANDBOX=local runs code in a child process with no boundary: only with NODE_ENV=development or test",
     );
   }
+  const bucketName = source.COS_BUCKET?.trim();
+  const endpoint = source.COS_BUCKET_ENDPOINT?.trim();
+  const accessKeyId = source.COS_BUCKET_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = source.COS_BUCKET_SECRET_ACCESS_KEY?.trim();
+  if (Boolean(accessKeyId) !== Boolean(secretAccessKey)) {
+    throw new Error("COS_BUCKET_ACCESS_KEY_ID and COS_BUCKET_SECRET_ACCESS_KEY are set together");
+  }
+  const bucket = bucketName
+    ? {
+        bucket: bucketName,
+        region: source.COS_BUCKET_REGION?.trim() || "us-east-1",
+        ...(endpoint ? { endpoint } : {}),
+        ...(accessKeyId && secretAccessKey
+          ? { credentials: { accessKeyId, secretAccessKey } }
+          : {}),
+      }
+    : null;
   return {
     role,
     port: positiveInteger("PORT", source.PORT, 8080),
@@ -141,6 +177,8 @@ export function readSettings(source: Readonly<Record<string, string | undefined>
     callerAddressHeader: header ? header : null,
     development,
     sandbox,
+    bucket,
+    rateLimitKeys: positiveInteger("COS_RATE_LIMIT_KEYS", source.COS_RATE_LIMIT_KEYS, 100_000),
     vars,
   };
 }

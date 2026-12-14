@@ -20,7 +20,9 @@
 //   The object is read and checked against the hash, so only what the deploy set is installed;
 //   anything else fails closed. Its extensions are shipped extensions: they arrived by a deploy
 //   a person ran, as packs do, and install without approval (ADR 0414's `shipped` source).
+
 import { currentProduct, productIdOf, sha256Hex } from "@composable-os/core";
+import type { Bucket } from "@composable-os/db/bucket";
 import { clientParts, type ProductLookup } from "@composable-os/db/registry";
 import { host } from "@composable-os/hosts/active";
 import { productById } from "@composable-os/products/built";
@@ -52,10 +54,10 @@ export interface ShippedListEnv {
    * ids. Ignored outside a Vite development build (`devOrgPacks`).
    */
   COS_DEV_ORG_PACKS?: string;
-  BLOBS?: R2Bucket;
+  BLOBS?: Bucket;
 }
 
-/** The R2 key of the org's extensions with this hash. */
+/** The bucket key of the org's extensions with this hash. */
 export const orgExtensionsKey = (sha256: string) => `org-extensions/${sha256}.json`;
 
 /** COS_PACKS names a pack this release does not carry: a deploy that is wrong, never ignored. */

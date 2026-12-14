@@ -1,4 +1,5 @@
 import type { CrmDb } from "@composable-os/db";
+import type { Bucket } from "@composable-os/db/bucket";
 // The UI adapter for the operations registry (ADR 0003): turns a signed-in Principal plus an
 // operation name and input into a pipeline invocation. Framework-free so it is tested directly in
 // workerd; `call-operation.ts` wraps it in a TanStack Start server function, and `#/lib/operations`
@@ -58,8 +59,8 @@ export interface OperationsEnv extends AiAppEnv, DeskEnv {
   AUTOMATION_EVENTS?: Queue;
   /** Code Mode runs per user (Workers Rate Limiting, ADR 0043). */
   CODE_MODE_RATE_LIMIT?: RateLimitBinding;
-  /** Synced email bodies (R2, ADR 0112). */
-  BLOBS?: R2Bucket;
+  /** Synced email bodies and the media library (the fleet's bucket, ADR 0112). */
+  BLOBS?: Bucket;
   /** Release (stage 8): the installed version, release repository and account (ADR 0164). */
   COS_RELEASE_VERSION?: string;
   COS_RELEASE_REPO?: string;

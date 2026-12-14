@@ -3,7 +3,9 @@
 // service binding. cos-app adds what only it knows: the request's public origin, where connect
 // popups are handed back (/connect/handoff), and the public `/gatekeeper/<vendor>/*` routes
 // (OAuth redirects, connect pages, provider pushes), which it proxies to the runner.
+
 import type { BlobStore, IntegrationRuntime } from "@composable-os/core";
+import type { Bucket } from "@composable-os/db/bucket";
 import type { RunnerRpc } from "@composable-os/runner/rpc";
 import { type RunnerBinding, runner } from "./runner.ts";
 
@@ -52,8 +54,8 @@ export function integrationRuntimeFor(
   return runtime as unknown as IntegrationRuntime;
 }
 
-/** R2 for synced email bodies (ADR 0112). */
-export function blobStoreFor(env: { BLOBS?: R2Bucket }): BlobStore | undefined {
+/** The bucket for synced email bodies (ADR 0112). */
+export function blobStoreFor(env: { BLOBS?: Bucket }): BlobStore | undefined {
   const bucket = env.BLOBS;
   if (!bucket) return undefined;
   return {

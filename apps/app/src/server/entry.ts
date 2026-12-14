@@ -74,7 +74,7 @@ import { handleNativeStaffSignIn, NATIVE_STAFF_SIGN_IN_PATH } from "./http/nativ
 import { handleStaffFeed, isStaffFeedPath, type StaffFeedEnv } from "./http/staffing-feed.ts";
 import { authorize } from "./identity.ts";
 import { LIVE_SOCKET_PATH, type LiveEnv, liveSocket } from "./live/index.ts";
-import { type MediaEnv, mediaResizerFor, mediaStoreFor } from "./media.ts";
+import { type MediaEnv, mediaStoreFor } from "./media.ts";
 import { runBlobDeletionCron, runScheduledMaintenance } from "./purge.ts";
 import { runAsRequest, runInClientEnv } from "./request-env.ts";
 import {
@@ -172,7 +172,6 @@ function dispatchOne(
       invoker: coreInvoker,
       context: (req) => apiContext(req, api),
       media: mediaStoreFor(api),
-      resizer: mediaResizerFor(api),
       uploads: true,
       // `cos content import` (ADR 0470): a person's staff device token, beside the surface.
       tokenUploads: true,

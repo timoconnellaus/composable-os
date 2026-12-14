@@ -22,7 +22,9 @@
 // and the key-value namespace, the client's namespace in the search index). Its answers carry
 // counts, names, hashes and SQL parts of an export; a client's secrets only from `secrets-export`,
 // for the leaving client's own install, never logged.
+
 import { CompiledQuery } from "kysely";
+import type { Bucket } from "./bucket.ts";
 import { clientKey, clientKeyPrefix } from "./client-bindings.ts";
 import type { Migration } from "./migrate.ts";
 import type { PostgresBaseline } from "./postgres-files.ts";
@@ -60,9 +62,9 @@ export interface OperatorEnv extends HostKeys {
    */
   COS_REGISTRY?: string;
   HYPERDRIVE?: HyperdriveLike;
-  BLOBS: R2Bucket;
+  BLOBS: Bucket;
   /** Where exports are kept (a removed client's for 90 days, by the bucket's lifecycle rule). */
-  EXPORTS: R2Bucket;
+  EXPORTS: Bucket;
   VECTORIZE?: Vectorize;
   COS_HOST_ENVIRONMENT?: string;
   COS_OPERATOR_TOKEN?: string;

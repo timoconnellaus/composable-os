@@ -22,7 +22,9 @@
 // sent: …" where it happened.
 //
 // Exported as `@composable-os/db/client-draft`.
+
 import { sql } from "kysely";
+import type { Bucket, BucketListOptions, BucketObject } from "./bucket.ts";
 import { keepVectorsApart, RUNNER_METHODS } from "./client-bindings.ts";
 import { ENV_NAME_PATTERNS, ENV_NAMES } from "./client-env-names.ts";
 import type { CrmDb } from "./handle.ts";
@@ -244,7 +246,7 @@ function decodeAfter(cursor: unknown): string | undefined {
   return decodeURIComponent(atob(cursor.slice("draft~".length)));
 }
 
-function viewOf<T extends R2Object>(object: T, key: string): T {
+function viewOf<T extends BucketObject>(object: T, key: string): T {
   return new Proxy(object, {
     get(target, property, receiver) {
       if (property === "key") return key;
@@ -260,36 +262,19 @@ function viewOf<T extends R2Object>(object: T, key: string): T {
  * draft has none, from live's. A delete deletes only the draft's own; a listing is the two merged,
  * the draft's own winning, live's `draft/` never shown.
  */
-export function draftBucket(live: R2Bucket): R2Bucket {
+export function draftBucket(live: Bucket): Bucket {
   const own = (k: unknown) => `${DRAFT_PREFIX}${ownKey(k)}`;
   const strip = (key: string) =>
     key.startsWith(DRAFT_PREFIX) ? key.slice(DRAFT_PREFIX.length) : key;
-  const shown = <T extends R2Object>(object: T | null): T | null =>
+  const shown = <T extends BucketObject>(object: T | null): T | null =>
     object ? viewOf(object, strip(object.key)) : null;
-  const ownUpload = (upload: R2MultipartUpload): R2MultipartUpload => ({
-    key: strip(upload.key),
-    uploadId: upload.uploadId,
-    uploadPart: (n, value, options) => upload.uploadPart(n, value, options),
-    abort: () => upload.abort(),
-    complete: async (parts) => viewOf(await upload.complete(parts), strip(upload.key)),
-  });
-  return Object.freeze({
+  const bucket: Bucket = {
     head: async (k: string) => shown(await live.head(own(k))) ?? (await live.head(ownKey(k))),
-    get: (async (k: string, options?: R2GetOptions) =>
-      shown(await live.get(own(k), options)) ??
-      (await live.get(ownKey(k), options))) as R2Bucket["get"],
-    put: (async (
-      k: string,
-      value: Parameters<R2Bucket["put"]>[1],
-      options?: Parameters<R2Bucket["put"]>[2],
-    ) => shown(await live.put(own(k), value, options))) as R2Bucket["put"],
-    createMultipartUpload: async (k: string, options?: R2MultipartOptions) =>
-      ownUpload(await live.createMultipartUpload(own(k), options)),
-    resumeMultipartUpload: (k: string, uploadId: string) =>
-      ownUpload(live.resumeMultipartUpload(own(k), uploadId)),
+    get: async (k: string) => shown(await live.get(own(k))) ?? (await live.get(ownKey(k))),
+    put: async (k: string, value, options) => shown(await live.put(own(k), value, options)),
     delete: async (keys: string | string[]) =>
       live.delete(Array.isArray(keys) ? keys.map(own) : own(keys)),
-    list: async (options?: R2ListOptions) => {
+    list: async (options?: BucketListOptions) => {
       const limit = Math.max(1, Math.min(1000, options?.limit ?? 1000));
       const after = decodeAfter(options?.cursor) ?? options?.startAfter;
       const prefix = options?.prefix ?? "";
@@ -310,14 +295,14 @@ export function draftBucket(live: R2Bucket): R2Bucket {
           ...(after !== undefined ? { startAfter: after } : {}),
         }),
       ]);
-      const byKey = new Map<string, R2Object>();
+      const byKey = new Map<string, BucketObject>();
       for (const object of theirs.objects) {
         if (!object.key.startsWith(DRAFT_PREFIX)) byKey.set(object.key, object);
       }
       for (const object of mine.objects)
         byKey.set(strip(object.key), viewOf(object, strip(object.key)));
       const keys = [...byKey.keys()].sort();
-      const objects = keys.slice(0, limit).map((key) => byKey.get(key) as R2Object);
+      const objects = keys.slice(0, limit).map((key) => byKey.get(key) as BucketObject);
       const prefixes = [
         ...new Set([
           ...mine.delimitedPrefixes.map(strip),
@@ -330,7 +315,8 @@ export function draftBucket(live: R2Bucket): R2Bucket {
         ? { objects, delimitedPrefixes: prefixes, truncated: true, cursor: encodeAfter(last) }
         : { objects, delimitedPrefixes: prefixes, truncated: false };
     },
-  }) as unknown as R2Bucket;
+  };
+  return Object.freeze(bucket);
 }
 
 type VectorIndex = VectorizeIndex | Vectorize;
@@ -589,7 +575,7 @@ export function buildDraftEnvironment<E extends object>(live: E, parts: DraftPar
     }
     switch (name) {
       case "BLOBS":
-        out[name] = draftBucket(value as R2Bucket);
+        out[name] = draftBucket(value as Bucket);
         continue;
       case "VECTORIZE": {
         const raw = (parts.vectors ?? value) as VectorIndex;

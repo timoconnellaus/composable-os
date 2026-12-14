@@ -1,31 +1,21 @@
-// The media library's storage in cos-app (stage 28, ADR 0444): originals in the R2 bucket the
-// host already binds (`BLOBS`, under `media/`), and Cloudflare Images for the sizes a client asks
-// for, when the deployment binds it as `IMAGES`. Without `IMAGES` the original is served.
+// The media library's storage in cos-app (stage 28, ADR 0444): originals in the fleet's bucket the
+// host already binds (`BLOBS`, under `media/`). There is no resizer on the Node host (stage 68 step
+// 9): a picture is served as its original, whatever width a client asks for.
+
 import {
   createFakeStream,
   creatorCheckedVideoHost,
-  type MediaResizer,
   type MediaStore,
   type StreamEnv,
   streamHostFromEnv,
   type VideoHost,
 } from "@composable-os/core";
+import type { Bucket } from "@composable-os/db/bucket";
 import { clientStampOf } from "@composable-os/db/client-environment";
 import { requestEnv } from "./request-env.ts";
 
-/** The part of Cloudflare's Images binding this uses. */
-interface ImagesBinding {
-  input(stream: ReadableStream): {
-    transform(options: { width: number }): {
-      output(options: { format: string }): Promise<{ response(): Response }>;
-    };
-  };
-}
-
 export interface MediaEnv {
-  BLOBS?: R2Bucket;
-  /** Cloudflare Images (optional): `"images": { "binding": "IMAGES" }` in wrangler.jsonc. */
-  IMAGES?: ImagesBinding;
+  BLOBS?: Bucket;
 }
 
 export function mediaStoreFor(env: MediaEnv): MediaStore | undefined {
@@ -118,19 +108,5 @@ export function clientVideoHosts(deployment: VideoEnv): () => VideoHost | undefi
       hosts.set(env, held);
     }
     return held.host;
-  };
-}
-
-/** Pictures smaller than their original, from Cloudflare Images; the original's type kept. */
-export function mediaResizerFor(env: MediaEnv): MediaResizer | undefined {
-  const images = env.IMAGES;
-  if (!images) return undefined;
-  return {
-    async resize(body, { width, type }) {
-      const result = await images.input(body).transform({ width }).output({ format: type });
-      const response = result.response();
-      if (!response.body) throw new Error("Cloudflare Images returned no picture");
-      return { body: response.body, type: response.headers.get("content-type") ?? type };
-    },
   };
 }

@@ -76,7 +76,7 @@ import {
 import { singleClientEnv } from "@composable-os/db/client-environment";
 import { PROOF } from "@composable-os/db/client-proofs";
 import { clientKeyOf } from "../client-key.ts";
-import { type MediaEnv, mediaResizerFor, mediaStoreFor } from "../media.ts";
+import { type MediaEnv, mediaStoreFor } from "../media.ts";
 import { runInClientEnv } from "../request-env.ts";
 import { handleAgreementPdf, isAgreementPdfPath } from "./agreement-pdf.ts";
 import {
@@ -251,7 +251,6 @@ export async function handleBound(request: Request, env: ApiEnv): Promise<Respon
       invoker: coreInvoker,
       context: (req) => boundContext(req, env),
       media: mediaStoreFor(withMedia),
-      resizer: mediaResizerFor(withMedia),
       uploads: false,
     });
   }

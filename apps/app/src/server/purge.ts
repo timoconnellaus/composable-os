@@ -32,6 +32,7 @@ import {
   sweepScreenVersions,
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
+import type { Bucket } from "@composable-os/db/bucket";
 import { blobStoreFor, integrationRuntimeFor } from "./integrations.ts";
 import type { RunnerBinding } from "./runner.ts";
 
@@ -43,7 +44,7 @@ export interface PurgeEnv {
   /** Expired approvals wake the automation runs waiting on them (ADR 0130). */
   AUTOMATION_EVENTS?: Queue;
   /** The files binding: screen version files the sweep finds no row for are deleted from it. */
-  BLOBS?: R2Bucket;
+  BLOBS?: Bucket;
 }
 
 export async function runScheduledPurge(env: PurgeEnv, clock?: () => Date) {
@@ -127,7 +128,7 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
   );
   if (oauth) console.log(`MCP OAuth store: ${oauth} expired key(s) swept`);
   // A note's uploads never attached to it within the day (stage 56 step 3, ADR 0834): deleted,
-  // their R2 objects queued for the 10-minute cron's drain.
+  // their files queued for the 10-minute cron's drain.
   const files = await step("unattached files", () =>
     purgeRecordFiles(db.query, clock?.() ?? new Date()),
   );
@@ -194,11 +195,11 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
 }
 
 /**
- * The 10-minute cron's blob step (ADR 0320): deletes the R2 objects (synced email bodies) that
+ * The 10-minute cron's blob step (ADR 0320): deletes the files (synced email bodies) that
  * erases, the Trash purge and sync queued in core_blob_deletion, retrying what the post-commit
  * drain missed. Never throws.
  */
-export async function runBlobDeletionCron(env: { DB: CrmDb; BLOBS?: R2Bucket }) {
+export async function runBlobDeletionCron(env: { DB: CrmDb; BLOBS?: Bucket }) {
   const blobs = blobStoreFor(env);
   if (!blobs) return null;
   try {

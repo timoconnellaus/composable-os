@@ -199,7 +199,6 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
 
   // --- The same for every client ------------------------------------------------------------
   AI: SHARED("Workers AI inference: answers each call, keeps nothing of a client between calls"),
-  IMAGES: SHARED("transforms the bytes it is given, keeps nothing"),
   AI_GATEWAY_ID: SHARED("the operator's gateway's name, not a credential"),
   AI_GATEWAY_TOKEN: SHARED(
     "generated with AI Gateway Run and Workers AI Read only (release/gateway.ts): it sends requests and cannot read the gateway's logs",

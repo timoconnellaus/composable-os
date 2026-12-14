@@ -1,19 +1,17 @@
 // The shared bindings kept apart (stage 66 step 4, ADR 0615): for each wrapper, code holding
-// client A's binding tries every way it has to reach client B's part, and fails. Files and
-// key-value run on real local R2 and KV, Durable Objects on a real namespace (a probe class);
+// client A's binding tries every way it has to reach client B's part, and fails. Files are
+// client-files.test.ts's, on S3 in Node (stage 68 step 9). Durable Objects on a real namespace (a probe class);
 // queues, Workflows, the search index and the runner on recording stand-ins that behave as the
 // real ones do where it matters (one id space, namespaces, stamps).
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
   ClientPartError,
-  clientKey,
   clientObjectName,
   clientObjectNamer,
   clientVectorId,
   clientWorkflowId,
   isObjectName,
-  keepBucketApart,
   keepChecksApart,
   keepLoaderApart,
   keepObjectsApart,
@@ -41,7 +39,6 @@ const B = "gym-b" as ClientId;
 const KEY = "the-host-binding-key-for-the-suite-0123456789";
 const HOST = { COS_BINDING_KEY: KEY };
 const real = env as unknown as {
-  BLOBS: R2Bucket;
   PROBE: DurableObjectNamespace<Probe>;
 };
 
@@ -103,124 +100,6 @@ describe("every kept-apart name", () => {
     // The rate limits are matched by their pattern.
     expect(ENV_NAME_PATTERNS.some(({ use }) => use.use === "kept-apart")).toBe(true);
     expect(hasBindingWrapper("PUBLIC_RATE_LIMIT")).toBe(true);
-  });
-});
-
-describe("files (BLOBS): a key prefix per client", () => {
-  const a = keepBucketApart(real.BLOBS, A);
-  const b = keepBucketApart(real.BLOBS, B);
-
-  it("keeps what each writes under its own prefix, and gives back the client's own key", async () => {
-    const put = await a.put("media/one", "a's file");
-    expect(put?.key).toBe("media/one");
-    await b.put("media/one", "b's file");
-    expect(await (await a.get("media/one"))?.text()).toBe("a's file");
-    expect(await (await b.get("media/one"))?.text()).toBe("b's file");
-    expect((await real.BLOBS.get("clients/gym-a/media/one"))?.key).toBe("clients/gym-a/media/one");
-    expect(await real.BLOBS.get("media/one")).toBeNull();
-    const head = await a.head("media/one");
-    expect(head?.key).toBe("media/one");
-  });
-
-  it("cannot name B's key: not by B's prefix, an absolute key, .. or a backslash", async () => {
-    await b.put("secret", "b's secret");
-    for (const key of [
-      "../gym-b/secret",
-      "media/../../gym-b/secret",
-      "/clients/gym-b/secret",
-      "clients/gym-b/secret",
-      "..\\gym-b\\secret",
-      "./secret",
-      "",
-    ]) {
-      const found = await a.get(key).catch((error: unknown) => error);
-      if (found instanceof ClientPartError) continue;
-      // A key that is allowed lands under A's own prefix, where B's secret is not.
-      expect(found, key).toBeNull();
-    }
-    await expect(a.get("../gym-b/secret")).rejects.toThrow(ClientPartError);
-    await expect(a.delete(["ok", "../gym-b/secret"])).rejects.toThrow(ClientPartError);
-    expect(await (await b.get("secret"))?.text()).toBe("b's secret");
-    // Deleting "secret" in A's part leaves B's.
-    await a.delete("secret");
-    expect(await (await b.get("secret"))?.text()).toBe("b's secret");
-  });
-
-  it("lists only its own part: no prefix, startAfter or delimiter reaches above it", async () => {
-    await a.put("list/1", "1");
-    await a.put("list/2", "2");
-    await b.put("list/3", "3");
-    const all = await a.list({ prefix: "list/" });
-    expect(all.objects.map((o) => o.key)).toEqual(["list/1", "list/2"]);
-    const everything = await a.list();
-    expect(everything.objects.every((o) => !o.key.startsWith("clients/"))).toBe(true);
-    expect(everything.objects.some((o) => o.key === "list/3")).toBe(false);
-    await expect(a.list({ prefix: "../" })).rejects.toThrow(ClientPartError);
-    await expect(a.list({ prefix: "/" })).rejects.toThrow(ClientPartError);
-    // A startAfter beyond the part lists nothing of B's.
-    const after = await a.list({ startAfter: "zzzz" });
-    expect(after.objects).toEqual([]);
-    const top = await a.list({ delimiter: "/" });
-    expect(top.delimitedPrefixes).toContain("list/");
-    expect(top.delimitedPrefixes.every((p) => !p.startsWith("clients/"))).toBe(true);
-  });
-
-  it("ties a list cursor to its client: B's cursor, and a raw one, are refused in A", async () => {
-    for (let i = 0; i < 3; i++) await b.put(`page/${i}`, String(i));
-    const first = await b.list({ prefix: "page/", limit: 1 });
-    expect(first.truncated).toBe(true);
-    if (!first.truncated) throw new Error("unreachable");
-    expect(first.cursor.startsWith("gym-b~")).toBe(true);
-    await expect(a.list({ prefix: "page/", cursor: first.cursor })).rejects.toThrow(
-      ClientPartError,
-    );
-    await expect(a.list({ cursor: first.cursor.slice("gym-b~".length) })).rejects.toThrow(
-      ClientPartError,
-    );
-    // Even a forged one (B's raw cursor re-tied to A) lists only A's part.
-    const forged = await a.list({ cursor: `gym-a~${first.cursor.slice("gym-b~".length)}` });
-    expect(forged.objects.every((o) => !o.key.startsWith("page/"))).toBe(true);
-    const second = await b.list({ prefix: "page/", limit: 1, cursor: first.cursor });
-    expect(second.objects.map((o) => o.key)).toEqual(["page/1"]);
-  });
-
-  it("cannot delete B's object, or resume B's upload, by B's stored key", async () => {
-    covers("bucket", "head", "get", "put", "delete", "list", "createMultipartUpload");
-    covers("bucket", "resumeMultipartUpload");
-    await b.put("keep", "b's");
-    await a.delete("clients/gym-b/keep");
-    await a.delete(["clients/gym-b/keep"]);
-    expect(await (await b.get("keep"))?.text()).toBe("b's");
-    const upload = await b.createMultipartUpload("b-big");
-    const resumed = a.resumeMultipartUpload("clients/gym-b/b-big", upload.uploadId);
-    expect(resumed.key).toBe("clients/gym-b/b-big");
-    const finished = await (async () => {
-      const part = await resumed.uploadPart(1, "from A");
-      return resumed.complete([part]);
-    })().then(
-      () => "completed",
-      () => "refused by the store",
-    );
-    // Under A's prefix the upload id is no upload of that key: the store refuses it, and B's
-    // key holds nothing A wrote.
-    expect(finished).toBe("refused by the store");
-    expect(await real.BLOBS.head("clients/gym-b/b-big")).toBeNull();
-    await upload.abort();
-  });
-
-  it("keeps multipart uploads to the client's key", async () => {
-    const upload = await a.createMultipartUpload("big");
-    expect(upload.key).toBe("big");
-    const part = await upload.uploadPart(1, "x".repeat(10));
-    const done = await upload.complete([part]);
-    expect(done.key).toBe("big");
-    expect(await b.get("big")).toBeNull();
-    expect(() => a.resumeMultipartUpload("../gym-b/big", upload.uploadId)).toThrow(ClientPartError);
-  });
-
-  it("holds no way back to the real bucket", () => {
-    expectNoWayBack(a, real.BLOBS);
-    expect(clientKey(A, "x")).toBe("clients/gym-a/x");
   });
 });
 
@@ -679,7 +558,6 @@ describe("every method of every wrapper (review of #512, S2)", () => {
   it("has a cross-client test above: a method added to a wrapper with none fails here", () => {
     const fakeRunner = { callAs: () => undefined };
     const wrappers: Record<string, object> = {
-      bucket: keepBucketApart(real.BLOBS, A),
       vectors: keepVectorsApart(fakeIndex() as unknown as Vectorize, A),
       queue: keepQueueApart(recordingQueue() as unknown as Queue<unknown>, A),
       workflow: keepWorkflowApart(fakeWorkflow() as unknown as Workflow<unknown>, A),

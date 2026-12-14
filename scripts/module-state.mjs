@@ -103,6 +103,10 @@ export const MODULE_STATE = {
     "the deployment's own environment, set once at start (stage 68 step 7)",
   ],
   "apps/app/src/server.ts#host": ["independent", "the process's one host, started once"],
+  "apps/app/src/server.ts#restarting": [
+    "independent",
+    "under pnpm dev, the one restart of the host after an edit; never in a deployment",
+  ],
   "apps/app/src/node/held.ts#process_": [
     "independent",
     "the process's held work, which shutdown waits for; no record",

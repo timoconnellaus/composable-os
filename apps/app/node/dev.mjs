@@ -3,14 +3,15 @@
 // Vite's dev server for the app in the same process. Like node/main.mjs it is an entry, one of the
 // modules that read the process environment (scripts/check-process-env.mjs): it reads it, adds
 // local development's settings (.dev.vars, the local Postgres and the checkout's schema, the
-// packs dev-setup chose), loads src/server.ts through Vite and starts the host from it, so a page,
-// a server function and an API call all reach the one host. `docker compose up -d` (compose.yaml
-// at the repository's root) starts Postgres and MinIO; scripts/dev-setup.mjs (the `predev`)
-// applies the migrations.
+// packs dev-setup chose, the local S3's bucket), loads src/server.ts through Vite and starts the
+// host from it, so a page, a server function and an API call all reach the one host. `docker
+// compose up -d` (compose.yaml at the repository's root) starts Postgres and the local S3;
+// scripts/dev-setup.mjs (the `predev`) applies the migrations and starts both if they are not up.
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import { createServer } from "vite";
+import { localBucketSettings } from "../../../scripts/s3.mjs";
 import { devPostgresTarget } from "../dev-database.ts";
 
 const APP = fileURLToPath(new URL("..", import.meta.url));
@@ -31,6 +32,8 @@ const origin = `http://localhost:${PORT}`;
 const e2e = process.env.COS_E2E_DEV_SERVER === "1";
 
 const source = {
+  // The local S3 (scripts/s3.mjs) unless the developer names another bucket.
+  ...localBucketSettings(),
   ...devVars,
   ...process.env,
   COS_ROLE: process.env.COS_ROLE ?? "all",

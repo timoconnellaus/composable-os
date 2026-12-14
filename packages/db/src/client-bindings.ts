@@ -13,6 +13,7 @@
 //
 // The other side of a stamp (a queue consumer, a Workflow, a Durable Object) reads it with the
 // functions in client-entries.ts. A single-client deployment never builds any of this.
+import type { Bucket, BucketObject, BucketObjectBody } from "./bucket.ts";
 import {
   BINDING_KEY,
   bindingProof,
@@ -32,7 +33,7 @@ function refuse(message: string): never {
   throw new ClientPartError(message);
 }
 
-// --- Files (BLOBS, R2): a key prefix per client ----------------------------------------------
+// --- Files (BLOBS, the fleet's bucket): a key prefix per client ----------------------------------------------
 
 /** The prefix of every key of a client's part of a bucket. */
 export function clientKeyPrefix(client: ClientId): string {
@@ -42,7 +43,7 @@ export function clientKeyPrefix(client: ClientId): string {
 /**
  * The stored key of a client's `key`. A key is the caller's name inside its part: never empty,
  * never absolute, never with a `.` or `..` segment, a backslash or a NUL, so no reading of it
- * (R2's are literal, but a key may one day be a URL path) can leave the prefix.
+ * (S3's are literal, but a key may one day be a URL path) can leave the prefix.
  */
 export function clientKey(client: ClientId, key: unknown): string {
   if (typeof key !== "string" || key.length === 0) refuse("A key is a non-empty string");
@@ -90,78 +91,46 @@ function inCursor(client: ClientId, cursor: unknown): string | undefined {
 }
 
 /**
- * An R2 object with the client's prefix taken off its key. A view of the real object: its body,
+ * A stored file with the client's prefix taken off its key. A view of the real object: its body,
  * metadata and methods are the object's own, its key the client's.
  */
-function ownObject<T extends R2Object | R2ObjectBody>(client: ClientId, object: T): T {
+function ownObject<T extends BucketObject>(client: ClientId, object: T): T {
   const key = ownKey(client, object.key);
   if (key === null) refuse("The store answered with an object outside the client's part");
   const view: Record<string, unknown> = {
     key,
-    version: object.version,
     size: object.size,
     etag: object.etag,
-    httpEtag: object.httpEtag,
-    checksums: object.checksums,
     uploaded: object.uploaded,
     httpMetadata: object.httpMetadata,
     customMetadata: object.customMetadata,
-    range: object.range,
-    storageClass: object.storageClass,
-    ssecKeyMd5: object.ssecKeyMd5,
-    writeHttpMetadata: (headers: Headers) => object.writeHttpMetadata(headers),
   };
   if ("body" in object) {
-    const body = object as R2ObjectBody;
-    Object.defineProperties(view, {
-      body: { get: () => body.body, enumerable: true },
-      bodyUsed: { get: () => body.bodyUsed, enumerable: true },
-    });
+    const body = object as unknown as BucketObjectBody;
+    Object.defineProperty(view, "body", { get: () => body.body, enumerable: true });
     view.arrayBuffer = () => body.arrayBuffer();
-    view.bytes = () => body.bytes();
     view.text = () => body.text();
     view.json = () => body.json();
-    view.blob = () => body.blob();
   }
   return view as unknown as T;
 }
 
-function ownUpload(client: ClientId, upload: R2MultipartUpload): R2MultipartUpload {
-  const key = ownKey(client, upload.key);
-  if (key === null) refuse("The store answered with an upload outside the client's part");
-  return {
-    key,
-    uploadId: upload.uploadId,
-    uploadPart: (partNumber, value, options) => upload.uploadPart(partNumber, value, options),
-    abort: () => upload.abort(),
-    complete: async (parts) => ownObject(client, await upload.complete(parts)),
-  };
-}
-
 /** Files (BLOBS), kept apart: every key under `clients/<client>/`, added on write, removed on list. */
-export function keepBucketApart(bucket: R2Bucket, client: ClientId): R2Bucket {
+export function keepBucketApart(bucket: Bucket, client: ClientId): Bucket {
   const key = (k: unknown) => clientKey(client, k);
-  const wrapped: R2Bucket = {
+  return {
     head: async (k) => {
       const found = await bucket.head(key(k));
       return found ? ownObject(client, found) : null;
     },
-    get: (async (k: string, options?: R2GetOptions) => {
-      const found = await bucket.get(key(k), options);
+    get: async (k) => {
+      const found = await bucket.get(key(k));
       return found ? ownObject(client, found) : null;
-    }) as R2Bucket["get"],
-    put: (async (
-      k: string,
-      value: Parameters<R2Bucket["put"]>[1],
-      options?: Parameters<R2Bucket["put"]>[2],
-    ) => {
+    },
+    put: async (k, value, options) => {
       const put = await bucket.put(key(k), value, options);
       return put ? ownObject(client, put) : null;
-    }) as R2Bucket["put"],
-    createMultipartUpload: async (k, options) =>
-      ownUpload(client, await bucket.createMultipartUpload(key(k), options)),
-    resumeMultipartUpload: (k, uploadId) =>
-      ownUpload(client, bucket.resumeMultipartUpload(key(k), uploadId)),
+    },
     delete: async (keys) => bucket.delete(Array.isArray(keys) ? keys.map(key) : key(keys)),
     list: async (options) => {
       const startAfter =
@@ -184,12 +153,11 @@ export function keepBucketApart(bucket: R2Bucket, client: ClientId): R2Bucket {
         const own = ownKey(client, prefix);
         return own === null ? [] : [own];
       });
-      return listed.truncated
+      return listed.truncated && listed.cursor !== undefined
         ? { objects, delimitedPrefixes, truncated: true, cursor: outCursor(client, listed.cursor) }
         : { objects, delimitedPrefixes, truncated: false };
     },
   };
-  return wrapped;
 }
 
 // --- Search (VECTORIZE): a namespace per client, and ids no other client can name ------------

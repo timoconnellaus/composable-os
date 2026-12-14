@@ -3,6 +3,8 @@
 //
 // - it opens the process's pool (`pooledDatabase`) and binds it where stage 67's code reads the
 //   database (HYPERDRIVE), in place of Hyperdrive;
+// - it binds the fleet's bucket as BLOBS (S3, MinIO locally) and the rate limits its role counts,
+//   in the process (stage 68 step 9);
 // - it builds `Env` from the settings, binds what later steps bring as stand-ins (pending.ts), and
 //   constructs the runner's entry in process as RUNNER: `web` and `worker` both hold the runner and
 //   call it as a function;
@@ -13,16 +15,18 @@
 // - `close` stops taking work, waits for what the process holds for up to the grace, and ends the
 //   pool.
 
+import { processRateLimits } from "@composable-os/core/rate-limits";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import { runnerCallerProps } from "@composable-os/db/client-proofs";
 import { pooledDatabase } from "@composable-os/db/postgres-fleet";
+import { s3Bucket } from "@composable-os/db/s3-bucket";
 import Runner, { type RunnerEntry, startRunner } from "@composable-os/runner/runner";
 import { startApp } from "../server/app.ts";
 import { type AppParts, hostFetch, hostScheduled } from "../server/entry.ts";
 import { type Cron, createSchedule, type Schedule } from "./crons.ts";
 import { type Held, processHeld } from "./held.ts";
 import { pendingBindings } from "./pending.ts";
-import { type HostSettings, runsWorker, SHUTDOWN_GRACE_MS } from "./settings.ts";
+import { type HostSettings, runsWorker, SHUTDOWN_GRACE_MS, servesHttp } from "./settings.ts";
 
 export interface NodeHost {
   readonly settings: HostSettings;
@@ -68,9 +72,20 @@ function runnerContext(env: Env, held: Held): ExecutionContext {
 export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost {
   const database = pooledDatabase(settings.databaseUrl, { max: settings.poolSize });
   const held = processHeld();
+  const limits = processRateLimits({
+    processes: [
+      ...(servesHttp(settings.role) ? (["web"] as const) : []),
+      ...(runsWorker(settings.role) ? (["worker"] as const) : []),
+    ],
+    maxKeys: settings.rateLimitKeys,
+  });
+  const sweep = setInterval(() => limits.sweep(), 60_000);
+  sweep.unref();
   const env = {
     ...settings.vars,
     ...pendingBindings(),
+    ...limits.bindings,
+    ...(settings.bucket ? { BLOBS: s3Bucket(settings.bucket) } : {}),
     HYPERDRIVE: database.binding,
   } as unknown as Env;
   const ctx = runnerContext(env, held);
@@ -121,6 +136,7 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
       closed ??= (async () => {
         closing = true;
         crons?.stop();
+        clearInterval(sweep);
         const finished = await held.drain(graceMs);
         await database.close().catch(() => {});
         return finished;

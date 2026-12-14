@@ -4,7 +4,6 @@
 // configured" for them (ADR 1310 decision 12). None is reached by sign-in and records.
 //
 // - `refused(name, by)`: any call fails, saying which step or stage brings it.
-// - The rate limits allow every call until step 9 counts them in the process.
 // - The two queues drop what is sent, logged once, until step 8 makes it jobs in the change's
 //   own batch.
 // Steps 3 and 4 need none: extension source, Code Mode's lease and the MCP OAuth store are rows.
@@ -15,7 +14,6 @@ export const PENDING_BINDINGS: Readonly<Record<string, string>> = Object.freeze(
   ROUTINE_DELIVERY: "stage 68 step 8 (routine-delivery jobs)",
   AUTOMATION_WORKFLOW: "stage 68 step 8 (the workflow engine)",
   HELLO_WORKFLOW: "stage 68 step 8 (deleted)",
-  BLOBS: "stage 68 step 9 (files on S3)",
   LOADER: "stage 68 step 10 (the Sandbox port)",
   ASSISTANT: "stage 72 (the assistant)",
   AGENT_JOB: "stage 72 (the assistant)",
@@ -25,29 +23,6 @@ export const PENDING_BINDINGS: Readonly<Record<string, string>> = Object.freeze(
   FAKE_ACCOUNT: "stage 73 (connections)",
   FAKE_PROVIDER: "stage 73 (connections)",
 });
-
-/** The rate limits the two `wrangler.jsonc` files declared: allowed until step 9 counts them. */
-export const PENDING_RATE_LIMITS = [
-  "MCP_RATE_LIMIT",
-  "MCP_WRITE_RATE_LIMIT",
-  "CODE_MODE_RATE_LIMIT",
-  "CUSTOMER_RATE_LIMIT",
-  "CUSTOMER_CODE_RATE_LIMIT",
-  "CUSTOMER_CODE_ADDRESS_RATE_LIMIT",
-  "CUSTOMER_CODE_NEW_RATE_LIMIT",
-  "STAFF_FEED_RATE_LIMIT",
-  "STAFF_FEED_ADDRESS_RATE_LIMIT",
-  "CUSTOMER_FEED_RATE_LIMIT",
-  "CUSTOMER_FEED_ADDRESS_RATE_LIMIT",
-  "DESK_RATE_LIMIT",
-  "PUBLIC_RATE_LIMIT",
-  "PUBLIC_WRITE_RATE_LIMIT",
-  "PUBLIC_CALLER_RATE_LIMIT",
-  "PUBLIC_SHARED_RATE_LIMIT",
-  "PUBLIC_ASSET_RATE_LIMIT",
-  "PUBLIC_CODE_SURGE_RATE_LIMIT",
-  "AUTOMATION_RATE_LIMIT",
-] as const;
 
 /** Thrown by a binding the Node host has no version of yet. */
 export class NotOnNodeYetError extends Error {
@@ -95,7 +70,5 @@ export function pendingBindings(
   for (const name of Object.keys(PENDING_BINDINGS)) bindings[name] = refused(name);
   bindings.AUTOMATION_EVENTS = droppingQueue("AUTOMATION_EVENTS", log);
   bindings.ROUTINE_DELIVERY = droppingQueue("ROUTINE_DELIVERY", log);
-  for (const name of PENDING_RATE_LIMITS)
-    bindings[name] = { limit: async () => ({ success: true }) };
   return bindings;
 }
