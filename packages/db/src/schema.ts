@@ -845,6 +845,49 @@ export interface CoreWorkflowStepsTable {
   updated_at: string;
 }
 
+/**
+ * Migration 1790 (stage 73 step 2): the connections process's plain state of a connection, by part
+ * and key (its meta, a connect flow, the account record, each bound resource, hooks, sync).
+ */
+export interface CoreConnectionStateTable {
+  connection_id: string;
+  part: string;
+  key: string;
+  value: ColumnType<unknown, string, string>;
+  updated_at: string;
+}
+
+/** Migration 1790: a connection's credentials, sealed with the connections process's key. */
+export interface CoreConnectionSecretTable {
+  connection_id: string;
+  name: string;
+  sealed: string;
+  updated_at: string;
+}
+
+/** Migration 1790: the action journal: each outbound action a gatekeeper submitted. */
+export interface CoreConnectionActionTable {
+  connection_id: string;
+  resource_key: string;
+  action: number;
+  status: "pending" | "applied" | "rejected";
+  body: ColumnType<unknown, string, string>;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Migration 1790: an inbound event a gatekeeper verified, kept with its id until delivered. */
+export interface CoreConnectionEventTable {
+  connection_id: string;
+  event_id: string;
+  resource_key: string;
+  vendor: string;
+  type: string;
+  payload: ColumnType<unknown, string, string>;
+  received_at: string;
+  delivered_at: string | null;
+}
+
 /** Migration 1757: an event sent to a workflow instance, kept until a wait takes it. */
 export interface CoreWorkflowEventsTable {
   id: string;
@@ -5262,6 +5305,10 @@ export interface CoreDatabase {
   core_workflow_instances: CoreWorkflowInstancesTable;
   core_workflow_steps: CoreWorkflowStepsTable;
   core_workflow_events: CoreWorkflowEventsTable;
+  core_connection_state: CoreConnectionStateTable;
+  core_connection_secret: CoreConnectionSecretTable;
+  core_connection_action: CoreConnectionActionTable;
+  core_connection_event: CoreConnectionEventTable;
   core_notification_preference: CoreNotificationPreferenceTable;
   core_notification_delivery: CoreNotificationDeliveryTable;
   core_assistant_conversation: CoreAssistantConversationTable;

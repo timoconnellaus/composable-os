@@ -78,6 +78,7 @@ import { pollIntegrationEvents } from "./automations/integration-events.ts";
 import { runAutomationCron } from "./automations/schedule.ts";
 import { type ChecksEnv, runChecks } from "./checks/sandbox.ts";
 import { inClientScope, provideRunnerClientScope } from "./client-scope.ts";
+import { connectionsOf, passInbound } from "./connections/client.ts";
 import { Executor, type ExecutorOptions } from "./executor/executor.ts";
 import { packsProblem } from "./extensions/shipped-list.ts";
 import { recordInstall, stampedInstall } from "./extensions/shipped-stamp.ts";
@@ -312,9 +313,14 @@ export class ClientRunner implements RunnerRpc {
       if (new URL(request.url).pathname === "/gatekeeper/fake/inbox" && request.method === "POST") {
         return seedInboxMessage(this.#env, request);
       }
-      // The fake provider's own pages are a gatekeeper's, on the runner's own environment.
+      // The fake provider's own pages are a gatekeeper's: the connections process's on Node.
+      const connections = connectionsOf(this.#env);
+      if (connections) return passInbound(this.#env, connections, vendor, request);
       return fakeProviderFetch(this.#host, request);
     }
+    // On Node every gatekeeper's path goes to the connections process unchanged (stage 73).
+    const connections = connectionsOf(this.#env);
+    if (connections) return passInbound(this.#env, connections, vendor, request);
     if (!availableVendors(this.#env).includes(vendor)) {
       return new Response("Not found", { status: 404 });
     }

@@ -18,6 +18,7 @@ import {
   type WorkflowStep,
 } from "@composable-os/core/workflows";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { connectionJobKinds } from "../connections/deliver.ts";
 import { embedFromEvents } from "../extensions/embeddings.ts";
 import { type AutomationRunParams, dispatchAutomationMessages } from "./dispatch.ts";
 import { AUTOMATION_WORKFLOW, automationWorkflowDefinition } from "./workflow.ts";
@@ -86,5 +87,10 @@ export function automationEventKind(env: Env): JobKind<AutomationQueueMessage> {
 
 /** The job kinds the runner handles in `env`'s schema. */
 export function runnerJobKinds(env: Env): JobKind<never>[] {
-  return [automationEventKind(env) as JobKind<never>, automationEngine(env).kind];
+  return [
+    automationEventKind(env) as JobKind<never>,
+    automationEngine(env).kind,
+    // Connections' inbound events and wake-ups (stage 73).
+    ...connectionJobKinds(env),
+  ];
 }

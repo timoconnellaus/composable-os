@@ -57,7 +57,7 @@ import {
   routineMailConnection,
   WOULD_HAVE_SENT,
 } from "../integrations/code.ts";
-import { hostFor, integrationRuntime } from "../integrations/runtime.ts";
+import { integrationRuntime } from "../integrations/runtime.ts";
 import { HOST_METHODS, type HostModule, isGatekeeperModule, isHostModule } from "./worker-code.ts";
 
 export const MAX_LOGS = 200;
@@ -756,7 +756,10 @@ export class RunHost extends RpcTarget {
       }
       let off = prepared.off;
       for (const row of prepared.toSend) {
-        const outcome = await hostFor(env, connection.connectionId).sendRoutineMail({
+        const send = integrationRuntime(env).sendRoutineMessage;
+        if (!send) throw new Error("This host sends no routine mail");
+        const outcome = await send({
+          connectionId: connection.connectionId,
           id: row.id,
           resource: connection.resource,
         });

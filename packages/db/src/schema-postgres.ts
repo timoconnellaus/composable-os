@@ -899,6 +899,46 @@ export interface CoreWorkflowStepsTable {
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
+export interface CoreConnectionStateTable {
+  connection_id: string;
+  part: string;
+  key: string;
+  value: ColumnType<JsonValue, JsonInput, JsonInput>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreConnectionSecretTable {
+  connection_id: string;
+  name: string;
+  sealed: string;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreConnectionActionTable {
+  connection_id: string;
+  resource_key: string;
+  action: number;
+  status: string;
+  body: ColumnType<JsonValue, JsonInput, JsonInput>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreConnectionEventTable {
+  connection_id: string;
+  event_id: string;
+  resource_key: string;
+  vendor: string;
+  type: string;
+  payload: ColumnType<JsonValue, JsonInput, JsonInput>;
+  received_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  delivered_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+}
+
 export interface CoreWorkflowEventsTable {
   id: string;
   instance_id: string;
@@ -4621,6 +4661,10 @@ export interface PostgresCoreDatabase {
   core_workflow_instances: CoreWorkflowInstancesTable;
   core_workflow_steps: CoreWorkflowStepsTable;
   core_workflow_events: CoreWorkflowEventsTable;
+  core_connection_state: CoreConnectionStateTable;
+  core_connection_secret: CoreConnectionSecretTable;
+  core_connection_action: CoreConnectionActionTable;
+  core_connection_event: CoreConnectionEventTable;
   core_automation_run_records: CoreAutomationRunRecordsTable;
   core_automation_runs: CoreAutomationRunsTable;
   core_automations: CoreAutomationsTable;
