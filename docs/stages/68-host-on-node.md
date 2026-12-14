@@ -692,7 +692,7 @@ Spec agreed (2026-12-14). Each build step changes its own line here (CONTRIBUTIN
 
 - **Step 3** — not built — needs: step 2 — Extension source as rows; `ExtensionWorkspace` deleted
 
-- **Step 4** — in progress — branch `aws/COS-89` — needs: step 2 — The Code Mode lease and the MCP OAuth store as rows; `CodeModeGate` and `OAUTH_KV` deleted (migration 1920: `core_code_mode_lease`, `core_oauth_kv`)
+- **Step 4** — in progress — branch `aws/COS-89` — needs: step 2 — The Code Mode lease and the MCP OAuth store as rows; `CodeModeGate` and `OAUTH_KV` deleted (migration 1756: `core_code_mode_lease`, `core_oauth_kv`)
 
 - **Step 5** — built — commit cb1af12f0 — The queue: jobs, schedules and firings, one-off wake-ups, the notices helper: `@composable-os/core/queue` and `@composable-os/db/notices`, migration 1755 (`core_jobs`, `core_schedule_firings`); not wired (step 8)
 

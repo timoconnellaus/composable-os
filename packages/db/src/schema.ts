@@ -3411,7 +3411,7 @@ export interface CorePendingActionRecordsTable {
 
 /** An OAuth authorization a user gave an MCP client (migration 0011). */
 /**
- * Migration 1920 (stage 68 step 4): Code Mode's lease, one per user at a time (in place of the
+ * Migration 1756 (stage 68 step 4): Code Mode's lease, one per user at a time (in place of the
  * CodeModeGate Durable Object).
  */
 export interface CoreCodeModeLeaseTable {
@@ -3421,7 +3421,7 @@ export interface CoreCodeModeLeaseTable {
 }
 
 /**
- * Migration 1920 (stage 68 step 4): the MCP OAuth provider's key-value store (in place of
+ * Migration 1756 (stage 68 step 4): the MCP OAuth provider's key-value store (in place of
  * OAUTH_KV): a key, its value, the metadata a listing returns and when it expires.
  */
 export interface CoreOAuthKvTable {

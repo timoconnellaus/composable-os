@@ -1,5 +1,5 @@
 // The MCP OAuth provider's store (ADR 0021, ADR 0032; stage 68 step 4): `core_oauth_kv` in the
-// client's schema (migration 1920), in place of the OAUTH_KV namespace. The same library
+// client's schema (migration 1756), in place of the OAUTH_KV namespace. The same library
 // (`@cloudflare/workers-oauth-provider`) keeps running; it is handed this object, which has the
 // methods of a key-value namespace it uses (get, put, delete, list) with their meaning:
 // - a key past its expiry reads as absent and is not listed; `sweepOAuthStore` deletes it (daily);

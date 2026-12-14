@@ -698,9 +698,9 @@ core_checklist_tick	ticked_at	TEXT	timestamptz	name-instant
 core_client_guard	object_type	TEXT	text	kysely-text	
 core_client_guard	record_id	TEXT	text	kysely-text	
 core_client_guard	clashes	INTEGER	bigint	kysely-number	
-core_code_mode_lease	user_id	-	text	judgment	migration 1920 (stage 68 step 4): no SQLite column
-core_code_mode_lease	token	-	text	judgment	migration 1920 (stage 68 step 4): no SQLite column
-core_code_mode_lease	expires_at	-	timestamptz	judgment	migration 1920 (stage 68 step 4): no SQLite column
+core_code_mode_lease	user_id	-	text	judgment	migration 1756 (stage 68 step 4): no SQLite column
+core_code_mode_lease	token	-	text	judgment	migration 1756 (stage 68 step 4): no SQLite column
+core_code_mode_lease	expires_at	-	timestamptz	judgment	migration 1756 (stage 68 step 4): no SQLite column
 core_connected_app	id	TEXT	text	kysely-text	
 core_connected_app	user_id	TEXT	text	kysely-text	
 core_connected_app	client_id	TEXT	text	kysely-text	
@@ -1514,10 +1514,10 @@ core_notifications	dedupe_key	TEXT	text	kysely-text
 core_notifications	read_at	TEXT	timestamptz	name-instant	
 core_notifications	created_at	TEXT	timestamptz	name-instant	
 core_notifications	human_only	INTEGER	boolean	check-boolean	
-core_oauth_kv	key	-	text	judgment	migration 1920 (stage 68 step 4): no SQLite column
-core_oauth_kv	value	-	text	judgment	migration 1920 (stage 68 step 4): no SQLite column
-core_oauth_kv	metadata	-	jsonb	judgment	migration 1920 (stage 68 step 4): no SQLite column
-core_oauth_kv	expires_at	-	timestamptz	judgment	migration 1920 (stage 68 step 4): no SQLite column
+core_oauth_kv	key	-	text	judgment	migration 1756 (stage 68 step 4): no SQLite column
+core_oauth_kv	value	-	text	judgment	migration 1756 (stage 68 step 4): no SQLite column
+core_oauth_kv	metadata	-	jsonb	judgment	migration 1756 (stage 68 step 4): no SQLite column
+core_oauth_kv	expires_at	-	timestamptz	judgment	migration 1756 (stage 68 step 4): no SQLite column
 core_order	id	TEXT	text	kysely-text	
 core_order	person_id	TEXT	text	kysely-text	
 core_order	email	TEXT	text	kysely-text	
