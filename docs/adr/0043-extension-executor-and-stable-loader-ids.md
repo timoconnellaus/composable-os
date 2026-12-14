@@ -219,3 +219,16 @@ scope with `wrangler check startup` and fails over 100 ms of JavaScript and garb
 the runner's main module (`src/index.ts`) is shells that load the runner's code
 (`src/runner.ts`) at the first event. v0.1.0-beta.32's runner was refused at upload for its
 startup CPU (10021).
+
+## Amended 2026-12-15 (stage 68, ADR 1311): the Sandbox port, and no bundle budget
+
+The rule stands: code that runs more than once is asked for by a stable id, and only Code Mode's
+script is throwaway. What it runs on changed. `LOADER` is now the Sandbox port
+(`@composable-os/db/sandbox`), which keeps the Worker Loader's shape (`get(key, code)`,
+`load(code)`, the checker by its own key) so the executor, the checker and Code Mode did not change.
+On the Node host its implementation is the local sandbox, a child process per key
+(`@composable-os/db/local-sandbox`), allowed only in development and tests and not a boundary; a
+deployment's is the Lambda function of stage 69, where ADR 1310 decision 18 sets the boundary.
+The per-run host object's `call(module, method, args)` stays the code's only way out. The runner is no longer uploaded as a Worker, so its main-module budget and the startup check are
+deleted with `apps/runner/scripts/bundle-budget.mjs` (ADR 1230's note of the same day). The text
+modules (the SDK bundle, the checker, the shipped packs) are still bundled as text.

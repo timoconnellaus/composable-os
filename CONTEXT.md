@@ -119,9 +119,55 @@ _Avoid_: platform (that is Composable OS), cloud, backend, provider (a provider 
 payment's)
 
 **Host**
-The trusted Workers of one deployment: the app Worker (staff UI, `/mcp`, the operations registry
-and approval pipeline and, from stage 23, the HTTP surface), the runner Worker and the gatekeeper
-Workers. Client apps and extension code reach it only through operations.
+The trusted code of one deployment: the app (staff UI, `/mcp`, the operations registry and
+approval pipeline and, from stage 23, the HTTP surface), the runner and the gatekeepers. Client
+apps and extension code reach it only through operations. Since stage 68 (ADR 1311) it is one Node
+image run as **processes** by **role**, with the runner called in process; before, it was the app
+Worker, the runner Worker and the gatekeeper Workers, and the gatekeepers stay Workers until stage
+73.
+
+**Role** (of a process; stage 68, ADR 1311)
+What one process of the host runs, from `COS_ROLE`: `web` (HTTP: pages, the API, `/mcp`, a
+client's own web domain), `worker` (the **schedules**, the **jobs** and the **workflow engine**) or
+`all` (both, for local development and the tests). `connections` is reserved for stage 73. Both
+roles hold the runner's code and call it as a function.
+_Avoid_: service, server (for one role), Worker (for the Node host)
+
+**Job** (the queue's; stage 68, ADR 1311)
+A row in `core_jobs` in the client's own schema: background work of one kind (`automation-event`,
+`routine-delivery`, `workflow-slice`), with its payload, due time, attempts, claim and state
+(waiting, done or **dead**). It is enqueued in the batch of the change that causes it, so it exists
+exactly when that change committed; the `worker` claims it, runs it, and retries it by its kind's
+rules. A job that fails its last retry is **dead**: kept 30 days with its last error, shown to the
+operator, run by nobody. A **one-off wake-up** is a job with a key: setting it again replaces it.
+Not the Jobs pack's **Job** (a piece of trade work) or an assistant's **job** (an agent).
+_Avoid_: message, task, queue item
+
+**Schedule** and **firing** (stage 68, ADR 1311)
+A schedule is an entry in the host's list in code (a name, a cron expression in UTC, a handler):
+the runner's minute tick, the app's ten-minute steps and its daily maintenance. Each minute the
+`worker` fires what is due for each client it serves; a firing is the row keyed by schedule and
+minute that keeps it from running twice. "The minute cron" in older text is the minute schedule.
+_Avoid_: cron trigger (that was Cloudflare's)
+
+**Notice** (stage 68, ADR 1311)
+A Postgres `NOTIFY` a process sends and another hears on its one listening connection: a hint with
+an id as its payload, never the data, delivered only if the transaction that sent it commits. A
+commit that enqueued jobs sends one on `cos_jobs` naming its **job scope**; the minute tick catches
+up anything a lost notice missed.
+_Avoid_: event (that is an automation's), message
+
+**Job scope** (stage 68, ADR 1311)
+The schema a job is in, as the `worker` names it: a client's id, `single` for a single-client
+deployment, or `<scope>~draft` for a builder's draft over its preview copy. A scope that is not
+served (paused, moving, behind) runs nothing; its jobs wait.
+
+**Workflow engine** (stage 68, ADR 1311)
+The host's own durable runs over three tables in the client's schema: an instance, its named
+steps' stored outcomes, and the events sent to it. `run` is replayed from the top in **slices**
+(jobs), each step's outcome returned on replay, so a step that finished runs once; a sleep or a
+wait ends the slice and sets a wake-up. `AutomationWorkflow` runs on it, in the shape it had on
+Cloudflare Workflows.
 
 **Org**
 The organisation that owns a deployment. Its users, settings and policy live in that deployment.
@@ -458,13 +504,18 @@ runs no code: the executor does. Before stage 68 it was an `@cloudflare/computer
 with a git repository per extension.
 
 **Executor**
-What runs extension code, from cos-runner's stateless entrypoint (and from Workflow steps in stage
-5). Each run gets a Dynamic Worker from `LOADER.get` with a **stable loader id**, and its context
-arrives as RPC arguments.
+What runs extension code, from the runner (and from workflow steps). Each run gets its code from
+the **Sandbox port**'s `get` with a **stable loader id**, and its context arrives as RPC arguments.
 _Avoid_: sandbox host (for the DO)
 
+**Sandbox port** and **local sandbox** (stage 68, ADR 1311)
+Where pack, extension and Code Mode code runs (`LOADER`, `@composable-os/db/sandbox`), in the
+Worker Loader's shape: code by a stable key, throwaway code, and the type checker. The local
+sandbox is a child process per key on a developer's machine, allowed only in development and tests
+and never a boundary. A deployment's is the Lambda function of stage 69.
+
 **Stable loader id**
-The deterministic Worker Loader id of code that runs more than once. For a tool it hashes the
+The deterministic sandbox key (the Worker Loader's id before stage 68) of code that runs more than once. For a tool it hashes the
 extension id, commit, host-module set, SDK and runtime hash, contract version and compatibility
 settings. The same inputs always mean the same code. Only throwaway code (Code Mode scripts) runs
 without one, through `load()`.
@@ -943,9 +994,9 @@ event (`email.received`, `meeting.updated`). Kept 90 days; cos-runner's minute c
 into `webhook` and `syncEvent` triggers and marks them consumed.
 
 **Outbox** (automation events)
-Where an operation's automation events are written in the same batch as its change, sent to the
-queue after commit and deleted; cos-runner's cron retries any that are left, so a failed send
-never loses an event.
+Where an operation's automation events were written in the same batch as its change, sent to the
+queue after commit and deleted (ADR 0171). Since stage 68 the events are **jobs** in that batch,
+and the outbox table is gone (migration 1758).
 
 **Principal**
 The authenticated caller of a request: `{ userId, email, name, roles }`, resolved by the identity
@@ -1343,10 +1394,11 @@ the staff one is then the client's staff address.
 _Avoid_: vanity domain, custom domain (that is a Workers Custom Domain)
 
 **cos-front** (stage 66 step 8; ADR 0619)
-The Worker of a fleet that receives every request for a client's own domain, looks the hostname
-up exactly in the registry, and hands the request to that client's **web target** with the client
-fixed by itself, never by the request. It holds no client's database and no secret. Its one
-target today is a holding page; stage 75 step 5 adds the client's published version.
+The Worker of a fleet that received every request for a client's own domain, looked the hostname
+up exactly in the registry, and handed the request to that client's **web target** with the client
+fixed by itself, never by the request. Since stage 68 the `web` process does this (`frontFetch`),
+and `apps/front` is deleted. Its one target today is a holding page; stage 75 step 5 adds the
+client's published version.
 
 **Same-origin write** (stage 66 step 8; ADR 0619)
 On a host of many clients, every state-changing request is refused unless it comes from the exact
@@ -1412,16 +1464,15 @@ of a Durable Object (the proof the host's, of the client, its secret generation 
 sender cannot choose it, and the consumer refuses what has none.
 _Avoid_: tenant tag
 
-**Fan-out** (stage 66; ADR 0615)
-How a many-client host runs a cron: the tick sends one message per client served to the Worker's
-own fan-out queue (`CLIENT_FANOUT`) and does no client's work; each client's tick runs as its
-message is consumed, in its environment, acked or retried alone.
+**Fan-out** (stage 66; ADR 0615; deleted in stage 68)
+How a many-client host on Workers ran a cron: one message per client served on the Worker's own
+fan-out queue (`CLIENT_FANOUT`). On the Node host the `worker`'s minute tick visits each client
+served itself.
 
-**Parking** (stage 66; ADR 0615)
-What a many-client host does with a queue message for a client it does not serve for a while
-(paused, moving, behind): it waits on the Worker's own parking queue (`CLIENT_PARKING`), counted
-and capped per client by a ledger, and is handled when the client is served again, or given up and
-reported as a dead letter.
+**Parking** (stage 66; ADR 0615; deleted in stage 68)
+What a many-client host on Workers did with a queue message for a client it did not serve for a
+while: it waited on a parking queue (`CLIENT_PARKING`), counted by a ledger per client. On the Node
+host that client's **jobs** wait in its own schema and run once it is served again.
 
 **Plan**
 Free, Team, Business or Enterprise (ADR 0211). Said alone, "plan" means this hosted plan; what a
@@ -1750,8 +1801,8 @@ for the **public limit** (ADR 0940).
 The host's rate limits on calls to operations open to the public (ADR 0940): per client address for
 floods only, set high (600 reads, 120 writes a minute), since many people share one address; and
 per caller, tight (10 a minute per signed-in account or guest order), on order starts, checkout,
-code checks and form answers. In the Workers Rate Limiting binding, keyed by a hash of the address
-(an IPv6 address by its /64). Over either: `rate_limited`, HTTP 429.
+code checks and form answers. Counted in the `web` process (stage 68, ADR 1311; the Workers Rate
+Limiting binding before), keyed by a hash of the address (an IPv6 address by its /64). Over either: `rate_limited`, HTTP 429.
 _Avoid_: edge rule (that is the deployment's own, optional, at Cloudflare's zone)
 
 **Audience**
@@ -1904,7 +1955,8 @@ The one Durable Object per client (`LiveRoom`, named `live` in the client's name
 hibernatable sockets of everyone watching that client's records, at `/api/v1/live` and the desk
 origin's `/live`. It keeps each socket's topics, numbered in the order its tickets named them, and
 sends `{"changed":[n,…]}`, coalesced over 250 ms. A commit in cos-app tells it directly; one in
-cos-runner comes back with a tool's answer or on cos-routine-delivery (ADR 1031).
+cos-runner comes back with a tool's answer or on cos-routine-delivery (ADR 1031). The Node host does
+not run it: live screens are off from stage 68 until stage 74 replaces it with **notices**.
 _Avoid_: channel, hub (the client package's side, which keeps one socket per host)
 
 **API contract**
