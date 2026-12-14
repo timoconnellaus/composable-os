@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { textModules } from "@composable-os/config/text-modules";
 import { hostAlias, productsAlias } from "@composable-os/product/node";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
@@ -26,26 +26,6 @@ function gitCommit(): string {
 
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const here = (file: string) => fileURLToPath(new URL(file, import.meta.url));
-
-/**
- * The runner's generated text modules (`*.txt`: the SDK bundle, the checker, the shipped packs,
- * apps/runner/scripts/bundle.mjs) as strings, as the Workers' Text modules were.
- */
-function textModules(): Plugin {
-  return {
-    name: "cos-text-modules",
-    enforce: "pre",
-    load(id) {
-      const file = id.split("?")[0] ?? id;
-      if (!file.endsWith(".txt") || id.includes("?")) return null;
-      // A JavaScript module: Rolldown would otherwise read a `.txt` as text a second time.
-      return {
-        code: `export default ${JSON.stringify(readFileSync(file, "utf8"))};`,
-        moduleType: "js",
-      };
-    },
-  };
-}
 
 // The app on Node (stage 68 step 7, ADR 1310): TanStack Start built for Node, the runner bundled
 // in (src/node/host.ts constructs it in process), and every dependency in the server bundle

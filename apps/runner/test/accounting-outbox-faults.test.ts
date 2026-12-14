@@ -7,7 +7,7 @@
 // person's details stay where an erase can clear them; an entry left in Approvals is recorded
 // once a person decides it there. Through the real integration host against the fake books,
 // with the host's answer changed only where the fake cannot be made to give it.
-import { env } from "cloudflare:workers";
+
 import {
   APPLIED_LOOKUP_MINUTES,
   accountingDue,
@@ -18,6 +18,7 @@ import {
   STALE_MS,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type Books,

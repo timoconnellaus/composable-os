@@ -8,7 +8,6 @@
 // tests run the real checks on real extensions): a tool no test names, a test marked to fail, and
 // a hand-written <select>. Everything on this side of the binding is the real code.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type ExtensionHost,
@@ -16,6 +15,7 @@ import {
   type SandboxIssue,
 } from "@composable-os/core";
 import { catalogue, jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runChecks, timingLine } from "../src/checks/sandbox.ts";
 import { extensionHost } from "../src/runner.ts";

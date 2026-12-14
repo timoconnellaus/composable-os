@@ -2,8 +2,9 @@
 // Stage 7b: test mode for a proposed (not yet installed) automation (ADR 0133 amendment). The
 // extension is written and proposed (committed, an extension.apply pending action), never
 // installed; automation.test with `proposal` runs its automation at the proposed commit.
-import { env } from "cloudflare:workers";
+
 import type { ActingUser, AutomationTestReport } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { automationHost } from "../src/automations/host.ts";
 import { toolWorkerId } from "../src/executor/worker-code.ts";

@@ -3,7 +3,7 @@
 // runner reaches them through the real integration host as the host (`callAsHost`, purpose
 // `accounting`). Entries are queued as steps 5 and 6 will queue them (`queuePost`), with the
 // mapping's keys where the books' refs go.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type Actor,
@@ -14,6 +14,7 @@ import {
   runAccounting,
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, unique } from "./helpers.ts";

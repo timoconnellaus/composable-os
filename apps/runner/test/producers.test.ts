@@ -1,7 +1,7 @@
 // Saved A2UI producers on their stable worker (ADR 0043, ADR 0346): one id per version, reused for
 // every viewer; no model and no network; read operations only; and two people's concurrent runs
 // on one warm worker never mix.
-import { env } from "cloudflare:workers";
+
 import { prepareCard, producerRef } from "@composable-os/agent-a2ui";
 import {
   type ActingUser,
@@ -10,6 +10,7 @@ import {
   invokeByName,
   type ProducerRun,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildProducer, producerWorkerId } from "../src/extensions/producers.ts";
 import { extensionHost } from "../src/runner.ts";

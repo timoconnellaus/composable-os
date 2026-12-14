@@ -11,7 +11,7 @@
 // `call(module, method, args)` is the code's only way out. The code has no network and no bindings.
 //
 // Its implementations: the local sandbox, a child process per key on the developer's machine
-// (apps/app/src/node/sandbox.ts; not a boundary, refused outside development and tests), and stage
+// (local-sandbox.ts; not a boundary, refused outside development and tests), and stage
 // 69's Lambda function. Until stage 68 step 11 the Workers test pool's LOADER is one too.
 
 /** The code a sandbox runs: ES modules by path, and which of them is the entry. */

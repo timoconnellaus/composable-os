@@ -3,9 +3,10 @@
 // between the books' answer and the record, two runs at once, a storm of refusals and a
 // fortnight's outage each end with every entry in the books exactly once (counted at the fake),
 // in order, and none lost. One run is bounded whatever the backlog.
-import { env } from "cloudflare:workers";
+
 import { LOOKUPS_PER_RUN, runAccounting, SENDS_PER_RUN, STALE_MS } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type Books,

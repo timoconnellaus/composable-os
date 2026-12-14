@@ -1,0 +1,21 @@
+// The runner's Node suite (stage 68 step 11): after @composable-os/db/testing/postgres-env-db.ts
+// has put the file's schema in `env.DB`, the bindings the Node host gives the runner
+// (apps/app/src/node/host.ts): the in-process rate limits, the bucket (a part of the local S3's of
+// the file's own) and the local sandbox; then the runner is started with it, as the host starts it.
+import { processRateLimits } from "@composable-os/core/rate-limits";
+import { localSandbox } from "@composable-os/db/local-sandbox";
+import { env } from "@composable-os/db/testing/env";
+import { testBucket } from "@composable-os/db/testing/s3";
+import { afterAll } from "vitest";
+import { startRunner } from "../../src/runner.ts";
+
+const bindings = env as unknown as Record<string, unknown>;
+const limits = processRateLimits({ processes: ["web", "worker"], maxKeys: 100_000 });
+Object.assign(bindings, limits.bindings);
+bindings.BLOBS = testBucket();
+const sandbox = localSandbox();
+bindings.LOADER = sandbox;
+
+startRunner(env as unknown as Env);
+
+afterAll(() => sandbox.close());

@@ -2,7 +2,6 @@
 // run, plain and Jev gates before anything is sent, a record trigger's conditions as its owner,
 // the kill switch, snooze, a deactivated owner, and the message queued for cos-app.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   choiceAnswer,
@@ -13,6 +12,7 @@ import {
 } from "@composable-os/core";
 import { ROUTINE_DELIVERY_RULES } from "@composable-os/core/queue";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { dispatchAutomationMessages } from "../src/automations/dispatch.ts";
 import {

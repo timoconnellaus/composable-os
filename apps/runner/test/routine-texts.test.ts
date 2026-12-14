@@ -13,7 +13,7 @@
 //   - a text not handed over (a full pending pool) is back as it was, its spend given back, and
 //     goes on the next try (criterion 12);
 //   - the textable number and the claim read a bounded number of statements (criterion 21).
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -32,6 +32,7 @@ import {
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";

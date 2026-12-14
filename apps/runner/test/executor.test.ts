@@ -2,7 +2,6 @@
 // state left in a reused worker, deadlines, the build/check cache by content hash, and Code Mode's
 // write permission, per-user concurrency and rate limit.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type ExtensionHost,
@@ -13,6 +12,7 @@ import {
   withCodeModeRateLimit,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { Executor } from "../src/executor/executor.ts";
 import { checkerWorkerId, manifestWorkerId, toolWorkerId } from "../src/executor/worker-code.ts";
@@ -247,7 +247,7 @@ describe("deadlines", () => {
     await expect(callWith(host, admin, `x.${id}.late`, {})).rejects.toMatchObject({
       details: expect.objectContaining({ code: "timeout" }),
     });
-    await scheduler.wait(600);
+    await new Promise((resolve) => setTimeout(resolve, 600));
     const late = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_extension_kv WHERE extension_id = ? AND key = 'late'",
       id,

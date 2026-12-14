@@ -6,7 +6,7 @@
 // connection of their own and back; unverifying the domain stops it; and each client's is its own.
 // A client of this file's own (gym-h), added as `cos client add` and `cos client sender verify`
 // write the registry, so gym-a's and gym-b's rows stay as the other files need them.
-import { env } from "cloudflare:test";
+
 import {
   type ActingUser,
   customerCodeEmail,
@@ -33,6 +33,7 @@ import {
   recordSchemaVersion,
   setClientStatus,
 } from "@composable-os/db/registry-writes";
+import { env } from "@composable-os/db/testing/env";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
 import {
   asD1,

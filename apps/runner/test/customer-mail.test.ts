@@ -4,7 +4,7 @@
 //
 // The real integration host and the fake provider's outbox, as notification-preferences.test.ts
 // uses them.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   CUSTOMER_MAIL_ORIGIN,
@@ -15,6 +15,7 @@ import {
   SYSTEM_USER,
   sendCustomerCode,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";

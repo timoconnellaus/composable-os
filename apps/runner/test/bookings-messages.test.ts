@@ -11,7 +11,7 @@
 // runs to finish. The minute scan of the triggers counted in minutes is run with a chosen clock
 // (`runMomentDateRelative`). A redelivered message, or a second tick over the same moment, starts
 // nothing more.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type AutomationQueueMessage,
@@ -27,6 +27,7 @@ import {
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dispatchAutomationMessages, runDeferredDue } from "../src/automations/dispatch.ts";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";

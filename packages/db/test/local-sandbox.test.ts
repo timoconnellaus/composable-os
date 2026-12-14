@@ -2,7 +2,7 @@
 // warm and its module state with it; throwaway code is not; the run's host is called back; there
 // is no network; a call past its limit ends its process; code that fails to load fails the call.
 import { afterAll, describe, expect, it } from "vitest";
-import { localSandbox } from "../src/node/sandbox.ts";
+import { localSandbox } from "../src/local-sandbox.ts";
 
 const sandbox = localSandbox({ idleMs: 60_000 });
 afterAll(() => sandbox.close());

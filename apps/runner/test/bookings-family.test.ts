@@ -8,7 +8,6 @@
 //   - a member who is not linked naming the child is answered as for a Person who does not exist;
 //   - ending the link stops all of it at once; the bookings made stay.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -16,6 +15,7 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";

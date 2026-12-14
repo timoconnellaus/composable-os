@@ -4,13 +4,14 @@
 // (`rate_limited`), the run waits (held, the admins told) rather than failing, and once the queue
 // has room its emails are sent, each member's once (routine email, ADR 0590). Its own file: it fills
 // a sender's queue.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type InvocationContext,
   invokeByName,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { HELD_REASON } from "../src/automations/run.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";

@@ -5,9 +5,10 @@
 // mapping, and a mapping changed before an entry is sent applies to it; a connection that is not
 // active or books in another currency block everything and the admins are told once; the daily
 // pass builds each settled day once, from 02:00 in the organisation's zone.
-import { env } from "cloudflare:workers";
+
 import { DAYS_PER_RUN, type DayBuilder, runAccountingDue } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { minuteTick } from "../src/runner.ts";
 import {

@@ -1,8 +1,9 @@
 // The extension workspace as rows (stage 68 step 3): the runner's workspace is the client's own
 // schema, and in a builder's draft scope it is live's, as the one Durable Object was for both: a
 // commit the builder makes on the preview copy is there at Publish (ADR 1091, build/extension.ts).
-import { env } from "cloudflare:workers";
+
 import { previewCopyOf } from "@composable-os/db/client-draft";
+import { env } from "@composable-os/db/testing/env";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { extensionWorkspace } from "../src/runner.ts";

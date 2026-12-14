@@ -2,7 +2,6 @@
 // A small extension with one automation per trigger type and behaviour the engine tests need
 // (ADR 0130). It does not depend on Deals.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type AutomationQueueMessage,
@@ -10,6 +9,7 @@ import {
   invokeByName,
   memoryEventSink,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { dispatchAutomationMessages } from "../src/automations/dispatch.ts";
 import { automationHost } from "../src/automations/host.ts";
 import { rawSql } from "./database.ts";

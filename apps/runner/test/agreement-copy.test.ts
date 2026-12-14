@@ -9,7 +9,6 @@
 // - an acceptance's copy, from the acceptance's own row, reaches the address it holds.
 // All text here is fixture text.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type InvocationContext,
@@ -19,6 +18,7 @@ import {
   sendAgreementCopies,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";

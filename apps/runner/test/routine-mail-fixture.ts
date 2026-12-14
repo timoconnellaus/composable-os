@@ -1,7 +1,7 @@
 // What the routine mail tests share (ADR 0590): Programs, Bookings and Memberships as shipped, an
 // email-send connection bound to every Bookings automation that mails, routine email turned on,
 // and the members, passes, classes and bookings the tests make.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -12,6 +12,7 @@ import {
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, expect } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";

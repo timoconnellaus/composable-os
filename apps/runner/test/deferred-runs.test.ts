@@ -3,7 +3,6 @@
 // holds another's back; a retry or a manual run over the rail is reported as waiting its turn
 // (with its id), keeps its journal and the run its chain began with, and is not asked twice.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type AutomationDefinition,
@@ -12,6 +11,7 @@ import {
   type RunCandidate,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { DEFERRED_REASON, runDeferredDue, startRuns } from "../src/automations/dispatch.ts";
 import { automationHost } from "../src/automations/host.ts";

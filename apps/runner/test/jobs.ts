@@ -3,13 +3,14 @@
 // in a schema with the runner's kinds, as the worker does, until nothing is due now; and
 // `runWorkflows` runs the instances made inside it to their end, with sleeps and retry delays
 // taken out (Workflows' `disableSleeps` and `disableRetryDelays`), a wait for an event left as it is.
-import { env } from "cloudflare:workers";
+
 import { type RunDueResult, runDue } from "@composable-os/core/queue";
 import {
   DEFAULT_STEP_RETRIES,
   type StepConfig,
   type WorkflowStep,
 } from "@composable-os/core/workflows";
+import { env } from "@composable-os/db/testing/env";
 import { vi } from "vitest";
 import { configureAutomationEngines, runnerJobKinds } from "../src/automations/engine.ts";
 import { db } from "./helpers.ts";

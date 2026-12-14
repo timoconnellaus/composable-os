@@ -1,18 +1,18 @@
 // A new cos-app isolate's check of the shipped extensions (issue #558): when the last install
 // finished and nothing has changed since, `installShipped` is one read of the client's database
 // and one check that the workspace holds the recorded commits, with no install (shipped-stamp.ts).
-// The real runner, the real workspace (rows in the client's schema, stage 68 step 3) and Worker
-// Loader, on a fresh database: a single-client deployment, whose packs are still installed on
+// The real runner, the real workspace (rows in the client's schema, stage 68 step 3) and the
+// local sandbox, on a fresh database: a single-client deployment, whose packs are still installed on
 // first use. Whether an install ran is read from the workspace's rows: every commit of shipped
 // source moves its extension's revision, and the fast path writes none.
-import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import { HOST_ONLY_META } from "@composable-os/db/postgres-transfer";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
 import Runner, { ClientRunner, extensionWorkspace } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin } from "./helpers.ts";
+import { executionContext } from "./execution-context.ts";
 
 /** This deployment with no Worker Loader: an install's checks fail. */
 const withoutLoader = (): Env => {
@@ -130,7 +130,7 @@ describe("installShipped's record of the last install", () => {
   });
 
   it("keeps an install going after its caller has gone (the runner's own waitUntil)", async () => {
-    const ctx = createExecutionContext();
+    const ctx = executionContext();
     const kept: Promise<unknown>[] = [];
     const waitUntil = ctx.waitUntil.bind(ctx);
     ctx.waitUntil = (work: Promise<unknown>) => {
@@ -139,7 +139,7 @@ describe("installShipped's record of the last install", () => {
     };
     await new Runner(ctx, env).installShipped();
     expect(kept).toHaveLength(1);
-    await waitOnExecutionContext(ctx);
+    await ctx.settled();
   });
 
   it("is a record exports leave out and imports delete", () => {

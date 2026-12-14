@@ -1,10 +1,14 @@
-import { env, exports } from "cloudflare:workers";
+import { env } from "@composable-os/db/testing/env";
 import { getMigrationLevel } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
+import Runner from "../src/runner.ts";
+import { executionContext } from "./execution-context.ts";
+
+const runner = new Runner(executionContext(), env as unknown as Env);
 
 describe("cos-runner RPC", () => {
   it("answers ping", async () => {
-    const result = await exports.default.ping();
+    const result = await runner.ping();
     expect(result).toMatchObject({ ok: true, worker: "cos-runner" });
     expect(Date.parse(result.time)).not.toBeNaN();
   });
@@ -14,7 +18,7 @@ describe("cos-runner RPC", () => {
   });
 
   it("serves nothing over HTTP (it is reached over RPC)", async () => {
-    const response = await exports.default.fetch("http://runner/anything");
+    const response = await runner.fetch("http://runner/anything");
     expect(response.status).toBe(404);
   });
 });

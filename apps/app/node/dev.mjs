@@ -38,7 +38,7 @@ const source = {
   ...process.env,
   COS_ROLE: process.env.COS_ROLE ?? "all",
   NODE_ENV: "development",
-  // Pack and Code Mode code in child processes (src/node/sandbox.ts, stage 68 step 10).
+  // Pack and Code Mode code in child processes (@composable-os/db/local-sandbox, stage 68 step 10).
   COS_SANDBOX: process.env.COS_SANDBOX ?? "local",
   PORT: String(PORT),
   HOST: process.env.HOST ?? "localhost",

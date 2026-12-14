@@ -12,7 +12,7 @@
 //   - a host kind's email, asked for by host code, goes through the same queue and gatekeeper;
 //   - preparing one message for one recipient on every channel reads a bounded number of
 //     statements (the cost test).
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type ChannelReach,
@@ -31,6 +31,7 @@ import {
 } from "@composable-os/core";
 import { flag, jsonColumn } from "@composable-os/db";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";

@@ -6,8 +6,8 @@
 // email clears only what that email showed and its own address, and a rejection marks nothing
 // (E1). Also: an erased person's orders keep no mark.
 
-import { env } from "cloudflare:workers";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import { rawSql } from "./database.ts";

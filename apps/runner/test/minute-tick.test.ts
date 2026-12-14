@@ -1,8 +1,9 @@
 // The minute cron and the kill switch (ADR 0164 amendment): while it is engaged, by an admin or
 // by the self-updater for the length of an update, a tick runs no step: integration events are not consumed and notifications are not delivered. The work
 // waits and the first tick after release does it.
-import { env } from "cloudflare:workers";
+
 import { AUTOMATION_SETTINGS, automationControlFor } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { minuteTick } from "../src/runner.ts";
 import { rawSql } from "./database.ts";

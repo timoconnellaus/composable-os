@@ -11,7 +11,6 @@
 // preview; approved, the fake outbox has sent it to the user. With email turned off again, the
 // next notice stays in-app: nothing goes out.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type InvocationContext,
@@ -19,6 +18,7 @@ import {
   PendingApprovalError,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";

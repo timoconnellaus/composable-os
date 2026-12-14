@@ -5,8 +5,9 @@
 // with nothing new is one provider call; a quiet minute is one indexed read; a failing provider
 // is retried later while the cron's other steps run. Proof e of the step; the figures themselves
 // are worked out by hand in packages/core/test/finance-payouts.test.ts.
-import { env } from "cloudflare:workers";
+
 import { invokeByName, PAYOUT_CALLS_PER_RUN, runPayoutsDue } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { minuteTick } from "../src/runner.ts";

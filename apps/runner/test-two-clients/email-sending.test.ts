@@ -5,7 +5,7 @@
 // mail.gym-a.test; never from gym-b's, nor from gym-b's unverified one, nor from the deployment's
 // list; a client with none is refused; a sign-in code, an invite and a notification for gym-a are
 // from gym-a's domain with gym-a's links; and nothing of gym-b's is in gym-a's mail or its stored bodies.
-import { env } from "cloudflare:test";
+
 import {
   type ActingUser,
   customerCodeEmail,
@@ -36,6 +36,7 @@ import {
   removeClientRows,
   setClientStatus,
 } from "@composable-os/db/registry-writes";
+import { env } from "@composable-os/db/testing/env";
 import {
   SENDER_DOMAINS,
   setUpTwoClients,

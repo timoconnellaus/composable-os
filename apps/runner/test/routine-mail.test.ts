@@ -13,9 +13,10 @@
 //   - the kind switched off: nothing sent, nothing queued;
 //   - the Cautious preset, and over the daily cap per recipient: held.
 // The deploy floor's review and deny are tested in packages/core/test/routine-mail.test.ts.
-import { env } from "cloudflare:workers";
+
 import { type InvocationContext, prepareRoutineMail } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it, vi } from "vitest";
 import { automationHost } from "../src/automations/host.ts";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";

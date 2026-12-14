@@ -2,8 +2,9 @@
 // events poll (the unconsumed partial index), run-as binding lookups (primary key and the live
 // connection index), and revocation, on tables seeded
 // so an unindexed read would show.
-import { env } from "cloudflare:workers";
+
 import { liveBinding, loadBindings, revokeBindingsPlan } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { pollIntegrationEvents } from "../src/automations/integration-events.ts";
 import { type RawStatement, rawSql } from "./database.ts";

@@ -2,7 +2,7 @@
 // Platform AI, tagged with this deployment's tenant by host code. Whatever an extension passes
 // (the text, the fields, the labels, extra arguments) never reaches a header, so it cannot bill
 // its usage to another tenant or turn payload logging back on.
-import { env } from "cloudflare:workers";
+import { env } from "@composable-os/db/testing/env";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runModelRole } from "../src/extensions/ai.ts";
 

@@ -4,7 +4,7 @@
 // else reaches the connection: `integration.call`, the integration host's `call` (Code Mode's and
 // an extension's `codemode:<gatekeeper>` go through it) and a session opened for code are
 // refused for every caller (`accounting_host_only`).
-import { env } from "cloudflare:workers";
+
 import {
   ACCOUNTING_HOST_ONLY,
   type ActingUser,
@@ -13,6 +13,7 @@ import {
   invokeByName,
   keepsBooks,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { GATEKEEPER_MODULES } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { hostFor, integrationRuntime } from "../src/integrations/runtime.ts";

@@ -1,23 +1,24 @@
-// The local sandbox (stage 68 step 10, ADR 1310 decision 25): the Sandbox port on the developer's
-// machine, a child process per key (node/sandbox-child.mjs). `get(key)` keeps the key's process
+// The local sandbox (stage 68 step 10, ADR 1310 decision 25; in packages/db beside its port since
+// step 11, so the app's and the runner's tests both run code in it): the Sandbox port on the developer's
+// machine, a child process per key (local-sandbox-child.mjs). `get(key)` keeps the key's process
 // while it is used and for a while after, as a warm isolate was kept; `load(code)` starts one for a
 // single call. A call's limit (`cpuMs`, which the executor gives as the run's timeout) ends the
 // process if the call outlives it, so a runaway script stops. It is not a security boundary: the
-// Node host refuses COS_SANDBOX=local outside development and tests (settings.ts). The deployment's
+// Node host refuses COS_SANDBOX=local outside development and tests (apps/app/src/node/settings.ts). The deployment's
 // implementation is stage 69's Lambda function.
 import { type ChildProcess, fork } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { Sandbox, SandboxCode, SandboxWorker } from "@composable-os/db/sandbox";
+import type { Sandbox, SandboxCode, SandboxWorker } from "./sandbox.ts";
 
 /** How long a key's process is kept after its last call. */
 export const LOCAL_SANDBOX_IDLE_MS = 5 * 60_000;
 /** Past a call's own limit, how long before its process is ended. */
 const KILL_MARGIN_MS = 1_000;
 
-/** The child's entry, beside the dev entry (apps/app/node). */
+/** The child's entry, beside this module. */
 function childEntry(): string {
-  const path = fileURLToPath(new URL("../../node/sandbox-child.mjs", import.meta.url));
+  const path = fileURLToPath(new URL("./local-sandbox-child.mjs", import.meta.url).href);
   if (!existsSync(path)) {
     throw new Error(`The local sandbox's child entry is not at ${path}: run the host from source`);
   }

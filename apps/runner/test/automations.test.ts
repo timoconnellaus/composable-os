@@ -3,7 +3,6 @@
 // stable worker ids. Real Postgres, the queue of our own, the workflow engine (driven by
 // the test) and Worker Loader.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   AUTOMATION_EVENT_KIND,
@@ -19,6 +18,7 @@ import {
 import { enqueue } from "@composable-os/core/queue";
 import { flag, jsonColumn } from "@composable-os/db";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { env } from "@composable-os/db/testing/env";
 import { z } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {

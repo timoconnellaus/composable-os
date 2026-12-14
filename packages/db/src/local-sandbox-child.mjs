@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The local sandbox's child process (stage 68 step 10, ADR 1310 decision 25): one per sandbox key
-// (src/node/sandbox.ts starts it), running the code the Worker Loader ran: its modules written to a
+// (local-sandbox.ts starts it), running the code the Worker Loader ran: its modules written to a
 // directory of their own and imported, its entrypoint's methods called with the run's arguments,
 // and every object argument that is not plain data (the run's host) a proxy whose method calls go
 // back to the parent. It is not a security boundary: it runs only in development and tests, and

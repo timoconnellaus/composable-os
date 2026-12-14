@@ -3,8 +3,9 @@
 // auto-provisioned gatekeeper and binds a site; the integration host reaches the facet, which
 // serves the read-only booking-system contract. The host's own path to it (the sync kind
 // `booking-system`) and the rule that nothing else may call it are step 3.
-import { env } from "cloudflare:workers";
+
 import { type ActingUser, catalogueEntry, invokeByName } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { availableVendors, integrationRuntime } from "../src/integrations/runtime.ts";
 import { createAdmin, db, unique } from "./helpers.ts";

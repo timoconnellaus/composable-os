@@ -11,7 +11,7 @@
 //   (d) an approval card for a message to someone who stopped while it waited says so, and
 //       approving it sends nothing;
 //   (e) the assistant's refusal is the one plain answer, whatever the reason.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   addressHash,
@@ -24,6 +24,7 @@ import {
   suppress,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { HostQueue } from "../src/integrations/queue.ts";

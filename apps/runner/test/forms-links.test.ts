@@ -12,7 +12,7 @@
 // "Needs your attention" in My account and goes once answered; the receipt goes to a signed-in
 // member's own address once per answers, never for answers staff entered, and the fourth in a day
 // to one mailbox is not sent.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   addressHash,
@@ -27,6 +27,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";

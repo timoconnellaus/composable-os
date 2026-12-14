@@ -5,7 +5,6 @@
 // the internal kind, the org route "deal won → #sales" fired by the automation consumer exactly
 // once, and the minute cron's tick.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   installShippedExtensions,
@@ -14,6 +13,7 @@ import {
   seedRecordId,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";

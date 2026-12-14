@@ -8,7 +8,6 @@
 // - `callAs` runs a method that reads the schema registry outside any operation (test mode);
 // - a minute tick starts a client's due schedule automation.
 import { createExecutionContext } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   currentClientId,
@@ -24,6 +23,7 @@ import { environmentFor } from "@composable-os/db/client-environment";
 import { CLIENT_OBJECT, refreshOnEachCall } from "@composable-os/db/client-objects";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { clientPacks } from "@composable-os/db/registry";
+import { env } from "@composable-os/db/testing/env";
 import {
   setUpTwoClients,
   TWO_CLIENT_LABELS,

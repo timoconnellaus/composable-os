@@ -2,7 +2,7 @@
 // install that outlives its request (waitUntil's 30 s), so a client with many packs may need more
 // than one try. Each extension's install commits on its own, so the next try leaves the ones
 // already done as they are and installs the rest; no record is written until one finishes.
-import { env } from "cloudflare:workers";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { shippedExtensions } from "../src/extensions/shipped-list.ts";
 import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
