@@ -6,7 +6,7 @@
 // stage 67 step 5).
 import pg from "pg";
 import { assertSchemaName, EXTENSIONS_SCHEMA } from "../src/postgres.ts";
-import { baselineFrom, type PostgresBaseline } from "../src/postgres-files.ts";
+import { baselineFrom, migrationsFrom, type PostgresBaseline } from "../src/postgres-files.ts";
 import {
   baselineMigrationName,
   POSTGRES_MIGRATIONS_TABLE_SQL,
@@ -46,6 +46,12 @@ export const baseline = (): PostgresBaseline => {
   built ??= baselineFrom(byName);
   return built;
 };
+
+/**
+ * The migrations after the baseline (packages/db/postgres/migrations), in name order: what a test's
+ * schema gets after the baseline, as `cos client add` applies them (`migrateClientSchema`).
+ */
+export const migrations = () => migrationsFrom(byName);
 
 /** Every statement of the baseline, in the order it applies. */
 export const baselineStatements = (): string[] => [...baseline().statements];
@@ -96,6 +102,11 @@ export async function buildSchema(
       ...baselineStatements(),
       POSTGRES_MIGRATIONS_TABLE_SQL,
       `INSERT INTO core_migrations (name) VALUES ('${baselineMigrationName(baseline().version)}')`,
+      // The files after the baseline, each recorded, as migrateClientSchema leaves a client's.
+      ...migrations().flatMap((migration) => [
+        ...migration.queries,
+        `INSERT INTO core_migrations (name) VALUES ('${migration.name}')`,
+      ]),
     ];
     if (options.schemaVersion !== undefined) {
       all.push(

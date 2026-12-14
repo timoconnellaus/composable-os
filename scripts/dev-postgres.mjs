@@ -18,7 +18,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { devPostgresUrl, devSchemaName } from "../apps/app/dev-database.ts";
-import { baselineFrom } from "../packages/db/src/postgres-files.ts";
+import { baselineFrom, migrationsFrom } from "../packages/db/src/postgres-files.ts";
 import {
   baselineMigrationName,
   POSTGRES_MIGRATIONS_TABLE_SQL,
@@ -47,7 +47,31 @@ export function baselineFiles(dir = join(root, "packages/db/postgres")) {
     if (name.endsWith(".sql"))
       files[`triggers/${name}`] = readFileSync(join(dir, "triggers", name), "utf8");
   }
+  let migrations = [];
+  try {
+    migrations = readdirSync(join(dir, "migrations"));
+  } catch {
+    // No migration after the baseline.
+  }
+  for (const name of migrations) {
+    if (name.endsWith(".sql"))
+      files[`migrations/${name}`] = readFileSync(join(dir, "migrations", name), "utf8");
+  }
   return files;
+}
+
+/**
+ * The migrations after the baseline that `applied` (core_migrations' names) lacks, each with its
+ * record, as statements for one transaction: what migrateClientSchema applies to a client's schema.
+ */
+export function pendingMigrationStatements(migrations, applied = []) {
+  const done = new Set(applied);
+  return migrations
+    .filter((migration) => !done.has(migration.name))
+    .flatMap((migration) => [
+      ...migration.queries,
+      `INSERT INTO core_migrations (name) VALUES ('${migration.name}')`,
+    ]);
 }
 
 /**
@@ -70,13 +94,14 @@ export function baselineRecord(baseline) {
  * the baseline's schema version in core_meta, as a fleet client's schema has it
  * (createClientSchema), which is also what says the build finished.
  */
-export function buildTransactions(schema, baseline) {
+export function buildTransactions(schema, baseline, migrations = []) {
   if (!SCHEMA_NAME.test(schema) || schema.startsWith("pg_")) {
     throw new Error(`not a schema name: ${JSON.stringify(schema)}`);
   }
   const all = [
     ...baseline.statements,
     ...baselineRecord(baseline),
+    ...pendingMigrationStatements(migrations),
     ...queryReaderStatements(schema),
     `INSERT INTO core_meta (key, value) VALUES ('schema_version', '${Math.trunc(baseline.version)}')`,
   ];
@@ -146,8 +171,10 @@ async function builtVersion(client, schema) {
  * checkout at a time per schema (an advisory lock), so two dev servers starting at once build once.
  */
 export async function prepareDevPostgres({ url, schema, fresh = false, log = console.log }) {
-  const baseline = baselineFrom(baselineFiles());
-  const transactions = buildTransactions(schema, baseline);
+  const files = baselineFiles();
+  const baseline = baselineFrom(files);
+  const migrations = migrationsFrom(files);
+  const transactions = buildTransactions(schema, baseline, migrations);
   const client = new (pg().Client)({ connectionString: url });
   client.on("error", () => {});
   await client.connect();
@@ -177,6 +204,14 @@ export async function prepareDevPostgres({ url, schema, fresh = false, log = con
           await client.query(
             ["BEGIN", path, ...baselineRecord(baseline), ...reader, "COMMIT"].join(";\n"),
           );
+          // The migrations after the baseline it has not recorded, in one transaction.
+          const applied = (
+            await client.query(`SELECT name FROM "${schema}".core_migrations`)
+          ).rows.map((row) => row.name);
+          const pending = pendingMigrationStatements(migrations, applied);
+          if (pending.length > 0) {
+            await client.query(["BEGIN", path, ...pending, "COMMIT"].join(";\n"));
+          }
           log(`${schema} is ready (baseline ${version})`);
         }
         return { schema, built: false };

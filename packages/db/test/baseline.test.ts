@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CrmDb } from "../src/handle.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { freshSchema, testPool } from "../testing/postgres.ts";
-import { baselineStatements, read } from "../testing/postgres-baseline.ts";
+import { baselineStatements, migrations, read } from "../testing/postgres-baseline.ts";
 
 /** The map's Postgres types as information_schema names them. */
 const DATA_TYPE: Record<string, string> = {
@@ -57,7 +57,12 @@ beforeAll(async () => {
   drop = fresh.drop;
   db = createPostgresCrmDb({ connection: pool, schema: fresh.schema });
   q = db.query as unknown as typeof q;
-  await db.batch(baselineStatements().map((statement) => CompiledQuery.raw(statement)));
+  // The baseline, then the migrations after it: the type map holds the columns of both.
+  await db.batch(
+    [...baselineStatements(), ...migrations().flatMap((migration) => migration.queries)].map(
+      (statement) => CompiledQuery.raw(statement),
+    ),
+  );
 });
 
 afterAll(async () => {

@@ -1694,6 +1694,61 @@ export interface CoreExtensionVersionsTable {
   installed_by: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
+/** An extension in the workspace (migration 1750, stage 68 step 3): its head and flags. */
+export interface CoreExtensionSourceTable {
+  extension_id: string;
+  head: string | null;
+  changed: ColumnType<boolean, boolean | undefined, boolean>;
+  ejected_at: ColumnType<Instant | null, string | Date | null | undefined, string | Date | null>;
+  shipped_hash: string | null;
+  shipped_commit: string | null;
+  revision: Generated<number>;
+}
+
+/** A file's text by its content hash (migration 1750). */
+export interface CoreExtensionBlobTable {
+  hash: string;
+  text: string;
+}
+
+/** A version of an extension's source (migration 1750). */
+export interface CoreExtensionVersionTable {
+  extension_id: string;
+  version_id: string;
+  parent: string | null;
+  seq: number;
+  message: string;
+  author_name: string;
+  author_email: string;
+  at: ColumnType<Instant, string | Date, string | Date>;
+  /** Path to content hash. */
+  files: ColumnType<Record<string, string>, string, string>;
+  source_hash: string;
+}
+
+/** The working copy of an extension, a row per file (migration 1750). */
+export interface CoreExtensionWorkingTable {
+  extension_id: string;
+  path: string;
+  text: string;
+}
+
+/** A build by build key, the newest 200 kept (migration 1750). */
+export interface CoreExtensionBuildTable {
+  key: string;
+  build: ColumnType<unknown, string, string>;
+  stored_at: ColumnType<Instant, string | Date | undefined, string | Date>;
+}
+
+/** A proposal's AI summary by (extension, version, base) (migration 1750). */
+export interface CoreExtensionSummaryTable {
+  extension_id: string;
+  version_id: string;
+  base: string;
+  text: string;
+  model: string;
+}
+
 export interface CoreExtensionsTable {
   id: string;
   source: ExtensionSource;
@@ -4551,6 +4606,12 @@ export interface PostgresCoreDatabase {
   core_extension_settings: CoreExtensionSettingsTable;
   core_extension_versions: CoreExtensionVersionsTable;
   core_extensions: CoreExtensionsTable;
+  core_extension_source: CoreExtensionSourceTable;
+  core_extension_blob: CoreExtensionBlobTable;
+  core_extension_version: CoreExtensionVersionTable;
+  core_extension_working: CoreExtensionWorkingTable;
+  core_extension_build: CoreExtensionBuildTable;
+  core_extension_summary: CoreExtensionSummaryTable;
   core_field_options: CoreFieldOptionsTable;
   core_finance_counted: CoreFinanceCountedTable;
   core_finance_entry: CoreFinanceEntryTable;
