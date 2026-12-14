@@ -15,7 +15,6 @@ import {
   isObjectName,
   keepBucketApart,
   keepChecksApart,
-  keepKeyValueApart,
   keepLoaderApart,
   keepObjectsApart,
   keepQueueApart,
@@ -43,7 +42,6 @@ const KEY = "the-host-binding-key-for-the-suite-0123456789";
 const HOST = { COS_BINDING_KEY: KEY };
 const real = env as unknown as {
   BLOBS: R2Bucket;
-  OAUTH_KV: KVNamespace;
   PROBE: DurableObjectNamespace<Probe>;
 };
 
@@ -223,56 +221,6 @@ describe("files (BLOBS): a key prefix per client", () => {
   it("holds no way back to the real bucket", () => {
     expectNoWayBack(a, real.BLOBS);
     expect(clientKey(A, "x")).toBe("clients/gym-a/x");
-  });
-});
-
-describe("key-value (OAUTH_KV): a key prefix per client", () => {
-  const a = keepKeyValueApart(real.OAUTH_KV, A);
-  const b = keepKeyValueApart(real.OAUTH_KV, B);
-
-  it("keeps each client's keys apart, in single and bulk reads", async () => {
-    await a.put("token:1", "a");
-    await b.put("token:1", "b");
-    expect(await a.get("token:1")).toBe("a");
-    expect(await b.get("token:1")).toBe("b");
-    expect(await real.OAUTH_KV.get("token:1")).toBeNull();
-    const bulk = await a.get(["token:1", "token:2"]);
-    expect([...bulk]).toEqual([
-      ["token:1", "a"],
-      ["token:2", null],
-    ]);
-    expect((await a.getWithMetadata("token:1")).value).toBe("a");
-  });
-
-  it("cannot name B's key, nor list or page above its own part", async () => {
-    await b.put("grant:x", "b's grant");
-    await expect(a.get("../gym-b/grant:x")).rejects.toThrow(ClientPartError);
-    await expect(a.get("/clients/gym-b/grant:x")).rejects.toThrow(ClientPartError);
-    expect(await a.get("clients/gym-b/grant:x")).toBeNull();
-    await a.delete("grant:x");
-    expect(await b.get("grant:x")).toBe("b's grant");
-    const listed = await a.list();
-    expect(listed.keys.map((k) => k.name)).not.toContain("grant:x");
-    expect(listed.keys.every((k) => !k.name.startsWith("clients/"))).toBe(true);
-    for (let i = 0; i < 3; i++) await b.put(`many:${i}`, "v");
-    const page = await b.list({ prefix: "many:", limit: 1 });
-    expect(page.list_complete).toBe(false);
-    if (page.list_complete) throw new Error("unreachable");
-    await expect(a.list({ cursor: page.cursor })).rejects.toThrow(ClientPartError);
-  });
-
-  it("cannot delete, overwrite or read B's key by B's stored key", async () => {
-    covers("kv", "get", "getWithMetadata", "put", "delete", "list");
-    await b.put("grant:keep", "b's grant");
-    await a.delete("clients/gym-b/grant:keep");
-    await a.put("clients/gym-b/grant:keep", "a's overwrite");
-    expect(await b.get("grant:keep")).toBe("b's grant");
-    expect((await a.getWithMetadata("clients/gym-b/grant:keep")).value).toBe("a's overwrite");
-    expect(await real.OAUTH_KV.get("clients/gym-b/grant:keep")).toBe("b's grant");
-  });
-
-  it("holds no way back to the real namespace", () => {
-    expectNoWayBack(a, real.OAUTH_KV);
   });
 });
 
@@ -732,7 +680,6 @@ describe("every method of every wrapper (review of #512, S2)", () => {
     const fakeRunner = { callAs: () => undefined };
     const wrappers: Record<string, object> = {
       bucket: keepBucketApart(real.BLOBS, A),
-      kv: keepKeyValueApart(real.OAUTH_KV, A),
       vectors: keepVectorsApart(fakeIndex() as unknown as Vectorize, A),
       queue: keepQueueApart(recordingQueue() as unknown as Queue<unknown>, A),
       workflow: keepWorkflowApart(fakeWorkflow() as unknown as Workflow<unknown>, A),

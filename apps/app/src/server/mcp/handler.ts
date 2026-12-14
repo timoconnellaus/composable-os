@@ -2,6 +2,9 @@
 // (metadata, dynamic client registration, token, revocation) and checks Bearer tokens on /mcp;
 // /oauth/consent is our authorization page; everything else goes to TanStack Start.
 //
+// The library's store is `core_oauth_kv` in the client's own schema (stage 68 step 4): it is handed
+// an environment whose OAUTH_KV is `oauthStore(env.DB)` (`withStore`), not a KV namespace.
+//
 // /mcp uses the Agents SDK's stateless Streamable HTTP handler with an MCP SDK v2 server built
 // per request. The protocol has no sessions, so the MCP session is the connected app: one
 // row in core_connected_app per authorization, whose id is in the token's props.
@@ -20,6 +23,7 @@ import {
   loadConnection,
   loadPackRole,
   loadSupportGrant,
+  oauthStore,
   parseFloor,
   type RateLimitBinding,
   RateLimitedError,
@@ -28,7 +32,7 @@ import {
   touchConnection,
 } from "@composable-os/core";
 import { perClientMissing } from "@composable-os/db/client-entries";
-import { clientOf, withOAuthHelpers } from "@composable-os/db/client-environment";
+import { clientOf, withOAuthHelpers, withOAuthStore } from "@composable-os/db/client-environment";
 import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import { createMcpHandler } from "agents/mcp/server";
@@ -48,7 +52,6 @@ import { createCrmMcpServer, type McpCaller } from "./tools.ts";
 export const MCP_PATH = "/mcp";
 
 export interface McpEnv extends IdentityEnv, OperationsEnv {
-  OAUTH_KV: KVNamespace;
   APPROVAL_EXPIRY_DAYS?: string;
   /** Every /mcp request, per connected app (Workers Rate Limiting, ADR 0091). */
   MCP_RATE_LIMIT?: RateLimitBinding;
@@ -213,9 +216,23 @@ export function oauthOptions(
   };
 }
 
+/** An environment's copy with the library's store (`OAUTH_KV`) over its own schema, one per environment. */
+const storeEnvs = new WeakMap<object, McpEnv>();
+
+/** `env` as the OAuth library is handed it: `OAUTH_KV` is the client's `core_oauth_kv`. */
+export function withStore(env: McpEnv): McpEnv {
+  let out = storeEnvs.get(env);
+  if (!out) {
+    out = withOAuthStore(env, oauthStore(env.DB));
+    storeEnvs.set(env, out);
+  }
+  return out;
+}
+
 /** The OAuth helpers outside a request the provider routed (e.g. revoking a grant from the UI). */
 export function oauthApi(env: McpEnv, origin = "https://localhost"): OAuthHelpers {
-  return getOAuthApi(oauthOptions(origin, env, { fetch: () => new Response(null) }), env);
+  const stored = withStore(env);
+  return getOAuthApi(oauthOptions(origin, stored, { fetch: () => new Response(null) }), stored);
 }
 
 /** Deletes a revoked connection's tokens from the provider's store (best effort). */
@@ -224,7 +241,7 @@ export async function deleteGrantTokens(
   grantId: string | null,
   userId: string,
 ): Promise<void> {
-  if (!grantId || !env.OAUTH_KV) return;
+  if (!grantId) return;
   try {
     await oauthApi(env).revokeGrant(grantId, userId);
   } catch (error) {
@@ -271,8 +288,8 @@ export function keptFor<V>(map: Map<string, V>, key: string, make: () => V): V {
 /**
  * The `env` the OAuth library is handed. A single-client deployment's own `env`, on which the
  * library sets its helpers itself, as before; a client's environment on a many-client host is
- * frozen, so its helpers (over its own OAUTH_KV) are made here and set beside it (stage 66,
- * ADR 0615).
+ * frozen, so its helpers (over its own store) are made here and set beside it (stage 66,
+ * ADR 0615). `env` already has its store (`withStore`).
  */
 function oauthEnv(env: McpEnv, origin: string, fallback: Fallback): McpEnv {
   if (clientOf(env) === null) return env;
@@ -293,8 +310,9 @@ function oauthEnv(env: McpEnv, origin: string, fallback: Fallback): McpEnv {
 export function createAppHandler(fallback: Fallback) {
   const owned = new WeakMap<object, Map<string, OAuthProvider<McpEnv>>>();
   return {
-    fetch(request: Request, env: McpEnv, ctx: ExecutionContext): Promise<Response> {
+    fetch(request: Request, given: McpEnv, ctx: ExecutionContext): Promise<Response> {
       const origin = new URL(request.url).origin;
+      const env = withStore(given);
       // On a many-client host the MCP issuer and resource are the client's own address, from its
       // environment (MCP_RESOURCE, from its staff hostname, ADR 0616), never the request's: a
       // client with none has OAuth and /mcp answer that they are not available. Every other path

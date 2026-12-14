@@ -7,7 +7,6 @@ import {
   clientObjectNamer,
   keepBucketApart,
   keepChecksApart,
-  keepKeyValueApart,
   keepLoaderApart,
   keepObjectsApart,
   keepQueueApart,
@@ -145,7 +144,6 @@ export const BINDING_WRAPPERS: ReadonlyArray<{
     },
     // Stage 66 step 4 (client-bindings.ts, ADR 0615).
     { applies: named("BLOBS"), wrap: keepBucketApart as BindingWrapper },
-    { applies: named("OAUTH_KV"), wrap: keepKeyValueApart as BindingWrapper },
     { applies: named("VECTORIZE"), wrap: keepVectorsApart as BindingWrapper },
     {
       applies: named("AUTOMATION_EVENTS", "ROUTINE_DELIVERY"),
@@ -162,7 +160,6 @@ export const BINDING_WRAPPERS: ReadonlyArray<{
         "LIVE_ROOM",
         "BUILDER",
         "EXTENSION_WORKSPACE",
-        "CODE_MODE_GATE",
         "INTEGRATION_HOST",
         "FAKE_ACCOUNT",
         "FAKE_PROVIDER",
@@ -513,10 +510,28 @@ export function buildClientEnvironment<E extends HostBindings>(env: E, part: Cli
 }
 
 /**
+ * An environment with the MCP OAuth library's store beside it as `OAUTH_KV` (stage 68 step 4): the
+ * library reads its store from that name, and the store is now a table in the environment's own
+ * schema (`oauthStore(env.DB)` in `@composable-os/core`), not a binding. The copy is the same
+ * client's, keeps a draft scope's mark, and is frozen when `env` is; a single-client deployment's
+ * stays extensible, as the library sets its helpers on it.
+ */
+export function withOAuthStore<E extends object>(env: E, store: unknown): E {
+  if ("OAUTH_KV" in env) throw new Error("This environment has an OAuth store already");
+  const out = { ...env, OAUTH_KV: store };
+  const client = clientOf(env);
+  if (client) clientOfEnvironment.set(out, client);
+  adoptDraftMark(out, env);
+  const environment = environmentNameOf.get(env);
+  if (environment) environmentNameOf.set(out, environment);
+  return (Object.isFrozen(env) ? Object.freeze(out) : out) as E;
+}
+
+/**
  * A client's environment with the OAuth library's helpers beside it (stage 66 step 4, ADR 0615).
  * `@cloudflare/workers-oauth-provider` puts its helpers on the `env` it is handed
  * (`env.OAUTH_PROVIDER = ...`) when there are none, which a frozen environment refuses; the app
- * makes them for the client (over the client's own OAUTH_KV) and hands the library this copy:
+ * makes them for the client (over the client's own store, `withOAuthStore`) and hands the library this copy:
  * frozen too, the same client, and nothing else added. The helpers reach only what the client's
  * environment already reaches.
  */

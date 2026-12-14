@@ -128,18 +128,13 @@ describe("a fleet deployment", () => {
       service: "demo-runner",
       props: KEYS.props.runnerCaller,
     });
-    // The operator's Worker: the registry, files, exports, key-value, and the keys to open secrets.
+    // The operator's Worker: the registry, files, exports, and the keys to open secrets. No
+    // key-value: the MCP OAuth store is rows in each client's schema (stage 68 step 4).
     const op = bindingsOf(cf, "demo-operator");
-    for (const name of [
-      "HYPERDRIVE",
-      "COS_REGISTRY",
-      "BLOBS",
-      "EXPORTS",
-      "OAUTH_KV",
-      "COS_HOST_ENVIRONMENT",
-    ]) {
+    for (const name of ["HYPERDRIVE", "COS_REGISTRY", "BLOBS", "EXPORTS", "COS_HOST_ENVIRONMENT"]) {
       expect(named(op, name), name).toBeTruthy();
     }
+    expect(named(op, "OAUTH_KV")).toBeFalsy();
     // Its one binding to the host (stage 87 step 11): the runner's WorkspaceTransfer, with the
     // props the deploy fixes; never the runner's default entrypoint.
     expect(named(op, "RUNNER_WORKSPACE")).toMatchObject({

@@ -2314,7 +2314,8 @@ export async function removeClient(ctx: FleetContext, raw: string): Promise<numb
       client: id,
     });
     if (!erased.ok) throw new FleetError(`${id}'s database was not erased: ${erased.error}`);
-    for (const action of ["files-delete-page", "kv-delete-page", "vectors-delete-page"]) {
+    // The MCP OAuth store is rows in its schema since stage 68 step 4, erased with it.
+    for (const action of ["files-delete-page", "vectors-delete-page"]) {
       let deleted = 0;
       for (let page = 0; page < 10_000; page += 1) {
         const step = await ctx.operator.op<{ deleted: number; more: boolean }>(action, {

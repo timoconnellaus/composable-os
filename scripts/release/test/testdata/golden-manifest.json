@@ -263,15 +263,6 @@
     },
     {
       "implicit": true,
-      "name": "fixture-runner:CodeModeGate",
-      "optional": false,
-      "type": "durable_object",
-      "usedBy": [
-        "fixture-runner"
-      ]
-    },
-    {
-      "implicit": true,
       "name": "fixture-runner:ExtensionWorkspace",
       "optional": false,
       "type": "durable_object",
@@ -304,16 +295,6 @@
       "type": "durable_object",
       "usedBy": [
         "fixture-runner"
-      ]
-    },
-    {
-      "implicit": false,
-      "name": "fixture-app-oauth-kv",
-      "optional": false,
-      "placeholder": "$KV_ID(fixture-app-oauth-kv)",
-      "type": "kv",
-      "usedBy": [
-        "fixture-app"
       ]
     },
     {
@@ -431,11 +412,6 @@
           "bucket_name": "$R2_NAME(fixture-blobs)",
           "name": "BLOBS",
           "type": "r2_bucket"
-        },
-        {
-          "name": "OAUTH_KV",
-          "namespace_id": "$KV_ID(fixture-app-oauth-kv)",
-          "type": "kv_namespace"
         },
         {
           "name": "RUNNER",
@@ -1006,7 +982,7 @@
           "source": "user"
         }
       ],
-      "sha256": "c10781f1ebe88348c81dae1309c9f9066c7f1c7f26fa4c412976446fb3338769"
+      "sha256": "6157c8d8d669c0c895e442dea9d817a098bac621786e0113771ef58ed6e1e1e1"
     },
     {
       "bindings": [
@@ -1118,11 +1094,6 @@
         {
           "class_name": "ExtensionWorkspace",
           "name": "EXTENSION_WORKSPACE",
-          "type": "durable_object_namespace"
-        },
-        {
-          "class_name": "CodeModeGate",
-          "name": "CODE_MODE_GATE",
           "type": "durable_object_namespace"
         },
         {
@@ -1313,7 +1284,6 @@
         {
           "new_sqlite_classes": [
             "ExtensionWorkspace",
-            "CodeModeGate",
             "IntegrationHost",
             "FakeAccount",
             "FakeProvider",
@@ -1362,7 +1332,7 @@
           "source": "user"
         }
       ],
-      "sha256": "cabef5e8af8fd1adc559277b7274cfa33e40dc9ce2b6d0756acbd114040cd3f9"
+      "sha256": "93dc98809eaee2bd3b4a26de52958125964239c8d40b64a5f085722fe0b21b9b"
     },
     {
       "bindings": [],

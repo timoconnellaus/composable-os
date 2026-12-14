@@ -12,8 +12,8 @@ import { chosenHost, loadHost } from "../packages/product/src/node.ts";
 //   0. checks that stop a first deploy before it changes anything, and cos-runner's generated
 //      modules (apps/runner/src/generated is gitignored, so a fresh checkout has none),
 //   1. what wrangler will not create by itself, idempotently: every queue both Workers name
-//      (producers, consumers and dead-letter queues), the OAUTH_KV namespace, and the Vectorize
-//      index for semantic search (when AI is on),
+//      (producers, consumers and dead-letter queues) and the Vectorize index for semantic search
+//      (when AI is on) (the MCP OAuth store is rows in the database since stage 68 step 4),
 //   2. cos-runner, built by apps/runner/scripts/build.mjs as a release builds it and uploaded with
 //      its source map (wrangler provisions `cos-blobs` by name),
 //   3. cos-app (bound to cos-runner).
@@ -337,21 +337,6 @@ for (const queue of new Set([...queuesOf(runnerConfigObject), ...queuesOf(appCon
   else if (!wranglerOk("apps/app", ["queues", "info", queue])) {
     wrangler("apps/app", ["queues", "create", queue]);
   }
-}
-
-// 1b. OAUTH_KV. wrangler creates it on a first deploy but fails on the title if that deploy is
-// re-run after the namespace was made, so find it by title, as create-composable-os does.
-for (const kv of appConfigObject.kv_namespaces ?? []) {
-  const title = `${appConfigObject.name}-${kv.binding.toLowerCase().replace(/_/g, "-")}`;
-  if (dryRun) {
-    console.log(`\n(dry run: would create KV namespace ${title} if missing)`);
-    continue;
-  }
-  const find = () =>
-    wranglerJson("apps/app", ["kv", "namespace", "list"]).find((n) => n.title === title);
-  if (!find()) wrangler("apps/app", ["kv", "namespace", "create", title]);
-  kv.id = find()?.id;
-  if (!kv.id) throw new Error(`KV namespace ${title} was not created`);
 }
 
 // 1c. The Vectorize index (ADR 0154). Its dimensions must match the embed role's model (384 for

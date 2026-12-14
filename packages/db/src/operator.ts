@@ -70,7 +70,6 @@ export interface OperatorEnv extends HostKeys {
   BLOBS: R2Bucket;
   /** Where exports are kept (a removed client's for 90 days, by the bucket's lifecycle rule). */
   EXPORTS: R2Bucket;
-  OAUTH_KV?: KVNamespace;
   VECTORIZE?: Vectorize;
   COS_HOST_ENVIRONMENT?: string;
   COS_OPERATOR_TOKEN?: string;
@@ -417,16 +416,6 @@ async function act(env: OperatorEnv, body: Body, deps: OperatorDeps): Promise<un
       const keys = listed.objects.map((o) => o.key);
       if (keys.length) await env.BLOBS.delete(keys);
       return { deleted: keys.length, more: listed.truncated };
-    }
-    case "kv-delete-page": {
-      const client = await clientOf(env, body.client);
-      if (!env.OAUTH_KV) return { deleted: 0, more: false };
-      const listed = await env.OAUTH_KV.list({
-        prefix: clientKeyPrefix(client.id),
-        limit: OPERATOR_PAGE,
-      });
-      for (const key of listed.keys) await env.OAUTH_KV.delete(key.name);
-      return { deleted: listed.keys.length, more: !listed.list_complete };
     }
     case "vectors-delete-page": {
       const client = await clientOf(env, body.client);
