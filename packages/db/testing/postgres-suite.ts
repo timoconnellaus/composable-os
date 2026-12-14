@@ -50,7 +50,7 @@ export function postgresSuite(
   const named = process.env.COS_POSTGRES_FILES?.trim();
   const files =
     named && named !== "all"
-      ? named.split(",").map((file) => file.trim())
+      ? named.split(",").map((file: string) => file.trim())
       : (base.test?.include ?? []);
   const knownFailures = named ? {} : listed;
   const markKnownFailures: Plugin = {
