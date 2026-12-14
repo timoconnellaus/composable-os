@@ -23,6 +23,9 @@
 // - reads `exports` of anything but `module` (`ctx.exports` through parentheses, `!`, a cast or an
 //   alias; `state.exports`; `x["exports"]`), or destructures `{ exports }`;
 // - imports `deploymentEnv`, the host's own env as the entry modules read it at load;
+// - reads `process.env` (`process.env.X`, `process["env"]`, `globalThis.process.env`, `{ env } =
+//   process`): on the Node host (stage 68 step 7) only the entry reads the process environment
+//   (apps/app/node/main.mjs and node/dev.mjs, which are not read here) and hands it to the host;
 // - declares a Durable Object class (extending `DurableObject`, the Agents SDK's `Agent` or
 //   partyserver's `Server`, under any import alias or local alias, or a class of the same file that
 //   does) that does not extend `ClientDurableObject(...)`;
@@ -48,15 +51,14 @@ const ROOTS = ["apps/app/src", "apps/runner/src", "packs"];
 export const SCANNED = {
   /** The folders read whole (`ROOTS`); `scannedFiles` adds what they import. */
   dirs: ROOTS,
-  /** The one module of each Worker that imports the module `env` (and re-exports it as such). */
-  moduleEnv: ["apps/app/src/server/request-env.ts", "apps/runner/src/deployment-env.ts"],
-  /** Who imports `deploymentEnv`: the entry modules, for what they read at load. */
-  deploymentEnv: [
-    "apps/app/src/server.ts",
-    "apps/app/src/server/request-env.ts",
-    "apps/runner/src/runner.ts",
-    "apps/runner/src/deployment-env.ts",
-  ],
+  /**
+   * Who imports the module `env`: nobody. The Node host has none (stage 68 step 7): its entry
+   * reads the process environment and hands it to `startHost`, which hands the deployment's env to
+   * the app (`setDeploymentEnv`) and the runner (`startRunner`).
+   */
+  moduleEnv: [],
+  /** Who imports `deploymentEnv`: nobody; the host's start reads its own env. */
+  deploymentEnv: [],
   /**
    * Who reads `exports`: the integration host, which mints entrypoints with `ctx.exports` (each with
    * the host's proof, `ClientObject.proof`), and the fake gatekeeper, a gatekeeper on the runner's
@@ -67,11 +69,11 @@ export const SCANNED = {
    * Durable Object classes that are not a client's: the fake gatekeeper's (each refuses to be built
    * on a host of many clients); the host's own in packages/db (`ParkingLedger`,
    * which checks its own name's proof); the mixin that is the client objects'
-   * base; and the runner's main module's shells (ADR 1230), which give their base no `env` and
-   * build the real class, a `ClientDurableObject`, with the runtime's arguments at its first call.
+   * base; and the Node host's stand-in for `cloudflare:workers` (stage 68 step 7), whose base
+   * classes keep what their constructor is given, as the runtime's did.
    */
   hostObjects: [
-    "apps/runner/src/index.ts",
+    "apps/app/src/node/workers-shim.ts",
     "apps/runner/src/integrations/fake.ts",
     "packages/db/src/client-parking.ts",
     "packages/db/src/client-objects.ts",
@@ -84,6 +86,7 @@ export const SCANNED = {
    */
   nodeOnly: [
     "packages/product/src/node.ts",
+    "packages/config/vitest.ts",
     "apps/runner/src/generated/typescript.js",
     "apps/runner/src/generated/sucrase.js",
   ],
@@ -357,6 +360,8 @@ export function findings(text, file = "file.ts") {
       }
     }
     if (ts.isIdentifier(node) && resolve(node.text) === "createRequire") add("require", node);
+    // `process.env`, `process["env"]`, `globalThis.process.env`, `{ env } = process`
+    if (readsProcessEnv(node)) add("process-env", node);
     // `.exports` of anything (ctx.exports, (this.ctx as X).exports, state.exports, an alias of
     // ctx), `["exports"]`, and destructuring `{ exports }`: the code of the Workers reads no
     // `exports` but `cloudflare:workers`' own (refused above).
@@ -408,6 +413,46 @@ export function findings(text, file = "file.ts") {
     }
   });
   return found;
+}
+
+/** Whether `object` is `process`, `globalThis.process` or `global.process`. */
+function isProcess(object) {
+  const target = bare(object);
+  if (ts.isIdentifier(target)) return target.text === "process";
+  return (
+    ts.isPropertyAccessExpression(target) &&
+    target.name.text === "process" &&
+    ts.isIdentifier(bare(target.expression)) &&
+    ["globalThis", "global"].includes(bare(target.expression).text)
+  );
+}
+
+/** Whether `node` reads the process environment. */
+function readsProcessEnv(node) {
+  if (ts.isPropertyAccessExpression(node) && node.name.text === "env") {
+    return isProcess(node.expression);
+  }
+  if (
+    ts.isElementAccessExpression(node) &&
+    isString(node.argumentExpression) &&
+    node.argumentExpression.text === "env"
+  ) {
+    return isProcess(node.expression);
+  }
+  if (ts.isVariableDeclaration(node) && node.initializer && ts.isObjectBindingPattern(node.name)) {
+    return (
+      isProcess(node.initializer) &&
+      node.name.elements.some(
+        (element) =>
+          (element.propertyName && ts.isIdentifier(element.propertyName)
+            ? element.propertyName.text
+            : ts.isIdentifier(element.name)
+              ? element.name.text
+              : "") === "env",
+      )
+    );
+  }
+  return false;
 }
 
 /**
@@ -554,6 +599,8 @@ const MESSAGES = {
   require: "calls require or createRequire, which this check cannot read (ADR 0615)",
   "ctx-exports": "reads exports (ctx.exports or an alias of it) (ADR 0615)",
   "deployment-env": "imports deploymentEnv, the host's own env (ADR 0615)",
+  "process-env":
+    "reads process.env: only the Node host's entry reads the process environment, and hands it to the host (stage 68 step 7)",
   "object-base":
     "declares a Durable Object class that does not extend ClientDurableObject(...), so it would hold the host's env (ADR 0615)",
   "constructor-env":

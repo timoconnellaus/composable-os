@@ -204,3 +204,29 @@ test("a client object's constructor passes its env (the host's) straight to supe
     assert.equal(reachesHostEnv(text), false, text);
   }
 });
+
+test("only the Node host's entry reads the process environment (stage 68 step 7)", () => {
+  const rules = (text) => findingsOf(text).map((found) => found.rule);
+  for (const text of [
+    "const url = process.env.DATABASE_URL;",
+    'const url = process.env["DATABASE_URL"];',
+    'const all = process["env"];',
+    "const url = globalThis.process.env.DATABASE_URL;",
+    "const { env } = process;",
+    "const { env: e } = process;",
+    "const url = (process as any).env.X;",
+  ]) {
+    assert.ok(rules(text).includes("process-env"), text);
+  }
+  for (const text of [
+    "const x = settings.env;",
+    "process.exit(1);",
+    "const { argv } = process;",
+    "const env = requestEnv();",
+  ]) {
+    assert.ok(!rules(text).includes("process-env"), text);
+  }
+  // Nobody below the entries imports the module env or deploymentEnv any more.
+  assert.deepEqual(SCANNED.moduleEnv, []);
+  assert.deepEqual(SCANNED.deploymentEnv, []);
+});
