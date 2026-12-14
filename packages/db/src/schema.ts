@@ -3510,6 +3510,24 @@ export interface CorePendingActionRecordsTable {
 
 /** An OAuth authorization a user gave an MCP client (migration 0011). */
 /**
+ * Migration 1780 (stage 72 step 2): the assistant thread's messages, one thread per person, in
+ * place of the AssistantAgent Durable Object's SQLite (`PostgresMessageStore` in core).
+ */
+export interface CoreAssistantMessageTable {
+  user_id: string;
+  seq: number;
+  turn: number;
+  role: string;
+  via: string;
+  parts: ColumnType<unknown, string, string>;
+  playout: ColumnType<unknown, string | null | undefined, string | null>;
+  search_text: string | null;
+  words: ColumnType<string, never, never>;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+/**
  * Migration 1756 (stage 68 step 4): Code Mode's lease, one per user at a time (in place of the
  * CodeModeGate Durable Object).
  */
@@ -5202,6 +5220,7 @@ export interface CoreDatabase {
   core_pending_action_records: CorePendingActionRecordsTable;
   core_connected_app: CoreConnectedAppTable;
   core_code_mode_lease: CoreCodeModeLeaseTable;
+  core_assistant_message: CoreAssistantMessageTable;
   core_oauth_kv: CoreOAuthKvTable;
   core_audit_read_counts: CoreAuditReadCountsTable;
   core_audit_purges: CoreAuditPurgesTable;

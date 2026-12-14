@@ -1,7 +1,12 @@
-// The message store (ADR 0340): where a thread's messages live, and their search index. The store
-// sits next to the thread's single writer (a Durable Object's SQLite), so it is synchronous.
-// `SqliteMessageStore` works over any SQLite with FTS5 that has the Durable Object `exec` shape;
-// `MemoryMessageStore` is for tests and tools.
+// The message store (ADR 0340): where a thread's messages live, and their search index. It is
+// asynchronous (stage 72 step 2): the thread is rows in the client's Postgres schema
+// (`PostgresMessageStore` in @composable-os/core), written by one process at a time under the
+// thread's lock. `MemoryMessageStore` is for tests and tools; `describeMessageStore`
+// (`@composable-os/agent-core/testing`) is the behaviour every store passes.
+//
+// `SqliteMessageStore` is the synchronous store over a Durable Object's SQLite (FTS5). It stays
+// only for the Durable Objects that still use it (AssistantAgent and BuilderAgent) and is deleted
+// with them (stage 72 step 3).
 import {
   isSearchable,
   type NewMessage,
@@ -30,22 +35,32 @@ export interface SearchHit {
 }
 
 export interface MessageStore {
-  append(messages: readonly NewMessage[]): ThreadMessage[];
+  append(messages: readonly NewMessage[]): Promise<ThreadMessage[]>;
   /** Messages in seq order. */
-  list(options?: ListOptions): ThreadMessage[];
-  get(seq: number): ThreadMessage | null;
+  list(options?: ListOptions): Promise<ThreadMessage[]>;
+  get(seq: number): Promise<ThreadMessage | null>;
   /** Every message (deleted ones included) of a turn. */
-  turn(turn: number): ThreadMessage[];
+  turn(turn: number): Promise<ThreadMessage[]>;
   /** Marks messages deleted, drops their content and removes them from search. */
-  delete(seqs: readonly number[], at: string): void;
+  delete(seqs: readonly number[], at: string): Promise<void>;
   /** Rewrites a message's parts (an erase redacting it) and reindexes it. */
-  replace(seq: number, parts: ThreadMessage["parts"]): void;
+  replace(seq: number, parts: ThreadMessage["parts"]): Promise<void>;
   /** Records what was heard of a spoken message (W9). */
-  setPlayout(seq: number, playout: Playout): void;
+  setPlayout(seq: number, playout: Playout): Promise<void>;
   /** Messages whose words match every term of `query`, newest first. */
-  search(query: string, limit?: number): SearchHit[];
-  lastSeq(): number;
-  lastTurn(): number;
+  search(query: string, limit?: number): Promise<SearchHit[]>;
+  lastSeq(): Promise<number>;
+  lastTurn(): Promise<number>;
+}
+
+/** The words search indexes for a message, or null when it is not searchable. */
+export function searchTextOf(message: Pick<ThreadMessage, "role" | "parts">): string | null {
+  return isSearchable(message) ? readableText(message) || null : null;
+}
+
+/** A limit on search hits: 1 to 100, 20 when not given. */
+export function searchLimit(limit = 20): number {
+  return Math.min(Math.max(limit, 1), 100);
 }
 
 /** Search terms: words of letters and digits, at most 8. */
@@ -120,7 +135,8 @@ export const THREAD_SCHEMA = [
   )`,
 ];
 
-export class SqliteMessageStore implements MessageStore {
+/** The Durable Objects' synchronous store (deleted with them, stage 72 step 3). */
+export class SqliteMessageStore {
   readonly #sql: SqlLike;
 
   constructor(sql: SqlLike) {
@@ -245,7 +261,7 @@ export class SqliteMessageStore implements MessageStore {
          WHERE thread_search MATCH ? AND m.deleted_at IS NULL
          ORDER BY m.seq DESC LIMIT ?`,
         match,
-        Math.min(Math.max(limit, 1), 100),
+        searchLimit(limit),
       )
       .toArray() as unknown as {
       seq: number;
@@ -275,23 +291,28 @@ export class SqliteMessageStore implements MessageStore {
   }
 }
 
+/** A word with its accents taken off, as the stores' search sees it (café is cafe). */
+function withoutAccents(word: string): string {
+  return word.normalize("NFD").replace(/[\u0300-\u036f]+/g, "").normalize("NFC");
+}
+
 /** An in-memory store with the same behaviour (search is a plain prefix match). */
 export class MemoryMessageStore implements MessageStore {
   readonly #messages: ThreadMessage[] = [];
 
-  append(messages: readonly NewMessage[]): ThreadMessage[] {
+  async append(messages: readonly NewMessage[]): Promise<ThreadMessage[]> {
     return messages.map((m) => {
       const stored: ThreadMessage = {
         ...m,
-        seq: this.lastSeq() + 1,
+        seq: (this.#messages.at(-1)?.seq ?? 0) + 1,
         createdAt: m.createdAt ?? new Date().toISOString(),
       };
       this.#messages.push(stored);
-      return stored;
+      return { ...stored };
     });
   }
 
-  list(options: ListOptions = {}): ThreadMessage[] {
+  async list(options: ListOptions = {}): Promise<ThreadMessage[]> {
     let out = this.#messages.filter(
       (m) =>
         (options.includeDeleted || !m.deletedAt) &&
@@ -307,46 +328,49 @@ export class MemoryMessageStore implements MessageStore {
     return out.map((m) => ({ ...m }));
   }
 
-  get(seq: number): ThreadMessage | null {
+  async get(seq: number): Promise<ThreadMessage | null> {
     const found = this.#messages.find((m) => m.seq === seq);
     return found ? { ...found } : null;
   }
 
-  turn(turn: number): ThreadMessage[] {
+  async turn(turn: number): Promise<ThreadMessage[]> {
     return this.#messages.filter((m) => m.turn === turn).map((m) => ({ ...m }));
   }
 
-  delete(seqs: readonly number[], at: string): void {
+  async delete(seqs: readonly number[], at: string): Promise<void> {
     for (const m of this.#messages) {
       if (seqs.includes(m.seq) && !m.deletedAt) {
         m.deletedAt = at;
         m.parts = [];
-        m.playout = undefined;
+        delete m.playout;
       }
     }
   }
 
-  replace(seq: number, parts: ThreadMessage["parts"]): void {
+  async replace(seq: number, parts: ThreadMessage["parts"]): Promise<void> {
     const m = this.#messages.find((x) => x.seq === seq);
     if (m) m.parts = parts;
   }
 
-  setPlayout(seq: number, playout: Playout): void {
+  async setPlayout(seq: number, playout: Playout): Promise<void> {
     const m = this.#messages.find((x) => x.seq === seq);
     if (m && !m.deletedAt) m.playout = playout;
   }
 
-  search(query: string, limit = 20): SearchHit[] {
+  async search(query: string, limit = 20): Promise<SearchHit[]> {
     const terms = searchTerms(query);
     if (!terms.length) return [];
+    const wanted = terms.map(withoutAccents);
     return this.#messages
       .filter((m) => !m.deletedAt && isSearchable(m))
       .filter((m) => {
-        const words = searchTerms(readableText(m));
-        return terms.every((t) => words.some((w) => w.startsWith(t)));
+        const words = (readableText(m).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map(
+          withoutAccents,
+        );
+        return wanted.every((t) => words.some((w) => w.startsWith(t)));
       })
       .reverse()
-      .slice(0, limit)
+      .slice(0, searchLimit(limit))
       .map((m) => ({
         seq: m.seq,
         turn: m.turn,
@@ -356,11 +380,11 @@ export class MemoryMessageStore implements MessageStore {
       }));
   }
 
-  lastSeq(): number {
+  async lastSeq(): Promise<number> {
     return this.#messages.at(-1)?.seq ?? 0;
   }
 
-  lastTurn(): number {
+  async lastTurn(): Promise<number> {
     return this.#messages.reduce((n, m) => Math.max(n, m.turn), 0);
   }
 }

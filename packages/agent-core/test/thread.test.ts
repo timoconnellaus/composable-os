@@ -5,7 +5,6 @@ import {
   attachCards,
   excerpt,
   ftsQuery,
-  MemoryMessageStore,
   markSeen,
   messageChars,
   messageText,
@@ -46,35 +45,6 @@ describe("the thread model", () => {
     });
     expect(toModelMessage({ ...message, deletedAt: "2026-11-06" })).toBeNull();
     expect(toModelMessage({ ...msg(2, 1, "notice", "Saved") })).toBeNull();
-  });
-
-  it("stores, lists, deletes and searches messages", () => {
-    const store = new MemoryMessageStore();
-    store.append([
-      {
-        turn: 1,
-        role: "user",
-        via: "text",
-        parts: [{ type: "text", text: "Has Kestrel sent the NDA?" }],
-      },
-      { turn: 1, role: "assistant", via: "text", parts: [{ type: "text", text: "Not yet." }] },
-      {
-        turn: 2,
-        role: "user",
-        via: "voice",
-        parts: [{ type: "text", text: "Chase the Kestrel NDA Friday" }],
-      },
-    ]);
-    expect(store.lastSeq()).toBe(3);
-    expect(store.lastTurn()).toBe(2);
-    expect(store.search("kestrel nda").map((h) => h.seq)).toEqual([3, 1]);
-    expect(store.search("kest").map((h) => h.seq)).toEqual([3, 1]);
-    store.delete([3], "2026-11-06T00:00:00Z");
-    expect(store.search("kestrel").map((h) => h.seq)).toEqual([1]);
-    expect(store.list().map((m) => m.seq)).toEqual([1, 2]);
-    expect(store.list({ includeDeleted: true }).at(-1)?.parts).toEqual([]);
-    expect(store.list({ limit: 1 }).map((m) => m.seq)).toEqual([2]);
-    expect(store.list({ afterSeq: 0, limit: 1 }).map((m) => m.seq)).toEqual([1]);
   });
 
   it("builds FTS queries that cannot inject operators", () => {
@@ -221,12 +191,6 @@ describe("cards in the thread (ADR 0346)", () => {
     const sent = toModelMessage(message);
     expect(sent?.content).toHaveLength(1);
     expect(JSON.stringify(sent)).not.toContain("Call Ada");
-  });
-
-  it("indexes a card's fallback, so search finds it", () => {
-    const store = new MemoryMessageStore();
-    store.append([{ turn: 1, role: "assistant", via: "routine", parts: [card] }]);
-    expect(store.search("Ada", 5).map((h) => h.text)).toEqual(["1. Call Ada"]);
   });
 
   it("counts a card as something to read", () => {

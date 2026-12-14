@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 /** The packages whose code and tests run in Node. */
-export const GUARDED = ["packages/core", "packages/db"];
+export const GUARDED = ["packages/core", "packages/db", "packages/agent-core"];
 
 /** The Workers runtime's modules. */
 export const WORKERS_MODULES = ["cloudflare:workers", "cloudflare:workflows", "cloudflare:test"];

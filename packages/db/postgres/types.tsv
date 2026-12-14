@@ -429,6 +429,17 @@ core_assistant_conversation	updated_at	TEXT	timestamptz	name-instant
 core_assistant_conversation	deleted_at	TEXT	timestamptz	name-instant	
 core_assistant_conversation_refs	conversation_id	TEXT	text	kysely-text	
 core_assistant_conversation_refs	ref	TEXT	text	kysely-text	
+core_assistant_message	user_id	-	text	judgment	migration 1780 (stage 72 step 2): no SQLite column
+core_assistant_message	seq	-	bigint	judgment	migration 1780 (stage 72 step 2): no SQLite column
+core_assistant_message	turn	-	bigint	judgment	migration 1780 (stage 72 step 2): no SQLite column
+core_assistant_message	role	-	text	judgment	migration 1780 (stage 72 step 2): no SQLite column
+core_assistant_message	via	-	text	judgment	migration 1780 (stage 72 step 2): no SQLite column
+core_assistant_message	parts	-	jsonb	judgment	migration 1780 (stage 72 step 2): no SQLite column
+core_assistant_message	playout	-	jsonb	judgment	migration 1780 (stage 72 step 2): no SQLite column
+core_assistant_message	search_text	-	text	judgment	migration 1780 (stage 72 step 2): no SQLite column
+core_assistant_message	words	-	tsvector	judgment	migration 1780 (stage 72 step 2): no SQLite column
+core_assistant_message	created_at	-	timestamptz	judgment	migration 1780 (stage 72 step 2): no SQLite column
+core_assistant_message	deleted_at	-	timestamptz	judgment	migration 1780 (stage 72 step 2): no SQLite column
 core_assistant_thread	id	TEXT	text	kysely-text	
 core_assistant_thread	user_id	TEXT	text	kysely-text	
 core_assistant_thread	turns	INTEGER	bigint	kysely-number	

@@ -1184,6 +1184,20 @@ export interface CoreClientGuardTable {
   clashes: number;
 }
 
+export interface CoreAssistantMessageTable {
+  user_id: string;
+  seq: ColumnType<number, number, number>;
+  turn: ColumnType<number, number, number>;
+  role: string;
+  via: string;
+  parts: ColumnType<JsonValue, JsonInput, JsonInput>;
+  playout: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  search_text: ColumnType<string | null, string | null | undefined, string | null>;
+  words: ColumnType<string, never, never>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  deleted_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
 export interface CoreCodeModeLeaseTable {
   user_id: string;
   token: string;
@@ -4642,6 +4656,7 @@ export interface PostgresCoreDatabase {
   core_client_guard: CoreClientGuardTable;
   core_connected_app: CoreConnectedAppTable;
   core_code_mode_lease: CoreCodeModeLeaseTable;
+  core_assistant_message: CoreAssistantMessageTable;
   core_oauth_kv: CoreOAuthKvTable;
   core_contact_choice: CoreContactChoiceTable;
   core_contact_stop_token: CoreContactStopTokenTable;
