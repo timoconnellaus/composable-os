@@ -67,6 +67,9 @@ const config = mergeConfig(
       main: "./test/worker.ts",
       // env.DB is the test file's own schema on Postgres (stage 67).
       miniflare: withPostgres({
+        // BLOBS in workerd: Miniflare's R2, a Bucket as the Node host's S3 is (packages/db bucket.ts).
+        // The S3 client does not run in workerd (it needs DOMParser); the Node suites use the local S3.
+        r2Buckets: ["BLOBS"],
         bindings: {
           BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-123",
           // The scripted stand-ins answer every model role (the assistant's conversation object

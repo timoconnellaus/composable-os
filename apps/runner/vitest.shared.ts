@@ -21,6 +21,9 @@ export const runnerTestConfig = (
       wrangler: { configPath: "./wrangler.test.jsonc" },
       // env.DB is the test file's own schema on Postgres (stage 67).
       miniflare: withPostgres({
+        // BLOBS in workerd: Miniflare's R2, a Bucket as the Node host's S3 is (packages/db bucket.ts).
+        // The S3 client does not run in workerd (it needs DOMParser); the Node suites use the local S3.
+        r2Buckets: ["BLOBS"],
         bindings: {
           // Stage 6a: the fake OAuth provider and gatekeeper (fake transports only, no accounts).
           INTEGRATIONS_FAKE_PROVIDER: "true",

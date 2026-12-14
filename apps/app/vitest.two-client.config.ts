@@ -76,6 +76,9 @@ const config = mergeConfig(
       // A fleet on Postgres: the registry and the clients' schemas in the run's own database
       // through HYPERDRIVE (stage 67 step 10).
       miniflare: twoClientRegistry({
+        // BLOBS in workerd: Miniflare's R2, a Bucket as the Node host's S3 is (packages/db bucket.ts).
+        // The S3 client does not run in workerd (it needs DOMParser); the Node suites use the local S3.
+        r2Buckets: ["BLOBS"],
         // Each client's parked messages, counted and capped (client-parking.ts), as step 7 binds it.
         durableObjects: {
           CLIENT_PARKING_LEDGER: { className: "ParkingLedger", useSQLite: true },
