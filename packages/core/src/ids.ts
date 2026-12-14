@@ -37,6 +37,12 @@ export const ID_PREFIXES = {
   notification: "ntf",
   /** Automation events outbox rows (ADR 0171). */
   outbox: "obx",
+  /** A job of the queue in the client's schema (stage 68 step 5): `core_jobs`. */
+  queueJob: "qjb",
+  /** A workflow instance of the engine of our own (stage 68 step 6), when its caller names none. */
+  workflowInstance: "wfi",
+  /** An event sent to a workflow instance (stage 68 step 6): `core_workflow_events`. */
+  workflowEvent: "wfe",
   /** Admin notification channel routes (ADR 0172). */
   notificationRoute: "nrt",
   /** In-app assistant conversations (ADR 0200). */

@@ -291,9 +291,11 @@ Plain vars in `apps/app/wrangler.jsonc` (change them in your fork):
 | `MCP_ACCESS_TOKEN_TTL` | `3600` | Access token lifetime in seconds (minimum 60). Refresh tokens last 30 days |
 | `MCP_RESOURCE` | request origin + `/mcp` | Optional. The public `/mcp` URL tokens are bound to. Set it if the app answers on several hostnames, e.g. `https://crm.example.com/mcp` |
 
+OAuth clients, grants and hashed tokens are rows in the client's own schema (`core_oauth_kv`),
+not a binding.
+
 | Binding | Purpose |
 | --- | --- |
-| `OAUTH_KV` | KV namespace for OAuth clients, grants and hashed tokens. Created by name on the first deploy. |
 | `MCP_RATE_LIMIT` | Workers Rate Limiting: requests per Connected app, default 120 per 60 s. Edit `ratelimits` in `wrangler.jsonc` ([deploying.md](deploying.md#rate-limits)). |
 | `MCP_WRITE_RATE_LIMIT` | Workers Rate Limiting: changes (non-read tool calls) per Connected app, default 30 per 60 s. |
 

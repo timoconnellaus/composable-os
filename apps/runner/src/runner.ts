@@ -91,6 +91,7 @@ import { Executor, type ExecutorOptions } from "./executor/executor.ts";
 import { embedFromEvents } from "./extensions/embeddings.ts";
 import { packsProblem } from "./extensions/shipped-list.ts";
 import { recordInstall, stampedInstall } from "./extensions/shipped-stamp.ts";
+import { extensionWorkspace } from "./extensions/workspace.ts";
 import type { HelloOutput } from "./hello-workflow.ts";
 import { fakeProviderFetch, seedInboxMessage } from "./integrations/fake.ts";
 import { runOrdersTick } from "./integrations/payments.ts";
@@ -143,9 +144,6 @@ export {
   startRuns,
 } from "./automations/dispatch.ts";
 export { AutomationWorkflow } from "./automations/workflow.ts";
-export { CodeModeGate } from "./executor/code-gate.ts";
-export { WorkspaceTransfer } from "./extensions/transfer.ts";
-export { ExtensionWorkspace } from "./extensions/workspace.ts";
 export { HelloWorkflow } from "./hello-workflow.ts";
 export { ConnectCallback, HostHookInitiator } from "./integrations/entrypoints.ts";
 export {
@@ -160,15 +158,11 @@ export {
 export { IntegrationHost, PaymentSink } from "./integrations/host.ts";
 export type { PingResult, RunnerRpc, WorkflowRunStatus } from "./rpc.ts";
 
-/** The deployment's one extension workspace: git, working copies, the build cache. */
-export function extensionWorkspace(
-  env: Env,
-): DurableObjectStub<import("./extensions/workspace.ts").ExtensionWorkspace> {
-  return env.EXTENSION_WORKSPACE.getByName("workspace");
-}
+/** The client's extension workspace: versions, working copies, the build cache (rows). */
+export { extensionWorkspace };
 
 /**
- * The extension host: execution in this isolate (the executor), storage in the workspace DO.
+ * The extension host: execution in this isolate (the executor), source in the client's schema.
  * `options` is for tests (a counting loader, short timeouts).
  */
 export function extensionHost(env: Env, options: ExecutorOptions = {}): ExtensionHost {

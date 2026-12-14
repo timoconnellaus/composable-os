@@ -690,13 +690,13 @@ Spec agreed (2026-12-14). Each build step changes its own line here (CONTRIBUTIN
 
 - **Step 2** — built — commit eb5cfb88b — Tests on Node: `defineNodeTestConfig` and `@composable-os/db/testing/env`; `packages/core` and `packages/db` run in Node (only `packages/db/test/client-bindings.test.ts` stays on the Workers pool until steps 8 and 9); `scripts/check-workers-runtime.mjs` keeps them off it
 
-- **Step 3** — not built — needs: step 2 — Extension source as rows; `ExtensionWorkspace` deleted
+- **Step 3** — built — commit c4efd7c8a — Extension source as rows; `ExtensionWorkspace` deleted: `@composable-os/core/extension-source`, migration 1750 (`core_extension_*`), one writer per extension by a revision guard; `@cloudflare/computer` and the workspace transfer deleted; test and dev schemas get the migrations after the baseline
 
-- **Step 4** — not built — needs: step 2 — The Code Mode lease and the MCP OAuth store as rows; `CodeModeGate` and `OAUTH_KV` deleted
+- **Step 4** — built — commit e91580cd3 — The Code Mode lease and the MCP OAuth store as rows; `CodeModeGate` and `OAUTH_KV` deleted: `@composable-os/core` `code-mode-lease` and `mcp-oauth-store`, migration 1756 (`core_code_mode_lease`, `core_oauth_kv`); a second Code Mode script for a user is refused as rate_limited
 
-- **Step 5** — not built — needs: step 2 — The queue: jobs, schedules and firings, one-off wake-ups, the notices helper
+- **Step 5** — built — commit cb1af12f0 — The queue: jobs, schedules and firings, one-off wake-ups, the notices helper: `@composable-os/core/queue` and `@composable-os/db/notices`, migration 1755 (`core_jobs`, `core_schedule_firings`); not wired (step 8)
 
-- **Step 6** — not built — needs: step 5 — The workflow engine
+- **Step 6** — built — commit 38d79e64b — The workflow engine: `@composable-os/core/workflows` (the port, instances, steps, events and slices on the queue, a lease per instance), migration 1757 (`core_workflow_instances`, `core_workflow_steps`, `core_workflow_events`), with its Node suite; not wired (step 8)
 
 - **Step 7** — in progress — branch `aws/COS-92` — needs: step 1, step 2 — The switch: the Node entries, roles, the runner in process, `pnpm dev` on Node
 

@@ -36,9 +36,8 @@
   },
   // Synced email bodies (ADR 0112), shared with cos-runner: the database keeps a snippet only.
   "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "cos-blobs" }],
-  // OAuth 2.1 for /mcp (ADR 0021): clients, grants and hashed tokens. Provisioned by name on
-  // first deploy, like the buckets.
-  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  // OAuth 2.1 for /mcp (ADR 0021): clients, grants and hashed tokens are rows in the client's
+  // schema (core_oauth_kv, stage 68 step 4), not a KV namespace.
   // The in-app assistant (ADR 0340): one AssistantAgent Durable Object per user (`user:<id>`),
   // on the Agents SDK, with SQLite storage for the thread and hibernatable WebSockets.
   "durable_objects": {

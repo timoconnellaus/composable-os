@@ -42,8 +42,10 @@ export interface WorkersTestConfig {
 }
 
 /** The Node suites' environment, and what a Workers suite reads in its place. */
-const NODE_TEST_ENV = realpathSync(fileURLToPath(new URL("../db/testing/env.ts", import.meta.url)));
-const WORKERS_TEST_ENV = fileURLToPath(new URL("./workers-test-env.ts", import.meta.url));
+const NODE_TEST_ENV = realpathSync(
+  fileURLToPath(new URL("../db/testing/env.ts", import.meta.url).href),
+);
+const WORKERS_TEST_ENV = fileURLToPath(new URL("./workers-test-env.ts", import.meta.url).href);
 
 /**
  * In a Workers suite, `@composable-os/db/testing/env` (by any path) is the pool's own `env`: the

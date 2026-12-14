@@ -853,6 +853,70 @@ export interface CoreAutomationOutboxTable {
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
+export interface CoreJobsTable {
+  id: string;
+  kind: string;
+  key: ColumnType<string | null, string | null | undefined, string | null>;
+  payload: ColumnType<JsonValue, JsonInput, JsonInput>;
+  due_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  attempts: ColumnType<number, number | undefined, number>;
+  claim: ColumnType<string | null, string | null | undefined, string | null>;
+  claim_expires_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  state: ColumnType<string, string | undefined, string>;
+  last_error: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  finished_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreScheduleFiringsTable {
+  schedule: string;
+  minute: ColumnType<Instant, Instant | Date, Instant | Date>;
+  fired_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreWorkflowInstancesTable {
+  id: string;
+  workflow: string;
+  params: ColumnType<JsonValue, JsonInput, JsonInput>;
+  status: ColumnType<string, string | undefined, string>;
+  output: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  lease: ColumnType<string | null, string | null | undefined, string | null>;
+  lease_expires_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  pending: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  finished_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreWorkflowStepsTable {
+  instance_id: string;
+  name: string;
+  state: string;
+  result: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  error: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  attempts: ColumnType<number, number | undefined, number>;
+  wake_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreWorkflowEventsTable {
+  id: string;
+  instance_id: string;
+  type: string;
+  payload: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  received_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  taken_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
 export interface CoreAutomationRunRecordsTable {
   object_type: string;
   record_id: string;
@@ -1127,6 +1191,19 @@ export interface CoreClientGuardTable {
   object_type: string;
   record_id: string;
   clashes: number;
+}
+
+export interface CoreCodeModeLeaseTable {
+  user_id: string;
+  token: string;
+  expires_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreOAuthKvTable {
+  key: string;
+  value: string;
+  metadata: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  expires_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
 export interface CoreConnectedAppTable {
@@ -1692,6 +1769,61 @@ export interface CoreExtensionVersionsTable {
   manifest: ColumnType<JsonValue, JsonInput, JsonInput>;
   installed_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   installed_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+/** An extension in the workspace (migration 1750, stage 68 step 3): its head and flags. */
+export interface CoreExtensionSourceTable {
+  extension_id: string;
+  head: string | null;
+  changed: ColumnType<boolean, boolean | undefined, boolean>;
+  ejected_at: ColumnType<Instant | null, string | Date | null | undefined, string | Date | null>;
+  shipped_hash: string | null;
+  shipped_commit: string | null;
+  revision: Generated<number>;
+}
+
+/** A file's text by its content hash (migration 1750). */
+export interface CoreExtensionBlobTable {
+  hash: string;
+  text: string;
+}
+
+/** A version of an extension's source (migration 1750). */
+export interface CoreExtensionVersionTable {
+  extension_id: string;
+  version_id: string;
+  parent: string | null;
+  seq: number;
+  message: string;
+  author_name: string;
+  author_email: string;
+  at: ColumnType<Instant, string | Date, string | Date>;
+  /** Path to content hash. */
+  files: ColumnType<Record<string, string>, string, string>;
+  source_hash: string;
+}
+
+/** The working copy of an extension, a row per file (migration 1750). */
+export interface CoreExtensionWorkingTable {
+  extension_id: string;
+  path: string;
+  text: string;
+}
+
+/** A build by build key, the newest 200 kept (migration 1750). */
+export interface CoreExtensionBuildTable {
+  key: string;
+  build: ColumnType<unknown, string, string>;
+  stored_at: ColumnType<Instant, string | Date | undefined, string | Date>;
+}
+
+/** A proposal's AI summary by (extension, version, base) (migration 1750). */
+export interface CoreExtensionSummaryTable {
+  extension_id: string;
+  version_id: string;
+  base: string;
+  text: string;
+  model: string;
 }
 
 export interface CoreExtensionsTable {
@@ -4494,6 +4626,11 @@ export interface PostgresCoreDatabase {
   core_automation_binding: CoreAutomationBindingTable;
   core_automation_counters: CoreAutomationCountersTable;
   core_automation_outbox: CoreAutomationOutboxTable;
+  core_jobs: CoreJobsTable;
+  core_schedule_firings: CoreScheduleFiringsTable;
+  core_workflow_instances: CoreWorkflowInstancesTable;
+  core_workflow_steps: CoreWorkflowStepsTable;
+  core_workflow_events: CoreWorkflowEventsTable;
   core_automation_run_records: CoreAutomationRunRecordsTable;
   core_automation_runs: CoreAutomationRunsTable;
   core_automations: CoreAutomationsTable;
@@ -4514,6 +4651,8 @@ export interface PostgresCoreDatabase {
   core_checklist_tick: CoreChecklistTickTable;
   core_client_guard: CoreClientGuardTable;
   core_connected_app: CoreConnectedAppTable;
+  core_code_mode_lease: CoreCodeModeLeaseTable;
+  core_oauth_kv: CoreOAuthKvTable;
   core_contact_choice: CoreContactChoiceTable;
   core_contact_stop_token: CoreContactStopTokenTable;
   core_contact_suppression: CoreContactSuppressionTable;
@@ -4551,6 +4690,12 @@ export interface PostgresCoreDatabase {
   core_extension_settings: CoreExtensionSettingsTable;
   core_extension_versions: CoreExtensionVersionsTable;
   core_extensions: CoreExtensionsTable;
+  core_extension_source: CoreExtensionSourceTable;
+  core_extension_blob: CoreExtensionBlobTable;
+  core_extension_version: CoreExtensionVersionTable;
+  core_extension_working: CoreExtensionWorkingTable;
+  core_extension_build: CoreExtensionBuildTable;
+  core_extension_summary: CoreExtensionSummaryTable;
   core_field_options: CoreFieldOptionsTable;
   core_finance_counted: CoreFinanceCountedTable;
   core_finance_entry: CoreFinanceEntryTable;

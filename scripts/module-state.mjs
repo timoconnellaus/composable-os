@@ -77,6 +77,10 @@ export const MODULE_STATE = {
   "apps/app/src/server/http/bound.ts#surfaces": ["client", BY_ENV],
   "apps/app/src/server/mcp/consent.ts#themeScriptHash": ["independent", ONCE],
   "apps/app/src/server/mcp/handler.ts#oauthEnvs": ["client", `${BY_ENV}, then by origin`],
+  "apps/app/src/server/mcp/handler.ts#storeEnvs": [
+    "client",
+    `${BY_ENV}: its copy with its own OAuth store`,
+  ],
   "apps/app/src/server/mcp/tools.ts#inputSchemas": [
     "independent",
     "a pure function of the operation object it is keyed by",

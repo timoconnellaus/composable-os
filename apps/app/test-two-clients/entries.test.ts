@@ -437,10 +437,13 @@ describe("a credential issued for one client, at the other's address (criterion 
       }),
     });
     expect(refreshed.status).toBeGreaterThanOrEqual(400);
-    // Everything the library stored is under A's prefix.
-    const keys = (await host.OAUTH_KV.list()).keys.map((k) => k.name);
-    expect(keys.length).toBeGreaterThan(0);
-    for (const key of keys) expect(key.startsWith(`clients/${a.id}/`), key).toBe(true);
+    // Everything the library stored is in A's own schema (core_oauth_kv, stage 68 step 4).
+    const stored = async (id: string) =>
+      (
+        await (await clientEnv(id)).DB.query.selectFrom("core_oauth_kv").select("key").execute()
+      ).map((row) => row.key);
+    expect((await stored(a.id)).length).toBeGreaterThan(0);
+    expect(await stored(b.id)).toEqual([]);
   });
 
   it("the deployment's callback address decides no client and reaches only the gatekeepers' door", async () => {

@@ -172,7 +172,6 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
 
   // --- Shared bindings and credentials with a part per client (step 4's wrappers) ------------
   BLOBS: APART("a key prefix per client, added on write and removed on list"),
-  OAUTH_KV: APART("a key prefix per client"),
   VECTORIZE: APART("a namespace per client"),
   AUTOMATION_EVENTS: APART("the client stamped on every message"),
   ROUTINE_DELIVERY: APART("the client stamped on every message"),
@@ -182,8 +181,6 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   AGENT_JOB: APART("the client in every object's name"),
   LIVE_ROOM: APART("the client in every object's name"),
   BUILDER: APART("the client in every object's name"),
-  EXTENSION_WORKSPACE: APART("the client in every object's name"),
-  CODE_MODE_GATE: APART("the client in every object's name"),
   INTEGRATION_HOST: APART("the client in every object's name"),
   FAKE_ACCOUNT: APART("the client in every object's name"),
   FAKE_PROVIDER: APART("the client in every object's name"),

@@ -131,6 +131,7 @@ export {
   setDeployedTestEnvironment,
 } from "./carried-clock.ts";
 export * from "./client-scope.ts";
+export * from "./code-mode-lease.ts";
 // Consent to be contacted (stage 30 step 5, ADR 0675): the seam Journeys, the inbox and Reviews use.
 export * from "./contact/index.ts";
 export {
@@ -250,6 +251,7 @@ export * from "./list.ts";
 // Live updates (stage 83, ADR 1030): topics, tickets and who still stands.
 export * from "./live/index.ts";
 export * from "./log.ts";
+export * from "./mcp-oauth-store.ts";
 export * from "./models.ts";
 export * from "./notifications/channels.ts";
 export * from "./notifications/delivery.ts";

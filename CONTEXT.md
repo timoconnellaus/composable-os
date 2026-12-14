@@ -451,9 +451,11 @@ is written by the builder in a deployment, published there and stored in the ext
 _Avoid_: package (that means a pnpm workspace package), plugin, app
 
 **Extension workspace**
-The `@cloudflare/computer` Workspace (Durable Object filesystem + git) that holds runtime extension
-source and the build cache. A commit is a version, approval reviews a diff, and rollback is a
-revert. It runs no code: the executor does.
+Extension source as rows in the client's schema (stage 68 step 3, migration 1750): versions (a
+version is a set of files with a message and an author), one working copy per extension, and the
+build and summary caches. Approval reviews a diff, and rollback reinstalls an earlier version. It
+runs no code: the executor does. Before stage 68 it was an `@cloudflare/computer` Durable Object
+with a git repository per extension.
 
 **Executor**
 What runs extension code, from cos-runner's stateless entrypoint (and from Workflow steps in stage

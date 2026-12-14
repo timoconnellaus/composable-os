@@ -35,7 +35,7 @@ in [The platform: what stages 21 to 28 add](#the-platform-what-stages-21-to-28-a
                          │            │ service binding                                      │
                          │            ▼                                                      │
                          │  runner Worker                                                    │
-                         │   • Extension workspace DO (@cloudflare/computer: files + git)    │
+                         │   • Extension source: rows in the client's schema (stage 68)      │
                          │   • Executor: Worker Loader dynamic workers, LOADER.get(stableId) │
                          │   • Workflows (long automations), Queues (record-change events)   │
                          │            │ service bindings (GATEKEEPER_*)                      │
@@ -191,7 +191,7 @@ client's id.
   (`apps/operator`, answering a token set per command): `cos client add`, `cos fleet upgrade`
   (after `--backup-taken`: pause, migrate each client in a transaction of its own, create what the
   release declares that the fleet lacks, upload once, smoke, resume; a client whose migration fails
-  is left as it was, paused), `cos client export`/`import`/`remove` (with the client's extension workspace, through the runner's `WorkspaceTransfer` entry, which only the operator's Worker binds: stage 87 step 11), (`@composable-os/db/postgres-transfer`: a schema's rows in parts, imported only as a new client). Each records its progress in `registry_operations`.
+  is left as it was, paused), `cos client export`/`import`/`remove` (the client's extension source is rows of its schema, so it moves with them: stage 68 step 3), (`@composable-os/db/postgres-transfer`: a schema's rows in parts, imported only as a new client). Each records its progress in `registry_operations`.
   For a client's first day (stage 66 step 9, ADR 0618 "The first client's day one"): `cos client
   setting` changes a fixed list of a running client's settings over the registry alone (each value
   checked; `COS_ADDITIONS` only wider, the host installing a new pack at the next request); `cos
@@ -432,9 +432,10 @@ An **extension** is code against one contract (`packages/sdk`): `defineObject`, 
   that list them (stage 24). Deals/Pipelines is the first;
   Leads is the second business extension and depends on it. `lifecycle` is shipped but opt-in
   (`composableOs.optional` in its `package.json`): an admin installs it from Settings → Platform → Installed features.
-- **Runtime extensions** are written by Claude in-app or via MCP. They are stored in an
-  `@cloudflare/computer` Workspace (a Durable Object filesystem with git), approved as a diff, and
-  rolled back by reverting ([ADR 0006](adr/0006-dynamic-runtime-cloudflare-computer.md)).
+- **Runtime extensions** are written by Claude in-app or via MCP. They are stored as versions in
+  the client's schema (stage 68 step 3; before it, an `@cloudflare/computer` Durable Object with
+  git, [ADR 0006](adr/0006-dynamic-runtime-cloudflare-computer.md)), approved as a diff, and rolled
+  back by reinstalling an earlier version.
 
 Extension code runs in Worker Loader dynamic workers with **no network** (`globalOutbound: null`).
 It can reach only the host modules it is given: CRM operations, the AI model roles, and enabled
@@ -453,8 +454,10 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   are operations `x.<ext>.<tool>`.
 - **Runtime** (`apps/runner/src/extensions/`, `apps/runner/src/executor/`,
   [ADR 0043](adr/0043-extension-executor-and-stable-loader-ids.md)):
-  - **The workspace.** The `ExtensionWorkspace` DO holds each extension's source in its own git
-    repo, plus the build cache. It runs no code.
+  - **The workspace.** Each extension's versions and working copy, and the build cache, are rows
+    in the client's schema (`packages/core/src/extensions/source.ts`, migration 1750; stage 68
+    step 3). A write moves the extension's revision, so writes to one extension run one at a time
+    from any process. In a builder's draft scope it is live's rows. It runs no code.
   - **Builds.** A build is a transpile, an import check and a TypeScript type check against
     `@composable-os/sdk`'s declarations. The type check runs in its own Dynamic Worker. Builds are cached by
     a content hash of the source.
@@ -704,8 +707,9 @@ How stage 3b added authoring ([ADR 0041](adr/0041-extension-authoring-and-propos
   runs a client model's script in a throwaway Dynamic Worker as the connected user's `mcp` actor.
   - **Calls.** Each `ops.call` goes through the pipeline with that user's role, scopes and
     session, so gates, pending actions and simulated reads behave exactly as for tool calls.
-  - **Limits.** It needs `records:write`. It runs one script per user at a time and is rate
-    limited per user (ADR 0043).
+  - **Limits.** It needs `records:write`. It runs one script per user at a time, held by a lease
+    row in the client's schema (`core_code_mode_lease`, stage 68 step 4), and is rate limited per
+    user (ADR 0043).
 
 How stage 5 runs automations ([ADR 0130](adr/0130-automation-runtime.md), test mode
 [ADR 0133](adr/0133-automation-test-mode.md)):
@@ -1022,7 +1026,9 @@ the agreement rate against people's decisions.
 
 `/mcp` on `cos-app` ([ADR 0021](adr/0021-mcp-surface.md), ADR 0032): `workers-oauth-provider`
 wraps the Worker (OAuth 2.1, dynamic client registration, PKCE, one-hour access tokens and
-30-day refresh tokens in the `OAUTH_KV` namespace). `/oauth/consent` signs the user in through
+30-day refresh tokens). Its store is `core_oauth_kv` in the client's schema (stage 68 step 4): the
+library is handed an object with a key-value namespace's methods over that table, and the daily
+maintenance sweeps its expired keys. `/oauth/consent` signs the user in through
 the identity adapter and grants scopes `read`, `write` and (admins only) `admin`; effective
 permission is role ∩ scopes. Each authorization is a **connected app** (`core_connected_app`),
 which is also the MCP session; revoking it stops its tokens at once. `/mcp` is the Agents SDK's

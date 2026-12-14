@@ -66,3 +66,21 @@ export function baselineFrom(files: Readonly<Record<string, string>>): PostgresB
     ],
   };
 }
+
+/**
+ * The migrations after the baseline, from the files by their name in packages/db/postgres
+ * (`migrations/NNNN_name.sql`), in name order: each its file name and its statements, as
+ * `migrateClientSchema` takes them. Their numbers may be below the baseline's (a block of
+ * docs/parallel-work.md claimed before it was cut); each is still after it.
+ */
+export function migrationsFrom(
+  files: Readonly<Record<string, string>>,
+): { name: string; queries: string[] }[] {
+  return Object.keys(files)
+    .filter((name) => /^migrations\/\d{4}_[\w.-]+\.sql$/.test(name))
+    .sort()
+    .map((name) => ({
+      name: name.slice("migrations/".length),
+      queries: splitPostgresStatements(files[name] ?? ""),
+    }));
+}

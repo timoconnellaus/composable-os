@@ -698,6 +698,9 @@ core_checklist_tick	ticked_at	TEXT	timestamptz	name-instant
 core_client_guard	object_type	TEXT	text	kysely-text	
 core_client_guard	record_id	TEXT	text	kysely-text	
 core_client_guard	clashes	INTEGER	bigint	kysely-number	
+core_code_mode_lease	user_id	-	text	judgment	migration 1756 (stage 68 step 4): no SQLite column
+core_code_mode_lease	token	-	text	judgment	migration 1756 (stage 68 step 4): no SQLite column
+core_code_mode_lease	expires_at	-	timestamptz	judgment	migration 1756 (stage 68 step 4): no SQLite column
 core_connected_app	id	TEXT	text	kysely-text	
 core_connected_app	user_id	TEXT	text	kysely-text	
 core_connected_app	client_id	TEXT	text	kysely-text	
@@ -1285,6 +1288,18 @@ core_job_change_suggestion	status	TEXT	text	kysely-text
 core_job_change_suggestion	created_at	TEXT	timestamptz	kysely-instant	
 core_job_change_suggestion	decided_by	TEXT	text	kysely-text	
 core_job_change_suggestion	decided_at	TEXT	timestamptz	kysely-instant	
+core_jobs	id	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	kind	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	key	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	payload	-	jsonb	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	due_at	-	timestamptz	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	attempts	-	bigint	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	claim	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	claim_expires_at	-	timestamptz	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	state	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	last_error	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	created_at	-	timestamptz	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	finished_at	-	timestamptz	judgment	migration 1755 (stage 68 step 5): no SQLite column
 core_journey	id	TEXT	text	kysely-text	
 core_journey	name	TEXT	text	kysely-text	
 core_journey	kind	TEXT	text	kysely-text	
@@ -1499,6 +1514,10 @@ core_notifications	dedupe_key	TEXT	text	kysely-text
 core_notifications	read_at	TEXT	timestamptz	name-instant	
 core_notifications	created_at	TEXT	timestamptz	name-instant	
 core_notifications	human_only	INTEGER	boolean	check-boolean	
+core_oauth_kv	key	-	text	judgment	migration 1756 (stage 68 step 4): no SQLite column
+core_oauth_kv	value	-	text	judgment	migration 1756 (stage 68 step 4): no SQLite column
+core_oauth_kv	metadata	-	jsonb	judgment	migration 1756 (stage 68 step 4): no SQLite column
+core_oauth_kv	expires_at	-	timestamptz	judgment	migration 1756 (stage 68 step 4): no SQLite column
 core_order	id	TEXT	text	kysely-text	
 core_order	person_id	TEXT	text	kysely-text	
 core_order	email	TEXT	text	kysely-text	
@@ -2367,6 +2386,9 @@ core_saved_reply	updated_by	TEXT	text	kysely-text
 core_saved_reply	created_at	TEXT	timestamptz	kysely-instant	
 core_saved_reply	updated_at	TEXT	timestamptz	kysely-instant	
 core_saved_reply	version	INTEGER	bigint	kysely-number	
+core_schedule_firings	schedule	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_schedule_firings	minute	-	timestamptz	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_schedule_firings	fired_at	-	timestamptz	judgment	migration 1755 (stage 68 step 5): no SQLite column
 core_screen_blob	sha256	TEXT	text	kysely-text	
 core_screen_blob	size	INTEGER	bigint	kysely-number	
 core_screen_blob	object_key	TEXT	text	kysely-text	
@@ -2901,6 +2923,32 @@ core_voice_usage	provider	TEXT	text	kysely-text
 core_voice_usage	requests	INTEGER	bigint	kysely-number	
 core_voice_usage	audio_seconds	REAL	double precision	declared-float	
 core_voice_usage	characters	INTEGER	bigint	kysely-number	
+core_workflow_events	id	-	text	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_events	instance_id	-	text	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_events	type	-	text	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_events	payload	-	jsonb	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_events	received_at	-	timestamptz	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_events	taken_by	-	text	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_instances	id	-	text	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_instances	workflow	-	text	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_instances	params	-	jsonb	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_instances	status	-	text	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_instances	output	-	jsonb	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_instances	error	-	text	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_instances	lease	-	text	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_instances	lease_expires_at	-	timestamptz	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_instances	pending	-	boolean	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_instances	created_at	-	timestamptz	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_instances	updated_at	-	timestamptz	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_instances	finished_at	-	timestamptz	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_steps	instance_id	-	text	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_steps	name	-	text	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_steps	state	-	text	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_steps	result	-	jsonb	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_steps	error	-	jsonb	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_steps	attempts	-	bigint	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_steps	wake_at	-	timestamptz	judgment	migration 1757 (stage 68 step 6): no SQLite column
+core_workflow_steps	updated_at	-	timestamptz	judgment	migration 1757 (stage 68 step 6): no SQLite column
 core_write_guard	kind	TEXT	text	kysely-text	
 core_write_guard	object_type	TEXT	text	kysely-text	
 core_write_guard	record_id	TEXT	text	kysely-text	
@@ -2914,3 +2962,33 @@ core_wrong_guess	guess_key	TEXT	text	kysely-text
 core_wrong_guess	window_start	TEXT	timestamptz	judgment	the start of a quarter-hour or hour window (guesses.ts windowStart)
 core_wrong_guess	wrong	INTEGER	bigint	kysely-number	
 core_wrong_guess	locked_until	TEXT	timestamptz	judgment	parsed with Date.parse and compared with now (guesses.ts)
+core_extension_source	extension_id	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_source	head	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_source	changed	-	boolean	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_source	ejected_at	-	timestamptz	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_source	shipped_hash	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_source	shipped_commit	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_source	revision	-	bigint	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_blob	hash	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_blob	text	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	extension_id	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	version_id	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	parent	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	seq	-	bigint	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	message	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	author_name	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	author_email	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	at	-	timestamptz	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	files	-	jsonb	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_version	source_hash	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_working	extension_id	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_working	path	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_working	text	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_build	key	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_build	build	-	jsonb	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_build	stored_at	-	timestamptz	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_summary	extension_id	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_summary	version_id	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_summary	base	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_summary	text	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
+core_extension_summary	model	-	text	migration	migration 1750 (stage 68 step 3): no SQLite column
