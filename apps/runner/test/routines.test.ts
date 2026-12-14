@@ -9,9 +9,9 @@ import {
   fakeJudge,
   invokeByName,
   type RoutineDefinitionInput,
-  type RoutineDeliveryMessage,
   routineDefinitionSchema,
 } from "@composable-os/core";
+import { ROUTINE_DELIVERY_RULES } from "@composable-os/core/queue";
 import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { dispatchAutomationMessages } from "../src/automations/dispatch.ts";
@@ -50,14 +50,6 @@ async function create(definition: RoutineDefinitionInput, user = owner) {
 }
 
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 9, 9, minute));
-
-function queued() {
-  const sent: RoutineDeliveryMessage[] = [];
-  const queue = {
-    send: async (message: RoutineDeliveryMessage) => void sent.push(message),
-  } as unknown as Queue<RoutineDeliveryMessage>;
-  return { sent, env: { ...env, ROUTINE_DELIVERY: queue } as unknown as RoutineRunEnv };
-}
 
 describe("a schedule", () => {
   it("starts a run at its minute and finishes it with no extension code", async () => {
@@ -216,10 +208,9 @@ describe("the checks step", () => {
 });
 
 describe("delivery", () => {
-  it("queues ids for cos-app: nothing about a person is in the message", async () => {
+  it("enqueues ids for cos-app: nothing about a person is in the job", async () => {
     const made = await create(everyDay(30));
-    const { sent, env: spy } = queued();
-    await queueRoutineDelivery(spy, {
+    await queueRoutineDelivery(env as unknown as RoutineRunEnv, {
       runId: "arn_x",
       automationId: made.automationId,
       extensionId: "routine",
@@ -231,7 +222,17 @@ describe("delivery", () => {
       chain: [],
       rootEventId: "e",
     });
-    expect(sent).toEqual([{ v: 1, routineId: made.id, runId: "arn_x", userId: owner.id }]);
+    const jobs = await db.query
+      .selectFrom("core_jobs")
+      .select("payload")
+      .where("kind", "=", ROUTINE_DELIVERY_RULES.name)
+      .execute();
+    expect(jobs.map((job) => jsonColumn(job.payload))).toContainEqual({
+      v: 1,
+      routineId: made.id,
+      runId: "arn_x",
+      userId: owner.id,
+    });
   });
 });
 

@@ -21,7 +21,7 @@
 //
 // Not yet wired (stage 68 step 8 wires it: automation events, the worker, NOTIFY and the tick).
 import type { CrmDb } from "@composable-os/db";
-import { notifyStatement } from "@composable-os/db/notices";
+import { notifyStatement } from "@composable-os/db/notify";
 import { type Compilable, type CompiledQuery, sql } from "kysely";
 import { newId } from "../ids.ts";
 import { maskForLog } from "../log.ts";

@@ -22,14 +22,10 @@ test("the repository's Workers and the packages bundled into them pass", () => {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   assert.deepEqual(checkModuleEnv(root), []);
   assert.ok(SCANNED.dirs.includes("packs"));
-  // What the Workers import is read wherever it lives (review of #520, M2): packages/db's objects
-  // and parking, packages/core, packages/release.
+  // What the Workers import is read wherever it lives (review of #520, M2): packages/db's objects,
+  // packages/core, packages/release.
   const scanned = scannedFiles(root);
-  for (const file of [
-    "packages/db/src/client-objects.ts",
-    "packages/db/src/client-parking.ts",
-    "packages/core/src/index.ts",
-  ]) {
+  for (const file of ["packages/db/src/client-objects.ts", "packages/core/src/index.ts"]) {
     assert.ok(scanned.includes(file), file);
   }
   assert.ok(scanned.some((file) => file.startsWith("packages/release/")));

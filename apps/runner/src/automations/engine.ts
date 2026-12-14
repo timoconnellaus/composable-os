@@ -15,6 +15,7 @@ import {
   createWorkflowEngine,
   type Workflow,
   type WorkflowEngine,
+  type WorkflowStep,
 } from "@composable-os/core/workflows";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { embedFromEvents } from "../extensions/embeddings.ts";
@@ -22,16 +23,43 @@ import { type AutomationRunParams, dispatchAutomationMessages } from "./dispatch
 import { AUTOMATION_WORKFLOW, automationWorkflowDefinition } from "./workflow.ts";
 
 /** Each schema's engine, by its database handle: one per scope a process has run. */
-const engines = new WeakMap<object, WorkflowEngine>();
+let engines = new WeakMap<object, WorkflowEngine>();
+
+/** What a test may change of the engines it makes. */
+export interface EngineTestOptions {
+  /** The engines' clock (a test moves time past a sleep without waiting). */
+  now?: () => Date;
+  /** Wraps the step AutomationWorkflow is handed (a test fails a step on purpose). */
+  step?: (step: WorkflowStep) => WorkflowStep;
+}
+
+let testOptions: EngineTestOptions = {};
+
+/** For tests: the engines made from now on use `options`; those made before are dropped. */
+export function configureAutomationEngines(options: EngineTestOptions = {}): void {
+  testOptions = options;
+  engines = new WeakMap();
+}
 
 /** The workflow engine over `env`'s schema, running AutomationWorkflow. */
 export function automationEngine(env: Env): WorkflowEngine {
   let engine = engines.get(env.DB);
   if (!engine) {
+    const definition = automationWorkflowDefinition(env);
+    const wrap = testOptions.step;
     engine = createWorkflowEngine({
       db: env.DB,
       clientId: jobScopeOf(env),
-      workflows: [automationWorkflowDefinition(env) as never],
+      workflows: [
+        (wrap
+          ? {
+              ...definition,
+              run: (event: Parameters<typeof definition.run>[0], step: WorkflowStep) =>
+                definition.run(event, wrap(step)),
+            }
+          : definition) as never,
+      ],
+      ...(testOptions.now ? { now: testOptions.now } : {}),
     });
     engines.set(env.DB, engine);
   }

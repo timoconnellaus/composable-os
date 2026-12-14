@@ -17,6 +17,9 @@
 //   runs nothing, so its work waits in its schema and runs at the first tick after it is served.
 //   One client's failing jobs or schedules delay no other's.
 //
+// What it reaches (the scopes, the queue, the listening connection) comes in `deps` with the real
+// ones by default, so test-node/worker.test.ts drives it without a database.
+//
 // `stop()` (SIGTERM) takes no more work: the clock and the listener stop, the runs in flight finish
 // (a job cut off is claimed again once its claim lapses) and the connection closes.
 import {
@@ -32,8 +35,12 @@ import {
 } from "@composable-os/core/queue";
 import { type ServedScope, scopeEnvironment, servedScopes } from "@composable-os/db/job-scopes";
 import { createNotices, type Notices } from "@composable-os/db/notices";
-import { EMBEDDING_CRON, MAINTENANCE_CRON, runAppCron } from "../server/entry.ts";
+import { EMBEDDING_CRON, MAINTENANCE_CRON } from "../server/cron-names.ts";
 import { runInClientEnv } from "../server/request-env.ts";
+
+/** The app's cron work, loaded when a schedule first fires (it is the whole app). */
+const runAppCron = async (env: Env, cron: string): Promise<void> =>
+  (await import("../server/entry.ts")).runAppCron(env, cron);
 
 /** What the worker needs of the runner, in process. */
 export interface WorkerRunner {
@@ -119,6 +126,23 @@ export interface BackgroundWorker {
   stop(): Promise<void>;
 }
 
+/** What the worker reaches; the real ones unless a test gives its own. */
+export interface WorkerDeps {
+  servedScopes(env: Env): Promise<ServedScope<Env>[]>;
+  scopeEnvironment(env: Env, scope: string): Promise<Env | null>;
+  createNotices: typeof createNotices;
+  runDue: typeof runDue;
+  minuteTick: typeof minuteTick;
+}
+
+const REAL_DEPS: WorkerDeps = {
+  servedScopes,
+  scopeEnvironment,
+  createNotices,
+  runDue,
+  minuteTick,
+};
+
 export interface WorkerOptions {
   /** The deployment's environment. */
   env: Env;
@@ -130,6 +154,8 @@ export interface WorkerOptions {
   /** Leaves the clock off (tests drive `tick`). */
   clock?: boolean;
   log?: (message: string, error?: unknown) => void;
+  /** Tests: what the worker reaches. */
+  deps?: Partial<WorkerDeps>;
 }
 
 const NOTHING_RAN: RunDueResult = {
@@ -145,6 +171,7 @@ const NOTHING_RAN: RunDueResult = {
 /** Starts the worker's background work in this process. */
 export async function startWorker(options: WorkerOptions): Promise<BackgroundWorker> {
   const { env, runner } = options;
+  const deps: WorkerDeps = { ...REAL_DEPS, ...options.deps };
   const log =
     options.log ?? ((message, error) => console.error(`cos-worker: ${message}`, error ?? ""));
   const schedules = hostSchedules(runner);
@@ -152,10 +179,10 @@ export async function startWorker(options: WorkerOptions): Promise<BackgroundWor
 
   const runScope = (scope: string): Promise<RunDueResult> =>
     options.hold(async () => {
-      const scoped = await scopeEnvironment(env, scope);
+      const scoped = await deps.scopeEnvironment(env, scope);
       if (!scoped) return NOTHING_RAN;
       return runInClientEnv(scoped, () =>
-        runDue({
+        deps.runDue({
           db: scoped.DB,
           kinds: runner.runnerJobKinds(scoped as never),
           budget: { ms: RUN_BUDGET_MS },
@@ -169,13 +196,13 @@ export async function startWorker(options: WorkerOptions): Promise<BackgroundWor
 
   const tick = async (at: Date = new Date()) => {
     if (stopped) return;
-    const served: ServedScope<Env>[] = await servedScopes(env);
+    const served: ServedScope<Env>[] = await deps.servedScopes(env);
     const clients: ServedClient<Env>[] = served.map(({ scope, env: scoped }) => ({
       id: scope,
       db: scoped.DB,
       context: scoped,
     }));
-    await minuteTick<Env>({
+    await deps.minuteTick<Env>({
       clients,
       schedules: schedules.map((schedule) => ({
         ...schedule,
@@ -190,14 +217,14 @@ export async function startWorker(options: WorkerOptions): Promise<BackgroundWor
     });
   };
 
-  const notices: Notices = createNotices({
+  const notices: Notices = deps.createNotices({
     connectionString: options.connectionString,
     onError: (error) => log("the listening connection", error),
   });
   // Every served scope runs its due jobs: at start (work that waited while no worker ran), and
   // after the listening connection was cut (notices sent while it was down are lost).
   const catchUp = async () => {
-    for (const { scope } of await servedScopes(env)) waker.wake(scope);
+    for (const { scope } of await deps.servedScopes(env)) waker.wake(scope);
   };
   const unlisten = await notices.listen(JOBS_CHANNEL, (scope) => waker.wake(scope), { catchUp });
   await options.hold(catchUp).catch((error: unknown) => log("the first catch-up failed", error));

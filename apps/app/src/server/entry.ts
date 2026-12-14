@@ -35,6 +35,7 @@ import { runEmbeddingCron } from "./ai.ts";
 import { type AssistantHttpEnv, handleSocket, SOCKET_PATH } from "./assistant/http.ts";
 import { runAgentJobCron } from "./assistant/job-cron.ts";
 import { type PreviewEnv, previewFetch } from "./build/preview.ts";
+import { EMBEDDING_CRON, MAINTENANCE_CRON } from "./cron-names.ts";
 import { isDeskRequest } from "./desk.ts";
 import { HOST_HEALTH_PATH, hostHealthResponse } from "./health.ts";
 import { staffCodesFor } from "./host-mail.ts";
@@ -71,13 +72,7 @@ import {
 } from "./same-origin-writes.ts";
 import { handleSupportRoute, isSupportRoute } from "./support.ts";
 
-/**
- * The ten-minute schedule: semantic search's embedding catch-up (ADR 0154), the policy
- * adjudicator's sweep (ADR 0204) and the blob deletion queue's retry (ADR 0320).
- */
-export const EMBEDDING_CRON = "*/10 * * * *";
-/** The daily maintenance schedule (03:17 UTC): purges and sweeps (purge.ts). */
-export const MAINTENANCE_CRON = "17 3 * * *";
+export { EMBEDDING_CRON, MAINTENANCE_CRON };
 
 /**
  * The surfaces of a client's hostnames the app serves on a many-client host: its staff address and

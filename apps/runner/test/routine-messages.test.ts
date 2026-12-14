@@ -12,7 +12,6 @@
 //   - a host kind's email, asked for by host code, goes through the same queue and gatekeeper;
 //   - preparing one message for one recipient on every channel reads a bounded number of
 //     statements (the cost test).
-import { introspectWorkflow } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -22,20 +21,22 @@ import {
   type ExtensionHost,
   type InvocationContext,
   invokeByName,
+  jobsEventSink,
   newId,
   type OutsideInvocationContext,
   prepareRoutineMail,
-  queueEventSink,
   refreshSchemaRegistry,
   releaseWaitingRoutineMessages,
   sendHostRoutineMessage,
 } from "@composable-os/core";
 import { flag, jsonColumn } from "@composable-os/db";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
+import { type FastEngines, fastEngines, waitWithJobs } from "./jobs.ts";
 import { meterStatements } from "./statement-meter.ts";
 
 const packFiles = (glob: Record<string, string>) =>
@@ -109,10 +110,10 @@ const middayNow = () => {
   return new Date(shown === "12:00" ? at : at + HOUR).toISOString();
 };
 
-let introspector: Awaited<ReturnType<typeof introspectWorkflow>>;
+let fast: FastEngines;
 let admin: ActingUser;
 let mailConnection: string;
-const sink = queueEventSink(env.AUTOMATION_EVENTS);
+const sink = jobsEventSink(jobScopeOf(env));
 const staff = (extra: Partial<InvocationContext> = {}): InvocationContext => ({
   actor: "human",
   user: admin,
@@ -283,11 +284,7 @@ const setting = (key: string, value: unknown) =>
   );
 
 beforeAll(async () => {
-  introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
-  await introspector.modifyAll(async (m) => {
-    await m.disableSleeps();
-    await m.disableRetryDelays();
-  });
+  fast = fastEngines();
   admin = await createAdmin();
   await setPreset("balanced");
   await refreshSchemaRegistry(db.query);
@@ -344,14 +341,14 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await setPreset("balanced");
-  await introspector[Symbol.asyncDispose]();
+  await fast[Symbol.asyncDispose]();
 });
 
 describe("a row per channel", { timeout: 60_000 }, () => {
   it("text and push switched on: the email goes as before, the text and push are kept no_channel while nobody can be reached", async () => {
     const { who, bookingId } = await booking("channels");
     let rows: Row[] = [];
-    await vi.waitFor(
+    await waitWithJobs(
       async () => {
         rows = await rowsOf(bookingId);
         expect(rows.find((r) => r.channel === "email")?.status).toBe("sent");

@@ -27,7 +27,7 @@ import {
   setVideoHost,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   COURSES_HOOKS_CALL,
   createCoursesHooks,
@@ -39,6 +39,7 @@ import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, refusal, run } from "./helpers.ts";
+import { waitWithJobs } from "./jobs.ts";
 import { packFiles } from "./pack-files.ts";
 
 const files = {
@@ -156,7 +157,7 @@ async function checkoutAndPay(order: Order, ctx: OutsideInvocationContext) {
 const orderState = async (id: string) =>
   (await run<{ state: string }>("order.get", { id }, staff(admin))).state;
 async function waitForState(id: string, state: string) {
-  await vi.waitFor(async () => expect(await orderState(id)).toBe(state), { timeout: 20_000 });
+  await waitWithJobs(async () => expect(await orderState(id)).toBe(state), { timeout: 20_000 });
 }
 
 async function enrolmentsOf(orderId: string) {
@@ -550,7 +551,7 @@ describe("the course subscription (stage 32a, step 3: ADRs 0488 to 0490)", () =>
       }),
     );
     expect(paid.status).toBe(303);
-    await vi.waitFor(
+    await waitWithJobs(
       async () => expect((await subscriptionOf(started.subscriptionId))?.state).toBe("trialing"),
       { timeout: 20_000 },
     );
@@ -621,7 +622,7 @@ describe("the course subscription (stage 32a, step 3: ADRs 0488 to 0490)", () =>
       { id: started.subscriptionId, reason: "Asked by email", now: true },
       staff(admin),
     );
-    await vi.waitFor(
+    await waitWithJobs(
       async () => expect((await subscriptionOf(started.subscriptionId))?.state).toBe("ended"),
       { timeout: 20_000 },
     );
@@ -714,7 +715,7 @@ describe("progress and session lessons (criteria 8 and 9)", () => {
 
     // The first progress row assigns the course's program to the student, from today (the
     // automation runs as the extension, a moment later: the player says "preparing" till then).
-    const session = await vi.waitFor(
+    const session = await waitWithJobs(
       async () => {
         const s = await run<{ sessionId: string | null; preparing: boolean; date: string }>(
           "x.courses.startSession",

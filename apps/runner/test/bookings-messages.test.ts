@@ -11,7 +11,6 @@
 // runs to finish. The minute scan of the triggers counted in minutes is run with a chosen clock
 // (`runMomentDateRelative`). A redelivered message, or a second tick over the same moment, starts
 // nothing more.
-import { introspectWorkflow } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -19,21 +18,23 @@ import {
   type CustomerPrincipal,
   type EventSink,
   type InvocationContext,
+  jobsEventSink,
   memoryEventSink,
   memoryRateLimit,
   type OutsideInvocationContext,
-  queueEventSink,
   refreshSchemaRegistry,
   runWaitlistDue,
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dispatchAutomationMessages, runDeferredDue } from "../src/automations/dispatch.ts";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { dispatch, setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
+import { type FastEngines, fastEngines, waitWithJobs } from "./jobs.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
 const integrations = integrationRuntime(env);
@@ -54,16 +55,16 @@ const AUTOMATIONS = [
 ];
 
 /** Workflows started in this file skip their waits (a class change settles for two minutes). */
-let introspector: Awaited<ReturnType<typeof introspectWorkflow>>;
+let fast: FastEngines;
 
 let admin: ActingUser;
 /** The events queue, as the app's own calls send to it; what was sent is kept for redelivery. */
 const sent: AutomationQueueMessage[] = [];
-const queue = queueEventSink(env.AUTOMATION_EVENTS);
+const queue = jobsEventSink(jobScopeOf(env));
 const sink: EventSink = {
-  async send(messages, options) {
+  statements: (db, messages, now) => queue.statements(db, messages, now),
+  committed(messages) {
     sent.push(...messages);
-    await queue.send(messages, options);
   },
 };
 const staff = (extra: Partial<InvocationContext> = {}): InvocationContext => ({
@@ -96,7 +97,7 @@ const TERMINAL = ["completed", "failed", "skipped", "cancelled", "expired"];
  * apart: what is asserted to happen once is the email.)
  */
 async function finished(automation: string, recordId: string, count = 1) {
-  await vi.waitFor(
+  await waitWithJobs(
     async () => {
       const runs = await runsFor(automation, recordId);
       expect(runs.length).toBeGreaterThanOrEqual(count);
@@ -108,7 +109,7 @@ async function finished(automation: string, recordId: string, count = 1) {
 
 /** Waits until `address` has `count` emails, then a moment more, and returns them. */
 async function mailsOnce(address: string, count: number): Promise<Sent[]> {
-  await vi.waitFor(async () => expect(await mailTo(address)).toHaveLength(count), {
+  await waitWithJobs(async () => expect(await mailTo(address)).toHaveLength(count), {
     timeout: 30_000,
     interval: 200,
   });
@@ -175,11 +176,7 @@ async function runsFor(automation: string, recordId: string) {
 let type: string;
 
 beforeAll(async () => {
-  introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
-  await introspector.modifyAll(async (m) => {
-    await m.disableSleeps();
-    await m.disableRetryDelays();
-  });
+  fast = fastEngines();
   admin = await createAdmin();
   // Sends are outbound actions: under Autonomous an automation's are applied at once, so they
   // reach the outbox; Balanced (routine email goes on its own, ADR 0590) is tested at the end.
@@ -220,7 +217,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await setPreset("balanced");
-  await introspector[Symbol.asyncDispose]();
+  await fast[Symbol.asyncDispose]();
 });
 
 describe("booked (criterion 13)", () => {
@@ -714,7 +711,7 @@ describe("a closure of more classes than the runs-per-minute rail (ADR 0573)", (
     const drained = await runDeferredDue(limited, new Date(Date.now() + 2 * MINUTE));
     expect(drained.started).toBeGreaterThanOrEqual(COUNT - 60);
     for (const person of people) {
-      await vi.waitFor(
+      await waitWithJobs(
         async () =>
           expect(
             (await mailTo(person.email)).filter((m) =>

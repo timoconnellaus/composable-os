@@ -14,5 +14,12 @@
       ]
     }
   },
-  "include": ["src", "test", "test-two-clients", "worker-configuration.d.ts", "host-env.d.ts"]
+  "include": [
+    "src",
+    "test",
+    "test-two-clients",
+    "test-node/worker.test.ts",
+    "worker-configuration.d.ts",
+    "host-env.d.ts"
+  ]
 }

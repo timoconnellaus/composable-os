@@ -118,6 +118,14 @@ export const MODULE_STATE = {
   "apps/app/src/server/request-env.ts#inFlight": ["call", "one object per request in flight"],
 
   // --- apps/runner ---------------------------------------------------------------------------
+  "apps/runner/src/automations/engine.ts#engines": [
+    "client",
+    "each scope's workflow engine, by the scope's database handle (stage 68 step 8)",
+  ],
+  "apps/runner/src/automations/engine.ts#testOptions": [
+    "independent",
+    "tests only: the engines' clock and step wrapper; empty in a deployment",
+  ],
   "apps/runner/src/extensions/shipped-list.ts#orgCache": [
     "client",
     "a client's own extensions, by client environment then content hash",

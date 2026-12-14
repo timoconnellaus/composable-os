@@ -1,22 +1,22 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: the fixture is extension source text; its template literals run in the sandbox.
 // Stage 6b (ADR 0170, 0171, 0173): automation run-as (AC4: binding, consent recorded, revocation
-// pauses and notifies), webhook and sync-event triggers end to end (AC5), the events outbox
-// (exactly once after a failed queue send) and private synced content kept out of triggers.
-// Real Postgres, the integration host with the fake provider, the real webhook gatekeeper, Workflows
-// (introspected) and Worker Loader.
+// pauses and notifies), webhook and sync-event triggers end to end (AC5), automation events
+// as jobs (once each, however often delivered) and private synced content kept out of triggers.
+// Real Postgres, the integration host with the fake provider, the real webhook gatekeeper, the workflow engine
+// (driven by the test) and Worker Loader.
 
-import { introspectWorkflow } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
+  AUTOMATION_EVENT_KIND,
   type AutomationQueueMessage,
-  type EventSink,
   invokeByName,
+  jobsEventSink,
   memoryEventSink,
   recordIntegrationEvents,
-  retryOutbox,
 } from "@composable-os/core";
 import { flag, jsonColumn } from "@composable-os/db";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchAutomationMessages } from "../src/automations/dispatch.ts";
 import { pollIntegrationEvents } from "../src/automations/integration-events.ts";
@@ -26,6 +26,7 @@ import { runRow, runsOf, setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { connectFake } from "./fake-connection.ts";
 import { context, createAdmin, createMember, db, install, unique } from "./helpers.ts";
+import { drainJobs, fastEngines } from "./jobs.ts";
 
 const integrations = integrationRuntime(env);
 const runner = exports.default as unknown as {
@@ -147,6 +148,7 @@ async function runWelcome(user: ActingUser, name: string) {
 
 async function waitFor(runId: string, status: string) {
   for (let i = 0; i < 200; i++) {
+    await drainJobs();
     if ((await runRow(runId)).status === status) return;
     await new Promise((r) => setTimeout(r, 50));
   }
@@ -219,11 +221,7 @@ describe("AC4: run-as bindings", () => {
 
   it("a step reaches the bound connection as its owner; outbound waits for review, then the run resumes", async () => {
     const before = (await runsOf(WELCOME)).length;
-    await using introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
-    await introspector.modifyAll(async (m) => {
-      await m.disableSleeps();
-      await m.disableRetryDelays();
-    });
+    await using jobs = fastEngines();
     const binding = await db.query
       .selectFrom("core_automation_binding")
       .select("connection_id")
@@ -264,8 +262,7 @@ describe("AC4: run-as bindings", () => {
       "Welcome Ada",
     ]);
     await dispatchAutomationMessages(env, sink.messages);
-    const [instance] = await introspector.get();
-    await instance?.waitForStatus("complete");
+    await jobs.drain();
     expect((await runRow(runId as string)).status).toBe("completed");
     expect((await runsOf(WELCOME)).length).toBe(before + 1);
   });
@@ -407,15 +404,11 @@ describe("AC5: webhook and sync-event triggers", () => {
       )?.n ?? 0;
     await vi.waitFor(async () => expect(await unconsumed()).toBe(2), { timeout: 10_000 });
 
-    await using introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
-    await introspector.modifyAll(async (m) => {
-      await m.disableSleeps();
-      await m.disableRetryDelays();
-    });
+    await using jobs = fastEngines();
     const polled = await pollIntegrationEvents(env);
     expect(polled).toMatchObject({ consumed: 2, dispatched: 2 });
     expect(polled.runIds).toHaveLength(1);
-    for (const instance of await introspector.get()) await instance.waitForStatus("complete");
+    await jobs.drain();
     const run = await runRow(polled.runIds[0] as string);
     expect(run.status).toBe("completed");
     expect(jsonColumn(run.trigger)).toMatchObject({
@@ -470,15 +463,11 @@ describe("AC5: webhook and sync-event triggers", () => {
       event(shared.id, [], "email.received"),
       event(shared.id, [person.id], "email.sent"),
     ]);
-    await using introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
-    await introspector.modifyAll(async (m) => {
-      await m.disableSleeps();
-      await m.disableRetryDelays();
-    });
+    await using jobs = fastEngines();
     const polled = await pollIntegrationEvents(env);
     expect(polled).toMatchObject({ consumed: 4, dispatched: 3 });
     expect(polled.runIds).toHaveLength(1);
-    for (const instance of await introspector.get()) await instance.waitForStatus("complete");
+    await jobs.drain();
     const run = await runRow(polled.runIds[0] as string);
     expect(run).toMatchObject({
       status: "completed",
@@ -496,71 +485,48 @@ describe("AC5: webhook and sync-event triggers", () => {
   });
 });
 
-describe("the automation events outbox (ADR 0171)", () => {
-  it("a failed queue send is retried by the cron and starts exactly one run", async () => {
-    const failing: EventSink = {
-      async send() {
-        throw new Error("queue unavailable");
-      },
-    };
+describe("automation events on the queue of our own (stage 68 step 8)", () => {
+  const sink = () => jobsEventSink(jobScopeOf(env));
+  const eventJobs = () =>
+    db.query
+      .selectFrom("core_jobs")
+      .select(["id", "payload", "state"])
+      .where("kind", "=", AUTOMATION_EVENT_KIND)
+      .where("state", "=", "waiting")
+      .execute();
+
+  beforeEach(async () => {
+    await rawSql.run("DELETE FROM core_jobs WHERE kind = ?", AUTOMATION_EVENT_KIND);
+  });
+
+  it("a change's events are jobs in its own batch; delivered twice they start one run", async () => {
     const before = (await runsOf(PAID)).length;
-    // Any record change: a task created through the pipeline with a sink that fails.
     const task = await op<{ id: string }>(
       admin,
       "task.create",
-      { title: `Outbox ${unique()}` },
-      { events: failing },
+      { title: `Jobs ${unique()}` },
+      { events: sink() },
     );
-    const rows = await db.query.selectFrom("core_automation_outbox").selectAll().execute();
+    const rows = await eventJobs();
     expect(rows).toHaveLength(1);
-    const messages = jsonColumn(rows[0]?.messages as string) as AutomationQueueMessage[];
-    expect(JSON.stringify(messages)).toContain(task.id);
+    const message = jsonColumn(rows[0]?.payload) as AutomationQueueMessage;
+    expect(JSON.stringify(message)).toContain(task.id);
 
-    // Within the grace period the cron leaves it alone (the post-commit send may be in flight).
-    const sent: AutomationQueueMessage[][] = [];
-    const deliver = async (m: AutomationQueueMessage[]) => {
-      sent.push(m);
-    };
-    expect(await retryOutbox(db, deliver)).toMatchObject({ sent: 0, read: 1 });
-    const later = new Date(Date.now() + 2 * 60_000);
-    // The retry fails once more: backoff, nothing lost.
-    const flaky = await retryOutbox(
-      db,
-      async () => {
-        throw new Error("still down");
-      },
-      { now: later },
-    );
-    expect(flaky).toMatchObject({ failed: 1 });
-    const retried = await db.query
-      .selectFrom("core_automation_outbox")
-      .select(["attempts", "next_at", "last_error"])
-      .executeTakeFirstOrThrow();
-    expect(retried).toMatchObject({ attempts: 1, last_error: "still down" });
-    expect(Date.parse(retried.next_at)).toBeGreaterThan(later.getTime());
-
-    const muchLater = new Date(later.getTime() + 10 * 60_000);
-    expect(await retryOutbox(db, deliver, { now: muchLater })).toMatchObject({ sent: 1 });
-    expect(await retryOutbox(db, deliver, { now: muchLater })).toMatchObject({ sent: 0, read: 0 });
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toEqual(messages);
-
-    // Delivered through the real dispatcher twice (a resend after a lost delete): one outcome.
-    const first = await dispatchAutomationMessages(env, messages);
-    const second = await dispatchAutomationMessages(env, messages);
+    // Delivered through the real dispatcher twice (a job run again after a lost ack): one outcome.
+    const first = await dispatchAutomationMessages(env, [message]);
+    const second = await dispatchAutomationMessages(env, [message]);
     expect(second.runIds).toEqual(first.runIds);
     expect((await runsOf(PAID)).length).toBe(before);
+    await drainJobs();
+    expect(await eventJobs()).toEqual([]);
   });
 
-  it("a successful send leaves no outbox row; reads write none", async () => {
-    const sink = memoryEventSink();
-    await op(admin, "task.create", { title: `Sent ${unique()}` }, { events: sink });
-    await op(admin, "task.list", {}, { events: sink });
-    expect(sink.messages).toHaveLength(1);
-    expect(await db.query.selectFrom("core_automation_outbox").selectAll().execute()).toEqual([]);
+  it("reads enqueue nothing", async () => {
+    await op(admin, "task.list", {}, { events: sink() });
+    expect(await eventJobs()).toEqual([]);
   });
 
-  it("an approval decided after commit goes through the outbox too", async () => {
+  it("an approval decided after commit enqueues its event too", async () => {
     await setPreset("cautious");
     try {
       const mcp = { actor: "mcp", origin: { surface: "mcp", sessionId: `cap_${unique("s")}` } };
@@ -573,25 +539,16 @@ describe("the automation events outbox (ADR 0171)", () => {
         .where("operation", "=", "person.create")
         .where("status", "=", "pending")
         .execute();
-      const failing: EventSink = {
-        async send() {
-          throw new Error("queue down");
-        },
-      };
       await op(
         admin,
         "approval.reject",
         { actionIds: pending.map((p) => p.id) },
-        { events: failing },
+        { events: sink() },
       );
-      const rows = await db.query.selectFrom("core_automation_outbox").selectAll().execute();
-      expect(rows).toHaveLength(1);
-      expect(jsonColumn(rows[0]?.messages as string)[0]).toMatchObject({
-        kind: "approval",
-        decision: "rejected",
-      });
-      await retryOutbox(db, async () => {}, { now: new Date(Date.now() + 120_000) });
-      expect(await db.query.selectFrom("core_automation_outbox").selectAll().execute()).toEqual([]);
+      const rows = await eventJobs();
+      expect(rows.map((row) => jsonColumn(row.payload))).toContainEqual(
+        expect.objectContaining({ kind: "approval", decision: "rejected" }),
+      );
     } finally {
       await setPreset("balanced");
     }

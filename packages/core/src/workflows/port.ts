@@ -83,7 +83,7 @@ export interface CreateOptions<P = unknown> {
   params?: P;
 }
 
-/** One workflow's binding, as `env.AUTOMATION_WORKFLOW` was. */
+/** One workflow's binding, as the automation Workflow's binding in the Worker's env was. */
 export interface Workflow<P = unknown> {
   create(options?: CreateOptions<P>): Promise<WorkflowInstance>;
   createBatch(list: readonly CreateOptions<P>[]): Promise<WorkflowInstance[]>;

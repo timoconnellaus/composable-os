@@ -11,12 +11,13 @@ import {
   invokeByName,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { HELD_REASON } from "../src/automations/run.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, unique } from "./helpers.ts";
+import { waitWithJobs } from "./jobs.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
 const integrations = integrationRuntime(env);
@@ -120,7 +121,7 @@ describe("a full approval queue (ADR 0573)", () => {
     await run("x.bookings.cancelClass", { classId, reason: "Storm" });
 
     // The run waits, held, rather than failing; the admins are told it is holding emails.
-    await vi.waitFor(
+    await waitWithJobs(
       async () => {
         const row = await rawSql.first<{ status: string; status_reason: string | null }>(
           "SELECT status, status_reason FROM core_automation_runs WHERE automation_id = 'bookings.classCancelled' AND record_id = ?",
@@ -144,7 +145,7 @@ describe("a full approval queue (ADR 0573)", () => {
     }
     // On its next try (30 seconds on) the run sends each member's email, once: routine email
     // (ADR 0590) goes on its own once the sender has room.
-    await vi.waitFor(
+    await waitWithJobs(
       async () => {
         for (const email of emails) {
           const rows = await rawSql.all<{ status: string }>(

@@ -3,5 +3,8 @@
   // types: Node's globals would clash with workerd's.
   "extends": "@composable-os/config/tsconfig.base.json",
   "compilerOptions": { "types": ["node"] },
-  "include": ["dev-database.ts", "screens-plugin.ts", "test-node", "vitest.node.config.ts"]
+  "include": ["dev-database.ts", "screens-plugin.ts", "test-node", "vitest.node.config.ts"],
+  // The worker's test reaches the Node host's code (src/node/worker.ts), which is typed with the
+  // Worker's types beside the rest of src: tsconfig.json checks it.
+  "exclude": ["test-node/worker.test.ts"]
 }

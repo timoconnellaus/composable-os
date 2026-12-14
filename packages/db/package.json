@@ -38,6 +38,7 @@
     "./front": "./src/front.ts",
     "./job-scopes": "./src/job-scopes.ts",
     "./notices": "./src/notices.ts",
+    "./notify": "./src/notify.ts",
     "./testing/vitest": "./testing/vitest.ts",
     "./testing/postgres-baseline": "./testing/postgres-baseline.ts",
     "./testing/env": "./testing/env.ts",

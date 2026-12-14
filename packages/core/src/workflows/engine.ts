@@ -30,7 +30,7 @@
 //
 // Not yet wired (stage 68 step 8 puts AutomationWorkflow on it and runs the slices in the worker).
 import type { CrmDb } from "@composable-os/db";
-import { notifyStatement } from "@composable-os/db/notices";
+import { notifyStatement } from "@composable-os/db/notify";
 import { type Compilable, type CompiledQuery, sql } from "kysely";
 import { newId } from "../ids.ts";
 import {

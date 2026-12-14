@@ -1,38 +1,28 @@
 // Two clients on one runner (stage 66 step 4, criteria 3, 6 and 7): every RPC is called as a
 // client and runs on that client's environment; the methods on the runner itself refuse; its
-// cron fans out one message per client served and each tick runs as its client; automation
-// events act as the client stamped on them; a Workflow is reachable only by its own client; the
-// extension workspace, and the Worker Loader's tool isolates, are each client's own.
+// background work (jobs, stage 68 step 8) is each client's own and runs only for clients served;
+// the extension workspace, and the Worker Loader's tool isolates, are each client's own.
+import { createExecutionContext, env, runInDurableObject } from "cloudflare:test";
 import {
-  createExecutionContext,
-  createMessageBatch,
-  createScheduledController,
-  env,
-  getQueueResult,
-  runInDurableObject,
-} from "cloudflare:test";
-import { type ActingUser, invokeByName, newId, vendorBinding } from "@composable-os/core";
+  type ActingUser,
+  AUTOMATION_EVENT_KIND,
+  invokeByName,
+  newId,
+  vendorBinding,
+} from "@composable-os/core";
+import { enqueue, runDue } from "@composable-os/core/queue";
 import {
   clientObjectName,
   keepLoaderApart,
   RUNNER_METHODS,
 } from "@composable-os/db/client-bindings";
 import {
-  consumeByClient,
-  consumeFanOut,
-  consumeParked,
-  FANOUT_CONSUMER,
   gatekeeperOffered,
   isRunnerCaller,
-  PARKING,
-  PARKING_LEDGER_NAME,
-  type ParkedConsumer,
   perClientMissing,
   propsClientEnvironment,
   RUNNER_CALLER,
   runnerCallerProps,
-  stampOf,
-  workflowRun,
 } from "@composable-os/db/client-entries";
 import { clientOf, environmentFor } from "@composable-os/db/client-environment";
 import {
@@ -41,16 +31,19 @@ import {
   type ClientObject,
   refreshOnEachCall,
 } from "@composable-os/db/client-objects";
-import { PARKING_HORIZON_MS, type ParkingLedger } from "@composable-os/db/client-parking";
 import { bindingProof, PROOF } from "@composable-os/db/client-proofs";
+import { jobScopeOf, scopeEnvironment, servedScopes } from "@composable-os/db/job-scopes";
 import type { ClientId } from "@composable-os/db/registry";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
 import { asD1, twoClientRegistryDb } from "@composable-os/db/testing/two-clients-db";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { sql } from "kysely";
+import { beforeAll, describe, expect, it } from "vitest";
+import { runnerJobKinds } from "../src/automations/engine.ts";
+import { inClientScope } from "../src/client-scope.ts";
 import { availableVendors, hostFor, integrationRuntime } from "../src/integrations/runtime.ts";
 import Runner, { ClientRunner, extensionHost } from "../src/runner.ts";
 
-const { a, b, paused, moving, behind } = TWO_CLIENTS;
+const { a, b, paused, behind } = TWO_CLIENTS;
 /** The suite's object-naming key (vitest.two-client.config.ts). */
 const KEY = "two-client-suite-binding-key-0123456789abcdef";
 /** The suite's props key (packages/db/testing/vitest.ts, `TEST_PROPS_KEY`). */
@@ -192,129 +185,45 @@ describe("the runner's RPC on a many-client host", () => {
   });
 });
 
-describe("Workflows", () => {
-  it("are reached only by the client that started them", async () => {
-    const started = (await as(a.id).startHelloWorkflow?.("Ada")) as { id: string };
-    expect(started.id).not.toContain("gym-a");
-    const status = (await as(a.id).helloWorkflowStatus?.(started.id)) as {
-      id: string;
-    };
-    expect(status.id).toBe(started.id);
-    // The same id from B is B's instance id, which does not exist; B's own stored form neither.
-    await expect(as(b.id).helloWorkflowStatus?.(started.id)).rejects.toThrow();
-    await expect(as(b.id).helloWorkflowStatus?.(`gym-a_${started.id}`)).rejects.toThrow();
-    // The instance is stored under A's id, with A's stamp beside its params.
-    const raw = await env.HELLO_WORKFLOW.get(`gym-a_${started.id}`);
-    expect(raw.id).toBe(`gym-a_${started.id}`);
+describe("background work (stage 68 step 8)", () => {
+  // A record event with no change: it matches no automation, and is consumed as it is.
+  const event = () => ({
+    v: 1,
+    kind: "record",
+    id: `audit-${crypto.randomUUID()}:0`,
+    at: new Date().toISOString(),
+    origin: { surface: "ui" },
+    changes: [],
   });
-});
+  const jobsAbout = (clientEnvironment: Env, id: string) =>
+    clientEnvironment.DB.query
+      .selectFrom("core_jobs")
+      .select(["state"])
+      .where(sql<string>`CAST(payload AS text)`, "like", `%${id}%`)
+      .execute();
 
-describe("the minute cron", () => {
-  it("fans out one message per client served, and does no client's work itself", async () => {
-    const sent: unknown[] = [];
-    const fanOut = {
-      sendBatch: async (messages: Iterable<{ body: unknown }>) => {
-        for (const m of messages) sent.push(m.body);
-      },
-    };
-    const host = { ...(env as unknown as Env), CLIENT_FANOUT: fanOut } as unknown as Env;
-    const ctx = createExecutionContext();
-    const worker = new Runner(ctx, host);
-    await worker.scheduled(createScheduledController({ cron: "* * * * *", scheduledTime: 60_000 }));
-    expect((sent as { client: string }[]).map((m) => m.client).sort()).toEqual([a.id, b.id].sort());
-    expect(sent[0]).toMatchObject({ cosFanOut: 1, cron: "* * * * *", scheduledTime: 60_000 });
-  });
-
-  it("runs each client's tick as its own message, acked or retried alone", async () => {
-    const batch = createMessageBatch<unknown>("cos-runner-fanout", [
-      { id: "m-a", timestamp: new Date(), attempts: 1, body: tick(a.id) },
-      { id: "m-b", timestamp: new Date(), attempts: 1, body: tick(b.id) },
-      // A client no longer served is skipped (acked): the next tick comes.
-      { id: "m-p", timestamp: new Date(), attempts: 1, body: tick(paused.id) },
-    ]);
-    const ctx = createExecutionContext();
-    await new Runner(ctx, env as unknown as Env).queue(batch);
-    const result = await getQueueResult(batch, ctx);
-    expect(result.explicitAcks.sort()).toEqual(["m-a", "m-b", "m-p"]);
-    expect(result.retryMessages).toEqual([]);
-  });
-});
-
-function tick(client: string) {
-  return { cosFanOut: 1, client, cron: "* * * * *", scheduledTime: Date.now() };
-}
-
-describe("automation events", () => {
-  it("act as the client stamped on them; an unstamped one, or a refused client's, is retried", async () => {
-    // A record event with no change: it matches no automation, and is consumed as it is.
-    const event = (id: string) => ({
-      v: 1,
-      kind: "record",
-      id: `audit-${id}:0`,
-      at: new Date().toISOString(),
-      origin: { surface: "ui" },
-      changes: [],
-    });
-    const batch = createMessageBatch<unknown>("cos-automation-events", [
-      {
-        id: "e-a",
-        timestamp: new Date(),
-        attempts: 1,
-        body: { cosClient: a.id, body: event("1") },
-      },
-      {
-        id: "e-b",
-        timestamp: new Date(),
-        attempts: 1,
-        body: { cosClient: b.id, body: event("2") },
-      },
-      { id: "e-none", timestamp: new Date(), attempts: 1, body: event("3") },
-      {
-        id: "e-behind",
-        timestamp: new Date(),
-        attempts: 1,
-        body: { cosClient: behind.id, body: event("4") },
-      },
-    ]);
-    const parked: unknown[] = [];
-    const host = {
-      ...(env as unknown as Env),
-      CLIENT_PARKING: { send: async (body: unknown) => void parked.push(body) },
-    } as unknown as Env;
-    const ctx = createExecutionContext();
-    await new Runner(ctx, host).queue(batch);
-    const result = await getQueueResult(batch, ctx);
-    // The client behind the code's schema waits: parked, acked, never retried.
-    expect(result.explicitAcks.sort()).toEqual(["e-a", "e-b", "e-behind"]);
-    expect(result.retryMessages.map((m) => m.msgId).sort()).toEqual(["e-none"]);
-    expect(parked).toMatchObject([{ cosParked: 1, stamped: { cosClient: behind.id } }]);
-  });
-
-  it("are refused whole, with what is missing said, on a host of many clients with no parking (review of #520, M5)", async () => {
-    const batch = createMessageBatch<unknown>("cos-automation-events", [
-      { id: "e-p", timestamp: new Date(), attempts: 1, body: { cosClient: paused.id, body: {} } },
-    ]);
-    const host = { ...(env as unknown as Env), CLIENT_PARKING_LEDGER: undefined } as unknown as Env;
-    await expect(new Runner(createExecutionContext(), host).queue(batch)).rejects.toThrow(
-      /binds CLIENT_PARKING and CLIENT_PARKING_LEDGER/,
+  it("is each client's own: a job in gym-a's schema is run by gym-a's kinds, in its scope, never seen from gym-b", async () => {
+    const aEnv = await clientEnv(a.id);
+    const bEnv = await clientEnv(b.id);
+    expect(jobScopeOf(aEnv)).toBe(a.id);
+    expect(jobScopeOf(bEnv)).toBe(b.id);
+    const sent = event();
+    await enqueue(aEnv.DB, [{ kind: AUTOMATION_EVENT_KIND, payload: sent }], { clientId: a.id });
+    expect(await jobsAbout(bEnv, sent.id)).toEqual([]);
+    const ran = await inClientScope(aEnv, () =>
+      runDue({ db: aEnv.DB, kinds: runnerJobKinds(aEnv) }),
     );
+    expect(ran.ran).toBeGreaterThanOrEqual(1);
+    expect(await jobsAbout(aEnv, sent.id)).toEqual([{ state: "done" }]);
   });
 
-  it("are sent stamped with the client by the queue in a client's environment", async () => {
-    const sent: unknown[] = [];
-    const host = {
-      ...(env as unknown as Env),
-      AUTOMATION_EVENTS: {
-        send: async (body: unknown) => sent.push(body),
-        sendBatch: async (messages: Iterable<{ body: unknown }>) => {
-          for (const m of messages) sent.push(m.body);
-        },
-      },
-    } as unknown as Env;
-    const aEnv = await environmentFor(host, a.id);
-    if (!aEnv.served) throw new Error("gym-a is served");
-    await aEnv.env.AUTOMATION_EVENTS.send({ kind: "record" } as never);
-    expect(stampOf(sent[0])).toEqual({ client: a.id, body: { kind: "record" } });
+  it("is run only for the clients served now: a paused or behind client's jobs wait in its schema", async () => {
+    const served = (await servedScopes(env as unknown as Env)).map((s) => s.scope);
+    expect(served).toEqual(expect.arrayContaining([a.id, b.id]));
+    for (const waiting of [paused.id, behind.id]) {
+      expect(served).not.toContain(waiting);
+      expect(await scopeEnvironment(env as unknown as Env, waiting)).toBeNull();
+    }
   });
 });
 
@@ -608,15 +517,7 @@ describe("Durable Objects, Workflows and minted entrypoints decide their client 
       await (instance as Record<symbol, ClientObject<Env>>)[CLIENT_OBJECT]?.refresh();
       const objectEnv = (instance as { env: Record<string, unknown> }).env;
       // The host's keys, the registry, every client's databases and the raw namespaces: absent.
-      for (const name of [
-        "COS_BINDING_KEY",
-        "COS_PROPS_KEY",
-        "COS_ROOT_KEY",
-        "REGISTRY",
-        "CLIENT_FANOUT",
-        "CLIENT_PARKING",
-        "CLIENT_PARKING_LEDGER",
-      ]) {
+      for (const name of ["COS_BINDING_KEY", "COS_PROPS_KEY", "COS_ROOT_KEY", "REGISTRY"]) {
         expect(objectEnv[name], name).toBeUndefined();
         expect(name in objectEnv, name).toBe(false);
       }
@@ -644,30 +545,11 @@ describe("Durable Objects, Workflows and minted entrypoints decide their client 
     });
   });
 
-  it("an object reaches no other client's parking ledger, nor the fake gatekeeper, through ctx.exports (review of #520, S3)", async () => {
+  it("an object reaches no fake gatekeeper through ctx.exports (review of #520, S3)", async () => {
     const stub = (await clientEnv(a.id)).INTEGRATION_HOST.getByName("conn-s3");
     await runInDurableObject(stub as never, async (instance: object) => {
       const { exports } = (instance as { ctx: { exports: Record<string, DurableObjectNamespace> } })
         .ctx;
-      const raw = exports.ParkingLedger as unknown as DurableObjectNamespace<ParkingLedger>;
-      // gym-b's ledger by its id, by a made-up proof, by gym-a's proof: each refused.
-      const aProof = clientObjectName(
-        a.id as ClientId,
-        a.generation,
-        PARKING_LEDGER_NAME,
-        KEY,
-      ).split(":")[1];
-      for (const name of [
-        b.id,
-        `${b.id}:${"0".repeat(32)}:${PARKING_LEDGER_NAME}`,
-        `${b.id}:${aProof}:${PARKING_LEDGER_NAME}`,
-        clientObjectName(b.id as ClientId, "f6".repeat(16), PARKING_LEDGER_NAME, KEY),
-      ]) {
-        const ledger = raw.get(raw.idFromName(name));
-        await expect((async () => await ledger.admit("probe", 0, 0))(), name).rejects.toThrow();
-        await expect((async () => await ledger.stats())(), name).rejects.toThrow();
-        await expect((async () => await ledger.settle("probe", true))(), name).rejects.toThrow();
-      }
       // The fake gatekeeper's classes refuse to be built on a host of many clients.
       // Each through a method it has, so only the refusal can fail the call.
       for (const [name, method] of [
@@ -684,32 +566,6 @@ describe("Durable Objects, Workflows and minted entrypoints decide their client 
         );
       }
     });
-    // gym-b's real ledger, as the host's parking names it, saw none of it.
-    const ledgers = (
-      env as unknown as { CLIENT_PARKING_LEDGER: DurableObjectNamespace<ParkingLedger> }
-    ).CLIENT_PARKING_LEDGER;
-    const bLedger = ledgers.get(
-      ledgers.idFromName(
-        clientObjectName(b.id as ClientId, b.generation, PARKING_LEDGER_NAME, KEY),
-      ),
-    );
-    expect(await bLedger.stats()).toEqual({ parked: 0, givenUpTotal: 0 });
-  });
-
-  it("a Workflow instance runs only as the client its id and stamped params agree on", async () => {
-    const host = env as unknown as Env;
-    await expect(workflowRun(host, { instanceId: "run-1", payload: { n: 1 } })).rejects.toThrow(
-      /names no client/,
-    );
-    await expect(
-      workflowRun(host, { instanceId: `${a.id}_run-1`, payload: { cosClient: b.id, params: {} } }),
-    ).rejects.toThrow(/names no client/);
-    const ran = await workflowRun<Env, { n: number }>(host, {
-      instanceId: `${a.id}_run-1`,
-      payload: { cosClient: a.id, params: { n: 1 } },
-    });
-    expect(ran.params).toEqual({ n: 1 });
-    expect(ran.env).toBe(await clientEnv(a.id));
   });
 
   it("a gatekeeper's callback reaches only the client its props were minted with, with the host's proof", async () => {
@@ -770,432 +626,6 @@ describe("Durable Objects, Workflows and minted entrypoints decide their client 
     // The runner's caller props rotate the same way.
     expect(isRunnerCaller(runnerCallerProps(TEST_PROPS_KEY, "live"), host)).toBe(true);
     expect(isRunnerCaller(runnerCallerProps(TEST_PROPS_KEY, "live"), after)).toBe(false);
-  });
-});
-
-describe("a client not served for a while (review of #512, S3 and S5; #515)", () => {
-  const event = (id: string) => ({
-    v: 1,
-    kind: "record",
-    id: `audit-${id}:0`,
-    at: new Date().toISOString(),
-    origin: { surface: "ui" },
-    changes: [],
-  });
-  /** A queue the suite holds: what is sent to it, and with what delay. */
-  const heldQueue = () => {
-    const sent: { body: unknown; delaySeconds?: number }[] = [];
-    return {
-      sent,
-      send: async (body: unknown, options?: { delaySeconds?: number }) => {
-        sent.push({ body, delaySeconds: options?.delaySeconds });
-      },
-      sendBatch: async (messages: Iterable<{ body: unknown }>) => {
-        for (const m of messages) sent.push({ body: m.body });
-      },
-    };
-  };
-  const setStatus = (id: string, status: string) =>
-    twoClientRegistryDb(env)
-      .prepare("UPDATE registry_clients SET status = ? WHERE id = ?")
-      .bind(status, id)
-      .run();
-  const ledgers = () =>
-    (env as unknown as { CLIENT_PARKING_LEDGER: DurableObjectNamespace<ParkingLedger> })
-      .CLIENT_PARKING_LEDGER;
-  /** A client's ledger as the host's parking names it (review of #520, S3). */
-  const generationOf = (client: string) =>
-    Object.values(TWO_CLIENTS).find((c) => c.id === client)?.generation ?? "";
-  const ledgerOf = (client: string) =>
-    ledgers().get(
-      ledgers().idFromName(
-        clientObjectName(client as ClientId, generationOf(client), PARKING_LEDGER_NAME, KEY),
-      ),
-    );
-  const automationConsumer = (
-    consume: ParkedConsumer<Env>["consume"] = async () => {},
-  ): Record<string, ParkedConsumer<Env>> => ({
-    "cos-automation-events": { consume, maxRetries: 5, retryDelaySeconds: 10 },
-  });
-  /** One delivery of the parking queue's message `body`, consumed. */
-  const deliver = async (
-    host: Env,
-    body: unknown,
-    consumers: Record<string, ParkedConsumer<Env>>,
-    at: number,
-    id = `delivery-${crypto.randomUUID()}`,
-  ) => {
-    const batch = createMessageBatch<unknown>("cos-runner-parking", [
-      { id, timestamp: new Date(at), attempts: 1, body },
-    ]);
-    const ctx = createExecutionContext();
-    await consumeParked(host, batch, consumers, { now: () => at });
-    return getQueueResult(batch, ctx);
-  };
-
-  it("parks a paused client's events on the parking queue for the whole pause, never retrying, then handles them", async () => {
-    const parking = heldQueue();
-    const fanOut = heldQueue();
-    const host = () =>
-      ({
-        ...(env as unknown as Env),
-        CLIENT_PARKING: parking,
-        CLIENT_FANOUT: fanOut,
-      }) as unknown as Env;
-    const start = 1_000_000;
-    // A message for the paused client: parked on the parking queue, the original acked.
-    const first = createMessageBatch<unknown>("cos-automation-events", [
-      {
-        id: "p-1",
-        timestamp: new Date(),
-        attempts: 1,
-        body: { cosClient: paused.id, body: event("p") },
-      },
-    ]);
-    const ctx = createExecutionContext();
-    await consumeByClient(host(), first, async () => {}, { now: () => start });
-    const firstResult = await getQueueResult(first, ctx);
-    expect(firstResult.explicitAcks).toEqual(["p-1"]);
-    expect(firstResult.retryMessages).toEqual([]);
-    expect(parking.sent.at(-1)?.delaySeconds).toBe(PARKING.firstDelaySeconds);
-    expect(parking.sent.at(-1)?.body).toMatchObject({
-      cosParked: 1,
-      queue: "cos-automation-events",
-      generation: paused.generation,
-      failures: 0,
-    });
-    // The crons' fan-out queue carries nothing of it: ticks never wait behind a backlog (S5).
-    expect(fanOut.sent).toEqual([]);
-    // Ten minutes of pause: each time it comes back it is parked again, waiting longer, never
-    // retried (so `max_retries` is never reached).
-    const delays: number[] = [];
-    let at = start;
-    while (at - start < 10 * 60 * 1000) {
-      const parked = parking.sent.at(-1);
-      at += (parked?.delaySeconds ?? 0) * 1000;
-      const r = await deliver(host(), parked?.body, automationConsumer(), at);
-      expect(r.retryMessages).toEqual([]);
-      delays.push(parking.sent.at(-1)?.delaySeconds ?? 0);
-    }
-    expect(delays.slice(0, 4)).toEqual([120, 240, 480, 900]);
-    expect(Math.max(...delays)).toBe(PARKING.maxDelaySeconds);
-    // The client resumes: the parked event is handled by the events' consumer, in its environment.
-    await setStatus(paused.id, "active");
-    try {
-      const handled: string[] = [];
-      const parked = parking.sent.at(-1);
-      const r = await deliver(
-        host(),
-        parked?.body,
-        automationConsumer(async (clientEnv, share) => {
-          handled.push(String(clientOf(clientEnv)));
-          share.ackAll();
-        }),
-        at,
-        "resumed",
-      );
-      expect(handled).toEqual([paused.id]);
-      expect(r.explicitAcks).toEqual(["resumed"]);
-      // Handled once: delivered again (queues deliver at least once), it is dropped.
-      const again = await deliver(
-        host(),
-        parked?.body,
-        automationConsumer(async () => {
-          handled.push("twice");
-        }),
-        at,
-      );
-      expect(handled).toEqual([paused.id]);
-      expect(again.explicitAcks.length).toBe(1);
-    } finally {
-      await setStatus(paused.id, "paused");
-    }
-  });
-
-  it("leaves no ledger row for a message it could not send, handles one sent but not recorded, and forgets old rows (review of #520, M5)", async () => {
-    const ledger = ledgerOf(moving.id);
-    const before = (await ledger.stats()).parked;
-    // The send fails: the message is retried on its own queue, and nothing counts towards the cap.
-    const failing = {
-      ...(env as unknown as Env),
-      CLIENT_PARKING: {
-        send: async () => {
-          throw new Error("queue down");
-        },
-      },
-    } as unknown as Env;
-    const batch = createMessageBatch<unknown>("cos-automation-events", [
-      {
-        id: "m-x",
-        timestamp: new Date(),
-        attempts: 1,
-        body: { cosClient: moving.id, body: event("x") },
-      },
-    ]);
-    const ctx = createExecutionContext();
-    await consumeByClient(failing, batch, async () => {});
-    const result = await getQueueResult(batch, ctx);
-    expect(result.retryMessages.map((m) => m.msgId)).toEqual(["m-x"]);
-    expect((await ledger.stats()).parked).toBe(before);
-    // Sent, but its row never written: its delivery handles it, and says so.
-    await setStatus(moving.id, "active");
-    const warned: string[] = [];
-    const warn = vi.spyOn(console, "warn").mockImplementation((line: string) => {
-      warned.push(String(line));
-    });
-    try {
-      const handled: string[] = [];
-      const r = await deliver(
-        { ...(env as unknown as Env), CLIENT_PARKING: heldQueue() } as unknown as Env,
-        {
-          cosParked: 1,
-          id: crypto.randomUUID(),
-          queue: "cos-automation-events",
-          stamped: { cosClient: moving.id, body: event("unrecorded") },
-          generation: moving.generation,
-          parkedAt: Date.now(),
-          delaySeconds: 60,
-          failures: 0,
-        },
-        automationConsumer(async (_clientEnv, share) => {
-          handled.push("handled");
-          share.ackAll();
-        }),
-        Date.now(),
-      );
-      expect(handled).toEqual(["handled"]);
-      expect(r.explicitAcks.length).toBe(1);
-      expect(warned.some((line) => line.includes("cos.queue.parked_unrecorded"))).toBe(true);
-      expect(warned.join("\n")).not.toContain("audit-unrecorded");
-    } finally {
-      warn.mockRestore();
-      await setStatus(moving.id, "moving");
-    }
-    // A row older than the horizon (its delivery never came) is forgotten on the next admit
-    // (on a ledger no other test counts).
-    const aside = ledgerOf(behind.id);
-    const old = crypto.randomUUID();
-    await aside.admit(old, 0, PARKING.maxPerClient, 0);
-    const counted = (await aside.stats()).parked;
-    await aside.admit(
-      crypto.randomUUID(),
-      PARKING_HORIZON_MS + 10,
-      PARKING.maxPerClient,
-      PARKING_HORIZON_MS + 10,
-    );
-    expect((await aside.stats()).parked).toBe(counted);
-  });
-
-  it("acks a message once its copy is parked even when the ledger fails, and parks a redelivery under the same id, handled once (issue #523, F2)", async () => {
-    const parking = heldQueue();
-    const real = ledgers();
-    const brokenLedger = {
-      idFromName: (name: string) => real.idFromName(name),
-      get: () => ({
-        admit: async () => {
-          throw new Error("ledger down");
-        },
-      }),
-    };
-    const original = () =>
-      createMessageBatch<unknown>("cos-automation-events", [
-        {
-          id: "f2-original",
-          timestamp: new Date(),
-          attempts: 1,
-          body: { cosClient: paused.id, body: event("f2") },
-        },
-      ]);
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    try {
-      // Sent, its row not written: acked, not retried (a retry would park a second copy).
-      const first = original();
-      const ctx = createExecutionContext();
-      await consumeByClient(
-        {
-          ...(env as unknown as Env),
-          CLIENT_PARKING: parking,
-          CLIENT_PARKING_LEDGER: brokenLedger,
-        } as unknown as Env,
-        first,
-        async () => {},
-      );
-      const r = await getQueueResult(first, ctx);
-      expect(r.explicitAcks).toEqual(["f2-original"]);
-      expect(r.retryMessages).toEqual([]);
-      expect(parking.sent.length).toBe(1);
-    } finally {
-      warn.mockRestore();
-    }
-    // The queue delivers the original again anyway (at least once): parked under the same id.
-    const again = original();
-    const ctx2 = createExecutionContext();
-    await consumeByClient(
-      { ...(env as unknown as Env), CLIENT_PARKING: parking } as unknown as Env,
-      again,
-      async () => {},
-    );
-    await getQueueResult(again, ctx2);
-    expect(parking.sent.length).toBe(2);
-    const [one, two] = parking.sent.map((s) => s.body as { id: string });
-    expect(one?.id).toBe(two?.id);
-    // Each copy is delivered once the client is served: the event is handled once.
-    await setStatus(paused.id, "active");
-    try {
-      const handled: string[] = [];
-      const consumer = automationConsumer(async (_clientEnv, share) => {
-        handled.push("handled");
-        share.ackAll();
-      });
-      for (const copy of parking.sent) {
-        await deliver(
-          { ...(env as unknown as Env), CLIENT_PARKING: heldQueue() } as unknown as Env,
-          copy.body,
-          consumer,
-          Date.now(),
-        );
-      }
-      expect(handled).toEqual(["handled"]);
-    } finally {
-      await setStatus(paused.id, "paused");
-    }
-  });
-
-  it("retries a parked message as its own queue would, then gives it up (#515)", async () => {
-    const parking = heldQueue();
-    const host = { ...(env as unknown as Env), CLIENT_PARKING: parking } as unknown as Env;
-    const id = crypto.randomUUID();
-    await ledgerOf(a.id).admit(id, 1, PARKING.maxPerClient);
-    let body: unknown = {
-      cosParked: 1,
-      id,
-      queue: "cos-automation-events",
-      stamped: { cosClient: a.id, body: event("retry") },
-      generation: a.generation,
-      parkedAt: Date.now(),
-      delaySeconds: 60,
-      failures: 0,
-    };
-    let tries = 0;
-    const failing = automationConsumer(async (_clientEnv, share) => {
-      tries += 1;
-      share.retryAll();
-    });
-    // cos-automation-events retries 5 times, 10 s apart: so does its parked message.
-    for (let i = 1; i <= 5; i++) {
-      await deliver(host, body, failing, Date.now());
-      expect(parking.sent.at(-1)).toMatchObject({ delaySeconds: 10, body: { failures: i } });
-      body = parking.sent.at(-1)?.body;
-    }
-    const sentBefore = parking.sent.length;
-    const r = await deliver(host, body, failing, Date.now());
-    expect(tries).toBe(6);
-    expect(r.explicitAcks.length).toBe(1);
-    expect(parking.sent.length).toBe(sentBefore);
-    expect((await ledgerOf(a.id).stats()).givenUpTotal).toBeGreaterThanOrEqual(1);
-  });
-
-  it("gives up a client's oldest parked messages over its cap, counted, never acting on them (#515, S5)", async () => {
-    const parking = heldQueue();
-    const host = { ...(env as unknown as Env), CLIENT_PARKING: parking } as unknown as Env;
-    const ledger = ledgerOf(moving.id);
-    const before = (await ledger.stats()).givenUpTotal;
-    const cap = 3;
-    const ids = ["m-1", "m-2", "m-3", "m-4", "m-5"];
-    const gaveUp: string[] = [];
-    for (const [i, id] of ids.entries()) gaveUp.push(...(await ledger.admit(id, i, cap, i)));
-    expect(gaveUp).toEqual(["m-1", "m-2"]);
-    expect(await ledger.stats()).toEqual({ parked: 3, givenUpTotal: before + 2 });
-    // When one given up comes back from the queue, it is not handled.
-    await setStatus(moving.id, "active");
-    try {
-      const handled: string[] = [];
-      const r = await deliver(
-        host,
-        {
-          cosParked: 1,
-          id: "m-1",
-          queue: "cos-automation-events",
-          stamped: { cosClient: moving.id, body: event("m-1") },
-          generation: moving.generation,
-          parkedAt: 0,
-          delaySeconds: 60,
-          failures: 0,
-        },
-        automationConsumer(async () => {
-          handled.push("acted");
-        }),
-        1,
-      );
-      expect(handled).toEqual([]);
-      expect(r.explicitAcks.length).toBe(1);
-    } finally {
-      await setStatus(moving.id, "moving");
-    }
-    // The cap the host uses.
-    expect(PARKING.maxPerClient).toBe(1000);
-  });
-
-  it("gives a parked message up after 7 days, or when parked for an earlier client of its id", async () => {
-    const parking = heldQueue();
-    const host = { ...(env as unknown as Env), CLIENT_PARKING: parking } as unknown as Env;
-    const parkedAt = 5_000;
-    const handled: string[] = [];
-    const acting = automationConsumer(async () => {
-      handled.push("acted");
-    });
-    const parkedFor = async (client: string, generation: string) => {
-      const id = crypto.randomUUID();
-      await ledgerOf(client).admit(id, parkedAt, PARKING.maxPerClient);
-      return {
-        cosParked: 1,
-        id,
-        queue: "cos-automation-events",
-        stamped: { cosClient: client, body: event(id) },
-        generation,
-        parkedAt,
-        delaySeconds: 900,
-        failures: 0,
-      };
-    };
-    const old = await deliver(
-      host,
-      await parkedFor(paused.id, paused.generation),
-      acting,
-      parkedAt + PARKING.giveUpAfterMs + 1,
-    );
-    expect(old.explicitAcks.length).toBe(1);
-    // gym-a now is not the gym-a it was parked for (S3).
-    const earlier = await deliver(host, await parkedFor(a.id, "f6".repeat(16)), acting, parkedAt);
-    expect(earlier.explicitAcks.length).toBe(1);
-    expect(handled).toEqual([]);
-    expect(parking.sent).toEqual([]);
-  });
-
-  it("runs a fan-out batch one client's tick at a time, each acked on its own", async () => {
-    let running = 0;
-    let most = 0;
-    const order: string[] = [];
-    const batch = createMessageBatch<unknown>("cos-runner-fanout", [
-      { id: "1", timestamp: new Date(), attempts: 1, body: tick(a.id) },
-      { id: "2", timestamp: new Date(), attempts: 1, body: tick(b.id) },
-      { id: "3", timestamp: new Date(), attempts: 1, body: tick(a.id) },
-    ]);
-    const ctx = createExecutionContext();
-    await consumeFanOut(env as unknown as Env, batch, async (clientEnv) => {
-      running += 1;
-      most = Math.max(most, running);
-      order.push(String(clientOf(clientEnv)));
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      running -= 1;
-      if (order.length === 2) throw new Error("gym-b's tick fails");
-    });
-    const r = await getQueueResult(batch, ctx);
-    expect(most).toBe(1);
-    expect(order).toEqual([a.id, b.id, a.id]);
-    expect(r.explicitAcks.sort()).toEqual(["1", "3"]);
-    expect(r.retryMessages.map((m) => m.msgId)).toEqual(["2"]);
-    expect(FANOUT_CONSUMER.max_batch_size).toBe(1);
   });
 });
 

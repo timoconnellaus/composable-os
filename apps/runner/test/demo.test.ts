@@ -5,7 +5,7 @@
 // Clear removes exactly what it made, never what setup made; a client on another product and a
 // live client refuse it.
 
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
   beginProductSetup,
@@ -83,6 +83,9 @@ async function loadAll(): Promise<Job> {
 }
 
 beforeAll(async () => {
+  // The runner's main module starts the deployment (startRunner) when first loaded, which sets the
+  // test environment from the suite's own (not one): it is loaded before this file marks it one.
+  await (exports.default as unknown as { ping(): Promise<unknown> }).ping();
   admin = await createAdmin();
   await setPreset("balanced");
   await refreshSchemaRegistry(db.query);

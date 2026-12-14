@@ -7,13 +7,12 @@
 // kept; what a run reads back from its storage is never a person's; an automation authored in the
 // app writes as an AI, so mail it causes is held. A field default taken from an extension setting
 // is the host's unless the setting is one a person approves.
-import { introspectWorkflow } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import { type ActingUser, invokeByName } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runRow } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { context, createAdmin, install, unique } from "./helpers.ts";
+import { fastEngines } from "./jobs.ts";
 
 const EXT = unique("stand").slice(0, 20).toLowerCase();
 const ITEM = `${EXT}.item`;
@@ -210,11 +209,7 @@ describe("a field default from a setting (the third review, 6a)", { timeout: 60_
 
 describe("an automation authored in the app (the third review, 5)", { timeout: 90_000 }, () => {
   it("writes as an AI: what it makes is never routine", async () => {
-    await using introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
-    await introspector.modifyAll(async (m) => {
-      await m.disableSleeps();
-      await m.disableRetryDelays();
-    });
+    await using jobs = fastEngines();
     try {
       await op("automation.enable", { id: `${EXT}.stamp` });
     } catch {}
@@ -227,8 +222,7 @@ describe("an automation authored in the app (the third review, 5)", { timeout: 9
       object: ITEM,
       recordIds: [item.id],
     });
-    const [instance] = await introspector.get();
-    await instance?.waitForStatus("complete");
+    await jobs.drain();
     expect((await runRow(runIds[0] as string)).status).toBe("completed");
     const made = await rawSql.first<{ record_id: string }>(
       "SELECT record_id FROM core_value_mark WHERE object_type = ? AND field = 'name' AND record_id <> ? ORDER BY at DESC LIMIT 1",

@@ -3,7 +3,6 @@
 // automation on the preview copy that sends an email through its bound connection runs, on the
 // copy, in a Workflow stamped as the draft's; its send is refused at the integration host, recorded
 // in the copy as "would have sent", and nothing reaches the provider. Live is untouched.
-import { introspectWorkflow } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { type ActingUser, invokeByName } from "@composable-os/core";
 import { previewCopyOf, wouldHaveSent } from "@composable-os/db/client-draft";
@@ -14,6 +13,7 @@ import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { connectFake } from "./fake-connection.ts";
 import { context, createAdmin, db, install, unique } from "./helpers.ts";
+import { fastEngines } from "./jobs.ts";
 
 const EXT = "draftsend";
 const ITEM = `${EXT}.item`;
@@ -82,11 +82,7 @@ describe("nothing sends from a draft", () => {
       integrations: integrationRuntime(draft),
       automationHost: automationHost(draft),
     });
-    await using introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
-    await introspector.modifyAll(async (m) => {
-      await m.disableSleeps();
-      await m.disableRetryDelays();
-    });
+    await using jobs = fastEngines();
     const item = (await invokeByName(
       "record.create",
       { object: ITEM, values: { name: "Ada" } },
@@ -98,8 +94,7 @@ describe("nothing sends from a draft", () => {
       inDraft,
     )) as { runIds: string[] };
     const runId = runIds[0] as string;
-    const [instance] = await introspector.get();
-    await instance?.waitForStatus("complete").catch(() => {});
+    await jobs.drain(draft);
 
     let run: { status: string; error: string | null } | undefined;
     for (let i = 0; i < 200; i++) {

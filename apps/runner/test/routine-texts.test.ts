@@ -21,21 +21,23 @@ import {
   type ExtensionHost,
   type InvocationContext,
   invokeByName,
+  jobsEventSink,
   newId,
   type OutsideInvocationContext,
   prepareRoutineMail,
-  queueEventSink,
   refreshSchemaRegistry,
   sendReadyTexts,
   settleRoutineText,
   textReach,
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
+import { waitWithJobs } from "./jobs.ts";
 import { meterStatements } from "./statement-meter.ts";
 
 const packFiles = (glob: Record<string, string>) =>
@@ -110,7 +112,7 @@ let admin: ActingUser;
 let mailConnection: string;
 let textConnection: string;
 let type: string;
-const sink = queueEventSink(env.AUTOMATION_EVENTS);
+const sink = jobsEventSink(jobScopeOf(env));
 const staff = (extra: Partial<InvocationContext> = {}): InvocationContext => ({
   actor: "human",
   user: admin,
@@ -525,7 +527,7 @@ describe("receipts, STOP and START (ADR 0672)", { timeout: 60_000 }, () => {
     expect(
       (await webhook([{ type: "receipt", ref, status: "delivered", costMinor: 7 }])).status,
     ).toBe(200);
-    await vi.waitFor(async () => expect((await rowById(row.id)).status).toBe("delivered"), {
+    await waitWithJobs(async () => expect((await rowById(row.id)).status).toBe("delivered"), {
       timeout: 10_000,
     });
     expect(await rowById(row.id)).toMatchObject({ provider_ref: ref });
@@ -537,14 +539,16 @@ describe("receipts, STOP and START (ADR 0672)", { timeout: 60_000 }, () => {
     const who = await member("stop", phone);
     expect((await confirmAndText(await booking(who))).status).toBe("sent");
     await webhook([{ type: "reply", from: phone.to, text: "STOP" }]);
-    await vi.waitFor(async () => expect(await stopped(phone.to)).toBe(true), { timeout: 10_000 });
+    await waitWithJobs(async () => expect(await stopped(phone.to)).toBe(true), { timeout: 10_000 });
     const next = await confirmAndText(await booking(who));
     expect(next.status).toBe("stopped");
     // The same number entered on someone else, by a person: still not texted.
     const other = await member("stop-other", phone);
     expect((await confirmAndText(await booking(other))).status).toBe("stopped");
     await webhook([{ type: "reply", from: phone.to, text: "start" }]);
-    await vi.waitFor(async () => expect(await stopped(phone.to)).toBe(false), { timeout: 10_000 });
+    await waitWithJobs(async () => expect(await stopped(phone.to)).toBe(false), {
+      timeout: 10_000,
+    });
     expect((await confirmAndText(await booking(who))).status).toBe("sent");
     expect(await sentTo(phone.to)).toHaveLength(2);
   });
@@ -557,7 +561,7 @@ describe("receipts, STOP and START (ADR 0672)", { timeout: 60_000 }, () => {
     const text = await textOf(bookingId, runId);
     expect(text.status).toBe("ready");
     await webhook([{ type: "reply", from: phone.to, text: "Stop" }]);
-    await vi.waitFor(async () => expect(await stopped(phone.to)).toBe(true), { timeout: 10_000 });
+    await waitWithJobs(async () => expect(await stopped(phone.to)).toBe(true), { timeout: 10_000 });
     await sendReadyTexts({ db: db.query, integrations }, { ids: [text.id] });
     expect((await rowById(text.id)).status).toBe("stopped");
     expect(await sentTo(phone.to)).toEqual([]);

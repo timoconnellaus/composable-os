@@ -12,7 +12,6 @@
 // "Needs your attention" in My account and goes once answered; the receipt goes to a signed-in
 // member's own address once per answers, never for answers staff entered, and the fourth in a day
 // to one mailbox is not sent.
-import { introspectWorkflow } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -22,17 +21,19 @@ import {
   type ExtensionHost,
   ensureLink,
   type InvocationContext,
+  jobsEventSink,
   type OutsideInvocationContext,
   prepareRoutineMail,
-  queueEventSink,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, refusal, run, unique } from "./helpers.ts";
+import { type FastEngines, fastEngines, waitWithJobs } from "./jobs.ts";
 import { packFiles } from "./pack-files.ts";
 
 const integrations = integrationRuntime(env);
@@ -64,9 +65,9 @@ const shippedHost: ExtensionHost = {
       : host.commitShipped(id),
 };
 
-let introspector: Awaited<ReturnType<typeof introspectWorkflow>>;
+let fast: FastEngines;
 let admin: ActingUser;
-const sink: EventSink = queueEventSink(env.AUTOMATION_EVENTS);
+const sink: EventSink = jobsEventSink(jobScopeOf(env));
 const staff = (extra: Partial<InvocationContext> = {}): InvocationContext => ({
   actor: "human",
   user: admin,
@@ -101,7 +102,7 @@ async function mailTo(address: string): Promise<Sent[]> {
   return all.filter((m) => m.to.includes(address.toLowerCase()));
 }
 async function mailsOnce(address: string, count: number): Promise<Sent[]> {
-  await vi.waitFor(async () => expect(await mailTo(address)).toHaveLength(count), {
+  await waitWithJobs(async () => expect(await mailTo(address)).toHaveLength(count), {
     timeout: 30_000,
     interval: 200,
   });
@@ -110,7 +111,7 @@ async function mailsOnce(address: string, count: number): Promise<Sent[]> {
 
 const TERMINAL = ["completed", "failed", "skipped", "cancelled", "expired"];
 async function finished(automation: string, recordId: string, count = 1) {
-  await vi.waitFor(
+  await waitWithJobs(
     async () => {
       const rows = await rawSql.all<{ status: string }>(
         "SELECT status FROM core_automation_runs WHERE automation_id = ? AND record_id = ? AND NOT test",
@@ -215,11 +216,7 @@ async function feedbackDue(booking: { bookingId: string; markedAt: number }) {
 }
 
 beforeAll(async () => {
-  introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
-  await introspector.modifyAll(async (m) => {
-    await m.disableSleeps();
-    await m.disableRetryDelays();
-  });
+  fast = fastEngines();
   admin = await createAdmin();
   await setPreset("autonomous");
   for (const id of PACKS) await run("extension.install", { id, shipped: true }, staff());
@@ -260,7 +257,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await setPreset("balanced");
-  await introspector[Symbol.asyncDispose]();
+  await fast[Symbol.asyncDispose]();
 });
 
 describe("feedback after a class (criteria 13 and 14)", { timeout: 90_000 }, () => {

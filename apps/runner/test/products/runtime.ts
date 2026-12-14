@@ -3,7 +3,7 @@
 // packs as a release does (`shippedExtensions`, COS_PACKS), the real install, the real setup
 // runner and its ledger, and operation calls through the pipeline as a staff account or a
 // customer. Loaded by the products harness only (harness.ts registers it).
-import { env } from "cloudflare:workers";
+import { env, exports as workerExports } from "cloudflare:workers";
 import {
   type ActingUser,
   beginProductSetup,
@@ -74,6 +74,9 @@ export function harnessRuntime(): HarnessRuntime {
   }
   return {
     async deploy(product) {
+      // The runner's main module starts the deployment (startRunner) when first loaded, setting
+      // the product and the test environment from the suite's own: loaded before they are set here.
+      await (workerExports.default as unknown as { ping(): Promise<unknown> }).ping();
       extensionHost = deployment(product.packs);
       setDeployedProduct({ COS_PRODUCT: product.id });
       setDeployedTestEnvironment({ COS_TEST_ENVIRONMENT: "true" });

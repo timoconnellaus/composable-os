@@ -11,39 +11,10 @@
 //   the pool between units and would drop its LISTEN). When it drops it is opened again, every
 //   channel is listened to again, and each listener is told to catch up from its table: notices
 //   sent while it was down are lost.
-import { CompiledQuery } from "kysely";
 import pg from "pg";
+import { assertChannel, assertPayload } from "./notify.ts";
 
-/** Postgres's limit on a notice's payload is 8,000 bytes; ours stays under it. */
-export const NOTICE_PAYLOAD_MAX_BYTES = 7_999;
-
-const CHANNEL = /^[a-z_][a-z0-9_]{0,62}$/;
-
-/** Refuses a channel name that is not a plain lowercase identifier (it is quoted in LISTEN). */
-export function assertChannel(channel: string): string {
-  if (!CHANNEL.test(channel)) throw new Error(`not a notice channel: ${JSON.stringify(channel)}`);
-  return channel;
-}
-
-function assertPayload(payload: string): string {
-  if (new TextEncoder().encode(payload).length > NOTICE_PAYLOAD_MAX_BYTES) {
-    throw new Error(
-      `a notice's payload is a hint (an id), at most ${NOTICE_PAYLOAD_MAX_BYTES} bytes`,
-    );
-  }
-  return payload;
-}
-
-/**
- * The statement that sends a notice, for a batch: Postgres delivers it when the batch's transaction
- * commits, and never when it rolls back.
- */
-export function notifyStatement(channel: string, payload: string): CompiledQuery {
-  return CompiledQuery.raw("SELECT pg_notify($1, $2)", [
-    assertChannel(channel),
-    assertPayload(payload),
-  ]);
-}
+export { assertChannel, NOTICE_PAYLOAD_MAX_BYTES, notifyStatement } from "./notify.ts";
 
 /** What a listener is given. */
 export interface ListenOptions {

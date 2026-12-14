@@ -18,9 +18,10 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, newCustomer, queriesOf, unique } from "./helpers.ts";
+import { waitWithJobs } from "./jobs.ts";
 
 const packFiles = (sources: Record<string, string>) =>
   Object.fromEntries(
@@ -316,7 +317,7 @@ describe("a member's report (reportFaultAsMember)", () => {
     const kept = unique("Cable machine");
     const cable = await newItem(kept, { listForMembers: "listed", keeper: keeper.id });
     await report(alex, { itemId: cable, description: "Cable frayed", severity: "safety_risk" });
-    await vi.waitFor(async () => expect(await count(keeper.id, kept)).toBe(1), {
+    await waitWithJobs(async () => expect(await count(keeper.id, kept)).toBe(1), {
       timeout: 30_000,
       interval: 500,
     });
@@ -330,7 +331,7 @@ describe("a member's report (reportFaultAsMember)", () => {
     const loose = unique("Sauna");
     const sauna = await newItem(loose, { listForMembers: "listed" });
     await report(bea, { itemId: sauna, description: "Too cold", severity: "not_working" });
-    await vi.waitFor(async () => expect(await count(admin.id, loose)).toBe(1), {
+    await waitWithJobs(async () => expect(await count(admin.id, loose)).toBe(1), {
       timeout: 30_000,
       interval: 500,
     });
