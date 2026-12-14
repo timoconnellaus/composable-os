@@ -42,6 +42,7 @@ import {
   unknownHostResponse,
 } from "@composable-os/db/client-entries";
 import { singleClientEnv } from "@composable-os/db/client-environment";
+import { type FrontEnv, frontFetch } from "@composable-os/db/front";
 import { runAdjudicatorCron } from "./adjudicator.ts";
 import { runEmbeddingCron } from "./ai.ts";
 import { type AssistantHttpEnv, handleSocket, SOCKET_PATH } from "./assistant/http.ts";
@@ -91,11 +92,11 @@ import { handleSupportRoute, isSupportRoute } from "./support.ts";
 export const EMBEDDING_CRON = "*/10 * * * *";
 
 /**
- * The surfaces of a client's hostnames this Worker serves on a many-client host: its staff
- * address and its desk hostname (stage 66 step 8: both on the fleet's domain, served by our code
- * only; the desk's pages and calls only, `isDeskRequest`), and its builder's preview hostname
- * (stage 87 step 2: the app on the draft's copy, signed in by a ticket only, `previewFetch`). A client's web hostnames are cos-front's
- * (apps/front): a request for one here is the same 404 as an unknown hostname.
+ * The surfaces of a client's hostnames the app serves on a many-client host: its staff address and
+ * its desk hostname (stage 66 step 8: served by our code only; the desk's pages and calls only,
+ * `isDeskRequest`), and its builder's preview hostname (stage 87 step 2: the app on the draft's
+ * copy, signed in by a ticket only, `previewFetch`). A client's web hostnames are served by the
+ * same process through its web target (`frontFetch`, stage 68 step 7; cos-front before).
  */
 export const APP_SURFACES = ["staff", "desk", "preview"] as const;
 
@@ -263,8 +264,11 @@ export async function hostFetch(
     }
     return callbackFetch(request, env);
   }
-  const decided = await decideRequest(env, request, APP_SURFACES);
+  const decided = await decideRequest(env, request, [...APP_SURFACES, "web"]);
   if ("response" in decided) return decided.response;
+  // A client's own web hostname (stage 68 step 7: cos-front's routing, in the web process): its web
+  // target, with the client fixed from the registry and every client-naming header removed.
+  if (decided.surface === "web") return frontFetch(request, env as unknown as FrontEnv);
   const clientEnv = decided.env;
   // The client's preview hostname: its draft scope, signed in by a ticket only (ADR 1091).
   if (decided.surface === "preview") return previewRequest(request, clientEnv, ctx, parts);

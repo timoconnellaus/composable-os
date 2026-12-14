@@ -181,7 +181,6 @@ describe("a hostname the host does not serve (criterion 8)", () => {
     for (const hostname of [
       "nobody.test",
       NOT_STAFF_HOSTNAMES.unverified,
-      NOT_STAFF_HOSTNAMES.web,
       "127.0.0.1",
       "gym-a",
       `x.${a.hostname}`,
@@ -204,6 +203,41 @@ describe("a hostname the host does not serve (criterion 8)", () => {
 
   it("is refused with a credential of a client too: the token is never read", async () => {
     const response = await op("nobody.test", "person.list", {}, A.staffToken);
+    expect(response.status).toBe(404);
+  });
+});
+
+describe("a client's own web hostname (stage 68 step 7: cos-front's routing, in the web process)", () => {
+  // The fleet's own domain, which no client's web hostname may be under (packages/db front.ts).
+  const fleetHost = { ...host, COS_FLEET_DOMAIN: "fleet.example" } as Env;
+  const webFetch = async (hostname: string, init: RequestInit = {}) => {
+    const ctx = createExecutionContext();
+    const response = await hostFetch(
+      new Request(`https://${hostname}/`, init),
+      fleetHost,
+      ctx,
+      parts,
+    );
+    await waitOnExecutionContext(ctx);
+    return response;
+  };
+
+  it("is answered by its web target, with its headers, and reaches no code of the app", async () => {
+    const before = reachedStart.length;
+    // A header naming the other client changes nothing: the client is the registry's.
+    const response = await webFetch(NOT_STAFF_HOSTNAMES.web, {
+      headers: { accept: "text/html", "x-forwarded-host": b.hostname },
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect(reachedStart.length).toBe(before);
+  });
+
+  it("is still the plain 404 where the fleet's domain is not set: nothing is served blind", async () => {
+    const response = await fetchAt(NOT_STAFF_HOSTNAMES.web, "/", {
+      headers: { accept: "text/html" },
+    });
     expect(response.status).toBe(404);
   });
 });
