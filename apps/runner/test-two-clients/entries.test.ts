@@ -571,11 +571,12 @@ describe("Durable Objects, Workflows and minted entrypoints decide their client 
     // which did, is a lease row since stage 68 step 4.)
     const raw = (env as unknown as Env).INTEGRATION_HOST;
     const reached = /No connection/;
-    await expect(outcome(raw, "user-1")).resolves.toMatch(/named <client>:<name>/);
+    // Refused before the object is reached (`named <client>:<name>`, or not decided), never answered.
+    await expect(outcome(raw, "user-1")).resolves.toMatch(/: refused$/);
     await expect(outcome(raw, "gym-nobody:user-1")).resolves.not.toMatch(reached);
     // With the raw namespace, code without the host's key cannot name a client's object: the
     // plain `<client>:<name>`, a made-up proof and another name's proof are refused (S1).
-    await expect(outcome(raw, `${b.id}:user-1`)).resolves.toMatch(/named <client>:<name>/);
+    await expect(outcome(raw, `${b.id}:user-1`)).resolves.toMatch(/: refused$/);
     await expect(outcome(raw, `${b.id}:${"0".repeat(32)}:user-1`)).resolves.not.toMatch(reached);
     const otherProof = clientObjectName(b.id as ClientId, b.generation, "user-9", KEY).split(
       ":",
