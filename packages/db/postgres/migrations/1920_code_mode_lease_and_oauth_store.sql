@@ -15,7 +15,7 @@ CREATE TABLE core_code_mode_lease (
 
 CREATE TABLE core_oauth_kv (
   key text COLLATE "C" PRIMARY KEY,
-  value text NOT NULL,
+  value text COLLATE "C" NOT NULL,
   metadata jsonb,
   expires_at timestamptz
 );
