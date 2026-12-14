@@ -3,7 +3,7 @@
 2026-12-14. [Stage 68](../stages/68-host-on-node.md) step 1 asked whether TanStack Start can serve
 this app from Node, and what the Workers runtime gives it that Node does not. It can. This page
 records what was built to find out, what had to be stubbed and every Workers-only API in the code
-the Node host will run. The spike's code is on the local branch `aws/COS-86-spike` and is not
+the Node host will run. The spike's code is on the branch `aws/COS-86-spike` and is not
 merged (the spec's step 1: "on a branch that is not merged"); step 7 builds the real entry.
 
 ## What was tried
