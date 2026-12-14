@@ -403,14 +403,17 @@ describe("widget result cache", () => {
     expect((await run(member)).cached).toBe(false);
   });
 
-  it("uses the Workers Cache API by default", async () => {
+  it("caches nothing by default where the runtime has no Cache API (Node, stage 68)", async () => {
+    // The Node host has no `caches` global and no widget cache in stage 68 (its spec, "No
+    // dashboard widget cache"): every read is a miss, which is correct, only slower.
+    expect((globalThis as { caches?: unknown }).caches).toBeUndefined();
     const member = await createUser("member");
     const run = () => invoke("widget.preview", { widget }, context(member));
     const first = await run();
     const second = await run();
     expect(first.cached).toBe(false);
-    // Miniflare implements caches.default; a hit proves the entry went through the Cache API.
-    expect(second.cached).toBe(true);
+    expect(second.cached).toBe(false);
+    expect(second.rows).toEqual(first.rows);
   });
 });
 

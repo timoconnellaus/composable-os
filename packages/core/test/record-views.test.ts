@@ -3,8 +3,9 @@
 // extension state checked before any view is built from it (review of #530, R3). A view's text is
 // `pg_get_viewdef`'s, in the order the views were made, and an emptied schema is built again from
 // the baseline.
-import { env } from "cloudflare:workers";
+
 import { CORE_SCHEMA_VERSION, catalogue } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ImportedStateRefused, rebuildRecordViews } from "../src/extensions/record-views.ts";
 import { db, type RawStatement, rawSql } from "./database.ts";
