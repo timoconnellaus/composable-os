@@ -421,13 +421,21 @@ export function extensionSource(db: CrmDb, options: { now?: () => Date } = {}): 
       });
     },
 
+    // One read for the whole list: it answers every request whose install is stamped (#558).
     async holdsShipped(commits) {
-      for (const { id, commit } of commits) {
-        assertExtensionId(id);
-        const read = await row(id);
-        if (read?.shippedCommit !== commit) return false;
-      }
-      return true;
+      if (commits.length === 0) return true;
+      for (const { id } of commits) assertExtensionId(id);
+      const found = await q
+        .selectFrom("core_extension_source")
+        .select(["extension_id", "shipped_commit"])
+        .where(
+          "extension_id",
+          "in",
+          commits.map((c) => c.id),
+        )
+        .execute();
+      const held = new Map(found.map((r) => [r.extension_id, r.shipped_commit]));
+      return commits.every(({ id, commit }) => held.get(id) === commit);
     },
 
     async versions(id) {
