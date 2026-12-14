@@ -5,7 +5,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./rpc": "./src/rpc.ts"
+    "./rpc": "./src/rpc.ts",
+    "./runner": {
+      "types": "./src/runner-entry.d.ts",
+      "default": "./src/runner.ts"
+    }
   },
   "scripts": {
     "bundle": "node scripts/bundle.mjs",

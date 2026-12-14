@@ -4,7 +4,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cos-runner",
-  "main": "src/index.ts",
+  // The Workers test pool's entry, which exports the classes of the bindings below: the runner runs
+  // in the Node host's process (stage 68 step 7), and this file goes in step 11.
+  "main": "test/worker.ts",
   // sucrase is a module of its own, loaded on first use (src/sucrase.ts). Its import is kept as
   // written, so it must be made from a file at src/'s top. Wrangler then names the Text modules
   // by path (generated/checker.txt) rather than by hash, and keeps their imports as written too:

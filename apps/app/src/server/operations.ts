@@ -41,7 +41,7 @@ import { blobStoreFor, integrationRuntimeFor } from "./integrations.ts";
 import { deleteGrantTokens } from "./mcp/handler.ts";
 import { mediaStoreFor } from "./media.ts";
 import { personCodeKeysEntry } from "./person-codes.ts";
-import { runner } from "./runner.ts";
+import { type RunnerBinding, runner } from "./runner.ts";
 import { updaterRuntimeFor } from "./updater.ts";
 
 export interface OperationsEnv extends AiAppEnv, DeskEnv {
@@ -54,8 +54,8 @@ export interface OperationsEnv extends AiAppEnv, DeskEnv {
   COS_PACKS?: string;
   /** The OAuth provider's store, so revoking a connected app also deletes its tokens. */
   OAUTH_KV?: KVNamespace;
-  /** cos-runner: the extension host (ADR 0025). */
-  RUNNER?: Fetcher;
+  /** The runner, in process: the extension host (ADR 0025). */
+  RUNNER?: RunnerBinding;
   /** The automation events queue (ADR 0130): committed changes start automations in cos-runner. */
   AUTOMATION_EVENTS?: Queue;
   /** Code Mode runs per user (Workers Rate Limiting, ADR 0043). */
@@ -246,7 +246,7 @@ function outlive(work: Promise<unknown>): void {
 }
 
 function startShippedInstall(
-  binding: Fetcher,
+  binding: RunnerBinding,
   key: object,
   packs: string | undefined,
   keepAlive: (work: Promise<unknown>) => void,

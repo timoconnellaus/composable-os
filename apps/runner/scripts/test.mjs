@@ -1,12 +1,12 @@
 // cos-runner's unit tests: the bundle, then the main workerd suite (vitest.config.ts), the
-// products suite (vitest.products.config.ts), the two-client suite (vitest.two-client.config.ts)
-// and the bundle budget. Unsharded, all of them, in that order. Every suite runs on Postgres
+// products suite (vitest.products.config.ts) and the two-client suite (vitest.two-client.config.ts;
+// the Workers bundle budget went with the lazy main module, stage 68 step 7). Unsharded, all of them, in that order. Every suite runs on Postgres
 // (stage 67): `node scripts/postgres.mjs` locally, the service container in CI.
 //
 // With CI's `--shard=i/n` (scripts/ci-unit-shards.mjs) the main suite is split by file across the
 // n shards, and the two other suites, each a few files that a file split could leave some shard
 // without (vitest fails a run that finds no test file), run whole in the last shards: the products
-// suite in shard n-1, the two-client suite and the budget in shard n. Every file still runs once.
+// suite in shard n-1, the two-client suite in shard n. Every file still runs once.
 // On Namespace's 8 vCPU (Dec 2026) the main suite took ~325 s, products ~142 s, two-client ~92 s.
 import { spawnSync } from "node:child_process";
 
@@ -18,10 +18,7 @@ const rest = args.filter((arg) => !/^--shard=/.test(arg));
 /** The suites after the main one, and the shard each runs in: the last ones. */
 const extras = [
   [["vitest", "run", "--config", "vitest.products.config.ts", ...rest]],
-  [
-    ["vitest", "run", "--config", "vitest.two-client.config.ts", ...rest],
-    ["node", "scripts/bundle-budget.mjs"],
-  ],
+  [["vitest", "run", "--config", "vitest.two-client.config.ts", ...rest]],
 ];
 const shardOf = (j) => ((((j + n - extras.length) % n) + n) % n) + 1;
 

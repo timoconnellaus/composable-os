@@ -2,6 +2,7 @@
 // directly in workerd; src/server.ts calls it from the Worker's `scheduled` handler. It runs
 // trash.purge through the operations pipeline as an automation (SYSTEM_USER, origin `system`),
 // so every round is gated by the approval policy and floor, and audited.
+
 import {
   clearStaleGraceSeals,
   compactPendingActions,
@@ -31,12 +32,13 @@ import {
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
 import { blobStoreFor, integrationRuntimeFor } from "./integrations.ts";
+import type { RunnerBinding } from "./runner.ts";
 
 export interface PurgeEnv {
   DB: CrmDb;
   APPROVAL_FLOOR?: string;
   /** cos-runner: expired outbound items are dropped on their gatekeepers. */
-  RUNNER?: Fetcher;
+  RUNNER?: RunnerBinding;
   /** Expired approvals wake the automation runs waiting on them (ADR 0130). */
   AUTOMATION_EVENTS?: Queue;
   /** The files binding: screen version files the sweep finds no row for are deleted from it. */

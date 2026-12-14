@@ -22,7 +22,6 @@ import type { TransferFile, WorkspaceFlags } from "@composable-os/db/workspace-t
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WorkspaceTransfer } from "../src/extensions/transfer.ts";
 import type { ExtensionWorkspace } from "../src/extensions/workspace.ts";
-import { realOf } from "../src/index.ts";
 
 const { a, b, paused, moving } = TWO_CLIENTS;
 /** The suite's object-naming key (vitest.two-client.config.ts). */
@@ -347,7 +346,7 @@ describe("carrying a client's extension workspace (stage 87 step 11)", () => {
     );
     const imported = await rawWorkspace(NEW);
     const seen = await runInDurableObject(imported, async (shell, state) => {
-      const instance = await realOf<ExtensionWorkspace>(shell);
+      const instance = shell as unknown as ExtensionWorkspace;
       return {
         log: (await instance.workspace.git.log({ dir: "/extensions/notes" })).map((c) => c.oid),
         draft: await instance.workspace.fs.readFile("/extensions/notes/index.ts", "utf8"),

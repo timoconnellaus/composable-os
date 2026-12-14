@@ -87,7 +87,6 @@ import { pollIntegrationEvents } from "./automations/integration-events.ts";
 import { runAutomationCron } from "./automations/schedule.ts";
 import { type ChecksEnv, runChecks } from "./checks/sandbox.ts";
 import { inClientScope, provideRunnerClientScope } from "./client-scope.ts";
-import { deploymentEnv as workerEnv } from "./deployment-env.ts";
 import { Executor, type ExecutorOptions } from "./executor/executor.ts";
 import { embedFromEvents } from "./extensions/embeddings.ts";
 import { packsProblem } from "./extensions/shipped-list.ts";
@@ -99,28 +98,40 @@ import { availableVendors, integrationRuntime } from "./integrations/runtime.ts"
 import { runNotificationCron } from "./notifications/deliver.ts";
 import type { PingResult, RunnerRpc, WorkflowRunStatus } from "./rpc.ts";
 
-// What core keeps at module level, kept per client on a many-client host (stage 66 step 5).
-provideRunnerClientScope(workerEnv);
+let started: Env | null = null;
 
-// A client product's label (issue #155), for the notifications and pages the runner sends.
-setProductLabel(clientNameOf(workerEnv));
-
-// The deployment's product (stage 79 step 4, stage 81): a single client's packs ("*") and parts; a
-// many-client host reads each client's from its scope instead. A bespoke product's menu
-// (COS_PRODUCT_DEFINITION) is set on cos-app alone, which builds menus: this one never reads it.
-void setDeployedProduct({
-  COS_PRODUCT: (workerEnv as unknown as Record<string, unknown>).COS_PRODUCT,
-  COS_PRESET: (workerEnv as unknown as Record<string, unknown>).COS_PRESET,
-});
-setDeployedTestEnvironment(workerEnv);
-
-// A pack the deploy named and this release does not carry is said at boot, in the logs, and by
-// ping (so /api/health is degraded), never dropped in silence (shipped-list.ts).
-const bootPacksProblem = packsProblem(
-  (workerEnv as unknown as Record<string, string | undefined>).COS_PACKS,
-  workerEnv,
-);
-if (bootPacksProblem) console.error(`cos-runner: ${bootPacksProblem}`);
+/**
+ * What the runner sets up once, from the deployment's own environment, before its first call
+ * (stage 68 step 7: the host's `startHost` calls it; there is no module-level `env`): its client
+ * scope on a many-client host, the product's label and packs, and a word on packs the deploy named
+ * that this release does not carry.
+ */
+export function startRunner(workerEnv: Env): void {
+  if (started) {
+    if (started === workerEnv) return;
+    throw new Error("The runner is started once, with the deployment's environment");
+  }
+  started = workerEnv;
+  // What core keeps at module level, kept per client on a many-client host (stage 66 step 5).
+  provideRunnerClientScope(workerEnv);
+  // A client product's label (issue #155), for the notifications and pages the runner sends.
+  setProductLabel(clientNameOf(workerEnv));
+  // The deployment's product (stage 79 step 4, stage 81): a single client's packs ("*") and parts; a
+  // many-client host reads each client's from its scope instead. A bespoke product's menu
+  // (COS_PRODUCT_DEFINITION) is set on the app alone, which builds menus: this one never reads it.
+  void setDeployedProduct({
+    COS_PRODUCT: (workerEnv as unknown as Record<string, unknown>).COS_PRODUCT,
+    COS_PRESET: (workerEnv as unknown as Record<string, unknown>).COS_PRESET,
+  });
+  setDeployedTestEnvironment(workerEnv);
+  // A pack the deploy named and this release does not carry is said at start, in the logs, and by
+  // ping (so /api/health is degraded), never dropped in silence (shipped-list.ts).
+  const problem = packsProblem(
+    (workerEnv as unknown as Record<string, string | undefined>).COS_PACKS,
+    workerEnv,
+  );
+  if (problem) console.error(`cos-runner: ${problem}`);
+}
 
 export { ParkingLedger } from "@composable-os/db/client-parking";
 export {
@@ -914,3 +925,12 @@ async function minuteStep<T>(name: string, run: () => Promise<T>): Promise<T | n
     return null;
   }
 }
+
+/**
+ * The shape the app's Node host is typed against (runner-entry.d.ts), checked here against the
+ * class and its start, so the two cannot drift.
+ */
+export const ENTRY_SHAPE: {
+  Runner: typeof import("./runner-entry.d.ts").default;
+  startRunner: typeof import("./runner-entry.d.ts").startRunner;
+} = { Runner, startRunner };

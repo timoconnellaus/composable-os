@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { expectedSchemaVersion } from "@composable-os/db";
+import type { RunnerRpc } from "@composable-os/runner/rpc";
 import { describe, expect, it } from "vitest";
 import { getHealth, healthResponse } from "../src/server/health.ts";
 import { rawSql } from "./database.ts";
@@ -52,7 +53,7 @@ describe("GET /api/health", () => {
   it("is degraded when the runner cannot be reached", async () => {
     const broken = {
       ...env,
-      RUNNER: { fetch: () => Promise.reject(new Error("no runner")) } as unknown as Fetcher,
+      RUNNER: { fetch: () => Promise.reject(new Error("no runner")) } as unknown as RunnerRpc,
     };
     const health = await getHealth(broken);
     expect(health.status).toBe("degraded");
