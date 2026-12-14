@@ -74,3 +74,11 @@ and the bundle budget (`apps/runner/scripts/bundle-budget.mjs`) are deleted. Wha
 at load from the module-level `env` (`deployment-env.ts`, also deleted) is `startRunner(env)`, which
 the host calls once at start. Until stage 68 step 11 moves the runner's suites to Node, its Workers
 test pool loads `apps/runner/test/worker.ts`, which exports the classes and starts the runner.
+
+## Amended 2026-12-15 (stage 68, ADR 1311): history
+
+This decision is history: no Worker of the runner is uploaded, so there is no global scope for
+Cloudflare to time. The runner's code is loaded with the host's process and started once
+(`startRunner`). The runner's suites run in Node (`apps/runner/vitest.node.config.ts`); the files
+still on the Workers pool are listed in `apps/runner/test/on-workers.ts`, each with the stage that
+moves it. [ADR 1311](1311-the-host-on-node.md) records the processes.
