@@ -1,11 +1,16 @@
 // Building extension source once (ADR 0043): transpile and import-check (build.ts), then the
-// TypeScript check in its own Dynamic Worker. The result is cached in the workspace DO by a content
-// hash of the files (plus the runtime and checker hashes), so `extension.check` on a working copy,
-// `extension.propose` of the same files, approval and every cold tool worker share one build and
-// one type check. The work happens here, in the stateless caller, never inside the DO.
+// TypeScript check in its own Dynamic Worker. The result is cached in the workspace (rows in the
+// client's schema, stage 68 step 3) by a content hash of the files (plus the runtime and checker
+// hashes), so `extension.check` on a working copy, `extension.propose` of the same files, approval
+// and every cold tool worker share one build and one type check. The work happens here, in the
+// stateless caller.
 import type { SourceIssue } from "@composable-os/core";
 import { buildExtension } from "../extensions/build.ts";
-import type { ExtensionWorkspace } from "../extensions/workspace.ts";
+import {
+  type ExtensionWorkspace,
+  extensionWorkspace,
+  type WorkspaceEnv,
+} from "../extensions/workspace.ts";
 import { CHECKER } from "../generated-text.ts";
 import { loadSucrase } from "../sucrase.ts";
 import { checkerWorkerId, contentHash } from "./worker-code.ts";
@@ -18,12 +23,10 @@ export type BuildSource =
   | { id: string; commit: string }
   | { id: string; files: Record<string, string> };
 
-export interface BuildEnv {
-  EXTENSION_WORKSPACE: DurableObjectNamespace<ExtensionWorkspace>;
-}
+export type BuildEnv = WorkspaceEnv;
 
-export function workspaceStub(env: BuildEnv): DurableObjectStub<ExtensionWorkspace> {
-  return env.EXTENSION_WORKSPACE.getByName("workspace");
+export function workspaceStub(env: BuildEnv): ExtensionWorkspace {
+  return extensionWorkspace(env);
 }
 
 /** The checker's Dynamic Worker: reused across checks, so it has a stable id. */
@@ -76,13 +79,13 @@ export async function prepare(
     files = source.files;
     sourceHash = await contentHash(files);
     const cached = await ws.cachedBuild(sourceHash);
-    if (cached) return { sourceHash, build: cached as BuildRecord, cached: true };
+    if (cached) return { sourceHash, build: cached, cached: true };
   } else {
     const known = await ws.sourceOf(source.id, source.commit);
     if (known.build) {
-      return { sourceHash: known.sourceHash, build: known.build as BuildRecord, cached: true };
+      return { sourceHash: known.sourceHash, build: known.build, cached: true };
     }
-    files = known.files as Record<string, string>;
+    files = known.files;
     sourceHash = known.sourceHash;
   }
   const build = await compile(loader, files);

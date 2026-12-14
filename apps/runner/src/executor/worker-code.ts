@@ -147,10 +147,8 @@ export async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** A content hash of source files (path order independent). */
-export function contentHash(files: Record<string, string>): Promise<string> {
-  return sha256(JSON.stringify(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))));
-}
+/** A content hash of source files (path order independent): the workspace's, which stores it. */
+export { contentHash } from "@composable-os/core/extension-source";
 
 /** What every extension worker id shares: the runtime, the SDK, the contract and compatibility. */
 function runtimeKey() {

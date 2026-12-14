@@ -272,15 +272,6 @@
     },
     {
       "implicit": true,
-      "name": "fixture-runner:ExtensionWorkspace",
-      "optional": false,
-      "type": "durable_object",
-      "usedBy": [
-        "fixture-runner"
-      ]
-    },
-    {
-      "implicit": true,
       "name": "fixture-runner:FakeAccount",
       "optional": false,
       "type": "durable_object",
@@ -1116,11 +1107,6 @@
           "type": "r2_bucket"
         },
         {
-          "class_name": "ExtensionWorkspace",
-          "name": "EXTENSION_WORKSPACE",
-          "type": "durable_object_namespace"
-        },
-        {
           "class_name": "CodeModeGate",
           "name": "CODE_MODE_GATE",
           "type": "durable_object_namespace"
@@ -1312,7 +1298,6 @@
       "durableObjectMigrations": [
         {
           "new_sqlite_classes": [
-            "ExtensionWorkspace",
             "CodeModeGate",
             "IntegrationHost",
             "FakeAccount",
@@ -1362,7 +1347,7 @@
           "source": "user"
         }
       ],
-      "sha256": "cabef5e8af8fd1adc559277b7274cfa33e40dc9ce2b6d0756acbd114040cd3f9"
+      "sha256": "8a0f1b71442ace4c768941e72ecd3e244be29411d9df42dd972a5bac2ef3053f"
     },
     {
       "bindings": [],

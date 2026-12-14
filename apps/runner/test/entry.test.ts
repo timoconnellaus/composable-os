@@ -48,7 +48,7 @@ describe("the runner's main module", () => {
   it("has a shell for every class of the runner the runtime instantiates, and no other", () => {
     const real = runtimeClasses(runner);
     expect(real).toContain("default");
-    expect(real).toContain("ExtensionWorkspace");
+    expect(real).toContain("IntegrationHost");
     expect(runtimeClasses(entry)).toEqual(real);
   });
 
