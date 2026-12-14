@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // `pnpm dev` (stage 68 step 7, ADR 1310 decision 25): the host on Node, with the role `all`, and
 // Vite's dev server for the app in the same process. Like node/main.mjs it is an entry, one of the
-// modules that read the process environment (scripts/check-process-env.mjs): it reads it, adds
+// modules that read the process environment (scripts/check-module-env.mjs): it reads it, adds
 // local development's settings (.dev.vars, the local Postgres and the checkout's schema, the
 // packs dev-setup chose, the local S3's bucket), loads src/server.ts through Vite and starts the
 // host from it, so a page, a server function and an API call all reach the one host. `docker

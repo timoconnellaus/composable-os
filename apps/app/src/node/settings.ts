@@ -1,6 +1,6 @@
 // The Node host's settings (stage 68 step 7, ADR 1310): the process environment, read once at
 // start by the entry (node/main.mjs, node/dev.mjs) and handed here as a plain record. No other
-// module reads `process.env` (scripts/check-process-env.mjs). What the code reads as `Env` is
+// module reads `process.env` (scripts/check-module-env.mjs). What the code reads as `Env` is
 // built from it in the shape the Workers' bindings and vars gave: every variable the process was
 // given, over the defaults the two `wrangler.jsonc` files declared (`DEFAULT_VARS`), with
 // COS_DATABASE "postgres". The database binding (the pool) and the runner are added by the host
