@@ -1308,8 +1308,10 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   `packages/core/src/assistant/` and `apps/app/src/server/assistant/` (ADR 0350).
 
   As built in wave 1 (W1, W10): `agent-core` holds the thread model (`ThreadMessage` with `seq`,
-  `turn`, `role`, `via`, `parts`, `playout`, `deletedAt`), the SQLite message store with an FTS5
-  index, context assembly (`assembleContext`, `prefixHash`), pending-line slots, the unread count,
+  `turn`, `role`, `via`, `parts`, `playout`, `deletedAt`), the asynchronous message store interface
+  (stage 72 step 2; `PostgresMessageStore` in core keeps a thread as rows of `core_assistant_message`
+  with Postgres search, and the Durable Objects' synchronous SQLite store with an FTS5 index stays
+  until step 3 moves the thread onto those rows), context assembly (`assembleContext`, `prefixHash`), pending-line slots, the unread count,
   the turn loop (`runTurn`) and the channel seam. `AssistantAgent`
   (`apps/app/src/server/assistant/agent.ts`) keeps the thread in its SQLite, stores each user
   message with its tail block so history replays byte for byte, and streams a turn's events to
