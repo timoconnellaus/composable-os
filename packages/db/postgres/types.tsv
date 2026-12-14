@@ -2916,6 +2916,32 @@ core_voice_usage	provider	TEXT	text	kysely-text
 core_voice_usage	requests	INTEGER	bigint	kysely-number	
 core_voice_usage	audio_seconds	REAL	double precision	declared-float	
 core_voice_usage	characters	INTEGER	bigint	kysely-number	
+core_workflow_events	id	-	text	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_events	instance_id	-	text	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_events	type	-	text	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_events	payload	-	jsonb	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_events	received_at	-	timestamptz	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_events	taken_by	-	text	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_instances	id	-	text	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_instances	workflow	-	text	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_instances	params	-	jsonb	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_instances	status	-	text	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_instances	output	-	jsonb	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_instances	error	-	text	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_instances	lease	-	text	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_instances	lease_expires_at	-	timestamptz	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_instances	pending	-	boolean	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_instances	created_at	-	timestamptz	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_instances	updated_at	-	timestamptz	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_instances	finished_at	-	timestamptz	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_steps	instance_id	-	text	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_steps	name	-	text	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_steps	state	-	text	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_steps	result	-	jsonb	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_steps	error	-	jsonb	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_steps	attempts	-	bigint	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_steps	wake_at	-	timestamptz	judgment	migration 1756 (stage 68 step 6): no SQLite column
+core_workflow_steps	updated_at	-	timestamptz	judgment	migration 1756 (stage 68 step 6): no SQLite column
 core_write_guard	kind	TEXT	text	kysely-text	
 core_write_guard	object_type	TEXT	text	kysely-text	
 core_write_guard	record_id	TEXT	text	kysely-text	
