@@ -1,4 +1,5 @@
-// The e2e suite's web server: `vite dev`, its output passed through unchanged, watched for the dev
+// The e2e suite's web server: the host on Node as `pnpm dev` runs it (node/dev.mjs, stage 68
+// step 7), its output passed through unchanged, watched for the dev
 // server breaking under the tests. When workerd dies, Miniflare restarts it ("The Workers runtime
 // crashed unexpectedly…") and the Vite plugin restarts the dev server; a request in flight gets
 // Vite's HTML error page ("fetch failed") or a reset socket, so a test fails that says nothing
@@ -66,7 +67,7 @@ async function main() {
   writeFileSync(CRASH_LOG, "");
   writeFileSync(SERVER_LOG, "");
   const database = await postgresSchema();
-  const vite = spawn("pnpm", ["exec", "vite", "dev"], {
+  const vite = spawn(process.execPath, ["node/dev.mjs"], {
     stdio: ["ignore", "pipe", "pipe"],
     // No inspector for the e2e server (vite.config.ts says why).
     env: { ...process.env, COS_E2E_DEV_SERVER: "1", ...database },

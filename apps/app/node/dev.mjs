@@ -76,8 +76,9 @@ const vite = await createServer({
 });
 
 let host;
+let server;
 try {
-  const server = await vite.environments.ssr.runner.import("/src/server.ts");
+  server = await vite.environments.ssr.runner.import("/src/server.ts");
   host = server.startHost(server.readSettings(source));
 } catch (error) {
   console.error(`cos-host: ${error?.message ?? error}`);
@@ -94,7 +95,8 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
     if (stopping) return;
     stopping = true;
     await vite.close();
-    await host.close();
+    // After an edit the serving host is the module's newer copy's (src/server.ts, devHostAfterEdit).
+    await (server.currentDevHost() ?? host).close();
     process.exit(0);
   });
 }

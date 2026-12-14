@@ -24,11 +24,40 @@ const parts: AppParts = {
 
 let host: NodeHost | null = null;
 
+/**
+ * Under `pnpm dev`, the started host's settings and the host itself, kept on the process: an edit
+ * makes Vite evaluate this module again, and the new copy starts a host of its own code with the
+ * same settings, the old one closed first. Development only.
+ */
+const DEV_HOST = Symbol.for("composable-os.dev-host");
+type DevHost = { settings: HostSettings; host: NodeHost };
+const devHosts = globalThis as unknown as Record<symbol, DevHost | undefined>;
+
 /** Starts the host in this process with `settings` (the entry's, from the process environment). */
 export function startHost(settings: HostSettings): NodeHost {
   if (host) throw new Error("The host is started once per process");
   host = startNodeHost(settings, parts);
+  if (settings.development) devHosts[DEV_HOST] = { settings, host };
   return host;
+}
+
+/** This copy's host under `pnpm dev`, after an edit: the previous copy's closed, this one's started. */
+let restarting: Promise<NodeHost | null> | null = null;
+function devHostAfterEdit(): Promise<NodeHost | null> {
+  restarting ??= (async () => {
+    const previous = devHosts[DEV_HOST];
+    if (!previous) return null;
+    await previous.host.close(1_000);
+    host = startNodeHost(previous.settings, parts);
+    devHosts[DEV_HOST] = { settings: previous.settings, host };
+    return host;
+  })();
+  return restarting;
+}
+
+/** The host serving now under `pnpm dev` (the last copy's), for the dev entry to close on exit. */
+export function currentDevHost(): NodeHost | null {
+  return devHosts[DEV_HOST]?.host ?? host;
 }
 
 export default {
@@ -36,8 +65,9 @@ export default {
    * One request. The Node entry calls the host's own `fetch`; under `pnpm dev`, Vite's dev server
    * calls this one, after the dev entry has started the host.
    */
-  fetch(request: Request): Promise<Response> {
-    if (!host) throw new Error("The host has not started: startHost first");
-    return host.fetch(request);
+  async fetch(request: Request): Promise<Response> {
+    const started = host ?? (await devHostAfterEdit());
+    if (!started) throw new Error("The host has not started: startHost first");
+    return started.fetch(request);
   },
 };
