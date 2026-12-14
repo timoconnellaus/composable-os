@@ -2,11 +2,12 @@
 // deploy-inputs.json) or their code reads (`env.NAME`) says what it becomes in a client's
 // environment (src/client-env-names.ts, stage 66 step 3). A name with no line is left out of
 // every client's environment, so adding one to a Worker without deciding fails here first.
-import { env } from "cloudflare:workers";
+
 import { describe, expect, it } from "vitest";
 import { ENV_NAMES } from "../src/client-env-names.ts";
 import { envNameUse } from "../src/client-environment.ts";
 import { CLIENT_SETTINGS } from "../src/registry.ts";
+import { env } from "../testing/env.ts";
 
 const declared = new Set(env.WORKER_ENV_NAMES);
 

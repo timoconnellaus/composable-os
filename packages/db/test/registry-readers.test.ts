@@ -3,7 +3,7 @@
 // a client's schema reports through its handle (`/api/health`). Each reads the `registry` schema
 // through HYPERDRIVE when `COS_REGISTRY = "postgres"`, and fails closed on a half-made deployment
 // as the directory does.
-import { env } from "cloudflare:workers";
+
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ClientDirectory, type HostBindings } from "../src/client-environment.ts";
@@ -21,6 +21,7 @@ import {
 } from "../src/postgres-fleet.ts";
 import type { RegistryStatements } from "../src/registry-statements.ts";
 import { type TransferHost, transferClient } from "../src/workspace-transfer.ts";
+import { env } from "../testing/env.ts";
 import { baseline, read } from "../testing/postgres-baseline.ts";
 
 const connection = hyperdriveConnection(env.HYPERDRIVE);

@@ -3,7 +3,7 @@
 // leaves it as it was), a client removed with its registry rows all or nothing, and a client's
 // schema exported and imported into another schema, checked whole. Against the local Postgres
 // through the test Worker's Hyperdrive binding, in names of this run's own.
-import { env } from "cloudflare:workers";
+
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CrmDb } from "../src/handle.ts";
@@ -52,6 +52,7 @@ import {
   verifyHostname,
   wasRemoved,
 } from "../src/registry-writes.ts";
+import { env } from "../testing/env.ts";
 import { baseline, read } from "../testing/postgres-baseline.ts";
 
 const connection = hyperdriveConnection(env.HYPERDRIVE);
