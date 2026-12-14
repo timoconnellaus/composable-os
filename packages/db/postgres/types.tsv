@@ -1285,6 +1285,18 @@ core_job_change_suggestion	status	TEXT	text	kysely-text
 core_job_change_suggestion	created_at	TEXT	timestamptz	kysely-instant	
 core_job_change_suggestion	decided_by	TEXT	text	kysely-text	
 core_job_change_suggestion	decided_at	TEXT	timestamptz	kysely-instant	
+core_jobs	id	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	kind	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	key	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	payload	-	jsonb	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	due_at	-	timestamptz	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	attempts	-	bigint	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	claim	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	claim_expires_at	-	timestamptz	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	state	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	last_error	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	created_at	-	timestamptz	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_jobs	finished_at	-	timestamptz	judgment	migration 1755 (stage 68 step 5): no SQLite column
 core_journey	id	TEXT	text	kysely-text	
 core_journey	name	TEXT	text	kysely-text	
 core_journey	kind	TEXT	text	kysely-text	
@@ -2367,6 +2379,9 @@ core_saved_reply	updated_by	TEXT	text	kysely-text
 core_saved_reply	created_at	TEXT	timestamptz	kysely-instant	
 core_saved_reply	updated_at	TEXT	timestamptz	kysely-instant	
 core_saved_reply	version	INTEGER	bigint	kysely-number	
+core_schedule_firings	schedule	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_schedule_firings	minute	-	timestamptz	judgment	migration 1755 (stage 68 step 5): no SQLite column
+core_schedule_firings	fired_at	-	timestamptz	judgment	migration 1755 (stage 68 step 5): no SQLite column
 core_screen_blob	sha256	TEXT	text	kysely-text	
 core_screen_blob	size	INTEGER	bigint	kysely-number	
 core_screen_blob	object_key	TEXT	text	kysely-text	
