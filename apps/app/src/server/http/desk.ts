@@ -38,6 +38,7 @@
 // customer) session as a matter of hygiene, and is limited per client address. The operations
 // themselves decide everything else (`deskOnly`, ADR 0649): what the credential and the token may
 // do, the limits, the lock-outs.
+
 import {
   createIdentityProvider,
   hostOnlyCookies,
@@ -45,6 +46,7 @@ import {
   isSessionCookie,
 } from "@composable-os/auth";
 import {
+  callerAddress,
   type DeskRequest,
   type DeviceCaller,
   dataReply,
@@ -222,7 +224,7 @@ export async function handleDesk(
         rule: "desk_session_cookie",
       });
     }
-    const address = request.headers.get("cf-connecting-ip");
+    const address = callerAddress(request);
     const limited = await rateLimit(env.DESK_RATE_LIMIT, `desk:${address ?? "unknown"}`);
     if (!limited.ok) {
       throw new RateLimitedError(`Too many requests; retry in ${limited.retryAfterSeconds}s`, {

@@ -120,6 +120,7 @@ export * from "./build/monthly-limit.ts";
 export * from "./build/preview.ts";
 export * from "./build/reverse.ts";
 export * from "./build/tools.ts";
+export * from "./caller-address.ts";
 export * from "./capacity/claimants.ts";
 export * from "./capacity/holds.ts";
 export * from "./capacity/index.ts";

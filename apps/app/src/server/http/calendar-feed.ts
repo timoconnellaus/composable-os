@@ -18,7 +18,7 @@
 //   stable UID per event, `DTSTAMP` the event's own start, the same bytes for the same events.
 import { addressKey } from "@composable-os/auth";
 import { type CalendarEvent, writeCalendar } from "@composable-os/calendar-file";
-import { type RateLimitBinding, rateLimit, sha256Hex } from "@composable-os/core";
+import { callerAddress, type RateLimitBinding, rateLimit, sha256Hex } from "@composable-os/core";
 import { requirePerClient } from "@composable-os/db/client-entries";
 
 /** One event as a feed reads it; the route writes it. */
@@ -126,7 +126,7 @@ export async function serveFeed(
   }
   try {
     // Per client address first, before anything is looked up: guessing costs the guesser.
-    const address = request.headers.get("cf-connecting-ip");
+    const address = callerAddress(request);
     if (address) {
       const byAddress = await rateLimit(
         feed.addressLimit,

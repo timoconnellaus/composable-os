@@ -45,6 +45,7 @@
 //   admins are told once a day.
 // - `Origin` on the sign-in routes is forwarded for Better Auth's cross-site check, which
 //   protects the customer's browser; nothing about the caller is decided from it.
+
 import { WorkerEntrypoint } from "cloudflare:workers";
 import {
   CUSTOMER_COOKIE_PREFIX,
@@ -55,6 +56,7 @@ import {
 } from "@composable-os/auth";
 import {
   type ClientAddress,
+  callerAddress,
   coreInvoker,
   createHttpSurface,
   ForbiddenError,
@@ -63,6 +65,7 @@ import {
   isMediaPath,
   type OutsideInvocationContext,
   type PublicPrincipal,
+  stampCallerAddress,
   tellAdmins,
 } from "@composable-os/core";
 import {
@@ -106,7 +109,7 @@ const CLIENT_APP_SHARED: ClientAddress = Object.freeze({ key: "client-app", shar
  */
 export async function boundAddress(request: Request, env: ApiEnv): Promise<ClientAddress> {
   const named =
-    (await clientAddressOf(request.headers.get("cf-connecting-ip"), env)) ??
+    (await clientAddressOf(callerAddress(request), env)) ??
     (await clientAddressOf(request.headers.get(VISITOR_ADDRESS_HEADER), env));
   if (named) return named;
   await noVisitorNotice(env);
@@ -154,11 +157,10 @@ export function resetNoVisitorNotice(): void {
 function signInWithVisitor(request: Request): Request {
   const headers = new Headers(request.headers);
   const address =
-    validClientAddress(request.headers.get("cf-connecting-ip")) ??
+    validClientAddress(callerAddress(request)) ??
     validClientAddress(request.headers.get(VISITOR_ADDRESS_HEADER));
   headers.delete(VISITOR_ADDRESS_HEADER);
-  if (address) headers.set("cf-connecting-ip", address);
-  else headers.delete("cf-connecting-ip");
+  stampCallerAddress(headers, address);
   return new Request(request, { headers });
 }
 

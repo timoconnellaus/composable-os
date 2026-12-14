@@ -10,7 +10,9 @@
 // cookie or makes it the public, never staff, and keeps each send's Idempotency-Key. Only the
 // customer's session cookie is passed on; nothing else of the request is. Whether a form is open,
 // the spam checks, the caps, who may answer and once only are the door's.
+
 import { CUSTOMER_COOKIE_PREFIX, hostOnlyCookies, isSessionCookie } from "@composable-os/auth";
+import { callerAddress } from "@composable-os/core";
 import { formPage, formPageClient, isFormPagePath } from "@composable-os/pack-forms/page";
 import type { ApiEnv } from "./api.ts";
 
@@ -40,7 +42,7 @@ function customerCookie(request: Request, env: object): string | null {
 export interface FormPageVisitor {
   /**
    * The visitor's address, for the per-address limits on the page's calls: on the host's own
-   * address, Cloudflare's `cf-connecting-ip` (never a `cos-visitor-address` a browser sent); over
+   * address, the entry's `callerAddress` (never a `cos-visitor-address` a browser sent); over
    * the binding, what the bound Worker forwarded, in the binding's order.
    */
   address: string | null;
@@ -52,11 +54,11 @@ export interface FormPageVisitor {
 }
 
 /**
- * The visitor of a request to the host's own address: Cloudflare's `cf-connecting-ip`, which a
- * browser cannot set. A `cos-visitor-address` the browser sent is never read here.
+ * The visitor of a request to the host's own address: the caller's address as the entry decided
+ * it (`callerAddress`), which a browser cannot set. A `cos-visitor-address` the browser sent is never read here.
  */
 export function hostVisitor(request: Request): FormPageVisitor {
-  return { address: request.headers.get("cf-connecting-ip"), sameOrigin: "page" };
+  return { address: callerAddress(request), sameOrigin: "page" };
 }
 
 /**
@@ -66,7 +68,7 @@ export function hostVisitor(request: Request): FormPageVisitor {
  */
 export function boundVisitor(request: Request): FormPageVisitor {
   return {
-    address: request.headers.get("cf-connecting-ip") ?? request.headers.get(VISITOR_ADDRESS_HEADER),
+    address: callerAddress(request) ?? request.headers.get(VISITOR_ADDRESS_HEADER),
     sameOrigin: "forwarded",
   };
 }

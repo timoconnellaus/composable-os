@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./caller-address": "./src/caller-address.ts",
     "./client": "./src/client.ts",
     "./ai-roles": "./src/ai/roles.ts",
     "./record-views": "./src/extensions/record-views.ts",
