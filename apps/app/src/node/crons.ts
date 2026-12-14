@@ -3,7 +3,7 @@
 // automations/cron.ts), through the same handlers the Workers' `scheduled` entries called. Step 8
 // replaces them with the schedule list, fired once per client and minute through a firing row.
 
-import { cronMatches, zonedTime } from "@composable-os/core";
+import { cronMatches, zonedTime } from "@composable-os/core/cron";
 
 /** The Workers' cron triggers: the runner's minute tick and the app's two. */
 export const CRONS = ["* * * * *", "*/10 * * * *", "17 3 * * *"] as const;
