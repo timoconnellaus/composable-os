@@ -31,7 +31,11 @@ pnpm lint && pnpm typecheck && pnpm test
 
 - Every user action is an **operation** in `packages/core` with zod schemas, a description, a
   permission and a risk class. UI, MCP and extension code call operations, never the database directly.
-- Tests run in workerd. Prefer integration tests against real bindings over mocks.
+- Tests run against a real Postgres. `packages/core` and `packages/db` run in Node (stage 68,
+  ADR 1310 decision 25): a test file's environment is `@composable-os/db/testing/env`, and their
+  configs use `defineNodeTestConfig` (`packages/config/vitest.ts`); `pnpm lint` refuses a
+  `cloudflare:*` import there (`scripts/check-workers-runtime.mjs`). The rest still run in workerd
+  until stage 68 moves them. Prefer integration tests against real bindings over mocks.
 - Biome formats and lints (`pnpm format`). TypeScript is strict.
 - `pnpm lint` fails on a committed generated file that a change elsewhere made stale, and prints
   the file and its fix (`scripts/check-generated.mjs`): the expanded-objects snapshot
