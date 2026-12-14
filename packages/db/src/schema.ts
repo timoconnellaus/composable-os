@@ -811,6 +811,60 @@ export interface CoreScheduleFiringsTable {
   fired_at: string;
 }
 
+/**
+ * Migration 1757 (stage 68 step 6): a workflow instance of the engine of our own, in the client's
+ * schema: its workflow, params, status, output or error, and the lease of the slice running it.
+ */
+export interface CoreWorkflowInstancesTable {
+  id: string;
+  workflow: string;
+  params: ColumnType<unknown, string, string>;
+  status: ColumnType<
+    WorkflowInstanceStatus,
+    WorkflowInstanceStatus | undefined,
+    WorkflowInstanceStatus
+  >;
+  output: ColumnType<unknown, string | null | undefined, string | null>;
+  error: string | null;
+  lease: string | null;
+  lease_expires_at: string | null;
+  pending: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: string;
+  updated_at: string;
+  finished_at: string | null;
+}
+
+/** A workflow instance's status. */
+export type WorkflowInstanceStatus =
+  | "queued"
+  | "running"
+  | "waiting"
+  | "complete"
+  | "errored"
+  | "terminated";
+
+/** Migration 1757: a step a workflow instance has taken, by name. */
+export interface CoreWorkflowStepsTable {
+  instance_id: string;
+  name: string;
+  state: "waiting" | "done" | "failed";
+  result: ColumnType<unknown, string | null | undefined, string | null>;
+  error: ColumnType<unknown, string | null | undefined, string | null>;
+  attempts: ColumnType<number, number | undefined, number>;
+  wake_at: string | null;
+  updated_at: string;
+}
+
+/** Migration 1757: an event sent to a workflow instance, kept until a wait takes it. */
+export interface CoreWorkflowEventsTable {
+  id: string;
+  instance_id: string;
+  type: string;
+  payload: ColumnType<unknown, string | null | undefined, string | null>;
+  received_at: string;
+  taken_by: string | null;
+}
+
 /** Migration 0172 (ADR 0172): a person's notification channels per type and the digest. */
 export interface CoreNotificationPreferenceTable {
   user_id: string;
@@ -5216,6 +5270,9 @@ export interface CoreDatabase {
   core_automation_outbox: CoreAutomationOutboxTable;
   core_jobs: CoreJobsTable;
   core_schedule_firings: CoreScheduleFiringsTable;
+  core_workflow_instances: CoreWorkflowInstancesTable;
+  core_workflow_steps: CoreWorkflowStepsTable;
+  core_workflow_events: CoreWorkflowEventsTable;
   core_notification_preference: CoreNotificationPreferenceTable;
   core_notification_delivery: CoreNotificationDeliveryTable;
   core_assistant_conversation: CoreAssistantConversationTable;

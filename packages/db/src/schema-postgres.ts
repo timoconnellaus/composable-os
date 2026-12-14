@@ -878,6 +878,45 @@ export interface CoreScheduleFiringsTable {
   fired_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
+export interface CoreWorkflowInstancesTable {
+  id: string;
+  workflow: string;
+  params: ColumnType<JsonValue, JsonInput, JsonInput>;
+  status: ColumnType<string, string | undefined, string>;
+  output: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  lease: ColumnType<string | null, string | null | undefined, string | null>;
+  lease_expires_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  pending: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  finished_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreWorkflowStepsTable {
+  instance_id: string;
+  name: string;
+  state: string;
+  result: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  error: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  attempts: ColumnType<number, number | undefined, number>;
+  wake_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreWorkflowEventsTable {
+  id: string;
+  instance_id: string;
+  type: string;
+  payload: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  received_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  taken_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
 export interface CoreAutomationRunRecordsTable {
   object_type: string;
   record_id: string;
@@ -4589,6 +4628,9 @@ export interface PostgresCoreDatabase {
   core_automation_outbox: CoreAutomationOutboxTable;
   core_jobs: CoreJobsTable;
   core_schedule_firings: CoreScheduleFiringsTable;
+  core_workflow_instances: CoreWorkflowInstancesTable;
+  core_workflow_steps: CoreWorkflowStepsTable;
+  core_workflow_events: CoreWorkflowEventsTable;
   core_automation_run_records: CoreAutomationRunRecordsTable;
   core_automation_runs: CoreAutomationRunsTable;
   core_automations: CoreAutomationsTable;
