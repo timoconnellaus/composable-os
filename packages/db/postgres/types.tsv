@@ -2883,6 +2883,10 @@ core_value_mark	value_hash	TEXT	text	kysely-text
 core_value_mark	standing	TEXT	text	kysely-text	
 core_value_mark	by_id	TEXT	text	kysely-text	
 core_value_mark	at	TEXT	timestamptz	name-instant	
+core_vectors	vector_id	-	text	judgment	migration 1760 (stage 71 step 3): no SQLite column
+core_vectors	object_type	-	text	judgment	migration 1760 (stage 71 step 3): no SQLite column
+core_vectors	record_id	-	text	judgment	migration 1760 (stage 71 step 3): no SQLite column
+core_vectors	embedding	-	vector	judgment	migration 1760 (stage 71 step 3): pgvector's vector(512); only where the server has pgvector
 core_verification	id	TEXT	text	kysely-text	
 core_verification	identifier	TEXT	text	kysely-text	
 core_verification	value	TEXT	text	judgment	better-auth's verification value

@@ -65,6 +65,7 @@ export type JsonValue =
   | null
   | JsonValue[]
   | { [key: string]: JsonValue };
+
 /**
  * What a jsonb column is written with: an object, or JSON text. An array is sent as
  * `JSON.stringify(…)`, because `pg` sends a JavaScript array as a Postgres array.
@@ -1188,6 +1189,18 @@ export interface CoreCodeModeLeaseTable {
   user_id: string;
   token: string;
   expires_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+/**
+ * Migration 1760 (stage 71 step 3): a record's embedding for search by meaning (core's
+ * pgvectorStore). `embedding` is pgvector's `vector(512)`, read and written
+ * as its text form (`[0.1,0.2,…]`). Made only where the server has pgvector.
+ */
+export interface CoreVectorsTable {
+  vector_id: string;
+  object_type: string;
+  record_id: string;
+  embedding: string;
 }
 
 export interface CoreOAuthKvTable {
@@ -4643,6 +4656,7 @@ export interface PostgresCoreDatabase {
   core_connected_app: CoreConnectedAppTable;
   core_code_mode_lease: CoreCodeModeLeaseTable;
   core_oauth_kv: CoreOAuthKvTable;
+  core_vectors: CoreVectorsTable;
   core_contact_choice: CoreContactChoiceTable;
   core_contact_stop_token: CoreContactStopTokenTable;
   core_contact_suppression: CoreContactSuppressionTable;

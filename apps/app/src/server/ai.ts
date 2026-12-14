@@ -31,11 +31,10 @@ import {
   type ModelRunner,
   memoryVectorStore,
   modelRunnerFromEnv,
+  pgvectorStore,
   platformAiAllowed,
   type QueuedEvent,
-  type VectorizeLike,
   type VectorStore,
-  vectorizeStore,
 } from "@composable-os/core";
 import { type CrmDb, databaseOf } from "@composable-os/db";
 import { voiceContextFor } from "./assistant/voice.ts";
@@ -45,8 +44,6 @@ import { bothCommitHooks, type LiveEnv, liveCommitHook } from "./live/index.ts";
 export interface AiAppEnv extends AiEnv {
   /** "true": stand-in speech providers (local dev and e2e only), like AI_FAKE_MODEL. */
   AI_FAKE_VOICE?: string;
-  /** Vectorize index for record embeddings (optional; docs/deploying.md). */
-  VECTORIZE?: unknown;
   /** Secret: Cloudflare API token for Settings → AI (keys, usage). */
   CLOUDFLARE_API_TOKEN?: string;
   /** Worker scripts that get provider key secrets. Default cos-app,cos-runner. */
@@ -60,19 +57,23 @@ const devVectors = new WeakMap<object, VectorStore>();
 /** The embedding drain's one slot on a deployment that serves one client. */
 const SINGLE_CLIENT = {};
 
-/** The vector store: Vectorize, or (local dev / e2e with AI_FAKE_MODEL) one in memory. */
-export function vectorStoreFor(env: AiAppEnv): VectorStore | undefined {
-  const index = env.VECTORIZE as VectorizeLike | undefined;
-  if (index && typeof index.query === "function") return vectorizeStore(index);
-  if (env.AI_FAKE_MODEL === "true" && !env.AI) {
-    let store = devVectors.get(clientKeyOf(env));
-    if (!store) {
-      store = memoryVectorStore();
-      devVectors.set(clientKeyOf(env), store);
-    }
-    return store;
+/**
+ * The vector store: `core_vectors` in the client's own schema (pgvector, stage 71), or, with the
+ * stand-in models (local dev and e2e), one in memory, since their vectors mean nothing.
+ */
+export function vectorStoreFor(env: AiAppEnv, db: CrmDb): VectorStore {
+  if (!usesStandIns(env)) return pgvectorStore(db);
+  let store = devVectors.get(clientKeyOf(env));
+  if (!store) {
+    store = memoryVectorStore();
+    devVectors.set(clientKeyOf(env), store);
   }
-  return undefined;
+  return store;
+}
+
+/** Local dev and e2e: the stand-in models answer every role (AI_FAKE_MODEL). */
+function usesStandIns(env: AiAppEnv): boolean {
+  return env.AI_FAKE_MODEL === "true" && !env.AI;
 }
 
 /** The registry-backed model runner, reading admin overrides from the database once per runner. */
@@ -198,8 +199,8 @@ export function embeddingHook(
  */
 export async function runEmbeddingCatchUp(env: AiAppEnv, db: CrmDb, now = new Date()) {
   const models = modelsFor(env, db);
-  const vectors = vectorStoreFor(env);
-  if (!models?.embed || !vectors) return null;
+  const vectors = vectorStoreFor(env, db);
+  if (!models?.embed) return null;
   const backfill = await backfillEmbeddingQueue(db, now.toISOString());
   const drained = await drainAllEmbeddings({ db, models, vectors }, 20);
   return { backfill, drained };
@@ -254,21 +255,20 @@ export function adjudicationHook(): (event: QueuedEvent, ctx: InvocationContext)
 /** The AI part of an InvocationContext. */
 export function aiContextFor(env: AiAppEnv, db: CrmDb) {
   const models = modelsFor(env, db);
-  const vectors = vectorStoreFor(env);
+  const vectors = vectorStoreFor(env, db);
   // The embedding drain, and the client's live room told what a commit changed (ADR 1030).
   const onCommitted = bothCommitHooks(
     embeddingHook(db, models, vectors),
     liveCommitHook(env as LiveEnv),
   );
-  // With a real Vectorize binding, cos-runner's events consumer embeds committed changes (it has
-  // the same bindings, ADR 0154 amendment); the in-memory dev store is filled here instead.
-  const index = env.VECTORIZE as VectorizeLike | undefined;
-  const viaEvents = Boolean(index && typeof index.query === "function" && models?.embed);
+  // With real models and the client's vectors, the runner's events consumer embeds committed
+  // changes (ADR 0154 amendment); the in-memory dev store is filled here instead.
+  const viaEvents = Boolean(!usesStandIns(env) && models?.embed);
   const judge = judgeOf(env, db);
   return {
     ...(models ? { models } : {}),
     judge,
-    ...(vectors ? { vectors } : {}),
+    vectors,
     ...(viaEvents ? { embedViaEvents: true } : {}),
     ...(onCommitted ? { onCommitted } : {}),
     // The adjudicator can review with the `review` role or with Jev (ADR 0233).

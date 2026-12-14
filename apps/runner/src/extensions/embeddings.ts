@@ -1,31 +1,32 @@
 // Semantic search's half of the automation events consumer (ADR 0154 amendment): committed record
 // changes arrive here as stage 5 record events, and the records whose text changed are embedded
-// straight away (hash-checked, batched), with no queue row on the write path. Only with a real
-// Vectorize binding and a model: without them (local dev, tests) cos-app's queue path does it.
+// straight away (hash-checked, batched), with no queue row on the write path, into the client's
+// own `core_vectors` (pgvector, stage 71). Only with real models: with the stand-ins (local dev,
+// tests) cos-app's queue path fills its in-memory store instead.
 import {
   type AutomationQueueMessage,
   embedRecordEvents,
   type ModelRunner,
-  type VectorizeLike,
-  vectorizeStore,
+  pgvectorStore,
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
 import { runnerModels } from "./ai.ts";
 
 interface EmbedEnv {
   DB: CrmDb;
-  VECTORIZE?: unknown;
+  AI?: unknown;
+  AI_FAKE_MODEL?: string;
 }
 
-/** The Vectorize index and the models to embed from events with, or null without either. */
-function embedder(env: object): { index: VectorizeLike; models: ModelRunner } | null {
-  const index = (env as EmbedEnv).VECTORIZE as VectorizeLike | undefined;
-  if (!index || typeof index.query !== "function") return null;
+/** The models to embed from events with, or null with the stand-ins or no embedding model. */
+function embedder(env: object): { models: ModelRunner } | null {
+  const e = env as EmbedEnv;
+  if (e.AI_FAKE_MODEL === "true" && !e.AI) return null;
   const models = runnerModels(env);
-  return models?.embed ? { index, models } : null;
+  return models?.embed ? { models } : null;
 }
 
-/** Does this Worker embed from events (a Vectorize binding and a model that can embed)? */
+/** Does this runner embed from events (real models, one of which can embed)? */
 export function embedsFromEvents(env: object): boolean {
   return embedder(env) !== null;
 }
@@ -41,7 +42,7 @@ export async function embedFromEvents(
   if (!found) return;
   try {
     await embedRecordEvents(
-      { db: env.DB, models: found.models, vectors: vectorizeStore(found.index) },
+      { db: env.DB, models: found.models, vectors: pgvectorStore(env.DB) },
       changes,
     );
   } catch (error) {
