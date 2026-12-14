@@ -30,7 +30,8 @@ which starts from this one's part 3: [`subscriptions-stripe-runbook.md`](subscri
    `PAYMENTS_FAKE_PROVIDER` at `"false"`. If the org's account is a Stripe Connect connected account
    of a platform account whose key you set above, set `STRIPE_ACCOUNT` to its `acct_…` id: every
    call then carries `Stripe-Account`, and the money goes to that account.
-4. Bind it to cos-runner: in `apps/runner/wrangler.jsonc` `services`, add
+4. Bind it to cos-runner (before stage 68; since then the runner runs on Node, its config is the
+   test-only `wrangler.test.jsonc`, and stage 73 brings connections to AWS): in `apps/runner/wrangler.jsonc` `services`, add
    `{ "binding": "GATEKEEPER_PAYMENTS", "service": "cos-gatekeeper-payments", "entrypoint": "GatekeeperVendor" }`,
    and deploy cos-runner.
 

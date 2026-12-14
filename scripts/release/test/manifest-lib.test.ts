@@ -1,8 +1,11 @@
 // Golden test for the release manifest (AC1), run against the repository's REAL wrangler.jsonc
 // files, package.json binding docs, deploy-inputs.json files and migrations, with one fixture
-// module per Worker and a fixture asset directory standing in for real builds. So changing any
-// Worker's config (a new binding, a new secret) fails this test until the golden file is
-// regenerated, which forces a look at how the change reaches installed deployments.
+// module per Worker standing in for real builds. So changing any Worker's config (a new binding, a
+// new secret) fails this test until the golden file is regenerated, which forces a look at how the
+// change reaches installed deployments.
+//
+// The app and the runner are not in it since stage 68 (ADR 1310): they run on Node and stage 70
+// deploys them on AWS. The tests that used them as their sample Worker use the operator's.
 //
 // coreSchemaVersion is left out of the golden (it holds a placeholder for it) and checked against
 // the Postgres baseline instead, so adding a migration is only adding its file: parallel PRs that
@@ -24,7 +27,6 @@ import {
   stableStringify,
 } from "@composable-os/release";
 import { describe, expect, it } from "vitest";
-import { collectAssets } from "../build-release.ts";
 import {
   checkAiGateway,
   generateManifest,
@@ -39,14 +41,12 @@ const GOLDEN = join(HERE, "testdata", "golden-manifest.json");
 
 // The fixture host, the build's own (stage 92 Part D).
 const PRODUCT = hosts[BUILD_HOST] as HostDefinition;
-const APP = PRODUCT.names.app;
-const RUNNER = PRODUCT.names.runner;
-const RECORDS = `${PRODUCT.names.resourcePrefix}records`;
+const OPERATOR_DIR = "apps/operator";
+const OPERATOR = `${PRODUCT.names.resourcePrefix}operator`;
 const DEMO = join(HERE, "testdata", "products", "demo", "product.ts");
 
 async function fixtureManifest(version = "1.0.0", product = PRODUCT): Promise<ReleaseManifest> {
   const packages = readDeployablePackages(ROOT);
-  const assets = await collectAssets(join(HERE, "testdata", "fixture-assets"));
   const builds: WorkerBuild[] = [];
   for (const pkg of packages) {
     const body = `// fixture module for ${pkg.dir}\nexport default {};\n`;
@@ -56,7 +56,6 @@ async function fixtureManifest(version = "1.0.0", product = PRODUCT): Promise<Re
       modules: [
         { name: "index.js", type: "esm", sha256: await sha256Hex(body), size: body.length },
       ],
-      ...(pkg.role === "app" ? { assets: { config: {}, files: assets.files } } : {}),
     });
   }
   return generateManifest(
@@ -79,23 +78,20 @@ describe("release manifest", () => {
     expect(manifest.product).toBe("demo");
     expect(manifest.productLabel).toBe("Demo");
     const names = manifest.workers.map((w) => w.name);
-    expect(names).toContain("demo-app");
-    expect(names).toContain("demo-runner");
+    expect(names).toContain("demo-operator");
+    expect(names).toContain("demo-checks");
     expect(names.filter((n) => !n.startsWith("demo-"))).toEqual([]);
     expect(names.filter((n) => n.startsWith("demo-gatekeeper-")).length).toBeGreaterThan(0);
+    // No app or runner Worker: they run on Node since stage 68.
+    expect(names).not.toContain("demo-app");
+    expect(names).not.toContain("demo-runner");
+    expect(manifest.workers.filter((w) => w.role === "app" || w.role === "runner")).toEqual([]);
     // Nothing in the manifest still carries the default product's names.
     const text = stableStringify(manifest);
     for (const name of [PRODUCT.names.app, PRODUCT.names.runner, PRODUCT.names.resourcePrefix]) {
       expect(text).not.toContain(`"${name}`);
       expect(text).not.toContain(`(${name}`);
     }
-    const app = manifest.workers.find((w) => w.role === "app");
-    expect(app?.bindings).toContainEqual({
-      type: "plain_text",
-      name: "AI_SECRET_SCRIPTS",
-      text: "demo-app,demo-runner",
-    });
-    expect(app?.dependsOn).toEqual(["demo-runner"]);
   });
 
   it("matches the golden file (all but the migrations)", async () => {
@@ -126,10 +122,9 @@ describe("release manifest", () => {
         for (const p of placeholdersIn(JSON.stringify(binding))) kinds.add(p.kind);
       }
     }
-    // No KV_ID since stage 68 step 4: the app's one key-value namespace (OAUTH_KV) is rows now.
-    expect([...kinds].sort()).toEqual(
-      expect.arrayContaining(["ACCOUNT_ID", "HOSTNAME", "R2_NAME", "SECRET", "WORKER_NAME"]),
-    );
+    // The gatekeepers' BASE_URL and secrets. No ACCOUNT_ID, R2_NAME, KV_ID or WORKER_NAME since
+    // stage 68: the app's and the runner's bindings were the ones that named them.
+    expect([...kinds].sort()).toEqual(expect.arrayContaining(["HOSTNAME", "SECRET"]));
   });
 
   it("is generated from the wrangler configs: every binding there is in the manifest", async () => {
@@ -157,10 +152,10 @@ describe("release manifest", () => {
 
   it("picks up a new binding kind with no change to the generator (a queue and an index)", async () => {
     const packages = readDeployablePackages(ROOT);
-    const runner = packages.find((p) => p.role === "runner");
-    if (!runner) throw new Error("no runner");
-    runner.config = {
-      ...runner.config,
+    const operator = packages.find((p) => p.dir === OPERATOR_DIR);
+    if (!operator) throw new Error("no operator");
+    operator.config = {
+      ...operator.config,
       queues: {
         producers: [{ binding: "EVENTS", queue: "fixture-events" }],
         consumers: [{ queue: "fixture-events", max_batch_size: 10, max_batch_timeout: 5 }],
@@ -183,7 +178,7 @@ describe("release manifest", () => {
       },
       builds,
     );
-    const entry = manifest.workers.find((w) => w.name === RUNNER);
+    const entry = manifest.workers.find((w) => w.name === OPERATOR);
     expect(entry?.bindings).toContainEqual({
       type: "queue",
       name: "EVENTS",
@@ -200,47 +195,51 @@ describe("release manifest", () => {
     );
   });
 
-  it("carries stage 7a's AI and Vectorize bindings from deploy-inputs.json, behind the ai feature", async () => {
-    const manifest = await fixtureManifest();
-    for (const name of [APP, RUNNER]) {
-      const worker = manifest.workers.find((w) => w.name === name);
-      expect(worker?.bindings, name).toContainEqual({ type: "ai", name: "AI", feature: "ai" });
-      expect(worker?.bindings, name).toContainEqual({
-        type: "vectorize",
-        name: "VECTORIZE",
-        index_name: `$VECTORIZE_NAME(${RECORDS})`,
-        feature: "ai",
-      });
-      // AI Gateway URLs and Settings → AI need the account id; it is never baked in.
-      expect(worker?.bindings, name).toContainEqual({
-        type: "plain_text",
-        name: "CLOUDFLARE_ACCOUNT_ID",
-        text: "$ACCOUNT_ID",
-      });
-    }
-    expect(manifest.resources.find((r) => r.name === RECORDS)).toMatchObject({
+  it("carries a feature's bindings from deploy-inputs.json, tagged with the feature", async () => {
+    // No released Worker declares one since stage 68 (the app's and the runner's Workers AI and
+    // Vectorize, stage 7a): the operator's stands in, as a Worker's deploy-inputs.json would give it.
+    const packages = readDeployablePackages(ROOT);
+    const operator = packages.find((p) => p.dir === OPERATOR_DIR);
+    if (!operator) throw new Error("no operator");
+    operator.features = {
+      ai: {
+        ai: { binding: "AI" },
+        vectorize: [{ binding: "VECTORIZE", index_name: "fixture-vectors" }],
+      },
+    };
+    operator.vectorize = { "fixture-vectors": { dimensions: 384, metric: "cosine" } };
+    const manifest = await generateManifest(
+      {
+        root: ROOT,
+        product: PRODUCT,
+        version: "1.0.0",
+        commit: "c",
+        repository: "r/r",
+        wranglerVersion: "x",
+      },
+      packages.map((pkg) => ({ pkg, mainModule: "index.js", modules: [] })),
+    );
+    const worker = manifest.workers.find((w) => w.name === OPERATOR);
+    expect(worker?.bindings).toContainEqual({ type: "ai", name: "AI", feature: "ai" });
+    expect(worker?.bindings).toContainEqual({
+      type: "vectorize",
+      name: "VECTORIZE",
+      index_name: "$VECTORIZE_NAME(fixture-vectors)",
+      feature: "ai",
+    });
+    expect(manifest.resources.find((r) => r.name === "fixture-vectors")).toMatchObject({
       type: "vectorize",
       feature: "ai",
-      optional: false,
-      usedBy: [APP, RUNNER],
-      config: {
-        dimensions: 384,
-        metric: "cosine",
-        metadataIndexes: [{ propertyName: "object", indexType: "string" }],
-      },
+      usedBy: [OPERATOR],
+      config: { dimensions: 384, metric: "cosine" },
     });
-    expect(manifest.inputs.find((i) => i.name === "AI_GATEWAY_ID")?.workers).toEqual([APP, RUNNER]);
-    const app = manifest.workers.find((w) => w.name === APP);
-    expect(app?.secrets.map((s) => s.name)).toEqual(
-      expect.arrayContaining(["AI_GATEWAY_TOKEN", "CLOUDFLARE_API_TOKEN"]),
-    );
   });
 
   it("fails on a feature binding kind it does not understand", async () => {
     const packages = readDeployablePackages(ROOT);
-    const app = packages.find((p) => p.role === "app");
-    if (!app) throw new Error("no app");
-    app.features = { ai: { ...app.features.ai, browser: { binding: "BROWSER" } } };
+    const operator = packages.find((p) => p.dir === OPERATOR_DIR);
+    if (!operator) throw new Error("no operator");
+    operator.features = { ai: { ai: { binding: "AI" }, browser: { binding: "BROWSER" } } };
     const builds: WorkerBuild[] = packages.map((pkg) => ({
       pkg,
       mainModule: "index.js",
@@ -263,9 +262,9 @@ describe("release manifest", () => {
 
   it("fails on a wrangler key it does not understand", async () => {
     const packages = readDeployablePackages(ROOT);
-    const app = packages.find((p) => p.role === "app");
-    if (!app) throw new Error("no app");
-    app.config = { ...app.config, hyperdrive: [{ binding: "HD", id: "x" }] };
+    const operator = packages.find((p) => p.dir === OPERATOR_DIR);
+    if (!operator) throw new Error("no operator");
+    operator.config = { ...operator.config, hyperdrive: [{ binding: "HD", id: "x" }] };
     await expect(
       generateManifest(
         {
@@ -281,47 +280,50 @@ describe("release manifest", () => {
     ).rejects.toThrow(/hyperdrive/);
   });
 
-  it("deploys the runner before the app, and gatekeepers are optional", async () => {
+  it("deploys every Worker, each optional: a gatekeeper or a fleet Worker", async () => {
     const manifest = await fixtureManifest();
-    const order = deployOrder(manifest.workers).map((w) => w.name);
-    expect(order.indexOf(RUNNER)).toBeLessThan(order.indexOf(APP));
-    // Optional: gatekeepers, and the fleet Workers only a host of many clients deploys (stage 66
-    // step 7, ADR 0618).
     expect(
-      manifest.workers
-        .filter((w) => w.optional)
-        .every((w) => w.role === "gatekeeper" || w.role === "fleet"),
-    ).toBe(true);
+      deployOrder(manifest.workers)
+        .map((w) => w.name)
+        .sort(),
+    ).toEqual(manifest.workers.map((w) => w.name).sort());
+    // Optional: gatekeepers, and the fleet Workers only a host of many clients deploys (stage 66
+    // step 7, ADR 0618). With no app or runner (stage 68), that is every Worker.
+    for (const w of manifest.workers) {
+      expect(w.optional, w.name).toBe(true);
+      expect(["gatekeeper", "fleet"], w.name).toContain(w.role);
+    }
   });
 
-  it("carries the AI Gateway set-up from deploy-inputs.json (ADR 0180)", async () => {
+  it("carries no AI Gateway set-up and asks for no var: both were the app's and the runner's", async () => {
     const manifest = await fixtureManifest();
+    expect(manifest.aiGateway).toBeUndefined();
+    expect(manifest.inputs.map((i) => i.name)).toEqual(["HOSTNAME"]);
+  });
+
+  it("carries the AI Gateway set-up a Worker's deploy-inputs.json gives (ADR 0180)", async () => {
+    const packages = readDeployablePackages(ROOT);
+    const operator = packages.find((p) => p.dir === OPERATOR_DIR);
+    if (!operator) throw new Error("no operator");
+    operator.aiGateway = checkAiGateway(OPERATOR_DIR, {
+      settings: { collect_logs: true },
+      customProviders: [{ slug: "typesafe", name: "TypeSafe", baseUrl: "https://api.typesafe.ai" }],
+    });
+    const manifest = await generateManifest(
+      {
+        root: ROOT,
+        product: PRODUCT,
+        version: "1.0.0",
+        commit: "c",
+        repository: "r/r",
+        wranglerVersion: "x",
+      },
+      packages.map((pkg) => ({ pkg, mainModule: "index.js", modules: [] })),
+    );
     expect(manifest.aiGateway?.settings).toMatchObject({ collect_logs: true });
-    // One custom provider ships, the judge's (ADR 0230); DeepSeek is built in to AI Gateway
-    // (ADR 0192). It is inert in an account with no TypeSafe key.
     expect(manifest.aiGateway?.customProviders).toEqual([
       expect.objectContaining({ slug: "typesafe", baseUrl: "https://api.typesafe.ai" }),
     ]);
-    // Per-deployment AI vars the installer sets (create-composable-os --model-roles,
-    // --provider-key; typesafe=… sets JUDGE_BYOK), and the judge's placement switches.
-    for (const name of ["AI_MODEL_ROLES", "AI_GATEWAY_BYOK", "JUDGE_BYOK", "JUDGE_PLACEMENTS"]) {
-      expect(manifest.inputs.find((i) => i.name === name)).toMatchObject({
-        kind: "var",
-        workers: [APP, RUNNER],
-        default: "",
-      });
-    }
-    const app = manifest.workers.find((w) => w.role === "app");
-    expect(app?.secrets.find((s) => s.name === "AI_GATEWAY_TOKEN")?.source).toBe("installer");
-  });
-
-  it("carries COS_SUPPORT_PUBLIC_KEY as an empty app Worker var (hosted support access, ADR 0212)", async () => {
-    const manifest = await fixtureManifest();
-    expect(manifest.inputs.find((i) => i.name === "COS_SUPPORT_PUBLIC_KEY")).toMatchObject({
-      kind: "var",
-      workers: [APP],
-      default: "",
-    });
   });
 
   it("refuses a bad AI Gateway set-up", () => {
@@ -330,22 +332,22 @@ describe("release manifest", () => {
       name: "Example LLM",
       baseUrl: "https://llm.example.com",
     };
-    expect(() => checkAiGateway("apps/app", { customProviders: [provider] })).not.toThrow();
+    expect(() => checkAiGateway(OPERATOR_DIR, { customProviders: [provider] })).not.toThrow();
     expect(() =>
-      checkAiGateway("apps/app", { customProviders: [{ ...provider, baseUrl: "http://x" }] }),
+      checkAiGateway(OPERATOR_DIR, { customProviders: [{ ...provider, baseUrl: "http://x" }] }),
     ).toThrow(/https/);
     expect(() =>
-      checkAiGateway("apps/app", {
+      checkAiGateway(OPERATOR_DIR, {
         customProviders: [{ ...provider, slug: "custom-example-llm" }],
       }),
     ).toThrow(/bad slug/);
-    expect(() => checkAiGateway("apps/app", { customProviders: [provider, provider] })).toThrow(
+    expect(() => checkAiGateway(OPERATOR_DIR, { customProviders: [provider, provider] })).toThrow(
       /twice/,
     );
-    expect(() => checkAiGateway("apps/app", { settings: { authentication: false } })).toThrow(
+    expect(() => checkAiGateway(OPERATOR_DIR, { settings: { authentication: false } })).toThrow(
       /always on/,
     );
-    expect(() => checkAiGateway("apps/app", { other: 1 })).toThrow(/unknown key/);
+    expect(() => checkAiGateway(OPERATOR_DIR, { other: 1 })).toThrow(/unknown key/);
   });
 
   it("parses JSONC with comments and trailing commas but leaves strings alone", () => {

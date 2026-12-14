@@ -2,6 +2,12 @@
 
 Deploying for the first time? Follow [first-deploy.md](first-deploy.md). This page is the reference.
 
+> **Stage 68 (ADR 1310):** the app and the runner run on Node and are no longer Cloudflare
+> Workers; stage 70 ([70-deploy-to-aws.md](stages/70-deploy-to-aws.md)) deploys them on AWS. Their
+> `wrangler.jsonc` is now `wrangler.test.jsonc`, a test-only config; a release carries no app or
+> runner Worker, and `pnpm run deploy` refuses. What this page says of deploying `crm-app` and
+> `crm-runner` to Cloudflare describes the hosts installed before stage 68.
+
 Every deployment needs a Postgres database as well as a Cloudflare account (ADR 1101): Neon, or any
 other Postgres the Workers can reach over TLS. Cloudflare's Hyperdrive sits between the Workers and
 the database.
@@ -1198,9 +1204,8 @@ app's address.
 
 A deployment is installed from a release, never from a checkout: its database is a Hyperdrive
 configuration and a schema built from the release's Postgres files, which `cos install` makes.
-`pnpm run deploy` (`scripts/deploy.mjs`) is a dry run only: `pnpm run deploy -- --dry-run` builds
-and validates both Workers without touching an account, and a real deploy is refused before it
-changes anything. To run your own changes on Cloudflare, tag a release in your fork (the release
+`pnpm run deploy` (`scripts/deploy.mjs`) refuses since stage 68: the app and the runner it
+deployed are not Workers (they run on Node; stage 70 deploys them on AWS). To run your own changes on Cloudflare, tag a release in your fork (the release
 workflow builds and attests it, [below](#building-a-release-yourself)) and install it with
 `--repo <owner/repo>`.
 

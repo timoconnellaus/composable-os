@@ -1422,7 +1422,7 @@ _Avoid_: test set, golden set
 ### Model role preset
 
 A named, ready deploy-config layer (`ROLE_PRESETS` in `roles.ts`) that one deployment chooses
-with `create-composable-os --model-roles <name>` (or `COS_AI_MODEL_ROLES` for `pnpm run deploy`). It
+with `create-composable-os --model-roles <name>`. It
 becomes that deployment's `AI_MODEL_ROLES` and never changes the shipped defaults. The first is
 `deepseek-flash`: every role but `embed` on DeepSeek V4.1 Flash with Workers AI fallbacks
 (ADR 0192). `workers-deepseek-flash` is the same model hosted by Workers AI, with no third-party

@@ -22,8 +22,6 @@ import {
   type FleetDeployInput,
   type FleetState,
   fleetBindings,
-  fleetConsumers,
-  fleetDurableObjectMigration,
   fleetSecrets,
   isFleetWorker,
   singleClientPlaceholders,
@@ -335,7 +333,7 @@ export interface DeployInput {
   state: DeploymentState;
   /** Secret values to set in this deploy; others keep their stored values. */
   secrets: Record<string, Record<string, string>>;
-  /** A fleet deployment's keys and signed props (required when `state.fleet` is set). */
+  /** A fleet deployment's keys (required when `state.fleet` is set). */
   fleet?: FleetDeployInput;
   log?: Log;
 }
@@ -424,9 +422,7 @@ export function workerBindings(
   let out = bindings;
   if (state.fleet) {
     if (!fleet) throw new Error("a fleet deployment needs its keys (the operator's keys file)");
-    const { add, change } = fleetBindings(worker, manifest, state, fleet, (name) =>
-      workerName(state, name),
-    );
+    const { add, change } = fleetBindings(worker, manifest, state);
     out = bindings.map(change);
     for (const binding of add) {
       if (!out.some((b) => b.name === binding.name)) out.push(binding);
@@ -710,7 +706,6 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
       secrets[worker] = { ...values, ...(secrets[worker] ?? {}) };
     }
   }
-  const hostWorker = (w: WorkerEntry) => w.role === "app" || w.role === "runner";
 
   type Staged = {
     worker: WorkerEntry;
@@ -734,16 +729,10 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
         input.fleet,
       );
       const existing = scripts.get(deployedName);
-      const migration =
-        state.fleet && hostWorker(worker)
-          ? fleetDurableObjectMigration(
-              worker.durableObjectMigrations,
-              existing ? existing.migration_tag : undefined,
-            )
-          : durableObjectMigration(
-              worker.durableObjectMigrations,
-              existing ? existing.migration_tag : undefined,
-            );
+      const migration = durableObjectMigration(
+        worker.durableObjectMigrations,
+        existing ? existing.migration_tag : undefined,
+      );
       const deps = boundWorkers(bindings, deployedName);
       return { worker, deployedName, bindings, deps, migration };
     }),
@@ -877,10 +866,9 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
 
   // 3. Triggers, consumers and routes.
   const values = placeholderValues(state, {});
-  const queues =
-    manifest.resources.some((r) => r.type === "queue") || state.fleet
-      ? await api.listQueues(state.accountId)
-      : [];
+  const queues = manifest.resources.some((r) => r.type === "queue")
+    ? await api.listQueues(state.accountId)
+    : [];
   for (const { worker, deployedName, metadata } of staged) {
     await api.putSchedules(state.accountId, deployedName, worker.crons);
     // Each Workflow whose class this Worker exports: uploading the Worker does not create it
@@ -891,14 +879,8 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
         script_name: deployedName,
       });
     }
-    // A fleet's own queues and every dead-letter queue (ADR 0615), named as deployed.
-    const fleetQueues = fleetConsumers(worker, manifest, state).map((c) => ({
-      ...c,
-      deployed: true,
-    }));
-    for (const consumer of [...worker.queueConsumers, ...fleetQueues]) {
-      const deployed = "deployed" in consumer;
-      const queueName = deployed ? consumer.queue : renderString(consumer.queue, values);
+    for (const consumer of worker.queueConsumers) {
+      const queueName = renderString(consumer.queue, values);
       const queue = queues.find((q) => q.queue_name === queueName);
       if (!queue) throw new Error(`queue ${queueName} does not exist`);
       const existing = queue.consumers?.find(
@@ -910,11 +892,7 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
         deployedName,
         consumer.settings,
         existing,
-        consumer.deadLetterQueue
-          ? deployed
-            ? consumer.deadLetterQueue
-            : renderString(consumer.deadLetterQueue, values)
-          : undefined,
+        consumer.deadLetterQueue ? renderString(consumer.deadLetterQueue, values) : undefined,
       );
     }
     const onWorkersDev = worker.public && state.hostnameMode === "workers.dev";

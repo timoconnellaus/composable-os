@@ -1,20 +1,24 @@
 // What a fleet deployment, a host of many clients, binds (stage 66 step 7, ADR 0618; the list is
 // ADR 0615's "What a many-client deployment binds, and where it comes from"). The deploy engine
-// adds all of it to a deployment whose state has `fleet`, and to no other: the committed
-// wrangler.jsonc of the app and the runner, which self-hosted installs use, never has any of it,
-// and a single-client deployment's uploads are byte for byte what they were.
+// adds all of it to a deployment whose state has `fleet`, and to no other: a single-client
+// deployment's uploads are byte for byte what they were.
+//
+// The app and the runner are not Workers since stage 68 (ADR 1310): they run on Node, and stage 70
+// deploys them on AWS. So nothing here is theirs any more: the fan-out and parking queues, their
+// dead-letter queues, the parking ledger's class and the host's keys and props on the app and the
+// runner went with them (stage 68 step 11). What is left is for the fleet's other Workers: the
+// operator's, cos-front, cos-checks and the gatekeepers.
 //
 // Live and staging are two deployments, each with every item here of its own: its own Workers
-// (staging's names end in `-staging`), registry schema, queues and keys.
+// (staging's names end in `-staging`), registry schema and keys.
 //
 // The keys are never in the deployment state: the operator's keys file holds them (`cos`, which
 // writes it only where the operator says, never into a repository), and each fleet deploy reads
-// it, because the props each host Worker's bindings carry are signed with the props key. Secrets
-// already set stay (`keep_bindings`); a deploy sets them again only with the same values.
+// it. Secrets already set stay (`keep_bindings`); a deploy sets them again only with the same
+// values.
 import type { CloudflareClient } from "./cloudflare.ts";
 import { type DeploymentState, type Log, provisionResources } from "./deploy.ts";
 import {
-  type DurableObjectMigration,
   type ManifestBinding,
   type ReleaseManifest,
   type ResourceEntry,
@@ -128,29 +132,9 @@ export interface FleetKeys {
   propsKeyPrevious?: string;
 }
 
-/**
- * The props of the bindings the engine adds, signed with the props key by the caller (`cos`,
- * with packages/db's `runnerCallerProps`): this
- * package names no key scheme of its own.
- */
-export interface FleetProps {
-  runnerCaller: Record<string, string>;
-}
-
 export interface FleetDeployInput {
   keys: FleetKeys;
-  props: FleetProps;
 }
-
-/** The fan-out and parking queues' consumer settings (packages/db `FANOUT_CONSUMER`). */
-export const FLEET_CONSUMER_SETTINGS = Object.freeze({
-  batch_size: 1,
-  max_wait_time_ms: 1000,
-  max_retries: 3,
-});
-
-/** The class a fleet's app and runner each export for parking (packages/db `ParkingLedger`). */
-export const PARKING_LEDGER_CLASS = "ParkingLedger";
 
 const STAGING_SUFFIX = "-staging";
 
@@ -163,12 +147,6 @@ export function isFleetWorker(worker: Pick<WorkerEntry, "package" | "role">): bo
   );
 }
 
-function roleWorker(manifest: ReleaseManifest, role: "app" | "runner"): WorkerEntry {
-  const worker = manifest.workers.find((w) => w.role === role);
-  if (!worker) throw new Error(`the release has no ${role} Worker`);
-  return worker;
-}
-
 function packageWorker(manifest: ReleaseManifest, pkg: string): WorkerEntry {
   const worker = manifest.workers.find((w) => w.package === pkg);
   if (!worker) {
@@ -177,10 +155,13 @@ function packageWorker(manifest: ReleaseManifest, pkg: string): WorkerEntry {
   return worker;
 }
 
-/** The release's resource prefix (`cos-` in the repository, `<product>-` in a release). */
+/**
+ * The release's resource prefix (`cos-` in the repository, `<product>-` in a release), from its
+ * operator's Worker (`<prefix>operator`), which every release a fleet deploys carries.
+ */
 function prefixOf(manifest: ReleaseManifest): string {
-  const app = roleWorker(manifest, "app").name;
-  return app.endsWith("app") ? app.slice(0, -"app".length) : `${app}-`;
+  const operator = packageWorker(manifest, FLEET_PACKAGES.operator).name;
+  return operator.endsWith("operator") ? operator.slice(0, -"operator".length) : `${operator}-`;
 }
 
 /** A fleet's own resource name, with staging's suffix. */
@@ -195,12 +176,6 @@ export function fleetNames(manifest: ReleaseManifest, state: Pick<DeploymentStat
   return {
     registry: n("registry"),
     exportsBucket: n("exports"),
-    queues: {
-      appFanout: n("app-fanout"),
-      appParking: n("app-parking"),
-      runnerFanout: n("runner-fanout"),
-      runnerParking: n("runner-parking"),
-    },
   };
 }
 
@@ -228,22 +203,12 @@ export function fleetDeploymentNames(
 
 const placeholderKey = (kind: string, name: string) => `${kind}(${name})`;
 
-/** The resources a fleet adds: the exports bucket, and its queues and their DLQs. */
+/** The resources a fleet adds: the exports bucket. */
 export function fleetResources(
   manifest: ReleaseManifest,
   state: Pick<DeploymentState, "fleet" | "postgres">,
 ): ResourceEntry[] {
   const names = fleetNames(manifest, state);
-  const app = roleWorker(manifest, "app").name;
-  const runner = roleWorker(manifest, "runner").name;
-  const queue = (name: string, by: string): ResourceEntry => ({
-    type: "queue",
-    name,
-    placeholder: `$${placeholderKey("QUEUE_NAME", name)}`,
-    implicit: false,
-    usedBy: [by],
-    optional: false,
-  });
   // The registry is a schema in the fleet's database (stage 67 step 10), made by its `prepare`.
   return [
     {
@@ -254,54 +219,26 @@ export function fleetResources(
       usedBy: [],
       optional: false,
     },
-    ...[names.queues.appFanout, names.queues.appParking].flatMap((q) => [
-      queue(q, app),
-      queue(`${q}-dlq`, app),
-    ]),
-    ...[names.queues.runnerFanout, names.queues.runnerParking].flatMap((q) => [
-      queue(q, runner),
-      queue(`${q}-dlq`, runner),
-    ]),
   ];
 }
 
-/** The resources the release's own bindings name, as deployed (for the bindings added below). */
-function resourceOf(state: DeploymentState, kind: string, name: string): string {
-  const value = state.resources[placeholderKey(kind, name)];
-  if (value === undefined) throw new Error(`resource ${kind}(${name}) was not provisioned`);
-  return value;
-}
-
-/** The deployed name of the release's resource named `name` in the manifest. */
-function deployedResource(state: DeploymentState, name: string): string {
-  return state.resourceNames?.[name] ?? name;
-}
-
-function bindingOf(worker: WorkerEntry, name: string): ManifestBinding | undefined {
-  return worker.bindings.find((b) => b.name === name);
-}
-
-/** The secrets of the host's keys a Worker of a fleet holds. */
-function keySecrets(keys: FleetKeys, which: "host" | "operator") {
-  const out: Record<string, string> = {};
-  if (which === "host" || which === "operator") {
-    out.COS_ROOT_KEY = keys.rootKey;
-    out.COS_SECRETS_PRIVATE_KEY = keys.secretsPrivateKey;
-    if (keys.secretsPrivateKeyPrevious) {
-      out.COS_SECRETS_PRIVATE_KEY_PREVIOUS = keys.secretsPrivateKeyPrevious;
-    }
-  }
-  if (which === "host") {
-    out.COS_BINDING_KEY = keys.bindingKey;
-    out.COS_PROPS_KEY = keys.propsKey;
-    if (keys.propsKeyPrevious) out.COS_PROPS_KEY_PREVIOUS = keys.propsKeyPrevious;
+/** The secrets of the host's keys the operator's Worker holds: the root key and the secrets key. */
+function operatorSecrets(keys: FleetKeys) {
+  const out: Record<string, string> = {
+    COS_ROOT_KEY: keys.rootKey,
+    COS_SECRETS_PRIVATE_KEY: keys.secretsPrivateKey,
+  };
+  if (keys.secretsPrivateKeyPrevious) {
+    out.COS_SECRETS_PRIVATE_KEY_PREVIOUS = keys.secretsPrivateKeyPrevious;
   }
   return out;
 }
 
 /**
  * The secrets a fleet deploy sets on each Worker, by the release's Worker name: the host's keys
- * where each belongs (ADR 0615 and 0616). Never logged: `cos` hands every value to its redactor.
+ * where each belongs (ADR 0615 and 0616), now only the operator's Worker (the app and the runner,
+ * which held the binding and props keys too, are not Workers since stage 68). Never logged: `cos`
+ * hands every value to its redactor.
  */
 export function fleetSecrets(
   manifest: ReleaseManifest,
@@ -310,11 +247,7 @@ export function fleetSecrets(
   if (keys.bindingKey === keys.propsKey) {
     throw new Error("COS_BINDING_KEY and COS_PROPS_KEY must differ (ADR 0615, S4)");
   }
-  return {
-    [roleWorker(manifest, "app").name]: keySecrets(keys, "host"),
-    [roleWorker(manifest, "runner").name]: keySecrets(keys, "host"),
-    [packageWorker(manifest, FLEET_PACKAGES.operator).name]: keySecrets(keys, "operator"),
-  };
+  return { [packageWorker(manifest, FLEET_PACKAGES.operator).name]: operatorSecrets(keys) };
 }
 
 /**
@@ -325,79 +258,28 @@ export function fleetBindings(
   worker: WorkerEntry,
   manifest: ReleaseManifest,
   state: DeploymentState,
-  fleet: FleetDeployInput,
-  workerName: (name: string) => string,
 ): { add: ManifestBinding[]; change: (binding: ManifestBinding) => ManifestBinding } {
   const f = state.fleet;
   if (!f) return { add: [], change: (b) => b };
   const names = fleetNames(manifest, state);
-  const app = roleWorker(manifest, "app");
-  const runner = roleWorker(manifest, "runner");
   const operator = packageWorker(manifest, FLEET_PACKAGES.operator);
   const env = (name: string, text: string): ManifestBinding => ({ type: "plain_text", name, text });
   // The registry is a schema reached through HYPERDRIVE (postgresBindings).
   const add: ManifestBinding[] = [];
   let change = (b: ManifestBinding) => b;
-  if (worker.name === app.name || worker.name === runner.name) {
-    const isApp = worker.name === app.name;
-    const q = isApp
-      ? { fanout: names.queues.appFanout, parking: names.queues.appParking }
-      : { fanout: names.queues.runnerFanout, parking: names.queues.runnerParking };
-    add.push(
-      env("COS_HOST_ENVIRONMENT", f.environment),
-      env("COS_CALLBACK_HOSTNAME", f.callbackHostname),
-      { type: "queue", name: "CLIENT_FANOUT", queue_name: q.fanout },
-      { type: "queue", name: "CLIENT_PARKING", queue_name: q.parking },
-      {
-        type: "durable_object_namespace",
-        name: "CLIENT_PARKING_LEDGER",
-        class_name: PARKING_LEDGER_CLASS,
-      },
-    );
-    // The checks sandbox (ADR 1092), when the release has it: the runner sends each client's
-    // checks to cos-checks, kept apart by the client's container (keepChecksApart).
-    const checks = manifest.workers.find((w) => w.package === FLEET_PACKAGES.checks);
-    if (!isApp && checks) {
-      add.push({ type: "service", name: "CHECKS_SANDBOX", service: workerName(checks.name) });
-    }
-    if (isApp) {
-      // The app's binding to the runner carries the props without which callAs refuses.
-      change = (b) =>
-        b.type === "service" && b.name === "RUNNER" ? { ...b, props: fleet.props.runnerCaller } : b;
-    }
-  } else if (worker.package === FLEET_PACKAGES.front) {
+  if (worker.package === FLEET_PACKAGES.front) {
     // cos-front (ADR 0619): the registry to look a hostname up, the environment it serves and the
     // fleet's domain, under whose registrable domain it serves nothing. No client's database, no
     // secret, no key.
     add.push(env("COS_HOST_ENVIRONMENT", f.environment), env("COS_FLEET_DOMAIN", f.domain));
   } else if (worker.name === operator.name) {
-    const blobs = bindingOf(app, "BLOBS");
-    const index = bindingOf(app, "VECTORIZE");
+    // The exports bucket. The app's files bucket and search index, which it was bound to as well,
+    // went with the app's Worker (stage 68: files are on S3, ADR 1310).
     add.push(env("COS_HOST_ENVIRONMENT", f.environment), {
       type: "r2_bucket",
       name: "EXPORTS",
       bucket_name: names.exportsBucket,
     });
-    if (blobs) {
-      const bucket = String(blobs.bucket_name).match(/^\$R2_NAME\((.+)\)$/)?.[1];
-      if (bucket) {
-        add.push({
-          type: "r2_bucket",
-          name: "BLOBS",
-          bucket_name: resourceOf(state, "R2_NAME", bucket),
-        });
-      }
-    }
-    if (index && state.ai !== false) {
-      const name = String(index.index_name).match(/^\$VECTORIZE_NAME\((.+)\)$/)?.[1];
-      if (name) {
-        add.push({
-          type: "vectorize",
-          name: "VECTORIZE",
-          index_name: resourceOf(state, "VECTORIZE_NAME", name),
-        });
-      }
-    }
   } else if (worker.role === "gatekeeper" && worker.shortName) {
     // Every gatekeeper's BASE_URL is under the one callback address (ADR 0616).
     const base = `https://${f.callbackHostname}/gatekeeper/${worker.shortName}`;
@@ -421,84 +303,12 @@ export function fleetBindings(
   return { add, change };
 }
 
-/** The queues a fleet's Worker consumes besides the release's: its own and every DLQ. */
-export function fleetConsumers(
-  worker: WorkerEntry,
-  manifest: ReleaseManifest,
-  state: DeploymentState,
-): { queue: string; settings: Record<string, unknown>; deadLetterQueue?: string }[] {
-  if (!state.fleet) return [];
-  const names = fleetNames(manifest, state);
-  const app = roleWorker(manifest, "app");
-  const runner = roleWorker(manifest, "runner");
-  if (worker.name !== app.name && worker.name !== runner.name) return [];
-  const own =
-    worker.name === app.name
-      ? [names.queues.appFanout, names.queues.appParking]
-      : [names.queues.runnerFanout, names.queues.runnerParking];
-  // The release's own consumers' dead-letter queues, as deployed.
-  const releaseDlqs = worker.queueConsumers
-    .map((c) => c.deadLetterQueue?.match(/^\$QUEUE_NAME\((.+)\)$/)?.[1])
-    .filter((name): name is string => Boolean(name))
-    .map((name) => deployedResource(state, name));
-  return [
-    ...own.map((queue) => ({
-      queue,
-      settings: { ...FLEET_CONSUMER_SETTINGS },
-      deadLetterQueue: `${queue}-dlq`,
-    })),
-    ...[...own.map((q) => `${q}-dlq`), ...releaseDlqs].map((queue) => ({
-      queue,
-      settings: { batch_size: 10, max_wait_time_ms: 5000, max_retries: 3 },
-    })),
-  ];
-}
-
-/** The tag of a fleet's own Durable Object step, after the release's `tag` (none: `fleet`). */
-export function fleetTag(tag: string | undefined): string {
-  return tag === undefined ? "fleet" : `${tag}+fleet`;
-}
-
-/**
- * The Durable Object migration to send to a fleet's app or runner: the release's history, with the
- * fleet's own step (the `ParkingLedger` class, new SQLite) added once. A fleet Worker's deployed tag
- * is `<release tag>+fleet` once that step is in; the release's later steps follow it.
- */
-export function fleetDurableObjectMigration(
-  history: DurableObjectMigration[],
-  currentTag: string | undefined,
-): Record<string, unknown> | undefined {
-  const fleetDone = currentTag === "fleet" || (currentTag?.endsWith("+fleet") ?? false);
-  const releaseTag =
-    currentTag === "fleet"
-      ? undefined
-      : fleetDone
-        ? (currentTag as string).slice(0, -"+fleet".length)
-        : currentTag;
-  const index = releaseTag === undefined ? -1 : history.findIndex((m) => m.tag === releaseTag);
-  if (releaseTag !== undefined && index === -1) {
-    throw new Error(
-      `deployed Durable Object migration tag ${currentTag} is not in this release's history`,
-    );
-  }
-  const steps: Record<string, unknown>[] = history
-    .slice(index + 1)
-    .map(({ tag: _tag, ...step }) => step);
-  if (!fleetDone) steps.push({ new_sqlite_classes: [PARKING_LEDGER_CLASS] });
-  if (steps.length === 0) return undefined;
-  return {
-    ...(currentTag !== undefined ? { old_tag: currentTag } : {}),
-    new_tag: fleetTag(history.at(-1)?.tag),
-    steps,
-  };
-}
-
 /** How long the exports bucket keeps what it holds: a removed client's export, 90 days. */
 export const EXPORTS_KEPT_DAYS = 90;
 
 /**
- * Finds or creates what a fleet adds (the registry, the exports bucket with its 90-day expiry, the
- * fan-out and parking queues and their dead-letter queues). Returns the resolved placeholders.
+ * Finds or creates what a fleet adds (the exports bucket with its 90-day expiry). Returns the
+ * resolved placeholders.
  * With `only: "missing"` (an upgrade), only what the state does not record yet.
  */
 export async function provisionFleet(
