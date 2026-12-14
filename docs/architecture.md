@@ -35,7 +35,7 @@ in [The platform: what stages 21 to 28 add](#the-platform-what-stages-21-to-28-a
                          │            │ service binding                                      │
                          │            ▼                                                      │
                          │  runner Worker                                                    │
-                         │   • Extension workspace DO (@cloudflare/computer: files + git)    │
+                         │   • Extension source: rows in the client's schema (stage 68)      │
                          │   • Executor: Worker Loader dynamic workers, LOADER.get(stableId) │
                          │   • Workflows (long automations), Queues (record-change events)   │
                          │            │ service bindings (GATEKEEPER_*)                      │
@@ -191,7 +191,7 @@ client's id.
   (`apps/operator`, answering a token set per command): `cos client add`, `cos fleet upgrade`
   (after `--backup-taken`: pause, migrate each client in a transaction of its own, create what the
   release declares that the fleet lacks, upload once, smoke, resume; a client whose migration fails
-  is left as it was, paused), `cos client export`/`import`/`remove` (with the client's extension workspace, through the runner's `WorkspaceTransfer` entry, which only the operator's Worker binds: stage 87 step 11), (`@composable-os/db/postgres-transfer`: a schema's rows in parts, imported only as a new client). Each records its progress in `registry_operations`.
+  is left as it was, paused), `cos client export`/`import`/`remove` (the client's extension source is rows of its schema, so it moves with them: stage 68 step 3), (`@composable-os/db/postgres-transfer`: a schema's rows in parts, imported only as a new client). Each records its progress in `registry_operations`.
   For a client's first day (stage 66 step 9, ADR 0618 "The first client's day one"): `cos client
   setting` changes a fixed list of a running client's settings over the registry alone (each value
   checked; `COS_ADDITIONS` only wider, the host installing a new pack at the next request); `cos
@@ -432,9 +432,10 @@ An **extension** is code against one contract (`packages/sdk`): `defineObject`, 
   that list them (stage 24). Deals/Pipelines is the first;
   Leads is the second business extension and depends on it. `lifecycle` is shipped but opt-in
   (`composableOs.optional` in its `package.json`): an admin installs it from Settings → Platform → Installed features.
-- **Runtime extensions** are written by Claude in-app or via MCP. They are stored in an
-  `@cloudflare/computer` Workspace (a Durable Object filesystem with git), approved as a diff, and
-  rolled back by reverting ([ADR 0006](adr/0006-dynamic-runtime-cloudflare-computer.md)).
+- **Runtime extensions** are written by Claude in-app or via MCP. They are stored as versions in
+  the client's schema (stage 68 step 3; before it, an `@cloudflare/computer` Durable Object with
+  git, [ADR 0006](adr/0006-dynamic-runtime-cloudflare-computer.md)), approved as a diff, and rolled
+  back by reinstalling an earlier version.
 
 Extension code runs in Worker Loader dynamic workers with **no network** (`globalOutbound: null`).
 It can reach only the host modules it is given: CRM operations, the AI model roles, and enabled
@@ -453,8 +454,10 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   are operations `x.<ext>.<tool>`.
 - **Runtime** (`apps/runner/src/extensions/`, `apps/runner/src/executor/`,
   [ADR 0043](adr/0043-extension-executor-and-stable-loader-ids.md)):
-  - **The workspace.** The `ExtensionWorkspace` DO holds each extension's source in its own git
-    repo, plus the build cache. It runs no code.
+  - **The workspace.** Each extension's versions and working copy, and the build cache, are rows
+    in the client's schema (`packages/core/src/extensions/source.ts`, migration 1750; stage 68
+    step 3). A write moves the extension's revision, so writes to one extension run one at a time
+    from any process. In a builder's draft scope it is live's rows. It runs no code.
   - **Builds.** A build is a transpile, an import check and a TypeScript type check against
     `@composable-os/sdk`'s declarations. The type check runs in its own Dynamic Worker. Builds are cached by
     a content hash of the source.
