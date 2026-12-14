@@ -25,6 +25,10 @@ uses.
 - `@composable-os/db/postgres-transfer`: a schema's rows out and in (`cos client export`, moving a
   client). `@composable-os/db/postgres-draft`: the builder's preview copy, a second schema
   (`d_<client id>`, ADR 1091).
+- `@composable-os/db/notices`: notices between processes, Postgres `LISTEN` and `NOTIFY` (stage 68
+  step 5): `notifyStatement` for a batch (delivered when it commits), and `createNotices`, a
+  process's one listening connection, opened again when it drops, each listener then told to
+  catch up. A payload is a hint (an id), never the data.
 - `@composable-os/db/query-sql`: query SQL (ADR 0020), run as a read-only role per schema.
 - `@composable-os/db/seed` (`src/seed.ts`): deterministic demo data (default 10k records: 6k people
   with emails, phones and primary affiliations, 2k organisations with domains, 1k activities, 1k
