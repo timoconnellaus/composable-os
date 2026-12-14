@@ -72,7 +72,6 @@ class FakeOperator implements Operator {
   dbs = new Map<string, { applied: string[]; rows: Record<string, number>; erased?: boolean }>();
   files = new Map<string, Uint8Array>();
   exports = new Map<string, Uint8Array>();
-  kv = new Set<string>();
   vectors = new Set<string>();
   calls: string[] = [];
   /** A client whose next migration of this name fails. */
@@ -230,13 +229,11 @@ class FakeOperator implements Operator {
         }
         return r({ deleted, more: false });
       }
-      case "kv-delete-page":
       case "vectors-delete-page": {
-        const set = action === "kv-delete-page" ? this.kv : this.vectors;
         let deleted = 0;
-        for (const key of [...set]) {
+        for (const key of [...this.vectors]) {
           if (key.startsWith(`${client}/`)) {
-            set.delete(key);
+            this.vectors.delete(key);
             deleted += 1;
           }
         }
@@ -1027,7 +1024,6 @@ describe("export, import and remove (criterion 13)", () => {
     await addClient(ctx(), { id: "gym-b" });
     operator.files.set("gym-a/x", new Uint8Array([1]));
     operator.files.set("gym-b/x", new Uint8Array([2]));
-    operator.kv.add("gym-a/grant");
     operator.vectors.add("gym-a/v1");
     // Not confirmed: nothing changes.
     await expect(removeClient(ctx(), "gym-a")).rejects.toThrow(/pass --yes/);
@@ -1046,7 +1042,7 @@ describe("export, import and remove (criterion 13)", () => {
     expect(operator.db("gym-a").erased).toBe(true);
     expect(operator.files.has("gym-a/x")).toBe(false);
     expect(operator.files.has("gym-b/x")).toBe(true);
-    expect(operator.kv.size + operator.vectors.size).toBe(0);
+    expect(operator.vectors.size).toBe(0);
     expect(await readClient(registry, id("gym-a"))).toBeNull();
     expect(await wasRemoved(registry, "gym-a")).toBe(true);
     expect(await readClient(registry, id("gym-b"))).toMatchObject({ status: "active" });

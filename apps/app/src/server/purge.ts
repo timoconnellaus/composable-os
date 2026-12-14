@@ -27,6 +27,7 @@ import {
   runAuditPurge,
   runOrderNotices,
   runTrashPurge,
+  sweepOAuthStore,
   sweepScreenVersions,
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
@@ -118,6 +119,11 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
     purgeIdempotencyKeys(db, clock?.() ?? new Date()),
   );
   if (idempotencyKeys?.deleted) console.log(`idempotency keys: ${idempotencyKeys.deleted} purged`);
+  // The MCP OAuth store's expired keys (core_oauth_kv, stage 68 step 4): read as absent already.
+  const oauth = await step("MCP OAuth store", () =>
+    sweepOAuthStore(db, (clock?.() ?? new Date()).getTime()),
+  );
+  if (oauth) console.log(`MCP OAuth store: ${oauth} expired key(s) swept`);
   // A note's uploads never attached to it within the day (stage 56 step 3, ADR 0834): deleted,
   // their R2 objects queued for the 10-minute cron's drain.
   const files = await step("unattached files", () =>

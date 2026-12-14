@@ -372,7 +372,6 @@ export function fleetBindings(
     add.push(env("COS_HOST_ENVIRONMENT", f.environment), env("COS_FLEET_DOMAIN", f.domain));
   } else if (worker.name === operator.name) {
     const blobs = bindingOf(app, "BLOBS");
-    const kv = bindingOf(app, "OAUTH_KV");
     const index = bindingOf(app, "VECTORIZE");
     add.push(env("COS_HOST_ENVIRONMENT", f.environment), {
       type: "r2_bucket",
@@ -386,16 +385,6 @@ export function fleetBindings(
           type: "r2_bucket",
           name: "BLOBS",
           bucket_name: resourceOf(state, "R2_NAME", bucket),
-        });
-      }
-    }
-    if (kv) {
-      const title = String(kv.namespace_id).match(/^\$KV_ID\((.+)\)$/)?.[1];
-      if (title) {
-        add.push({
-          type: "kv_namespace",
-          name: "OAUTH_KV",
-          namespace_id: resourceOf(state, "KV_ID", title),
         });
       }
     }

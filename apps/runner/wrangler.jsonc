@@ -80,12 +80,11 @@
   // manifest evaluation, the type checker) uses LOADER.get with a stable id; only Code Mode
   // scripts use LOADER.load (ADR 0043).
   "worker_loaders": [{ "binding": "LOADER" }],
-  // CODE_MODE_GATE: one per user, Code Mode's concurrency limit of 1. (The extension workspace is
-  // rows in the client's schema since stage 68 step 3; no migration deletes its class, ADR 1310
-  // decision 2: the Cloudflare fleet is frozen and not deployed from main again.)
+  // The extension workspace is rows in the client's schema since stage 68 step 3, and Code Mode's
+  // one script per user a lease row since step 4; no migration deletes their classes, ADR 1310
+  // decision 2: the Cloudflare fleet is frozen and not deployed from main again.
   "durable_objects": {
     "bindings": [
-      { "name": "CODE_MODE_GATE", "class_name": "CodeModeGate" },
       // Stage 6a (ADR 0110): one integration host per connection. It owns gatekeeper accounts,
       // facets and hooks (persistent RPC stubs need allow_irrevocable_stub_storage).
       { "name": "INTEGRATION_HOST", "class_name": "IntegrationHost" },
@@ -100,7 +99,6 @@
     {
       "tag": "v4",
       "new_sqlite_classes": [
-        "CodeModeGate",
         // Stage 6a: the integration host, and the fake gatekeeper (its facet class included).
         "IntegrationHost",
         "FakeAccount",

@@ -707,8 +707,9 @@ How stage 3b added authoring ([ADR 0041](adr/0041-extension-authoring-and-propos
   runs a client model's script in a throwaway Dynamic Worker as the connected user's `mcp` actor.
   - **Calls.** Each `ops.call` goes through the pipeline with that user's role, scopes and
     session, so gates, pending actions and simulated reads behave exactly as for tool calls.
-  - **Limits.** It needs `records:write`. It runs one script per user at a time and is rate
-    limited per user (ADR 0043).
+  - **Limits.** It needs `records:write`. It runs one script per user at a time, held by a lease
+    row in the client's schema (`core_code_mode_lease`, stage 68 step 4), and is rate limited per
+    user (ADR 0043).
 
 How stage 5 runs automations ([ADR 0130](adr/0130-automation-runtime.md), test mode
 [ADR 0133](adr/0133-automation-test-mode.md)):
@@ -1025,7 +1026,9 @@ the agreement rate against people's decisions.
 
 `/mcp` on `cos-app` ([ADR 0021](adr/0021-mcp-surface.md), ADR 0032): `workers-oauth-provider`
 wraps the Worker (OAuth 2.1, dynamic client registration, PKCE, one-hour access tokens and
-30-day refresh tokens in the `OAUTH_KV` namespace). `/oauth/consent` signs the user in through
+30-day refresh tokens). Its store is `core_oauth_kv` in the client's schema (stage 68 step 4): the
+library is handed an object with a key-value namespace's methods over that table, and the daily
+maintenance sweeps its expired keys. `/oauth/consent` signs the user in through
 the identity adapter and grants scopes `read`, `write` and (admins only) `admin`; effective
 permission is role ∩ scopes. Each authorization is a **connected app** (`core_connected_app`),
 which is also the MCP session; revoking it stops its tokens at once. `/mcp` is the Agents SDK's

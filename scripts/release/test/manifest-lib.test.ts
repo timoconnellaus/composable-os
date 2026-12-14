@@ -126,15 +126,9 @@ describe("release manifest", () => {
         for (const p of placeholdersIn(JSON.stringify(binding))) kinds.add(p.kind);
       }
     }
+    // No KV_ID since stage 68 step 4: the app's one key-value namespace (OAUTH_KV) is rows now.
     expect([...kinds].sort()).toEqual(
-      expect.arrayContaining([
-        "ACCOUNT_ID",
-        "HOSTNAME",
-        "KV_ID",
-        "R2_NAME",
-        "SECRET",
-        "WORKER_NAME",
-      ]),
+      expect.arrayContaining(["ACCOUNT_ID", "HOSTNAME", "R2_NAME", "SECRET", "WORKER_NAME"]),
     );
   });
 

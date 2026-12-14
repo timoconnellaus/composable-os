@@ -6,12 +6,12 @@
 //
 // A **draft scope** is the client's environment with the copy as its `DB` and every other store
 // the scope reaches given the draft's own part:
-// - files (BLOBS) and key-value (OAUTH_KV): written under `draft/`, read from there and then, where
-//   the draft has none, from live's;
+// - files (BLOBS): written under `draft/`, read from there and then, where the draft has none,
+//   from live's;
 // - search (VECTORIZE): its own namespace, a query answered from it and from live's;
 // - queues and Workflows: each message and instance stamped as the draft's, so its consumer and
 //   its run act on the copy again (`draftMessageOf`, `draftParamsOf`);
-// - live-update rooms and the code gate: objects named under `draft/`;
+// - live-update rooms: objects named under `draft/`;
 // - Worker Loader: ids under `draft:`, so no warm isolate is shared with live;
 // - the runner: called as the draft (`callAsDraft`, `callDraft`), so its work is in a draft scope
 //   too.
@@ -333,94 +333,6 @@ export function draftBucket(live: R2Bucket): R2Bucket {
   }) as unknown as R2Bucket;
 }
 
-/**
- * Key-value in a draft scope: written under `draft/`, read from there and then from live's. A
- * listing is the draft's own then live's, each page by its own cursor.
- */
-export function draftKeyValue(live: KVNamespace): KVNamespace {
-  const own = (k: unknown) => `${DRAFT_PREFIX}${ownKey(k)}`;
-  const read =
-    (method: "get" | "getWithMetadata") =>
-    async (k: string | string[], options?: unknown): Promise<unknown> => {
-      const call = live[method] as (k: string | string[], o?: unknown) => Promise<unknown>;
-      const empty = (value: unknown) =>
-        value === null ||
-        (method === "getWithMetadata" && (value as { value: unknown } | null)?.value === null);
-      if (Array.isArray(k)) {
-        const keys = k.map(ownKey);
-        const mine = (await call.call(live, keys.map(own), options)) as Map<string, unknown>;
-        const missing = keys.filter((key) => empty(mine.get(own(key)) ?? null));
-        const theirs = missing.length
-          ? ((await call.call(live, missing, options)) as Map<string, unknown>)
-          : new Map<string, unknown>();
-        return new Map(
-          keys.map((key) => {
-            const value = mine.get(own(key)) ?? null;
-            return [key, empty(value) ? (theirs.get(key) ?? null) : value];
-          }),
-        );
-      }
-      const value = await call.call(live, own(k), options);
-      return empty(value) ? call.call(live, ownKey(k), options) : value;
-    };
-  return Object.freeze({
-    get: read("get"),
-    getWithMetadata: read("getWithMetadata"),
-    put: (k: string, value: Parameters<KVNamespace["put"]>[1], options?: KVNamespacePutOptions) =>
-      live.put(own(k), value, options),
-    delete: (k: string) => live.delete(own(k)),
-    list: async (options?: KVNamespaceListOptions) => {
-      const cursor = decodeKvCursor(options?.cursor);
-      const prefix = options?.prefix ?? "";
-      const limit = options?.limit;
-      if (cursor.phase === "own") {
-        const page = await live.list({
-          prefix: `${DRAFT_PREFIX}${prefix}`,
-          ...(limit !== undefined ? { limit } : {}),
-          ...(cursor.cursor ? { cursor: cursor.cursor } : {}),
-        });
-        const keys = page.keys.map((key) => ({
-          ...key,
-          name: key.name.slice(DRAFT_PREFIX.length),
-        }));
-        const next = page.list_complete
-          ? encodeKvCursor({ phase: "live" })
-          : encodeKvCursor({ phase: "own", cursor: page.cursor });
-        return { keys, list_complete: false, cursor: next, cacheStatus: null };
-      }
-      const page = await live.list({
-        ...(prefix ? { prefix } : {}),
-        ...(limit !== undefined ? { limit } : {}),
-        ...(cursor.cursor ? { cursor: cursor.cursor } : {}),
-      });
-      const keys = page.keys.filter((key) => !key.name.startsWith(DRAFT_PREFIX));
-      return page.list_complete
-        ? { keys, list_complete: true, cacheStatus: null }
-        : {
-            keys,
-            list_complete: false,
-            cursor: encodeKvCursor({ phase: "live", cursor: page.cursor }),
-            cacheStatus: null,
-          };
-    },
-  }) as unknown as KVNamespace;
-}
-
-interface KvCursor {
-  phase: "own" | "live";
-  cursor?: string;
-}
-const encodeKvCursor = (cursor: KvCursor) => `draft~${btoa(JSON.stringify(cursor))}`;
-function decodeKvCursor(cursor: unknown): KvCursor {
-  if (cursor === undefined || cursor === null || cursor === "") return { phase: "own" };
-  if (typeof cursor !== "string" || !cursor.startsWith("draft~")) {
-    throw new RangeError("This cursor was not made by this draft's listing");
-  }
-  const parsed = JSON.parse(atob(cursor.slice("draft~".length))) as KvCursor;
-  if (parsed.phase !== "own" && parsed.phase !== "live") throw new RangeError("Not a draft cursor");
-  return parsed;
-}
-
 type VectorIndex = VectorizeIndex | Vectorize;
 
 /**
@@ -679,9 +591,6 @@ export function buildDraftEnvironment<E extends object>(live: E, parts: DraftPar
       case "BLOBS":
         out[name] = draftBucket(value as R2Bucket);
         continue;
-      case "OAUTH_KV":
-        out[name] = draftKeyValue(value as KVNamespace);
-        continue;
       case "VECTORIZE": {
         const raw = (parts.vectors ?? value) as VectorIndex;
         out[name] = draftVectors(
@@ -699,7 +608,6 @@ export function buildDraftEnvironment<E extends object>(live: E, parts: DraftPar
         out[name] = draftWorkflow(value as Workflow);
         continue;
       case "LIVE_ROOM":
-      case "CODE_MODE_GATE":
         out[name] = draftObjects(value as DurableObjectNamespace);
         continue;
       case "INTEGRATION_HOST":

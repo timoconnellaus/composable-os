@@ -17,11 +17,11 @@ interface CodeResult {
   pending: { actionId: string; changeSetId: string; operation: string }[];
 }
 
-function run(code: string, sessionId = `cap_${unique()}`, reason?: string) {
+function run(code: string, sessionId = `cap_${unique()}`, reason?: string, as?: ActingUser) {
   return invokeByName(
     "code.run",
     { code, ...(reason ? { reason } : {}) },
-    context(admin, {
+    context(as ?? admin, {
       actor: "mcp",
       origin: { surface: "mcp", clientId: "test", clientName: "Test client", sessionId },
       grantedPermissions: PERMISSIONS,
@@ -122,6 +122,38 @@ export default async () => {
 export default () => ops.call("extension.list", {});`);
     expect(extension).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });
+
+  it("runs one script per user at a time: a second is refused while the first runs (stage 68 step 4)", async () => {
+    // The lease is a row in the client's schema (core_code_mode_lease), not a Durable Object. A
+    // user of its own, so no other test's script holds its lease.
+    const user = await createAdmin();
+    const held = () =>
+      rawSql.first("SELECT 1 AS held FROM core_code_mode_lease WHERE user_id = ?", user.id);
+    const slow = run(
+      `export default async () => {
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  return "first";
+};`,
+      undefined,
+      undefined,
+      user,
+    );
+    // The first holds its lease once its row is there; then a second of the same user is refused.
+    for (let i = 0; i < 500 && !(await held()); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    await expect(run("export default 2;", undefined, undefined, user)).rejects.toMatchObject({
+      code: "rate_limited",
+      message: expect.stringMatching(/still running/),
+    });
+    expect(await slow).toMatchObject({ ok: true, value: "first" });
+    // Released when the first ends: the next runs, and leaves no lease behind.
+    expect(await run("export default 3;", undefined, undefined, user)).toMatchObject({
+      ok: true,
+      value: 3,
+    });
+    expect(await held()).toBeNull();
+  }, 60_000);
 
   it("is only for MCP clients and the assistant", async () => {
     await expect(call(admin, "code.run", { code: "export default 1;" })).rejects.toMatchObject({

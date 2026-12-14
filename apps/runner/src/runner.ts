@@ -133,7 +133,6 @@ export {
   startRuns,
 } from "./automations/dispatch.ts";
 export { AutomationWorkflow } from "./automations/workflow.ts";
-export { CodeModeGate } from "./executor/code-gate.ts";
 export { HelloWorkflow } from "./hello-workflow.ts";
 export { ConnectCallback, HostHookInitiator } from "./integrations/entrypoints.ts";
 export {

@@ -38,7 +38,7 @@ import { clientKeyOf } from "./client-key.ts";
 import { type DeskEnv, deskHostFor } from "./desk.ts";
 import { hostMailFor } from "./host-mail.ts";
 import { blobStoreFor, integrationRuntimeFor } from "./integrations.ts";
-import { deleteGrantTokens } from "./mcp/handler.ts";
+import { deleteGrantTokens, type McpEnv } from "./mcp/handler.ts";
 import { mediaStoreFor } from "./media.ts";
 import { personCodeKeysEntry } from "./person-codes.ts";
 import { runner } from "./runner.ts";
@@ -52,8 +52,6 @@ export interface OperationsEnv extends AiAppEnv, DeskEnv {
   APPROVAL_EXPIRY_DAYS?: string;
   /** The packs the deployment (or the client) has: the runner installs them (ADR 0420). */
   COS_PACKS?: string;
-  /** The OAuth provider's store, so revoking a connected app also deletes its tokens. */
-  OAUTH_KV?: KVNamespace;
   /** cos-runner: the extension host (ADR 0025). */
   RUNNER?: Fetcher;
   /** The automation events queue (ADR 0130): committed changes start automations in cos-runner. */
@@ -465,10 +463,11 @@ export async function runOperation(
   try {
     const ctx = await staffContext(env, principal, { surface: "ui" }, appOrigin);
     const data = await invokeByName(call.name, call.input, ctx);
-    if (call.name === "connectedApp.revoke" && env.OAUTH_KV) {
-      // Core marks the connection revoked, which already stops it; also delete its tokens.
+    if (call.name === "connectedApp.revoke") {
+      // Core marks the connection revoked, which already stops it; also delete its tokens from
+      // the OAuth provider's store (the client's `core_oauth_kv`).
       const revoked = data as { grantId: string | null; userId: string };
-      await deleteGrantTokens({ ...env, OAUTH_KV: env.OAUTH_KV }, revoked.grantId, revoked.userId);
+      await deleteGrantTokens(env as McpEnv, revoked.grantId, revoked.userId);
     }
     return toWire({ ok: true, data });
   } catch (error) {

@@ -32,9 +32,9 @@ function refuse(message: string): never {
   throw new ClientPartError(message);
 }
 
-// --- Files (BLOBS, R2) and key-value (OAUTH_KV, KV): a key prefix per client ----------------
+// --- Files (BLOBS, R2): a key prefix per client ----------------------------------------------
 
-/** The prefix of every key of a client's part of a bucket or a key-value namespace. */
+/** The prefix of every key of a client's part of a bucket. */
 export function clientKeyPrefix(client: ClientId): string {
   return `clients/${client}/`;
 }
@@ -42,7 +42,7 @@ export function clientKeyPrefix(client: ClientId): string {
 /**
  * The stored key of a client's `key`. A key is the caller's name inside its part: never empty,
  * never absolute, never with a `.` or `..` segment, a backslash or a NUL, so no reading of it
- * (R2's and KV's are literal, but a key may one day be a URL path) can leave the prefix.
+ * (R2's are literal, but a key may one day be a URL path) can leave the prefix.
  */
 export function clientKey(client: ClientId, key: unknown): string {
   if (typeof key !== "string" || key.length === 0) refuse("A key is a non-empty string");
@@ -190,54 +190,6 @@ export function keepBucketApart(bucket: R2Bucket, client: ClientId): R2Bucket {
     },
   };
   return wrapped;
-}
-
-/** Key-value (OAUTH_KV), kept apart: every key under `clients/<client>/`. */
-export function keepKeyValueApart(kv: KVNamespace, client: ClientId): KVNamespace {
-  const key = (k: unknown) => clientKey(client, k);
-  /** A bulk read's answer, by the caller's keys. */
-  const ownMap = <V>(answer: Map<string, V>): Map<string, V> => {
-    const out = new Map<string, V>();
-    for (const [stored, value] of answer) {
-      const own = ownKey(client, stored);
-      if (own !== null) out.set(own, value);
-    }
-    return out;
-  };
-  const read =
-    (method: "get" | "getWithMetadata") =>
-    async (k: string | string[], options?: unknown): Promise<unknown> => {
-      const call = kv[method] as (k: string | string[], o?: unknown) => Promise<unknown>;
-      if (Array.isArray(k))
-        return ownMap((await call.call(kv, k.map(key), options)) as Map<string, unknown>);
-      return call.call(kv, key(k), options);
-    };
-  const wrapped = {
-    get: read("get"),
-    getWithMetadata: read("getWithMetadata"),
-    put: async (
-      k: string,
-      value: Parameters<KVNamespace["put"]>[1],
-      options?: KVNamespacePutOptions,
-    ) => kv.put(key(k), value, options),
-    delete: async (k: string) => kv.delete(key(k)),
-    list: async (options?: KVNamespaceListOptions) => {
-      const cursor = inCursor(client, options?.cursor);
-      const listed = await kv.list({
-        ...(options?.limit !== undefined ? { limit: options.limit } : {}),
-        prefix: listPrefix(client, options?.prefix),
-        ...(cursor !== undefined ? { cursor } : {}),
-      });
-      const keys = listed.keys.flatMap((entry) => {
-        const name = ownKey(client, entry.name);
-        return name === null ? [] : [{ ...entry, name }];
-      });
-      return listed.list_complete
-        ? { ...listed, keys }
-        : { ...listed, keys, cursor: outCursor(client, listed.cursor) };
-    },
-  };
-  return wrapped as unknown as KVNamespace;
 }
 
 // --- Search (VECTORIZE): a namespace per client, and ids no other client can name ------------
@@ -580,7 +532,8 @@ export function isObjectName(
 const objectIdClient = new WeakMap<DurableObjectId, ClientId>();
 
 /**
- * A Durable Object namespace (ASSISTANT, AGENT_JOB, LIVE_ROOM, BUILDER, CODE_MODE_GATE, INTEGRATION_HOST, FAKE_ACCOUNT, FAKE_PROVIDER), kept apart: every object is named by the
+ * A Durable Object namespace (ASSISTANT, AGENT_JOB, LIVE_ROOM, BUILDER,
+ * INTEGRATION_HOST, FAKE_ACCOUNT, FAKE_PROVIDER), kept apart: every object is named by the
  * client's namer (`idFromName`, `getByName`), and `get` opens only an id made by a wrapper for the
  * same client. `idFromString` (a hex id says nothing of whose it is) and `newUniqueId` (an object
  * with no name cannot know its client) are refused. The object reads its client from its own name
