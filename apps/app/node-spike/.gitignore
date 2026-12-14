@@ -1,0 +1,5 @@
+build.log
+serve.log
+serve.pid
+jar.txt
+*.html
