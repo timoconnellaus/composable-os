@@ -1129,6 +1129,19 @@ export interface CoreClientGuardTable {
   clashes: number;
 }
 
+export interface CoreCodeModeLeaseTable {
+  user_id: string;
+  token: string;
+  expires_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreOAuthKvTable {
+  key: string;
+  value: string;
+  metadata: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  expires_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
 export interface CoreConnectedAppTable {
   id: string;
   user_id: string;
@@ -4514,6 +4527,8 @@ export interface PostgresCoreDatabase {
   core_checklist_tick: CoreChecklistTickTable;
   core_client_guard: CoreClientGuardTable;
   core_connected_app: CoreConnectedAppTable;
+  core_code_mode_lease: CoreCodeModeLeaseTable;
+  core_oauth_kv: CoreOAuthKvTable;
   core_contact_choice: CoreContactChoiceTable;
   core_contact_stop_token: CoreContactStopTokenTable;
   core_contact_suppression: CoreContactSuppressionTable;
