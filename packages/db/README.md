@@ -34,7 +34,9 @@ uses.
 - `testing/`: a test file's own database on the local Postgres, a copy of the run's template
   (ADR 1190: `postgres-template-setup.ts` builds it once, `file-database.ts` copies and drops it;
   `postgres-suite.ts`, `postgres-database.ts`), the two-client suites' deployment
-  (`two-clients.ts`) and the statement meter (`database-meter.ts`).
+  (`two-clients.ts`), the statement meter (`database-meter.ts`) and a test file's environment
+  (`env.ts`, the Node suites' `env` in place of `cloudflare:test`'s; a Workers suite is given the
+  pool's own in its place, `packages/config/workers-test-env.ts`, stage 68 step 2).
 
 The handle's Kysely table types are still `src/schema.ts`, in SQLite's shapes (a flag is read
 with `flag()`, JSON with `jsonColumn()`, from `src/postgres-forms.ts`); `src/schema-postgres.ts`

@@ -3,7 +3,7 @@
 // request and every entry (the app's and runner's requests, queues, crons, Workflows, minted
 // entrypoints and Durable Objects), and refused when it says Postgres and cannot be, or has another
 // `DB` bound too.
-import { env } from "cloudflare:workers";
+
 import { describe, expect, it } from "vitest";
 import { decideRequest, propsClientEnvironment, workflowRun } from "../src/client-entries.ts";
 import {
@@ -13,6 +13,7 @@ import {
   singleClientEnv,
 } from "../src/client-environment.ts";
 import { ClientObject } from "../src/client-objects.ts";
+import { env } from "../testing/env.ts";
 
 // A host's env, of which only these three are read here.
 const host = {

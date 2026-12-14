@@ -3,7 +3,7 @@
 // fake embedder (word stems and trigrams). `pnpm --filter @composable-os/core relevance:real` runs the
 // same set with the real Workers AI embedding model (CLOUDFLARE_ACCOUNT_ID and
 // CLOUDFLARE_API_TOKEN must be set) and prints the report.
-import { env } from "cloudflare:workers";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,

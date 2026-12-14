@@ -145,7 +145,7 @@ src/
    `pageSchema(itemSchema.partial().required({ id: true }))` with `selectFields(...)`. Filterable
    and sortable fields come from the field registry; add fields there, not in the handler.
 
-7. **Tests** (`test/<object>.test.ts`, runs in workerd against a real Postgres, in a schema of the test file's own built from the baseline):
+7. **Tests** (`test/<object>.test.ts`, runs in Node against a real Postgres, in a database of the test file's own copied from the baseline's template):
    call `invoke("organisation.create", input, context(user))` from `test/helpers.ts`, and check the
    result, the audit diffs (`auditChanges(id)`), timeline posts (`timeline("organisation", id)`),
    viewer refusal and conflicts. `test/registry.test.ts` already fails if a definition is
