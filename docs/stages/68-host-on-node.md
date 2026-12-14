@@ -698,7 +698,7 @@ Spec agreed (2026-12-14). Each build step changes its own line here (CONTRIBUTIN
 
 - **Step 6** — not built — needs: step 5 — The workflow engine
 
-- **Step 7** — not built — needs: step 1, step 2 — The switch: the Node entries, roles, the runner in process, `pnpm dev` on Node
+- **Step 7** — in progress — branch `aws/COS-92` — needs: step 1, step 2 — The switch: the Node entries, roles, the runner in process, `pnpm dev` on Node
 
 - **Step 8** — not built — needs: step 5, step 6, step 7 — The switch: background work wired; Queues, Workflows, crons, fan-out and parking deleted
 
