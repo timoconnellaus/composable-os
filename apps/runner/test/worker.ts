@@ -10,9 +10,7 @@ startRunner(env as unknown as Env);
 
 export {
   AutomationWorkflow,
-  CodeModeGate,
   ConnectCallback,
-  ExtensionWorkspace,
   FakeAccount,
   FakeGatekeeper,
   FakeGatekeeperVendor,
@@ -25,6 +23,5 @@ export {
   IntegrationHost,
   ParkingLedger,
   PaymentSink,
-  WorkspaceTransfer,
 } from "../src/runner.ts";
 export default Runner;
