@@ -1,6 +1,7 @@
 // Live updates in core (stage 83 step 1, ADR 1030): an object's declared live fields, what a commit
-// announces, what a live read names, and the tickets. The room and the sockets are cos-app's
-// (apps/app/test/live-room.test.ts); the client's hub is packages/client's.
+// announces, what a live read names, and the tickets. The notices a write sends are
+// live-notices.test.ts's; the sockets are cos-app's (apps/app/test-node/live-sockets.test.ts); the
+// client's hub is packages/client's.
 import type { ToolManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -62,12 +63,6 @@ const MANIFEST = manifest(PACK, {
       description: "Fixture: a person's sessions for today, live.",
       risk: "read",
       live: true,
-      inputSchema: { type: "object", properties: {} },
-      outputSchema: { type: "object", properties: {} },
-    },
-    change: {
-      description: "Fixture: changes a session in the runner.",
-      risk: "write",
       inputSchema: { type: "object", properties: {} },
       outputSchema: { type: "object", properties: {} },
     },
@@ -243,8 +238,8 @@ describe("a live read (ADR 1030)", () => {
     ).toThrow("live is true or left out, and only on a read");
   });
 
-  it("a tool's run: what it watched is checked, and what it committed in the runner is announced", async () => {
-    const tools = MANIFEST.tools as unknown as { today: ToolManifest; change: ToolManifest };
+  it("a tool's run: what it watched is checked (what its calls commit announces itself, stage 74)", async () => {
+    const tools = MANIFEST.tools as unknown as { today: ToolManifest };
     const host = (live: unknown) =>
       ({
         async runTool() {
@@ -281,19 +276,6 @@ describe("a live read (ADR 1030)", () => {
         context(admin, { extensionHost: host({ watched: [[NOTE, "person", ada]] }) }),
       ),
     ).rejects.toThrow(`${NOTE} does not declare person live`);
-
-    const write = toolOperation(MANIFEST, "change", tools.change, "shipped");
-    const relayed = await announced((onCommitted) =>
-      invokeOperation(
-        write,
-        {},
-        context(admin, {
-          onCommitted,
-          extensionHost: host({ changed: [`${SESSION}.person=${bea}`, "not a topic"] }),
-        }),
-      ),
-    );
-    expect(relayed.topics).toEqual([`${SESSION}.person=${bea}`]);
   });
 });
 

@@ -166,6 +166,12 @@ export interface EventSink {
   ): (Compilable | CompiledQuery)[];
   /** Told once the batch holding those statements committed (a test's sink keeps them). */
   committed?(messages: readonly AutomationQueueMessage[]): void;
+  /**
+   * The statements that tell the client's live sockets a commit changed `topics` (stage 74, ADR
+   * 1310 decision 37): a `NOTIFY` each, in the same batch, so nothing is heard of a write that
+   * rolled back. Absent, a commit announces nothing (tests and scripts).
+   */
+  announce?(topics: readonly string[]): (Compilable | CompiledQuery)[];
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -14,7 +14,6 @@ import {
   type ActingUser,
   type ClientAddress,
   type CodeCaller,
-  type CommitEvent,
   coreOperations,
   type EventSink,
   type ExtensionHost,
@@ -230,11 +229,6 @@ export interface RunState {
    * extension's: it does not count towards quarantine, and the step is not tried again.
    */
   wouldHaveSent?: string;
-  /**
-   * A tool run's live topics its calls committed (ADR 1030), returned with its answer for the
-   * calling Worker to announce. Absent on runs that announce through the queue instead.
-   */
-  changed?: Set<string>;
 }
 
 type Envelope =
@@ -364,22 +358,6 @@ export class RunHost extends RpcTarget {
     return tool?.risk === "read";
   }
 
-  /**
-   * A tool run's commits (ADR 1030): their live topics go back with the tool's answer, and the
-   * calling Worker announces them. A dry run's calls commit nothing.
-   */
-  #collect(): { onCommitted?: (event: CommitEvent) => void } {
-    const run = this.#run;
-    if (run.simulate) return {};
-    return {
-      onCommitted: (event) => {
-        if (!event.topics.length) return;
-        run.changed ??= new Set();
-        for (const topic of event.topics) run.changed.add(topic);
-      },
-    };
-  }
-
   /** The public-write door's runtime, from this Worker's Turnstile secret (ADR 0722). */
   #intake(): IntakeRuntime {
     return intakeRuntime(this.#env.TURNSTILE_SECRET_KEY);
@@ -448,7 +426,6 @@ export class RunHost extends RpcTarget {
             // Counted per caller, and wrong codes per caller (ADR 0940).
             publicLimits: publicLimitBindings(this.#env),
             ...(run.outside.clientAddress ? { clientAddress: run.outside.clientAddress } : {}),
-            ...this.#collect(),
             origin: this.#toolOrigin(),
             db: this.#env.DB,
             floor: parseFloor(this.#env.APPROVAL_FLOOR),
@@ -480,7 +457,6 @@ export class RunHost extends RpcTarget {
             ...(run.deskOrigin ? { deskOrigin: run.deskOrigin } : {}),
             // Who stands behind what the tool writes (ADR 0590): its caller, not the extension.
             ...this.#marks(),
-            ...this.#collect(),
             ...(run.simulate ? { simulate: run.simulate } : this.#events()),
             ...(await this.#tools(operation)),
           });

@@ -544,17 +544,10 @@ export class Executor {
         .where("status", "=", "active")
         .execute();
     }
-    // Live topics (ADR 1030): what a live read watched, and what the run's calls committed,
-    // for the calling Worker to check and announce.
+    // Live topics (ADR 1030): what a live read watched, for the caller to check and grant. What
+    // the run's calls committed announced itself, a notice in each call's own batch (stage 74).
     const live =
-      (response.ok && response.watched?.length) || run.changed?.size
-        ? {
-            live: {
-              ...(response.ok && response.watched?.length ? { watched: response.watched } : {}),
-              ...(run.changed?.size ? { changed: [...run.changed] } : {}),
-            },
-          }
-        : {};
+      response.ok && response.watched?.length ? { live: { watched: response.watched } } : {};
     if (response.ok) return { ok: true, value: response.value, runId, ...live };
     return { ok: false, error: response.error, runId, quarantined, ...live };
   }

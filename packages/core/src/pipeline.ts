@@ -409,7 +409,8 @@ export interface CommitEvent {
   embeddingsQueued: boolean;
   /**
    * The live topics it changed (stage 83, ADR 1030): its records' declared live fields before
-   * and after, and those a tool's run committed in another Worker for it. Empty in test mode.
+   * and after, and those it relayed (a screen's showing). Its batch sent a notice for each (stage
+   * 74). Empty in test mode.
    */
   topics: string[];
 }
@@ -1740,6 +1741,10 @@ async function invokeOnce<O extends AnyOperation>(
   if (op.risk !== "read" && ctx.inBatch) {
     statements.push(...ctx.inBatch({ kind: "applied", output, deferred: Boolean(deferred) }));
   }
+  // The live topics it changed (stage 74, ADR 1310 decision 37): a notice each, in this batch, so
+  // a socket hears of it only once it commits, from whichever process made it.
+  const topics = op.risk === "read" ? [] : announcedTopics(changes, relayed, Boolean(ctx.simulate));
+  if (topics.length && ctx.events?.announce) statements.push(...ctx.events.announce(topics));
 
   if (statements.length) {
     try {
@@ -1768,8 +1773,7 @@ async function invokeOnce<O extends AnyOperation>(
   // Committed: a call an approved action made reports what it made, for that action's bindings.
   ctx.applying?.report(applyingLog);
 
-  const topics = announcedTopics(changes, relayed, Boolean(ctx.simulate));
-  if ((statements.length || topics.length) && ctx.onCommitted) {
+  if (statements.length && ctx.onCommitted) {
     try {
       ctx.onCommitted({
         operation: op.name,
@@ -3044,6 +3048,9 @@ async function invokeOutside<O extends AnyOperation>(
   if (!isRead && ctx.inBatch) {
     statements.push(...ctx.inBatch({ kind: "applied", output, deferred: Boolean(deferred) }));
   }
+  // Its live topics, a notice each in this batch, as on a staff call (stage 74).
+  const topics = isRead ? [] : announcedTopics(changes, relayed, false);
+  if (topics.length && ctx.events?.announce) statements.push(...ctx.events.announce(topics));
 
   if (statements.length) {
     try {
@@ -3064,8 +3071,7 @@ async function invokeOutside<O extends AnyOperation>(
   }
   if (isRead) await countOutsideRead(ctx.db, op, actor, subjectId, now);
 
-  const topics = announcedTopics(changes, relayed, false);
-  if ((statements.length || topics.length) && ctx.onCommitted) {
+  if (statements.length && ctx.onCommitted) {
     try {
       ctx.onCommitted({
         operation: op.name,
