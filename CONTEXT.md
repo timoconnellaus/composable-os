@@ -531,6 +531,33 @@ with a token for that run alone; the local sandbox runs the same entry in child 
 developer's machine, allowed only in development and tests and never a boundary. Every run of
 client code is a fresh process, so no run sees what another left.
 
+**Sandbox function** (stage 69, ADR 1315)
+A client's own Lambda function on a fleet, `<functionPrefix>-<client>`, where its pack code,
+extension code, saved producers and Code Mode scripts run, a new process per run. It sits in the
+sandbox subnets with no route out and no name resolution, and reaches only its fleet's doors.
+`cos client add` makes it and `cos client remove` deletes it; `cos fleet upgrade` publishes a new
+version of each client's. One per client is the isolation: no other client's run is sent to it.
+_Avoid_: lambda (in prose), worker, tenant function
+
+**Door** (stage 69, ADR 1315)
+The second listener of a host process that runs code (web and worker), on the box's private
+address, the only place a sandbox function or the checks function can reach. It answers a key's
+code, a run's host calls and a check run's files and answer, and only for the token of a run in
+progress in that process; the token ends with the run.
+_Avoid_: callback, proxy, gateway
+
+**Checks function** (stage 69 step 8, ADR 1315)
+A fleet's Lambda function built from the checks image, where a business's extension tests and the
+screen lint run: one invocation per check run, in the sandbox subnets, exiting after each. See
+**Checks sandbox**.
+
+**Boundary check** (`cos fleet check`, stage 69 step 7)
+The proof, on a deployed fleet, of the sandbox's security statement: from inside a client's
+sandbox function and the checks function nothing is reachable but the door, the door answers only
+the run's own token, the host role can invoke only its own fleet's functions and change none, and
+the conformance suite gives its recorded results. Run after an install, an upgrade, a new client
+or a change to the module's network or roles.
+
 **Stable loader id**
 The deterministic sandbox key (the Worker Loader's id before stage 68) of code that runs more than once. For a tool it hashes the
 extension id, commit, host-module set, SDK and runtime hash, contract version and compatibility

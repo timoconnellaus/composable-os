@@ -529,8 +529,40 @@ boundary. Inside the function every run of client code is a fresh process, kille
 so nothing one run sets (globals, module state, files) is seen by the next (the 2026-12-15
 amendment); only the platform's own code (the type checker) stays warm. The run reaches only the
 host modules it is given (CRM operations, the AI model roles, enabled gatekeepers) through its
-host process's door, with a token for that run alone. The runner's Workers test suites still run
-packs under Worker Loader until stage 73 step 9.
+host process's door, with a token for that run alone. The runner's products and two-client Workers
+test suites still run packs under Worker Loader, bound as `SANDBOX` in `wrangler.test.jsonc`, until
+stage 97 step 4.
+
+**The sandbox's security statement** ([ADR 1315](adr/1315-pack-and-extension-code-in-lambda-as-built.md),
+stage 69):
+
+- **Where the code runs.** Pack code, extension code, saved producers and Code Mode scripts run in
+  a Lambda execution environment, a microVM, in the client's own **sandbox function**
+  (`<functionPrefix>-<client>`, one per client: the stage's decision 13), made by `cos client add`
+  and deleted by `cos client remove`. No two clients share an environment; the host can invoke its
+  own fleet's functions and can make, change or delete none.
+- **No route out.** The functions sit in sandbox subnets in a VPC of their own, peered with the
+  box's: no internet gateway, no NAT, no VPC endpoint, and DNS Firewall blocking every name. Their
+  security group reaches only the fleet's door ports on the box's private address; Postgres, the
+  CloudFront listener and the other fleet's doors are closed. The function's role writes its logs
+  and nothing else.
+- **The door and its tokens.** The web and worker processes each have a door, a second listener
+  on the box's private address (`GET /code`, `POST /call`, and `/checks` for the checks function).
+  It answers only a token made for one run, held beside that run's `RunHost`, and ended when the
+  run is answered or passes its deadline. What a run may do there is decided in the host.
+- **Every run a new process.** Inside the function each run of client code is a new Node process
+  with no `process` global, no Node built-ins and a `fetch` that throws at once, ended when its run
+  is answered; only the platform's own code (the type checker) stays loaded. So no run sees what
+  another left, another user's included.
+- **The checks function** runs an extension's tests from the checks image, one invocation per run,
+  in the same subnets, exiting after each (below, "The checks sandbox").
+- **Proved on the fleet.** Part of the boundary is configuration in the private repository's
+  module, so `cos fleet check --env <e>` proves it from inside both functions: nothing out but the
+  door, the door only with the run's own token, the host role able to invoke only its own fleet's
+  functions, and the conformance suite through the client's function
+  ([`deploying-to-aws.md`](deploying-to-aws.md), "Checking the sandbox's boundary").
+- **Not a boundary:** the local sandbox (child processes, `COS_SANDBOX=local`), allowed only in
+  development and tests, and the narrowed globals, which keep packs from depending on Node.
 
 How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
 
@@ -4404,9 +4436,10 @@ checkout of the repository (`pnpm cos ext ...`); how a client repo gets it is st
 
 | Code | Runs where | May |
 | --- | --- | --- |
-| Platform | The host's processes (Workers on the frozen Cloudflare fleet) | Everything, by release only |
-| Shipped extension (pack) | The sandbox, called by the runner, as `extension:<id>` | What its manifest's permissions grant |
-| Runtime extension | The sandbox, called by the runner, as `extension:<id>` | The same, after approval as a diff |
+| Platform | The host's processes on the fleet's box | Everything, by release only |
+| Shipped extension (pack) | The client's sandbox function, a new process per run, called by the runner, as `extension:<id>` | What its manifest's permissions grant, through the door |
+| Runtime extension | The same | The same, after approval as a diff |
+| A business's extension tests | The fleet's checks function, one invocation per run | Nothing but its run's door |
 | Client app, server side | The client's Worker | Call operations as the signed-in customer, or the public, over the `ClientApp` binding; never as staff |
 | Client app, on a device | Phone, browser, TV | The same, with the user's session |
 
