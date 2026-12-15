@@ -304,10 +304,11 @@ Step 1's findings are written (`docs/research/models-vectors-mail-spike.md`), bu
 the owner's AWS account is still pending: no model was probed, no eval run on Bedrock and no SES
 call made. Steps 2 to 4 were built offline from those findings (SigV4 against AWS's published
 vectors, Bedrock and SES faked at the fetch boundary) and are to be checked against the live run.
+All three are on branch `aws/71-steps-2-4`, not yet merged.
 
 - **Step 1** — in progress — branch `aws/COS-120` — Spike: what Bedrock and SES offer, the embed model, pgvector on the box
 
-- **Step 2** — in progress — branch `aws/71-steps-2-4` — Bedrock: the provider, the profiles, the defaults, usage; Workers AI and AI Gateway deleted.
+- **Step 2** — built — commit b2092f6a1 — Bedrock: the provider, the profiles, the defaults, usage; Workers AI and AI Gateway deleted.
   `@ai-sdk/amazon-bedrock` signed by `@composable-os/aws` (the box's role through IMDSv2, or
   `AWS_*` keys); `bedrock` needs no key and is on with `AI_BEDROCK=true` (a new var for stage 70
   to set; on the box Docker needs the IMDS hop limit at 2). `bedrockRoute`: Australian profile,
