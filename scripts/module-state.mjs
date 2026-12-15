@@ -114,22 +114,6 @@ export const MODULE_STATE = {
     "independent",
     "under pnpm dev, the one restart of the host after an edit; never in a deployment",
   ],
-  "packages/db/src/local-sandbox-child.mjs#loaded": [
-    "independent",
-    "a local sandbox's child process runs one module for one caller; the module it loaded",
-  ],
-  "packages/db/src/local-sandbox-child.mjs#waiting": [
-    "independent",
-    "a local sandbox's child process runs one module for one caller; its host calls in flight",
-  ],
-  "packages/db/src/local-sandbox-child.mjs#nextHostCall": [
-    "independent",
-    "a local sandbox's child process runs one module for one caller; the ids of its host calls",
-  ],
-  "packages/db/src/local-sandbox-child.mjs#dir": [
-    "independent",
-    "a local sandbox's child process's own scratch directory, removed when it exits",
-  ],
   "packages/core/src/held.ts#process_": [
     "independent",
     "the process's held work, which shutdown waits for; no record",

@@ -5,9 +5,9 @@
 // process's assistant threads and builder chats (stage 72 step 3); then the deployment's
 // environment is handed over, as the host hands it over at start.
 import { processRateLimits } from "@composable-os/core/rate-limits";
-import { localSandbox } from "@composable-os/db/local-sandbox";
 import { env } from "@composable-os/db/testing/env";
 import { testBucket } from "@composable-os/db/testing/s3";
+import { localSandbox } from "@composable-os/sandbox";
 import { afterAll } from "vitest";
 import { createAssistantHub } from "../../src/server/assistant/hub.ts";
 import { createBuilderHub } from "../../src/server/build/hub.ts";
@@ -21,7 +21,7 @@ Object.assign(
 );
 bindings.BLOBS = testBucket();
 const sandbox = localSandbox();
-bindings.LOADER = sandbox;
+bindings.SANDBOX = sandbox;
 bindings.RUNNER = runnerStub;
 bindings.ASSISTANT = createAssistantHub();
 bindings.BUILDER = createBuilderHub();
