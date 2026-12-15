@@ -840,7 +840,20 @@ the network directly. `gatekeeper-mcp` lets an admin connect any MCP server at r
 Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
 [ADR 0114](adr/0114-own-gatekeepers-pickers-and-host-modules.md)):
 
-- **Integration host**: one Durable Object per **connection** in `cos-runner`
+- **The connections process** (stage 73, [ADR 1310](adr/1310-one-target-aws.md) decision 17): on the
+  Node host the integration host below is replaced, gatekeeper by gatekeeper, by one process per
+  fleet (`COS_ROLE=connections`; `all` runs it inside itself in development) that alone holds
+  `CONNECTIONS_KEY`. Web and worker bind `CONNECTIONS`, a local call over the Unix socket
+  `COS_CONNECTIONS_SOCKET` (`apps/runner/src/connections/`), and `integrationRuntime` answers core's
+  port through it. Each call takes the connection's Postgres advisory lock; the connection's state,
+  credentials (AES-GCM, bound to the client, connection and name), action journal and inbound events
+  are the client's `core_connection_*` tables (migration 1790); its wake-ups are `connection-wake`
+  jobs on the queue of our own. Gatekeepers are modules of our own interface
+  (`connections/gatekeeper.ts`): the fake provider and the inbound webhooks so far, the rest still
+  their Workers through the old host until their steps. An inbound request passes through web
+  unchanged; a verified event is stored with its id in one transaction with the `connection-event`
+  job that delivers it (at least once, applied once by its id).
+- **Integration host** (the Workers host): one Durable Object per **connection** in `cos-runner`
   (`INTEGRATION_HOST.getByName(connectionId)`). It holds the gatekeeper account, one facet per bound
   resource (recreated from its stored class stub after a restart), hook controllers and sync state.
   The database (`core_integration_connection`) mirrors connections for the UI. Operations reach it through the
@@ -948,7 +961,8 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   (`contact.refused`, for people only). The host's own essential mail (sign-in codes, an
   agreement's copy, an order's confirmation, the cooling-off summary, a phone check, staff notices)
   is exempt. A connected server that addresses people by its own ids cannot be checked.
-- **Gatekeepers we wrote**: `gatekeeper-email-send`, `gatekeeper-slack-post`, `gatekeeper-webhook`,
+- **Gatekeepers we wrote**: `gatekeeper-email-send`, `gatekeeper-slack-post`, `gatekeeper-webhook` (a
+  module of the connections process since stage 73, no longer a Worker),
   `gatekeeper-text` (texts, above).
   `gatekeeper-accounting` (stage 61, ADR 0880) is the **accounting contract** every accounting
   gatekeeper serves, not a gatekeeper of its own: the session's types and input checks, the shared

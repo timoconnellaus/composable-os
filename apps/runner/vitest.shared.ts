@@ -35,7 +35,6 @@ export const runnerTestConfig = (
           COS_CHECKS_URL: "",
         },
         serviceBindings: {
-          GATEKEEPER_WEBHOOK: { name: "cos-gatekeeper-webhook", entrypoint: "GatekeeperVendor" },
           GATEKEEPER_EMAIL_SEND: {
             name: "cos-gatekeeper-email-send",
             entrypoint: "GatekeeperVendor",
@@ -67,22 +66,6 @@ export const runnerTestConfig = (
           },
         },
         workers: [
-          {
-            name: "cos-gatekeeper-webhook",
-            modules: true,
-            scriptPath: await bundleGatekeeper("webhook"),
-            compatibilityDate: "2026-09-04",
-            compatibilityFlags: ["allow_irrevocable_stub_storage"],
-            bindings: { BASE_URL: "http://crm.test/gatekeeper/webhook" },
-            durableObjects: {
-              WEBHOOK_ENDPOINT: { className: "WebhookEndpoint", useSQLite: true },
-              // Facet classes must be declared to be instantiated (see the package's tests).
-              WEBHOOK_ENDPOINT_GATEKEEPER: {
-                className: "WebhookEndpointGatekeeper",
-                useSQLite: true,
-              },
-            },
-          },
           {
             name: "cos-gatekeeper-email-send",
             modules: true,

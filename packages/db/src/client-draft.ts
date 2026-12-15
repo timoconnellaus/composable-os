@@ -225,6 +225,26 @@ function refusingNamespace(target: string, record: Recorder): DurableObjectNames
   }) as unknown as DurableObjectNamespace;
 }
 
+/**
+ * The connections process from a draft (stage 73): which gatekeepers are offered is read from the
+ * live one; every other call is refused and recorded, as the integration host's were.
+ */
+function draftConnections(live: object, record: Recorder): object {
+  const refusing = refusingStub("CONNECTIONS", record) as Record<string, unknown>;
+  return new Proxy(Object.freeze({}), {
+    get(_object, property) {
+      if (property === "availableVendors") {
+        const own = (live as Record<string, unknown>).availableVendors;
+        return typeof own === "function" ? own.bind(live) : undefined;
+      }
+      return refusing[property as string];
+    },
+    has: () => false,
+    set: () => false,
+    defineProperty: () => false,
+  });
+}
+
 // --- The draft's own part of each store ----------------------------------------------------------
 
 /** Where a draft's own files and keys are, under the live part's. */
@@ -462,6 +482,9 @@ export function buildDraftEnvironment<E extends object>(live: E, parts: DraftPar
         continue;
       case "INTEGRATION_HOST":
         out[name] = refusingNamespace(name, record);
+        continue;
+      case "CONNECTIONS":
+        out[name] = draftConnections(value as object, record);
         continue;
       case "RUNNER":
         out[name] = draftRunner((parts.runner ?? value) as DraftRunnerEntry, parts.client);

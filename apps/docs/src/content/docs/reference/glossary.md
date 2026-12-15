@@ -1045,6 +1045,17 @@ _Avoid_: connected app (that is an MCP client), account (the provider's side)
 The Durable Object in cos-runner, one per connection, that implements the Workshop side of the
 gatekeeper interface: it owns the connection's account, facets and hooks, runs the connect handoff,
 decides outbound actions and observations, and runs sync. The database only mirrors its state for the UI.
+On the Node host (stage 73) the **connections process** takes its place, a connection at a time.
+
+### Connections process
+
+The process on the box that alone holds the key to connections' credentials (`CONNECTIONS_KEY`) and
+so alone calls providers with them (ADR 1310 decision 17). Web and worker reach it with a local call
+over a Unix socket; it keeps each connection's state, sealed credentials, action journal and inbound
+events as rows in the client's schema, takes one Postgres advisory lock per connection for each
+call, and runs each gatekeeper as a module of our own interface, not a Worker. A provider's request
+at `/gatekeeper/<vendor>/*` passes through web to it unchanged.
+_Avoid_: connections service, integration worker
 
 ### Sharing level
 

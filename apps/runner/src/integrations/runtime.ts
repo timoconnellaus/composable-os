@@ -9,6 +9,7 @@ import {
 } from "@composable-os/core";
 import { WouldHaveSentError } from "@composable-os/db/client-draft";
 import { gatekeeperOffered } from "@composable-os/db/client-entries";
+import { connectionsOf, connectionsRuntime } from "../connections/client.ts";
 import { hostMail } from "./host-mail.ts";
 
 export function hostFor(env: Env, connectionId: string) {
@@ -47,6 +48,10 @@ function typed<A extends unknown[], R>(fn: (...args: A) => Promise<R>): (...args
 }
 
 export function integrationRuntime(env: Env): IntegrationRuntime {
+  // The Node host (stage 73): the connections process, over the local call. The integration host
+  // Durable Object below is the Workers suite's until stage 73 step 9 deletes it.
+  const connections = connectionsOf(env);
+  if (connections) return typedRuntime(connectionsRuntime(env, connections));
   const runtime: IntegrationRuntime = {
     availableVendors: async () => availableVendors(env),
     startConnect: (i) =>
@@ -99,6 +104,11 @@ export function integrationRuntime(env: Env): IntegrationRuntime {
     setSync: (i) => hostFor(env, i.connectionId).setSync(i.config),
     syncNow: (i) => hostFor(env, i.connectionId).syncNow(),
   };
+  return typedRuntime(runtime);
+}
+
+/** Every method's failure as a typed error the caller sees. */
+function typedRuntime(runtime: IntegrationRuntime): IntegrationRuntime {
   return Object.fromEntries(
     Object.entries(runtime).map(([name, fn]) => [
       name,

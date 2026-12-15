@@ -82,6 +82,8 @@ const HOST = (why: string): EnvNameUse => ({ use: "host", why });
 export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   // --- The host's own -----------------------------------------------------------------------
   REGISTRY: HOST("the registry: the operator's only (stage 66)"),
+  // The key that seals connections' credentials: the connections process's alone (stage 73).
+  CONNECTIONS_KEY: HOST("the connections process's key: in no other process or environment"),
   // Stage 67 step 10: a fleet on Postgres, one database of schemas through Hyperdrive.
   HYPERDRIVE: HOST(
     "the fleet's database, every client's schema and the registry's: a client's is its DB alone",
@@ -188,6 +190,9 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   CHECKS_SANDBOX: APART("the client names its own checks container (keepChecksApart)"),
 
   // --- The same for every client ------------------------------------------------------------
+  // The connections process's local call (stage 73, ADR 1310 decision 17): every call names the
+  // client's scope, which the client's own environment gives (jobScopeOf), never a caller.
+  CONNECTIONS: SHARED("the local call to the connections process; each call names its client"),
   AI: SHARED("Workers AI inference: answers each call, keeps nothing of a client between calls"),
   AI_GATEWAY_ID: SHARED("the operator's gateway's name, not a credential"),
   AI_GATEWAY_TOKEN: SHARED(

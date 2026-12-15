@@ -12,9 +12,9 @@ export const PENDING_BINDINGS: Readonly<Record<string, string>> = Object.freeze(
   LOADER: "stage 69 (the sandbox function); in development COS_SANDBOX=local",
   ASSISTANT: "stage 72 (the assistant)",
   BUILDER: "stage 72 (the builder chat)",
-  INTEGRATION_HOST: "stage 73 (connections)",
-  FAKE_ACCOUNT: "stage 73 (connections)",
-  FAKE_PROVIDER: "stage 73 (connections)",
+  // The connections process (CONNECTIONS) answers core's port; what still reaches the old host
+  // here is the host's own mail on a host of many clients and the providers' Worker callbacks.
+  INTEGRATION_HOST: "stage 73 step 6 (the host's mail) and step 9 (the old host deleted)",
 });
 
 /** Thrown by a binding the Node host has no version of yet. */

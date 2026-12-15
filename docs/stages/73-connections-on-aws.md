@@ -87,6 +87,33 @@ Durable Object are deleted.
 - **The text gatekeeper** ships with a fake provider only; a real provider is one more
   implementation of `TextProvider`.
 
+## The audit (step 1)
+
+Read from the code on 2026-12-15, per gatekeeper: what it keeps at rest, where it keeps it today,
+and where it goes in the connections process. "Kit" is the vendored `gatekeeper-kit`'s Durable
+Object key-value storage (the action journal, the hook delivery queue, credentials, observers).
+Everything in the last column is a row in the client's own schema, in Sydney with the fleet's
+Postgres; nothing leaves it but the call to the provider.
+
+| Gatekeeper | Keeps at rest today | Where today | In the connections process |
+| --- | --- | --- | --- |
+| integration host | the account stub, a staged account, a facet per resource (class stubs), hook controllers, the sync config and cursors, a staged connect's nonce hash | `IntegrationHost`'s storage, one object per connection | `core_connection_state` parts `meta`, `account`, `staged-account`, `resource`, `hook`, `r:<key>`; wake-ups are `connection-wake` jobs |
+| `webhook` | the endpoint's scheme and signing secret, counts, the last 100 events, seen ids for 30 days, the hook's initiator and its delivery queue | `WebhookEndpoint`, one object per endpoint id (global to a deployment) | config and counts in `core_connection_state` (`account`), the secret sealed in `core_connection_secret`, events and their ids in `core_connection_event` (built, step 3) |
+| `payments` | `events` (each verified event as JSON until delivered) and `seen` tables; the client's provider key and webhook secret; refunds in the kit's journal | `PaymentsEvents` SQLite; Worker secrets (`STRIPE_*`, `FAKE_WEBHOOK_SECRET`); kit | events in `core_connection_event`, keys sealed in `core_connection_secret`, the journal in `core_connection_action` (step 4) |
+| `text` | `seen`, `refs`, `stops` and `help` tables (hashes of numbers that said stop or help), events waiting for delivery naming a member's number, `code:`/`sent:`/`refuse:` keys, a sequence | `TextEvents` SQLite and key-value | the same as rows: events in `core_connection_event`, stops and refs in `core_connection_state` (step 5) |
+| `email-send` | a send history (recipients and subject, later scrubbed), the journal of messages waiting for approval, idempotency slots | kit | the journal in `core_connection_action`, slots and history in `core_connection_state` (step 6; the fake provider's outbox already does this) |
+| `email` (inbound) | the owner, the hook and a nonce; `email:` keys per message handed on; bodies in the host's bucket (`email-bodies/`) | its Durable Object; R2 | SES receiving into the fleet's bucket, then the host's ingest (step 6) |
+| `google` | `accessToken`, `refreshToken`, `grantedScopes`, `grantedResources`, `selfEmail`, `credentialsId`, `watch`, `cursor`, `syncAt`, Gmail's binding label, Chat's actions and conversations, the pending journal, observers | kit and its own keys | calendar only: tokens sealed, watch and cursor in `core_connection_state` (step 8); the rest deleted (decision 29) |
+| `microsoft` | the identity, requested scopes, the callback, a hook driver per resource, tokens through the kit | kit | as Google (step 8) |
+| `slack`, `slack-post` | tokens, team and enterprise ids, granted scopes, tracked conversations, the callback | kit | deleted (decision 29, step 9) |
+| `zoominfo` | tokens and their expiry, the PKCE verifier, the enrichment journal | kit | deleted (step 9) |
+| `mcp`, `websearch` | nothing of their own beyond the kit's observers | kit | deleted (step 9) |
+| `accounting` (fake), `booking-system` (fake) | the fake books' or site's `state`, `accounting-ref:` keys | their fakes' objects | deleted with their gatekeepers (step 9) |
+
+Our interface is `apps/runner/src/connections/gatekeeper.ts`: plain data in and out, a store, sealed
+secrets, a journal and an event store handed in by the process, and ids where the vendored one
+passed stubs.
+
 ## Decided by the owner
 
 From [ADR 1310](../adr/1310-one-target-aws.md) (2026-12-14), the numbers being its decisions:
@@ -290,14 +317,14 @@ Steps 4, 5 and 6 can run side by side after step 3.
 
 ## Status
 
-Spec agreed (2026-12-14). No build step is built yet. Each build step changes its own
+Spec agreed (2026-12-14). Each build step changes its own
 line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: stage 68 step 7 — Audit and spike: what each gatekeeper stores, our interface drafted, payments' provider code on Node, SES receiving
+- **Step 1** — built — commit cc0adc08d — The audit (branch `aws/73-connections`) above and our interface (`apps/runner/src/connections/gatekeeper.ts`). Deviation: the spike's live checks (payments' provider code against Stripe's test mode, SES receiving in Sydney, two-way texts with Telnyx) need accounts this branch has none of; payments' provider code runs on Node against its fake in step 4, the rest wait for their steps.
 
-- **Step 2** — not built — needs: step 1, stage 68 step 5, stage 70 step 5 — The connections process, with the fake provider
+- **Step 2** — built — commit cc0adc08d; commit b5d2d0a4b — The connections process (branch `aws/73-connections`) (`apps/runner/src/connections/`): `core_connection_state`, `_secret`, `_action` and `_event` (migration 1790, in the 1790s the coordinator gave this branch, beside block CU's claim), credentials sealed with AES-GCM under `CONNECTIONS_KEY` and bound to the client, connection and name, an advisory lock per connection, wake-ups as `connection-wake` jobs, the local call over a Unix socket, `integrationRuntime` over it when `CONNECTIONS` is bound, and the fake provider as a module; `COS_ROLE=connections` on the Node host (`all` runs it in process; development without a key gets one per start). Deviations: (1) the deploy side (the container unit, the socket volume and the key in SSM) is stage 70 step 5's, not built; (2) the old `IntegrationHost` path stays for the Workers host and the tests still on Workers until step 9; (3) the fake provider's mailboxes are in the process's memory (a fake, development and tests only) and its Slack resource is gone (decision 29); (4) the lock is re-entrant within one call, so an operation a call invokes on the same connection runs, as a Durable Object's own calls did; (5) the host's own mail (`con_host_mail`) stays on the old host until step 6. Tests moved to Node: integrations, run-as, callbacks-one-address and the others that reach only the fake provider (test/on-workers.ts lists what waits for steps 4 to 9, with its step).
 
-- **Step 3** — not built — needs: step 2 — Inbound webhooks: pass through, verify, store, deliver
+- **Step 3** — built — commit cc0adc08d; commit b5d2d0a4b — Inbound webhooks (branch `aws/73-connections`): `/gatekeeper/webhook/in/<id>` passes through web unchanged, the module verifies with the endpoint's sealed secret, stores the event with its id and its `connection-event` job in one transaction, and the job delivers it to the event log (applied once by its id); the `cos-gatekeeper-webhook` Worker, its Durable Object and its Workers tests are deleted, its schemes, shaping and types kept in `packages/gatekeeper-webhook` and tested in Node. Deviations: an endpoint now belongs to its connection in the client's schema (it was global to a deployment) and receives only while bound; `subscribe()` is kept for agents but does nothing, as a bound endpoint already delivers.
 
 - **Step 4** — not built — needs: step 3 — Payments
 

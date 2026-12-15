@@ -1,5 +1,5 @@
 // The Node host's settings (stage 68 step 7): the process environment, read once by the entry, as
-// the role, the database and the `Env` vars; `connections` reserved for stage 73; the local
+// the role, the database and the `Env` vars; the connections process's key and socket (stage 73); the local
 // sandbox refused outside development and tests (criterion 12, with step 10).
 
 import { describe, expect, it } from "vitest";
@@ -14,7 +14,9 @@ import {
 const base = { COS_ROLE: "all", DATABASE_URL: "postgres://u:p@127.0.0.1:1/cos" };
 
 describe("the role a process runs", () => {
-  it("is web, worker or all", () => {
+  it("is web, worker, all or connections", () => {
+    expect(parseRole("connections")).toBe("connections");
+    expect([servesHttp("connections"), runsWorker("connections")]).toEqual([false, false]);
     expect(parseRole("web")).toBe("web");
     expect(parseRole("worker")).toBe("worker");
     expect(parseRole(" all ")).toBe("all");
@@ -30,11 +32,42 @@ describe("the role a process runs", () => {
     ]);
   });
 
-  it("refuses connections, which is stage 73's, and anything else", () => {
-    expect(() => parseRole("connections")).toThrow(/stage 73/);
-    expect(() => parseRole("")).toThrow(/COS_ROLE must be one of web, worker, all/);
+  it("refuses anything else", () => {
+    expect(() => parseRole("")).toThrow(/COS_ROLE must be one of web, worker, all, connections/);
     expect(() => parseRole(undefined)).toThrow(/COS_ROLE/);
     expect(() => parseRole("runner")).toThrow(/COS_ROLE/);
+  });
+});
+
+describe("the connections process's settings (stage 73)", () => {
+  const key = `${"a".repeat(43)}=`;
+  it("gives the key only to the connections process, and keeps both out of Env", () => {
+    const settings = readSettings({
+      ...base,
+      COS_ROLE: "connections",
+      CONNECTIONS_KEY: key,
+      COS_CONNECTIONS_SOCKET: "/run/cos/connections.sock",
+    });
+    expect(settings.connections).toEqual({ key, socket: "/run/cos/connections.sock" });
+    expect(settings.vars.CONNECTIONS_KEY).toBeUndefined();
+    expect(settings.vars.COS_CONNECTIONS_SOCKET).toBeUndefined();
+    for (const role of ["web", "worker"]) {
+      expect(() => readSettings({ ...base, COS_ROLE: role, CONNECTIONS_KEY: key })).toThrow(
+        /connections process only/,
+      );
+    }
+    expect(
+      readSettings({ ...base, COS_ROLE: "web", COS_CONNECTIONS_SOCKET: "/s" }).connections,
+    ).toEqual({ key: null, socket: "/s" });
+  });
+
+  it("refuses a connections process without its key or its socket", () => {
+    expect(() => readSettings({ ...base, COS_ROLE: "connections", CONNECTIONS_KEY: key })).toThrow(
+      /COS_CONNECTIONS_SOCKET/,
+    );
+    expect(() =>
+      readSettings({ ...base, COS_ROLE: "connections", COS_CONNECTIONS_SOCKET: "/s" }),
+    ).toThrow(/CONNECTIONS_KEY/);
   });
 });
 

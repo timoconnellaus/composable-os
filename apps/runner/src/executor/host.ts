@@ -46,6 +46,7 @@ import { type CrmDb, jsonColumnOf } from "@composable-os/db";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { inClientScope } from "../client-scope.ts";
+import { connectionsOf, connectionsRuntime } from "../connections/client.ts";
 import { runModelRole } from "../extensions/ai.ts";
 import { CODE_MAX_CALLS } from "../extensions/code-mode.ts";
 import { embedsFromEvents } from "../extensions/embeddings.ts";
@@ -732,10 +733,15 @@ export class RunHost extends RpcTarget {
       }
       let off = prepared.off;
       for (const row of prepared.toSend) {
-        const outcome = await hostFor(env, connection.connectionId).sendRoutineMail({
-          id: row.id,
-          resource: connection.resource,
-        });
+        // On Node through the connections process (stage 73); on Workers its integration host.
+        const connections = connectionsOf(env);
+        const input = { id: row.id, resource: connection.resource };
+        const outcome = connections
+          ? await connectionsRuntime(env, connections).sendRoutineMessage({
+              connectionId: connection.connectionId,
+              ...input,
+            })
+          : await hostFor(env, connection.connectionId).sendRoutineMail(input);
         if (outcome.status === "sent") sent += 1;
         else if (outcome.status === "waiting") held += 1;
         else if (outcome.status === "off") off = true;

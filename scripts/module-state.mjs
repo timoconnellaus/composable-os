@@ -142,6 +142,14 @@ export const MODULE_STATE = {
   "apps/app/src/server/request-env.ts#inFlight": ["call", "one object per request in flight"],
 
   // --- apps/runner ---------------------------------------------------------------------------
+  "apps/runner/src/connections/lock.ts#held": [
+    "call",
+    "the connection locks one call holds (an AsyncLocalStorage), keyed by schema and connection",
+  ],
+  "apps/runner/src/connections/modules/fake.ts#mailboxes": [
+    "independent",
+    "the fake provider's mailboxes by address: development and tests only, never on a host of many clients (ADR 0616)",
+  ],
   "apps/runner/src/automations/engine.ts#engines": [
     "client",
     "each scope's workflow engine, by the scope's database handle (stage 68 step 8)",

@@ -3,21 +3,22 @@
 // recreates after a restart, outbound items through the approval queue, hooks, and sync with
 // restricted reads that are never written anywhere.
 
-import { abortAllDurableObjects, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { env, exports } from "cloudflare:workers";
 import { type ActingUser, invokeByName, PendingApprovalError } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeProviderStub } from "../src/integrations/fake.ts";
-import { blobStore, hostFor, integrationRuntime } from "../src/integrations/runtime.ts";
-import { extensionHost } from "../src/runner.ts";
+import { connectionsOf } from "../src/connections/client.ts";
+import { fakeProviderStub } from "../src/connections/modules/fake.ts";
+import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner, { extensionHost } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, createMember, db, unique } from "./helpers.ts";
+import { drainJobs } from "./jobs.ts";
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 
 let admin: ActingUser;
 let member: ActingUser;
@@ -202,8 +203,7 @@ describe("the host owns facets", () => {
     });
     expect(before.value.map((m) => m.subject)).toEqual(["Hello there"]);
 
-    // Restart every Durable Object: the host must rebuild facets from stored class stubs.
-    await abortAllDurableObjects();
+    // Nothing is held between calls: each call reads the connection's rows again.
     const after = await op<{ value: unknown[] }>(member, "integration.call", {
       connectionId: connection.id,
       resource: mailbox,
@@ -472,37 +472,49 @@ describe("sync", () => {
     expect(row).toMatchObject({ type: "meeting", subject: "Intro call", disclosure: "metadata" });
   });
 
-  it("an expired connection stops polling with no alarm left, and carries on once restored", async () => {
+  it("an expired connection stops polling with no wake-up left, and carries on once restored", async () => {
     const { connection, mailbox } = await syncedConnection(member);
     await op(member, "connection.setSync", { id: connection.id, mail: mailbox, calendar: null });
     await op(member, "connection.syncNow", { id: connection.id });
-    const stub = hostFor(env, connection.id);
-    const alarm = () => runInDurableObject(stub, (_host, state) => state.storage.getAlarm());
-    const lastRun = () =>
-      runInDurableObject(
-        stub,
-        async (_host, state) =>
-          (await state.storage.get<{ mail?: { lastRunAt?: string } }>("sync"))?.mail?.lastRunAt,
+    const process = connectionsOf(env);
+    const scope = jobScopeOf(env);
+    const wakeUp = () =>
+      rawSql.first<{ due_at: string }>(
+        "SELECT due_at FROM core_jobs WHERE kind = 'connection-wake' AND key = ? AND state = 'waiting'",
+        connection.id,
       );
-    expect(await alarm()).not.toBeNull();
+    const lastRun = async () => {
+      const row = await rawSql.first<{ value: unknown }>(
+        "SELECT value FROM core_connection_state WHERE connection_id = ? AND part = 'meta' AND key = 'sync'",
+        connection.id,
+      );
+      return (jsonColumn(row?.value) as { mail?: { lastRunAt?: string } } | null)?.mail?.lastRunAt;
+    };
+    const wakeNow = async () => {
+      await rawSql.run(
+        "UPDATE core_jobs SET due_at = now() WHERE kind = 'connection-wake' AND key = ? AND state = 'waiting'",
+        connection.id,
+      );
+      await drainJobs();
+    };
+    expect(await wakeUp()).not.toBeNull();
 
-    // The provider says the credentials expired: the next pass pulls nothing and sets no alarm,
-    // so the object is not woken every 15 minutes to fail (docs/cloudflare-costs.md).
-    await stub.credentialsChanged("expired");
+    // The provider says the credentials expired: the next pass pulls nothing and leaves no
+    // wake-up, so the connection is not woken every 15 minutes to fail.
+    await process?.credentialsChanged?.({ connectionId: connection.id, state: "expired" }, scope);
     const before = await lastRun();
-    await runInDurableObject(stub, (_host, state) => state.storage.setAlarm(Date.now()));
-    expect(await runDurableObjectAlarm(stub)).toBe(true);
-    expect(await alarm()).toBeNull();
+    await wakeNow();
+    expect(await wakeUp()).toBeNull();
     expect(await lastRun()).toBe(before);
 
     // Restored: the loop starts again within seconds and re-arms after its pass.
-    await stub.credentialsChanged("restored");
-    const soon = await alarm();
+    await process?.credentialsChanged?.({ connectionId: connection.id, state: "restored" }, scope);
+    const soon = await wakeUp();
     expect(soon).not.toBeNull();
-    expect(soon ?? 0).toBeLessThanOrEqual(Date.now() + 5_000);
-    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(Date.parse(String(soon?.due_at))).toBeLessThanOrEqual(Date.now() + 5_000);
+    await wakeNow();
     expect(await lastRun()).not.toBe(before);
-    expect(await alarm()).not.toBeNull();
+    expect(await wakeUp()).not.toBeNull();
   });
 
   it("disconnect revokes the account and stops the host", async () => {
@@ -576,7 +588,18 @@ describe("inbound webhooks (the real webhook gatekeeper)", () => {
       );
     const body = JSON.stringify({ id: "evt_1", amount: 42 });
     expect((await post(body, await sign("wrong-secret", body))).status).toBe(401);
-    expect((await post(body, await sign(secret, body))).status).toBe(200);
+    const accepted = await post(body, await sign(secret, body));
+    expect(accepted.status).toBe(200);
+    const { id: eventId } = (await accepted.json()) as { id: string };
+    // Stored with its id, in one transaction with the job that delivers it (stage 73 step 3).
+    expect(
+      await rawSql.first(
+        "SELECT type, delivered_at FROM core_connection_event WHERE connection_id = ? AND event_id = ?",
+        id,
+        eventId,
+      ),
+    ).toMatchObject({ type: "invoice.paid", delivered_at: null });
+    await drainJobs();
 
     const events = async () =>
       (
@@ -591,6 +614,34 @@ describe("inbound webhooks (the real webhook gatekeeper)", () => {
       type: "invoice.paid",
       payload: { payload: { amount: 42 } },
     });
+
+    // The provider sends it again (no webhook id, so its body's signature repeats): with a
+    // provider id it is acknowledged and stored once, and delivery applies once.
+    const again = JSON.stringify({ id: "evt_2", amount: 7 });
+    const twice = async () =>
+      runner.gatekeeperFetch(
+        "webhook",
+        new Request(`http://crm.test/gatekeeper/webhook/in/${endpointId}`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-webhook-signature": `sha256=${await sign(secret, again)}`,
+            "x-webhook-event": "invoice.paid",
+            "x-webhook-id": "evt_2",
+          },
+          body: again,
+        }),
+      );
+    expect(await (await twice()).json()).toEqual({ ok: true, id: "evt_2" });
+    expect(await (await twice()).json()).toEqual({ ok: true, id: "evt_2", duplicate: true });
+    await drainJobs();
+    expect(await events()).toHaveLength(2);
+    expect(
+      await rawSql.first(
+        "SELECT count(*)::int AS n FROM core_connection_event WHERE connection_id = ? AND delivered_at IS NULL",
+        id,
+      ),
+    ).toEqual({ n: 0 });
   });
 });
 

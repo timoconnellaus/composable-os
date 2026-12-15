@@ -62,7 +62,6 @@ Object.assign(KEPT, {
     "stages 72 and 97: the setup file of the app's Workers suites, deleted with the last",
   "apps/runner/test/workers-env.ts": `${S73}: the setup file of the runner's Workers suites`,
   "apps/runner/test/worker.ts": `${S73}: the main module of the runner's Workers suite`,
-  "apps/runner/test/fake-connection.ts": S73,
   "apps/runner/test/products/runtime.ts": `${S73}: the products suite deploys through the integration host`,
   "apps/runner/vitest.two-client.config.ts": S73,
 });

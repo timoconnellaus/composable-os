@@ -26,11 +26,13 @@ import {
 import { jsonColumn } from "@composable-os/db";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { fakeProviderStub } from "../src/integrations/fake.ts";
+import { fakeProviderStub } from "../src/connections/modules/fake.ts";
 import { HostQueue } from "../src/integrations/queue.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, unique } from "./helpers.ts";
 import { meterStatements } from "./statement-meter.ts";
 
@@ -116,9 +118,7 @@ beforeEach(async () => {
     "connection.create",
     { vendor: "fake", scope: "org", sharingLevel: "full" },
   );
-  const runner = (await import("cloudflare:workers")).exports.default as unknown as {
-    gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-  };
+  const runner = new Runner(executionContext(), env as unknown as Env);
   const url = `http://crm.test${created.connect.url}`;
   await runner.gatekeeperFetch("fake", new Request(url));
   const done = await runner.gatekeeperFetch(
