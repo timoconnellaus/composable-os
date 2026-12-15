@@ -7,6 +7,7 @@
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import { open, unique } from "./helpers.ts";
 import { runMinuteCron } from "./integration-helpers.ts";
+import { byName } from "./names.ts";
 
 async function op<T>(request: APIRequestContext, name: string, input: unknown, ok = true) {
   const response = await request.post(`/api/v1/op/${name}`, {
@@ -110,6 +111,10 @@ test("staff swap the coach on one class, then move the series: the class moves a
     "type",
     "time",
   );
+  // The form names what it draws from the object (ADR 1320): the dialog and the Coach field.
+  const dialog = byName(page, "dialog:bookings.series.new");
+  await expect(dialog).toBeVisible();
+  await expect(byName(dialog, "field:bookings.series.staffMember")).toContainText("Coach");
   await page.keyboard.press("Escape");
 
   // The series moves to 13:00, on its page: its stored "12:00" reads as a clock time, and the
@@ -117,7 +122,8 @@ test("staff swap the coach on one class, then move the series: the class moves a
   await open(page, `/x/bookings.series/${series.id}`);
   await expect(page.locator('[data-field="time"]')).toHaveText(/12:00\spm/);
   await editDetails(page, async (form) => {
-    const time = form.getByLabel("Starts at (local time)");
+    await expect(byName(page, "form:bookings.series")).toBeVisible();
+    const time = byName(form, "field:bookings.series.time").getByLabel("Starts at (local time)");
     await expect(time).toHaveAttribute("type", "time");
     await expect(time).toHaveValue("12:00");
     await time.fill("13:00");
