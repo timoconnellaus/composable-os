@@ -11,12 +11,10 @@ ENV CI=1 \
     NODE_ENV=production \
     PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH
-# tini reaps what a run's killed process group leaves (supervise.ts): as a subreaper (-s), since in
-# Lambda it is not process 1.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends tini \
-    && rm -rf /var/lib/apt/lists/* \
-    && corepack enable
+# No init process: Lambda refuses a child subreaper (tini -s failed to start there, 2026-12-15),
+# and none is needed: the function's process exits after each invocation, so what a run's killed
+# process group leaves (supervise.ts) ends with the environment's process.
+RUN corepack enable
 
 WORKDIR /platform
 COPY . .
@@ -36,5 +34,4 @@ RUN useradd --create-home --uid 10001 checks
 USER checks
 
 WORKDIR /platform/apps/checks
-ENTRYPOINT ["/usr/bin/tini", "-s", "--"]
-CMD ["node", "bundle/lambda.mjs"]
+ENTRYPOINT ["node", "bundle/lambda.mjs"]
