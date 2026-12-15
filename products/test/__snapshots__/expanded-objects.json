@@ -4588,6 +4588,472 @@
       }
     ]
   },
+  "feedback.comment": {
+    "description": "What a reviewer said is wrong with one element of a screen, with the element's names, the screen's address, width, theme and platform, who made it, recent errors and a picture. Open, seen, working on it, fixed or done; replies thread under it.",
+    "fields": {
+      "title": {
+        "description": "The first line of what was said, set when the comment is made.",
+        "label": "Comment",
+        "readOnly": true,
+        "type": "text"
+      },
+      "words": {
+        "description": "What the reviewer said, as they wrote it.",
+        "label": "What is wrong",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "state": {
+        "default": "open",
+        "label": "State",
+        "options": [
+          {
+            "color": "orange",
+            "label": "Open",
+            "value": "open"
+          },
+          {
+            "color": "blue",
+            "label": "Seen",
+            "value": "seen"
+          },
+          {
+            "color": "purple",
+            "label": "Working on it",
+            "value": "working"
+          },
+          {
+            "color": "green",
+            "label": "Fixed",
+            "value": "fixed"
+          },
+          {
+            "color": "gray",
+            "label": "Done",
+            "value": "done"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      },
+      "screen": {
+        "description": "The screen's name (screen:<slice>/<place>), the first of the chain.",
+        "label": "Screen",
+        "readOnly": true,
+        "type": "text"
+      },
+      "element": {
+        "description": "The pinned element's own name (field:bookings.series.staffMember).",
+        "label": "Element",
+        "readOnly": true,
+        "type": "text"
+      },
+      "context": {
+        "description": "The element's chain of names from the screen down, where on it the pin is, and the console errors and failed requests just before the comment.",
+        "label": "What was on the screen",
+        "maxBytes": 131072,
+        "readOnly": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "chain": {
+                "description": "The names from the screen down to the pinned element (ADR 1320).",
+                "max": 20,
+                "min": 1,
+                "of": {
+                  "max": 200,
+                  "min": 1,
+                  "type": "text"
+                },
+                "type": "array"
+              },
+              "pin": {
+                "description": "Where on the element the pin is, from its top left (0 to 1).",
+                "fields": {
+                  "x": {
+                    "max": 1,
+                    "min": 0,
+                    "type": "number"
+                  },
+                  "y": {
+                    "max": 1,
+                    "min": 0,
+                    "type": "number"
+                  }
+                },
+                "optional": true,
+                "type": "object"
+              },
+              "consoleErrors": {
+                "max": 20,
+                "of": {
+                  "fields": {
+                    "message": {
+                      "max": 2000,
+                      "multiline": true,
+                      "type": "text"
+                    },
+                    "at": {
+                      "max": 40,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "failedRequests": {
+                "max": 20,
+                "of": {
+                  "fields": {
+                    "method": {
+                      "max": 10,
+                      "type": "text"
+                    },
+                    "url": {
+                      "max": 2000,
+                      "type": "text"
+                    },
+                    "status": {
+                      "integer": true,
+                      "max": 999,
+                      "min": 0,
+                      "type": "number"
+                    },
+                    "at": {
+                      "max": 40,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "address": {
+        "description": "The screen's URL when the comment was made.",
+        "label": "Address",
+        "readOnly": true,
+        "type": "text"
+      },
+      "width": {
+        "description": "How wide the screen was, in CSS pixels.",
+        "label": "Width",
+        "max": 10000,
+        "min": 0,
+        "readOnly": true,
+        "step": 1,
+        "type": "number"
+      },
+      "theme": {
+        "label": "Theme",
+        "options": [
+          {
+            "label": "Light",
+            "value": "light"
+          },
+          {
+            "label": "Dark",
+            "value": "dark"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "platform": {
+        "default": "web",
+        "label": "Platform",
+        "options": [
+          {
+            "label": "Web",
+            "value": "web"
+          },
+          {
+            "label": "Phone",
+            "value": "phone"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "role": {
+        "description": "The role the reviewer was signed in with (admin, member, a pack role).",
+        "label": "Signed in as",
+        "readOnly": true,
+        "type": "text"
+      },
+      "madeBy": {
+        "description": "The staff account that made the comment, set by the host's caller.",
+        "label": "Made by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "madeByName": {
+        "label": "Made by",
+        "readOnly": true,
+        "snapshotOf": "madeBy",
+        "type": "text"
+      },
+      "picture": {
+        "description": "The picture of the screen with the pin: a record file's id (fil_…).",
+        "internal": true,
+        "label": "Picture",
+        "readOnly": true,
+        "type": "text"
+      },
+      "whatChanged": {
+        "description": "What the fix changed, said when the comment is moved to fixed.",
+        "label": "What changed",
+        "type": "longText"
+      },
+      "lastReplyAt": {
+        "label": "Last reply",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "lastReplyAsks": {
+        "default": false,
+        "description": "The latest reply is a question for the reviewer.",
+        "label": "Last reply asks",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "waiting": {
+        "description": "The latest reply asks a question, and nobody has answered it yet: the comment waits for the reviewer.",
+        "expression": "coalesce(lastReplyAsks, false) == true && coalesce(state, \"open\") != \"done\"",
+        "label": "Waiting for you",
+        "type": "formula"
+      },
+      "changedAt": {
+        "description": "When it was added, moved or replied to last.",
+        "label": "Last change",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "lastChange": {
+        "label": "What changed last",
+        "options": [
+          {
+            "label": "Added",
+            "value": "added"
+          },
+          {
+            "label": "Moved",
+            "value": "moved"
+          },
+          {
+            "label": "Replied to",
+            "value": "replied"
+          },
+          {
+            "label": "Answered",
+            "value": "answered"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "changedByAgent": {
+        "default": false,
+        "description": "The last change was an agent's (the assistant or an MCP client).",
+        "label": "Changed last by an agent",
+        "readOnly": true,
+        "type": "boolean"
+      }
+    },
+    "icon": "message-square",
+    "indexes": [
+      [
+        "state",
+        "changedAt"
+      ],
+      [
+        "screen",
+        "state"
+      ],
+      [
+        "changedAt"
+      ],
+      [
+        "lastReplyAsks"
+      ]
+    ],
+    "label": "Review comment",
+    "plural": "Review comments",
+    "states": {
+      "create": {
+        "requires": [
+          "words"
+        ]
+      },
+      "field": "state",
+      "initial": "open",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "open",
+          "to": "seen"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": [
+            "open",
+            "seen"
+          ],
+          "to": "working"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": [
+            "open",
+            "seen",
+            "working"
+          ],
+          "requires": [
+            "whatChanged"
+          ],
+          "to": "fixed"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "from": [
+            "open",
+            "seen",
+            "working",
+            "fixed"
+          ],
+          "to": "done",
+          "tools": [
+            "commentDone"
+          ]
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": [
+            "seen",
+            "working",
+            "fixed",
+            "done"
+          ],
+          "to": "open"
+        }
+      ]
+    },
+    "titleField": "title"
+  },
+  "feedback.reply": {
+    "description": "One reply in a review comment's thread: what was said, by whom, whether it asks the reviewer a question or answers one, and the move it made.",
+    "fields": {
+      "title": {
+        "label": "Reply",
+        "readOnly": true,
+        "type": "text"
+      },
+      "comment": {
+        "description": "The review comment it belongs to, set when it is made.",
+        "label": "Comment",
+        "readOnly": true,
+        "to": "feedback.comment",
+        "type": "relation"
+      },
+      "words": {
+        "label": "What was said",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "asks": {
+        "default": false,
+        "description": "It is a question the reviewer is asked to answer.",
+        "label": "Asks",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "answers": {
+        "default": false,
+        "description": "A person's reply to a comment that was waiting for them.",
+        "label": "Answers",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "byAgent": {
+        "default": false,
+        "description": "Said by an agent (the assistant or an MCP client), not a person.",
+        "label": "From an agent",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "author": {
+        "label": "By",
+        "readOnly": true,
+        "type": "user"
+      },
+      "authorName": {
+        "label": "By",
+        "readOnly": true,
+        "snapshotOf": "author",
+        "type": "text"
+      },
+      "moved": {
+        "label": "Moved it to",
+        "options": [
+          {
+            "label": "Open",
+            "value": "open"
+          },
+          {
+            "label": "Seen",
+            "value": "seen"
+          },
+          {
+            "label": "Working on it",
+            "value": "working"
+          },
+          {
+            "label": "Fixed",
+            "value": "fixed"
+          },
+          {
+            "label": "Done",
+            "value": "done"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "at": {
+        "label": "When",
+        "readOnly": true,
+        "type": "datetime"
+      }
+    },
+    "icon": "message-circle",
+    "indexes": [
+      [
+        "comment",
+        "at"
+      ]
+    ],
+    "label": "Reply",
+    "plural": "Replies",
+    "titleField": "title"
+  },
   "forms.form": {
     "byHand": {
       "fields": [

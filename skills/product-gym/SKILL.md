@@ -1,6 +1,6 @@
 ---
 name: product-gym
-description: What the Gym product is - who it is for, its 12 packs, the gym's words, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
+description: What the Gym product is - who it is for, its 14 packs, the gym's words, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
 ---
 
 # The Gym product
@@ -19,7 +19,7 @@ The Gym is one definition, `products/gym/product.ts`, built once; every gym runs
 
 ## Packs
 
-The 12 packs in `product.ts`. Each is **general** (a business of another kind would install it
+The 14 packs in `product.ts`. Each is **general** (a business of another kind would install it
 unchanged) or **domain** (serves one kind of business); see
 [General pack and domain pack](../../CONTEXT.md).
 
@@ -30,12 +30,14 @@ unchanged) or **domain** (serves one kind of business); see
 | `courses` | general | Video courses sold singly or in bundles, watched lesson by lesson |
 | `dailychecks` | general | Opening, closing and cleaning checklists, ticked off each day |
 | `equipment` | general | A register of the gym's equipment and the faults reported on it |
+| `feedback` | general | Review comments on the running app, for building it: on local development and staging only, never used by a live gym (stage 98) |
 | `forms` | general | Enquiry, sign-up and feedback forms and their answers |
 | `knowledge` | general | Staff procedures read and confirmed, and help pages for members |
 | `memberships` | general | Membership plans paid monthly and class passes bought once |
 | `programs` | domain | The exercise bank, programs and logged training |
 | `rostering` | general | Who works when: duties, shifts, offers, time off |
 | `shop` | general | Things sold online or in person, stock, and shipments to send |
+| `signage` | general | The screens on the gym's walls (its TV) |
 | `ticketing` | general | Events, ticket types and tickets, with check-in at the door |
 
 ## Words

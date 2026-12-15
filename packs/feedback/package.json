@@ -1,0 +1,30 @@
+{
+  "name": "@composable-os/pack-feedback",
+  "version": "0.1.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "description": "Feedback: review comments on the running app (stage 98). A comment pins what is wrong to an element of a screen, with the element's names, the screen's address, width, theme and platform, who made it, recent console errors and failed requests, and a picture; replies thread under it, an agent's reply may ask a question, and the comment moves from open through seen, working on it and fixed to done (done only by a person). Its tools run only on a test environment. Bundled as source into cos-runner.",
+  "composableOs": {
+    "optional": true,
+    "label": "Feedback",
+    "description": "Review comments pinned to what is wrong on a screen, with replies and questions, moved from open to done. On local development and staging only."
+  },
+  "scripts": {
+    "typecheck": "tsgo --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@composable-os/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.5.1",
+    "@cloudflare/workers-types": "5.20261104.1",
+    "@composable-os/config": "workspace:*",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

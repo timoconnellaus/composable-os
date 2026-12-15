@@ -638,6 +638,16 @@ export const toolManifestSchema = z.object({
   live: z.literal(true).optional(),
   /** Every successful call of this read is audited, a person's included (ADR 0756). */
   auditReads: z.literal(true).optional(),
+  /** Refused by the host outside a test environment (ADR 1325). */
+  testOnly: z.literal(true).optional(),
+  /** A read the host runs again until its answer has something, or the time is up (ADR 1325). */
+  waits: z
+    .object({
+      until: z.string().min(1).max(40),
+      maxSeconds: z.number().min(1).max(60),
+      everySeconds: z.number().min(0.25).max(10),
+    })
+    .optional(),
   inputSchema: jsonSchemaObject,
   outputSchema: jsonSchemaObject,
 });
@@ -1281,6 +1291,8 @@ export function toManifest(extension: Extension): ExtensionManifest {
           ...(tool.redactResult?.length ? { redactResult: [...tool.redactResult] } : {}),
           ...(tool.live ? { live: true as const } : {}),
           ...(tool.auditReads ? { auditReads: true as const } : {}),
+          ...(tool.testOnly ? { testOnly: true as const } : {}),
+          ...(tool.waits ? { waits: { ...tool.waits } } : {}),
           ...(tool.customerFields
             ? {
                 customerFields: Object.fromEntries(
@@ -3388,6 +3400,30 @@ function validateWhole(
         `tools.${name}.auditReads`,
         "auditReads is for a read tool: every call of a tool that writes is audited already",
       );
+    }
+    // A read the host waits on (ADR 1325): a read, its `until` a key of its answer, and an input
+    // that takes the caller's `waitSeconds`.
+    if (tool.waits) {
+      const out = (tool.outputSchema.properties ?? {}) as Record<string, unknown>;
+      const inp = (tool.inputSchema.properties ?? {}) as Record<string, unknown>;
+      if (tool.risk !== "read") {
+        contract(`tools.${name}.waits`, "waits is for a read tool: the host runs it again");
+      }
+      if (!Object.hasOwn(out, tool.waits.until)) {
+        contract(
+          `tools.${name}.waits.until`,
+          `"${tool.waits.until}" is not a key of the tool's answer`,
+        );
+      }
+      if (!Object.hasOwn(inp, "waitSeconds")) {
+        contract(
+          `tools.${name}.waits`,
+          "A tool the host waits on takes the input key waitSeconds (an optional number), so a caller may shorten the wait",
+        );
+      }
+      if (tool.waits.everySeconds > tool.waits.maxSeconds) {
+        contract(`tools.${name}.waits.everySeconds`, "everySeconds is longer than maxSeconds");
+      }
     }
     // Answer keys the host never keeps (ADR 0628): each a key of the tool's answer.
     for (const field of tool.redactResult ?? []) {

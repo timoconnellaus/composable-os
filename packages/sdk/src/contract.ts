@@ -972,7 +972,33 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
    * it only adds to the audit trail, so any extension may declare it.
    */
   auditReads?: boolean;
+  /**
+   * Only on a test environment (stage 98, ADR 1325): local development or a staging client, never
+   * a live one. Everywhere else the host refuses every call, whoever makes it, before the tool
+   * runs. For what exists to build and review the product (Feedback's review comments). It only
+   * narrows who may call, so any extension may declare it.
+   */
+  testOnly?: boolean;
+  /**
+   * A read the host waits on (stage 98, ADR 1325): while the answer's `until` key is empty (an
+   * empty list, `false`, `null`), the host runs the tool again every `everySeconds` until it is
+   * not, or until `maxSeconds` (at most 60) have passed since the call, and answers the last run.
+   * The caller may shorten the wait with the input key `waitSeconds` (0: answer at once). Each run
+   * is an ordinary short run of the tool: the waiting is the host's, never the sandbox's. Risk
+   * `read` only.
+   */
+  waits?: ToolWaits;
   handler(input: z.output<In>, ctx: ExtensionContext): Promise<z.input<Out>> | z.input<Out>;
+}
+
+/** How the host waits on a read tool (`ToolSpec.waits`, ADR 1325). */
+export interface ToolWaits {
+  /** A key of the answer: the host answers once it is not empty. */
+  until: string;
+  /** The longest wait, in seconds: 1 to 60. */
+  maxSeconds: number;
+  /** How often the host runs the tool again, in seconds: 0.25 to 10. */
+  everySeconds: number;
 }
 
 /**
@@ -1141,7 +1167,18 @@ export interface ScreenViewSpec {
  * ticked at the door. Absent in automations and in a manifest evaluation.
  */
 export type StartedBy =
-  | { readonly kind: "staff"; readonly userId: string; readonly name: string }
+  | {
+      readonly kind: "staff";
+      readonly userId: string;
+      readonly name: string;
+      /**
+       * Who at that account asked (stage 98, ADR 1325): the person (`human`), the assistant or an
+       * MCP client acting for them. For recording who said something (an agent's reply on a
+       * review comment), never for deciding who may: that is `humanOnly` and the declared moves.
+       * Absent from a host older than it.
+       */
+      readonly actor?: "human" | "assistant" | "mcp";
+    }
   | { readonly kind: "customer" }
   | { readonly kind: "public" }
   | { readonly kind: "device"; readonly deviceId: string; readonly name: string };

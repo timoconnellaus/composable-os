@@ -78,7 +78,15 @@ export interface TestHostOptions {
    * so a pack's test checks which kind, record, message and values it asked for.
    */
   routineMail?: (send: RoutineSendInput) => RoutineSendResult | Promise<RoutineSendResult>;
+  /**
+   * Whether this host is a test environment (local development, a staging client: ADR 1325).
+   * Default true; false refuses every `testOnly` tool, as a live host does.
+   */
+  testEnvironment?: boolean;
 }
+
+/** Who at a staff account calls a tool in `runTool` (ADR 1325); default `human`. */
+export type TestActor = "human" | "assistant" | "mcp" | "automation" | "extension";
 
 /** A routine email an automation asked the host to send (`ctx.routineMail.send`). */
 export interface RoutineSend extends RoutineSendInput {
@@ -170,7 +178,11 @@ export interface TestHost {
    * Runs a tool like the host does: input and output validated, ctx from in-memory modules.
    * `caller` is who started it (`ctx.caller`, ADR 0436); default the staff user `usr_admin`.
    */
-  runTool<T = unknown>(tool: string, input: unknown, options?: { caller?: StartedBy }): Promise<T>;
+  runTool<T = unknown>(
+    tool: string,
+    input: unknown,
+    options?: { caller?: StartedBy; actor?: TestActor },
+  ): Promise<T>;
   /**
    * What the last `runTool` watched (`ctx.live.watch`, ADR 1030), `[object, field, value]` each,
    * checked as the host checks them: the tool declares `live: true` and the field is in the
@@ -230,6 +242,7 @@ function objectOf(operation: string, input: Record<string, unknown>): string | n
 let sequence = 0;
 
 export function createTestHost(extension: Extension, options: TestHostOptions = {}): TestHost {
+  const options_ = options;
   const { manifest: validated, issues } = validateManifest(toManifest(extension), options.validate);
   const declared = validated ?? toManifest(extension);
   // The live manifest, as the host stores it: the parts on merged in (every part by default).
@@ -1075,33 +1088,87 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
     async runTool<T>(
       tool: string,
       input: unknown,
-      options: { caller?: StartedBy } = {},
+      options: { caller?: StartedBy; actor?: TestActor } = {},
     ): Promise<T> {
-      const caller = options.caller ?? { kind: "staff", userId: "usr_admin", name: "Admin" };
+      const actor = options.actor ?? "human";
+      const given = options.caller ?? { kind: "staff", userId: "usr_admin", name: "Admin" };
+      // Who at the account asked, as the host passes it (ADR 1325); none for code.
+      const caller: StartedBy =
+        given.kind === "staff" &&
+        given.actor === undefined &&
+        actor !== "automation" &&
+        actor !== "extension"
+          ? { ...given, actor }
+          : given;
       offPart("tools", tool);
-      runningTool = tool;
-      const response = await runExtension(
-        extension,
-        { kind: "tool", tool, input, caller },
-        raw,
-      ).finally(() => {
-        runningTool = null;
-      });
-      if (!response.ok) {
+      const declared = manifest.tools[tool];
+      // As the host refuses them, before the tool runs: a person's own tool (ADR 0512) called by
+      // anyone else, and a test environment's tool on a live host (ADR 1325).
+      if (declared?.humanOnly && caller.kind === "staff" && actor !== "human") {
         throw new ExtensionToolError(
-          response.error.code,
-          response.error.message,
-          response.error.details,
+          "forbidden",
+          `${tool} is a person's own: ${actor} may not call it`,
+          {
+            rule: "human_only",
+          },
         );
       }
-      // As the host does (ADR 1030): a live read's watches name declared live fields only.
-      watched.length = 0;
-      for (const [object, field, value] of response.watched ?? []) {
-        const problem = liveWatchProblem(manifest, tool, object, field);
-        if (problem) throw new ExtensionToolError("invalid_output", problem);
-        watched.push([object, field, value]);
+      if (declared?.testOnly && options_.testEnvironment === false) {
+        throw new ExtensionToolError(
+          "forbidden",
+          `${tool} runs only on a test environment, not on a live one`,
+          { rule: "test_environment_only" },
+        );
       }
-      return response.value as T;
+      const once = async (): Promise<T> => {
+        runningTool = tool;
+        const response = await runExtension(
+          extension,
+          { kind: "tool", tool, input, caller },
+          raw,
+        ).finally(() => {
+          runningTool = null;
+        });
+        if (!response.ok) {
+          throw new ExtensionToolError(
+            response.error.code,
+            response.error.message,
+            response.error.details,
+          );
+        }
+        // As the host does (ADR 1030): a live read's watches name declared live fields only.
+        watched.length = 0;
+        for (const [object, field, value] of response.watched ?? []) {
+          const problem = liveWatchProblem(manifest, tool, object, field);
+          if (problem) throw new ExtensionToolError("invalid_output", problem);
+          watched.push([object, field, value]);
+        }
+        return response.value as T;
+      };
+      // A read the host waits on (ADR 1325): run again until the answer has something or the
+      // time is up, as the host does.
+      const waits = declared?.waits && declared.risk === "read" ? declared.waits : undefined;
+      if (!waits) return once();
+      const asked = (input as { waitSeconds?: unknown } | null)?.waitSeconds;
+      const seconds = Math.min(
+        waits.maxSeconds,
+        typeof asked === "number" && Number.isFinite(asked) ? Math.max(0, asked) : waits.maxSeconds,
+      );
+      const until = Date.now() + seconds * 1000;
+      for (;;) {
+        const value = await once();
+        const left = until - Date.now();
+        const v =
+          value && typeof value === "object"
+            ? (value as Record<string, unknown>)[waits.until]
+            : undefined;
+        const empty =
+          v === undefined || v === null || v === false || (Array.isArray(v) && v.length === 0);
+        if (!empty || left <= 0) return value;
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(left, waits.everySeconds * 1000)),
+        );
+      }
     },
   };
 }
