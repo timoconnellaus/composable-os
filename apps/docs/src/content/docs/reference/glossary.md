@@ -2248,10 +2248,11 @@ ADRs 0403, 0418).
 
 ### Live update
 
-(stage 83 step 1: ADRs 1030, 1031)
+(stage 83 step 1: ADRs 1030, 1031; stage 74: ADR 1310)
 
-A screen kept current without polling: after a commit the client's **live room** tells every
-socket that read something the commit changed "changed", with a number and nothing else, and the
+A screen kept current without polling: a write's **live notice** reaches the web process, whose
+**live sockets** tell every socket that read something the write changed "changed", with a number
+and nothing else, and the
 app reads again through the same operation, which checks everything again. No data travels on the
 socket. A dropped socket reconnects with backoff and reads everything again; a screen marked live
 polls every 15 seconds while its socket has been down 30.
@@ -2263,9 +2264,9 @@ _Avoid_: push (a notification to a closed app, stage 30), realtime sync, subscri
 
 What a socket listens to: an object's declared live field and a value,
 `programs.session.person=<id>`. The object declares its live fields (`live: ["person"]`, a
-relation to one record or a user field; a shipped pack only); the host announces a commit's topics
-from the records it changed, the value before and after both. A read grants one only by naming it
-(`ctx.live.watch` in an operation or tool declaring `live: true`).
+relation to one record or a user field; a shipped pack only); a write announces its topics from
+the records it changed, the value before and after both, as live notices. A read grants one only by
+naming it (`ctx.live.watch` in an operation or tool declaring `live: true`).
 _Avoid_: channel, subscription key
 
 ### Live ticket
@@ -2278,16 +2279,27 @@ with a key derived per client. A socket's first message must be one; a re-read r
 or its caller signed out, deactivated or revoked, the socket closes at its next message.
 _Avoid_: token (a sign-in's), subscription
 
-### Live room
+### Live notice
 
-(stage 83 step 1: ADR 1030)
+(stage 74: ADR 1310)
 
-The one Durable Object per client (`LiveRoom`, named `live` in the client's namer) holding the
-hibernatable sockets of everyone watching that client's records, at `/api/v1/live` and the desk
-origin's `/live`. It keeps each socket's topics, numbered in the order its tickets named them, and
-sends `{"changed":[n,…]}`, coalesced over 250 ms. A commit in cos-app tells it directly; one in
-cos-runner comes back with a tool's answer or on cos-routine-delivery (ADR 1031).
-_Avoid_: channel, hub (the client package's side, which keeps one socket per host)
+What a write sends for each topic it changed: a Postgres `NOTIFY` on `cos_live` in the write's own
+transaction, naming the client's scope and the topic (`<scope> <topic>`), never a field's content.
+Postgres delivers it only if the write commits. Sent wherever the write runs: the web, the worker,
+a sandboxed tool's calls.
+_Avoid_: event (an automation's), message
+
+### Live sockets
+
+(stage 74: ADR 1310)
+
+The web process's sockets of everyone watching a client's records, at `/api/v1/live` and the desk
+origin's `/live` (`LIVE_SOCKETS`), in place of stage 83's live room (`LiveRoom`, deleted). Each
+socket's topics are numbered in the order its tickets named them; a live notice heard on the
+process's listening connection sends `{"changed":[n,…]}` to that client's sockets holding the
+topic, coalesced over 250 ms. A restart closes every socket; the app reconnects and reads again.
+_Avoid_: live room (retired), channel, hub (the client package's side, which keeps one socket per
+host)
 
 ### API contract
 
