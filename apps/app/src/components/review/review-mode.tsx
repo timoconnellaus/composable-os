@@ -42,6 +42,7 @@ import {
 import { captured, installCapture } from "#/components/review/capture";
 import { takePicture } from "#/components/review/picture";
 import { formatRelative } from "#/lib/format";
+import { useHotkey } from "#/lib/hotkeys";
 
 /** Review mode's own parts carry this; nothing inside them is pinned. */
 const UI = "data-review-ui";
@@ -75,6 +76,9 @@ export function ReviewProvider({ role, children }: { role: string | null; childr
     sessionStorage.setItem(ON_KEY, next ? "1" : "0");
     setOnState(next);
   }, []);
+  // Cmd-. (Ctrl-. elsewhere) too: an open dialog takes the pointer from the top bar, and a
+  // comment on a dialog is made with it open.
+  useHotkey("mod+.", () => setOn(!on), { enabled: available, global: true });
   const value = useMemo(
     () => ({ available, on: available && on, setOn, waiting: list.data?.waiting ?? 0 }),
     [available, on, setOn, list.data?.waiting],
@@ -97,6 +101,7 @@ export function ReviewButton() {
       className="size-full"
       on={on}
       waiting={waiting}
+      keyShortcuts="Meta+. Control+."
       onToggle={() => setOn(!on)}
     />
   );
@@ -332,7 +337,10 @@ function Composer({
   const right = window.innerWidth - (Number.parseFloat(document.body.style.paddingRight) || 0) * 16;
   const left = Math.min(Math.max(8, draft.at.x + 12), right - width - 8);
   const top = Math.min(Math.max(8, draft.at.y + 12), window.innerHeight - 260);
+  const [pinning, setPinning] = useState(false);
   const pin = async () => {
+    if (pinning) return;
+    setPinning(true);
     const picture = await takePicture({ x: draft.at.x, y: draft.at.y });
     const { consoleErrors, failedRequests } = captured();
     const comment = await add.mutateAsync({
@@ -350,6 +358,10 @@ function Composer({
     });
     onPinned(comment);
   };
+  const pinOnce = () =>
+    void pin()
+      .catch(() => {})
+      .finally(() => setPinning(false));
   return (
     <>
       <ReviewOutline box={box} />
@@ -360,8 +372,8 @@ function Composer({
         value={words}
         onValueChange={setWords}
         onCancel={onClose}
-        onPin={() => void pin().catch(() => {})}
-        busy={add.isPending}
+        onPin={pinOnce}
+        busy={pinning}
         error={problemOf(add.error)}
       />
     </>

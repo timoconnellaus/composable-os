@@ -38,12 +38,15 @@ export function ReviewToggle({
   on,
   waiting,
   onToggle,
+  keyShortcuts,
   className,
   ...props
 }: {
   on: boolean;
   waiting?: number;
   onToggle?: () => void;
+  /** The keys that turn it on or off too, for a screen reader (aria-keyshortcuts). */
+  keyShortcuts?: string;
 } & Omit<ComponentProps<"div">, "children">) {
   return (
     <div className={cn("relative", className)} {...props}>
@@ -53,6 +56,7 @@ export function ReviewToggle({
         className="size-full"
         aria-label={waiting ? `Review, ${waiting} waiting for you` : "Review"}
         aria-pressed={on}
+        aria-keyshortcuts={keyShortcuts}
         onClick={onToggle}
       >
         <MessageSquareIcon />
@@ -221,7 +225,11 @@ export function ReviewComposer({
         onChange={(e) => onValueChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && value.trim()) onPin();
-          if (e.key === "Escape") onCancel();
+          if (e.key === "Escape") {
+            // Escape cancels the comment, and nothing else: not a dialog open under it.
+            e.nativeEvent.stopImmediatePropagation();
+            onCancel();
+          }
         }}
         autoFocus
         className="min-h-24"
