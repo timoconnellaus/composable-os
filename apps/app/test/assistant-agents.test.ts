@@ -182,7 +182,7 @@ describe("agents", () => {
     const chat = await turn(m.principal, { text: "hello" });
     expect(chat.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
 
-    fakeStandIn.holdAgent = null;
+    release();
     const job = await finished(m, start.jobId);
     expect(job.state).toBe("done");
     expect(job.fieldsFilled).toBe(1);
