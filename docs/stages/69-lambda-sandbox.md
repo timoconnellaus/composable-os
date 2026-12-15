@@ -610,6 +610,37 @@ longer carries from one run to the next, as it could on Worker Loader (ADR 0043'
 
 - **Step 7** — not built — needs: step 4, step 5 — The boundary check and the suite against the deployed function
 
-- **Step 8** — not built — needs: step 3, stage 68 step 11 — The checks in a Lambda function; cos-checks and its container deleted
+- **Step 8** — built — commit 4ca8bccd9; commit 5efad1328; commit 14c91ae38; commit 207059984 — The checks in a Lambda function; cos-checks and its container deleted
+  Extensions' tests on Node: `defineExtensionTestConfig` (`@composable-os/config/extension-test`,
+  UTC, `fetch` refused at once), used by every pack, the SDK, `cos ext test` and the checks; no
+  pack or the SDK needs the Workers pool. The checks image is the checks function: `src/lambda.ts`
+  is its runtime interface client (Lambda's Runtime API, written here, not `aws-lambda-ric`, which
+  needs a native build), one invocation then exit, `/tmp` emptied before and after; `src/function.ts`
+  reads the run from the door (`GET /checks`, once), runs the job (process group, five-minute
+  deadline) and posts the answer (`POST /checks`, once). Each run writes under `/tmp/cos-checks`
+  with a `node_modules` of links to vitest, the SDK and the test config (vite's `.vite-temp` lands
+  there); the tests get none of the function's environment. Host side in `@composable-os/sandbox`:
+  the door's `/checks` path, `checksFunction` (token per run, ended at the answer or at deadline
+  plus a minute), `lambdaChecksInvoker`; the Node host binds it as `CHECKS` from
+  `COS_CHECKS_FUNCTION` and `COS_CHECKS_VERSION` (shared in a client's environment); the runner's
+  `runChecks` uses it, `COS_CHECKS_URL` stays for development. The release builds the image for
+  linux/arm64, proves it as Lambda runs it (`image:test`: no network, read-only but `/tmp`, a user
+  owning nothing, four runs through a stand-in Runtime API and door, a marker one run leaves in
+  `/tmp` not seen by the next), pushes it to GHCR and names it with `--checks-file` (the manifest's
+  `checks`, which stage 70's engine already places). Deleted: `apps/checks/src/worker.ts`, its
+  `wrangler.jsonc` and Workers types, `checks-image-push` and `push-checks-image.ts`,
+  `ensureContainers`, `containersUnavailable` and the Cloudflare client's Containers calls, the
+  manifest's `containers`, `--images-pushed`, `CHECKS_SANDBOX` and `keepChecksApart`.
+  Deviations: (1) the host invokes the function as an event (202), not RequestResponse: the answer
+  comes through the door, and the host holds no connection for five minutes (Node's fetch gives up
+  waiting for headers at 300 s); the module should set `MaximumRetryAttempts: 0`
+  (docs/deploying-to-aws.md, "What the checks function must be"); (2) no tenant isolation: one
+  run per environment comes from the process exiting after each invocation and `/tmp` emptied,
+  to be confirmed on AWS (step 7); (3) the extension's code now runs in Node in the job, so it
+  could forge its own vitest report: the checks are a gate for the builder, the boundary is the
+  function; (4) a product repository's release (`cos release build`) names no checks image yet,
+  so its fleets' checks do not run until it can take the platform's record; (5) criteria 3, 9, 10
+  and 11 for the checks function need the AWS account: proved here only locally and in the image
+  test.
 
 - **Step 9** — not built — needs: step 6, step 7, step 8 — Docs, the ADR and the amendments
