@@ -521,6 +521,8 @@ line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 1** — not built — needs: the AWS account — The spike: cold and warm latency, tenant isolation, the network checks, the checks function's start
 
+  2026-12-15: the first run in the owner's account was refused tenant isolation mode for the account in ap-southeast-2; nothing measured, the resources destroyed. See [the spike's record](../research/lambda-sandbox-spike.md).
+
 - **Step 2** — not built — needs: step 1, stage 68 step 10 — The entry for Node and the conformance suite, recorded on Worker Loader
 
 - **Step 3** — not built — needs: step 2, stage 68 step 7 — The door and the Lambda implementation of the port
