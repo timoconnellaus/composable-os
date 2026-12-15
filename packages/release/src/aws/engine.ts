@@ -47,6 +47,7 @@ import {
 } from "./box.ts";
 import { LambdaClient, lambdaCodeSha256, sameVpc } from "./lambda.ts";
 import { copyImage, ecrAccess, type RegistryAccess } from "./registry-copy.ts";
+import { SesClient } from "./ses.ts";
 import { type BoxRun, resultOf, SsmClient } from "./ssm.ts";
 
 /** The parameter `cos fleet install` writes: what a fleet is beyond its infrastructure. */
@@ -131,6 +132,8 @@ export interface FleetDeployResult {
   failedClients: string[];
   /** The breaking migrations it applied, for which the processes were stopped first. */
   breaking: string[];
+  /** What stops the fleet's mail (SES's sandbox, the mail domain unverified); empty when nothing. */
+  mail: string[];
   smoke: string;
 }
 
@@ -558,6 +561,8 @@ async function deploy(
     overwrite: true,
   });
   context.log(`${name} runs ${version}`);
+  const mail = await mailChecks(context, deployment);
+  for (const line of mail) context.log(`  mail: ${line}`);
   return {
     name,
     version,
@@ -569,7 +574,45 @@ async function deploy(
     failedClients,
     breaking,
     smoke: smokeUrl,
+    mail,
   };
+}
+
+/**
+ * What stops the fleet's mail (stage 71 step 5, criterion 13), said after a deploy and never
+ * refusing it: SES's account still in its sandbox (production access is asked of AWS by a person,
+ * once per account and region), and the fleet's mail domain's identity not verified (its DKIM
+ * records not seen). Nothing when all is well; one line saying why when it could not be read.
+ */
+export async function mailChecks(
+  context: AwsFleetContext,
+  deployment: Deployment,
+): Promise<string[]> {
+  const domain = deployment.mail?.domain;
+  if (!domain) return [];
+  const ses = new SesClient(context.api);
+  const said: string[] = [];
+  try {
+    const account = await ses.account();
+    if (!account.production) {
+      said.push(
+        `SES's account is in its sandbox in ${deployment.region}: mail goes only to verified addresses. Ask AWS for production access (SES console, Account dashboard), once for the account`,
+      );
+    }
+    if (!account.sending)
+      said.push(`SES has sending paused for the account in ${deployment.region}`);
+    const identity = await ses.getIdentity(domain);
+    if (!identity) {
+      said.push(`SES has no identity for the fleet's mail domain ${domain}: the module makes it`);
+    } else if (!identity.verified) {
+      said.push(
+        `${domain} is not verified in SES (DKIM ${identity.dkim}): its DKIM records are the module's, in the domain's DNS`,
+      );
+    }
+  } catch (error) {
+    said.push(`SES could not be read: ${(error as Error).message}`);
+  }
+  return said;
 }
 
 async function writeSettings(
