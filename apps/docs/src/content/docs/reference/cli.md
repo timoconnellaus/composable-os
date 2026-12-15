@@ -95,6 +95,19 @@ installing a product with no repository.
                                          staff are invited first, never made (docs/importing.md)
 ```
 
+## Reviewing the running app (stage 98; local development and staging only)
+
+```text
+  cos review start|stop [--host <url>]   open or close a review in this checkout; the host is the
+                                         local dev server unless --host names a staging client
+  cos review wait|list|show|move|reply|ask
+                                         the reviewer's comments, as an agent: wait for what is
+                                         new, read one with its thread, move it to seen, working
+                                         or fixed, reply, or ask the reviewer (cos review --help)
+  cos review hooks install|uninstall     Claude Code hooks: new comments after each tool call, and
+                                         a Stop hook that waits for the next one
+```
+
 ## Installing a product with no client repo
 
 ```text

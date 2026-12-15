@@ -213,7 +213,7 @@ Spec agreed (2026-12-16). Each build step changes its own line here
 
 - **Step 3** — not built — needs: steps 1 and 2 — Review mode on the web
 
-- **Step 4** — not built — needs: step 2 — `cos review` and its hooks
+- **Step 4** — built — commit 79e8cc35b — `cos review` and its hooks (branch `stage-98-cos-review`): `cos review start|stop|status|sign-in|sign-out|wait|list|show|move|reply|ask` and `cos review hooks install|uninstall` (`packages/create-composable-os/src/review/`). The calls are the agent's: the CLI is an MCP client of the host's `/mcp` (OAuth registration, the consent page once, PKCE, a 127.0.0.1 redirect) and calls each tool through `call_operation` as the actor `mcp`, so replies are recorded `byAgent` and `commentDone` is refused; no platform change, ADR 1325 amended. The open review, the cursor and the tokens are in `.cos/review/` (ignored by git). The PostToolUse hook hands over what a person changed since the agent last looked; the Stop hook hands back the comments not fixed once, then waits in the background (asyncRewake) and wakes the agent with the next change; both exit in the shell without an open review. Deviation: the Stop hook waits whenever a review is open, not only while comments wait to be fixed, so a comment added or reopened after every one was fixed still reaches the agent. Tested against a fake host, and the connection against the real `/mcp` (`apps/app/test/cos-review.test.ts`); not yet run with a Claude Code session on the dev server, which needs step 3's review mode to make a comment
 
 - **Step 5** — not built — needs: steps 1 to 4 — The gym's UI review
 

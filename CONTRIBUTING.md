@@ -54,6 +54,14 @@ pnpm lint && pnpm typecheck && pnpm test
   `CREATEDB` and `CREATEROLE`. Runs never share a name, so worktrees can test against one server at
   once; a killed run's databases are dropped by a later run after six hours. The e2e suite builds a
   fresh schema for each run. `pnpm db:seed` fills the dev schema with demo records.
+- **Review comments** (stage 98, ADR 1325): the comments someone leaves on the running app reach
+  a coding agent through `cos review`, on the dev server or a staging client (`--host`).
+  `pnpm cos review start` connects this checkout to the host as an agent (once, on the host's
+  consent page in your browser) and opens a review; `pnpm cos review hooks install` adds Claude
+  Code hooks to `.claude/settings.json` that hand the agent new comments and answers after each
+  tool call, and wait for the next one when it stops; `pnpm cos review stop` closes the review,
+  and the hooks then do nothing. `pnpm cos review --help` lists the rest. Its state is in
+  `.cos/review/`, which git ignores.
 - **A migration** changes a core table: a new file `packages/db/postgres/migrations/NNNN_name.sql`,
   in Postgres's SQL and types (`boolean`, `timestamptz`, `date`, `time`, `jsonb`; money in whole
   minor units as `bigint`; every `text` column `COLLATE "C"`), numbered above the baseline's
