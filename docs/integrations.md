@@ -8,7 +8,8 @@ whole thing by hand. Design: [ADR 0007](adr/0007-integrations-are-gatekeepers.md
 
 ## The pieces
 
-- **Gatekeepers** are Workers in `packages/gatekeeper-*`. Vendored from Cloudflare OS: `google`,
+- **Gatekeepers** are in `packages/gatekeeper-*`: Workers, or since stage 73 modules of the
+  connections process (`webhook`, `payments`, `text`, `email-send`, `email` so far). Vendored from Cloudflare OS: `google`,
   `microsoft`, `slack` (read-only), `mcp`, `email` (inbound), `zoominfo`, `websearch`. Ours:
   `email-send`, `slack-post`, `webhook`, `payments`, `text`. Each has a README with its resources, session API, action
   kinds, vars and secrets.
@@ -38,9 +39,19 @@ Slack: the vendored `slack` gatekeeper and our `slack-post` share one Slack app 
 `CLIENT_SECRET`); register both redirect URLs (`…/gatekeeper/slack/oauth`,
 `…/gatekeeper/slack-post/oauth`). Connecting Slack runs both consents in the same popup.
 
-Email sending: verify the sending domain in Cloudflare Email Service, set
-`ALLOWED_SENDER_DOMAINS` (and `INTERNAL_DOMAINS` for the auto-approvable `email.internal` kind) on
-`cos-gatekeeper-email-send`.
+Email sending (a module of the connections process since stage 73 step 6): verify the sending
+domain in Amazon SES in Sydney, and set `ALLOWED_SENDER_DOMAINS` (and `INTERNAL_DOMAINS` for the
+auto-approvable `email.internal` kind) on the connections process. SES is called with the box's
+role. On a host of many clients each client's verified sender domains come from its environment
+(`COS_SENDER_DOMAINS`) instead.
+
+Receiving mail (the `email` gatekeeper, stage 73 step 6): Amazon SES in Sydney receives for the
+domain in `EMAIL_RECEIVE_DOMAIN`. Its receipt rule stores each message in the deployment's bucket
+under `inbound-mail/` and notifies an SNS topic (`EMAIL_SNS_TOPIC_ARN`) with an HTTPS subscription
+to `https://<crm-origin>/gatekeeper/email/in/ses`; the connections process confirms the
+subscription itself. Each received message reaches the host's ingest as a synced mailbox's mail.
+Offered on a host of one business only. Stage 70 sets up the rule, the topic and the role's
+permissions.
 
 Sync needs no extra setup: choose a mailbox and calendar on the connection. Email bodies go to the
 R2 bucket `cos-blobs`, which `wrangler deploy` creates by name.
@@ -55,11 +66,10 @@ bind the Stripe payment account. On a host of one business the connections proce
 by hand is [`payments-stripe-runbook.md`](payments-stripe-runbook.md). Local dev and e2e run the
 gatekeeper with its fake provider (a hosted page at `/gatekeeper/payments/fake/pay/<ref>`).
 
-Text messages (stage 30, ADR 0672): deploy `cos-gatekeeper-text` with `TEXT_PROVIDER` and
-`TEXT_SENDER_NUMBER` (product.ts), set the provider's keys as its secrets, register
-`https://<crm-origin>/gatekeeper/text/in/<provider>` as the provider's webhook for receipts and
-replies, bind `GATEKEEPER_TEXT`, then enable Text messages and bind the sender number
-(`text://sender`). Only the host's routine messages and phone checks send a text. This release has
+Text messages (stage 30, ADR 0672; a module of the connections process since stage 73 step 5):
+set `TEXT_PROVIDER` and `TEXT_SENDER_NUMBER` (and the provider's keys) on the connections process,
+register `https://<crm-origin>/gatekeeper/text/in/<provider>` as the provider's webhook for receipts
+and replies, then enable Text messages and bind the sender number (`text://sender`). Only the host's routine messages and phone checks send a text. This release has
 the fake provider only (development, tests and staging); a real provider module is added with the
 first business's own account.
 

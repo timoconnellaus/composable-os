@@ -386,11 +386,11 @@ client's id.
   domain, none under or over another client's), written and verified only by the operator
   (`@composable-os/db/registry-senders`; verified once the domain is onboarded to Email Sending in
   the deployment's account), and only the verified ones reach its environment
-  (`COS_SENDER_DOMAINS`). The client's integration host passes them to the email-send gatekeeper
-  with every bind, send and apply; with `SENDER_DOMAINS_PER_CLIENT` set the gatekeeper never reads
-  `ALLOWED_SENDER_DOMAINS` and refuses any sender off them. A client with a verified domain has the
-  host's **built-in mail** (ADR 0991): the runner keeps `no-reply@<domain>` bound in the client's
-  integration host object `con_host_mail` (no connection row, so nothing but host code reaches it)
+  (`COS_SENDER_DOMAINS`). The connections process's email-send module reads them from the
+  client's environment at every bind, send and apply; on a host of many clients it never reads
+  `ALLOWED_SENDER_DOMAINS` and refuses any sender off them (stage 73 step 6). A client with a verified domain has the
+  host's **built-in mail** (ADR 0991): the runner keeps `no-reply@<domain>` bound in the
+  connections process as `con_host_mail` (no connection row, so nothing but host code reaches it)
   and the host's mail goes from it while no admin has chosen a connection; its sign-in codes apply
   without review until a human admin sets that switch. A fleet's gatekeepers are a fixed
   list, today email sending alone, installed by `cos fleet install` and kept by `cos fleet upgrade`
@@ -850,8 +850,13 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   credentials (AES-GCM, bound to the client, connection and name), action journal and inbound events
   are the client's `core_connection_*` tables (migration 1790); its wake-ups are `connection-wake`
   jobs on the queue of our own. Gatekeepers are modules of our own interface
-  (`connections/gatekeeper.ts`): the fake provider, the inbound webhooks and payments so far, the rest still
-  their Workers through the old host until their steps. An inbound request passes through web
+  (`connections/gatekeeper.ts`): the fake provider, the inbound webhooks, payments, texts, email
+  sending and inbound mail so far, the rest still their Workers through the old host until their
+  steps. Inbound mail arrives through Amazon SES receiving in Sydney: SES stores the raw message in
+  the deployment's bucket (`inbound-mail/`) and notifies an SNS topic, whose signed post the
+  process checks and stores as one event per bound mailbox; the event's job parses the message,
+  hands it to `sync.ingest` as a synced mailbox's mail and keeps its body in the client's part of
+  the bucket (`email-bodies/`). It is offered on a host of one business only. An inbound request passes through web
   unchanged; a verified event is stored with its id in one transaction with the `connection-event`
   job that delivers it (at least once, applied once by its id).
 - **Integration host** (the Workers host): one Durable Object per **connection** in `cos-runner`
@@ -913,11 +918,12 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
 - **Texts** ([ADR 0672](adr/0672-the-text-gatekeeper.md),
   [ADR 0673](adr/0673-which-number-is-textable.md), stage 30 step 3): a routine message's text
   goes through `gatekeeper-text`, on the business's own text provider account (one provider
-  interface, a fake, the provider's keys only in the Worker's secrets). Only the host's own queues
-  use it: its routine messages (`routine-mail`: `text.routine`, applied by the host's decision, or
-  `text.send`, which a person reviews with the number partly masked), its phone check
-  (`phone-check`, `me.phone.startCheck` and `me.phone.check`) and its events hook (`text-events`);
-  every caller's queue is refused. A number is textable when it is a Person's primary mobile in a
+  interface, a fake, the provider's keys only in the connections process's settings; a module of
+  that process since stage 73 step 5). Only the host's own queues use it: its routine messages
+  (`routine-mail`: `text.routine`, applied by the host's decision, or `text.send`, which a person
+  reviews with the number partly masked) and its phone check (`phone-check`,
+  `me.phone.startCheck` and `me.phone.check`); every caller's queue is refused. Verified receipts
+  and replies are stored events whose `connection-event` jobs apply them. A number is textable when it is a Person's primary mobile in a
   country texts may go to and a person (or a default) stands behind it (`phones:<number>` marks,
   as addresses), or this Person checked it by code; never one an AI added, nor one another Person
   checked, nor one that replied STOP. `routine-mail/texts.ts` claims a text with its cost against
@@ -964,8 +970,9 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   is exempt. A connected server that addresses people by its own ids cannot be checked.
 - **Gatekeepers we wrote**: `gatekeeper-email-send` (its transport is Amazon SES v2 in Sydney,
   `sesTransport`, signed with the box's role, since stage 71), `gatekeeper-slack-post`,
-  `gatekeeper-webhook` and `gatekeeper-payments` (modules of the connections process since stage 73
-  steps 3 and 4, no longer Workers), `gatekeeper-text` (texts, above).
+  `gatekeeper-webhook`, `gatekeeper-payments`, `gatekeeper-text` (texts, above) and
+  `gatekeeper-email-send` (modules of the connections process since stage 73 steps 3 to 6, no
+  longer Workers). The vendored inbound `gatekeeper-email` is one too (step 6), on SES receiving.
   `gatekeeper-accounting` (stage 61, ADR 0880) is the **accounting contract** every accounting
   gatekeeper serves, not a gatekeeper of its own: the session's types and input checks, the shared
   facet (`AccountingGatekeeper`, which applies each write once by the host's reference, refuses
@@ -1578,9 +1585,11 @@ packages/
   gatekeeper-kit/      gatekeeper building blocks (vendored)
   gatekeeper-observability/, gatekeeper-configurator-ui/, mcp-shared/
                        what the vendored gatekeepers depend on (vendored subsets)
-  gatekeeper-<name>/   gatekeeper Workers `cos-gatekeeper-<name>`: vendored (google, microsoft, slack, mcp,
-                       email, zoominfo, websearch) and ours (email-send, slack-post, webhook); bound to
-                       cos-runner as GATEKEEPER_<NAME> per deployment (docs/integrations.md)
+  gatekeeper-<name>/   gatekeepers: vendored (google, microsoft, slack, mcp, email, zoominfo,
+                       websearch) and ours (email-send, slack-post, webhook, payments, text). Those
+                       moved by stage 73 are modules of the connections process; the rest are still
+                       Workers `cos-gatekeeper-<name>` bound to cos-runner as GATEKEEPER_<NAME>
+                       (docs/integrations.md)
 hosts/                 what is deployed (stage 81, ADR 1002): @composable-os/hosts, active.ts (COS_HOST)
   fixture/             the platform's own host (stage 92 Part D): active.ts's default, the build's
                        (BUILD_HOST), local dev's and the e2e suite's; never deployed

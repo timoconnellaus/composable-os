@@ -31,7 +31,7 @@ upstream start with a `// Vendored from cloudflare/cloudflare-os@… Modified lo
 | [`@composable-os/gatekeeper-google`](packages/gatekeeper-google/UPSTREAM.md) (Worker `cos-gatekeeper-google`) | `packages/gatekeeper-google` | All of `src`, `__tests__` and README |
 | [`@composable-os/gatekeeper-microsoft`](packages/gatekeeper-microsoft/UPSTREAM.md) (Worker `cos-gatekeeper-microsoft`) | `packages/gatekeeper-microsoft` | All of `src`, `__tests__`, README, AGENTS.md and `storage-schema.md` |
 | [`@composable-os/gatekeeper-slack`](packages/gatekeeper-slack/UPSTREAM.md) (Worker `cos-gatekeeper-slack`) | `packages/gatekeeper-slack` | All of `src` (tests included) and README |
-| [`@composable-os/gatekeeper-email`](packages/gatekeeper-email/UPSTREAM.md) (Worker `cos-gatekeeper-email`) | `packages/gatekeeper-email` | All of `src` and README. Inbound mail only |
+| [`@composable-os/gatekeeper-email`](packages/gatekeeper-email/UPSTREAM.md) (no Worker: a module of the connections process, stage 73) | `packages/gatekeeper-email` | The types and the configurator in `src`; the Worker deleted, the README, mailbox rules and parser ours. Inbound mail only, through SES |
 | [`@composable-os/gatekeeper-zoominfo`](packages/gatekeeper-zoominfo/UPSTREAM.md) (Worker `cos-gatekeeper-zoominfo`) | `packages/gatekeeper-zoominfo` | All of `src` and README |
 | [`@composable-os/gatekeeper-websearch`](packages/gatekeeper-websearch/UPSTREAM.md) (Worker `cos-gatekeeper-websearch`) | `packages/gatekeeper-websearch` | All of `src`, `__tests__`, README and AGENTS.md |
 
@@ -83,7 +83,8 @@ ADR 0114). They have no `UPSTREAM.md`, are linted normally, and use no capnweb-v
 
 | Package | Worker | What it does |
 | --- | --- | --- |
-| [`@composable-os/gatekeeper-email-send`](packages/gatekeeper-email-send/README.md) | `cos-gatekeeper-email-send` | Sends email with Cloudflare Email Service (`email.send`, `email.internal`, and the host's `email.signin`, ADR 0456) |
+| [`@composable-os/gatekeeper-email-send`](packages/gatekeeper-email-send/README.md) | none: a module of the connections process (stage 73) | Sends email through Amazon SES (`email.send`, `email.internal`, and the host's `email.signin`, ADR 0456) |
+| [`@composable-os/gatekeeper-text`](packages/gatekeeper-text/README.md) | none: a module of the connections process (stage 73) | Sends the host's texts and checking codes through the business's own text provider (`text.send`, `text.routine`, ADR 0672) |
 | [`@composable-os/gatekeeper-slack-post`](packages/gatekeeper-slack-post/README.md) | `cos-gatekeeper-slack-post` | Posts to Slack and sends DMs as the bot of the same Slack app as the vendored read-only gatekeeper (`slack.post`, `slack.dm`, and `slack.dm.member`, auto-approvable for DMs to workspace members) |
 | [`@composable-os/gatekeeper-webhook`](packages/gatekeeper-webhook/README.md) | none: a module of the connections process (stage 73) | Receives signed webhooks and delivers typed events (ADR 0113) |
 | [`@composable-os/gatekeeper-payments`](packages/gatekeeper-payments/README.md) | none: a module of the connections process (stage 73) | Takes payments on Stripe's (or the fake provider's) hosted page, verifies its webhooks and refunds through approval (`payments.refund`, ADR 0429) |
@@ -126,8 +127,8 @@ only be fixed inside vendored code, so we propose them upstream instead of patch
 
   | Where | What it holds | Retention today |
   | --- | --- | --- |
-  | `gatekeeper-email-send` journal (`ActionJournal`, `worker.ts`) | a queued send: sender, recipients, subject, body | retired on apply or reject; failed records kept in a bounded allowance (2 × 50) |
-  | `gatekeeper-email-send` `history:` (`worker.ts` `#record`) | recipients and subject of each sent or rejected email | the last 200 entries, no age limit |
+  | `gatekeeper-email-send` journal (`core_connection_action`, since stage 73) | a queued send: sender, recipients, subject, body | until settled; a settled row keeps only its class and copy key, never the message |
+  | `gatekeeper-email-send` `history:` (`core_connection_state`, since stage 73) | recipients and subject of each sent or rejected email | the last 200 entries, no age limit |
   | `mcp-shared` `ActionStore` (`mcp_actions`) | MCP tool call arguments and results | the last 100 settled actions, no age limit |
   | `gatekeeper-microsoft` journals (`retainApplied: true`) | applied Outlook, Calendar and SharePoint actions (mail args) | 30 days after apply (`RETAINED_ACTION_TTL_MS`, housekeeping in `binding.ts`) |
   | `gatekeeper-google` Gmail store (`gmail.ts`, `gmail-state.ts`) | pending actions, CRM-created draft state (recipients), forward sources and uploaded attachment chunks | actions until decided; files pruned when unreferenced (50 MiB cap); draft state until the draft is deleted; sent receipts (message ids only) kept |
