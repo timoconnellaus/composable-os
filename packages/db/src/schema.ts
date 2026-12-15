@@ -644,6 +644,10 @@ export interface CoreExtensionRunsTable {
   error: string | null;
   logs: ColumnType<string, string | undefined, string>;
   operations: ColumnType<string, string | undefined, string>;
+  /** Migration 1765 (stage 69): the sandbox's numbers for the run. */
+  sandbox_cold: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
+  sandbox_init_ms: ColumnType<number | null, number | null | undefined, number | null>;
+  sandbox_memory_mb: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
 /** Migration 0130 (ADR 0130): an installed extension's automation. */

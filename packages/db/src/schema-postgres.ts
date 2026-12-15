@@ -1891,6 +1891,10 @@ export interface CoreExtensionRunsTable {
   error: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   logs: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
   operations: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  /** Migration 1765 (stage 69): the sandbox's numbers for the run. */
+  sandbox_cold: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
+  sandbox_init_ms: ColumnType<number | null, number | null | undefined, number | null>;
+  sandbox_memory_mb: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
 export interface CoreExtensionSettingsTable {
