@@ -8,7 +8,8 @@ import type { ComponentProps, ReactNode } from "react";
 export interface LinePoint {
   /** What the point shows above it: "70%". */
   label: string;
-  value: number;
+  /** Null for a column the measure has no value in (a week without it): no dot, and a gap. */
+  value: number | null;
 }
 
 /** The plot's box in the design: 84 high, the line between 24 and 70 down it. */
@@ -17,15 +18,28 @@ const TOP = 24;
 const SPAN = 46;
 
 /** How far down the plot a value sits, in px: the highest at the top of the span. */
-export function lineGeometry(points: readonly LinePoint[]): { x: number; y: number }[] {
-  const values = points.map((p) => p.value);
+export function lineGeometry(points: readonly LinePoint[]): { x: number; y: number | null }[] {
+  const values = points.flatMap((p) => (p.value === null ? [] : [p.value]));
   const min = Math.min(...values);
   const max = Math.max(...values);
   return points.map((p, i) => ({
     // Each point is in the middle of its own column.
     x: (i + 0.5) / points.length,
-    y: TOP + (max === min ? SPAN / 2 : (1 - (p.value - min) / (max - min)) * SPAN),
+    y:
+      p.value === null
+        ? null
+        : TOP + (max === min ? SPAN / 2 : (1 - (p.value - min) / (max - min)) * SPAN),
   }));
+}
+
+/** The line's runs: the points with a value, broken where a column has none. */
+function lineRuns(at: readonly { x: number; y: number | null }[]): { x: number; y: number }[][] {
+  const runs: { x: number; y: number }[][] = [[]];
+  for (const p of at) {
+    if (p.y === null) runs.push([]);
+    else runs[runs.length - 1]?.push({ x: p.x, y: p.y });
+  }
+  return runs.filter((run) => run.length > 0);
 }
 
 /**
@@ -43,7 +57,10 @@ function LineChart({
     <div
       data-slot="line-chart"
       role="img"
-      aria-label={`${label}: ${points.map((p) => p.label).join(", ")}`}
+      aria-label={`${label}: ${points
+        .filter((p) => p.value !== null)
+        .map((p) => p.label)
+        .join(", ")}`}
       className={cn("relative w-full", className)}
       style={{ height: HEIGHT }}
       {...props}
@@ -54,19 +71,22 @@ function LineChart({
         viewBox={`0 0 1 ${HEIGHT}`}
         preserveAspectRatio="none"
       >
-        <polyline
-          points={at.map((p) => `${p.x},${p.y}`).join(" ")}
-          fill="none"
-          className="stroke-foreground"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
+        {lineRuns(at).map((run) => (
+          <polyline
+            key={run[0]?.x}
+            points={run.map((p) => `${p.x},${p.y}`).join(" ")}
+            fill="none"
+            className="stroke-foreground"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
       </svg>
       {points.map((point, i) => {
         const p = at[i];
-        if (!p) return null;
+        if (!p || p.y === null) return null;
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: a point is its place along the line; two may show the same value.
           <div key={i} aria-hidden="true">

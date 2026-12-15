@@ -51,6 +51,7 @@ import {
 } from "../ui-select/select.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
+import { useShown } from "./class-session.tsx";
 
 /** One of the gym's phases, as `x.programs.phaseList` gives it. */
 export interface PhaseInfo {
@@ -223,7 +224,7 @@ export function PhasePicker({
   const phases = usePhaseList(programs);
   const [query, setQuery] = useState("");
   // undefined: the list; null: a new phase; an id: that phase in the editor.
-  const [editing, setEditing] = useState<string | null | undefined>(undefined);
+  const [editing, setEditing] = useState<string | null | undefined>(useShown().phaseEditing);
   const said = query.trim().toLowerCase();
   const shown = said ? phases.filter((p) => p.name.toLowerCase().includes(said)) : phases;
   return (

@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [rostering](/packs/rostering/screens/) |
 | Add it | `cos add rostering-away` |
 | Files | `away-list.tsx`, `LICENSE`, `away-view.tsx` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-select](/reference/blocks/ui-select/), [ui-input](/reference/blocks/ui-input/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-field](/reference/blocks/ui-field/), [ui-queue](/reference/blocks/ui-queue/), [ui-today](/reference/blocks/ui-today/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
+| Depends on | [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-select](/reference/blocks/ui-select/), [ui-timeline](/reference/blocks/ui-timeline/), [ui-today](/reference/blocks/ui-today/), [ui-told-card](/reference/blocks/ui-told-card/) |
 | Packages | `@composable-os/pack-rostering` |
 
 ## Operations it calls

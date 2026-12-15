@@ -119,6 +119,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui-tooltip/tooltip.tsx";
 import { cn } from "../ui-utils/utils.ts";
+import type { Dragged, DropTarget } from "./class-reorder.tsx";
 
 // --- What the session reads ------------------------------------------------------------------------
 
@@ -166,6 +167,62 @@ function useServices(): Services {
   const found = useContext(ServicesContext);
   if (!found) throw new Error("A session's card is drawn inside SessionBody");
   return found;
+}
+
+/**
+ * Where the builder opens and what it has open when it does: what a frame of the design draws
+ * (design/frames.json, the screen programs-class-builder). The app gives none, so the builder
+ * opens at week 1, session 1, with nothing open; every field only sets where a part starts.
+ */
+export interface ClassBuilderShown {
+  place?: { week: number; session: number };
+  mode?: "session" | "reorder" | "whole";
+  /** The undo stack's last change and redo's next, by the words they are named by. */
+  undo?: string;
+  redo?: string;
+  /** The bar a change raises, with its Undo (A session deleted). */
+  toast?: string;
+  /** Undo's tooltip shown (the pointer over it). */
+  undoTip?: boolean;
+  /** The ⋯ menu (versions) open. */
+  versions?: boolean;
+  publishing?: boolean;
+  /** A phase run's menu open (an index of `layout.phases`), or the phase picker for weeks. */
+  phaseMenu?: number;
+  picking?: { from: number; to: number; phase?: string };
+  /** The phase the picker has open in its editor. */
+  phaseEditing?: string;
+  /** A session pill's menu open, or a pill being named (its index). */
+  pillMenu?: number;
+  naming?: number;
+  /** A drag held: what is dragged, where the pointer is, and what springs open under it. */
+  drag?: {
+    dragged: Dragged;
+    point: { x: number; y: number };
+    springing?: DropTarget;
+  };
+  /** Cards open (`block-item`), and the one whose ⋯ menu or counted column's menu is open. */
+  open?: string[];
+  cardMenu?: string;
+  columnMenu?: string;
+  /** "+ Add exercise" searching where the card goes, with what is typed. */
+  adding?: AddTo;
+  query?: string;
+  /** The full picker open, with these rows ticked (their keys: `r:<id>` for Recent). */
+  picker?: AddTo;
+  chosen?: string[];
+  /** "+ Block" open, with this kind's tooltip shown. */
+  kinds?: boolean;
+  kindTip?: BlockKind;
+  warmupOpen?: boolean;
+  /** The whole program open at one session across the weeks (its number, from 1). */
+  across?: number;
+}
+const ShownContext = createContext<ClassBuilderShown>({});
+/** What the builder opens with: `ClassBuilderShown`, given around it. */
+export const ClassBuilderShownProvider = ShownContext.Provider;
+export function useShown(): ClassBuilderShown {
+  return useContext(ShownContext);
 }
 
 /** A saved warm-up (`programs.warmup`). */
@@ -364,11 +421,12 @@ export function SessionBody({
   /** What an empty session offers beside "+ Block" (Copy a session, or a new program's). */
   empty: ReactNode;
 }) {
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  const start = useShown();
+  const [open, setOpen] = useState<Set<string>>(() => new Set(start.open));
   const [coachNotes, setCoachNotes] = useState<Set<string>>(new Set());
-  const [adding, setAdding] = useState<AddTo | null>(null);
-  const [picker, setPicker] = useState<AddTo | null>(null);
-  const [kinds, setKinds] = useState(false);
+  const [adding, setAdding] = useState<AddTo | null>(start.adding ?? null);
+  const [picker, setPicker] = useState<AddTo | null>(start.picker ?? null);
+  const [kinds, setKinds] = useState(start.kinds ?? false);
   const toggle = (key: string) =>
     setOpen((was) => {
       const next = new Set(was);
@@ -460,6 +518,7 @@ export function SessionBody({
                   return (
                     <CardView
                       key={key}
+                      at={key}
                       item={item}
                       rounds={rounds}
                       open={open.has(key)}
@@ -736,6 +795,7 @@ function BlockKinds({
   onPick: (kind: BlockKind) => void;
 }) {
   const kinds = blockKinds();
+  const tip = useShown().kindTip;
   const trigger = (
     <Button
       variant="ghost"
@@ -789,7 +849,7 @@ function BlockKinds({
           {kinds.map((k) => {
             const Icon = KIND_ICONS[k.kind];
             return (
-              <Tooltip key={k.kind}>
+              <Tooltip key={k.kind} defaultOpen={tip === k.kind}>
                 <TooltipTrigger asChild>
                   <Button variant="ghost" onClick={() => onPick(k.kind)}>
                     <Icon aria-hidden />
@@ -829,6 +889,7 @@ function LevelBars({ count, solid, wide }: { count: number; solid: boolean; wide
 
 /** The ⋯ of a card, at its top right. */
 function CardMenu({
+  defaultOpen,
   item,
   rounds,
   onChange,
@@ -839,6 +900,7 @@ function CardMenu({
   onSaveToLibrary,
   name,
 }: {
+  defaultOpen?: boolean;
   item: Item;
   rounds: number | null;
   onChange: (next: Item, label: string) => void;
@@ -854,7 +916,7 @@ function CardMenu({
     item.kind === "all" &&
     onChange({ ...item, exercises: [next, ...item.exercises.slice(1)] }, label);
   return (
-    <DropdownMenu>
+    <DropdownMenu defaultOpen={defaultOpen}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
@@ -999,6 +1061,7 @@ function restOfItem(item: Item): number | undefined {
 }
 
 function CardView({
+  at,
   item,
   rounds,
   open,
@@ -1013,6 +1076,8 @@ function CardView({
   replacing,
   onAddLevel,
 }: {
+  /** Its place in the session (`block-item`). */
+  at?: string;
   item: Item;
   rounds: number | null;
   open: boolean;
@@ -1028,6 +1093,7 @@ function CardView({
   onAddLevel: (exercise: ExerciseInfo) => void;
 }) {
   const { lookup, programs, progressions, library: libraryActions } = useServices();
+  const start = useShown();
   const [addingLevel, setAddingLevel] = useState(false);
   const [saving, setSaving] = useState(false);
   const name = itemName(item, lookup);
@@ -1087,6 +1153,7 @@ function CardView({
           ) : null}
         </div>
         <CardMenu
+          defaultOpen={at !== undefined && start.cardMenu === at}
           item={item}
           rounds={rounds}
           name={name}
@@ -1103,6 +1170,7 @@ function CardView({
       </div>
       {p && open && item.kind === "all" ? (
         <OpenCard
+          columnMenu={at !== undefined && start.columnMenu === at}
           p={p}
           name={name}
           rounds={rounds}
@@ -1444,12 +1512,15 @@ const columnWord = (k: Extra) => t(`gym.programs.column.${k}`);
 type Extra = "percent" | "rpe" | "tempo";
 
 function OpenCard({
+  columnMenu,
   p,
   name,
   rounds,
   coachNote,
   onChange,
 }: {
+  /** Its counted column's menu open. */
+  columnMenu?: boolean;
   p: Prescription;
   name: string;
   rounds: number | null;
@@ -1484,6 +1555,7 @@ function OpenCard({
         />
       ) : null}
       <SetTable
+        columnMenu={columnMenu}
         sets={p.sets}
         byRound={Boolean(p.byRound)}
         onSets={(next) =>
@@ -1503,10 +1575,12 @@ function OpenCard({
  * program carries no load (ADR 1300), so there is no load column.
  */
 function SetTable({
+  columnMenu,
   sets: list,
   byRound,
   onSets,
 }: {
+  columnMenu?: boolean;
   sets: SetTarget[];
   byRound: boolean;
   onSets: (next: SetTarget[]) => void;
@@ -1524,7 +1598,7 @@ function SetTable({
           <TableRow>
             <TableHead className="w-20">{t("gym.programs.builder.set")}</TableHead>
             <TableHead>
-              <DropdownMenu>
+              <DropdownMenu defaultOpen={columnMenu}>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
@@ -1744,7 +1818,10 @@ function WarmupCard({
   const written = !warmup.saved;
   const content: WarmupContent = saved?.content ?? warmup;
   const exercises = content.exercises ?? [];
-  const [open, setOpen] = useState(written && exercises.length === 0 && !content.text);
+  const start = useShown();
+  const [open, setOpen] = useState(
+    start.warmupOpen ?? (written && exercises.length === 0 && !content.text),
+  );
   const [adding, setAdding] = useState(false);
   const [openSets, setOpenSets] = useState<number | null>(null);
   const [naming, setNaming] = useState(false);
@@ -1927,7 +2004,8 @@ function ExerciseSearch({
   onPicker?: () => void;
   onClose: () => void;
 }) {
-  const [query, setQuery] = useState("");
+  const start = useShown();
+  const [query, setQuery] = useState(start.query ?? "");
   const add = programs.useAddToBank();
   const q = query.trim().toLowerCase();
   const exercises = useFound(programs, query).slice(0, 8);
@@ -2079,11 +2157,24 @@ function ExercisePicker({
   onOpenChange: (open: boolean) => void;
   onAdd: (chosen: Chosen[]) => void;
 }) {
+  const ticked = useShown().chosen;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
-  const [chosen, setChosen] = useState<Chosen[]>([]);
   const add = programs.useAddToBank();
   const exercises = useFound(programs, query);
+  const [chosen, setChosen] = useState<Chosen[]>(() =>
+    ticked
+      ? [
+          ...recent.map((e) => ({ key: `r:${e.id}`, name: e.name, item: cardOf(e) })),
+          ...progressions.map((p) => ({
+            key: `p:${p.id}`,
+            name: p.name,
+            item: progressionCard(p),
+          })),
+          ...exercises.map((e) => ({ key: e.id, name: e.name, item: cardOf(e) })),
+        ].filter((c) => ticked.includes(c.key))
+      : [],
+  );
   const q = query.trim().toLowerCase();
   const types = [...new Set(exercises.map((e) => e.type).filter(isTrainingType))];
   const shown = exercises.filter((e) => filter === "all" || e.type === filter);

@@ -19,7 +19,6 @@ export interface AskWarehouseViewQuantityRow
   id: string;
   detail: string;
   title: string;
-  value: number;
   divider: boolean;
 }
 

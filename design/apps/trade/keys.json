@@ -7407,7 +7407,7 @@
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
-      "Send text to Chloe": "trade.myDay.text.send"
+      "Send text to Chloe": "trade.myDay.text.send: Send text to {firstName}"
     },
     "Scheduling / A · Time off by whether it is answered": {
       "2": "{count}",
@@ -9939,7 +9939,7 @@
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
       "Blocked kitchen sink": "{summary}",
-      "Cancel the text to Chloe": "trade.myDay.text.cancel",
+      "Cancel the text to Chloe": "trade.myDay.text.cancel: Cancel the text to {firstName}",
       "Chloe Davies": "{client.name}",
       "Hi Chloe, your plumber from Marsh Plumbing & Gas is on the way to 88 Marion Street and will arrive about 8:00 am.": "{message}",
       "No signal. The run as it was at 7:41 am.": "trade.myDay.noSignal.runAsAt: No signal. The run as it was at {time}.",
@@ -10003,7 +10003,7 @@
       "Blocked kitchen sink": "{summary}",
       "Chloe Davies": "{client.name}",
       "Hi Chloe, your plumber from Marsh Plumbing & Gas is on the way to 88 Marion Street and will arrive about 8:00 am.": "{message}",
-      "Send text to Chloe": "trade.myDay.text.send",
+      "Send text to Chloe": "trade.myDay.text.send: Send text to {firstName}",
       "Tenant": "{role}",
       "Text to Chloe Davies · 0405 555 334": "trade.myDay.textTo: Text to {name} · {phone}"
     },
@@ -10014,7 +10014,7 @@
       "Blocked kitchen sink": "{summary}",
       "Chloe Davies": "{client.name}",
       "Hi Chloe, your plumber from Marsh Plumbing & Gas is on the way to 88 Marion Street and will arrive about 8:00 am.": "{message}",
-      "Send text to Chloe": "trade.myDay.text.send",
+      "Send text to Chloe": "trade.myDay.text.send: Send text to {firstName}",
       "Tenant": "{role}",
       "Text to Chloe Davies · 0405 555 334": "trade.myDay.textTo: Text to {name} · {phone}"
     },
@@ -10484,7 +10484,7 @@
       "Hi Margaret, your plumber from Marsh Plumbing & Gas is running late and will arrive about 11:05 am, just after the 9 to 11 am window. Reply here if that no longer suits.": "{message}",
       "Jo Marsh at the office was told at 10:54 am.": "trade.myDay.late.officeTold: {name} at the office was told at {time}.",
       "Margaret Doyle": "{client.name}",
-      "Send text to Margaret": "trade.myDay.text.send: Send text to {name}",
+      "Send text to Margaret": "trade.myDay.text.send: Send text to {firstName}",
       "Text to Margaret Doyle · 0416 555 247": "trade.myDay.textTo: Text to {name} · {phone}",
       "Visit 3 of 5": "trade.myDay.visitOf: Visit {n} of {total}",
       "Window 9 to 11 am": "{window}"

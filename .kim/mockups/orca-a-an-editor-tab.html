@@ -1,0 +1,87 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kim in Orca: an editor tab</title><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet"><style>:root{--bg:#fff;--ed:#fff;--fg:#0a0a0a;--card:#fff;--pri:#171717;--pri-fg:#fafafa;--sec:#f5f5f5;--muted:#f5f5f5;--mfg:#696969;--acc:#f5f5f5;--bd:#e5e5e5;--inp:#e5e5e5;--side:#fafafa;--blue:#1447e6;--ok:#16a34a;--r:10px;--term:#fafafa;--termfg:#262626}
+@media (prefers-color-scheme:dark){:root{--bg:#0a0a0a;--ed:#1e1e1e;--fg:#f0f0f0;--card:#171717;--pri:#e5e5e5;--pri-fg:#171717;--sec:#262626;--muted:#262626;--mfg:#acacac;--acc:#404040;--bd:rgb(255 255 255/.07);--inp:rgb(255 255 255/.15);--side:#171717;--ok:#4ade80;--term:#141414;--termfg:#d4d4d4}}
+*{box-sizing:border-box;margin:0}
+body{font-family:Geist,Inter,system-ui,sans-serif;font-size:13px;line-height:18px;color:var(--fg);background:var(--bg);-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{display:flex;height:100vh}
+.wt{width:230px;background:var(--side);border-right:1px solid var(--bd);padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+.wt .h{font-size:11px;color:var(--mfg);padding:8px 8px 4px;text-transform:uppercase;letter-spacing:.04em}
+.wi{padding:6px 8px;border-radius:8px;display:flex;gap:8px;align-items:center}
+.wi.on{background:var(--sec)}
+.wi .d{width:7px;height:7px;border-radius:50%;background:var(--mfg);flex:none}.wi .d.run{background:var(--ok)}.wi .d.ask{background:#f59e0b}
+.wi small{display:block;color:var(--mfg);font-size:11px;line-height:14px}
+.center{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--ed)}
+.tabs{display:flex;align-items:flex-end;gap:2px;padding:6px 8px 0;background:var(--bg);border-bottom:1px solid var(--bd);height:38px}
+.tab{padding:6px 12px;border-radius:8px 8px 0 0;color:var(--mfg);display:flex;gap:6px;align-items:center}
+.tab.on{background:var(--ed);color:var(--fg);border:1px solid var(--bd);border-bottom-color:var(--ed);margin-bottom:-1px}
+.body{flex:1;display:flex;min-height:0}
+.term{flex:1;background:var(--term);color:var(--termfg);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:18px;padding:12px 14px;min-width:0;overflow:hidden}
+.term .m{color:#8a8a8a}.term .g{color:var(--ok)}
+.rail{width:44px;background:var(--side);border-left:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:10px}
+.rail i{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-style:normal;color:var(--mfg);font-size:14px}.rail i.on{background:var(--sec);color:var(--fg)}
+.panel{width:340px;background:var(--side);border-left:1px solid var(--bd);overflow:auto;display:flex;flex-direction:column}
+.ph{padding:12px 14px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:8px}
+.ph b{flex:1;font-weight:600}
+.badge{font-size:11px;line-height:16px;padding:0 7px;border-radius:999px;background:var(--sec);color:var(--mfg)}
+.badge.acc{background:color-mix(in oklab,var(--blue) 18%,transparent);color:color-mix(in oklab,var(--blue) 60%,var(--fg))}
+.prog{height:4px;border-radius:2px;background:var(--muted);overflow:hidden}.prog i{display:block;height:100%;background:var(--pri)}
+.sec{padding:12px 14px;border-bottom:1px solid var(--bd)}
+.lab{font-size:11px;color:var(--mfg);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em}
+.q{font-weight:600;font-size:14px;line-height:20px;margin-bottom:8px}
+.mu{color:var(--mfg)}
+.frames{display:grid;gap:8px}
+.frames.two{grid-template-columns:1fr 1fr}
+.fr{border:1px solid var(--bd);border-radius:var(--r);overflow:hidden;background:var(--card)}
+.fr.on{outline:2px solid var(--pri);outline-offset:-1px}
+.shot{background:#f6f6f4;position:relative;overflow:hidden;display:flex;justify-content:center}
+.fm{display:flex;align-items:center;gap:6px;padding:7px 9px;font-size:12px;border-top:1px solid var(--bd)}
+.fm b{font-weight:500;flex:1}
+.radio{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--inp);flex:none}.on .radio{border:4px solid var(--pri)}
+.btn{border:1px solid transparent;border-radius:8px;padding:5px 12px;font-weight:500}
+.btn.p{background:var(--pri);color:var(--pri-fg)}.btn.o{border-color:var(--inp);background:transparent}.btn.g{background:transparent;color:var(--mfg)}
+.row{display:flex;gap:6px;align-items:center}.sp{flex:1}
+.li{display:flex;gap:8px;align-items:center;padding:6px 14px;color:var(--mfg)}
+.li .n{width:16px;font-size:11px}.li .ok{color:var(--ok)}
+.ta{border:1px solid var(--inp);border-radius:8px;padding:7px 9px;color:var(--mfg);background:transparent}
+.pin{position:absolute;width:20px;height:20px;border-radius:50% 50% 50% 0;background:var(--blue);color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center}
+/* phone screens inside the frames */
+.ph-scr{width:250px;height:520px;transform-origin:0 0;color:#16181a;font-family:Inter,system-ui,sans-serif;font-size:11px;line-height:15px;position:relative}
+.st{display:flex;justify-content:space-between;padding:10px 16px 6px;font-weight:600}
+.fh{padding:4px 16px 10px}.fh h3{font-size:17px;line-height:22px;font-weight:700}.fh p{color:#6b6f75}
+.days{display:flex;gap:6px;padding:0 16px 10px}.day{flex:1;text-align:center;padding:6px 0;border-radius:8px;background:#fff;border:1px solid #e4e4e0;font-size:10px}.day.on{background:#16181a;color:#fff;border-color:#16181a}
+.cls{margin:0 16px 8px;background:#fff;border:1px solid #e4e4e0;border-radius:10px;padding:10px;display:flex;gap:10px;align-items:center}
+.cls .tm{font-weight:700;width:38px}.cls .nm{flex:1}.cls .nm b{display:block;font-weight:600}.cls .nm span{color:#6b6f75}
+.tag{font-size:10px;padding:2px 7px;border-radius:999px;background:#e8f3ec;color:#1f6f3f;font-weight:600}.tag.full{background:#f3ece8;color:#9a4a1f}
+.cta{position:absolute;left:16px;right:16px;bottom:22px;background:#1f6f3f;color:#fff;text-align:center;padding:11px;border-radius:10px;font-weight:600;font-size:12px}
+.map{margin:0 16px 10px;background:#fff;border:1px solid #e4e4e0;border-radius:10px;padding:10px}
+.map .coach{text-align:center;color:#6b6f75;font-size:10px;margin-bottom:8px;border-bottom:1px dashed #d8d8d4;padding-bottom:6px}
+.spots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.spt{height:30px;border-radius:7px;background:#eef0ee;display:flex;align-items:center;justify-content:center;font-size:10px;color:#6b6f75}.spt.t{background:#d9dcd9;color:#a0a4a0}.spt.m{background:#1f6f3f;color:#fff}
+</style></head><body><div class="app"><nav class="wt" data-name="Orca worktrees"><div class="h">composable-os</div>
+<div class="wi on"><span class="d ask"></span><span>class-booking<small>Claude · waiting on you</small></span></div>
+<div class="wi"><span class="d run"></span><span>figcraft<small>Claude · working</small></span></div>
+<div class="wi"><span class="d"></span><span>aws<small>idle</small></span></div>
+<div class="h">keep-it-moving</div><div class="wi"><span class="d"></span><span>main<small>idle</small></span></div></nav><div class="center"><div class="tabs"><span class="tab">▸ Claude</span><span class="tab on" data-name="interview tab">◆ Interview · Class booking</span><span class="tab">plan.md</span></div>
+<div class="body"><div style="flex:1;overflow:hidden;display:flex" data-name="interview editor">
+ <div style="flex:1;padding:16px 20px;min-width:0">
+  <div class="row" style="margin-bottom:10px"><b style="font-size:15px">Class booking</b><span class="badge acc">Clarify · COS-142</span><span class="sp"></span><span class="mu" style="font-size:12px">4 of 9</span><div class="prog" style="width:80px"><i style="width:44%"></i></div><button class="btn o">Accept 5 recommended</button></div>
+  <div class="lab">Question 5</div><div class="q">Which layout should members see first?</div>
+  <div class="frames two" data-name="FigCraft frames, pick one">
+<div class="fr on" data-name="frame A"><div class="shot" style="height:250px"><div class="ph-scr" style="zoom:0.62"><div class="st"><span>9:41</span><span>●●● ▮</span></div><div class="fh"><p>Ghetto Movement</p><h3>Book a class</h3></div>
+<div class="days"><div class="day">Mon<br><b>15</b></div><div class="day on">Tue<br><b>16</b></div><div class="day">Wed<br><b>17</b></div><div class="day">Thu<br><b>18</b></div></div>
+<div class="cls"><span class="tm">6:00<br>am</span><span class="nm"><b>Bodyweight</b><span>Coach Sam · 8 spots left</span></span><span class="tag">Book</span></div>
+<div class="cls"><span class="tm">7:15<br>am</span><span class="nm"><b>Mobility</b><span>Coach Ana · Full</span></span><span class="tag full">Waitlist</span></div>
+<div class="cls"><span class="tm">12:00<br>pm</span><span class="nm"><b>Handstands</b><span>Coach Sam · 3 spots left</span></span><span class="tag">Book</span></div>
+<div class="cta">Book Bodyweight, 6:00 am</div><span class="pin" style="left:200px;top:150px;">1</span></div></div><div class="fm"><span class="radio"></span><b>A · Timetable first</b><span class="badge">Recommended</span></div></div>
+<div class="fr" data-name="frame B"><div class="shot" style="height:250px"><div class="ph-scr" style="zoom:0.62"><div class="st"><span>9:41</span><span>●●● ▮</span></div><div class="fh"><p>Tue 16 · 6:00 am · Coach Sam</p><h3>Bodyweight</h3></div>
+<div class="map"><div class="coach">Coach</div><div class="spots"><div class="spt">1</div><div class="spt t">2</div><div class="spt">3</div><div class="spt t">4</div><div class="spt">5</div><div class="spt">6</div><div class="spt m">7</div><div class="spt t">8</div><div class="spt">9</div><div class="spt t">10</div><div class="spt t">11</div><div class="spt">12</div><div class="spt">13</div><div class="spt">14</div><div class="spt t">15</div></div></div>
+<div class="fh"><p>Spot 7 · front row, by the window</p></div><div class="cta">Book spot 7</div></div></div><div class="fm"><span class="radio"></span><b>B · Spot map first</b></div></div></div>
+  <div class="row" style="margin-top:10px"><span class="mu">Why: most members book by time, not by spot.</span><span class="sp"></span><button class="btn g">Comment</button><button class="btn p">Answer</button></div>
+ </div>
+ <aside style="width:300px;border-left:1px solid var(--bd);display:flex;flex-direction:column" data-name="questions and plan">
+  <div class="sec" style="padding-bottom:6px"><div class="lab">Questions</div></div><div class="li"><span class="n">1</span><span class="ok">✓</span>Book from where? · Timetable and class page</div>
+<div class="li"><span class="n">4</span><span class="ok">✓</span>Who can book for someone else? · Members only</div><div class="li" style="color:var(--fg);background:var(--sec)"><span class="n">5</span>Which layout first?</div><div class="li"><span class="n">6</span>Waitlist: how is a freed spot offered?<span class="sp"></span><span class="badge">Recommended set</span></div>
+<div class="li"><span class="n">7</span>Cancel cut-off before class?<span class="sp"></span><span class="badge">Recommended set</span></div>
+<div class="li"><span class="n">8</span>Show who else is booked?</div>
+  <div class="sec" style="border-top:1px solid var(--bd);margin-top:6px"><div class="lab">Decided</div><div class="mu" style="font-size:12px;line-height:17px">Booking from the timetable and the class page. Only members book, for themselves.</div></div>
+  <div class="sec" style="margin-top:auto;border-bottom:0"><div class="ta">Ask the agent, or add a note…</div></div>
+ </aside></div><nav class="rail"><i>◫</i><i>⎇</i><i>◆</i></nav></div></div></div></body></html>

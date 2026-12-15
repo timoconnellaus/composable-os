@@ -779,7 +779,7 @@ export function WorkOrderView({
       <>
         {!askOver && !approved && !history && (
           <RecordLayout
-            className="md:h-auto self-stretch max-md:hidden max-md:hidden"
+            className="desk:h-auto self-stretch max-md:hidden max-md:hidden"
             main={
               <div className="flex flex-col gap-6 self-stretch">
                 <WorkOrderSteps
@@ -1076,7 +1076,7 @@ export function WorkOrderView({
         )}
         {askOver && (
           <RecordLayout
-            className="md:h-auto self-stretch max-md:hidden max-md:hidden"
+            className="desk:h-auto self-stretch max-md:hidden max-md:hidden"
             main={
               <div className="flex flex-col gap-6 self-stretch">
                 <WorkOrderSteps
@@ -1355,7 +1355,7 @@ export function WorkOrderView({
         )}
         {approved && (
           <RecordLayout
-            className="md:h-auto self-stretch max-md:hidden max-md:hidden"
+            className="desk:h-auto self-stretch max-md:hidden max-md:hidden"
             main={
               <div className="flex flex-col gap-6 self-stretch">
                 <WorkOrderSteps
@@ -1645,7 +1645,7 @@ export function WorkOrderView({
         )}
         {history && (
           <RecordLayout
-            className="md:h-auto self-stretch max-md:hidden max-md:hidden"
+            className="desk:h-auto self-stretch max-md:hidden max-md:hidden"
             main={
               <div className="flex flex-col gap-6 self-stretch">
                 <RecordSection

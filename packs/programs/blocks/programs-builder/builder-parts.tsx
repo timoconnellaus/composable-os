@@ -2090,12 +2090,18 @@ export interface ProgramDocumentProps {
   audience?:
     | { kind: "class"; name?: string | undefined }
     /** An online program: each person follows it from the day they join, its sessions numbered. */
-    | { kind: "online" }
+    | {
+        kind: "online";
+        /** How many people are on it, said beside how they start. */
+        people?: number | undefined;
+      }
     | {
         kind: "person";
         /** The person, to find their own level on a progression. */
         id?: string | undefined;
         name?: string | undefined;
+        /** Their goal, as a chip beside who the program is for. */
+        goal?: string | undefined;
         standing?: ReadonlyMap<string, Standing> | undefined;
       }
     | undefined;
@@ -2168,8 +2174,13 @@ export function ProgramDocument({
         .join(" · ")
     : audience?.kind === "person" && audience.name
       ? `${t("gym.programs.forName", { name: audience.name })} · ${perWeek}`
-      : perWeek;
+      : audience?.kind === "online" && audience.people !== undefined
+        ? t("gym.programs.peopleOnItEachStartsTheDayTheyJoin", {
+            people: plural(audience.people, "person", "people"),
+          })
+        : perWeek;
   const person = audience?.kind === "person" && audience.name ? audience.name : null;
+  const goal = audience?.kind === "person" ? audience.goal?.trim() : undefined;
   return (
     <>
       {refused}
@@ -2204,7 +2215,8 @@ export function ProgramDocument({
                         />
                       }
                       meta={meta}
-                      hasGoal={false}
+                      hasGoal={Boolean(goal)}
+                      {...(goal ? { goal: t("gym.programs.goalIs", { goal }) } : {})}
                       {...(person ? { avatarChildren: initialsOf(person) } : {})}
                       gymProgramsSessionMorePress={{
                         "aria-label": t("gym.programs.moreFor", { name: session.name }),

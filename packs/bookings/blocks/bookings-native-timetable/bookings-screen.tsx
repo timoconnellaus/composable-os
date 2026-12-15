@@ -138,6 +138,11 @@ export function BookingsScreen({
         value3={bookedAtLabel(opened)}
         value4={cancelByLabel(opened)}
         cancelPress={() => void askCancel(opened)}
+        // Not built yet: the late cancel drawn as its own state (stage 96 step 8's Status).
+        value5=""
+        timeZone={opened.timeZone ?? null}
+        summary=""
+        cancelLatePress={() => void askCancel(opened)}
       />
     );
   } else if (mine.data) {

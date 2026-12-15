@@ -143,7 +143,8 @@ function LegendKey({
       className={cn("flex w-fit items-center gap-1.5", className)}
       {...props}
     >
-      <div className="flex shrink-0 items-center">{mark}</div>
+      {/* A bar fills its place: the place is the design's 16 wide, so a bar's key is not lost. */}
+      <div className="flex min-w-4 shrink-0 items-center">{mark}</div>
       <span className="shrink-0 text-[11px] leading-3.5 text-muted-foreground">{label}</span>
     </div>
   );

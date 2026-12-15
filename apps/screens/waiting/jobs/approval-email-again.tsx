@@ -145,7 +145,7 @@ export function ApprovalEmailAgainView({
   return (
     <div className="flex flex-col items-start">
       <RecordLayout
-        className="md:h-auto self-stretch"
+        className="desk:h-auto self-stretch"
         main={
           <div className="flex flex-col gap-6 self-stretch">
             <WorkOrderSteps

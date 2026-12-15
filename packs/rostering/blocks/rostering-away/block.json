@@ -11,15 +11,20 @@
   ],
   "files": ["away-list.tsx", "LICENSE", "away-view.tsx"],
   "dependsOn": [
+    "ui-at-width",
     "ui-button",
-    "ui-select",
-    "ui-input",
-    "ui-hooks",
+    "ui-empty-state",
     "ui-field",
-    "ui-queue",
-    "ui-today",
+    "ui-hooks",
+    "ui-input",
+    "ui-item-sheet",
     "ui-page-layout",
-    "ui-empty-state"
+    "ui-queue",
+    "ui-record",
+    "ui-select",
+    "ui-timeline",
+    "ui-today",
+    "ui-told-card"
   ],
   "packages": {
     "@composable-os/pack-rostering": "*"

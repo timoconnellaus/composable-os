@@ -377,7 +377,9 @@ export function IntendedBalanceView({
                               content={
                                 <>
                                   <LegendKey
-                                    mark={<Bar tone="main" share={barShare} />}
+                                    mark={
+                                      <Bar className="w-4 shrink-0" tone="main" share={barShare} />
+                                    }
                                     label={t("gym.programs.allFourPrograms")}
                                   />
                                   <LegendKey
@@ -418,7 +420,9 @@ export function IntendedBalanceView({
                               content={
                                 <>
                                   <LegendKey
-                                    mark={<Bar tone="main" share={barShare2} />}
+                                    mark={
+                                      <Bar className="w-4 shrink-0" tone="main" share={barShare2} />
+                                    }
                                     label={t("gym.programs.allFourPrograms")}
                                   />
                                   <LegendKey
@@ -550,28 +554,52 @@ export function IntendedBalanceView({
                         cells={
                           <>
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value}
                               bar={bars.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-6 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
-                            <BarCell value="–" />
+                            <BarCell className="w-39.5 shrink-0" value="–" />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value2}
                               bar={bars2.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-33 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value3}
                               bar={bars3.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-36 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value4}
                               bar={bars4.map((bar) => (
-                                <Bar key={bar.id} tone="strong" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-18.5 shrink-0"
+                                  tone="strong"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <PlanCell
@@ -595,9 +623,15 @@ export function IntendedBalanceView({
                             {barCells.map((barCell) => (
                               <BarCell
                                 key={barCell.id}
+                                className="w-39.5 shrink-0"
                                 value={barCell.value}
                                 bar={barCell.bars.map((bar) => (
-                                  <Bar key={bar.id} tone={bar.tone} share={bar.share} />
+                                  <Bar
+                                    key={bar.id}
+                                    className="w-6 shrink-0"
+                                    tone={bar.tone}
+                                    share={bar.share}
+                                  />
                                 ))}
                               />
                             ))}
@@ -620,28 +654,52 @@ export function IntendedBalanceView({
                         cells={
                           <>
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value10}
                               bar={bars10.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-33 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value11}
                               bar={bars11.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-6 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value12}
                               bar={bars12.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-3 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
-                            <BarCell value="–" />
+                            <BarCell className="w-39.5 shrink-0" value="–" />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value13}
                               bar={bars13.map((bar) => (
-                                <Bar key={bar.id} tone="strong" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-10.75 shrink-0"
+                                  tone="strong"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <PlanCell
@@ -665,9 +723,15 @@ export function IntendedBalanceView({
                             {barCells2.map((barCell) => (
                               <BarCell
                                 key={barCell.id}
+                                className="w-39.5 shrink-0"
                                 value={barCell.value}
                                 bar={barCell.bars.map((bar) => (
-                                  <Bar key={bar.id} tone={bar.tone} share={bar.share} />
+                                  <Bar
+                                    key={bar.id}
+                                    className="w-9 shrink-0"
+                                    tone={bar.tone}
+                                    share={bar.share}
+                                  />
                                 ))}
                               />
                             ))}
@@ -690,28 +754,52 @@ export function IntendedBalanceView({
                         cells={
                           <>
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value19}
                               bar={bars19.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-3 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
-                            <BarCell value="–" />
+                            <BarCell className="w-39.5 shrink-0" value="–" />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value20}
                               bar={bars20.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-9 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value21}
                               bar={bars21.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-9 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value22}
                               bar={bars22.map((bar) => (
-                                <Bar key={bar.id} tone="strong" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-5.5 shrink-0"
+                                  tone="strong"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <PlanCell
@@ -735,9 +823,15 @@ export function IntendedBalanceView({
                             {barCells3.map((barCell) => (
                               <BarCell
                                 key={barCell.id}
+                                className="w-39.5 shrink-0"
                                 value={barCell.value}
                                 bar={barCell.bars.map((bar) => (
-                                  <Bar key={bar.id} tone={bar.tone} share={bar.share} />
+                                  <Bar
+                                    key={bar.id}
+                                    className="w-3 shrink-0"
+                                    tone={bar.tone}
+                                    share={bar.share}
+                                  />
                                 ))}
                               />
                             ))}
@@ -759,24 +853,42 @@ export function IntendedBalanceView({
                         level="item"
                         cells={
                           <>
-                            <BarCell value="–" />
-                            <BarCell value="–" />
+                            <BarCell className="w-39.5 shrink-0" value="–" />
+                            <BarCell className="w-39.5 shrink-0" value="–" />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value28}
                               bar={bars28.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-3 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value29}
                               bar={bars29.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-3 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value30}
                               bar={bars30.map((bar) => (
-                                <Bar key={bar.id} tone="strong" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-1.75 shrink-0"
+                                  tone="strong"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <PlanCell
@@ -797,24 +909,42 @@ export function IntendedBalanceView({
                         level="item"
                         cells={
                           <>
-                            <BarCell value="–" />
-                            <BarCell value="–" />
+                            <BarCell className="w-39.5 shrink-0" value="–" />
+                            <BarCell className="w-39.5 shrink-0" value="–" />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value31}
                               bar={bars31.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-3 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value32}
                               bar={bars32.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-3 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value33}
                               bar={bars33.map((bar) => (
-                                <Bar key={bar.id} tone="strong" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-1.75 shrink-0"
+                                  tone="strong"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <PlanCell
@@ -835,19 +965,31 @@ export function IntendedBalanceView({
                         level="item"
                         cells={
                           <>
-                            <BarCell value="–" />
+                            <BarCell className="w-39.5 shrink-0" value="–" />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value34}
                               bar={bars34.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-3 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
-                            <BarCell value="–" />
-                            <BarCell value="–" />
+                            <BarCell className="w-39.5 shrink-0" value="–" />
+                            <BarCell className="w-39.5 shrink-0" value="–" />
                             <BarCell
+                              className="w-39.5 shrink-0"
                               value={value35}
                               bar={bars35.map((bar) => (
-                                <Bar key={bar.id} tone="strong" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-0.5 shrink-0"
+                                  tone="strong"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <PlanCell
@@ -868,11 +1010,11 @@ export function IntendedBalanceView({
                         level="item"
                         cells={
                           <>
-                            <BarCell value="–" />
-                            <BarCell value="–" />
-                            <BarCell value="–" />
-                            <BarCell value="–" />
-                            <BarCell value={value36} />
+                            <BarCell className="w-39.5 shrink-0" value="–" />
+                            <BarCell className="w-39.5 shrink-0" value="–" />
+                            <BarCell className="w-39.5 shrink-0" value="–" />
+                            <BarCell className="w-39.5 shrink-0" value="–" />
+                            <BarCell className="w-39.5 shrink-0" value={value36} />
                             <PlanCell
                               className="min-w-0 flex-1 h-11"
                               state="none"
@@ -928,9 +1070,15 @@ export function IntendedBalanceView({
                             {barCells4.map((barCell) => (
                               <BarCell
                                 key={barCell.id}
+                                className="w-39.5 shrink-0"
                                 value={barCell.value}
                                 bar={barCell.bars.map((bar) => (
-                                  <Bar key={bar.id} tone={bar.tone} share={bar.share} />
+                                  <Bar
+                                    key={bar.id}
+                                    className="w-6 shrink-0"
+                                    tone={bar.tone}
+                                    share={bar.share}
+                                  />
                                 ))}
                               />
                             ))}
@@ -955,9 +1103,15 @@ export function IntendedBalanceView({
                             {barCells5.map((barCell) => (
                               <BarCell
                                 key={barCell.id}
+                                className="w-39.5 shrink-0"
                                 value={barCell.value}
                                 bar={barCell.bars.map((bar) => (
-                                  <Bar key={bar.id} tone={bar.tone} share={bar.share} />
+                                  <Bar
+                                    key={bar.id}
+                                    className="w-21 shrink-0"
+                                    tone={bar.tone}
+                                    share={bar.share}
+                                  />
                                 ))}
                               />
                             ))}
@@ -982,9 +1136,15 @@ export function IntendedBalanceView({
                             {barCells6.map((barCell) => (
                               <BarCell
                                 key={barCell.id}
+                                className="w-39.5 shrink-0"
                                 value={barCell.value}
                                 bar={barCell.bars.map((bar) => (
-                                  <Bar key={bar.id} tone={bar.tone} share={bar.share} />
+                                  <Bar
+                                    key={bar.id}
+                                    className="w-12 shrink-0"
+                                    tone={bar.tone}
+                                    share={bar.share}
+                                  />
                                 ))}
                               />
                             ))}
@@ -1009,9 +1169,15 @@ export function IntendedBalanceView({
                             {barCells7.map((barCell) => (
                               <BarCell
                                 key={barCell.id}
+                                className="w-39.5 shrink-0"
                                 value={barCell.value}
                                 bar={barCell.bars.map((bar) => (
-                                  <Bar key={bar.id} tone={bar.tone} share={bar.share} />
+                                  <Bar
+                                    key={bar.id}
+                                    className="w-18 shrink-0"
+                                    tone={bar.tone}
+                                    share={bar.share}
+                                  />
                                 ))}
                               />
                             ))}
@@ -1036,9 +1202,15 @@ export function IntendedBalanceView({
                             {barCells8.map((barCell) => (
                               <BarCell
                                 key={barCell.id}
+                                className="w-39.5 shrink-0"
                                 value={barCell.value}
                                 bar={barCell.bars.map((bar) => (
-                                  <Bar key={bar.id} tone={bar.tone} share={bar.share} />
+                                  <Bar
+                                    key={bar.id}
+                                    className="w-3 shrink-0"
+                                    tone={bar.tone}
+                                    share={bar.share}
+                                  />
                                 ))}
                               />
                             ))}
