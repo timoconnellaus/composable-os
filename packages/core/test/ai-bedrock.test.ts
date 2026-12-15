@@ -5,7 +5,7 @@
 // fleet pays for, never a provider the operator set a key for. No network: Bedrock and an
 // OpenAI-compatible server are faked at the fetch boundary.
 import { jsonColumn } from "@composable-os/db";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AiAllowanceError,
   BEDROCK_SYDNEY,
@@ -25,6 +25,7 @@ import {
   SHIPPED_ROLES,
   usageCost,
   usageModelOptions,
+  useHostAwsCredentials,
   VECTOR_DIMENSIONS,
   workspaceUsage,
 } from "../src/index.ts";
@@ -332,5 +333,25 @@ describe("the plan's allowance", () => {
     expect(call?.url).toBe("https://api.deepseek.com/chat/completions");
     expect(call?.headers.authorization).toBe(`Bearer ${KEY}`);
     expect(bedrock.calls).toHaveLength(0);
+  });
+});
+
+describe("the host's credentials (stage 70)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("sign a client's model call, whose own environment has no AWS keys or credentials file", async () => {
+    const bedrock = fakeBedrock(() => "OK");
+    vi.stubGlobal("fetch", bedrock.fetch);
+    let asked = 0;
+    useHostAwsCredentials(async () => {
+      asked += 1;
+      return { accessKeyId: "AKIDHOSTROLE", secretAccessKey: "host-secret" };
+    });
+    // A client's environment on the fleet: Bedrock on, nothing of the host's.
+    const models = modelRunnerFromEnv({ AI_BEDROCK: "true" }, { fakes: fakeModels() });
+    const result = await models?.run("assistant.core", [{ role: "user", content: "hi" }]);
+    expect(result?.text).toBe("OK");
+    expect(asked).toBeGreaterThan(0);
+    expect(bedrock.calls[0]?.headers.authorization).toContain("Credential=AKIDHOSTROLE/");
   });
 });

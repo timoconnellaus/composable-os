@@ -38,8 +38,9 @@ import { randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { awsCredentialProvider } from "@composable-os/aws";
-import { LIVE_CHANNEL } from "@composable-os/core";
+import { LIVE_CHANNEL, useHostAwsCredentials } from "@composable-os/core";
 import { type Held, processHeld } from "@composable-os/core/held";
+
 import { processRateLimits } from "@composable-os/core/rate-limits";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import { runnerCallerProps } from "@composable-os/db/client-proofs";
@@ -264,6 +265,11 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
   });
   const sweep = setInterval(() => limits.sweep(), 60_000);
   sweep.unref();
+  // The host's AWS credentials (the box's credentials file) for every model call made for a
+  // client, whose own environment never carries them.
+  if (settings.vars.COS_AWS_CREDENTIALS_FILE?.trim() || settings.vars.AWS_ACCESS_KEY_ID?.trim()) {
+    useHostAwsCredentials(awsCredentialProvider({ env: settings.vars }));
+  }
   const sandbox = startSandbox(settings);
   // The boundary check (stage 69 step 7): asked of the worker, inside its container only.
   const boundary =

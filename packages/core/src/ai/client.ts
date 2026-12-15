@@ -362,6 +362,16 @@ export function providerStatus(
  */
 let instanceRole: AwsCredentialProvider | undefined;
 
+/**
+ * The host's own AWS credentials, handed over once at start by a host that has them (the Node host
+ * on the fleet's box, stage 70). A client's environment never carries the host's credentials file
+ * (it is a HOST name, client-env-names.ts), so without this every model call made for a client
+ * would fall back to the instance metadata service, which the box keeps from its containers.
+ */
+export function useHostAwsCredentials(provider: AwsCredentialProvider): void {
+  instanceRole = provider;
+}
+
 function bedrockCredentials(options: ModelRunnerOptions): AwsCredentialProvider {
   if (options.awsCredentials) return options.awsCredentials;
   const { env } = options;
