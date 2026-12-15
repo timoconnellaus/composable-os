@@ -609,7 +609,7 @@ longer carries from one run to the next, as it could on Worker Loader (ADR 0043'
   `cloudflare:workers`; Worker Loader refuses a plain class) until stage 73 step 9 moves those
   suites to Node.
 
-- **Step 7** — built — commit COMMIT — The boundary check and the suite against the deployed function
+- **Step 7** — built — commit e460624f0 — The boundary check and the suite against the deployed function
   Run on staging 2026-12-15 (0.1.99-beta.6, client `ghetto`): every item held. From inside the
   sandbox function and the checks function, a public address, a public name, AWS by name and with
   the function role's keys, the box's public and private listeners and Postgres all failed; the
