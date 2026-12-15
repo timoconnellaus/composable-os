@@ -1,6 +1,6 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineWorkersTestConfig } from "@composable-os/config/vitest";
+import { defineExtensionTestConfig } from "@composable-os/config/extension-test";
 import { mergeConfig } from "vitest/config";
 
 const dir = dirname(fileURLToPath(import.meta.url));
@@ -9,11 +9,7 @@ const dir = dirname(fileURLToPath(import.meta.url));
 // (`../ui-queue/…`), joined here to the platform's `blocks/`, as the blocks' tsconfigs do with
 // `rootDirs` (as Knowledge's).
 export default mergeConfig(
-  defineWorkersTestConfig({
-    workers: {
-      miniflare: { compatibilityDate: "2026-10-01", compatibilityFlags: ["nodejs_compat"] },
-    },
-  }),
+  defineExtensionTestConfig(),
   {
     resolve: {
       alias: [
