@@ -5,16 +5,8 @@ import type { ConfiguratorUISpec } from "@composable-os/gatekeeper-configurator-
 
 /** Specs by `<vendor>/<name>`; `configurator-spec:` is resolved by vite-plugin.ts. */
 const SPECS = {
-  "google/bigquery": () => import("configurator-spec:google/bigquery"),
   "google/calendar": () => import("configurator-spec:google/calendar"),
-  "google/chat-account": () => import("configurator-spec:google/chat-account"),
-  "google/chat-space": () => import("configurator-spec:google/chat-space"),
-  "google/chat-thread": () => import("configurator-spec:google/chat-thread"),
-  "google/drive": () => import("configurator-spec:google/drive"),
-  "google/gmail": () => import("configurator-spec:google/gmail"),
   "microsoft/calendar": () => import("configurator-spec:microsoft/calendar"),
-  "microsoft/outlook": () => import("configurator-spec:microsoft/outlook"),
-  "microsoft/sharepoint": () => import("configurator-spec:microsoft/sharepoint"),
   "slack/workspace": () => import("configurator-spec:slack/workspace"),
   "slack/conversation": () => import("configurator-spec:slack/conversation"),
   "slack/thread": () => import("configurator-spec:slack/thread"),
@@ -40,63 +32,18 @@ export type ConfiguratorEntry = {
   suffix?: string;
 };
 
-const DRIVE_PATTERNS = [
-  "https://drive.google.com/drive/my-drive",
-  "https://drive.google.com/drive/folders/:folderId",
-  "https://drive.google.com/file/d/:fileId/view",
-  "https://docs.google.com/document/d/:docId/*",
-  "https://docs.google.com/spreadsheets/d/:spreadsheetId/*",
-  "https://docs.google.com/presentation/d/:presentationId/*",
-];
-
 /** Every configurator the shipped gatekeepers use. */
 export const CONFIGURATORS: readonly ConfiguratorEntry[] = [
-  // gatekeeper-google: google.ts startResourceConfigurator, patterns from resources.ts.
+  // gatekeeper-google and gatekeeper-microsoft (ours since stage 73 step 8): one calendar each.
   {
     vendor: "google",
-    resourceUrlPattern: "https://bigquery.googleapis.com/:projectId/*",
-    spec: "google/bigquery",
-  },
-  { vendor: "google", resourceUrlPattern: "https://mail.google.com/*", spec: "google/gmail" },
-  {
-    vendor: "google",
-    resourceUrlPattern: "https://calendar.google.com/calendar/:calendarId/*",
+    resourceUrlPattern: "https://calendar.google.com/calendar/:calendarId",
     spec: "google/calendar",
   },
-  { vendor: "google", resourceUrlPattern: "https://chat.google.com/", spec: "google/chat-account" },
-  {
-    vendor: "google",
-    resourceUrlPattern: "https://chat.google.com/:kind(room|dm)/:spaceId",
-    spec: "google/chat-space",
-  },
-  {
-    vendor: "google",
-    resourceUrlPattern: "https://chat.google.com/:kind(room|dm)/:spaceId/:threadId{/:messageId}?",
-    spec: "google/chat-thread",
-  },
-  // Drive, and every type grouped with it, share one picker.
-  ...DRIVE_PATTERNS.map(
-    (resourceUrlPattern): ConfiguratorEntry => ({
-      vendor: "google",
-      resourceUrlPattern,
-      spec: "google/drive",
-    }),
-  ),
-  // gatekeeper-microsoft: microsoft.ts, patterns from microsoft-env.ts.
   {
     vendor: "microsoft",
-    resourceUrlPattern: "https://outlook.office.com/*",
-    spec: "microsoft/outlook",
-  },
-  {
-    vendor: "microsoft",
-    resourceUrlPattern: "https://outlook.office.com/calendar/*",
+    resourceUrlPattern: "https://outlook.office.com/calendar/:calendarId",
     spec: "microsoft/calendar",
-  },
-  {
-    vendor: "microsoft",
-    resourceUrlPattern: "https://*.sharepoint.com/*",
-    spec: "microsoft/sharepoint",
   },
   // gatekeeper-slack: slack.ts. `https://*` is the whole workspace.
   { vendor: "slack", resourceUrlPattern: "https://*", spec: "slack/workspace" },

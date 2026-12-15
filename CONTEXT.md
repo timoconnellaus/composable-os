@@ -840,18 +840,18 @@ A `codemode:*` import that extension code can call, backed by trusted host code.
 **Gatekeeper**
 A Worker that mediates all access to one external service. It handles OAuth accounts, exposes a
 capability API per resource, journals actions and simulates pending ones. The term and interface
-come from Cloudflare OS.
+come from Cloudflare OS. Since stage 73 a gatekeeper is a module of the **connections process**
+instead, as webhooks, payments and the Google and Outlook calendars already are.
 _Avoid_: connector, integration (when you mean the Worker)
 
 **Integration**
-The user-facing name for a connected gatekeeper ("Gmail integration").
+The user-facing name for a connected gatekeeper ("Google Calendar integration").
 
 **Connection**
 One connected gatekeeper account: **personal** (a user's own; only that user's actors may use it)
 or **org** (set up by an admin, e.g. a shared inbox or the company Slack; everyone's actors use it).
 It has an owner, a sharing level, a status (connecting, active, expired, error, disconnected) and
-its bound **resources** (a mailbox, a calendar, a Drive folder, a Slack workspace, a webhook
-endpoint), each served by one gatekeeper facet. Settings → Platform → Integrations manages them.
+its bound **resources** (a mailbox, a calendar, a Slack workspace, a webhook endpoint), each served by one gatekeeper facet. Settings → Platform → Integrations manages them.
 _Avoid_: connected app (that is an MCP client), account (the provider's side)
 
 **Integration host**

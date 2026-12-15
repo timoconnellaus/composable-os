@@ -935,7 +935,7 @@ export const connectionSyncNow = defineOperation({
 export const integrationCall = defineOperation({
   name: "integration.call",
   description:
-    "Call a method on a connected gatekeeper's session, e.g. Gmail `searchMessages('from:ada')` " +
+    "Call a method on a connected gatekeeper's session, e.g. a calendar's `listEvents({...})` " +
     "or email sending `send({...})`. Find connections and resources with connection.list and " +
     "the session's TypeScript API with integration.types. Reads are recorded as observations. " +
     "Side effects (sending, posting) are NOT applied at once: each becomes an outbound action " +
@@ -945,7 +945,7 @@ export const integrationCall = defineOperation({
     'Code Mode tool with `import { connect } from "codemode:<gatekeeper>"`.',
   input: z.object({
     connectionId,
-    resource: z.string().min(1).max(200).describe("Resource key or binding name, e.g. GMAIL"),
+    resource: z.string().min(1).max(200).describe("Resource key or binding name, e.g. CALENDAR"),
     method: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,60}$/),
     args: z.array(z.unknown()).max(10).default([]),
   }),

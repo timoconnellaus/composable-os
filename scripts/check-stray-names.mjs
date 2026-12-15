@@ -46,14 +46,15 @@ const HOST = "what is deployed is the host (stage 81 step 1, ADR 1002)";
 
 /**
  * Where the Cloudflare AI, search and mail services stage 71 deleted may still be named in source
- * (steps 2 to 4): the deploy engine (deleted in stage 97) and the gatekeepers that still call
- * Workers AI for documents and search (moved in stage 73), with the env names the engine sets.
+ * (steps 2 to 4): the deploy engine (deleted in stage 97) and the web search gatekeeper, which
+ * still calls Cloudflare's search until stage 73 step 9 deletes it, with the env names the engine
+ * sets. Google's and Microsoft's went with their Workers in stage 73 step 8.
  */
 export const CLOUDFLARE_AI_ALLOW = [
   /^packages\/release\//,
   /^packages\/create-composable-os\//,
   /^packages\/product\/src\/index\.ts$/,
-  /^packages\/gatekeeper-(?:google|microsoft|websearch)\//,
+  /^packages\/gatekeeper-websearch\//,
   /^packages\/db\/src\/client-env-names\.ts$/,
 ];
 

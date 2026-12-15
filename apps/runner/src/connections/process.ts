@@ -57,7 +57,8 @@ export class ConnectionsProcess {
 
   /** Whether `vendor`'s gatekeeper is offered to the client of `env`. */
   #offered(env: Env, vendor: string): boolean {
-    if (!this.#gatekeepers.has(vendor)) return false;
+    const gatekeeper = this.#gatekeepers.get(vendor);
+    if (!gatekeeper) return false;
     if (vendor === "fake") {
       // Development and tests only, never on a host of many clients (ADR 0616).
       return (
@@ -66,7 +67,7 @@ export class ConnectionsProcess {
         !servesManyClients(this.#options.env)
       );
     }
-    return true;
+    return gatekeeper.offered?.(env as unknown as Record<string, string | undefined>) ?? true;
   }
 
   #gatekeeper(env: Env, vendor: string): Gatekeeper {

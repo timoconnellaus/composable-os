@@ -78,7 +78,7 @@ describe("the redactor's credential names", () => {
   it("read the Workers' declarations", () => {
     const paths = Object.keys(sources);
     expect(paths.some((p) => p.includes("apps/app/wrangler.test.jsonc"))).toBe(true);
-    expect(paths.some((p) => p.includes("gatekeeper-google/deploy-inputs.json"))).toBe(true);
+    expect(paths.some((p) => p.includes("apps/runner/deploy-inputs.json"))).toBe(true);
     expect(paths.some((p) => p.endsWith("client-env-names.ts"))).toBe(true);
   });
 

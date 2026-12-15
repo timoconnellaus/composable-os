@@ -1,75 +1,47 @@
-// Vendored from cloudflare/cloudflare-os@a3ba4746b58f packages/gatekeeper-google/src/configurator/calendar-configurator-ui.tsx (Apache-2.0). Modified locally: see UPSTREAM.md in this package.
-import { Autocomplete, Field, h, RadioCards, Section, type ConfiguratorUISpec } from "@composable-os/gatekeeper-configurator-ui";
-import type { CalendarConfiguratorRpc, CalendarConfiguratorValues } from "./calendar-configurator-types";
-
-/** The suggested calendar if the account can write it, with `primary` resolved to a stable ID. */
-async function writableCalendarId(suggested: string, ui: CalendarConfiguratorRpc) {
-  if (suggested === "primary") return ui.getPrimaryCalendarId();
-  return suggested && await ui.canWriteCalendar(suggested) ? suggested : undefined;
-}
+// The resource-configurator spec for a Google calendar: the person picks one of the account's
+// calendars and the connection binds it, read only.
+import {
+  Autocomplete,
+  type ConfiguratorUISpec,
+  Field,
+  // biome-ignore lint/correctness/noUnusedImports: the JSX factory (tsconfig `jsxFactory: "h"`).
+  h,
+  Section,
+} from "@composable-os/gatekeeper-configurator-ui";
+import type {
+  CalendarConfiguratorRpc,
+  CalendarConfiguratorValues,
+} from "./calendar-configurator-types.js";
 
 export default {
-  initial: { availabilityMode: "thisCalendar" },
+  initial: {},
 
   isReady({ values }) {
-    return typeof values.calendarId === "string" &&
-      values.calendarId.length > 0 && values.calendarId !== "primary";
+    return typeof values.calendarId === "string" && values.calendarId.length > 0;
   },
 
-  async initialValuesFromResourceUrl({ resourceUrl, ui }) {
-    const parsed = new URL(resourceUrl);
-    const availabilityMode = parsed.searchParams.get("availability") === "allVisible"
-      ? "allVisible" : "thisCalendar";
-    // A failed lookup leaves the calendar for the user to choose, without dropping the mode.
-    const calendarId = await writableCalendarId(
-      decodeURIComponent(parsed.pathname.split("/")[2] ?? ""), ui,
-    ).catch(() => undefined);
-    return { ...(calendarId ? { calendarId } : {}), availabilityMode };
+  initialValuesFromResourceUrl({ resourceUrl }) {
+    const id = decodeURIComponent(new URL(resourceUrl).pathname.split("/")[2] ?? "");
+    return id ? { calendarId: id } : {};
   },
 
   resourceUrl({ values }) {
-    const calendarId = encodeURIComponent(values.calendarId ?? "");
-    const availabilityMode = values.availabilityMode === "allVisible" ? "allVisible" : "thisCalendar";
-    return `https://calendar.google.com/calendar/${calendarId}/?availability=${availabilityMode}`;
+    return `https://calendar.google.com/calendar/${encodeURIComponent(values.calendarId ?? "")}`;
   },
 
   render({ values, setValues, ui }) {
-    const availabilityMode = values.availabilityMode === "allVisible" ? "allVisible" : "thisCalendar";
-    return <Section>
-      <Field label="Calendar" description="Choose the calendar this connection can read and manage.">
-        <Autocomplete
-          name="calendarId"
-          value={values.calendarId}
-          placeholder="Search calendars..."
-          loadOptions={query => ui.listCalendars(query)}
-          onChange={calendarId => setValues({ calendarId })}
-        />
-      </Field>
-
-      <Field
-        label="Availability lookup"
-        description="Free/busy checks show only busy/free blocks, never event details."
-      >
-        <RadioCards
-          value={availabilityMode}
-          options={[
-            {
-              value: "thisCalendar",
-              title: "This calendar only",
-              description: "Check availability for this calendar only.",
-            },
-            {
-              value: "allVisible",
-              title: "All calendars visible to me",
-              description: "Check anyone visible to your account. Collaborators must also be able to see their availability.",
-            },
-          ]}
-          onChange={nextMode => {
-            if (nextMode !== "thisCalendar" && nextMode !== "allVisible") return;
-            setValues({ availabilityMode: nextMode });
-          }}
-        />
-      </Field>
-    </Section>;
+    return (
+      <Section>
+        <Field label="Calendar" description="The calendar whose events sync to the CRM.">
+          <Autocomplete
+            name="calendarId"
+            value={values.calendarId}
+            placeholder="Search calendars..."
+            loadOptions={(query) => ui.listCalendars(query)}
+            onChange={(calendarId) => setValues({ calendarId })}
+          />
+        </Field>
+      </Section>
+    );
   },
 } satisfies ConfiguratorUISpec<CalendarConfiguratorRpc, CalendarConfiguratorValues>;

@@ -718,8 +718,8 @@ secrets. Non-interactive use (CI):
 
 ```sh
 npx @composable-os/cli install --yes --token "$CF_TOKEN" --account "$CF_ACCOUNT_ID" \
-  --hostname crm.example.com --identity better-auth --gatekeepers google \
-  --secret crm-gatekeeper-google:CLIENT_ID=… --secret crm-gatekeeper-google:CLIENT_SECRET=…
+  --hostname crm.example.com --identity better-auth --gatekeepers slack \
+  --secret crm-gatekeeper-slack:CLIENT_ID=… --secret crm-gatekeeper-slack:CLIENT_SECRET=…
 ```
 
 Gatekeepers (integrations, ADR 0169) are optional: add them with `--gatekeepers` (now or on a later
@@ -1172,8 +1172,7 @@ for.
 | `/gatekeeper/payments/in/*` | payments | The provider's webhook signature (`STRIPE_WEBHOOK_SECRET`) |
 | `/gatekeeper/text/in/*` | text messages | The text provider's webhook signature (receipts and STOP, START and HELP replies) |
 | `/gatekeeper/webhook/in/*` | inbound webhooks | Each endpoint's own signing secret |
-| `/gatekeeper/google/pubsub` | Gmail or Chat push | A Google-signed OIDC token for the configured service account |
-| `/gatekeeper/microsoft/outlook/notifications/*` | Outlook push | The subscription's random `clientState` |
+| `/gatekeeper/google/callback`, `/gatekeeper/microsoft/callback` | Google or Outlook calendars | A person's browser back from the provider's consent page: the flow's single-use state, checked against the hash the connection stored, and the code it carries traded with the PKCE verifier the connection sealed (stage 73 step 8) |
 | `/mcp`, `/oauth/token`, `/oauth/register`, `/.well-known/*` | MCP clients | MCP's own OAuth 2.1 bearer tokens and PKCE codes |
 | `/buy`, `/order/*`, `/_serverFn/*`, `/assets/*` | customers buy on the host's own pages | The guest pages call the surface as the public; an order page needs the order's token; a server function needs a verified staff principal unless it is in a `*.public.ts` file; assets are public |
 | `/f/*` | the Forms pack is installed | A form's own page (stage 29, ADR 0728), for a link or a QR code: public by nature. Its calls go to the HTTP surface through the client-app binding's door, as a customer by their verified cookie or the public, never staff; the form door checks the form is open to them, Turnstile, the fill time and the caps. Never framed or cached, no cookie set |

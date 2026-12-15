@@ -15,11 +15,11 @@ Extension code runs with no network of its own. External access goes only throug
 | [configurator-ui](/reference/gatekeepers/configurator-ui/) |   |   | The authoring API gatekeeper resource-configurator modules import (type-only stubs from cloudflare-os packages/configurator-ui). The upstream sandbox runtime and frame build are not vendored. |
 | [email](/reference/gatekeepers/email/) | `email` | yes | Gatekeeper Worker that receives inbound email (Cloudflare Email Routing) and delivers it to hooks. Vendored from cloudflare-os. |
 | [email-send](/reference/gatekeepers/email-send/) | `email-send` | yes | Gatekeeper Worker that sends email through Amazon SES, each send an approval-queue action. |
-| [google](/reference/gatekeepers/google/) | `google` | yes | Gatekeeper Worker for Google Workspace (Gmail, Calendar, Drive, Docs, Sheets, Slides, Chat, BigQuery). Vendored from cloudflare-os. |
+| [google](/reference/gatekeepers/google/) | `google` |   | Google Calendar: Google's OAuth and the Calendar API's reads, run as a module of the connections process. |
 | [interface](/reference/gatekeepers/interface/) |   |   | The Cloudflare OS gatekeeper RPC interface (vendored from workshop-shared/src/gatekeeper.ts). |
 | [kit](/reference/gatekeepers/kit/) |   |   | Building blocks for gatekeepers: connect-flow, credential, action, observation, and simulation primitives. Vendored from cloudflare-os. Not a deployable Worker. |
 | [mcp](/reference/gatekeepers/mcp/) | `mcp` | yes | Gatekeeper Worker that connects any MCP server an admin supplies. Vendored from cloudflare-os. |
-| [microsoft](/reference/gatekeepers/microsoft/) | `microsoft` | yes | Gatekeeper Worker for Microsoft 365 (SharePoint and OneDrive, Outlook mail, Outlook Calendar). Vendored from cloudflare-os. |
+| [microsoft](/reference/gatekeepers/microsoft/) | `microsoft` |   | Outlook calendars: Microsoft's sign-in and Microsoft Graph's calendar reads, run as a module of the connections process. |
 | [observability](/reference/gatekeepers/observability/) |   |   | The structured Worker logger the vendored gatekeepers log through (a subset of cloudflare-os packages/observability). |
 | [payments](/reference/gatekeepers/payments/) |   |   | Payments through a provider's hosted page: the provider code (Stripe and the fake provider), its routes and guards, run as a module of the connections process. |
 | [slack](/reference/gatekeepers/slack/) | `slack` | yes | Gatekeeper Worker for Slack (workspaces, conversations and threads). Vendored from cloudflare-os. |

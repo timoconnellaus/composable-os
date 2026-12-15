@@ -136,7 +136,7 @@ test("the Cloudflare AI, search and mail services are refused in host source, no
       "apps/app/src/server/ai.test.ts",
       "docs/architecture.md",
       "packages/release/src/fleet.ts",
-      "packages/gatekeeper-google/src/drive-pdf.ts",
+      "packages/gatekeeper-websearch/src/search.ts",
     ]) {
       assert.deepEqual(checkStrayNames([[path, line]], RULES, ALLOW), [], `${path}: ${line}`);
     }

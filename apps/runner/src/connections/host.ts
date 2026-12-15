@@ -279,6 +279,7 @@ export class ConnectionHost {
       ),
       baseUrl: `${this.#parts.origin}/gatekeeper/${vendor}`,
       vars: this.#vars(),
+      ...(staged ? {} : { credentialsExpired: () => this.credentialsChanged("expired") }),
     };
   }
 

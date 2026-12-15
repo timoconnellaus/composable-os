@@ -14,8 +14,6 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 /** Files of ours inside a synced dir, by package. */
 const OURS = {
   "packages/gatekeeper-kit": ["src/upstream-error.ts", "__tests__/upstream-error.test.ts"],
-  "packages/gatekeeper-google": ["__tests__/upstream-echo.test.ts", "__tests__/local-workerd"],
-  "packages/gatekeeper-microsoft": ["__tests__/upstream-echo.test.ts"],
   "packages/gatekeeper-slack": ["src/upstream-echo.test.ts"],
   "packages/gatekeeper-websearch": ["__tests__/upstream-echo.test.ts"],
 };
