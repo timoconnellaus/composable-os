@@ -510,10 +510,17 @@ Spec agreed (2026-12-14). Each build step changes its own
 line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 1** — not built — needs: stage 68, the owner's AWS account — Spike in the owner's account (private)
+  Run 2026-12-15, in part (`docs/research/box-spike.md`): it answered the VPC origin to a box with
+  its own public address (works, one per fleet on one instance), wal-g's archive lag (0.5 s after a
+  switch, under 60 s quiet), isolation on the shared box, one SSM command deploying both fleets
+  (43 s) and the month's cost (about US$25 on a t4g.small). Not answered: memory with both fleets
+  (the placeholders did not hold their size; measured again with the real image after step 2) and
+  a CloudFront distribution tenant for a client domain (no domain given). The step stays "not
+  built" until both are.
 
 - **Step 2** — not built — needs: stage 68, stage 69 — The image and the sandbox package in the release
 
-- **Step 3** — not built — needs: step 1 — The contract: the document, the schema, the parameter's reader
+- **Step 3** — built — commit b6ecb5d1a — The contract: the document, the schema, the parameter's reader. `docs/deploying-to-aws.md` (contract 1: the parameter's fields, the fixed places, the box, the deployer's and the host's permissions, what `cos` says when it is wrong); `packages/release/src/deployment-contract.ts`: the contract in zod, `parseDeployment` and `readDeployment` (every problem listed at once, each naming the field; a number lower than the release's lowest lists the change for each number between; a newer number's extra fields ignored, an unknown field refused up to the number known; the secrets path and token under `/<name>/`, the ports apart, the buckets apart, the region the one read in), `ssmParameterSource` (GetParameter signed with `@composable-os/aws`, no SDK) and the fixed names (`/<name>/release`, `/srv/cos/<name>/`, the credentials file, `/<name>/secret/postgres`); `packages/release/deployment-contract.schema.json`, generated from it (`pnpm --filter @composable-os/release contract-schema`, a test holds them equal) and written into each release by `build-release.ts`, listed in `SHA256SUMS` and once in a merged release (`merge.ts` refuses two parts whose copies differ). Built before step 1 is complete: the spike's answers it needed (VPC origin, one SSM command, the hop limit) are in. Deviations: (1) the spec's "connections port" is not in the parameter: stage 73 runs the connections process on a Unix socket in a volume `cos` makes, with no port; (2) added what the spec's list leaves out and `cos` needs: the box's private address and the web and worker processes' sandbox door ports (stage 69: the module opens them to the sandbox security group, and a run is told its door's address); (3) the checks ECR repository is named without its registry, so no account id is written; (4) contract 1 describes the shape with every switch off; a switch that changes what `cos` does adds its fields under a later number; (5) the release's manifest `contract` field is step 2's: `readDeployment` takes the lowest number as `lowest`, and step 4 passes the manifest's.
 
 - **Step 4** — not built — needs: step 2, step 3 — The AWS engine; the install test on a box in CI; the Cloudflare engine and the operator's Worker deleted
 

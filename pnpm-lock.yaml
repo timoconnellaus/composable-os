@@ -1876,6 +1876,9 @@ importers:
 
   packages/release:
     dependencies:
+      '@composable-os/aws':
+        specifier: workspace:*
+        version: link:../aws
       '@composable-os/db':
         specifier: workspace:*
         version: link:../db
@@ -1885,6 +1888,9 @@ importers:
       kysely:
         specifier: 0.29.8
         version: 0.29.8
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@cloudflare/workers-types':
         specifier: 5.20261104.1

@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "contract": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "The contract number this parameter meets."
+    },
+    "region": {
+      "type": "string",
+      "pattern": "^[a-z]{2}(-[a-z]+)+-\\d$",
+      "description": "The region the fleet is in (ap-southeast-2)."
+    },
+    "box": {
+      "type": "object",
+      "properties": {
+        "instanceId": {
+          "type": "string",
+          "pattern": "^i-[0-9a-f]{8,17}$",
+          "description": "The box's EC2 instance id, which SSM commands are sent to."
+        },
+        "privateAddress": {
+          "type": "string",
+          "pattern": "^(25[0-5]|2[0-4]\\d|1?\\d?\\d)(\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)){3}$",
+          "description": "The box's private address, which the sandbox function's runs call the doors on."
+        }
+      },
+      "required": ["instanceId", "privateAddress"],
+      "additionalProperties": false,
+      "description": "The one box the fleet's processes run on."
+    },
+    "ports": {
+      "type": "object",
+      "properties": {
+        "web": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "The web process's port, the only one CloudFront reaches."
+        },
+        "doors": {
+          "type": "object",
+          "properties": {
+            "web": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535,
+              "description": "The web process's sandbox door (stage 69)."
+            },
+            "worker": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535,
+              "description": "The worker process's sandbox door (stage 69)."
+            }
+          },
+          "required": ["web", "worker"],
+          "additionalProperties": false,
+          "description": "The doors the sandbox function's runs call back on, reachable only from the fleet's sandbox security group."
+        },
+        "postgres": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "The fleet's Postgres server, reachable only from its containers' network."
+        }
+      },
+      "required": ["web", "doors", "postgres"],
+      "additionalProperties": false,
+      "description": "The fleet's ports on the box."
+    },
+    "buckets": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+          "description": "The fleet's files bucket."
+        },
+        "backups": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+          "description": "The fleet's backup bucket: WAL, base backups and nightly dumps."
+        }
+      },
+      "required": ["files", "backups"],
+      "additionalProperties": false
+    },
+    "sandbox": {
+      "type": "object",
+      "properties": {
+        "functionName": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "description": "The fleet's sandbox function (stage 69)."
+        },
+        "securityGroupId": {
+          "type": "string",
+          "pattern": "^sg-[0-9a-f]{8,17}$",
+          "description": "The security group the sandbox function's runs use."
+        }
+      },
+      "required": ["functionName", "securityGroupId"],
+      "additionalProperties": false
+    },
+    "checks": {
+      "type": "object",
+      "properties": {
+        "functionName": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "description": "The fleet's checks function (stage 69 step 8)."
+        },
+        "repository": {
+          "type": "string",
+          "pattern": "^(?!.*\\.dkr\\.ecr\\.)[a-z0-9]+([._-][a-z0-9]+)*(\\/[a-z0-9]+([._-][a-z0-9]+)*)*$",
+          "description": "The fleet's private ECR repository the checks image is copied into, by name: the registry is the account's in the region."
+        }
+      },
+      "required": ["functionName", "repository"],
+      "additionalProperties": false
+    },
+    "cloudfront": {
+      "type": "object",
+      "properties": {
+        "distributionId": {
+          "type": "string",
+          "pattern": "^E[A-Z0-9]{5,20}$",
+          "description": "The fleet's multi-tenant distribution, which client domains are tenants of."
+        },
+        "domain": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+\\.cloudfront\\.net$",
+          "description": "The distribution's own domain."
+        }
+      },
+      "required": ["distributionId", "domain"],
+      "additionalProperties": false
+    },
+    "secrets": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^(\\/[A-Za-z0-9_.-]+)+\\/$",
+          "description": "The path the fleet's SecureString secrets live under (/<name>/secret/)."
+        }
+      },
+      "required": ["path"],
+      "additionalProperties": false
+    },
+    "image": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": "string",
+          "pattern": "^ghcr\\.io\\/[a-z0-9-]+(\\/[a-z0-9._-]+)+$",
+          "description": "Where the box pulls the host image from, by digest."
+        },
+        "tokenParameter": {
+          "type": "string",
+          "pattern": "^(\\/[A-Za-z0-9_.-]+)+$",
+          "description": "The SecureString parameter holding the read-only token for the image's repository."
+        }
+      },
+      "required": ["repository", "tokenParameter"],
+      "additionalProperties": false
+    },
+    "logGroup": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_#./-]{1,512}$",
+      "description": "The fleet's log group."
+    }
+  },
+  "required": [
+    "contract",
+    "region",
+    "box",
+    "ports",
+    "buckets",
+    "sandbox",
+    "checks",
+    "cloudfront",
+    "secrets",
+    "image",
+    "logGroup"
+  ],
+  "additionalProperties": false,
+  "title": "Composable OS deployment contract",
+  "description": "The SSM parameter /<name>/deployment, written by a fleet's infrastructure and read by cos (docs/deploying-to-aws.md)."
+}

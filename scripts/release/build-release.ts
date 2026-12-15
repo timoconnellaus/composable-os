@@ -7,7 +7,8 @@
 //
 //   <out>/<prefix>-<version>.tar.gz          the bundle (manifest.json, modules/, assets/, migrations/)
 //   <out>/<prefix>-<version>.manifest.json   the manifest alone, for preflight without the bundle
-//   <out>/SHA256SUMS                         sha256 of both
+//   <out>/deployment-contract.schema.json    the deployment contract's JSON Schema (stage 70)
+//   <out>/SHA256SUMS                         sha256 of the three
 //
 // <prefix> comes from the product (releaseFilePrefix in packages/product).
 //
@@ -65,6 +66,8 @@ import { type KitCatalog, kitProducts, type Product } from "@composable-os/produ
 import {
   assertUnresolved,
   clientKitEntry,
+  DEPLOYMENT_CONTRACT_SCHEMA_FILE,
+  deploymentContractSchemaText,
   formatSums,
   isVersion,
   type ManifestModule,
@@ -368,10 +371,15 @@ async function buildOne(
   const names = releaseAssetNames(product.id, version);
   writeFileSync(join(out, names.bundle), bundle);
   writeFileSync(join(out, names.manifest), manifestText);
+  // The deployment contract's schema (stage 70 step 3): what the infrastructure's tests check the
+  // parameter `/<name>/deployment` against, published with the release whose `cos` reads it.
+  const contractSchema = deploymentContractSchemaText();
+  writeFileSync(join(out, DEPLOYMENT_CONTRACT_SCHEMA_FILE), contractSchema);
   const sums = formatSums(
     new Map([
       [names.bundle, await sha256Hex(bundle)],
       [names.manifest, await sha256Hex(manifestText)],
+      [DEPLOYMENT_CONTRACT_SCHEMA_FILE, await sha256Hex(contractSchema)],
     ]),
   );
   writeFileSync(join(out, names.sums), sums);

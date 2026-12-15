@@ -120,6 +120,11 @@ gatekeepers.
 - **Locally**, `docker compose up -d` (`compose.yaml`) starts Postgres and an S3 gateway; `pnpm dev`
   starts both if they are down, applies the migrations and runs the host with the role `all`, the
   local sandbox and Vite's dev server in one Node process.
+- **On AWS** (stage 70, being built): the infrastructure is OpenTofu kept in the private product
+  repository, never here. What it must give `cos` is the **deployment contract**
+  ([`deploying-to-aws.md`](deploying-to-aws.md)): the SSM parameter `/<name>/deployment`, a JSON
+  object with a contract number, checked by `readDeployment` (`packages/release/src/deployment-contract.ts`)
+  before any deploy, and published as `deployment-contract.schema.json` in each release.
 
 #### Distribution and updates (stage 8)
 
@@ -1570,7 +1575,8 @@ packages/
                        the assistant's general machinery, MIT, no CRM imports (ADR 0350; agent-core is
                        real since stage 17 W1, the others are placeholders for later waves)
   release/             release bundles, manifest types, verification, the Cloudflare API deploy
-                       engine, preflight and the update procedure (Node and Workers)
+                       engine, preflight and the update procedure (Node and Workers); the AWS
+                       deployment contract's reader and its JSON Schema (stage 70)
   create-composable-os/ `cos` (published as @composable-os/cli): the client-repo commands (create, init,
                        deploy, upgrade, add, diff) and the installer: cos install, upgrade / rollback / status,
                        and cos ext check / test in a checkout
@@ -1618,6 +1624,7 @@ docs/
                        product or nothing yet
   spikes/              time-boxed experiments and their findings
   deploying.md         install, secrets, upgrades, a host of many clients
+  deploying-to-aws.md  the deployment contract: what a fleet's AWS infrastructure gives `cos`
   guides/              cross-cutting guides, published on the docs site (ADR 0930)
   ui-rules.md          the rules every staff, customer and public screen follows
 scripts/

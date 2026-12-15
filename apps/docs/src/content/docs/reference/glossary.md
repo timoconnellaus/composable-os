@@ -1640,6 +1640,18 @@ state. Its gatekeepers are a list fixed by the platform, not chosen by the opera
 alone, today.
 _Avoid_: tenant (stage 10's hosted CRM), cluster
 
+### Deployment contract
+
+(stage 70; ADR 1310 decision 5)
+
+What a fleet's AWS infrastructure must give `cos`, written by the private repository's OpenTofu
+module as the SSM parameter `/<name>/deployment` (`<name>` the fleet's name prefix,
+`composable-staging`): the box, its ports, the buckets, the sandbox and checks functions, the
+distribution, the secrets' path, the image's repository and the log group. It has a number; a
+release names the lowest it runs on and `cos` refuses a lower one, naming the change to make
+(`docs/deploying-to-aws.md`, `deployment-contract.schema.json`).
+_Avoid_: infra config, outputs (the module's own word for what it writes)
+
 ### Derived secret
 
 (stage 66; ADR 0616)
