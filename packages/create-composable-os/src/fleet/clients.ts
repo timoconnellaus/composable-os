@@ -771,14 +771,21 @@ async function ownCustomHostname(
   id: ClientId,
   hostname: string,
   adopt = false,
-): Promise<void> {
+): Promise<string | null> {
   const edge = ctx.edge as FleetEdge;
   const row = (await listHostnames(ctx.registry, id)).find((h) => h.hostname === hostname);
   try {
     const made = await edge.addCustomHostname(hostname, row?.customHostnameId ?? null, adopt);
+    if (made.id === null) {
+      ctx.io.out(
+        `  ${hostname}: nothing made at CloudFront yet; it is made by cos client hostname verify once its CNAME is in place`,
+      );
+      return null;
+    }
     if (made.id !== row?.customHostnameId) {
       await recordCustomHostnameId(ctx.registry, id, hostname, made.id);
     }
+    return made.id;
   } catch (error) {
     if (error instanceof NotOursError) throw new FleetError(error.message);
     throw error;
@@ -1149,8 +1156,19 @@ export async function hostnameCommand(
     );
   }
   const worker = ownDomainWorker(row.surface);
-  const ours = row.customHostnameId;
+  let ours = row.customHostnameId;
   if (verb === "verify") {
+    // Not made at `add` because the domain did not point at the fleet yet: made now.
+    if (!ours && edge.target) {
+      ours = await ownCustomHostname(ctx, id, hostname);
+      if (!ours) {
+        ctx.io.out(
+          `${hostname} is not verified: it does not point at the fleet yet (CNAME to ${edge.target}). Nothing was changed.`,
+        );
+        for (const line of dnsInstructions(ctx, id, hostname, row.surface)) ctx.io.out(line);
+        return 1;
+      }
+    }
     if (!ours) {
       throw new FleetError(
         `${hostname} has no custom hostname this deployment made: run cos client hostname add ${id} ${hostname} again`,

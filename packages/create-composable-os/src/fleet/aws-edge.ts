@@ -44,6 +44,18 @@ export async function clientDomainTarget(
   return new CloudFrontClient(api).routingEndpoint(clients.connectionGroupId);
 }
 
+/** CloudFront's refusal of a tenant for a domain that does not point at it yet. */
+export function waitsForDns(error: unknown): boolean {
+  return (
+    error instanceof AwsApiError &&
+    error.status === 400 &&
+    error.type === "InvalidArgument" &&
+    /not pointing to a valid CloudFront resource|Could not verify Domain Name ownership/i.test(
+      error.message,
+    )
+  );
+}
+
 function stateOf(tenant: TenantState, certificate: string): CustomHostnameState {
   return {
     status: tenant.enabled ? tenant.status || "unknown" : "disabled",
@@ -119,6 +131,15 @@ export function awsEdge(input: AwsEdgeInput): FleetEdge {
           (error.type === "CNAMEAlreadyExists" || error.type === "EntityAlreadyExists")
         ) {
           return refuseOther(hostname, null);
+        }
+        // CloudFront makes a tenant with a CloudFront-validated certificate only for a domain
+        // that already points at it (staging, 2026-12-15): until the client's CNAME is in place
+        // nothing is made, and `verify` makes it.
+        if (waitsForDns(error)) {
+          return {
+            id: null,
+            state: { status: "waiting for its CNAME", certificate: "none", active: false },
+          };
         }
         throw error;
       }

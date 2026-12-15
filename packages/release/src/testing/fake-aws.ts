@@ -58,6 +58,11 @@ export interface FakeAws {
   >;
   /** CloudFront connection groups' routing endpoints by id. */
   connectionGroups: Map<string, string>;
+  /**
+   * Domains that do not point at CloudFront yet: a tenant for one is refused, as CloudFront
+   * refuses a CloudFront-validated certificate's tenant before the domain's CNAME is in place.
+   */
+  notPointing: Set<string>;
   /** Objects' keys and times by bucket (S3's listing). */
   objects: Map<string, { key: string; at: string }[]>;
   /** SES's account: production access. */
@@ -141,6 +146,7 @@ export function fakeAws(options: FakeAwsOptions = {}): FakeAws {
     identities: new Map(),
     tenants: new Map(),
     connectionGroups: new Map(),
+    notPointing: new Set(),
     objects: new Map(),
     sesProduction: true,
   };
@@ -384,9 +390,9 @@ export function fakeAws(options: FakeAwsOptions = {}): FakeAws {
       status,
       headers: { "content-type": "text/xml", ...(etag ? { etag: `E${etag}` } : {}) },
     });
-  const cfError = (code: string, status: number) =>
+  const cfError = (code: string, status: number, message = code) =>
     xml(
-      `<ErrorResponse><Error><Code>${code}</Code><Message>${code}</Message></Error></ErrorResponse>`,
+      `<ErrorResponse><Error><Code>${code}</Code><Message>${message}</Message></Error></ErrorResponse>`,
       status,
     );
   const tenantXml = (id: string) => {
@@ -430,6 +436,13 @@ export function fakeAws(options: FakeAwsOptions = {}): FakeAws {
       }
       if ([...aws.tenants.values()].some((t) => t.name === value("Name"))) {
         return cfError("EntityAlreadyExists", 409);
+      }
+      if (aws.notPointing.has(domain)) {
+        return cfError(
+          "InvalidArgument",
+          400,
+          "The provided Domain Name is not valid. Could not verify Domain Name ownership. It may not be pointing to a valid CloudFront resource.",
+        );
       }
       const id = `DT${++tenantCount}`;
       aws.tenants.set(id, {

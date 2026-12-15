@@ -363,6 +363,36 @@ describe("a client's own domain on CloudFront (stage 70 step 7)", () => {
     expect(aws.tenants.size).toBe(0);
   });
 
+  it("makes the tenant at verify when the domain did not point at the fleet at add", async () => {
+    const { aws, ctx, out, txt } = await world();
+    await addClient(ctx, { id: "gym", settings: { COS_PRODUCT: "fixture-b" } });
+    aws.notPointing.add("admin.gym.example.com");
+    expect(
+      await hostnameCommand(ctx, "add", "gym", "admin.gym.example.com", { surface: "staff" }),
+    ).toBe(0);
+    expect(aws.tenants.size).toBe(0);
+    expect(out.lines.join("\n")).toMatch(
+      /CNAME admin\.gym\.example\.com\s+d2routing\.cloudfront\.net/,
+    );
+    const row = () =>
+      listHostnames(registry, gym).then((all) =>
+        all.find((h) => h.hostname === "admin.gym.example.com"),
+      );
+    expect(await row()).toMatchObject({ verified: false, customHostnameId: null });
+    // Still not pointing: nothing made, refused.
+    expect(await hostnameCommand(ctx, "verify", "gym", "admin.gym.example.com")).toBe(1);
+    expect(aws.tenants.size).toBe(0);
+    // The CNAME in place: verify makes the tenant; its certificate is not issued yet.
+    aws.notPointing.delete("admin.gym.example.com");
+    txt["_cos-client.admin.gym.example.com"] = ["cos-client=staging:gym"];
+    expect(await hostnameCommand(ctx, "verify", "gym", "admin.gym.example.com")).toBe(1);
+    const [id, tenant] = [...aws.tenants.entries()][0] ?? [];
+    expect((await row())?.customHostnameId).toBe(id);
+    if (tenant) tenant.certificate = "issued";
+    expect(await hostnameCommand(ctx, "verify", "gym", "admin.gym.example.com")).toBe(0);
+    expect((await row())?.verified).toBe(true);
+  });
+
   it("keeps the rules of a client's own domain: no bare domain, none under the fleet's, one client each, the TXT naming it", async () => {
     const { aws, ctx, txt } = await world();
     for (const c of ["gym", "yoga"]) {

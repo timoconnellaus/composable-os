@@ -68,13 +68,14 @@ export interface FleetEdge {
   /**
    * A client's own domain as a custom hostname: made, or the one `ours` names. One already on the
    * zone that is not `ours` is refused (`NotOursError`), unless `adopt` (the operator's word that
-   * this deployment made it and lost its id to a crash).
+   * this deployment made it and lost its id to a crash). A null id: nothing made yet, because the
+   * domain does not point at the fleet yet (CloudFront, stage 70 step 7); `verify` makes it.
    */
   addCustomHostname(
     hostname: string,
     ours: string | null,
     adopt?: boolean,
-  ): Promise<{ id: string; state: CustomHostnameState }>;
+  ): Promise<{ id: string | null; state: CustomHostnameState }>;
   /** Its state, when the zone's custom hostname is `ours`; null when there is none. */
   customHostnameState(hostname: string, ours: string): Promise<CustomHostnameState | null>;
   /** Its route to cos-front, made once; another Worker's route of it is refused (`NotOursError`). */
