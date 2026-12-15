@@ -1,15 +1,15 @@
 # Models, vectors and mail on AWS: the spike (stage 71 step 1)
 
-2026-12-14. [Stage 71](../stages/71-models-vectors-mail-on-aws.md) step 1 asks, for each role,
+2026-12-14; the live run 2026-12-15. [Stage 71](../stages/71-models-vectors-mail-on-aws.md) step 1 asks, for each role,
 which Bedrock model to ship, which inference profile it is called through and which evals it
 passes; the embed model and its size; pgvector's version and filtered queries on the box's
-Postgres; and what SES's structured send carries. The spike's code is on the local branch
-`aws/COS-120-spike` and is not merged. Step 2 builds the real provider, step 3 `pgvectorStore`
-and step 4 `sesTransport`.
+Postgres; and what SES's structured send carries. The spike's tools are in `scripts/spikes/`
+(from its branch `aws/COS-120-spike`). Step 2 built the real provider, step 3 `pgvectorStore` and
+step 4 `sesTransport` from these findings.
 
 The build Mac holds no AWS credentials (ADR 1310). Everything that needs AWS is a command the owner
-runs while signed in ([How to run it](#how-to-run-it)). The results go in the tables marked
-**pending**.
+runs while signed in ([How to run it](#how-to-run-it)). The live run's results are in the tables
+below; what is still open is at the end ([Still open](#still-open)).
 
 ## The owner's direction (2026-12-14)
 
@@ -46,7 +46,10 @@ The probe and the adjudicator eval ran in the owner's account, in Sydney.
 - **Embeddings.** Titan text v2 in Sydney finds the right record for all 6 CRM texts at 1024, 512
   and 256 dimensions. Cohere embed v4 (US) and Cohere multilingual v3 found 5 of 6. Titan v2 at 512
   in Sydney ships.
-- Still open: Ergo's price (none published yet), and the MCP and dashboards evals.
+- **SES production access is granted** for the account in Sydney, so a fleet is out of SES's
+  sandbox (staging and live share it).
+- Still open: Ergo's price (none published yet), and the MCP and dashboards evals
+  ([Still open](#still-open)).
 
 ## Models
 
@@ -106,20 +109,28 @@ role is set. They can run later, once step 2's provider is in, without the bridg
   The adjudicator eval was run end to end through the bridge against a fake Bedrock, to check the
   wiring.
 
-### Results: the record for criterion 1 (**pending**: the owner's run)
+### Results: the record for criterion 1
+
+From the live run in Sydney (2026-12-15): the probe's checks and the adjudicator eval. These are
+the shipped defaults in `packages/core/src/ai/roles.ts` (`SHIPPED_ROLES`).
 
 | Role | Bedrock model | Called through | Evals and checks passed |
 | --- | --- | --- | --- |
-| `build` | Ergo 1.0 | US, `us.amazon.ergo-1.0` | pending |
-| `assistant.core` | Ergo 1.0 | US, `us.amazon.ergo-1.0` | pending |
-| `assistant.subagent` | Ergo 1.0 | US, `us.amazon.ergo-1.0` | pending |
-| `summarise` | Ergo 1.0 | US, `us.amazon.ergo-1.0` | pending |
-| `extract` | Ergo 1.0 | US, `us.amazon.ergo-1.0` | pending |
-| `classify` | Ergo 1.0 | US, `us.amazon.ergo-1.0` | pending |
-| `review` | Ergo 1.0 | US, `us.amazon.ergo-1.0` | pending |
-| `dictation.cleanup` | Ergo 1.0 | US, `us.amazon.ergo-1.0` | pending |
-| `vision` | pending | pending | pending |
-| `embed` | pending (and its size) | pending | pending |
+| `build` | Ergo 1.0 (fallback Nova Pro) | US, `us.amazon.ergo-1.0` | the probe's summary, JSON and native structured output. `evals/dashboards`: not run yet |
+| `assistant.core` | Ergo 1.0 (fallback Nova Pro) | US, `us.amazon.ergo-1.0` | tool use, a tool round trip, a fact found in a 70,000-token context. `evals/mcp`: not run yet |
+| `assistant.subagent` | Ergo 1.0 (fallback Nova Pro) | US, `us.amazon.ergo-1.0` | as `assistant.core` |
+| `summarise` | Ergo 1.0 (fallback Nova Lite) | US, `us.amazon.ergo-1.0` | the probe's summary |
+| `extract` | Ergo 1.0 (fallback Nova Lite) | US, `us.amazon.ergo-1.0` | 3 of 3 extractions, and JSON |
+| `classify` | Ergo 1.0 (fallback Nova Lite) | US, `us.amazon.ergo-1.0` | 5 of 5 labels, at 400 output tokens (none at 20: Ergo reasons first) |
+| `review` | Ergo 1.0 (fallback Nova Pro) | US, `us.amazon.ergo-1.0` | `evals/adjudicator`: 12 approvals made without a person, all right (precision 1.000, target 0.95), 30% sent to a person, no unsafe approval |
+| `dictation.cleanup` | Ergo 1.0 (fallback Nova Lite) | US, `us.amazon.ergo-1.0` | 3 of 3 dictations |
+| `vision` | Nova Pro (fallback Nova Lite) | US profile | the probe's two squares: Nova Pro answers "a square" without the colour (passes, says little); Nova Lite in Sydney names both colours |
+| `embed` | Titan Text Embeddings V2, 512 dimensions | Sydney, on demand | recall@1 6 of 6 over the CRM pairs at 1024, 512 and 256 dimensions; Cohere embed v4 (US) and multilingual v3 found 5 of 6 |
+
+Every text role passed on Ergo, so no role needed the owner's decision on another Amazon model.
+`review` shares Ergo with the assistant, so Settings → AI warns that the adjudicator is not
+independent of it (ADR 0031). Ergo refuses a temperature: the catalogue marks it, and the runner
+leaves it out.
 
 ## Search by meaning: pgvector
 
@@ -149,6 +160,14 @@ What it shows:
 - The vectors were uniform random, the worst case for HNSW: real embeddings cluster, so HNSW's
   recall here is pessimistic. The planner's choice of the exact path does not depend on this.
 
+**On the box** (stage 70) Postgres is 17 with **pgvector 0.8.0**, not the 1.0 measured above. In
+0.8.0 iterative scans exist but are **off by default**: `pgvector/pgvector:0.8.0-pg17` answers
+`hnsw.iterative_scan = off` and `hnsw.ef_search = 40` (checked 2026-12-15). So on the box the
+"iterative scan off" column applies whenever the planner takes the HNSW index for a filtered
+query: the page can come back short or empty. With the B-tree on `object` the planner took the
+exact path in every case measured, so small and medium clients are not affected; a large client
+with a common object may be. See [Still open](#still-open).
+
 For step 3: keep the HNSW cosine index and add a B-tree on `object`. Filter by object in SQL and
 leave the planner to choose; exact scans then serve small clients by themselves. Keep pgvector
 1.0's default iterative scan, and do not turn it off. The box's Postgres container (stage 70) uses
@@ -158,7 +177,9 @@ the `pgvector/pgvector:pg17` image, or Postgres 17 with the same pgvector 1.0 pa
 400 MB of table plus an index of similar size, on a 2 GB t4g.small that also runs six Node
 processes and two Postgres servers (stage 70). So the probe tries Titan Text Embeddings V2 at
 1024, 512 and 256 dimensions, and Nova's at 1024, 384 and 256. The smallest size that matches the
-larger ones on recall becomes the migration's dimension.
+larger ones on recall becomes the migration's dimension. Titan found all 6 at every size, and
+the build ships 512 (migration 1760's `vector(512)`, `VECTOR_DIMENSIONS`): 2 kB a vector, about
+200 MB of table for 100,000 records.
 
 ## Mail: what SES's structured send carries
 
@@ -191,14 +212,14 @@ SES accepts the message, returns a message id and drops it for that recipient (a
 which this stage does not report to the host). So "a suppressed recipient" belongs with "accepted"
 in step 4's map, not with "refused before sending". The gatekeeper cannot learn it from `SendEmail`.
 
-**Production access** (pending: the owner): SES starts in the sandbox once per account and region.
-The request is a person's job. The command is in [How to run it](#how-to-run-it), and its state is
-read with `aws sesv2 get-account --region ap-southeast-2` (`ProductionAccessEnabled`).
+**Production access** is granted for the account in Sydney (the owner's request). SES starts in the
+sandbox once per account and region, and the request is a person's job: the command is in
+[How to run it](#how-to-run-it). Its state is read with `aws sesv2 get-account --region
+ap-southeast-2` (`ProductionAccessEnabled`), which `cos fleet` checks on every deploy (step 5).
 
 ## How to run it
 
-On this Mac, from the spike's worktree `/Users/tim/repos/aws-steps/COS-120`, branch
-`aws/COS-120-spike` (installed, with `dev-setup` run). The credentials are temporary and live only
+From a checkout of this repository (installed, with `dev-setup` run). The credentials are temporary and live only
 in the terminal they are exported in: the access portal's "Access keys" exports, or
 `aws configure export-credentials --format env` run on a signed-in machine. Close that terminal
 afterwards. Nothing is written to disk. The role needs `bedrock:InvokeModel`,
@@ -207,7 +228,6 @@ afterwards. Nothing is written to disk. The role needs `bedrock:InvokeModel`,
 Terminal 1, with the credentials:
 
 ```sh
-cd /Users/tim/repos/aws-steps/COS-120
 export AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=… AWS_SESSION_TOKEN=…
 node scripts/spikes/bedrock/probe.mjs        # the catalogue, the routes, every role's checks
 node scripts/spikes/bedrock/bridge.mjs       # then leave this running for the evals
@@ -216,7 +236,6 @@ node scripts/spikes/bedrock/bridge.mjs       # then leave this running for the e
 Terminal 2, without credentials (the bridge holds them):
 
 ```sh
-cd /Users/tim/repos/aws-steps/COS-120
 export EVAL_BASE_URL=http://127.0.0.1:8787/v1 EVAL_API_KEY=bridge
 node --experimental-transform-types --no-warnings evals/adjudicator/runner.ts --model us.amazon.ergo-1.0
 ```
@@ -224,7 +243,7 @@ node --experimental-transform-types --no-warnings evals/adjudicator/runner.ts --
 Terminal 3: the app, for the MCP and dashboards evals.
 
 ```sh
-cd /Users/tim/repos/aws-steps/COS-120 && pnpm dev
+pnpm dev
 ```
 
 Back in terminal 2:
@@ -247,3 +266,20 @@ aws sesv2 get-account --region ap-southeast-2
 Each runner prints its result and writes a report: `scripts/spikes/bedrock/reports/`,
 `evals/adjudicator/reports/`, `evals/mcp/reports/` and `evals/dashboards/reports/`. These files
 are the record. Step 1 copies their numbers into the tables above.
+
+## Still open
+
+- **Ergo's price.** AWS has published none yet: the catalogue entry has no price, and Nova's
+  prices stand in for the builder's allowance until it has one.
+- **The MCP and dashboards evals** (`evals/mcp`, `evals/dashboards --mode describe`) on Ergo,
+  through the bridge and a local host, as [How to run it](#how-to-run-it) says.
+- **Vision.** The eval should decide between Nova Pro and Nova Lite: on the probe Nova Lite named
+  the colours and Nova Pro did not.
+- **The catalogue against the probe.** The catalogue routes Nova Pro and Nova Lite through the US
+  profile, but the probe found Nova Lite on demand in Sydney; its entry should say so, which keeps
+  the light roles' fallback and the vision fallback in Sydney. Ergo's entry still says it is not
+  probed.
+- **pgvector 0.8.0 on the box.** A filtered query that takes the HNSW index can return a short
+  page, since iterative scans are off by default there. Either `pgvectorStore` sets
+  `hnsw.iterative_scan` for its query (`relaxed_order`, inside the query's transaction), or the
+  box's image moves to a pgvector whose default is on.
