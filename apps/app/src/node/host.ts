@@ -54,6 +54,7 @@ import { createAssistantHub, THREAD_CHANNEL } from "../server/assistant/hub.ts";
 import { createBuilderHub } from "../server/build/hub.ts";
 import { type AppParts, hostFetch } from "../server/entry.ts";
 import { createLiveSockets, type LiveSockets } from "../server/live/sockets.ts";
+import { clientClosedResponse, closedByClient } from "./http.ts";
 import { pendingBindings } from "./pending.ts";
 import { type HostSettings, runsWorker, SHUTDOWN_GRACE_MS, servesHttp } from "./settings.ts";
 import { createUpgrader } from "./upgrade.ts";
@@ -233,10 +234,17 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
   const upgrader = createUpgrader(
     (request) => {
       if (closing) return Promise.resolve(closingResponse());
-      return held.hold(async () => {
-        await app.ready();
-        return hostFetch(request, env, appCtx, parts);
-      });
+      return held
+        .hold(async () => {
+          await app.ready();
+          return hostFetch(request, env, appCtx, parts);
+        })
+        .catch((error: unknown) => {
+          // The client went away (a page left, a fetch cancelled): nobody to answer, nothing to
+          // log (stage 68 step 12). Any other failure is thrown on to the entry.
+          if (closedByClient(request, error)) return clientClosedResponse();
+          throw error;
+        });
     },
     { callerAddressHeader: settings.callerAddressHeader },
   );
@@ -253,10 +261,17 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
     },
     fetch(request) {
       if (closing) return Promise.resolve(closingResponse());
-      return held.hold(async () => {
-        await app.ready();
-        return hostFetch(request, env, appCtx, parts);
-      });
+      return held
+        .hold(async () => {
+          await app.ready();
+          return hostFetch(request, env, appCtx, parts);
+        })
+        .catch((error: unknown) => {
+          // The client went away (a page left, a fetch cancelled): nobody to answer, nothing to
+          // log (stage 68 step 12). Any other failure is thrown on to the entry.
+          if (closedByClient(request, error)) return clientClosedResponse();
+          throw error;
+        });
     },
     close(graceMs = SHUTDOWN_GRACE_MS) {
       closed ??= (async () => {

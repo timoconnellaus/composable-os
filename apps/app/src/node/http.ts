@@ -14,6 +14,79 @@ export interface RequestOptions {
   callerAddressHeader: string | null;
   /** The scheme the host is reached by when the proxy does not say (`x-forwarded-proto`). */
   protocol?: "http" | "https";
+  /**
+   * The response `req` is answered on: the request's signal is aborted when the client closes the
+   * connection before the response is written, as srvx (Vite's dev server) does.
+   */
+  res?: ServerResponse;
+}
+
+/** A signal aborted when the client goes away before `res` is written to the end. */
+function clientSignal(req: IncomingMessage, res: ServerResponse): AbortSignal {
+  const controller = new AbortController();
+  res.once("close", () => {
+    if (req.errored) controller.abort(req.errored);
+    else if (!res.writableEnded) controller.abort();
+  });
+  return controller.signal;
+}
+
+/**
+ * Whether `error` is only the client having gone away while `request` was answered: its signal
+ * aborted (the browser navigated or cancelled a fetch) and the error is that abort, or the reset
+ * of the request's body under it. Nobody is left to answer, and it is no fault of the host's, so
+ * the entries do not log it (stage 68 step 12).
+ */
+export function closedByClient(request: Request, error: unknown): boolean {
+  if (!request.signal.aborted) return false;
+  if (error === request.signal.reason) return true;
+  const { name, code, message } = (error ?? {}) as {
+    name?: unknown;
+    code?: unknown;
+    message?: unknown;
+  };
+  return (
+    name === "AbortError" || code === "ECONNRESET" || code === "ABORT_ERR" || message === "aborted"
+  );
+}
+
+/** Why a request was cut short when its client went away: an abort, with nginx's 499 for its status. */
+class ClientClosed extends Error {
+  override readonly name = "AbortError";
+  readonly status = 499;
+}
+
+/**
+ * `request` for TanStack Start, whose signal aborts when the client goes away with a reason that
+ * carries a status (499). Start throws the signal's reason when it is aborted, and logs an error
+ * that has no status of its own: srvx's bare abort, under `pnpm dev`, filled the log for every
+ * page a browser left (stage 68 step 12). A request whose client is there is unchanged.
+ */
+export function quietWhenClientCloses(request: Request): Request {
+  const controller = new AbortController();
+  const closed = () =>
+    controller.abort(
+      new ClientClosed("The client closed the request", { cause: request.signal.reason }),
+    );
+  if (request.signal.aborted) closed();
+  else request.signal.addEventListener("abort", closed, { once: true });
+  // Built from its parts, not `new Request(request)`: under `pnpm dev` the request is srvx's own
+  // class, which a web Request cannot be copied from.
+  const body = request.method === "GET" || request.method === "HEAD" ? null : request.body;
+  return new Request(request.url, {
+    method: request.method,
+    headers: request.headers,
+    body,
+    signal: controller.signal,
+    redirect: request.redirect,
+    // Node's Request needs it for a streamed body.
+    ...(body ? { duplex: "half" } : {}),
+  } as RequestInit);
+}
+
+/** The answer to a request whose client has gone: nobody reads it (nginx's 499). */
+export function clientClosedResponse(): Response {
+  return new Response(null, { status: 499 });
 }
 
 /** The first address a forwarding header names (`a, b, c` is the client, then each proxy). */
@@ -54,6 +127,7 @@ export function toRequest(req: IncomingMessage, options: RequestOptions): Reques
     method,
     headers,
     body,
+    ...(options.res ? { signal: clientSignal(req, options.res) } : {}),
     // Node's Request needs it for a streamed body.
     duplex: "half",
   } as RequestInit);

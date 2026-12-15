@@ -24,9 +24,27 @@ function setupFile(name) {
   return existsSync(file) ? readFileSync(file, "utf8").trim() : "";
 }
 
-const devVars = existsSync(`${APP}/.dev.vars`)
-  ? parseEnv(readFileSync(`${APP}/.dev.vars`, "utf8"))
-  : {};
+/** A checkout's `.dev.vars` under `dir`, or nothing. */
+function devVarsOf(dir) {
+  return existsSync(`${dir}/.dev.vars`) ? parseEnv(readFileSync(`${dir}/.dev.vars`, "utf8")) : {};
+}
+const devVars = devVarsOf(APP);
+// The runner runs in this process (stage 68 step 7), so what its Worker's .dev.vars gave it is
+// read too, under the app's, when the file is there.
+const runnerVars = devVarsOf(`${REPO}/apps/runner`);
+
+/**
+ * Local development's stand-ins, which the runner's .dev.vars and the payments gatekeeper's dev
+ * config gave the Workers: the fake integration provider, the fake payment provider (on
+ * localhost only, provider.ts), Cloudflare's always-passing Turnstile test secret beside the app's
+ * test site key, and a test environment (ADR 1060). Never a deployment's: node/main.mjs has none.
+ */
+const LOCAL_STAND_INS = {
+  INTEGRATIONS_FAKE_PROVIDER: "true",
+  PAYMENTS_FAKE_PROVIDER: "true",
+  TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+  COS_TEST_ENVIRONMENT: "true",
+};
 const postgres = devPostgresTarget(process.env, REPO);
 const origin = `http://localhost:${PORT}`;
 const e2e = process.env.COS_E2E_DEV_SERVER === "1";
@@ -34,6 +52,8 @@ const e2e = process.env.COS_E2E_DEV_SERVER === "1";
 const source = {
   // The local S3 (scripts/s3.mjs) unless the developer names another bucket.
   ...localBucketSettings(),
+  ...LOCAL_STAND_INS,
+  ...runnerVars,
   ...devVars,
   ...process.env,
   COS_ROLE: process.env.COS_ROLE ?? "all",
