@@ -81,6 +81,21 @@ From ADR 1310 (2026-12-14):
 | 32 | The Cloudflare fleets' Neon projects are deleted with no copy when they are shut down |
 | 33 | The live fleet is left down. It stopped on 2026-12-13 and no one uses it; Neon is not upgraded, and the gym is set up again on the AWS fleet |
 
+On 2026-12-15, the owner: "You have my approval to move everything over." This is his approval of
+the stage: the Cloudflare fleets shut down and their Neon projects deleted (step 1), the live fleet
+up on AWS (step 2), the cut-over (step 3) and Cloudflare removed (steps 4 and 5). A GitHub
+environment gate (`fleet-live`) is still his to pass on each run; nobody passes it for him.
+
+Checked the same day: **the gym uses only its screens, and they do not run on either fleet.** The
+TV is the gym's own website's `/tv` page (its `TvScreen` Durable Object), deployed from the gym's
+own repository to the gym's own Cloudflare account; the live website has no platform address set
+(`PLATFORM_HOST_URL` is set only on its staging). So shutting the fleets down (step 1) changes
+nothing the gym sees. Only the gym's staging website points at `admin-staging.ghettomovement.com`
+(the staging fleet), and it loses that with the staging fleet. The sentence above that has the TV
+"paired to the live fleet's desk hostname" was wrong. In the cut-over, step 5 moves the TV from
+the website's page onto the AWS fleet's screens: a change in the gym's own repository, opened as
+a draft pull request for the owner, which also stays on the old page until the new one is checked.
+
 These answer what this spec first asked: when the gym moves (28), what happens to the frozen live
 fleet's data (32), and what becomes of a client repository's deploy and the single-client install
 (30).
@@ -146,7 +161,8 @@ uses the live fleet, decision 39), in this order:
    passkey are made at the final address. Each person who uses Claude with the gym's `/mcp`
    connects it again: the old OAuth grants went with the old fleet.
 5. **The TV paired again** (live): its screen token is new. If the desk hostname changed, the gym's
-   website's TV page changes in the gym's own repository.
+   website's TV page changes in the gym's own repository. (2026-12-15: the TV has never been on a
+   fleet; this step moves it from the website's own page onto the AWS fleet's screens, above.)
 6. **A week's watch:** the owner and the staff use it; the alarms of stage 70 are on. A fix goes
    to staging, then live, as any release.
 
