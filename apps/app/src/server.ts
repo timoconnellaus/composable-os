@@ -21,6 +21,7 @@ export {
   OperatorUsage,
   RESULT_PREFIX as OPERATOR_RESULT_PREFIX,
   runOperator,
+  serveOperator,
 } from "./node/operator.ts";
 export { serveHost, shutDownOnSignal } from "./node/serve.ts";
 export { readSettings, servesHttp } from "./node/settings.ts";

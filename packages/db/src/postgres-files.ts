@@ -26,6 +26,21 @@ export function splitPostgresStatements(text: string): string[] {
   return out;
 }
 
+/**
+ * The line that marks a migration breaking (stage 70 step 5): one that drops, renames or tightens
+ * what the release before still uses. Migrations are additive unless so marked, because a rollback
+ * runs the previous release on the newer schema; `scripts/check-migrations.mjs` (in `pnpm lint`)
+ * refuses an unmarked drop, rename or tightened constraint. A deploy with a breaking migration
+ * pending stops the fleet's processes before it migrates, and `cos fleet rollback` will not cross
+ * one.
+ */
+export const BREAKING_MARK = "-- cos: breaking";
+
+/** Whether a migration's text carries the breaking mark on a line of its own. */
+export function isBreakingMigration(text: string): boolean {
+  return text.split("\n").some((line) => line.trim() === BREAKING_MARK);
+}
+
 /** What a client's schema is made from: the baseline's statements in order, and its schema version. */
 export interface PostgresBaseline {
   /** Every statement, in the order it applies (README.md, "The order a schema is built in"). */
