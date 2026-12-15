@@ -623,17 +623,20 @@ with a git repository per extension.
 ### Executor
 
 What runs extension code, from the runner (and from workflow steps). Each run gets its code from
-the **Sandbox port**'s `get` with a **stable loader id**, and its context arrives as RPC arguments.
+the **Sandbox port**'s `get` with a **stable loader id**, and its context arrives as arguments.
 _Avoid_: sandbox host (for the DO)
 
 ### Sandbox port
 
-and **local sandbox** (stage 68, ADR 1311)
+and **local sandbox** (stages 68 and 69, ADR 1311)
 
-Where pack, extension and Code Mode code runs (`LOADER`, `@composable-os/db/sandbox`), in the
-Worker Loader's shape: code by a stable key, throwaway code, and the type checker. The local
-sandbox is a child process per key on a developer's machine, allowed only in development and tests
-and never a boundary. A deployment's is the Lambda function of stage 69.
+Where pack, extension and Code Mode code runs (`SANDBOX`, `@composable-os/db/sandbox`), in the
+Worker Loader's shape: code by a stable key, throwaway code, and the type checker.
+`@composable-os/sandbox` implements it: a deployment's is each client's own Lambda function (the
+**sandbox function**, `<prefix>-<client>`), whose runs call back on the host process's **door**
+with a token for that run alone; the local sandbox runs the same entry in child processes on a
+developer's machine, allowed only in development and tests and never a boundary. Every run of
+client code is a fresh process, so no run sees what another left.
 
 ### Stable loader id
 
