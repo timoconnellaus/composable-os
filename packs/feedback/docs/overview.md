@@ -64,5 +64,6 @@ agent made it, so whoever waits hears of a person's changes and not their own.
 ## What is built
 
 Stage 98 step 2: the two objects, the seven tools, the permission, the test-environment rule and
-the wait. Review mode on the web (step 3) and `cos review` with its hooks (step 4) call these
-tools. The picture is kept as the id of the record file the reviewer's screen uploaded.
+the wait. Review mode on the web (step 3) calls these tools. `cos review` and its Claude Code
+hooks (step 4) call them over the host's `/mcp`, as an agent: its replies are an agent's, and it
+cannot mark a comment done (ADR 1325, amended). The picture is kept as the id of the record file the reviewer's screen uploaded.

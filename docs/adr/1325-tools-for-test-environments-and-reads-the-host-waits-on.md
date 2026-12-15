@@ -49,3 +49,17 @@ an MCP tool that waits for one (decision 9), as `cos review wait` and the Stop h
   the host later without changing the declaration.
 - `humanOnly` is now held by the test host too (`runTool(…, { actor })`), so a pack's test shows
   that an agent is refused a person's tool.
+
+## Amended 2026-12-16 (stage 98 step 4): `cos review` is an MCP client
+
+`cos review` and its hooks call the Feedback tools as an agent, so a reply is recorded as the
+agent's and `commentDone` is refused it. A call over the HTTP surface (`/api/v1/op`) with a device
+session's token is the person's own (actor `human`), and a token cannot say otherwise. So the
+CLI does what any MCP client does: it registers itself with the host's OAuth provider, the person
+allows it once on the consent page (scopes `read` and `write`, PKCE, a redirect to 127.0.0.1), and
+it calls each tool through `/mcp`'s `call_operation` as the actor `mcp`, under the connection's
+scopes, rate limits and the approval policy's `mcp` column, listed in Settings as a connected app
+that can be revoked. No platform change was needed. The tokens are kept in the checkout's
+`.cos/review/auth.json` (mode 0600, ignored by git), since the hooks call after every tool call
+and cannot ask anyone to sign in.
+

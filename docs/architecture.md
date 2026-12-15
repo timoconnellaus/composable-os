@@ -1482,7 +1482,8 @@ packages/
                        engine, preflight and the update procedure (Node and Workers)
   create-composable-os/ `cos` (published as @composable-os/cli): the client-repo commands (create, init,
                        deploy, upgrade, add, diff) and the installer: cos install, upgrade / rollback / status,
-                       and cos ext check / test in a checkout
+                       and cos ext check / test in a checkout; cos review (stage 98), the review
+                       comments as an MCP client acting as an agent, and its Claude Code hooks
   gatekeeper-interface/ the gatekeeper RPC interface (vendored from cloudflare-os, see UPSTREAMS.md)
   gatekeeper-kit/      gatekeeper building blocks (vendored)
   gatekeeper-observability/, gatekeeper-configurator-ui/, mcp-shared/
