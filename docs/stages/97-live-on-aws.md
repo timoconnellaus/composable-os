@@ -290,7 +290,7 @@ waits for stages 72 and 73.
 Spec agreed (2026-12-14). Each
 build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — built — no commit (operations) — The Cloudflare fleets shut down, with their Neon projects deleted and no copy
+- **Step 1** — built — commit 153f0b27e — The Cloudflare fleets shut down, with their Neon projects deleted and no copy
   2026-12-16, with the owner's approval the same day: on the owner's Cloudflare account, the 13
   `composable-*` Workers (app, runner, checks, front, operator, the email gatekeeper, the staging
   client database; staging and live), their 24 queues (consumers removed first), 2 KV namespaces,
