@@ -368,6 +368,8 @@ export function unitsScript(release: BoxRelease): string {
     `
 dir=${shellQuote(dir)}
 [ -f "$dir/next/host.env" ] || { echo "the release's environment was not written (the settings step)"; exit 3; }
+# A client command's operator of the release before goes with it.
+docker rm -f ${shellQuote(operatorSessionName(name))} >/dev/null 2>&1 || true
 ${writes}
 for f in host.env connections.env; do [ -f "$dir/$f" ] && cp -p "$dir/$f" "$dir/previous/$f"; done
 for u in ${units.join(" ")}; do
@@ -401,6 +403,215 @@ ok = bool(health) and all(v == "active" for v in active.values())
 print("COS-RESULT " + json.dumps({"ok": ok, "health": json.loads(health) if health else None, "active": active}))
 sys.exit(0 if ok else 4)
 PY
+`,
+  );
+}
+
+/** The container that serves one client command's operator calls (operator `serve`). */
+export function operatorSessionName(name: string): string {
+  return `${name}-operator-session`;
+}
+
+/** Where the operator's socket is on the box (and, mounted, in its container). */
+const OPERATOR_SOCKET = "/run/cos/operator/op.sock";
+
+/** The line a box script gives a compressed answer on: zlib, then base64. */
+export const PACKED_RESULT_LINE = "COS-RESULT-Z ";
+
+/**
+ * One operator call for the client commands (stage 70 step 5): the release's operator serving on
+ * a Unix socket (started by the first call of a command, with the running release's image and
+ * environment, and ended by itself after a quiet minute), then the call, `{ command, args, input }`
+ * sent base64-encoded and its answer printed compressed (an SSM command's output is cut at 24,000
+ * characters). The call holds no secret: a given secret is sealed to the fleet's key before it is
+ * sent (registry-sealing), and a first admin is named by its token's SHA-256 only.
+ */
+export function operatorCallScript(
+  name: string,
+  image: string,
+  call: { command: string; args?: string[]; input?: string },
+): string {
+  const dir = dirOf(name);
+  const container = operatorSessionName(name);
+  const body = new TextEncoder().encode(
+    JSON.stringify({ command: call.command, args: call.args ?? [], input: call.input ?? "" }),
+  );
+  let binary = "";
+  for (let i = 0; i < body.length; i += 0x8000) {
+    binary += String.fromCharCode(...body.subarray(i, i + 0x8000));
+  }
+  return boxScript(
+    `operator call ${call.command}`,
+    `
+dir=${shellQuote(dir)}
+sock="$dir/operator/op.sock"
+container=${shellQuote(container)}
+image=${shellQuote(image)}
+[ -f "$dir/host.env" ] || { echo "the fleet has no running release on the box (cos fleet install)"; exit 3; }
+running=$(docker inspect -f '{{.State.Running}} {{.Config.Image}}' "$container" 2>/dev/null || true)
+if [ "$running" != "true $image" ] || [ ! -S "$sock" ]; then
+  docker rm -f "$container" >/dev/null 2>&1 || true
+  install -d -o ${CONTAINER_USER.uid} -g ${CONTAINER_USER.gid} -m 0700 "$dir/operator"
+  rm -f "$sock"
+  docker run -d --rm --name "$container" --network ${shellQuote(fleetNetwork(name))} \\
+    --user ${CONTAINER_USER.uid}:${CONTAINER_USER.gid} --env-file "$dir/host.env" \\
+    -v "$dir/operator:/run/cos/operator" "$image" operator serve ${OPERATOR_SOCKET} >/dev/null
+  for i in $(seq 1 120); do [ -S "$sock" ] && break; sleep 0.5; done
+  if [ ! -S "$sock" ]; then
+    docker logs --tail 40 "$container" 2>&1 || true
+    echo "the operator did not start on the box"
+    exit 3
+  fi
+fi
+answer=$(mktemp)
+printf '%s' ${shellQuote(btoa(binary))} | base64 -d \\
+  | curl -sS --max-time 1700 --unix-socket "$sock" -H 'content-type: application/json' \\
+    --data-binary @- http://operator/ > "$answer"
+python3 - "$answer" <<'PY'
+import base64, json, sys, zlib
+raw = open(sys.argv[1], "rb").read()
+json.loads(raw)
+print("${PACKED_RESULT_LINE}" + base64.b64encode(zlib.compress(raw, 9)).decode())
+PY
+rm -f "$answer"
+`,
+  );
+}
+
+/**
+ * Each client's sandbox function's version in the running release's environment (after `cos
+ * client add` made one, or `remove` deleted one), then worker and web restarted with it and the
+ * web process's health answered on the box. A client with no version has its runs refused (stage
+ * 69), so this is what makes a new client's function used.
+ */
+export function sandboxVersionsScript(
+  release: Pick<BoxRelease, "name" | "deployment" | "settings" | "version" | "sandbox">,
+): string {
+  const { name, deployment: d, settings } = release;
+  const dir = dirOf(name);
+  const units = (["worker", "web"] as const).map((p) => unitName(name, p));
+  return boxScript(
+    "sandbox versions",
+    `
+dir=${shellQuote(dir)}
+[ -f "$dir/host.env" ] || { echo "the fleet has no running release on the box"; exit 3; }
+python3 - "$dir/host.env" <<'PY'
+import os, sys
+path = sys.argv[1]
+value = ${JSON.stringify(JSON.stringify(release.sandbox))}
+lines = [l for l in open(path).read().splitlines() if not l.startswith("COS_SANDBOX_VERSIONS=")]
+lines.append("COS_SANDBOX_VERSIONS=" + value)
+fd = os.open(path + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+with os.fdopen(fd, "w") as f:
+    f.write("\\n".join(sorted(lines)) + "\\n")
+os.replace(path + ".new", path)
+PY
+for u in ${units.join(" ")}; do systemctl restart "$u"; done
+health=""
+for i in $(seq 1 90); do
+  health=$(curl -fsS -m 3 -H ${shellQuote(`Host: ${settings.callbackHostname}`)} \\
+    "http://127.0.0.1:${d.ports.web}/api/health" 2>/dev/null || true)
+  if printf '%s' "$health" | grep -q ${shellQuote(`"version":"${release.version}"`)}; then break; fi
+  health=""
+  sleep 1
+done
+[ -n "$health" ] || { echo "the web process did not answer its health after the restart"; exit 4; }
+echo 'COS-RESULT {"ok":true}'
+`,
+  );
+}
+
+/** `cos fleet status`'s look at the box: each process's unit and container, and the release's files. */
+export function statusScript(name: string): string {
+  const dir = dirOf(name);
+  const units = PROCESSES.map((p) => unitName(name, p));
+  return boxScript(
+    "status",
+    `
+dir=${shellQuote(dir)}
+out=$(mktemp)
+for u in ${units.join(" ")}; do
+  printf '%s %s\\n' "$u" "$(systemctl is-active "$u" 2>/dev/null || true)" >> "$out"
+done
+containers=$(docker ps --filter ${shellQuote(`name=^${name}-`)} --format '{{.Names}} {{.Status}}' 2>/dev/null || true)
+previous=no
+[ -f "$dir/previous/host.env" ] && previous=yes
+python3 - "$out" "$containers" "$previous" <<'PY'
+import json, sys
+units = dict(l.split(" ", 1) for l in open(sys.argv[1]).read().splitlines() if " " in l)
+containers = dict(l.split(" ", 1) for l in sys.argv[2].splitlines() if " " in l)
+print("COS-RESULT " + json.dumps({"ok": True, "units": units, "containers": containers, "previous": sys.argv[3] == "yes"}))
+PY
+rm -f "$out"
+`,
+  );
+}
+
+/**
+ * `cos fleet rollback` on the box: the previous release's units and environment (kept in
+ * previous/ by the last deploy) swapped with the running ones, its image pulled again if the box
+ * no longer has it, the processes restarted, and the web process's health answered at `version`.
+ * The database is not touched.
+ */
+export function rollbackScript(
+  name: string,
+  deployment: Deployment,
+  settings: FleetSettings,
+  previous: { version: string; image: string },
+): string {
+  const dir = dirOf(name);
+  const units = PROCESSES.map((p) => unitName(name, p));
+  const registry = previous.image.split("/")[0] as string;
+  return boxScript(
+    "rollback",
+    `
+dir=${shellQuote(dir)}
+for f in host.env connections.env ${units.join(" ")}; do
+  [ -f "$dir/previous/$f" ] || { echo "the box keeps no previous $f: nothing to roll back to"; exit 3; }
+done
+grep -q ${shellQuote(`COS_RELEASE_VERSION=${previous.version}`)} "$dir/previous/host.env" || {
+  echo "the box's previous release is not ${previous.version}"; exit 3; }
+export AWS_REGION=${shellQuote(deployment.region)}
+export DOCKER_CONFIG="$dir/docker"
+if ! docker image inspect ${shellQuote(previous.image)} >/dev/null 2>&1; then
+  aws ecr get-login-password | docker login ${shellQuote(registry)} -u AWS --password-stdin >/dev/null
+  docker pull --quiet ${shellQuote(previous.image)}
+fi
+docker rm -f ${shellQuote(operatorSessionName(name))} >/dev/null 2>&1 || true
+mkdir -p "$dir/swap"
+for f in host.env connections.env; do
+  cp -p "$dir/$f" "$dir/swap/$f"; cp -p "$dir/previous/$f" "$dir/$f"; mv "$dir/swap/$f" "$dir/previous/$f"
+done
+for u in ${units.join(" ")}; do
+  cp -p "$dir/units/$u" "$dir/swap/$u"; cp -p "$dir/previous/$u" "$dir/units/$u"; mv "$dir/swap/$u" "$dir/previous/$u"
+done
+systemctl daemon-reload
+for u in ${units.join(" ")}; do systemctl restart "$u"; done
+health=""
+for i in $(seq 1 90); do
+  health=$(curl -fsS -m 3 -H ${shellQuote(`Host: ${settings.callbackHostname}`)} \\
+    "http://127.0.0.1:${deployment.ports.web}/api/health" 2>/dev/null || true)
+  if printf '%s' "$health" | grep -q ${shellQuote(`"version":"${previous.version}"`)}; then break; fi
+  health=""
+  sleep 1
+done
+[ -n "$health" ] || { echo "the web process did not answer its health at ${previous.version}"; exit 4; }
+echo 'COS-RESULT {"ok":true}'
+`,
+  );
+}
+
+/** Stops the fleet's processes (a breaking migration is applied with nothing running on the old code). */
+export function stopScript(name: string): string {
+  const units = PROCESSES.map((p) => unitName(name, p));
+  return boxScript(
+    "stop",
+    `
+for u in ${[...units].reverse().join(" ")}; do
+  systemctl stop "$u" 2>/dev/null || true
+done
+docker rm -f ${shellQuote(operatorSessionName(name))} >/dev/null 2>&1 || true
+echo 'COS-RESULT {"ok":true}'
 `,
   );
 }

@@ -33,7 +33,6 @@
 import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { join, relative, sep } from "node:path";
-import { createPostgresPool } from "@composable-os/db/postgres";
 import {
   fromWire,
   RELEASE_MIGRATIONS,
@@ -41,6 +40,7 @@ import {
   type RegistryRequest,
   toWire,
 } from "@composable-os/db/operator-wire";
+import { createPostgresPool } from "@composable-os/db/postgres";
 import {
   baselineFrom,
   isBreakingMigration,
@@ -427,7 +427,9 @@ async function registryCommand(
   }
   if (prepared.length !== 1) throw new OperatorUsage("one statement, or a batch");
   const ran = await (prepared[0] as (typeof prepared)[number]).all();
-  const answers: RegistryAnswer[] = [{ results: toWire(ran.results) as unknown[], changes: ran.meta.changes }];
+  const answers: RegistryAnswer[] = [
+    { results: toWire(ran.results) as unknown[], changes: ran.meta.changes },
+  ];
   return { ok: true, result: { answers } };
 }
 

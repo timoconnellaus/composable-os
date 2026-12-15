@@ -109,3 +109,99 @@ export function base64(bytes: Uint8Array): string {
   }
   return btoa(binary);
 }
+
+/**
+ * One call whose answer the caller reads itself (CloudFront's XML, S3's listing): signed for
+ * `service`, sent to `endpoint` (a service whose host is not its signing name: SES is `email`,
+ * CloudFront `cloudfront` in us-east-1). A refusal is an AwsApiError, as for the others.
+ */
+export async function awsCall(
+  options: AwsApiOptions,
+  input: {
+    service: string;
+    /** The service name in the endpoint, when it is not `service`. */
+    endpointService?: string;
+    /** The region the call is signed for, when it is not the options' (CloudFront: us-east-1). */
+    region?: string;
+    /** The whole origin, when the service has no regional host (CloudFront). */
+    origin?: string;
+    method: string;
+    path: string;
+    headers?: Record<string, string>;
+    body?: string;
+  },
+): Promise<{ status: number; text: string; headers: Headers }> {
+  const signingOptions = { ...options, ...(input.region ? { region: input.region } : {}) };
+  const origin =
+    options.endpoint?.(input.endpointService ?? input.service) ??
+    input.origin ??
+    `https://${input.endpointService ?? input.service}.${options.region}.amazonaws.com`;
+  const response = await awsFetch(signing(signingOptions, input.service), {
+    method: input.method,
+    url: `${origin}${input.path}`,
+    headers: input.headers ?? {},
+    ...(input.body !== undefined ? { body: input.body } : {}),
+  });
+  const text = await response.text();
+  if (!response.ok) {
+    const type =
+      /<Code>([^<]+)<\/Code>/.exec(text)?.[1] ??
+      (() => {
+        try {
+          const body = JSON.parse(text) as { __type?: string; Code?: string; code?: string };
+          return String(body.__type ?? body.Code ?? body.code ?? "").replace(/^.*#/, "");
+        } catch {
+          return response.headers.get("x-amzn-errortype") ?? "";
+        }
+      })();
+    const message =
+      /<Message>([^<]*)<\/Message>/.exec(text)?.[1] ??
+      (() => {
+        try {
+          const body = JSON.parse(text) as { message?: string; Message?: string };
+          return String(body.message ?? body.Message ?? "");
+        } catch {
+          return text.slice(0, 200);
+        }
+      })();
+    throw new AwsApiError(
+      `${input.service} ${input.method} ${input.path}`,
+      response.status,
+      type,
+      message,
+    );
+  }
+  return { status: response.status, text, headers: response.headers };
+}
+
+/** The text of every `<name>…</name>` in `xml`, in order (the answers this engine reads are flat). */
+export function xmlValues(xml: string, name: string): string[] {
+  const out: string[] = [];
+  const re = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`, "g");
+  for (let m = re.exec(xml); m; m = re.exec(xml)) out.push(xmlText(m[1] as string));
+  return out;
+}
+
+/** The first `<name>…</name>` of `xml`, or null. */
+export function xmlValue(xml: string, name: string): string | null {
+  return xmlValues(xml, name)[0] ?? null;
+}
+
+/** XML's five escapes undone. */
+export function xmlText(text: string): string {
+  return text
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&apos;", "'")
+    .replaceAll("&amp;", "&");
+}
+
+/** Text escaped for an XML element. */
+export function xmlEscape(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}

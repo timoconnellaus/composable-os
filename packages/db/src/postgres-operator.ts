@@ -37,7 +37,12 @@ import { type ClientId, validateClientId } from "./registry.ts";
 const raw = (text: string, parameters: readonly unknown[] = []) =>
   CompiledQuery.raw(text, [...parameters]);
 
-export { type RegistryStatements, registryStatements } from "./registry-statements.ts";
+export {
+  type RegistryStatement,
+  type RegistryStatements,
+  registryStatements,
+  type StatementResult,
+} from "./registry-statements.ts";
 
 // --- A client's schema version and migrations ---------------------------------------------------
 

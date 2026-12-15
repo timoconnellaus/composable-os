@@ -42,6 +42,7 @@ import {
   preflightScript,
   pullScript,
   settingsScript,
+  stopScript,
   unitsScript,
 } from "./box.ts";
 import { LambdaClient, lambdaCodeSha256, sameVpc } from "./lambda.ts";
@@ -65,6 +66,11 @@ export interface FleetReleaseRecord {
   sandbox: Record<string, string>;
   checksVersion: string | null;
   at: string;
+  /**
+   * The breaking migrations this deploy applied (BREAKING_MARK): a rollback across them is
+   * refused, since the release before may not run on the schema they left. Absent: none.
+   */
+  breaking?: string[];
   /** The release before, as it was recorded (null on the first install). */
   previous: Omit<FleetReleaseRecord, "previous" | "history"> | null;
   /** The deploys before this one, newest first: version and when. */
@@ -123,6 +129,8 @@ export interface FleetDeployResult {
   checksVersion: string | null;
   /** Clients whose migration failed: their schema was left as it was. */
   failedClients: string[];
+  /** The breaking migrations it applied, for which the processes were stopped first. */
+  breaking: string[];
   smoke: string;
 }
 
@@ -138,12 +146,12 @@ export class FleetDeployError extends Error {
   }
 }
 
-interface Clients {
+export interface Clients {
   ssm: SsmClient;
   lambda: LambdaClient;
 }
 
-function clientsOf(context: AwsFleetContext): Clients {
+export function clientsOf(context: AwsFleetContext): Clients {
   const options = {
     ...context.api,
     ...(context.pollMs === undefined ? {} : { pollMs: context.pollMs }),
@@ -165,7 +173,7 @@ export async function readFleetRelease(
   }
 }
 
-async function readSettings(ssm: SsmClient, name: string): Promise<FleetSettings | null> {
+export async function readSettings(ssm: SsmClient, name: string): Promise<FleetSettings | null> {
   const value = await ssm.getParameter(settingsParameterName(name));
   if (value === null) return null;
   const parsed = JSON.parse(value) as FleetSettings;
@@ -190,7 +198,7 @@ function settingsProblems(settings: Omit<FleetSettings, "secretsPublicKey">): st
 }
 
 /** Runs one box script, refusing a failure with what the box said. */
-async function onBox<T>(
+export async function onBox<T>(
   ssm: SsmClient,
   deployment: Deployment,
   step: string,
@@ -205,7 +213,7 @@ async function onBox<T>(
   return { run, result };
 }
 
-function boxFailure(step: string, run: BoxRun, detail: string[] = []): FleetDeployError {
+export function boxFailure(step: string, run: BoxRun, detail: string[] = []): FleetDeployError {
   const said = [run.stdout, run.stderr]
     .join("\n")
     .split("\n")
@@ -387,6 +395,8 @@ interface ClientPreflight {
   schema: boolean;
   unknownMigrations: string[];
   pending: string[];
+  /** Its pending migrations that are breaking (an operator before step 5 says nothing). */
+  breaking?: string[];
   incompatible: { id: string; contractVersion: number; status: string }[];
 }
 
@@ -449,6 +459,14 @@ async function deploy(
   if (refused.length) throw new FleetDeployError("preflight", refused);
   const clientIds = checked.result.clients.map((c) => c.client);
   context.log(`  ${clientIds.length} client${clientIds.length === 1 ? "" : "s"} on the fleet`);
+  // A breaking migration is applied with nothing of the old release running on it, and a rollback
+  // will not cross it: said now, before anything of the fleet's processes changes.
+  const breaking = [...new Set(checked.result.clients.flatMap((c) => c.breaking ?? []))].sort();
+  if (breaking.length) {
+    context.log(
+      `  breaking migration${breaking.length === 1 ? "" : "s"} ${breaking.join(", ")}: the fleet's processes stop before the migration and start again on ${version} (a few minutes down); cos fleet rollback will not return past ${version}`,
+    );
+  }
 
   context.log("Publishing the sandbox");
   const sandbox = await placeSandbox(context, clients, deployment, bundle, clientIds);
@@ -463,6 +481,11 @@ async function deploy(
   const rewritten = await writeSettings(clients, release);
   if (!rewritten.ok) throw rewritten.error;
 
+  if (breaking.length) {
+    context.log("Stopping the fleet's processes for the breaking migration");
+    const stopped = await onBox(clients.ssm, deployment, "stop", stopScript(name), 120);
+    if (!stopped.run.ok) throw boxFailure("stop", stopped.run);
+  }
   context.log("Migrating the database");
   const migrated = await operator<{ clients: { client: string; failed: unknown }[] }>(
     clients,
@@ -516,6 +539,7 @@ async function deploy(
     sandbox: sandbox.versions,
     checksVersion,
     at,
+    ...(breaking.length ? { breaking } : {}),
     previous: record
       ? {
           version: record.version,
@@ -543,6 +567,7 @@ async function deploy(
     sandboxMissing: sandbox.missing,
     checksVersion,
     failedClients,
+    breaking,
     smoke: smokeUrl,
   };
 }
