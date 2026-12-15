@@ -89,6 +89,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`quote`](/reference/operations/quote/)
 - [`record`](/reference/operations/record/)
 - [`recurring`](/reference/operations/recurring/)
+- [`residency`](/reference/operations/residency/)
 - [`rooms`](/reference/operations/rooms/)
 - [`routine`](/reference/operations/routine/)
 - [`routineMail`](/reference/operations/routinemail/)

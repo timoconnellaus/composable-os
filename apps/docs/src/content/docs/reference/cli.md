@@ -175,7 +175,6 @@ installing a product with no repository.
   --channel <c>          stable (default) or beta
   --hostname <h>         "workers.dev" (default) or a hostname on one of your zones
   --zone <name>          the zone of a custom hostname (default: inferred from it)
-  --identity <i>         better-auth (default) or cloudflare-access
   --location <hint>      a location hint for the R2 buckets a first install
                          creates: none (default), or wnam, enam, weur, eeur, apac, oc
                          (oc is Oceania). A preference Cloudflare follows where it can, not a

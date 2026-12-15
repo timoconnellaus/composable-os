@@ -445,7 +445,6 @@ export {
   MEDIA_MAX_BYTES,
   MEDIA_PREFIX,
   MEDIA_WIDTHS,
-  type MediaResizer,
   type MediaStore,
   mediaDimensions,
   servedWidth,
@@ -475,6 +474,12 @@ export * from "./recurring/bookkeeping.ts";
 export * from "./recurring/index.ts";
 export * from "./registry.ts";
 export * from "./relative.ts";
+export {
+  type OutsideService,
+  outsideServices,
+  type ResidencyInput,
+  STORED_IN,
+} from "./residency.ts";
 export * from "./retention.ts";
 export * from "./routine-mail/host-kinds.ts";
 export * from "./routine-mail/host-send.ts";

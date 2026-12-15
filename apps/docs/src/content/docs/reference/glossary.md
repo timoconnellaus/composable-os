@@ -1256,8 +1256,8 @@ _Avoid_: user (when you mean the caller of a request), session
 
 ### Identity adapter
 
-The deploy-time choice of how a Principal is resolved: `better-auth` (default) or
-`cloudflare-access`, selected by `IDENTITY_PROVIDER`. Implements `IdentityProvider`.
+The deploy-time choice of how a Principal is resolved: `better-auth`, the only one since stage 71
+deleted `cloudflare-access`, selected by `IDENTITY_PROVIDER`. Implements `IdentityProvider`.
 
 ### Assistant
 
@@ -2444,8 +2444,7 @@ _Avoid_: token session, API key
 
 A human admin's invitation of a person to a staff account, by email address, with the role, pack
 role and permission grants the account will hold from the start. Accepted once, before it expires,
-by signing in with a code the host emails to that address, or under Cloudflare Access by the first
-request. It never applies to an account that exists, and it holds no secret (ADR 0455).
+by signing in with a code the host emails to that address. It never applies to an account that exists, and it holds no secret (ADR 0455).
 _Avoid_: sign-up link, invitation token
 
 ### Host mail

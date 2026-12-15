@@ -92123,6 +92123,60 @@
       ]
     },
     {
+      "name": "residency.get",
+      "description": "Where this business's data is (admins): everything the host stores is kept in Sydney, and the outside services that are on are named, each with where it runs, what passes through it and why it is on (a model role on Bedrock's US profile, a model provider whose key the operator set, AssemblyAI for voice, the judge, Turnstile on public forms, Stream for video). Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "storedIn": {
+            "type": "string"
+          },
+          "outside": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "service": {
+                  "type": "string"
+                },
+                "where": {
+                  "type": "string"
+                },
+                "carries": {
+                  "type": "string"
+                },
+                "because": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "service",
+                "where",
+                "carries",
+                "because"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "storedIn",
+          "outside"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "routine.backtest",
       "description": "Try an idea, or an existing one by id, on the last 30 days: how many times it would have messaged the person, examples that pass and fail, and warnings when there is no data or the trigger is very broad. Writes nothing to the CRM.",
       "risk": "write",
@@ -110263,7 +110317,7 @@
     },
     {
       "name": "user.invite",
-      "description": "Invite a person to a staff account by email, with the role, and optionally the pack role and permissions, the account will hold from the start. With the built-in sign-in they accept by signing in with a code emailed to that address; under Cloudflare Access, by their first visit once Access lets them in. Sign-up stays closed to everyone else. An address with an account cannot be invited; inviting an address again replaces its pending invite. Expires in 7 days. Admins only, and only a human can call it.",
+      "description": "Invite a person to a staff account by email, with the role, and optionally the pack role and permissions, the account will hold from the start. They accept by signing in with a code emailed to that address. Sign-up stays closed to everyone else. An address with an account cannot be invited; inviting an address again replaces its pending invite. Expires in 7 days. Admins only, and only a human can call it.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -110362,20 +110416,12 @@
               "expired"
             ]
           },
-          "signIn": {
-            "type": "string",
-            "enum": [
-              "code",
-              "access"
-            ]
-          },
           "invitationEmail": {
             "type": "string",
             "enum": [
               "sent",
               "pending",
-              "not_sent",
-              "not_needed"
+              "not_sent"
             ]
           }
         },
@@ -110389,7 +110435,6 @@
           "createdAt",
           "expiresAt",
           "status",
-          "signIn",
           "invitationEmail"
         ],
         "additionalProperties": false
