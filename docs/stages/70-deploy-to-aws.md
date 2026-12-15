@@ -511,7 +511,7 @@ Steps 2 and 3 can run side by side; 6 after 1 and 3; 7 after 4.
 Spec agreed (2026-12-14). Each build step changes its own
 line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — built — commit COMMIT — Spike in the owner's account (private)
+- **Step 1** — built — commit d5efc8ae0 — Spike in the owner's account (private)
   Run 2026-12-15, in part (`docs/research/box-spike.md`): it answered the VPC origin to a box with
   its own public address (works, one per fleet on one instance), wal-g's archive lag (0.5 s after a
   switch, under 60 s quiet), isolation on the shared box, one SSM command deploying both fleets
