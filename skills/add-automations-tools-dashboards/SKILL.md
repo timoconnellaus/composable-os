@@ -63,9 +63,18 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
    roles included, because its host operation decides who may (Daily checklists' `tick`), declares
    `anyStaff: true` and no permission; a tool only holders of a grantable core permission should
    call declares `corePermission` (Daily checklists' `history`: `"checklists:write"`).
-   `ctx.caller` says who started a tool (`{ kind: "staff", userId, name }`, a
+   A tool that exists to build or review the product and must never run on a live client
+   declares `testOnly: true`: the host refuses it outside a test environment (local development,
+   a staging client), before it runs (Feedback, ADR 1325). A read that waits for something new (an
+   agent waiting for the next review comment) declares `waits: { until, maxSeconds, everySeconds }`
+   and takes an optional `waitSeconds`: the host runs it again until the answer's `until` key is
+   not empty or the time is up (at most 60 seconds), so the tool itself only reads once and never
+   sleeps (Feedback: `commentWait`).
+   `ctx.caller` says who started a tool (`{ kind: "staff", userId, name, actor }`, a
    customer or the public), from the host and never from the input: record who did something
-   with it (Ticketing: `checkIn` sets `usedBy`). Extensions cannot read users (`user.*` is never
+   with it (Ticketing: `checkIn` sets `usedBy`). `actor` (`human`, `assistant`, `mcp`) tells a
+   person from an agent acting for them at the same account (Feedback's replies), for recording
+   only: who may do what is `humanOnly` and the declared moves. Extensions cannot read users (`user.*` is never
    granted), so keep a name you need to show later on the record.
    A tool open to the public that shows records (an event page) reads them with `public.list`
    and `public.get`, which answer with what the object's `public` declaration allows (see

@@ -451,7 +451,17 @@ export class Executor {
                   }
                 : input.caller.actor === "automation" || input.caller.actor === "extension"
                   ? (undefined as unknown as StartedBy)
-                  : { kind: "staff", userId: input.caller.userId, name: input.caller.name ?? "" },
+                  : {
+                      kind: "staff",
+                      userId: input.caller.userId,
+                      name: input.caller.name ?? "",
+                      // Who at the account asked (ADR 1325): to record, never to decide.
+                      ...(input.caller.actor === "human" ||
+                      input.caller.actor === "assistant" ||
+                      input.caller.actor === "mcp"
+                        ? { actor: input.caller.actor }
+                        : {}),
+                    },
           },
           host,
         ),

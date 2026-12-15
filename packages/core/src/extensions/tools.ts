@@ -7,6 +7,7 @@ import { type ExtensionManifest, type ToolManifest, toolPermissions } from "@com
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { TOOL_OPERATION_RE } from "../approvals/describe.ts";
+import { onTestEnvironment } from "../carried-clock.ts";
 import {
   ForbiddenError,
   OperationError,
@@ -29,6 +30,13 @@ function schemaFrom(json: Record<string, unknown>, fallback: z.ZodType): z.ZodTy
 }
 
 const cache = new Map<string, AnyOperation>();
+
+/** Whether a waited-on read's answer has nothing yet (ADR 1325): its key empty, false or missing. */
+export function isEmptyAnswer(value: unknown, key: string): boolean {
+  const v =
+    value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined;
+  return v === undefined || v === null || v === false || (Array.isArray(v) && v.length === 0);
+}
 
 /** The audit summary's own keys (pipeline.ts): a tool's `redactResult` never hides them. */
 const AUDIT_SUMMARY_KEYS: readonly string[] = ["id", "count", "records"];
@@ -171,85 +179,112 @@ export function toolOperation(
       // No pack's tool is open to a practitioner (ADR 0581: the SDK's tool audiences do not name
       // them yet), so none runs for one; this holds if a call got this far.
       if (ctx.principal.kind === "practitioner") throw new UnknownOperationError(opName);
-      const result = await requireHost(ctx).runTool({
-        id: manifest.id,
-        commit: row.commit_oid,
-        tool: name,
-        input,
-        ...(tool.risk === "read" ? { readOnly: true } : {}),
-        ...(cascade ? { cascade } : {}),
-        caller:
-          ctx.principal.kind === "staff"
-            ? {
-                actor: ctx.actor,
-                userId: ctx.user.id,
-                name: ctx.user.name,
-                // A pack role limited to today holds inside the tool too (ADR 0553).
-                ...(ctx.roleToday ? { roleToday: ctx.roleToday } : {}),
-                ...(ctx.roleToday && ctx.roleTodayAt ? { roleTodayAt: ctx.roleTodayAt } : {}),
-                // And one limited to the People they look after (ADR 0889).
-                ...(ctx.roleLooksAfter ? { roleLooksAfter: ctx.roleLooksAfter } : {}),
-                // And one reaching only the records that name them (ADR 0755).
-                ...(ctx.roleMine ? { roleMine: ctx.roleMine } : {}),
-                // And what it makes or changes itself (ADR 1001).
-                ...(ctx.roleWrites ? { roleWrites: ctx.roleWrites } : {}),
-                // Who approved it, for a tool a person approves called by another actor.
-                ...(ctx.approval?.approvedBy ? { approvedBy: ctx.approval.approvedBy } : {}),
-                // A run calling this tool: the weaker of its standing and the tool's wins.
-                ...callerMarks(ctx),
-                // A carried clock (ADR 1060): the host's own mark, never the tool's input.
-                ...(ctx.carriedAt ? { carriedAt: ctx.carriedAt } : {}),
-                // Where a hand-over page is (ADR 0753): the address only, never the secret.
-                ...(ctx.deskOrigin ? { deskOrigin: ctx.deskOrigin } : {}),
-              }
-            : ctx.principal.kind === "device"
-              ? {
-                  // An enrolled device (ADR 0781): the tool records it; its calls are the
-                  // extension's, as for staff.
-                  actor: "device",
-                  userId: ctx.principal.deviceId,
-                  name: ctx.principal.name,
-                  device: { deviceId: ctx.principal.deviceId, name: ctx.principal.name },
-                }
-              : {
-                  actor: ctx.principal.kind,
-                  userId: ctx.principal.kind === "customer" ? ctx.principal.customerId : "",
-                  principal: ctx.principal,
-                  ...(ctx.clientAddress ? { clientAddress: ctx.clientAddress } : {}),
-                },
-      });
-      // What the run committed in cos-runner is announced with this call's own commit (ADR 1030).
-      if (result.live?.changed?.length) ctx.live?.relay(result.live.changed);
-      if (!result.ok) {
-        // A read tool in a dry run reached what the dry run does not touch: not run (dry-run.ts).
-        if (result.error.code === "runs_on_approval") {
-          const uses = (result.error.details as { uses?: unknown } | undefined)?.uses;
-          throw new RunsOnApprovalError(
-            typeof uses === "string" ? uses : `the extension tool ${manifest.id}.${name}`,
-          );
-        }
-        throw new OperationError("extension_error", result.error.message, {
-          extension: manifest.id,
-          tool: name,
-          code: result.error.code,
-          runId: result.runId,
-          quarantined: result.quarantined,
-          ...(result.error.details === undefined ? {} : { details: result.error.details }),
+      // Only on a test environment (ADR 1325): local development or a staging client. Refused
+      // before the tool runs, whoever calls, from any extension.
+      if (tool.testOnly && !onTestEnvironment()) {
+        throw new ForbiddenError(`${opName} runs only on a test environment, not on a live one`, {
+          rule: "test_environment_only",
         });
       }
-      // What a live read watched, held to the objects' declared live fields (ADR 1030).
-      for (const [object, field, value] of result.live?.watched ?? []) {
-        try {
-          ctx.live?.watch(object, field, value);
-        } catch (error) {
-          throw new OperationError("extension_error", (error as Error).message, {
+      // A read the host waits on (ADR 1325): run again until the answer has something or the
+      // time is up. The waiting is here, between ordinary short runs, never in the sandbox.
+      const waits = tool.waits && tool.risk === "read" ? tool.waits : undefined;
+      if (!waits) return runOnce();
+      const asked = (input as { waitSeconds?: unknown } | null)?.waitSeconds;
+      const seconds = Math.min(
+        waits.maxSeconds,
+        typeof asked === "number" && Number.isFinite(asked) ? Math.max(0, asked) : waits.maxSeconds,
+      );
+      const until = Date.now() + seconds * 1000;
+      for (;;) {
+        const value = await runOnce();
+        const left = until - Date.now();
+        if (!isEmptyAnswer(value, waits.until) || left <= 0) return value;
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(left, waits.everySeconds * 1000)),
+        );
+      }
+      async function runOnce() {
+        const result = await requireHost(ctx).runTool({
+          id: manifest.id,
+          commit: row.commit_oid,
+          tool: name,
+          input,
+          ...(tool.risk === "read" ? { readOnly: true } : {}),
+          ...(cascade ? { cascade } : {}),
+          caller:
+            ctx.principal.kind === "staff"
+              ? {
+                  actor: ctx.actor,
+                  userId: ctx.user.id,
+                  name: ctx.user.name,
+                  // A pack role limited to today holds inside the tool too (ADR 0553).
+                  ...(ctx.roleToday ? { roleToday: ctx.roleToday } : {}),
+                  ...(ctx.roleToday && ctx.roleTodayAt ? { roleTodayAt: ctx.roleTodayAt } : {}),
+                  // And one limited to the People they look after (ADR 0889).
+                  ...(ctx.roleLooksAfter ? { roleLooksAfter: ctx.roleLooksAfter } : {}),
+                  // And one reaching only the records that name them (ADR 0755).
+                  ...(ctx.roleMine ? { roleMine: ctx.roleMine } : {}),
+                  // And what it makes or changes itself (ADR 1001).
+                  ...(ctx.roleWrites ? { roleWrites: ctx.roleWrites } : {}),
+                  // Who approved it, for a tool a person approves called by another actor.
+                  ...(ctx.approval?.approvedBy ? { approvedBy: ctx.approval.approvedBy } : {}),
+                  // A run calling this tool: the weaker of its standing and the tool's wins.
+                  ...callerMarks(ctx),
+                  // A carried clock (ADR 1060): the host's own mark, never the tool's input.
+                  ...(ctx.carriedAt ? { carriedAt: ctx.carriedAt } : {}),
+                  // Where a hand-over page is (ADR 0753): the address only, never the secret.
+                  ...(ctx.deskOrigin ? { deskOrigin: ctx.deskOrigin } : {}),
+                }
+              : ctx.principal.kind === "device"
+                ? {
+                    // An enrolled device (ADR 0781): the tool records it; its calls are the
+                    // extension's, as for staff.
+                    actor: "device",
+                    userId: ctx.principal.deviceId,
+                    name: ctx.principal.name,
+                    device: { deviceId: ctx.principal.deviceId, name: ctx.principal.name },
+                  }
+                : {
+                    actor: ctx.principal.kind,
+                    userId: ctx.principal.kind === "customer" ? ctx.principal.customerId : "",
+                    principal: ctx.principal,
+                    ...(ctx.clientAddress ? { clientAddress: ctx.clientAddress } : {}),
+                  },
+        });
+        // What the run committed in cos-runner is announced with this call's own commit (ADR 1030).
+        if (result.live?.changed?.length) ctx.live?.relay(result.live.changed);
+        if (!result.ok) {
+          // A read tool in a dry run reached what the dry run does not touch: not run (dry-run.ts).
+          if (result.error.code === "runs_on_approval") {
+            const uses = (result.error.details as { uses?: unknown } | undefined)?.uses;
+            throw new RunsOnApprovalError(
+              typeof uses === "string" ? uses : `the extension tool ${manifest.id}.${name}`,
+            );
+          }
+          throw new OperationError("extension_error", result.error.message, {
             extension: manifest.id,
             tool: name,
-            code: "live_watch",
+            code: result.error.code,
+            runId: result.runId,
+            quarantined: result.quarantined,
+            ...(result.error.details === undefined ? {} : { details: result.error.details }),
           });
         }
+        // What a live read watched, held to the objects' declared live fields (ADR 1030).
+        for (const [object, field, value] of result.live?.watched ?? []) {
+          try {
+            ctx.live?.watch(object, field, value);
+          } catch (error) {
+            throw new OperationError("extension_error", (error as Error).message, {
+              extension: manifest.id,
+              tool: name,
+              code: "live_watch",
+            });
+          }
+        }
+        return result.value as never;
       }
-      return result.value as never;
     },
   });
   markHostTool(op);
