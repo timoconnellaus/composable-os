@@ -378,6 +378,21 @@ a dot on one where something waits, and the open slice's places as the sidebar; 
 one slice gets no links. The host gives each person their slices (`places.mine`).
 _Avoid_: section, module, area, app (a slice is not installed; packs are)
 
+**Element name** (ADR 1320, stage 98)
+What an element that means something is called on the screen, written as `data-cos="kind:key"`:
+`screen:<slice>/<place>` (the page, from the menu place), `form:`, `dialog:`, `list:` or `record:`
+and the object (`dialog:bookings.series.new`, `record:bookings.series/<id>`),
+`field:<object>.<field>`, `action:<operation>`, `row:<object>/<id>`, `block:<block folder>`, and
+`part:<screen>.<element>` for a hand-written screen's own element. Names are written from the
+metadata a screen draws (the slice shell, the record form, the made-by-hand dialog, the list and
+its rows, the record page, an operation's button, a pack's block), never typed by hand where
+metadata gives one (`named`, `packages/ui/src/lib/cos-name.ts`). An element's full name is its
+**chain**, from the screen down (`screen:classes/weeklyClasses › dialog:bookings.series.new ›
+field:bookings.series.staffMember`). A review comment carries it, and the end-to-end specs find
+elements by it (`byName`, `apps/app/e2e/names.ts`). They ship in every build; renaming an object,
+field or operation renames its elements.
+_Avoid_: test id, data-testid (`pnpm lint` refuses a new one)
+
 **Preset**
 The org's approval policy: Cautious, Balanced (default) or Autonomous. Changed by human admins only.
 

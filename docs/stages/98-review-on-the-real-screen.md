@@ -207,7 +207,7 @@ The web first, working end to end (steps 1 to 4), then the gym's review with it,
 Spec agreed (2026-12-16). Each build step changes its own line here
 (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: nothing — The names on the web, ADR 1320
+- **Step 1** — built — commit 3ecf8a41b; commit afc2ba634; commit 5bc5aeef7 — The names on the web, ADR 1320 (branch `stage-98-names`): `packages/ui/src/lib/cos-name.ts` (`named`, `nameChain`, `screenName`); `screen:` on the slice shell's page region from the menu place (`screen:<slice>/<place>`, a slice's settings `screen:<slice>/settings`, Today `screen:landing/<place>`, a place across `screen:across/<place>`); `form:`, `field:` and `action:record.update` on the record form, `dialog:<object>.new`, `field:` and its `action:` on the made-by-hand dialog; `list:` and `row:` on the table, board, calendar and gallery; `record:` on the record page; `action:<operation>` on a record action; `block:<folder>` on a pack screen (`SCREEN_BLOCKS` from screens-plugin.ts); `scripts/check-test-ids.mjs` refuses a new `data-testid` against a baseline per file. Deviations: Playwright's test id attribute stays `data-testid`, since switching it would break the existing `getByTestId` calls; specs find names with `byName` (`apps/app/e2e/names.ts`) and move over as they are next touched. The lint's second rule (a pressable element in a custom screen with no name and no operation) is left for later: a block's button reaches its operation through the pack's hooks, several calls away, so a check cannot tell which buttons call one without false alarms; it waits for the generated parts to take a name
 
 - **Step 2** — not built — needs: nothing — The Feedback pack
 
