@@ -528,7 +528,19 @@ line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 5** — not built — needs: step 4 — The client commands over SSM; rollback, status; additive and breaking migrations
 
-- **Step 6** — not built — needs: step 1, step 3, stage 92 step 5 — The module, complete (private); staging up on AWS
+- **Step 6** — in progress — private repository, branch `aws-infra` — The module, complete (private); staging up on AWS
+  2026-12-15: the module is written in `Composable-OS/products` (`infra/aws/`: `bootstrap`, the box
+  stack, the fleet stack with `envs/staging` and `envs/live`, `modules/deployment-parameter`), with
+  offline checks (`infra/aws/test/run.sh`: fmt, validate, `tofu test` with mock providers, the
+  parameter against `deployment-contract.schema.json`, shellcheck, a scan for account ids and
+  secrets). Applied: the state bucket and the box stack (the box up, its setup association
+  succeeded). The fleet stacks wait on steps 2 and 4 (the image and the engine). Run from the
+  owner's machine with his login, not the private repository's CI, so stage 92 step 5 does not
+  hold it. Deviations: no SNS topic in us-east-1 (the organisation's policy refuses SNS there), so
+  CloudFront's alarms carry no action; a backup role per fleet apart from the host's; the box
+  writes `/<name>/secret/postgres` once at first start; nothing about Stripe is required (the
+  owner, 2026-12-15). Contract 2 (step 4) adds what decision 13 of stage 69 and the two
+  CloudFront distributions need.
 
 - **Step 7** — not built — needs: step 4, step 6 — Client domains: tenants, `cos client hostname add`, the front rules in the web process
 
