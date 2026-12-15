@@ -22,7 +22,7 @@ import { previewCopyOf } from "@composable-os/db/client-draft";
 import { env } from "@composable-os/db/testing/env";
 import { productById } from "@composable-os/products/built";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";

@@ -70,3 +70,21 @@ each process one listening connection. Step 3 moves the thread itself.
   the lease ran out. Refused: the advisory lock goes with the connection.
 - **The builder's waiting queue in the database:** a second web process would take a message for
   the builder and run it later. Not needed while the box runs one web process; refused for now.
+
+## Amendment 2026-12-15: voice back, erase and export (stage 72 steps 6 and 7)
+
+- Decision 8 no longer holds: voice works on Node and `VOICE_CALLS` is removed. A call socket
+  (`?call=talk` or `?call=dictation`) comes through the same upgrade path, which now carries binary
+  frames, and the thread hands it to `VoiceCalls` (`packages/agent-voice/src/call.ts`), kept on the
+  hub's entry for the person in that process. One device talks at a time within a process; a
+  spoken message while a turn runs in another process gets the 409 like a typed one. See ADR 0349's
+  amendment of the same date.
+- Erase reaches every table this ADR added: the turn rows, the events and the compaction note
+  through the thread's scrub, the builder's chat (`queueScrubBuildChat` in core) and the agents'
+  job rows, a reviewing job's work included. A builder turn running in memory while the erase
+  commits stores its reply afterwards; the next erase removes it.
+- A client's export carries every one of these tables (the schema export takes every table but the
+  migration ledger), tested in `apps/app/test/assistant-erase-export.test.ts`.
+- `keepScopedApart` proxies an empty object rather than the hub: a client's environment is frozen,
+  and a frozen proxy freezes its target, after which the proxy may not wrap the hub's methods.
+
