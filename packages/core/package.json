@@ -62,7 +62,7 @@
     "@composable-os/aws": "workspace:*",
     "@composable-os/db": "workspace:*",
     "@composable-os/demo-data": "workspace:*",
-    "@composable-os/gatekeeper-booking-system": "workspace:*",
+    "@composable-os/booking-system": "workspace:*",
     "@composable-os/hosts": "workspace:*",
     "@composable-os/pdf": "workspace:*",
     "@composable-os/product": "workspace:*",

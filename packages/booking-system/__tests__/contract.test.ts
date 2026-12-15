@@ -1,9 +1,7 @@
 // The contract's own rules, beside the conformance suite: what the input checks refuse, how a
-// refusal travels, that nothing outside the contract leaves the shared reads, how the fake counts
-// its calls and records hints, and the fake gatekeeper's vendor, account and facet: no action of
-// any kind, each read an observation.
+// refusal travels, that nothing outside the contract leaves the shared reads, and how the fake
+// counts its calls and records hints.
 
-import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { directSession } from "../src/direct.js";
 import { FakeBookingSystem, fakeBookingSystemState } from "../src/fake.js";
@@ -14,7 +12,6 @@ import {
   refuse,
   TRANSIENT_REFUSALS,
 } from "../src/refusal.js";
-import { BOOKING_SYSTEM_SESSION_METHODS } from "../src/session.js";
 import {
   CONTRACT_KEYS,
   parseBookingsInput,
@@ -205,103 +202,5 @@ describe("the fake booking system", () => {
       expect(p.email === null || p.email.endsWith("@example.com")).toBe(true);
     }
     expect(people.some((p) => p.email === null)).toBe(true);
-  });
-});
-
-describe("the fake gatekeeper", () => {
-  async function open() {
-    const site = `site-${crypto.randomUUID().slice(0, 8)}`;
-    await exports.FakeBookingSystemControl.reset(site, { now: NOW });
-    const host = env.TEST_HOST.getByName(site);
-    return { host, site, resource: await host.open(site) };
-  }
-
-  it("describes its vendor as auto-provisioned, with no sign-in", async () => {
-    const vendor = exports.GatekeeperVendor as unknown as {
-      describe(): Promise<{
-        displayName: string;
-        autoProvisionsAccount?: boolean;
-        providesAuth?: boolean;
-      }>;
-      getSupportedResources(): Promise<{ urlPattern: string }[]>;
-    };
-    expect(await vendor.describe()).toMatchObject({
-      displayName: "Fake booking system (development)",
-      autoProvisionsAccount: true,
-      providesAuth: false,
-    });
-    expect((await vendor.getSupportedResources()).map((r) => r.urlPattern)).toEqual([
-      "booking-system-fake://site/:name",
-    ]);
-  });
-
-  it("refuses a resource that is not a fake site", async () => {
-    const account = exports.FakeBookingSystemAccount as unknown as {
-      getGatekeeperClassFor(url: string): Promise<unknown>;
-    };
-    await expect(
-      account.getGatekeeperClassFor("booking-system-fake://site/Bad Name"),
-    ).rejects.toThrow(/Not a fake booking site/);
-  });
-
-  it("serves the contract's types, with no write, and describes its resource", async () => {
-    const { host, site, resource } = await open();
-    expect(resource).toMatchObject({
-      url: `booking-system-fake://site/${site}`,
-      title: "Fake booking system (development)",
-      tsType: "BookingSystemSession",
-    });
-    const types = await host.types();
-    expect(types).toContain("export interface BookingSystemSession");
-    const methods = [...types.matchAll(/^ {2}(\w+)\(/gm)].map((m) => m[1]);
-    expect(methods.sort()).toEqual([...BOOKING_SYSTEM_SESSION_METHODS].sort());
-  });
-
-  it("declares no action, and has none to apply, reject or revert", async () => {
-    const { host } = await open();
-    expect(await host.autoApprovable()).toEqual([]);
-    await expect(host.apply(1)).rejects.toThrow(/read only/);
-    await expect(host.reject(1)).rejects.toThrow(/read only/);
-    await expect(host.revert(1)).rejects.toThrow(/read only/);
-  });
-
-  it("records each read as an observation, and submits nothing", async () => {
-    const { host } = await open();
-    await host.call("describeSite", []);
-    await host.call("listPeople", [{}]);
-    await host.call("listMemberships", [{ people: ["fake-person-001"] }]);
-    const { observations, submitted } = await host.recorded();
-    expect(observations.map((o) => o.title)).toEqual([
-      "Read the booking system's site",
-      "Read people in the booking system",
-      "Read memberships in the booking system",
-    ]);
-    expect(observations[2]?.description).toContain("1 person(s)");
-    expect(submitted).toEqual([]);
-  });
-
-  it("refuses an input before it is observed or reaches the site", async () => {
-    const { host, site } = await open();
-    const many = Array.from({ length: 201 }, (_, i) => `r${i}`);
-    expect(await codeOf(host.call("listMemberships", [{ people: many }]))).toBe("invalid");
-    expect((await host.recorded()).observations).toEqual([]);
-    expect(await exports.FakeBookingSystemControl.callCount(site)).toEqual({
-      used: 0,
-      byMethod: {},
-    });
-  });
-
-  it("serves exactly the contract's methods", async () => {
-    const { host } = await open();
-    for (const method of BOOKING_SYSTEM_SESSION_METHODS) {
-      // Each is there: a call answers or is refused by its input check, never "not implemented".
-      let outcome = "answered";
-      try {
-        await host.call(method, []);
-      } catch (error) {
-        outcome = (error as Error).message;
-      }
-      expect(outcome).not.toMatch(/does not implement|not a function/);
-    }
   });
 });

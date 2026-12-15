@@ -155,7 +155,7 @@ lines.push(
 );
 lines.push(...details);
 lines.push(
-  'To pull changes, follow "Pulling upstream changes" in packages/gatekeeper-kit/UPSTREAM.md.',
+  'To pull changes, follow "Pulling upstream changes" in packages/gatekeeper-email/UPSTREAM.md.',
 );
 const report = `${lines.join("\n")}\n`;
 

@@ -1,7 +1,6 @@
 // cos-runner's Workers test config (stage 68 step 11, ADR 1310): the runner runs in the Node host's
 // process (apps/app/src/node/host.ts) and is never deployed as a Worker. What is left here is what
-// the test files still on the Workers pool need (test/on-workers.ts): Worker Loader,
-// the integration host, the fake providers and the fake gatekeeper (stage 73), and the vars
+// the products and two-client suites, still on the Workers pool, need: Worker Loader, and the vars
 // `wrangler types` reads into `Env` (worker-configuration.d.ts) until stage 97 step 4 writes `Env`
 // by hand. The bucket is S3 and the rate limits are counted in the process (stage 68 step 9):
 // host-env.d.ts types them, and the suites' setup files bind them.
@@ -17,47 +16,15 @@
   "find_additional_modules": true,
   "rules": [{ "type": "ESModule", "globs": ["*generated/sucrase.js"] }],
   "compatibility_date": "2026-10-01",
-  "compatibility_flags": ["nodejs_compat", "allow_irrevocable_stub_storage"],
+  "compatibility_flags": ["nodejs_compat"],
   // Worker Loader as the Sandbox port (SANDBOX), for the Workers test pool only: the runner's
-  // products, two-client and accounting suites still run packs in workerd, where the sandbox
-  // function's local child processes cannot run, until stage 73 step 9 moves them to Node. Stage 69
-  // step 6 deleted it everywhere else; the host's sandbox is @composable-os/sandbox.
+  // products and two-client suites still run packs in workerd, where the sandbox function's local
+  // child processes cannot run, until stage 97 step 4 moves them to Node. Stage 69 step 6 deleted it
+  // everywhere else; the host's sandbox is @composable-os/sandbox.
   "worker_loaders": [{ "binding": "SANDBOX" }],
-  // The extension workspace is rows in the client's schema since stage 68 step 3, and Code Mode's
-  // one script per user a lease row since step 4; no migration deletes their classes, ADR 1310
-  // decision 2: the Cloudflare fleet is frozen and not deployed from main again.
-  "durable_objects": {
-    "bindings": [
-      // Stage 6a (ADR 0110): one integration host per connection. It owns gatekeeper accounts,
-      // facets and hooks (persistent RPC stubs need allow_irrevocable_stub_storage).
-      { "name": "INTEGRATION_HOST", "class_name": "IntegrationHost" },
-      // The fake provider (development and tests only; see INTEGRATIONS_FAKE_PROVIDER).
-      { "name": "FAKE_ACCOUNT", "class_name": "FakeAccount" },
-      { "name": "FAKE_PROVIDER", "class_name": "FakeProvider" }
-    ]
-  },
-  // One step, tagged with the last of the history it replaced (ADR 0352): a new account has none
-  // of the classes that history created and deleted. Add new classes as v5 and on.
-  "migrations": [
-    {
-      "tag": "v4",
-      "new_sqlite_classes": [
-        // Stage 6a: the integration host, and the fake gatekeeper (its facet class included).
-        "IntegrationHost",
-        "FakeAccount",
-        "FakeProvider",
-        "FakeGatekeeper"
-      ]
-    }
-  ],
-  // Gatekeepers (ADR 0007): each is a Worker's GatekeeperVendor entrypoint, enabled per
-  // deployment by an admin. Deploy the gatekeeper Workers you use and add their bindings here
-  // (GATEKEEPER_TEXT → cos-gatekeeper-text, …); see docs/integrations.md. The fake provider
-  // is cos-runner itself and answers only when INTEGRATIONS_FAKE_PROVIDER is "true". It is local
-  // only: deploy-inputs.json `devOnly` keeps it out of every deployment.
-  "services": [
-    { "binding": "GATEKEEPER_FAKE", "service": "cos-runner", "entrypoint": "FakeGatekeeperVendor" }
-  ],
+  // No Durable Objects and no gatekeeper bindings: the integration host and the fake gatekeeper
+  // went in stage 73 step 9 (connections are the connections process's, which this pool does not
+  // run), and with them the `allow_irrevocable_stub_storage` flag they needed (ADR 0110).
   "vars": {
     // "true" in .dev.vars only (local development, `pnpm dev` adds it): a test environment, where
     // demo data may be loaded with its carried clock (ADR 1060). Never in a deployment.

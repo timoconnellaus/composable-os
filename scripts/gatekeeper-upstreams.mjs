@@ -1,4 +1,7 @@
-// The packages we vendor from cloudflare/cloudflare-os and what each takes from upstream. Shared by
+// The packages we vendor from cloudflare/cloudflare-os and what each takes from upstream (stage 73
+// step 9 deleted the interface, the kit, mcp-shared, the logger and the gatekeepers no product
+// uses, ADR 1310 decision 29; what is left is the configurator authoring API and inbound mail's
+// types and configurator). Shared by
 // scripts/vendor-gatekeepers.mjs (which copies them) and scripts/upstream-sync-check.mjs (which
 // reports upstream changes since the recorded commit).
 
@@ -10,28 +13,6 @@ export const UPSTREAM_REPO = "https://github.com/cloudflare/cloudflare-os.git";
  */
 export const PACKAGES = [
   {
-    target: "packages/gatekeeper-interface",
-    upstream: "packages/workshop-shared",
-    dirs: [],
-    files: [
-      ["packages/workshop-shared/src/gatekeeper.ts", "src/gatekeeper.ts"],
-      // Shared by every vendored package's workerd test config.
-      ["scripts/assert-workerd.ts", "testing/assert-workerd.ts"],
-    ],
-  },
-  {
-    target: "packages/gatekeeper-observability",
-    upstream: "packages/observability",
-    dirs: [],
-    files: [
-      ["packages/observability/src/logger.ts", "src/logger.ts"],
-      ["packages/observability/src/logger-core.ts", "src/logger-core.ts"],
-      ["packages/observability/src/observability-context.ts", "src/observability-context.ts"],
-      ["packages/observability/src/node-async-hooks.d.ts", "src/node-async-hooks.d.ts"],
-      ["packages/observability/__tests__/logger.test.ts", "__tests__/logger.test.ts"],
-    ],
-  },
-  {
     target: "packages/gatekeeper-configurator-ui",
     upstream: "packages/configurator-ui",
     dirs: [],
@@ -42,42 +23,6 @@ export const PACKAGES = [
     ],
   },
   {
-    target: "packages/gatekeeper-kit",
-    upstream: "packages/gatekeeper-kit",
-    dirs: ["src", "__tests__"],
-    files: [
-      ["packages/gatekeeper-kit/README.md", "README.md"],
-      ["packages/gatekeeper-kit/USAGE.md", "USAGE.md"],
-      ["packages/gatekeeper-kit/AGENTS.md", "AGENTS.md"],
-    ],
-    // Ours, not upstream's (issue #517): what a gatekeeper may say about an upstream failure.
-    keep: ["src/upstream-error.ts", "__tests__/upstream-error.test.ts"],
-  },
-  {
-    target: "packages/mcp-shared",
-    upstream: "packages/mcp-shared",
-    dirs: ["src", "__tests__"],
-    files: [
-      ["packages/mcp-shared/README.md", "README.md"],
-      ["packages/mcp-shared/AGENTS.md", "AGENTS.md"],
-    ],
-  },
-  {
-    target: "packages/gatekeeper-mcp",
-    upstream: "packages/gatekeeper-mcp",
-    dirs: ["src", "__tests__"],
-    files: [["packages/gatekeeper-mcp/README.md", "README.md"]],
-    keep: ["src/generated"],
-  },
-  {
-    target: "packages/gatekeeper-slack",
-    upstream: "packages/gatekeeper-slack",
-    // Upstream keeps Slack's tests next to the source, in src/.
-    dirs: ["src"],
-    files: [["packages/gatekeeper-slack/README.md", "README.md"]],
-    keep: ["src/generated", "src/upstream-echo.test.ts"],
-  },
-  {
     target: "packages/gatekeeper-email",
     upstream: "packages/gatekeeper-email",
     dirs: ["src"],
@@ -86,22 +31,5 @@ export const PACKAGES = [
     // (src/email.ts, src/observability.ts): delete them again (UPSTREAM.md).
     files: [],
     keep: ["src/generated", "src/mailbox.ts", "src/parse.ts"],
-  },
-  {
-    target: "packages/gatekeeper-zoominfo",
-    upstream: "packages/gatekeeper-zoominfo",
-    dirs: ["src"],
-    files: [["packages/gatekeeper-zoominfo/README.md", "README.md"]],
-    keep: ["src/generated"],
-  },
-  {
-    target: "packages/gatekeeper-websearch",
-    upstream: "packages/gatekeeper-websearch",
-    dirs: ["src", "__tests__"],
-    files: [
-      ["packages/gatekeeper-websearch/README.md", "README.md"],
-      ["packages/gatekeeper-websearch/AGENTS.md", "AGENTS.md"],
-    ],
-    keep: ["__tests__/upstream-echo.test.ts"],
   },
 ];

@@ -1,7 +1,7 @@
-// The session's rules without a Worker around them: every input checked and every answer shaped
-// as the gatekeeper's session does, with nothing to record. For running the conformance suite
-// against a system object directly (the fake in memory, or a real system from a person's test
-// script); the gatekeeper's own session (session.ts) is what the host reaches.
+// The session's rules over a system object: every input checked and every answer shaped, with
+// nothing to record. The host reads the file source through it (core's outside copy), and the
+// conformance suite runs against it (the fake in memory, or a real system from a person's test
+// script).
 
 import { checkedReads } from "./reads.js";
 import type { BookingSystem } from "./system.js";

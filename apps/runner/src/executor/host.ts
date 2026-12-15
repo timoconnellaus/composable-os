@@ -1,8 +1,8 @@
 // The host side of one run (ADR 0025, ADR 0043): a per-run object the executor passes to the
 // sandbox as an argument, which the run reaches through the door with its token (stage 69). It is
-// an RpcTarget only for the Workers test pool's Worker Loader, which the runner's products,
-// two-client and accounting suites still run packs on until they move to Node (stage 73 step 9);
-// on the Node host `cloudflare:workers` is a stand-in and RpcTarget a plain class.
+// an RpcTarget only for the Workers test pool's Worker Loader, which the runner's products and
+// two-client suites still run packs on until they move to Node (stage 97 step 4); on the Node host
+// `cloudflare:workers` is a stand-in and RpcTarget a plain class.
 //
 // It holds everything about the run (who it acts as, the declared modules and permissions, the
 // deadline, the logs and operations it collects), so the sandbox carries no run state of its own.
@@ -62,7 +62,7 @@ import {
   routineMailConnection,
   WOULD_HAVE_SENT,
 } from "../integrations/code.ts";
-import { hostFor, integrationRuntime } from "../integrations/runtime.ts";
+import { integrationRuntime } from "../integrations/runtime.ts";
 import { HOST_METHODS, type HostModule, isGatekeeperModule, isHostModule } from "./worker-code.ts";
 
 export const MAX_LOGS = 200;
@@ -129,7 +129,7 @@ export interface RunOperation {
  * (ADR 0133) they run against `simulate` and send no events.
  */
 /** Gatekeepers whose answers carry no outside text (a sent message's id): ADR 0590. */
-const SEND_ONLY: ReadonlySet<string> = new Set(["email-send", "slack-post"]);
+const SEND_ONLY: ReadonlySet<string> = new Set(["email-send"]);
 
 export interface AutomationRunContext {
   automationId: string;
@@ -732,15 +732,15 @@ export class RunHost extends RpcTarget {
       }
       let off = prepared.off;
       for (const row of prepared.toSend) {
-        // On Node through the connections process (stage 73); on Workers its integration host.
+        // Through the connections process (stage 73), untyped: its back-pressure refusal
+        // (`rate_limited`) must reach the run as it is, so the run waits rather than fails.
         const connections = connectionsOf(env);
-        const input = { id: row.id, resource: connection.resource };
-        const outcome = connections
-          ? await connectionsRuntime(env, connections).sendRoutineMessage({
-              connectionId: connection.connectionId,
-              ...input,
-            })
-          : await hostFor(env, connection.connectionId).sendRoutineMail(input);
+        if (!connections) throw new Error("This host has no connections process");
+        const outcome = await connectionsRuntime(env, connections).sendRoutineMessage({
+          connectionId: connection.connectionId,
+          id: row.id,
+          resource: connection.resource,
+        });
         if (outcome.status === "sent") sent += 1;
         else if (outcome.status === "waiting") held += 1;
         else if (outcome.status === "off") off = true;

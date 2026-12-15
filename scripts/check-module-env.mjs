@@ -59,22 +59,16 @@ export const SCANNED = {
   /** Who imports `deploymentEnv`: nobody; the host's start reads its own env. */
   deploymentEnv: [],
   /**
-   * Who reads `exports`: the integration host, which mints entrypoints with `ctx.exports` (each with
-   * the host's proof, `ClientObject.proof`), and the fake gatekeeper, a gatekeeper on the runner's
-   * own env, refused on a host of many clients.
+   * Who reads `exports`: nobody since stage 73 step 9 deleted the integration host and the fake
+   * gatekeeper, the last that minted entrypoints with `ctx.exports`.
    */
-  ctxExports: ["apps/runner/src/integrations/host.ts", "apps/runner/src/integrations/fake.ts"],
+  ctxExports: [],
   /**
-   * Durable Object classes that are not a client's: the fake gatekeeper's (each refuses to be built
-   * on a host of many clients); the mixin that is the client objects' base; and the Node host's
-   * stand-in for `cloudflare:workers` (stage 68 step 7), whose base
-   * classes keep what their constructor is given, as the runtime's did.
+   * Durable Object classes that are not a client's: the mixin that is the client objects' base,
+   * and the Node host's stand-in for `cloudflare:workers` (stage 68 step 7), whose base classes keep
+   * what their constructor is given, as the runtime's did.
    */
-  hostObjects: [
-    "apps/app/src/node/workers-shim.ts",
-    "apps/runner/src/integrations/fake.ts",
-    "packages/db/src/client-objects.ts",
-  ],
+  hostObjects: ["apps/app/src/node/workers-shim.ts", "packages/db/src/client-objects.ts"],
   /**
    * Files not read: Node-only modules (build scripts' helpers, never bundled into a Worker), and
    * third-party code bundled at build time (TypeScript's compiler, which only the type checker

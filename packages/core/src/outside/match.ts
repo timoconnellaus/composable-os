@@ -6,12 +6,9 @@
 // suppressed refs and addresses of erased Persons, and the links already held. Nothing here
 // writes a Person: a link by address changes no name, address or phone, touches no customer
 // account and sends nothing.
+
+import { type HeldLink, type MatchOutcome, matchPeople } from "@composable-os/booking-system";
 import { type CoreDatabase, flag, rawQuery } from "@composable-os/db";
-import {
-  type HeldLink,
-  type MatchOutcome,
-  matchPeople,
-} from "@composable-os/gatekeeper-booking-system";
 import type { CompiledQuery, Kysely, SqlBool } from "kysely";
 import { sql } from "kysely";
 import { saltedHash } from "../contact/suppression.ts";

@@ -40,7 +40,6 @@ import { EmptyState } from "#/components/empty-state";
 import { ExtensionFieldsCards } from "#/components/fields/fields-card";
 import { useInboxAccess } from "#/components/inbox/access";
 import { PersonConversations } from "#/components/inbox/person-conversations";
-import { useEnrichAction } from "#/components/integrations/enrich-action";
 import { useMergeAction } from "#/components/merge/merge-action";
 import { CoachPersonBasics } from "#/components/people/coach-members";
 import { CustomerAccountCard } from "#/components/people/customer-account-card";
@@ -432,7 +431,6 @@ function DeleteAction({ id, name }: { id: string; name: string }) {
   const remove = useOpMutation("person.delete");
   const restore = useOpMutation("person.restore", { invalidates: ["affiliation."] });
   const merge = useMergeAction("person", id);
-  const enrich = useEnrichAction("person", id);
 
   async function run() {
     try {
@@ -460,7 +458,6 @@ function DeleteAction({ id, name }: { id: string; name: string }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {enrich.item}
           {merge.item}
           <DropdownMenuItem variant="destructive" onSelect={() => setOpen(true)}>
             <Trash2Icon />
@@ -469,7 +466,6 @@ function DeleteAction({ id, name }: { id: string; name: string }) {
         </DropdownMenuContent>
       </DropdownMenu>
       {merge.dialog}
-      {enrich.dialog}
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

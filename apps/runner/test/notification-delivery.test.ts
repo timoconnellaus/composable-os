@@ -1,27 +1,17 @@
-// Notification delivery end to end (stage 6 AC6, ADR 0172) through the real integration host and
-// approval gate: email through our own email-send gatekeeper (bundled next to the runner, with a
-// fake SES), Slack DMs and channel posts through the fake provider's Slack workspace,
-// sends waiting in the approvals inbox until approved or until an admin enables auto-approval of
-// the internal kind, the org route "deal won → #sales" fired by the automation consumer exactly
-// once, and the minute cron's tick.
+// Notification delivery end to end (stage 6 AC6, ADR 0172) through the connections process and the
+// approval gate: email through our own email-send gatekeeper (with a fake SES), sends waiting in
+// the approvals inbox until approved or until an admin enables auto-approval of the internal kind,
+// and the minute cron's tick.
 
-import {
-  type ActingUser,
-  installShippedExtensions,
-  invokeByName,
-  notifyStatements,
-  seedRecordId,
-} from "@composable-os/core";
+import { type ActingUser, invokeByName, notifyStatements } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
 import { env } from "@composable-os/db/testing/env";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { beforeAll, describe, expect, it } from "vitest";
-import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { NOTIFICATION_ORIGIN, runNotificationCron } from "../src/notifications/deliver.ts";
-import { dispatch, runWorkflows, setPreset, withEvents } from "./automation-fixture.ts";
+import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
-import { connectFake } from "./fake-connection.ts";
 import { createAdmin, createMember, db, host, unique } from "./helpers.ts";
 
 const integrations = integrationRuntime(env);
@@ -71,7 +61,6 @@ const tick = () => runNotificationCron(env, new Date(Date.now() + 31_000));
 
 let admin: ActingUser;
 let member: ActingUser;
-let slackAddress: string;
 
 beforeAll(async () => {
   admin = await createAdmin();
@@ -150,101 +139,5 @@ describe("email through the email-send gatekeeper", () => {
   });
 });
 
-// Slack is not ported to the connections process (stage 73 decision 29): the fake provider lost its
-// Slack resource at step 2, and Slack's delivery is deleted with the old host at step 9.
-describe.skip("Slack through the fake provider's workspace", () => {
-  it("DMs a person who chose Slack, and posts each org route once", async () => {
-    slackAddress = `${unique("team")}@fake.test`;
-    const connection = await connectFake((name, input) => op(admin, name, input), slackAddress);
-    await op(admin, "connection.bindResource", {
-      id: connection,
-      url: `fake://slack/${slackAddress}`,
-    });
-    await op(admin, "notification.updateDeliverySettings", { slack: connection });
-    await op(member, "notification.setPreferences", {
-      channels: { "system.message": ["slack"] },
-    });
-    const first = await notify(member.id, unique("Slack notice"));
-    expect((await tick()).notifications).toEqual([{ key: `n:${first}:slack`, status: "pending" }]);
-    const waiting = await rawSql.first<{ change_set_id: string }>(
-      "SELECT change_set_id FROM core_pending_action WHERE action_kind = 'fake.slack.dm' AND status = 'pending'",
-    );
-    await op(admin, "approval.approve", { changeSetId: waiting?.change_set_id });
-    await op(admin, "outbound.setAutoApprove", { tag: "fake.slack.dm", enabled: true });
-    const second = await notify(member.id, unique("Slack auto"));
-    expect((await tick()).notifications).toEqual([{ key: `n:${second}:slack`, status: "sent" }]);
-    const sent = await fakeProviderStub(env, slackAddress).sent();
-    expect(sent).toEqual([
-      expect.objectContaining({ to: [member.email], subject: "slack.dm" }),
-      expect.objectContaining({ to: [member.email], subject: "slack.dm" }),
-    ]);
-    expect(sent[1]?.text).toMatch(/^\*Slack auto/);
-  });
-
-  it("routes a deal moving to a won stage to #sales, once, through the automation consumer", async () => {
-    await installShippedExtensions({ db, host });
-    await op(admin, "notification.setRoutes", {
-      routes: [
-        {
-          label: "Deal won",
-          object: "deals.deal",
-          event: "updated",
-          field: "stage",
-          to: { stageType: "won" },
-          channel: "#sales",
-          enabled: true,
-        },
-      ],
-    });
-    const name = unique("Big deal");
-    const created = await withEvents<{ id: string }>(admin, "record.create", {
-      object: "deals.deal",
-      values: {
-        name,
-        pipeline: seedRecordId("deals", "pipeline", "newBusiness"),
-        stage: seedRecordId("deals", "stage", "nbLead"),
-        owner: admin.id,
-        value: 5000,
-      },
-    });
-    // Created, and moved to a stage that is not won: no post.
-    await runWorkflows(() => dispatch(created.messages));
-    const qualified = await withEvents(admin, "record.update", {
-      object: "deals.deal",
-      id: created.result.id,
-      values: { stage: seedRecordId("deals", "stage", "nbQualified") },
-    });
-    await runWorkflows(() => dispatch(qualified.messages));
-    const routeRows = () =>
-      rawSql.all<{ key: string; status: string }>(
-        "SELECT key, status FROM core_notification_delivery WHERE kind = 'route' AND key LIKE ?",
-        `%:${created.result.id}`,
-      );
-    expect(await routeRows()).toEqual([]);
-
-    const won = await withEvents(admin, "record.update", {
-      object: "deals.deal",
-      id: created.result.id,
-      values: { stage: seedRecordId("deals", "stage", "nbWon") },
-    });
-    await runWorkflows(() => dispatch(won.messages));
-    // A redelivered batch posts nothing more.
-    await runWorkflows(() => dispatch(won.messages));
-    const rows = await routeRows();
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.status).toBe("pending"); // fake.slack.post is never auto-approved
-
-    const pending = await rawSql.first<{ change_set_id: string; input: string }>(
-      "SELECT change_set_id, input FROM core_pending_action WHERE action_kind = 'fake.slack.post' AND status = 'pending'",
-    );
-    expect(jsonColumn(pending?.input ?? "{}").title).toBe("Post to Slack: #sales");
-    await op(admin, "approval.approve", { changeSetId: pending?.change_set_id });
-    const posts = (await fakeProviderStub(env, slackAddress).sent()).filter(
-      (s) => s.subject === "slack.post",
-    );
-    expect(posts).toHaveLength(1);
-    expect(posts[0]?.to).toEqual(["#sales"]);
-    expect(posts[0]?.text).toContain(`*Deal won*: Deal "${name}"`);
-    expect(posts[0]?.text).toContain(`<http://crm.test/x/deals.deal/${created.result.id}|`);
-  });
-});
+// Slack is not ported to the connections process (stage 73 decision 29): its tests went with the old
+// host at step 9. Core's Slack channel and routes stay, dormant, with nothing to post through.

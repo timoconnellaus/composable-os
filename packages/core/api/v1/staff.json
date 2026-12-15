@@ -41926,67 +41926,6 @@
       ]
     },
     {
-      "name": "enrichment.enrichNow",
-      "description": "Enrich a person or organisation from ZoomInfo now, through the org's ZoomInfo connection. Spends ZoomInfo credits, so it is an outbound action: a person's click applies it, an AI's request waits for approval. Once applied, empty fields on the record (location, phone, website, industry, description) are filled from the result; existing values are never overwritten. Nothing is polled or scheduled.",
-      "risk": "write",
-      "audiences": [
-        "staff"
-      ],
-      "kind": "mutation",
-      "input": {
-        "type": "object",
-        "properties": {
-          "object": {
-            "type": "string",
-            "enum": [
-              "person",
-              "organisation"
-            ]
-          },
-          "id": {
-            "type": "string",
-            "minLength": 4,
-            "maxLength": 64
-          }
-        },
-        "required": [
-          "object",
-          "id"
-        ]
-      },
-      "output": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "applied",
-              "unavailable"
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "pendingActionId": {
-            "type": "string"
-          },
-          "filled": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "status",
-          "message"
-        ],
-        "additionalProperties": false
-      },
-      "invalidates": []
-    },
-    {
       "name": "eraseRequest.decline",
       "description": "Decline an open erase request with a reason (a record the org must keep). Closes the request and emails the reason to the person through the org's email connection. The account stays disabled. Admins only, humans only.",
       "risk": "write",
@@ -48444,7 +48383,7 @@
     },
     {
       "name": "integration.catalogue",
-      "description": "The gatekeepers this CRM ships (Google, Microsoft, Slack, MCP, email, ZoomInfo, web search, inbound webhooks, …): what each does, whether an admin enabled it for this deployment, whether it is deployed, and whether it syncs mail or calendars. Read-only.",
+      "description": "The gatekeepers this CRM ships (Google Calendar, Outlook calendar, inbound and outbound email, inbound webhooks, payments, text messages): what each does, whether an admin enabled it for this deployment, whether this host offers it, and whether it syncs calendars. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"

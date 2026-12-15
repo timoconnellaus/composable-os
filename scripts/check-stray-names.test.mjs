@@ -64,14 +64,14 @@ test("the booking system's name is allowed in no file but this check, stage 65's
       `The first source is ${booking().toUpperCase()}.`,
     ],
     ["docs/adr/0921-no-named-connector-and-a-file-source.md", booking(" ").toLowerCase()],
-    ["packages/gatekeeper-booking-system/src/file.ts", booking()],
+    ["packages/booking-system/src/file.ts", booking()],
     ["scripts/check-stray-names.test.mjs", booking()],
   ];
   const problems = checkStrayNames(files);
   assert.equal(problems.length, 3);
   assert.ok(problems[0].startsWith("docs/stages/65-booking-system-connection.md:1:"));
   assert.ok(problems[1].startsWith("docs/adr/0921-no-named-connector-and-a-file-source.md:1:"));
-  assert.ok(problems[2].startsWith("packages/gatekeeper-booking-system/src/file.ts:1:"));
+  assert.ok(problems[2].startsWith("packages/booking-system/src/file.ts:1:"));
 });
 
 test("the supplier rules are allowed only in this check and its tests", () => {
@@ -136,7 +136,6 @@ test("the Cloudflare AI, search and mail services are refused in host source, no
       "apps/app/src/server/ai.test.ts",
       "docs/architecture.md",
       "packages/release/src/fleet.ts",
-      "packages/gatekeeper-websearch/src/search.ts",
     ]) {
       assert.deepEqual(checkStrayNames([[path, line]], RULES, ALLOW), [], `${path}: ${line}`);
     }

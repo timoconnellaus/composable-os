@@ -48,7 +48,6 @@ import { deviceOperations } from "./device.ts";
 import { deviceSessionOperations } from "./device-session.ts";
 import { discountOperations } from "./discount.ts";
 import { duplicateOperations } from "./duplicate.ts";
-import { enrichmentOperations } from "./enrichment.ts";
 import { eraseRequestOperations } from "./erase-request.ts";
 import { erasureOperations } from "./erasure.ts";
 import { exportOperations } from "./export.ts";
@@ -185,7 +184,6 @@ export const coreOperations = [
   ...retentionOperations,
   ...countOperations,
   ...integrationOperations,
-  ...enrichmentOperations,
   ...syncOperations,
   ...suggestionOperations,
   ...settingsOperations,

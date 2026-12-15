@@ -41,35 +41,32 @@ export const KEPT = {
     "stages 73 and 74: the Workers config of client-bindings.test.ts, deleted with it",
 };
 
-const S73 = "stage 73: connections, the integration host and the fake providers";
 const S97 = "stage 97 step 4: a client web app on Cloudflare, bound to ClientApp";
+// The runner's products and two-client suites still run on the Workers pool, with no connections
+// process; stage 73 step 9 deleted the integration host and left them for stage 97 step 4.
+const S97R =
+  "stage 97 step 4: the runner's products and two-client suites, still on the Workers pool";
 
 Object.assign(KEPT, {
   "apps/app/src/server/http/bound.ts": S97,
   "apps/app/vitest.config.ts":
     "stage 97: the Workers config of the files in test/on-workers.ts (stage 72 step 3 moved the assistant's and the builder's), deleted with the last",
   "apps/app/vitest.two-client.config.ts": S97,
-  "apps/runner/src/executor/host.ts":
-    "stage 73 step 9: RunHost is an RpcTarget for the Workers test pool's Worker Loader, which the runner's Workers suites still run packs on (stage 69 step 6 deleted it everywhere else)",
-  "apps/runner/src/checker/entry.ts":
-    "stage 73 step 9: a WorkerEntrypoint for the Workers test pool's Worker Loader, as RunHost is (the sandbox's entry shims cloudflare:workers)",
-  "apps/runner/src/integrations/entrypoints.ts": S73,
-  "apps/runner/src/integrations/fake.ts": S73,
-  "apps/runner/src/integrations/host.ts": S73,
-  "apps/runner/src/integrations/queue.ts": S73,
-  "apps/runner/src/runner.ts": `${S73}: the runner's Workers suite binds its entry (test/worker.ts)`,
+  "apps/runner/src/executor/host.ts": `${S97R}: RunHost is an RpcTarget for the Workers pool's Worker Loader, which those suites run packs on (stage 69 step 6 deleted it everywhere else)`,
+  "apps/runner/src/checker/entry.ts": `${S97R}: a WorkerEntrypoint for the Workers pool's Worker Loader, as RunHost is (the sandbox's entry shims cloudflare:workers)`,
+  "apps/runner/src/runner.ts": `${S97R}: they bind its entry (test/worker.ts)`,
   "apps/app/test/deployment-env.ts":
     "stage 97: the setup file of the app's Workers suites, deleted with the last",
-  "apps/runner/test/workers-env.ts": `${S73}: the setup file of the runner's Workers suites`,
-  "apps/runner/test/worker.ts": `${S73}: the main module of the runner's Workers suite`,
-  "apps/runner/test/products/runtime.ts": `${S73}: the products suite deploys through the integration host`,
-  "apps/runner/vitest.two-client.config.ts": S73,
+  "apps/runner/test/workers-env.ts": `${S97R}: their setup file`,
+  "apps/runner/test/worker.ts": `${S97R}: their main module`,
+  "apps/runner/test/products/runtime.ts": S97R,
+  "apps/runner/vitest.two-client.config.ts": S97R,
 });
 
 /** Directories kept on the Workers runtime whole, each with the stage that moves it. */
 export const KEPT_DIRS = {
   "apps/app/test-two-clients/": S97,
-  "apps/runner/test-two-clients/": S73,
+  "apps/runner/test-two-clients/": S97R,
 };
 
 /** Each app's test files still on the Workers pool: its `test/on-workers.ts`, read as text. */

@@ -10,12 +10,9 @@
 // by host.ts (stage 72 step 3).
 
 /** Which step of stage 68, or which stage, brings each binding to the Node host. */
-export const PENDING_BINDINGS: Readonly<Record<string, string>> = Object.freeze({
-  // The connections process (CONNECTIONS) answers core's port, the host's own mail on a host of
-  // many clients included (step 6); nothing on Node reaches the old host, which the Workers host
-  // and the files still on the Workers pool keep until step 9 deletes it.
-  INTEGRATION_HOST: "stage 73 step 9 (the old host deleted)",
-});
+// The list is empty since stage 73 step 9 deleted the old integration host: the connections
+// process (CONNECTIONS) answers core's port.
+export const PENDING_BINDINGS: Readonly<Record<string, string>> = Object.freeze({});
 
 /** Thrown by a binding the Node host has no version of yet. */
 export class NotOnNodeYetError extends Error {

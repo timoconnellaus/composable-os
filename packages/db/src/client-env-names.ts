@@ -176,9 +176,6 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   BLOBS: APART("a key prefix per client, added on write and removed on list"),
   ASSISTANT: APART("every call names the client's own scope (keepScopedApart)"),
   BUILDER: APART("every call names the client's own scope (keepScopedApart)"),
-  INTEGRATION_HOST: APART("the client in every object's name"),
-  FAKE_ACCOUNT: APART("the client in every object's name"),
-  FAKE_PROVIDER: APART("the client in every object's name"),
   RUNNER: APART("the app passes the client; the runner trusts only the app"),
   // The account's Stream token lists, deletes and uploads every video of the account, and the
   // signing key signs playback for any of them: in only through the video host's wrapper, which

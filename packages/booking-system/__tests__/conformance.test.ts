@@ -1,9 +1,7 @@
-// Stage 65 acceptance criterion 1: the conformance suite passes against the fake, in memory and
-// through the fake gatekeeper's own session as the host reaches it; checks that need the fake's
+// Stage 65 acceptance criterion 1: the conformance suite passes against the fake in memory; checks that need the fake's
 // controls are skipped against a target without them; and the suite fails a system that breaks
 // the contract.
 
-import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
   CONFORMANCE_CHECKS,
@@ -18,11 +16,6 @@ import { FakeBookingSystem, fakeBookingSystemState } from "../src/fake.js";
 import type { BookingSystemSession } from "../src/types.js";
 
 const NOW = "2026-11-20T09:00:00.000Z";
-
-let counter = 0;
-function unique(prefix: string): string {
-  return `${prefix}${Date.now().toString(36)}${(counter++).toString(36)}`;
-}
 
 function controlOf(site: FakeBookingSystem): ConformanceControl {
   return {
@@ -49,36 +42,6 @@ function memoryTarget(
   };
 }
 
-/** The fake gatekeeper as the host reaches it: each call through a facet's session. */
-async function gatekeeperTarget(): Promise<ConformanceTarget> {
-  const site = unique("site-");
-  const c = exports.FakeBookingSystemControl;
-  await c.reset(site, { now: NOW });
-  const host = env.TEST_HOST.getByName(unique("host"));
-  await host.open(site);
-  const session = new Proxy(
-    {},
-    {
-      get: (_target, method: string) => (input: unknown) =>
-        host.call(method, input === undefined ? [] : [input]),
-    },
-  ) as BookingSystemSession;
-  return {
-    session,
-    declaredActions: async () => (await host.autoApprovable()).map((k) => k.tag),
-    control: {
-      failNext: (method, code) => c.failNext(site, method, code),
-      setAccess: (access) => c.setAccess(site, access),
-      setBudget: (budget) => c.setBudget(site, budget),
-      spendBudget: () => c.spendBudget(site),
-      change: (kind, ref, patch) => c.change(site, kind, ref, patch),
-      advance: (seconds) => c.advance(site, seconds),
-      shareAddress: (from, to) => c.shareAddress(site, from, to),
-      callCount: () => c.callCount(site),
-    },
-  };
-}
-
 describe("the conformance suite against the fake booking system in memory", () => {
   for (const check of CONFORMANCE_CHECKS) {
     it(check.name, async () => {
@@ -91,15 +54,6 @@ describe("the conformance suite against the fake booking system in memory", () =
     const results = await runConformance(memoryTarget(), { now: NOW });
     expect(results.filter((r) => r.status !== "passed")).toEqual([]);
   });
-});
-
-describe("the conformance suite against the fake gatekeeper, through its session", () => {
-  for (const check of CONFORMANCE_CHECKS) {
-    it(check.name, async () => {
-      const ctx = await prepareConformance(await gatekeeperTarget(), { now: NOW });
-      expect(await runCheck(check, ctx)).toEqual({ name: check.name, status: "passed" });
-    });
-  }
 });
 
 describe("the suite itself", () => {

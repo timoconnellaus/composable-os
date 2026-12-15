@@ -253,16 +253,17 @@ const catalogueItemSchema = z.object({
   devOnly: z.boolean(),
   enabled: z.boolean(),
   mode: z.enum(["off", "optional", "on"]).nullable(),
-  /** False when this deployment has no `GATEKEEPER_<NAME>` binding for it. */
+  /** False when this host does not offer it (the connections process's `availableVendors`). */
   available: z.boolean(),
 });
 
 export const integrationCatalogue = defineOperation({
   name: "integration.catalogue",
   description:
-    "The gatekeepers this CRM ships (Google, Microsoft, Slack, MCP, email, ZoomInfo, web " +
-    "search, inbound webhooks, …): what each does, whether an admin enabled it for this " +
-    "deployment, whether it is deployed, and whether it syncs mail or calendars. Read-only.",
+    "The gatekeepers this CRM ships (Google Calendar, Outlook calendar, inbound and outbound " +
+    "email, inbound webhooks, payments, text messages): what each does, whether an admin " +
+    "enabled it for this deployment, whether this host offers it, and whether it syncs " +
+    "calendars. Read-only.",
   input: z.object({}),
   output: z.object({ items: z.array(catalogueItemSchema) }),
   permission: "records:read",
@@ -323,7 +324,7 @@ export const integrationSetVendor = defineOperation({
     const entry = catalogueEntry(input.vendor);
     if (!entry) throw new NotFoundError("gatekeeper", input.vendor);
     if (input.mode && !entry.singleton) {
-      throw new ValidationError("Only auto-provisioned singletons (web search) have a mode");
+      throw new ValidationError("Only auto-provisioned singletons have a mode");
     }
     const mode = entry.singleton ? (input.mode ?? (input.enabled ? "on" : "off")) : null;
     const enabled = entry.singleton ? mode !== "off" : input.enabled;

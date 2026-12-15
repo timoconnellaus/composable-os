@@ -39,19 +39,17 @@ export const SUPPORTED_CONTRACT_VERSIONS: readonly number[] = [CONTRACT_VERSION]
 
 /**
  * Gatekeepers code can reach as `codemode:<gatekeeper>` host modules (stage 6a, ADR 0050): the
- * only way out to an external service. Calls go through the integration host as the caller,
- * reads are observations and side effects are outbound actions under the approval gate.
+ * only way out to an external service. Calls go through the connections process as the caller
+ * (stage 73), reads are observations and side effects are outbound actions under the approval
+ * gate. A module is usable only where the host offers its gatekeeper. Slack, Slack posting, MCP,
+ * ZoomInfo and web search were removed with their gatekeepers in stage 73 step 9 (ADR 1310
+ * decision 29).
  */
 export const GATEKEEPER_MODULES = [
   "google",
   "microsoft",
-  "slack",
-  "slack-post",
-  "mcp",
   "email",
   "email-send",
-  "zoominfo",
-  "websearch",
   "webhook",
   // The fake provider: development and tests only (it answers only when turned on).
   "fake",

@@ -1,7 +1,7 @@
 // The contract's reads over a system: each input checked (validate.ts), each answer copied into
-// the contract's shape and held to its limits. The gatekeeper's session (session.ts) and the
-// direct session (direct.ts) both serve exactly this; the session also records each read as an
-// observation first, through `before`.
+// the contract's shape and held to its limits. The direct session (direct.ts) serves exactly this;
+// a gatekeeper's session built on the contract would also record each read as an observation
+// first, through `before`.
 
 import type { BookingSystem } from "./system.js";
 import type { BookingSystemSession } from "./types.js";

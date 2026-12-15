@@ -251,78 +251,28 @@ describe("stop links, made when the message goes", () => {
 });
 
 describe("which actions send to people (B1, B2)", () => {
-  const google = (fields: { label: string; value: string }[], tag?: string) =>
-    peopleSendOf("google", { fields, actionKind: tag ? { tag } : null });
-
-  it("a Google calendar event invites its attendees unless updates go to nobody", () => {
-    const event = JSON.stringify({ title: "20% off", attendees: [{ email: "Ada@X.test" }] });
+  it("an outbox's send goes to its To, Cc and Bcc; colleagues' mail is exempt by vendor", () => {
     expect(
-      google([
-        { label: "Send updates", value: "all" },
-        { label: "Event", value: event },
-      ]),
-    ).toMatchObject({ shape: "invitation", emails: ["ada@x.test"], complete: true });
-    expect(
-      google([
-        { label: "Send updates", value: "none" },
-        { label: "Event", value: event },
-      ]),
-    ).toBeNull();
-    // An event with nobody invited tells nobody.
-    expect(
-      google([
-        { label: "Send updates", value: "all" },
-        { label: "Event", value: JSON.stringify({ title: "Gym" }) },
-      ]),
-    ).toBeNull();
-    // An update tells attendees its description does not list: not complete.
-    expect(
-      google([
-        { label: "Send updates", value: "all" },
-        { label: "Changes", value: JSON.stringify({ title: "Moved" }) },
-      ]),
-    ).toMatchObject({ shape: "invitation", complete: false });
-  });
-
-  it("Outlook's invitations, Gmail's and Outlook's sends; drafts and colleagues' mail exempt by vendor", () => {
-    expect(
-      peopleSendOf("microsoft", {
-        fields: [{ label: "Invites", items: ["Ada Lovelace <ada@x.test> (required)"] }],
-        actionKind: { tag: "calendar.invitations" },
+      peopleSendOf("email-send", {
+        fields: [
+          { label: "To", value: "Ada@X.test" },
+          { label: "Cc", value: "bo@x.test" },
+        ],
       }),
-    ).toMatchObject({ shape: "invitation", emails: ["ada@x.test"] });
+    ).toMatchObject({ shape: "outbox", emails: ["ada@x.test", "bo@x.test"], copied: true });
     expect(
-      google([
-        { label: "From", value: "me@x.test" },
-        { label: "To", value: "ada@x.test" },
-      ]),
-    ).toMatchObject({ shape: "mailbox", to: ["ada@x.test"], copied: false });
-    expect(google([{ label: "To", value: "ada@x.test" }], "draftCreate")).toBeNull();
-    expect(
-      peopleSendOf("microsoft", {
+      peopleSendOf("email-send", {
         fields: [{ label: "To", value: "ada@x.test" }],
-        actionKind: { tag: "outlook.drafts" },
+        actionKind: { tag: "email.internal" },
       }),
     ).toBeNull();
-    // A tag exempt for one vendor is not exempt for another.
-    expect(
-      peopleSendOf("mcp", {
-        title: "Run draftCreate",
-        fields: [{ label: "Arguments", value: '{"to":"ada@x.test"}' }],
-        actionKind: { tag: "draftCreate" },
-      }),
-    ).toMatchObject({ shape: "scan", emails: ["ada@x.test"] });
   });
 
-  it("an MCP tool call is scanned for addresses and numbers", () => {
-    expect(
-      peopleSendOf("mcp", {
-        title: "Call send_sms",
-        description: "Tool send_sms",
-        fields: [{ label: "Arguments", value: '{"to":"+61 400 123 456","cc":"bo@x.test"}' }],
-      }),
-    ).toMatchObject({ shape: "scan", emails: ["bo@x.test"], numbers: ["+61400123456"] });
-    expect(peopleSendOf("mcp", { fields: [{ label: "Arguments", value: '{"id":7}' }] })).toBeNull();
+  it("names no one for a gatekeeper that makes no send (the calendars are read only, stage 73)", () => {
+    const fields = [{ label: "To", value: "ada@x.test" }];
+    for (const vendor of ["google", "microsoft", "webhook", "payments"]) {
+      expect(peopleSendOf(vendor, { fields }), vendor).toBeNull();
+    }
   });
 });
 

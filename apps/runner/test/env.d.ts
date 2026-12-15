@@ -9,20 +9,6 @@ declare global {
         list(): Promise<{ from: string; to: string[]; subject: string; text?: string }[]>;
         failNext(code: string, status?: number): void;
       };
-      /** The fake accounting books' controls (packages/gatekeeper-accounting, vitest.config.ts). */
-      TEST_ACCOUNTING_BOOKS: Fetcher & {
-        reset(
-          books: string,
-          overrides?: { baseCurrency?: string; lockDate?: string | null },
-        ): Promise<void>;
-        writesOf(books: string, reference: string): Promise<number>;
-        state(books: string): Promise<{ records: { reference: string | null; kind: string }[] }>;
-      };
-      /** The fake booking system's controls (packages/gatekeeper-booking-system, vitest.config.ts). */
-      TEST_BOOKING_SYSTEM: Fetcher & {
-        reset(site: string, options?: { now?: string }): Promise<void>;
-        callCount(site: string): Promise<{ used: number; byMethod: Record<string, number> }>;
-      };
     }
   }
   // Vite's glob import, as same-issues.test.ts uses it (source text of the fixture extensions).

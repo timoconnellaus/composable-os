@@ -1,10 +1,12 @@
-# @composable-os/gatekeeper-booking-system
+# @composable-os/booking-system
 
 The booking-system contract (stage 65, [ADR 0920](../../docs/adr/0920-the-booking-system-contract.md)):
-what every booking-system gatekeeper serves, whatever system a business's members book in. Read
-only: no write, no outbound action, nothing to approve. Not a gatekeeper of its own. It is read from
-a system's API (a gatekeeper Worker built on this; none is planned) or from files a business
-exported and a member of staff loads (the file source, below).
+the reads the host makes of the booking system a business's members book in, whatever system it
+is. Read only: no write, no outbound action, nothing to approve. Not a gatekeeper: the host reads
+the files a business exported and a member of staff loads (the file source, below). The fake
+booking-system gatekeeper built on it was deleted in stage 73 (ADR 1310 decision 29); a system
+read through its API would be a gatekeeper module of the connections process, ported from git
+history when a product needs one.
 
 | File | What |
 | --- | --- |
@@ -12,14 +14,12 @@ exported and a member of staff loads (the file source, below).
 | `src/validate.ts` | The hand-written input checks (ADR 0114), the contract's limits, and the shape every answer is copied into (`CONTRACT_KEYS`) |
 | `src/refusal.ts` | `refuse(code, …)` and `refusalCode(message)`: why a read was refused |
 | `src/reads.ts` | `checkedReads`: each input checked, each answer shaped, before a read is recorded |
-| `src/session.ts` | `BookingSystemGatekeeper`, the facet a gatekeeper extends: each read an observation, no action kind |
-| `src/system.ts` | `BookingSystem`, what a gatekeeper implements to talk to its system |
+| `src/system.ts` | `BookingSystem`, what a source implements (the file source, the fake) |
 | `src/file-source.ts` | `parseCsv`, `loadFiles`, `dryRunFiles` and `FileBookingSystem`: the contract over loaded files |
 | `src/match.ts` | `matchPeople`: an outside person to one Person by address, never merged, as the host and the dry run decide |
 | `src/fake.ts` | `FakeBookingSystem`: an invented site in one plain state, with the controls a test needs |
 | `src/conformance.ts` | The suite every implementation passes |
-| `src/direct.ts` | The session's rules without a Worker, to run the suite against a system object |
-| `src/fake-worker.ts`, `wrangler.fake.jsonc` | `cos-gatekeeper-booking-system-fake`, development and tests only, never released |
+| `src/direct.ts` | The session's rules over a system object: what the host reads the files through, and the suite runs against |
 
 ## The file source
 
@@ -47,29 +47,9 @@ Values are mapped onto the contract's words (common ones without a mapping; the 
 `mapping.values`). A row that cannot be used is left out and named; a file that cannot be read is
 refused `invalid`. `describeSite().offers.source` is `file`: no calls, no hints, no change times.
 
-## A system read through its API
-
-1. A package `packages/gatekeeper-booking-system-<system>` with its own `wrangler.jsonc`,
-   `deploy-inputs.json` (its secrets, set by a person) and a catalogue entry with
-   `implements: "booking-system"`.
-2. Implement `BookingSystem` against the system's API: map its records to the contract's types,
-   count every call it makes by method (failed ones too; not one refused for rate or budget),
-   refuse with `over_budget` once the month's budget is reached, and throw `refuse(code, …)` for
-   every failure it can name. A read the contract allows but the API cannot do in one call is
-   several calls.
-3. Extend `BookingSystemGatekeeper` with its `system()` and `resourceUrl()`.
-4. Pass the conformance suite: in tests against a stand-in of the system's API, and by hand against
-   the system's sandbox site (`runConformance(target)`; it writes nothing but spends calls, so never
-   against a business's site). Record the run in the package's README with the date and the calls
-   it took.
-
 ## The fake booking system
 
-In tests, run the suite in memory (`directSession(new FakeBookingSystem())`) or through the fake
-gatekeeper. In development the CRM's dev server binds the fake to cos-runner as
-`GATEKEEPER_BOOKING_SYSTEM_FAKE`: connect **Fake booking system (development)** for the org in
-Settings → Integrations and bind `booking-system-fake://site/<name>`; each name is its own site,
-with classes around the hour it was first read. cos-runner's tests reach its controls
-(`FakeBookingSystemControl`) as `TEST_BOOKING_SYSTEM`: reset a site (on a clock of its own), change
-or add a record (which records a hint), revoke the key, make the next call fail, spend the budget,
-move the clock, give two people one address, and read the fake's own count of calls.
+In tests, run the suite in memory (`directSession(new FakeBookingSystem())`): reset a site (on a
+clock of its own), change or add a record (which records a hint), revoke the key, make the next
+call fail, spend the budget, move the clock, give two people one address, and read the fake's own
+count of calls.

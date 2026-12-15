@@ -55,8 +55,8 @@ export function connectionSlots(value: readonly unknown[] | undefined): Connecti
 
 /**
  * Can a connection of `vendor` serve the gatekeeper module `gatekeeper`? The same vendor, or the
- * vendor whose catalogue companion it is (Slack posting rides on the Slack connection). Mirrors
- * core's `connectionServes`, which the bind operation enforces.
+ * vendor whose catalogue companion it is (none ships since Slack posting went in stage 73 step 9).
+ * Mirrors core's `connectionServes`, which the bind operation enforces.
  */
 export function connectionServes(vendor: string, gatekeeper: string): boolean {
   return vendor === gatekeeper || catalogueEntry(vendor)?.companion === gatekeeper;

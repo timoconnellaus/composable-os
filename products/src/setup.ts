@@ -295,7 +295,6 @@ export const SETUP_NEVER_AREAS: Readonly<Record<string, string>> = {
   integration: "the outside world",
   sync: "the outside world",
   outside: "the outside world",
-  enrichment: "the outside world",
   // A person's own work, or the host's own housekeeping.
   setup: "the business's own first-run answers",
   memory: "a person's own work",

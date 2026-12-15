@@ -24,7 +24,7 @@
 // Nor is the file kept by an approval: both operations are `neverQueued`, refused where a preset
 // or the deploy floor would make them wait (a pending action would keep the input whole). And an
 // erase landing between a load's plan and its write fails the write (`guardStatement`).
-import { type CoreDatabase, jsonColumn } from "@composable-os/db";
+
 import {
   type BookingSystemBookingState,
   type BookingSystemMemberStatus,
@@ -42,7 +42,8 @@ import {
   readHeader,
   refusalCode,
   type TimetableFileMapping,
-} from "@composable-os/gatekeeper-booking-system";
+} from "@composable-os/booking-system";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { saltedHash } from "../contact/suppression.ts";
 import { normaliseCustomerEmail } from "../customers/accounts.ts";

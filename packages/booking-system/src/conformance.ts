@@ -2,8 +2,8 @@
 // the contract, paging to the end, `modifiedSince` answering what changed and nothing older, refs
 // stable across reads, the 200-people and 50-classes limits refused above them, every refusal
 // code, no outbound action declared, no field outside the contract (checked by key), and the call
-// counter matching the calls made. It runs against any target: the fake in memory, the fake
-// gatekeeper through its session, and, by hand, a real system's sandbox site. It writes nothing
+// counter matching the calls made. It runs against any target: the fake in memory, the file
+// source, and, by hand, a real system's sandbox site. It writes nothing
 // anywhere; against a real site it spends calls (reading every person once, and the window's
 // classes), so run it against a sandbox, never a business's site. Checks that need the fake's
 // controls are skipped without them.

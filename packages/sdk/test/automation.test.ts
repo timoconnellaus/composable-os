@@ -128,7 +128,7 @@ describe("automation contract checks", () => {
         connections: [
           { id: "mailbox", gatekeeper: "email-send", purpose: "Send the welcome email" },
           { id: "mailbox", gatekeeper: "email-send", purpose: "Again" },
-          { id: "Bad_id", gatekeeper: "slack-post", purpose: "Post" },
+          { id: "Bad_id", gatekeeper: "webhook", purpose: "Receive" },
         ],
       }),
     ).toEqual([
@@ -136,7 +136,7 @@ describe("automation contract checks", () => {
       'automations.thing.connections.1.id: Connection id "mailbox" is declared twice',
       'automations.thing.connections.1.gatekeeper: The connection uses the email-send gatekeeper: add "email-send" to permissions.modules',
       'automations.thing.connections.2.id: Connection id "Bad_id" must be camelCase, e.g. mailbox',
-      'automations.thing.connections.2.gatekeeper: The connection uses the slack-post gatekeeper: add "slack-post" to permissions.modules',
+      'automations.thing.connections.2.gatekeeper: The connection uses the webhook gatekeeper: add "webhook" to permissions.modules',
     ]);
     expect(
       issues(

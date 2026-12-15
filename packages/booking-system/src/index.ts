@@ -1,7 +1,7 @@
-// The booking-system contract (stage 65, ADR 0920) as the host and each booking-system gatekeeper
-// import it: the types, the refusal codes, the input checks and the contract's shape, the fake
-// booking system, the file source, the matching rules and the conformance suite. A gatekeeper's facet extends `BookingSystemGatekeeper`
-// from `./session`.
+// The booking-system contract (stage 65, ADR 0920) as the host imports it: the types, the refusal
+// codes, the input checks and the contract's shape, the fake booking system, the file source, the
+// matching rules and the conformance suite. Not a gatekeeper: the booking-system gatekeepers were
+// deleted (ADR 1310 decision 29); the host reads the files a business exported.
 
 export {
   CONFORMANCE_CHECKS,

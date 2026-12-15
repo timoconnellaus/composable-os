@@ -282,7 +282,6 @@ export * from "./operations/count.ts";
 export * from "./operations/customer.ts";
 export * from "./operations/dashboard.ts";
 export * from "./operations/duplicate.ts";
-export * from "./operations/enrichment.ts";
 export * from "./operations/export.ts";
 export * from "./operations/extension.ts";
 export * from "./operations/extension-authoring.ts";

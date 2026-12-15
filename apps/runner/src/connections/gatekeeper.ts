@@ -2,8 +2,8 @@
 // connections process. It covers what core's port (`IntegrationRuntime`) needs and no more:
 // describe the vendor, connect or provision an account, list and bind resources, open a session
 // and call a method, submit, apply and reject an outbound action, answer an inbound request, and
-// keep its hooks. Arguments and results are plain data. Where the vendored interface
-// (`@composable-os/gatekeeper-interface`) passed an RPC stub (a `DurableObjectClass`, a
+// keep its hooks. Arguments and results are plain data. Where the vendored interface (deleted in
+// stage 73 step 9, ADR 1310 decision 29) passed an RPC stub (a `DurableObjectClass`, a
 // `ConnectCallback`, a hook initiator), ours passes an id the process looks up, and what a
 // gatekeeper keeps it keeps through the context the process hands it: rows in the client's schema
 // (core_connection_state, core_connection_action, core_connection_event) and sealed credentials
