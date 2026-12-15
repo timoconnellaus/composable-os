@@ -609,9 +609,19 @@ longer carries from one run to the next, as it could on Worker Loader (ADR 0043'
   `cloudflare:workers`; Worker Loader refuses a plain class) until stage 73 step 9 moves those
   suites to Node.
 
-- **Step 7** — in progress — branch `aws/69-boundary` — The boundary check and the suite against the deployed function
-  Built and tested offline; the run against the staging fleet is the coordinator's, who marks the
-  step built after it. `cos fleet check --env <e> [--client <id>] [--no-conformance]` sends one SSM
+- **Step 7** — built — commit COMMIT — The boundary check and the suite against the deployed function
+  Run on staging 2026-12-15 (0.1.99-beta.6, client `ghetto`): every item held. From inside the
+  sandbox function and the checks function, a public address, a public name, AWS by name and with
+  the function role's keys, the box's public and private listeners and Postgres all failed; the
+  door refused no token, an ended run's token and a token no run holds (401) and answered the
+  run's own; the host role invoked its own two functions (dry run) and was refused GetFunction,
+  UpdateFunctionConfiguration and CreateFunction; the 11 conformance cases matched the recorded
+  results. The other fleet's doors and functions were skipped (live not installed yet): run it
+  again once live is up. CreateFunction's refusal was the cross-account role check, so the host
+  role was also checked with IAM's policy simulator: an explicit deny of CreateFunction,
+  UpdateFunctionCode, UpdateFunctionConfiguration and GetFunction, no PassRole. The first run
+  found the checks image could not start on Lambda (`tini -s`: Lambda refuses a child subreaper),
+  fixed by dropping tini. `cos fleet check --env <e> [--client <id>] [--no-conformance]` sends one SSM
   command: the box script adds the box's public listener (the instance metadata) and asks the
   fleet's worker inside its container (`docker exec <name>-worker node … cos.mjs boundary-check`,
   to a Unix socket only that container reaches), which runs, in `apps/app/src/node/boundary.ts`:
