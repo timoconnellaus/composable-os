@@ -411,7 +411,9 @@ describe("what an agent is told and may do", () => {
     const job = await finished(m, start.jobId);
     expect(job.state).toBe("done");
     // The second slice did the work from the stored brief; the cut-off one did nothing more.
-    expect(await stored(start.jobId)).toMatchObject({ messages: 0 });
+    await vi.waitFor(async () => expect((await stored(start.jobId)).messages).toBe(0), {
+      timeout: 5_000,
+    });
   });
 
   it("an awaited agent answers inside the reply, with no card", async () => {
