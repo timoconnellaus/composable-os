@@ -511,7 +511,7 @@ Steps 2 and 3 can run side by side; 6 after 1 and 3; 7 after 4.
 Spec agreed (2026-12-14). Each build step changes its own
 line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: stage 68, the owner's AWS account — Spike in the owner's account (private)
+- **Step 1** — built — commit COMMIT — Spike in the owner's account (private)
   Run 2026-12-15, in part (`docs/research/box-spike.md`): it answered the VPC origin to a box with
   its own public address (works, one per fleet on one instance), wal-g's archive lag (0.5 s after a
   switch, under 60 s quiet), isolation on the shared box, one SSM command deploying both fleets
@@ -519,6 +519,18 @@ line here (CONTRIBUTING.md, Working in parallel).
   (the placeholders did not hold their size; measured again with the real image after step 2) and
   a CloudFront distribution tenant for a client domain (no domain given). The step stays "not
   built" until both are.
+  2026-12-15, the rest, on staging: **a client domain as a tenant works**, with two changes to
+  the engine. CloudFront refuses to make a tenant with a CloudFront-validated certificate until
+  the domain's CNAME points at the connection group's routing endpoint ("Could not verify Domain
+  Name ownership"), so `hostname add` now records the hostname and prints its records, and
+  `verify` makes the tenant once the CNAME is in place. CloudFront then issued the certificate
+  within minutes, but served the domain only once the tenant named it (a handshake failure until
+  then), so `verify` now puts the issued certificate on the tenant. A throwaway name on
+  `composableos.dev` answered `/api/health` and `/sign-in` through its own certificate 30 s after.
+  **Memory with the real image:** one fleet with one client idle takes about 780 MiB of the
+  t4g.small's 1.8 GiB (web 157, worker 147, connections 133, Postgres 208 MiB), so two fleets
+  take about 1.45 GiB; the box now has 2 GiB of swap (the module, swappiness 10). Measure again
+  under the gym's real use.
 
 - **Step 2** — built — commit e7ec2fa52 — The image and the sandbox package in the release. `apps/app/Dockerfile` (Node 24 slim by digest, no RUN step, the built app copied in, `USER node`) and `node/cos.mjs` (roles web, worker, connections, all, and `operator <command>`); the operator process (`apps/app/src/node/operator.ts`: prepare, preflight, migrate, clients, op, over a pool, the operator Worker's code) with its tests on a real Postgres; `scripts/release/build-image.ts` (docker buildx for linux/arm64, `rewrite-timestamp` and the commit's time, so two builds give one digest; pushed only with `--push`, else an OCI layout); the manifest's `image`, `sandbox`, `checks` and `contract` fields, checked by `deployableProblems`; the sandbox package found where a workspace package declares `"cos": { "sandboxPackage": … }` (stage 69's seam), carried in the bundle as `sandbox/sandbox.zip` and verified by size and hash; `cos release build --image … [--push-image]` in a product repository; release.yml's `host-image` job (the fixture host's image to GHCR, a second unpushed build compared). Also: the AWS client reads a `credential_process` file (COS_AWS_CREDENTIALS_FILE) and re-reads it before expiry; `CloudFront-Viewer-Address` is read without its port. Deviations: (1) the sandbox zip travels inside the release's tarball, not as a separate asset; (2) the app is built outside Docker and copied in (a product repository's files are outside the image's context); (3) the web process measured about 200 MiB idle, one container; the two-fleet memory measure is still step 1's.
 
