@@ -1,7 +1,6 @@
 // cos-app's Workers test config (stage 68 step 11, ADR 1310): the app runs on Node (src/node,
 // node/main.mjs) and is never deployed as a Worker. What is left here is what the test files still
-// on the Workers pool need (test/on-workers.ts): the Durable Objects stages 72 and 74 replace, and
-// the vars and secrets `wrangler types` reads into `Env` (worker-configuration.d.ts) until stage
+// on the Workers pool need (test/on-workers.ts): the vars and secrets `wrangler types` reads into `Env` (worker-configuration.d.ts) until stage
 // 97 step 4 writes `Env` by hand. The bucket is S3 and the rate limits are counted in the process
 // (stage 68 step 9): host-env.d.ts types them, and the suites' setup files bind them.
 {
@@ -15,16 +14,6 @@
   // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD) are listed in
   // .dev.vars.example and docs/deploying.md.
   "secrets": { "required": ["BETTER_AUTH_SECRET"] },
-  // The in-app assistant (ADR 0340): one AssistantAgent Durable Object per user (`user:<id>`),
-  // on the Agents SDK, with SQLite storage for the thread and hibernatable WebSockets.
-  "durable_objects": {
-    "bindings": [
-      { "name": "ASSISTANT", "class_name": "AssistantAgent" },
-      // The business's builder (stage 87, ADR 1090), named `build`: the one builder chat its
-      // admins share, one turn at a time.
-      { "name": "BUILDER", "class_name": "BuilderAgent" }
-    ]
-  },
   // The first step is tagged with the last of the history it replaced (ADR 0352): a new account
   // never had the per-conversation class of ADR 0200 that v1 created and v2 deleted.
   "migrations": [
@@ -35,7 +24,10 @@
     // Agents run a slice at a time on the queue in the worker process (stage 72 step 4).
     { "tag": "v6", "deleted_classes": ["AgentJob"] },
     // The live room moved into the Node host's web process (stage 74).
-    { "tag": "v7", "deleted_classes": ["LiveRoom"] }
+    { "tag": "v7", "deleted_classes": ["LiveRoom"] },
+    // The assistant's thread and the builder's chat are rows, their turns in the web process
+    // (stage 72 step 3).
+    { "tag": "v8", "deleted_classes": ["AssistantAgent", "BuilderAgent"] }
   ],
   "vars": {
     // "true" in .dev.vars only (local development, `pnpm dev` adds it): a test environment, where

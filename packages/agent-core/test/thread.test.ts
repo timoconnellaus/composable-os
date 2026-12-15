@@ -4,7 +4,6 @@ import {
   addPending,
   attachCards,
   excerpt,
-  ftsQuery,
   markSeen,
   messageChars,
   messageText,
@@ -47,9 +46,7 @@ describe("the thread model", () => {
     expect(toModelMessage({ ...msg(2, 1, "notice", "Saved") })).toBeNull();
   });
 
-  it("builds FTS queries that cannot inject operators", () => {
-    expect(ftsQuery('kestrel" OR nda*')).toBe('"kestrel"* "or"* "nda"*');
-    expect(ftsQuery("  ")).toBeNull();
+  it("cuts an excerpt around the first term", () => {
     expect(excerpt("short", ["x"])).toBe("short");
     const long = `${"a ".repeat(300)}needle ${"b ".repeat(300)}`;
     const cut = excerpt(long, ["needle"]);

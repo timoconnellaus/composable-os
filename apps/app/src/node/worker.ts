@@ -5,10 +5,11 @@
 //   and the daily maintenance, at the times their cron triggers had. Each minute, for each client
 //   served, the schedules due are fired once: a firing row keyed by schedule and minute is inserted
 //   before the handler runs, so a repeated tick or a second `worker` does not run it twice.
-// - **Jobs** (automation events, workflow slices, agents' slices; routine deliveries wait until
-//   stage 72 step 3) are run by `runDue` in the scope's schema, one run at a time per scope (the
-//   waker), handed to the runner's kinds and the app's (`appJobKinds`: an agent's slice, stage 72
-//   step 4, which starts the slice and lets go of the queue at once).
+// - **Jobs** (automation events, workflow slices, agents' slices, routine deliveries, the
+//   assistant's idle wake-ups) are run by `runDue` in the scope's schema, one run at a time per
+//   scope (the waker), handed to the runner's kinds and the app's (`appJobKinds`: an agent's slice,
+//   stage 72 step 4, which starts the slice and lets go of the queue at once; a routine's message
+//   into its owner's thread and compaction's idle wake-up, stage 72 step 3).
 // - **What wakes them**: the notice a commit that enqueued jobs sends (`cos_jobs`, the scope as its
 //   payload) on the process's one listening connection; a timer for work due within the minute;
 //   and the minute tick, which visits every client served, so a notice missed while the worker was
@@ -28,6 +29,7 @@ import {
   JOBS_CHANNEL,
   type JobKind,
   minuteTick,
+  ROUTINE_DELIVERY_RULES,
   type RunDueResult,
   runDue,
   type Schedule,
@@ -36,7 +38,7 @@ import {
 } from "@composable-os/core/queue";
 import { type ServedScope, scopeEnvironment, servedScopes } from "@composable-os/db/job-scopes";
 import { createNotices, type Notices } from "@composable-os/db/notices";
-import { AGENT_SLICE } from "../server/assistant/job-kind.ts";
+import { AGENT_SLICE, ASSISTANT_IDLE } from "../server/assistant/job-kind.ts";
 import { EMBEDDING_CRON, MAINTENANCE_CRON } from "../server/cron-names.ts";
 import { runInClientEnv } from "../server/request-env.ts";
 
@@ -60,6 +62,20 @@ export function appJobKinds(env: Env): JobKind<never>[] {
       handle: async (batch) =>
         (await import("../server/assistant/job.ts"))
           .agentSliceKind(env as never)
+          .handle(batch as never),
+    },
+    {
+      ...ROUTINE_DELIVERY_RULES,
+      handle: async (batch) =>
+        (await import("../server/assistant/routines.ts"))
+          .routineDeliveryKind(env as never)
+          .handle(batch as never),
+    },
+    {
+      ...ASSISTANT_IDLE,
+      handle: async (batch) =>
+        (await import("../server/assistant/thread.ts"))
+          .assistantIdleKind(env as never)
           .handle(batch as never),
     },
   ];

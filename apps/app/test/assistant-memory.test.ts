@@ -1,7 +1,6 @@
-// Assistant memory end to end in workerd (ADR 0342, stage 17 acceptance criteria 4, 5 and 14):
-// the person's AssistantAgent Durable Object, its in-process MCP tools and the scripted model, over
+// Assistant memory end to end (ADR 0342, stage 17 acceptance criteria 4, 5 and 14): the person's
+// thread (rows, stage 72 step 3), its in-process MCP tools and the scripted model, over
 // real Postgres. The stand-in judge answers `memory.write` and `memory.condition` (AI_FAKE_MODEL).
-import { runInDurableObject } from "cloudflare:test";
 import type { Principal } from "@composable-os/auth";
 import {
   type AssistantEvent,
@@ -15,7 +14,8 @@ import {
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
-import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
+import type { AssistantHttpEnv } from "../src/server/assistant/http.ts";
+import { assistantThread } from "../src/server/assistant/thread.ts";
 import { runOperation } from "../src/server/operations.ts";
 import { threadState as state, turn } from "./assistant-helpers.ts";
 import { rawSql } from "./database.ts";
@@ -52,39 +52,31 @@ const toolOutputs = (events: AssistantEvent[]) =>
 const list = (user: Member["user"]) =>
   invokeByName("memory.list", {}, human(user)) as Promise<CoreOutput<"memory.list">>;
 
-const stubOf = (m: Member) => threadStub(appEnv.ASSISTANT as never, m.user.id);
+const threadOf = (m: Member) => assistantThread(appEnv, m.user.id);
 
 /** What the person's newest message was sent with: the stored parts, tail and all. */
 async function newestSent(m: Member): Promise<string> {
-  return runInDurableObject(await stubOf(m), async (_o, s: DurableObjectState) => {
-    const row = s.storage.sql
-      .exec<{ parts: string }>(
-        "SELECT parts FROM thread_messages WHERE role = 'user' ORDER BY seq DESC LIMIT 1",
-      )
-      .toArray()[0];
-    return row?.parts ?? "";
-  });
+  const row = await rawSql.first<{ parts: string }>(
+    "SELECT parts::text AS parts FROM core_assistant_message WHERE user_id = ? AND role = 'user' ORDER BY seq DESC LIMIT 1",
+    m.user.id,
+  );
+  return row?.parts ?? "";
 }
 
 /** Compaction's hook, as it is called just before a compaction commits. */
-const fold = async (m: Member) =>
-  runInDurableObject(await stubOf(m), (agent: unknown) =>
-    (agent as { foldPendingLines(): Promise<void> }).foldPendingLines(),
-  );
+const fold = (m: Member) => threadOf(m).foldPendingLines();
 
 /** The memory block the thread's next turn sends in its prefix. */
 async function memoryBlock(m: Member): Promise<string | undefined> {
-  const raw = await runInDurableObject(await stubOf(m), async (_o, s: DurableObjectState) => {
-    return s.storage.sql
-      .exec<{ value: string }>("SELECT value FROM thread_meta WHERE key = 'memory'")
-      .toArray()[0]?.value;
-  });
-  const state = JSON.parse(raw ?? "null") as ThreadMemoryState;
+  const raw = await rawSql.first<{ value: string }>(
+    "SELECT value FROM core_assistant_meta WHERE user_id = ? AND key = 'memory'",
+    m.user.id,
+  );
+  const state = JSON.parse(raw?.value ?? "null") as ThreadMemoryState;
   return (await memoryForTurn(db.query, m.user.id, { state })).block;
 }
 
-const prefixes = async (m: Member) =>
-  (await (await stubOf(m)).prefixHashes(m.user.id)).map((r) => r.prefixHash);
+const prefixes = async (m: Member) => (await threadOf(m).prefixHashes()).map((r) => r.prefixHash);
 
 describe("memory in the chat", () => {
   it("saves inline, shows the saved line, and the next agent and turn see it", async () => {

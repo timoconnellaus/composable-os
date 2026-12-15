@@ -29,6 +29,13 @@ export interface VoiceEnv {
   AI_FAKE_VOICE?: string;
 }
 
+/**
+ * Whether a host takes a call. Not between stage 72 step 3 (the thread left its Durable Object,
+ * whose voice mixin took the call) and step 6 (voice on Node): until then voice reports off to the
+ * operations, so the app shows no call or dictation, and a call socket is refused.
+ */
+export const VOICE_CALLS = false;
+
 const PREVIEW_TEXT = "Hi, this is how I sound. Let me know what you need.";
 
 /** The stand-ins are one set per isolate, so a test can reach what they heard. */

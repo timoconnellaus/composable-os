@@ -77,13 +77,15 @@ import {
   type OperationsEnv,
 } from "../operations.ts";
 import { runInClientEnv } from "../request-env.ts";
-import type { AssistantAgent } from "./agent.ts";
-import { threadStub } from "./http.ts";
+import type { AssistantHub } from "./hub.ts";
 import { AGENT_SLICE, type SlicePayload, sliceKey, wakeSlice } from "./job-host.ts";
 import { type AssistantMcp, connectAssistantMcp } from "./mcp-client.ts";
+import type { AssistantThread } from "./thread.ts";
 
 export interface AgentJobEnv extends OperationsEnv {
   MCP_WRITE_RATE_LIMIT?: RateLimitBinding;
+  /** The process's assistant threads: the person's thread is told of cards and reports. */
+  ASSISTANT?: AssistantHub;
 }
 
 /** Model steps per slice: budgets are checked after every step, the slice just bounds a run. */
@@ -443,29 +445,15 @@ class AgentSlice {
     }));
   }
 
-  /**
-   * The person's thread, to tell of cards and changes. Still the AssistantAgent object until the
-   * thread is rows (stage 72 step 3); where it is not bound (the Node host until then) nothing is
-   * told, and the person sees the job's card when they look.
-   */
-  async #parent(userId: string): Promise<DurableObjectStub<AssistantAgent> | null> {
-    const namespace = this.#env.ASSISTANT;
-    if (!namespace) return null;
-    try {
-      return await threadStub(namespace, userId);
-    } catch {
-      return null;
-    }
-  }
-
-  /** Calls the thread, never failing the agent's work for it. */
+  /** Tells the person's thread (rows, thread.ts), never failing the agent's work for it. */
   async #tellParent(
     userId: string,
-    call: (parent: DurableObjectStub<AssistantAgent>) => Promise<unknown>,
+    call: (thread: AssistantThread) => Promise<unknown>,
   ): Promise<void> {
     try {
-      const parent = await this.#parent(userId);
-      if (parent) await call(parent);
+      if (!this.#env.ASSISTANT) return;
+      const { assistantThread } = await import("./thread.ts");
+      await call(assistantThread(this.#env, userId));
     } catch (error) {
       console.warn("agent: could not reach the thread", errorForLog(error));
     }
@@ -486,7 +474,7 @@ class AgentSlice {
     );
     // Not awaited inline: the parent may be in a turn, and the work must not wait for it.
     processHeld().waitUntil(
-      this.#tellParent(spec.userId, (parent) => parent.postCard(spec.userId, part, "agent")),
+      this.#tellParent(spec.userId, (thread) => thread.postCard(part, "agent")),
     );
   }
 
@@ -678,7 +666,7 @@ class AgentSlice {
 
   /** Tells the open chats to read the job again. */
   async #tell(spec: JobSpec): Promise<void> {
-    await this.#tellParent(spec.userId, (parent) => parent.jobChanged(spec.userId, spec.id));
+    await this.#tellParent(spec.userId, (thread) => thread.jobChanged(spec.id));
   }
 
   async #pause(spec: JobSpec, user: ActingUser): Promise<void> {
@@ -717,8 +705,8 @@ class AgentSlice {
     // the row). Telling the parent now would wait for that same turn.
     const waited = work.awaitedUntil !== null && Date.parse(work.awaitedUntil) > Date.now();
     if (row?.mode === "background" && !waited) {
-      await this.#tellParent(spec.userId, (parent) =>
-        parent.jobFinished(spec.userId, {
+      await this.#tellParent(spec.userId, (thread) =>
+        thread.jobFinished({
           jobId: spec.id,
           title: spec.title,
           state: row.state,

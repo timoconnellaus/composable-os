@@ -1,8 +1,8 @@
 // /api/assistant/* (ADR 0200, ADR 0340): the browser's and the evals' way into the person's one
-// thread. The identity middleware has already resolved the Principal; these handlers resolve the
-// CRM user and forward to their AssistantAgent Durable Object (`user:<userId>`), which checks
-// its owner again. Framework-free so it is tested directly in workerd; src/routes/api/assistant/*
-// and src/server.ts (the WebSocket) wrap it.
+// thread (thread.ts, rows in the client's schema since stage 72 step 3). The identity middleware
+// has already resolved the Principal; these handlers resolve the CRM user and act on their thread
+// only. Framework-free so it is tested directly; src/routes/api/assistant/* and the host's entry
+// (the WebSocket, src/server/entry.ts) wrap it.
 //
 // Searching, deleting a message and marking the thread seen are operations (thread.*), called
 // like any other from the UI.
@@ -13,13 +13,11 @@ import {
   assistantContextSchema,
   resolveActingUser,
 } from "@composable-os/core";
-import { getAgentByName } from "agents";
 import { z } from "zod";
-import { type AssistantAgent, type AssistantEnv, threadName, USER_HEADER } from "./agent.ts";
+import { takeSocket } from "../live/upgrade.ts";
+import { type AssistantEnv, type AssistantThread, assistantThread } from "./thread.ts";
 
-export interface AssistantHttpEnv extends AssistantEnv {
-  ASSISTANT?: DurableObjectNamespace<AssistantAgent>;
-}
+export type AssistantHttpEnv = AssistantEnv;
 
 const turnBody = z.object({
   text: z.string().trim().min(1).max(20_000),
@@ -47,20 +45,9 @@ function sameOrigin(request: Request): boolean {
   return origin === new URL(request.url).origin;
 }
 
-/** The person's thread object, initialised (the Agents SDK's start-up has run). */
-export async function threadStub(
-  namespace: DurableObjectNamespace<AssistantAgent>,
-  userId: string,
-): Promise<DurableObjectStub<AssistantAgent>> {
-  return getAgentByName(namespace as never, threadName(userId)) as unknown as Promise<
-    DurableObjectStub<AssistantAgent>
-  >;
-}
-
 interface Caller {
   user: ActingUser;
-  stub: () => Promise<DurableObjectStub<AssistantAgent>>;
-  namespace: DurableObjectNamespace<AssistantAgent>;
+  thread: AssistantThread;
 }
 
 async function caller(
@@ -68,10 +55,9 @@ async function caller(
   principal: Principal | null,
 ): Promise<Caller | Response> {
   if (!principal) return problem(401, "Sign in to continue");
-  const namespace = env.ASSISTANT;
-  if (!namespace) return problem(503, "The assistant is not available on this deployment");
+  if (!env.ASSISTANT) return problem(503, "The assistant is not available on this deployment");
   const user = await resolveActingUser(env.DB, principal);
-  return { user, namespace, stub: () => threadStub(namespace, user.id) };
+  return { user, thread: assistantThread(env, user.id) };
 }
 
 /** POST /api/assistant/turn: a message to the person's thread; the reply streams back as SSE. */
@@ -86,8 +72,7 @@ export async function handleTurn(
   const parsed = turnBody.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return problem(400, "Expected { text, context? }");
   const { text, context } = parsed.data;
-  const start = await (await c.stub()).startTurn({
-    userId: c.user.id,
+  const start = await c.thread.startTurn({
     text,
     ...(context ? { context: context as AssistantContext } : {}),
   });
@@ -113,7 +98,7 @@ export async function handleState(
   const url = new URL(request.url);
   const beforeSeq = seqParam(url, "before");
   const fromSeq = seqParam(url, "from");
-  const state = await (await c.stub()).threadState(c.user.id, {
+  const state = await c.thread.threadState({
     ...(beforeSeq ? { beforeSeq } : {}),
     ...(fromSeq ? { fromSeq } : {}),
   });
@@ -128,7 +113,7 @@ export async function handleStream(
 ): Promise<Response> {
   const c = await caller(env, principal);
   if (c instanceof Response) return c;
-  const stream = await (await c.stub()).stream(c.user.id, Number.isFinite(after) ? after : 0);
+  const stream = await c.thread.stream(Number.isFinite(after) ? after : 0);
   if (!stream) return new Response(null, { status: 204 });
   return new Response(stream, { headers: SSE_HEADERS });
 }
@@ -142,16 +127,17 @@ export async function handleStop(
   if (!sameOrigin(request)) return problem(403, "Cross-site request refused");
   const c = await caller(env, principal);
   if (c instanceof Response) return c;
-  return json(200, { stopped: await (await c.stub()).stop(c.user.id) });
+  return json(200, { stopped: await c.thread.stop() });
 }
 
-/** The WebSocket path (handled in src/server.ts, before TanStack Start). */
+/** The WebSocket path (handled in src/server/entry.ts, before TanStack Start). */
 export const SOCKET_PATH = "/api/assistant/socket";
 
 /**
  * GET /api/assistant/socket (WebSocket upgrade): the person's live connection to their thread.
- * Same-origin only (a cross-site page must not open it with the person's cookies). The object
- * is told who the user is by a header only this Worker can set.
+ * Same-origin only (a cross-site page must not open it with the person's cookies). The web
+ * process's HTTP server offers the socket with the request (src/node/upgrade.ts); it is taken here
+ * for the signed-in person's thread only.
  */
 export async function handleSocket(
   request: Request,
@@ -167,7 +153,15 @@ export async function handleSocket(
   }
   const c = await caller(env, principal);
   if (c instanceof Response) return c;
-  const forwarded = new Request(request);
-  forwarded.headers.set(USER_HEADER, c.user.id);
-  return c.namespace.get(c.namespace.idFromName(threadName(c.user.id))).fetch(forwarded);
+  const accept = takeSocket(request);
+  if (!accept) return problem(503, "The assistant's socket is not set up here");
+  const url = request.url;
+  accept((socket) => {
+    c.thread.connect(socket, url).catch((error: unknown) => {
+      console.error("assistant: a socket could not open", error);
+      socket.close(1011, "The assistant failed");
+    });
+  });
+  // Not sent: the socket's handshake is the answer (src/node/upgrade.ts).
+  return new Response(null, { status: 204 });
 }

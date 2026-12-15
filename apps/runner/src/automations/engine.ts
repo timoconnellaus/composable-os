@@ -7,7 +7,7 @@
 // - `workflow-slice`: a slice of a workflow instance (the engine's own kind).
 //
 // `routine-delivery` jobs (a routine's message for the person's assistant thread) have no handler
-// here: they wait in the schema until stage 72 brings the assistant.
+// here: the app's worker kinds post them into the thread (stage 72 step 3).
 
 import type { AutomationQueueMessage } from "@composable-os/core";
 import { AUTOMATION_EVENT_RULES, type JobKind } from "@composable-os/core/queue";

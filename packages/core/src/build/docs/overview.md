@@ -25,9 +25,10 @@ is not the builder's: that is done on the app's own screens or with the Assistan
   (`extensions:manage`), reached from a Build link the app's frame draws, so no menu can remove it.
   The chat is on the left and the preview on the right; the draft's list of changes is behind
   Changes. On a phone, Chat and Preview are two tabs, with Publish in the top bar.
-- **The builder**: one `BuilderAgent` Durable Object per business, holding one chat that every
-  admin shares. Each message says who wrote it; one turn runs at a time, and a message sent while
-  one runs waits for it. It runs on model role `build`.
+- **The builder**: one chat per business that every admin shares, kept as rows in the business's
+  schema. Each message says who wrote it; one turn runs at a time, and a message sent while one
+  runs waits for it (sent to another web process, it is refused until the turn ends). It runs on
+  model role `build`.
 - **A builder tool**: an operation that changes the app's design and says how its change is
   undone once live (`build` on `defineOperation`: a label, plain words, and a reverse). Today the
   screens a business shares: `view.create`/`update`/`delete` and

@@ -14,8 +14,8 @@
 //   runs at least once and a consumer tolerates a repeat.
 // - **A job that fails its retries is dead**: kept with its last error, counted and listed for the
 //   operator (`jobCounts`, `deadJobs`), dropped after 30 days (`sweepJobs`), and claimed by nobody.
-// - **A kind with no handler in the process is not claimed**: its jobs wait (routine delivery until
-//   stage 72).
+// - **A kind with no handler in the process is not claimed**: its jobs wait for a process that has
+//   one (the worker handles every kind; the app's are its `appJobKinds`).
 // - **A one-off wake-up** is a job with a key: set (a second set with the same kind and key
 //   replaces the waiting one), cancelled, and run at or after its time.
 //
@@ -59,7 +59,7 @@ export const AUTOMATION_EVENT_RULES = {
   retryDelayMs: 10_000,
 } as const satisfies JobRules;
 
-/** Routine delivery: today's `cos-routine-delivery` (10 a batch, 3 retries); stage 72 handles it. */
+/** Routine delivery: what `cos-routine-delivery` was (10 a batch, 3 retries); the app's worker runs it. */
 export const ROUTINE_DELIVERY_RULES = {
   name: "routine-delivery",
   batchSize: 10,

@@ -1,5 +1,5 @@
 // Delivering a routine's message into the person's thread (ADR 0343). The runner's Workflow ran the
-// gates and queued ids; here the message is made and posted through the object, so it looks like
+// gates and queued ids; here the message is made and posted in the thread, so it looks like
 // any other assistant message. It holds the thing itself: a saved card, or a short written message
 // from a skill or model turn, then the buttons, then the why panel's facts as a notice part.
 //
@@ -37,7 +37,7 @@ export interface RoutineHost {
   user: ActingUser;
   threadId: string;
   /** Has this run already posted? A redelivered message must not post twice. */
-  delivered(runId: string): boolean;
+  delivered(runId: string): Promise<boolean>;
   /** Posts the message once any running turn has finished. */
   post(parts: MessagePart[]): Promise<{ seq: number }>;
   /** A short model turn with read-only tools. What it wrote, and any cards it made. */
@@ -113,7 +113,7 @@ export async function deliverRoutineMessage(
   delivery: RoutineDelivery,
 ): Promise<RoutineDelivered> {
   const { runId } = delivery;
-  if (runId && host.delivered(runId)) return { outcome: "delivered", seq: 0 };
+  if (runId && (await host.delivered(runId))) return { outcome: "delivered", seq: 0 };
   const db = host.env.DB;
   const row = (await routinesQuery(db.query)
     .where("r.id", "=", delivery.routineId)
@@ -183,8 +183,8 @@ export async function deliverRoutineMessage(
 }
 
 /**
- * The `routine-delivery` job kind (stage 68 step 8): each job into its owner's thread. No process
- * on the Node host handles it until stage 72 brings the assistant, so deliveries wait as jobs.
+ * The `routine-delivery` job kind (stage 68 step 8): each job into its owner's thread, run by the
+ * worker process (stage 72 step 3), which posts it as the thread's lock allows.
  */
 export function routineDeliveryKind(env: OperationsEnv): JobKind<RoutineDeliveryMessage> {
   return {

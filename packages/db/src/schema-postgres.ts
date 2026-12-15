@@ -1268,6 +1268,57 @@ export interface CoreAgentJobMessageTable {
   message: ColumnType<JsonValue, JsonInput, JsonInput>;
 }
 
+export interface CoreAssistantTurnTable {
+  user_id: string;
+  turn: ColumnType<number, number, number>;
+  status: string;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  model: ColumnType<string | null, string | null | undefined, string | null>;
+  prefix_hash: ColumnType<string | null, string | null | undefined, string | null>;
+  started_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  finished_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreAssistantMetaTable {
+  user_id: string;
+  key: string;
+  value: string;
+}
+
+export interface CoreAssistantTurnEventTable {
+  user_id: string;
+  turn: ColumnType<number, number, number>;
+  seq: ColumnType<number, number, number>;
+  event: ColumnType<JsonValue, JsonInput, JsonInput>;
+}
+
+export interface CoreBuildMessageTable {
+  seq: ColumnType<number, number, number>;
+  turn: ColumnType<number, number, number>;
+  role: string;
+  via: string;
+  parts: ColumnType<JsonValue, JsonInput, JsonInput>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  deleted_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreBuildTurnTable {
+  turn: ColumnType<number, number, number>;
+  status: string;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  by_user: string;
+  by_name: string;
+  pointed: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  checklist: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  started_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  finished_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreBuildNoticeTable {
+  month: string;
+  said_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreCodeModeLeaseTable {
   user_id: string;
   token: string;
@@ -4745,6 +4796,12 @@ export interface PostgresCoreDatabase {
   core_assistant_message: CoreAssistantMessageTable;
   core_agent_job_work: CoreAgentJobWorkTable;
   core_agent_job_message: CoreAgentJobMessageTable;
+  core_assistant_turn: CoreAssistantTurnTable;
+  core_assistant_meta: CoreAssistantMetaTable;
+  core_assistant_turn_event: CoreAssistantTurnEventTable;
+  core_build_message: CoreBuildMessageTable;
+  core_build_turn: CoreBuildTurnTable;
+  core_build_notice: CoreBuildNoticeTable;
   core_oauth_kv: CoreOAuthKvTable;
   core_vectors: CoreVectorsTable;
   core_contact_choice: CoreContactChoiceTable;

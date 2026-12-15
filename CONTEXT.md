@@ -551,9 +551,8 @@ operator.
 **Build** (stage 87 step 1: ADR 1090)
 The full-screen page (`/build`) where a business's owner and admins (`extensions:manage`) change
 how their app is designed (its screens; later its records, menu and words) by talking to the
-**builder**: one `BuilderAgent` Durable Object per
-business (named `build` in the client's namer), one chat its admins share, one turn at a time, on
-model role `build`. The frame draws the Build link, so no product's menu can remove it. Running the business (prices,
+**builder**: one chat per business, kept as rows in its schema (stage 72 step 3, ADR 1313), that
+its admins share, one turn at a time, on model role `build`. The frame draws the Build link, so no product's menu can remove it. Running the business (prices,
 settings, records, automations) is not the builder's: that is the app's screens and the Assistant.
 _Avoid_: designer, studio, setup (Setup is the first-visit wizard)
 
@@ -1031,8 +1030,9 @@ selected" on lists, and knows the page, record and selection (ADR 0030, ADR 0200
 _Avoid_: Claude, chatbot, copilot
 
 **Thread**
-A person's one chat with their assistant, which never resets: an `AssistantAgent` Durable Object
-named `user:<userId>` plus one `core_assistant_thread` row. A **turn** is one message and
+A person's one chat with their assistant, which never resets: rows in the client's schema (its
+messages, turns and small values, stage 72 step 3, ADR 1313), one writer at a time by the thread's
+lock, plus one `core_assistant_thread` row. A **turn** is one message and
 everything the assistant did to answer it. Older messages stay searchable (`thread.search`). "Your
 chat" in the UI (ADR 0340).
 _Avoid_: conversation (stage 7b had many per person; there is now one), session
@@ -1647,7 +1647,7 @@ _Avoid_: template, theme, layout, menu configuration
 **Builder** (stage 87, ADR 1090)
 Where a business's admins change the design of their app, and the only place in the app that
 does: the full-screen Build page, reached from a Build link the frame always draws for `extensions:manage`, with a chat beside the real app running on
-the draft. The chat is a `BuilderAgent` (model role `build`), one per business, shared by its
+the draft. The chat (model role `build`, rows in the business's schema) is one per business, shared by its
 admins, acting as the admin whose message it answers. It builds anything new (the business's own
 extensions, records, screens, views, dashboards, packs, menu and words) and never edits what is
 standard: a shipped pack, a block's code or a product in `products/`. Running the business (prices,

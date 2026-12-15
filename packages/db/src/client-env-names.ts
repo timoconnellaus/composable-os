@@ -173,8 +173,8 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
 
   // --- Shared bindings and credentials with a part per client (step 4's wrappers) ------------
   BLOBS: APART("a key prefix per client, added on write and removed on list"),
-  ASSISTANT: APART("the client in every object's name"),
-  BUILDER: APART("the client in every object's name"),
+  ASSISTANT: APART("every call names the client's own scope (keepScopedApart)"),
+  BUILDER: APART("every call names the client's own scope (keepScopedApart)"),
   INTEGRATION_HOST: APART("the client in every object's name"),
   FAKE_ACCOUNT: APART("the client in every object's name"),
   FAKE_PROVIDER: APART("the client in every object's name"),

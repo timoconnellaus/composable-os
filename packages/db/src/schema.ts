@@ -932,8 +932,8 @@ export interface CoreAssistantConversationRefsTable {
 }
 
 /**
- * Migration 0350 (ADR 0340): one assistant thread per user. The thread itself lives in the
- * user's AssistantAgent Durable Object; this row is its bookkeeping (turns, unread, preview).
+ * Migration 0350 (ADR 0340): one assistant thread per user. The thread itself is rows of its own
+ * (migrations 1780 and 1782); this row is its bookkeeping (turns, unread, preview).
  */
 export interface CoreAssistantThreadTable {
   id: string;
@@ -3595,6 +3595,66 @@ export interface CoreAgentJobMessageTable {
 }
 
 /**
+ * Migration 1782 (stage 72 step 3): a turn of a person's assistant thread, in place of the
+ * AssistantAgent Durable Object's `thread_turns`.
+ */
+export interface CoreAssistantTurnTable {
+  user_id: string;
+  turn: number;
+  status: string;
+  error: string | null;
+  model: string | null;
+  prefix_hash: string | null;
+  started_at: string;
+  finished_at: string | null;
+}
+
+/** Migration 1782 (stage 72 step 3): a thread's small values by name (`thread_meta` before). */
+export interface CoreAssistantMetaTable {
+  user_id: string;
+  key: string;
+  value: string;
+}
+
+/** Migration 1782 (stage 72 step 3): a running turn's events, for another process's sockets. */
+export interface CoreAssistantTurnEventTable {
+  user_id: string;
+  turn: number;
+  seq: number;
+  event: ColumnType<unknown, string, string>;
+}
+
+/** Migration 1782 (stage 72 step 3): the builder chat's messages (stage 87, ADR 1090). */
+export interface CoreBuildMessageTable {
+  seq: number;
+  turn: number;
+  role: string;
+  via: string;
+  parts: ColumnType<unknown, string, string>;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+/** Migration 1782 (stage 72 step 3): a builder turn, who asked, what they pointed at, its changes. */
+export interface CoreBuildTurnTable {
+  turn: number;
+  status: string;
+  error: string | null;
+  by_user: string;
+  by_name: string;
+  pointed: ColumnType<unknown, string | undefined, string>;
+  checklist: ColumnType<unknown, string | undefined, string>;
+  started_at: string;
+  finished_at: string | null;
+}
+
+/** Migration 1782 (stage 72 step 3): the months whose 80% notice the builder has given. */
+export interface CoreBuildNoticeTable {
+  month: string;
+  said_at: string;
+}
+
+/**
  * Migration 1756 (stage 68 step 4): Code Mode's lease, one per user at a time (in place of the
  * CodeModeGate Durable Object).
  */
@@ -5305,6 +5365,12 @@ export interface CoreDatabase {
   core_assistant_message: CoreAssistantMessageTable;
   core_agent_job_work: CoreAgentJobWorkTable;
   core_agent_job_message: CoreAgentJobMessageTable;
+  core_assistant_turn: CoreAssistantTurnTable;
+  core_assistant_meta: CoreAssistantMetaTable;
+  core_assistant_turn_event: CoreAssistantTurnEventTable;
+  core_build_message: CoreBuildMessageTable;
+  core_build_turn: CoreBuildTurnTable;
+  core_build_notice: CoreBuildNoticeTable;
   core_oauth_kv: CoreOAuthKvTable;
   core_vectors: CoreVectorsTable;
   core_audit_read_counts: CoreAuditReadCountsTable;
