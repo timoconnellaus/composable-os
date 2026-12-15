@@ -64,6 +64,11 @@ pnpm lint && pnpm typecheck && pnpm test
   A trigger that refuses a write raises a rule code (`packages/db/postgres/README.md`, "Porting a
   trigger"); a new code goes in core's error table. Never edit `baseline.sql` or touch an `x_*`
   table.
+- **A product locally:** `COS_DEV_PRODUCT=gym pnpm dev` runs the Gym (its packs installed at
+  start, its menu and words), as a deployed gym does; the checkout remembers it for the next
+  `pnpm dev` (`apps/app/.wrangler/cos-product`), and `COS_DEV_PRODUCT=none` goes back to the
+  fixture. The e2e suite's own server never takes it. A schema built new starts past the setup
+  wizard, as "Skip setup" leaves it; `COS_DEV_WIZARD=1` keeps the wizard, to work on it.
 - **Signing in locally:** under `pnpm dev` the sign-in page offers one-click buttons, the admin
   (the e2e suite's `e2e@example.com`) and a coach (`coach@example.com`, given the coach role by the
   admin), making either account when it is missing. They exist only in a dev build on a local

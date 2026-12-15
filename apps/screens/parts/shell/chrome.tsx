@@ -27,6 +27,7 @@ import {
   SparklesIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { ReviewToggle } from "../../waiting/feedback/review-parts.tsx";
 
 interface Row {
   label: string;
@@ -47,6 +48,8 @@ export interface Chrome {
   slices: { label: string; current: boolean; waiting: boolean; count?: number }[];
   sidebar?: { menu: Row[]; acrossLabel: string; across: Row[] } | null;
   tabs?: { label: string; current: boolean }[] | null;
+  /** Review mode's button in the top bar (stage 98): on or off, and the comments waiting for you. */
+  review?: { on: boolean; waiting?: number };
 }
 
 function iconOf(name: string): LucideIcon {
@@ -120,6 +123,9 @@ export function ChromeShell({ chrome, children }: { chrome: Chrome; children: Re
               Ask AI
               <Kbd className="bg-topbar-muted">⌘J</Kbd>
             </Button>
+          }
+          review={
+            chrome.review && <ReviewToggle on={chrome.review.on} waiting={chrome.review.waiting} />
           }
           notificationBell={
             <div className="relative">

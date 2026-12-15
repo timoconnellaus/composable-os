@@ -1,0 +1,771 @@
+{
+  "$comment": "Screens designed with no frame in a FigCraft file: design/tools/mockups.mjs draws each from its view and a state of its fixture, in the shell given, into .kim/mockups/<folder>/<name>.html (stage 98 on).",
+  "mockups": [
+    {
+      "folder": "platform/review",
+      "name": "review-off",
+      "title": "Review \u00b7 off",
+      "view": "apps/screens/waiting/feedback/review.tsx#ReviewView",
+      "fixture": "apps/screens/waiting/feedback/review.fixture.ts#off",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 800,
+        "businessName": "Northside Movement",
+        "unread": "",
+        "userName": "Sam Ortiz",
+        "initials": "SO",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": false
+            },
+            {
+              "label": "Bookings",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Appointments",
+              "icon": "calendar-clock",
+              "current": false
+            },
+            {
+              "label": "Weekly classes",
+              "icon": "calendar-sync",
+              "current": true
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null,
+        "review": {
+          "on": false,
+          "waiting": 1
+        }
+      }
+    },
+    {
+      "folder": "platform/review",
+      "name": "review-hover",
+      "title": "Review \u00b7 an element hovered and named",
+      "view": "apps/screens/waiting/feedback/review.tsx#ReviewView",
+      "fixture": "apps/screens/waiting/feedback/review.fixture.ts#hover",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 800,
+        "businessName": "Northside Movement",
+        "unread": "",
+        "userName": "Sam Ortiz",
+        "initials": "SO",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": false
+            },
+            {
+              "label": "Bookings",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Appointments",
+              "icon": "calendar-clock",
+              "current": false
+            },
+            {
+              "label": "Weekly classes",
+              "icon": "calendar-sync",
+              "current": true
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null,
+        "review": {
+          "on": true,
+          "waiting": 1
+        }
+      }
+    },
+    {
+      "folder": "platform/review",
+      "name": "review-new-comment",
+      "title": "Review \u00b7 the comment box",
+      "view": "apps/screens/waiting/feedback/review.tsx#ReviewView",
+      "fixture": "apps/screens/waiting/feedback/review.fixture.ts#composing",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 800,
+        "businessName": "Northside Movement",
+        "unread": "",
+        "userName": "Sam Ortiz",
+        "initials": "SO",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": false
+            },
+            {
+              "label": "Bookings",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Appointments",
+              "icon": "calendar-clock",
+              "current": false
+            },
+            {
+              "label": "Weekly classes",
+              "icon": "calendar-sync",
+              "current": true
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null,
+        "review": {
+          "on": true,
+          "waiting": 1
+        }
+      }
+    },
+    {
+      "folder": "platform/review",
+      "name": "review-pins-and-panel",
+      "title": "Review \u00b7 pins and the comments",
+      "view": "apps/screens/waiting/feedback/review.tsx#ReviewView",
+      "fixture": "apps/screens/waiting/feedback/review.fixture.ts#pins",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 800,
+        "businessName": "Northside Movement",
+        "unread": "",
+        "userName": "Sam Ortiz",
+        "initials": "SO",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": false
+            },
+            {
+              "label": "Bookings",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Appointments",
+              "icon": "calendar-clock",
+              "current": false
+            },
+            {
+              "label": "Weekly classes",
+              "icon": "calendar-sync",
+              "current": true
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null,
+        "review": {
+          "on": true,
+          "waiting": 1
+        }
+      }
+    },
+    {
+      "folder": "platform/review",
+      "name": "review-a-comment",
+      "title": "Review \u00b7 a comment",
+      "view": "apps/screens/waiting/feedback/review.tsx#ReviewView",
+      "fixture": "apps/screens/waiting/feedback/review.fixture.ts#comment",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 800,
+        "businessName": "Northside Movement",
+        "unread": "",
+        "userName": "Sam Ortiz",
+        "initials": "SO",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": false
+            },
+            {
+              "label": "Bookings",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Appointments",
+              "icon": "calendar-clock",
+              "current": false
+            },
+            {
+              "label": "Weekly classes",
+              "icon": "calendar-sync",
+              "current": true
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null,
+        "review": {
+          "on": true,
+          "waiting": 1
+        }
+      }
+    },
+    {
+      "folder": "platform/review",
+      "name": "review-waiting-for-you",
+      "title": "Review \u00b7 a comment waiting for you",
+      "view": "apps/screens/waiting/feedback/review.tsx#ReviewView",
+      "fixture": "apps/screens/waiting/feedback/review.fixture.ts#waiting",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 800,
+        "businessName": "Northside Movement",
+        "unread": "",
+        "userName": "Sam Ortiz",
+        "initials": "SO",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": false
+            },
+            {
+              "label": "Bookings",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Appointments",
+              "icon": "calendar-clock",
+              "current": false
+            },
+            {
+              "label": "Weekly classes",
+              "icon": "calendar-sync",
+              "current": true
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null,
+        "review": {
+          "on": true,
+          "waiting": 1
+        }
+      }
+    },
+    {
+      "folder": "platform/review",
+      "name": "review-a-comment-dark",
+      "title": "Review \u00b7 a comment, dark",
+      "view": "apps/screens/waiting/feedback/review.tsx#ReviewView",
+      "fixture": "apps/screens/waiting/feedback/review.fixture.ts#comment",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 800,
+        "businessName": "Northside Movement",
+        "unread": "",
+        "userName": "Sam Ortiz",
+        "initials": "SO",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": false
+            },
+            {
+              "label": "Bookings",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Appointments",
+              "icon": "calendar-clock",
+              "current": false
+            },
+            {
+              "label": "Weekly classes",
+              "icon": "calendar-sync",
+              "current": true
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null,
+        "review": {
+          "on": true,
+          "waiting": 1
+        }
+      },
+      "theme": "dark"
+    },
+    {
+      "folder": "platform/review",
+      "name": "review-phone-width",
+      "title": "Review \u00b7 the web app on a phone",
+      "view": "apps/screens/waiting/feedback/review.tsx#ReviewView",
+      "fixture": "apps/screens/waiting/feedback/review.fixture.ts#phone",
+      "brand": "Gym",
+      "chrome": {
+        "width": 390,
+        "height": 844,
+        "businessName": "Northside Movement",
+        "unread": "",
+        "userName": "",
+        "initials": "SO",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": null,
+        "tabs": null,
+        "review": {
+          "on": true,
+          "waiting": 1
+        }
+      }
+    }
+  ]
+}

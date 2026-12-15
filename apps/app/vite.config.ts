@@ -51,6 +51,21 @@ function devOrgExtensions(): string {
   }
 }
 
+/**
+ * The product local dev runs (scripts/dev-setup.mjs: COS_DEV_PRODUCT, remembered), as a deployed
+ * client of it runs: its COS_PRODUCT and its label. "" for none (the fixture host's default); never
+ * for the e2e suite's own server, whose specs expect the fixture.
+ */
+function devProductVars(): Record<string, string> {
+  if (process.env.COS_E2E_DEV_SERVER === "1") return {};
+  try {
+    const id = readFileSync(new URL("./.wrangler/cos-product", import.meta.url), "utf8").trim();
+    return id ? { COS_PRODUCT: id } : {};
+  } catch {
+    return {};
+  }
+}
+
 /** The packs the local runner installs (scripts/dev-setup.mjs: COS_DEV_PACKS, else the fixture's), or "" for "*". */
 function devPacks(): string {
   try {
@@ -112,6 +127,7 @@ export default defineConfig(({ command }) => ({
               const secrets = devSecrets(app.secrets, dirname(fileURLToPath(import.meta.url)));
               if (secrets) app.secrets = secrets;
               applyDevPostgres(app, devPostgres);
+              app.vars = { ...app.vars, ...devProductVars() };
               // The e2e suite's browser-only build of the client template (stage 75 step 2,
               // e2e/browser-build.spec.ts) is served by a plain static server on a port of its
               // own and calls this host cross-origin, as a client's screens on their own address
@@ -147,6 +163,7 @@ export default defineConfig(({ command }) => ({
                       COS_DEV_ORG_PACKS: "1",
                       // A client-shaped local runner (COS_DEV_PACKS, scripts/dev-setup.mjs).
                       ...(devPacks() ? { COS_PACKS: devPacks() } : {}),
+                      ...devProductVars(),
                     },
                     services: [
                       ...(runner.services ?? []),

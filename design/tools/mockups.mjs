@@ -13,7 +13,7 @@
 // top bar, slices, sidebar and tabs are the app's) is drawn around it from the shell's own parts,
 // with what the design's frame says (chromeOf). Needs the install's Vite and Playwright; not FigCraft.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { framesToCheck, openHarness } from "./frames.mjs";
 import { node, ROOT, readDocument } from "./gen/read.mjs";
@@ -240,6 +240,20 @@ const TYPES = {
   "image/gif": "gif",
 };
 
+/**
+ * The screens designed with no frame in a FigCraft file (design/mockups.json, stage 98 on): each
+ * entry's folder under .kim/mockups, its name, title, view, fixture state, size and shell. With
+ * names given, only the entries whose name or folder is one of them.
+ */
+function newMockups(filter) {
+  const file = join(ROOT, "design/mockups.json");
+  if (!existsSync(file)) return [];
+  const { mockups } = JSON.parse(readFileSync(file, "utf8"));
+  return mockups.filter(
+    (m) => !filter.length || filter.includes(m.name) || filter.includes(m.folder),
+  );
+}
+
 async function main() {
   const frames = framesToCheck(only).filter((f) => !f.missing);
   const harness = await openHarness();
@@ -302,6 +316,61 @@ async function main() {
   const taken = new Set();
   const written = [];
   const failed = [];
+  /** Saves a drawn page as one mockup: its markup, its stylesheets and assets once each. */
+  const save = async (shot, { folder, path, title, size, meta }) => {
+    const links = [];
+    for (const sheet of shot.sheets) {
+      if (!sheet.css) continue;
+      const css = await localise(
+        sheet.css,
+        sheet.base,
+        shot.origin,
+        join(SHARED, "css"),
+        /(url\(\s*["']?)([^"')]+)(["']?\s*\))/g,
+      );
+      const name = `css/${hashOf(css)}.css`;
+      const file = join(SHARED, name);
+      if (!existsSync(file)) {
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, css);
+      }
+      links.push(relative(folder, file));
+    }
+    let body = await localise(
+      shot.body,
+      `${shot.origin}/`,
+      shot.origin,
+      folder,
+      /(\ssrc=")([^"]+)(")/g,
+    );
+    body = await localise(
+      body,
+      `${shot.origin}/`,
+      shot.origin,
+      folder,
+      /(url\(\s*(?:&quot;|["'])?)([^"')&]+)((?:&quot;|["'])?\s*\))/g,
+    );
+    const attrs = (list) => list.map(([name, value]) => ` ${name}="${escapeHtml(value)}"`).join("");
+    const html = `<!doctype html>
+<html${attrs(shot.html)}>
+<head>
+<meta charset="utf-8">
+<title>${escapeHtml(title)}</title>
+<meta name="kim-frame" content="${size.width}x${size.height}">
+<meta name="screen" content="${escapeHtml(meta)}">
+${links.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
+<style>html,body{margin:0}</style>
+</head>
+<body${attrs(shot.bodyAttrs)}>
+${body}
+</body>
+</html>
+`;
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path, html);
+    written.push(relative(ROOT, path));
+  };
+
   try {
     for (const f of frames) {
       // A staff screen is drawn in its shell, at the frame's size; any other at its page's.
@@ -346,58 +415,52 @@ async function main() {
       if (taken.has(path)) path = join(folder, `${stem}-${f.id}.html`);
       taken.add(path);
 
-      const links = [];
-      for (const sheet of shot.sheets) {
-        if (!sheet.css) continue;
-        const css = await localise(
-          sheet.css,
-          sheet.base,
-          shot.origin,
-          join(SHARED, "css"),
-          /(url\(\s*["']?)([^"')]+)(["']?\s*\))/g,
-        );
-        const name = `css/${hashOf(css)}.css`;
-        const file = join(SHARED, name);
-        if (!existsSync(file)) {
-          mkdirSync(dirname(file), { recursive: true });
-          writeFileSync(file, css);
-        }
-        links.push(relative(folder, file));
+      await save(shot, {
+        folder,
+        path,
+        title: [place.section, f.name].filter(Boolean).join(" · "),
+        size,
+        meta: `${f.view} · ${f.fixture} · ${relative(ROOT, join(ROOT, f.file))} frame ${f.id}`,
+      });
+    }
+    // The screens designed with no frame in a FigCraft file (design/mockups.json): each drawn from
+    // its view and a state of its fixture, in a shell the entry gives, saved under its folder.
+    for (const m of newMockups(only)) {
+      const size = m.chrome ?? m;
+      const spec = {
+        view: m.view,
+        fixture: m.fixture,
+        width: size.width,
+        height: size.height,
+        chrome: m.chrome,
+        native: Boolean(m.native),
+        theme: m.theme ?? "light",
+        brand: m.brand ?? "Composable OS",
+      };
+      let result = await harness
+        .render(spec)
+        .catch((error) => ({ ok: false, error: String(error) }));
+      if (!result.ok) {
+        await harness.open();
+        result = await harness.render(spec).catch((error) => ({ ok: false, error: String(error) }));
       }
-      let body = await localise(
-        shot.body,
-        `${shot.origin}/`,
-        shot.origin,
+      if (!result.ok) {
+        failed.push(`${m.folder}/${m.name}: ${String(result.error).split("\n")[0]}`);
+        continue;
+      }
+      await harness.page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        getSelection()?.removeAllRanges();
+      });
+      const shot = await harness.page.evaluate(snapshot);
+      const folder = join(OUT, m.folder);
+      await save(shot, {
         folder,
-        /(\ssrc=")([^"]+)(")/g,
-      );
-      body = await localise(
-        body,
-        `${shot.origin}/`,
-        shot.origin,
-        folder,
-        /(url\(\s*(?:&quot;|["'])?)([^"')&]+)((?:&quot;|["'])?\s*\))/g,
-      );
-      const attrs = (list) =>
-        list.map(([name, value]) => ` ${name}="${escapeHtml(value)}"`).join("");
-      const html = `<!doctype html>
-<html${attrs(shot.html)}>
-<head>
-<meta charset="utf-8">
-<title>${escapeHtml([place.section, f.name].filter(Boolean).join(" · "))}</title>
-<meta name="kim-frame" content="${size.width}x${size.height}">
-<meta name="screen" content="${escapeHtml(`${f.view} · ${f.fixture} · ${relative(ROOT, join(ROOT, f.file))} frame ${f.id}`)}">
-${links.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
-<style>html,body{margin:0}</style>
-</head>
-<body${attrs(shot.bodyAttrs)}>
-${body}
-</body>
-</html>
-`;
-      mkdirSync(folder, { recursive: true });
-      writeFileSync(path, html);
-      written.push(relative(ROOT, path));
+        path: join(folder, `${m.name}.html`),
+        title: m.title,
+        size,
+        meta: `${m.view} · ${m.fixture} · design/mockups.json`,
+      });
     }
   } finally {
     await harness.close();
