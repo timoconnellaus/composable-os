@@ -71,6 +71,13 @@ export class NotOursError extends Error {
 export interface FleetEdge {
   /** Whether the zone serves clients' own domains (Cloudflare for SaaS set up, `clientDomains`). */
   readonly clientDomains: boolean;
+  /**
+   * Where a client domain's CNAME points, when not `clients.<domain>` (AWS: the connection
+   * group's routing endpoint, stage 70 step 7).
+   */
+  readonly target?: string | null;
+  /** Why the fleet takes no client domains, when `clientDomains` is false and it is not SaaS's. */
+  readonly noClientDomains?: string;
   /** A hostname on the fleet's domain, to cos-app. */
   attachFleetHostname(hostname: string): Promise<string>;
   /** Detaches it, only from this deployment's cos-app. */

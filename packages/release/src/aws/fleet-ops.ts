@@ -56,6 +56,7 @@ export async function openFleet(context: AwsFleetContext, name: string): Promise
     deployment,
     name,
     image: record.image,
+    ...(context.pollMs !== undefined ? { pollMs: Math.min(context.pollMs, 400) } : {}),
   });
   return { name, deployment, record, settings, clients, operator };
 }

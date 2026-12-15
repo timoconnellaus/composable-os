@@ -18,7 +18,8 @@ import { ROLE_PRESETS } from "@composable-os/core/ai-roles";
 import type { Migration } from "@composable-os/db";
 import { splitPostgresStatements } from "@composable-os/db/postgres-files";
 import type { RegistryStatements } from "@composable-os/db/postgres-operator";
-import { firstAdminEmail } from "@composable-os/db/registry";
+import { type ClientId, firstAdminEmail } from "@composable-os/db/registry";
+import { readClient } from "@composable-os/db/registry-writes";
 import {
   BACKUP_NEEDED,
   compareVersions,
@@ -67,6 +68,17 @@ import {
   STAGING_DATABASE_URL_ENV,
 } from "../postgres-deployment.ts";
 import { fleetInstallAws, fleetUpgradeAws } from "./aws.ts";
+import {
+  type AwsFleet,
+  afterAwsAdd,
+  afterAwsRemove,
+  awsSenderCommand,
+  fleetRollbackAws,
+  fleetStatusAws,
+  ownSenderDomains,
+  refuseOnAws,
+  withAwsContext,
+} from "./aws-clients.ts";
 import {
   addClient,
   canonicalDomain,
@@ -142,8 +154,17 @@ export const FLEET_USAGE = `cos fleet: a host of many clients on AWS (stage 70, 
                  environment (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)
   cos fleet upgrade --env <e> [--version x.y.z] [--again] [--region <r>]
                  a newer release on the box: images, sandbox functions, migrations, restart,
-                 the smoke check through CloudFront; --again deploys the running version again
-cos fleet on Cloudflare (until stage 70 step 5 retires it): every command below takes --cloudflare
+                 the smoke check through CloudFront; --again deploys the running version again;
+                 a release with a breaking migration stops the processes before it migrates
+  cos fleet rollback --env <e> [--yes]   the release before restarted (the database not rewound;
+                 refused across a breaking migration)
+  cos fleet status --env <e>     the release, the box's processes, the last backups, the health
+cos client on AWS: the commands below, without --cloudflare, reach the registry and the operator
+  through SSM, with the same release flags as the deploy (the release the fleet runs). add makes
+  the client's sandbox function and its sender <id>.<mail domain>; remove deletes them; hostname
+  add makes a CloudFront tenant for a client's own domain; sender add makes an SES identity for
+  it, verified once SES has seen its DKIM records. Not on AWS yet: export --out, import.
+cos fleet on Cloudflare (until stage 70 step 4 deletes it): every command below takes --cloudflare
   cos fleet keys --env <live|staging> --out <file>     the deployment's keys, into <file> (0600, outside any repository)
   cos fleet install --cloudflare --env <e> --keys-file <file> --callback-hostname <h> --domain <d> [--version x.y.z]
                  [--location <hint>] (at the first install only) [--ai on|off]
@@ -926,6 +947,147 @@ function afterAdd(ctx: FleetContext, id: string | undefined, plan: FirstAdminPla
   };
 }
 
+/** One `cos client` command, on the context of its fleet (AWS's, or Cloudflare's with `aws` null). */
+async function clientCommand(
+  ctx: FleetContext,
+  command: string | undefined,
+  positional: string[],
+  flags: Flags,
+  deps: Deps,
+  aws: AwsFleet | null,
+): Promise<number> {
+  // `--label` and `--admin` (stage 66 step 9), and every setting checked, before anything.
+  const firstAdmin = command === "add" ? prepareAdd(ctx, positional[0], flags, deps) : null;
+  switch (command) {
+    case "add":
+      return addClient(ctx, {
+        id: positional[0] as string,
+        ...(str(flags, "tier") ? { tier: str(flags, "tier") as "standard" | "bespoke" } : {}),
+        ...(str(flags, "repository") ? { repository: str(flags, "repository") as string } : {}),
+        ...(str(flags, "location") ? { locationHint: str(flags, "location") as string } : {}),
+        ...(str(flags, "staff-hostname")
+          ? { staffHostname: str(flags, "staff-hostname") as string }
+          : {}),
+        ...(str(flags, "web-hostname")
+          ? { webHostname: str(flags, "web-hostname") as string }
+          : {}),
+        ...(flags.desk ? { desk: true } : {}),
+        ...(str(flags, "desk-hostname")
+          ? { deskHostname: str(flags, "desk-hostname") as string }
+          : {}),
+        ...(str(flags, "preview-hostname")
+          ? { previewHostname: str(flags, "preview-hostname") as string }
+          : {}),
+        settings: settingsOf(flags),
+      })
+        .then(async (code) => {
+          // On AWS: its sandbox function and its sender on the fleet's mail domain.
+          if (code === 0 && aws && !ctx.dryRun)
+            await afterAwsAdd(ctx, aws, positional[0] as string);
+          return code;
+        })
+        .then(afterAdd(ctx, positional[0], firstAdmin));
+    case "preview": {
+      const [id] = positional;
+      if (!id) throw new CliError("cos client preview <id> [--preview-hostname h]");
+      return previewHostnameCommand(ctx, id, str(flags, "preview-hostname"));
+    }
+    case "hostname": {
+      const [verb, id, name] = positional;
+      if (!verb || !id) {
+        throw new CliError(
+          "cos client hostname add|verify|remove <id> <hostname> [--surface web|staff|desk] | list <id>",
+        );
+      }
+      return hostnameCommand(ctx, verb, id, name, {
+        adopt: Boolean(flags.adopt),
+        ...(str(flags, "surface") !== undefined ? { surface: str(flags, "surface") } : {}),
+      });
+    }
+    case "pause":
+      return pauseClient(ctx, positional[0] as string);
+    case "resume":
+      return resumeClient(ctx, positional[0] as string);
+    case "list":
+      return listClientsCommand(ctx);
+    case "secret": {
+      const [verb, id, name] = positional;
+      if (!id || !name || (verb !== "set" && verb !== "remove")) {
+        throw new CliError("cos client secret set|remove <id> <NAME>");
+      }
+      return verb === "set"
+        ? setSecret(ctx, id, name, ctx.dryRun ? "-" : await secretValue(flags, deps, name))
+        : removeSecret(ctx, id, name);
+    }
+    case "export":
+      return exportClient(ctx, {
+        id: positional[0] as string,
+        ...(str(flags, "out") ? { out: str(flags, "out") as string } : {}),
+        leaving: Boolean(flags.leaving),
+      });
+    case "import": {
+      const from = str(flags, "from");
+      if (!from) throw new CliError("--from <dir>: the export to import");
+      return importClient(ctx, {
+        id: positional[0] as string,
+        from,
+        withoutSecrets: Boolean(flags["without-secrets"]),
+        settings: {
+          ...settingsOf(flags),
+          ...(str(flags, "product") ? { COS_PRODUCT: str(flags, "product") as string } : {}),
+        },
+        ...(str(flags, "staff-hostname")
+          ? { staffHostname: str(flags, "staff-hostname") as string }
+          : {}),
+        ...(str(flags, "web-hostname")
+          ? { webHostname: str(flags, "web-hostname") as string }
+          : {}),
+      });
+    }
+    case "remove": {
+      const id = positional[0] as string;
+      if (!aws || ctx.dryRun) return removeClient(ctx, id);
+      // Its own sending domains, read while its rows still name them.
+      const senders = (await readClient(ctx.registry, id as ClientId))
+        ? await ownSenderDomains(ctx, aws, id)
+        : [];
+      const code = await removeClient(ctx, id);
+      if (code === 0) await afterAwsRemove(ctx, aws, id, senders);
+      return code;
+    }
+    case "product": {
+      const [verb, id, product] = positional;
+      return productCommand(ctx, verb, id, product);
+    }
+    case "setting": {
+      const [verb, id, name, value] = positional;
+      return settingCommand(ctx, ctx.packs, verb, id, name, value, {
+        showEmail: Boolean(flags["show-email"]),
+      });
+    }
+    case "first-admin":
+      return firstAdminCommand(ctx, positional[0], str(flags, "email") ?? positional[1], {
+        source: setupTokenSource(
+          str(flags, "token-sha256"),
+          Boolean(flags["print-link"]),
+          deps.env,
+          "--token-sha256",
+        ),
+      });
+    case "sender": {
+      const [verb, id, domain] = positional;
+      if (!verb || !id || !domain) {
+        throw new CliError("cos client sender add|verify|unverify|remove <id> <domain>");
+      }
+      return aws
+        ? awsSenderCommand(ctx, aws, verb, id, domain)
+        : senderCommand(ctx, verb, id, domain);
+    }
+    default:
+      throw new CliError(FLEET_USAGE);
+  }
+}
+
 /** `cos client <command>`. */
 export async function runClientCommand(argv: string[], deps: Deps): Promise<number> {
   const [command, ...rest] = argv;
@@ -960,123 +1122,19 @@ export async function runClientCommand(argv: string[], deps: Deps): Promise<numb
     if (command === "first-admin-token") {
       return firstAdminTokenCommand(deps.io, deps.env, str(flags, "staff-hostname"));
     }
+    // On AWS (stage 70 step 5); on Cloudflare only when asked, until step 4 deletes it.
+    if (!flags.cloudflare) {
+      if (command === "export" || command === "import") refuseOnAws(command, flags);
+      return await withAwsContext(`client ${command}`, flags, deps, (ctx, aws) =>
+        clientCommand(ctx, command, positional, flags, deps, aws),
+      );
+    }
     const environment = environmentOf(flags);
     const s = await session(flags, deps);
     const { state } = await locateFleet(s, environment, deps, flags);
-    return await withContext(`client ${command}`, flags, deps, s, state, async (ctx) => {
-      // `--label` and `--admin` (stage 66 step 9), and every setting checked, before anything.
-      const firstAdmin = command === "add" ? prepareAdd(ctx, positional[0], flags, deps) : null;
-      switch (command) {
-        case "add":
-          return addClient(ctx, {
-            id: positional[0] as string,
-            ...(str(flags, "tier") ? { tier: str(flags, "tier") as "standard" | "bespoke" } : {}),
-            ...(str(flags, "repository") ? { repository: str(flags, "repository") as string } : {}),
-            ...(str(flags, "location") ? { locationHint: str(flags, "location") as string } : {}),
-            ...(str(flags, "staff-hostname")
-              ? { staffHostname: str(flags, "staff-hostname") as string }
-              : {}),
-            ...(str(flags, "web-hostname")
-              ? { webHostname: str(flags, "web-hostname") as string }
-              : {}),
-            ...(flags.desk ? { desk: true } : {}),
-            ...(str(flags, "desk-hostname")
-              ? { deskHostname: str(flags, "desk-hostname") as string }
-              : {}),
-            ...(str(flags, "preview-hostname")
-              ? { previewHostname: str(flags, "preview-hostname") as string }
-              : {}),
-            settings: settingsOf(flags),
-          }).then(afterAdd(ctx, positional[0], firstAdmin));
-        case "preview": {
-          const [id] = positional;
-          if (!id) throw new CliError("cos client preview <id> [--preview-hostname h]");
-          return previewHostnameCommand(ctx, id, str(flags, "preview-hostname"));
-        }
-        case "hostname": {
-          const [verb, id, name] = positional;
-          if (!verb || !id) {
-            throw new CliError(
-              "cos client hostname add|verify|remove <id> <hostname> [--surface web|staff|desk] | list <id>",
-            );
-          }
-          return hostnameCommand(ctx, verb, id, name, {
-            adopt: Boolean(flags.adopt),
-            ...(str(flags, "surface") !== undefined ? { surface: str(flags, "surface") } : {}),
-          });
-        }
-        case "pause":
-          return pauseClient(ctx, positional[0] as string);
-        case "resume":
-          return resumeClient(ctx, positional[0] as string);
-        case "list":
-          return listClientsCommand(ctx);
-        case "secret": {
-          const [verb, id, name] = positional;
-          if (!id || !name || (verb !== "set" && verb !== "remove")) {
-            throw new CliError("cos client secret set|remove <id> <NAME>");
-          }
-          return verb === "set"
-            ? setSecret(ctx, id, name, ctx.dryRun ? "-" : await secretValue(flags, deps, name))
-            : removeSecret(ctx, id, name);
-        }
-        case "export":
-          return exportClient(ctx, {
-            id: positional[0] as string,
-            ...(str(flags, "out") ? { out: str(flags, "out") as string } : {}),
-            leaving: Boolean(flags.leaving),
-          });
-        case "import": {
-          const from = str(flags, "from");
-          if (!from) throw new CliError("--from <dir>: the export to import");
-          return importClient(ctx, {
-            id: positional[0] as string,
-            from,
-            withoutSecrets: Boolean(flags["without-secrets"]),
-            settings: {
-              ...settingsOf(flags),
-              ...(str(flags, "product") ? { COS_PRODUCT: str(flags, "product") as string } : {}),
-            },
-            ...(str(flags, "staff-hostname")
-              ? { staffHostname: str(flags, "staff-hostname") as string }
-              : {}),
-            ...(str(flags, "web-hostname")
-              ? { webHostname: str(flags, "web-hostname") as string }
-              : {}),
-          });
-        }
-        case "remove":
-          return removeClient(ctx, positional[0] as string);
-        case "product": {
-          const [verb, id, product] = positional;
-          return productCommand(ctx, verb, id, product);
-        }
-        case "setting": {
-          const [verb, id, name, value] = positional;
-          return settingCommand(ctx, ctx.packs, verb, id, name, value, {
-            showEmail: Boolean(flags["show-email"]),
-          });
-        }
-        case "first-admin":
-          return firstAdminCommand(ctx, positional[0], str(flags, "email") ?? positional[1], {
-            source: setupTokenSource(
-              str(flags, "token-sha256"),
-              Boolean(flags["print-link"]),
-              deps.env,
-              "--token-sha256",
-            ),
-          });
-        case "sender": {
-          const [verb, id, domain] = positional;
-          if (!verb || !id || !domain) {
-            throw new CliError("cos client sender add|verify|unverify|remove <id> <domain>");
-          }
-          return senderCommand(ctx, verb, id, domain);
-        }
-        default:
-          throw new CliError(FLEET_USAGE);
-      }
-    });
+    return await withContext(`client ${command}`, flags, deps, s, state, (ctx) =>
+      clientCommand(ctx, command, positional, flags, deps, null),
+    );
   } catch (error) {
     if (error instanceof FleetError || error instanceof CliError || error instanceof Error) {
       deps.io.err(`Error: ${error.message}`);
@@ -1113,6 +1171,8 @@ export async function runFleetCommand(argv: string[], deps: Deps): Promise<numbe
         ? await fleetUpgrade(flags, deps)
         : await fleetUpgradeAws(flags, deps);
     }
+    if (command === "rollback") return await fleetRollbackAws(flags, deps);
+    if (command === "status") return await fleetStatusAws(flags, deps);
     deps.io.err(FLEET_USAGE);
     return 2;
   } catch (error) {

@@ -33,6 +33,7 @@
 import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { join, relative, sep } from "node:path";
+import type { Bucket } from "@composable-os/db/bucket";
 import {
   fromWire,
   RELEASE_MIGRATIONS,
@@ -63,6 +64,7 @@ import {
   registryStatements,
 } from "@composable-os/db/postgres-operator";
 import { listClients, recordSchemaVersion } from "@composable-os/db/registry-writes";
+import type { S3BucketSettings } from "@composable-os/db/s3-bucket";
 
 /** The line `cos` reads an operator command's answer from. */
 export const RESULT_PREFIX = "COS-RESULT ";
@@ -85,6 +87,34 @@ export interface OperatorSettings {
   environment: string;
   /** Where the image keeps packages/db/postgres (COS_POSTGRES_DIR). */
   postgresDir: string;
+  /**
+   * The fleet's bucket (COS_BUCKET and the rest, as the host reads them): a client's files, and
+   * under `exports/` its exports (`cos client export`, and `remove`'s export kept 90 days). Absent:
+   * the `op` actions on files and exports are refused.
+   */
+  bucket?: S3BucketSettings | null;
+}
+
+/** Where a fleet's exports are in its bucket (the module's lifecycle rule keeps them 90 days). */
+export const EXPORTS_PREFIX = "exports/";
+
+/** A bucket seen under a key prefix: keys in and out are without it. */
+export function prefixedBucket(bucket: Bucket, prefix: string): Bucket {
+  return {
+    head: (key) => bucket.head(`${prefix}${key}`).then((o) => o && { ...o, key }),
+    get: (key) => bucket.get(`${prefix}${key}`).then((o) => o && Object.assign(o, { key })),
+    put: (key, value, options) =>
+      bucket.put(`${prefix}${key}`, value, options).then((o) => o && { ...o, key }),
+    delete: (keys) =>
+      bucket.delete((Array.isArray(keys) ? keys : [keys]).map((k) => `${prefix}${k}`)),
+    async list(options = {}) {
+      const listed = await bucket.list({ ...options, prefix: `${prefix}${options.prefix ?? ""}` });
+      return {
+        ...listed,
+        objects: listed.objects.map((o) => ({ ...o, key: o.key.slice(prefix.length) })),
+      };
+    },
+  };
 }
 
 /** The Postgres files of the release, by their path under packages/db/postgres. */
@@ -367,9 +397,8 @@ async function operatorAction(
     HYPERDRIVE: binding,
     COS_HOST_ENVIRONMENT: settings.environment,
     COS_OPERATOR_TOKEN: token,
-    // Files and exports are the client commands' (step 5), with the fleet's bucket.
-    BLOBS: unavailableBucket,
-    EXPORTS: unavailableBucket,
+    // Files and exports: the fleet's bucket, exports under their prefix.
+    ...(await fleetBuckets(settings)),
   };
   const response = await operatorFetch(
     new Request("http://operator/op", {
@@ -384,17 +413,26 @@ async function operatorAction(
   return { ok: response.ok, result };
 }
 
-/** The buckets the `op` actions on files need: stage 70 step 5 gives them the fleet's bucket. */
+/** No bucket named (a test, a box before COS_BUCKET): the `op` actions on files refused. */
 const unavailableBucket = new Proxy(
   {},
   {
     get() {
-      throw new Error(
-        "files and exports go through the client commands over SSM (stage 70 step 5)",
-      );
+      throw new Error("this operator has no bucket (COS_BUCKET is not set)");
     },
   },
 );
+
+async function fleetBuckets(
+  settings: OperatorSettings,
+): Promise<{ BLOBS: Bucket; EXPORTS: Bucket }> {
+  if (!settings.bucket) {
+    return { BLOBS: unavailableBucket as Bucket, EXPORTS: unavailableBucket as Bucket };
+  }
+  const { s3Bucket } = await import("@composable-os/db/s3-bucket");
+  const blobs = s3Bucket(settings.bucket);
+  return { BLOBS: blobs, EXPORTS: prefixedBucket(blobs, EXPORTS_PREFIX) };
+}
 
 /**
  * `registry`: the client commands' statements on the registry (stage 70 step 5), run by this

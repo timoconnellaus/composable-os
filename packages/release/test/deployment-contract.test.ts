@@ -83,6 +83,22 @@ describe("the deployment contract", () => {
     expect(problemsOf(without("sandbox.subnetIds"))).toEqual(["sandbox.subnetIds is missing"]);
   });
 
+  it("reads contract 3's mail domain, required from 3 and absent on 2", () => {
+    const three = { ...staging, contract: 3, mail: { domain: "staging.example.dev" } };
+    expect(parseDeployment(JSON.stringify(three), { name, lowest: 3 }).mail).toEqual({
+      domain: "staging.example.dev",
+    });
+    expect(parseDeployment(JSON.stringify({ ...three, mail: null }), { name }).mail).toBeNull();
+    expect(problemsOf({ ...staging, contract: 3 })).toEqual([
+      "mail is missing (contract 3: { domain } or null)",
+    ]);
+    expect(problemsOf({ ...three, mail: { domain: "Staging.Example.dev" } })).toEqual([
+      "mail.domain must be a lowercase domain",
+    ]);
+    expect(parseDeployment(JSON.stringify(staging), { name }).mail).toBeUndefined();
+    expect(problemsOf(staging, { lowest: 3 })[1]).toMatch(/contract 3: .*mail \{ domain \}/);
+  });
+
   it("names a malformed field and what it must be", () => {
     expect(problemsOf({ ...staging, region: "Sydney" })).toEqual([
       "region must be an AWS region, such as ap-southeast-2",
@@ -109,7 +125,12 @@ describe("the deployment contract", () => {
   });
 
   it("reads a newer contract's parameter, ignoring what it adds", () => {
-    const newer = { ...staging, contract: DEPLOYMENT_CONTRACT + 1, added: { x: 1 } };
+    const newer = {
+      ...staging,
+      contract: DEPLOYMENT_CONTRACT + 1,
+      mail: null,
+      added: { x: 1 },
+    };
     const read = parseDeployment(JSON.stringify(newer), { name });
     expect(read.contract).toBe(DEPLOYMENT_CONTRACT + 1);
     expect("added" in read).toBe(false);

@@ -2,13 +2,19 @@
 // fleet's database and registry, and migrates every client of its environment, each all or nothing.
 // Against the local Postgres, in a database of its own, with the release's own Postgres files.
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPostgresPool } from "@composable-os/db/postgres";
+import { testS3Bucket } from "@composable-os/db/testing/s3";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { request } from "node:http";
-import { runOperator, serveOperator } from "../src/node/operator.ts";
+import {
+  EXPORTS_PREFIX,
+  prefixedBucket,
+  runOperator,
+  serveOperator,
+} from "../src/node/operator.ts";
 
 const POSTGRES = fileURLToPath(new URL("../../../packages/db/postgres", import.meta.url));
 const database = `cos_operator_${process.pid}_${Date.now().toString(36)}`;
@@ -204,7 +210,10 @@ describe("cos operator", () => {
       JSON.stringify({
         batch: false,
         statements: [
-          { sql: "SELECT id, status, ?::bytea AS b FROM registry_clients WHERE id = ?", values: [{ $bytes: "AQID" }, "echo"] },
+          {
+            sql: "SELECT id, status, ?::bytea AS b FROM registry_clients WHERE id = ?",
+            values: [{ $bytes: "AQID" }, "echo"],
+          },
         ],
       }),
     );
@@ -235,7 +244,12 @@ describe("cos operator", () => {
     const call = (body: unknown) =>
       new Promise<unknown>((resolve, reject) => {
         const req = request(
-          { socketPath: socket, path: "/", method: "POST", headers: { "content-type": "application/json" } },
+          {
+            socketPath: socket,
+            path: "/",
+            method: "POST",
+            headers: { "content-type": "application/json" },
+          },
           (res) => {
             const chunks: Buffer[] = [];
             res.on("data", (c: Buffer) => chunks.push(c));
@@ -245,11 +259,29 @@ describe("cos operator", () => {
         req.on("error", reject);
         req.end(JSON.stringify(body));
       });
-    const listed = (await call({ command: "clients" })) as { ok: boolean; result: { clients: { id: string }[] } };
+    const listed = (await call({ command: "clients" })) as {
+      ok: boolean;
+      result: { clients: { id: string }[] };
+    };
     expect(listed.ok).toBe(true);
     expect(listed.result.clients.map((c) => c.id)).toContain("echo");
     const wrong = (await call({ command: "drop" })) as { ok: boolean; usage: boolean };
     expect(wrong).toMatchObject({ ok: false, usage: true });
     await served;
+  });
+});
+
+describe("the operator's exports in the fleet's bucket", () => {
+  it("keeps them under exports/, keys in and out without it", async () => {
+    const whole = testS3Bucket();
+    const part = `${EXPORTS_PREFIX}test-${crypto.randomUUID().slice(0, 8)}/`;
+    const exports = prefixedBucket(whole, part);
+    await exports.put("gym/1/manifest.json", "{}");
+    expect(await whole.head(`${part}gym/1/manifest.json`)).not.toBeNull();
+    expect((await exports.get("gym/1/manifest.json"))?.key).toBe("gym/1/manifest.json");
+    const listed = await exports.list({ prefix: "gym/" });
+    expect(listed.objects.map((o) => o.key)).toEqual(["gym/1/manifest.json"]);
+    await exports.delete("gym/1/manifest.json");
+    expect(await whole.head(`${part}gym/1/manifest.json`)).toBeNull();
   });
 });

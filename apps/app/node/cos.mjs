@@ -30,6 +30,8 @@ if (ROLES.includes(what ?? "")) {
     environment: process.env.COS_HOST_ENVIRONMENT ?? "",
     postgresDir:
       process.env.COS_POSTGRES_DIR ?? fileURLToPath(new URL("../../../postgres", import.meta.url)),
+    // The fleet's bucket, read as the host reads it (settings.ts): files and exports.
+    bucket: server.bucketSettings(process.env),
   };
   if (!settings.databaseUrl) {
     console.error("cos operator: DATABASE_URL is not set");

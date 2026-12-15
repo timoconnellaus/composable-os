@@ -455,6 +455,7 @@ if [ "$running" != "true $image" ] || [ ! -S "$sock" ]; then
   rm -f "$sock"
   docker run -d --rm --name "$container" --network ${shellQuote(fleetNetwork(name))} \\
     --user ${CONTAINER_USER.uid}:${CONTAINER_USER.gid} --env-file "$dir/host.env" \\
+    -v "$dir/aws:/run/cos/aws:ro" -v "$dir/aws.config:/run/cos/aws.config:ro" \\
     -v "$dir/operator:/run/cos/operator" "$image" operator serve ${OPERATOR_SOCKET} >/dev/null
   for i in $(seq 1 120); do [ -S "$sock" ] && break; sleep 0.5; done
   if [ ! -S "$sock" ]; then

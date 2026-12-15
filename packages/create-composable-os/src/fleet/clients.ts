@@ -726,7 +726,8 @@ export function dnsInstructions(
   hostname: string,
   surface: string = "web",
 ): string[] {
-  const target = fleetClientTarget(canonicalDomain(ctx.fleet.domain) ?? ctx.fleet.domain);
+  const target =
+    ctx.edge?.target ?? fleetClientTarget(canonicalDomain(ctx.fleet.domain) ?? ctx.fleet.domain);
   return [
     `  ${hostname}: unverified, served nowhere yet. The client adds, at its DNS provider:`,
     ...recordsFor(hostname, target, ctx.fleet.environment, id).map(
@@ -752,6 +753,7 @@ export function ownDomainsProblem(ctx: FleetContext): string | null {
   if (!ctx.edge) {
     return "this fleet's zone is not known: run cos fleet install again to learn it";
   }
+  if (!ctx.edge.clientDomains && ctx.edge.noClientDomains) return ctx.edge.noClientDomains;
   if (!ctx.edge.clientDomains) {
     return `this fleet's zone cannot serve clients' own domains yet: ${saasStep(ctx.fleet.zone?.name ?? ctx.fleet.domain)}`;
   }

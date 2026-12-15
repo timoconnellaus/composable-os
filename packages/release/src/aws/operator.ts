@@ -57,7 +57,16 @@ export class BoxOperatorClient {
   readonly image: string;
   /** Each call's command, for a test or a log. */
   readonly calls: string[] = [];
-  constructor(input: { ssm: SsmClient; deployment: Deployment; name: string; image: string }) {
+  /** Between reads of a call's state (an SSM command takes a second or two). */
+  readonly pollMs: number;
+  constructor(input: {
+    ssm: SsmClient;
+    deployment: Deployment;
+    name: string;
+    image: string;
+    pollMs?: number;
+  }) {
+    this.pollMs = input.pollMs ?? 400;
     this.ssm = input.ssm;
     this.deployment = input.deployment;
     this.name = input.name;
@@ -70,7 +79,7 @@ export class BoxOperatorClient {
     const run = await this.ssm.run(
       this.deployment.box.instanceId,
       operatorCallScript(this.name, this.image, { command, args, input }),
-      { comment: `cos client: operator ${command}`, timeoutSeconds: 1800, pollMs: 400 },
+      { comment: `cos client: operator ${command}`, timeoutSeconds: 1800, pollMs: this.pollMs },
     );
     const line = run.stdout
       .split("\n")
