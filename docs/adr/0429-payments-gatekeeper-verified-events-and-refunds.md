@@ -142,3 +142,16 @@ it to the host, where it is recorded and applied as above; no hook is bound, and
 recorded for a delivered event. Refunds and the other actions are journalled in
 `core_connection_action` and applied once, a claim taken before the provider is called. The fake
 provider's books are the bound fake resource's own rows, so each business's fake is its own.
+
+## Amendment, 2026-12-15: a business with no payment provider
+A business may take no money online at all (the owner, 2026-12-15): no Stripe keys on the host or
+the connections process, and no Payments connection. That is a choice, not a fault. Every call
+that would take money online (`order.checkout`, `subscription.start`) is refused as not on sale
+(`ConflictError`, `rule: "not_for_sale"`, `reason: "payments_not_connected"`), before the return
+address is checked, and so is a sale before an admin set the orders' currency (`reason:
+"no_currency"`, `order.quote`, `order.start`, `order.startHeld` and the rest). Neither is a
+configuration error any more: neither is logged, and a buyer sees the words their screen already
+has for `not_for_sale` rather than "Internal error". What takes no money (passes given at the desk,
+bookings on them, the timetable, the lists) works as before, and the minute's orders and payouts
+steps ask no provider. The demo connects the pretend provider only where the host runs it; where it
+does not, it skips the paid parts and leaves the payments switch and connections as it found them.

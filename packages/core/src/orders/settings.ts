@@ -6,6 +6,7 @@ import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import { currencyDigits } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
 import { z } from "zod";
+import { ConflictError } from "../errors.ts";
 
 export const ORDER_CURRENCY_SETTING = "order_currency";
 export const ORDER_EXPIRY_SETTING = "order_expiry_minutes";
@@ -77,6 +78,17 @@ async function load<T>(
 /** The deployment's currency, or null until an admin sets one: nothing can be sold before. */
 export function loadOrderCurrency(db: Kysely<CoreDatabase>): Promise<string | null> {
   return load(db, ORDER_CURRENCY_SETTING, currencySchema);
+}
+
+/**
+ * The refusal of a sale before an admin set the currency: not on sale, the rule a buyer's screen
+ * already words. A business that takes no money never sets one, so it is not an error to log.
+ */
+export function noOrderCurrency(): ConflictError {
+  return new ConflictError("No currency is set for orders yet, so nothing can be sold", {
+    rule: "not_for_sale",
+    reason: "no_currency",
+  });
 }
 
 export async function loadOrderExpiryMinutes(db: Kysely<CoreDatabase>): Promise<number> {

@@ -44,7 +44,7 @@ import { isMinor, personFacts } from "../agreements/due.ts";
 import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agreements/enforce.ts";
 import { sameEmailPeople } from "../customers/accounts.ts";
 import { CODE_MAX_LENGTH, type Deal } from "../discounts/deal.ts";
-import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../errors.ts";
+import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { ORDER_STATES } from "../fields/order.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
@@ -97,6 +97,7 @@ import {
   loadReturnOrigins,
   minChargeSchema,
   minPartPaymentSchema,
+  noOrderCurrency,
   ORDER_CURRENCY_SETTING,
   ORDER_DISCOUNT_LIMIT_SETTING,
   ORDER_EXPIRY_SETTING,
@@ -640,7 +641,7 @@ export const orderQuote = defineOperation({
   async handler(input, ctx) {
     const currency = await loadOrderCurrency(ctx.db);
     if (!currency) {
-      throw new ConfigError("No currency is set for orders yet, so nothing can be sold");
+      throw noOrderCurrency();
     }
     // Whose basket it is, for who a discount is for: a signed-in customer's own Person; staff
     // and guests are nobody proved (order.start, for a Person, may find more).
