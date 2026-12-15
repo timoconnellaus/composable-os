@@ -9,7 +9,7 @@
 //   it as the outbound action `payments.refund`, which waits for a person with `orders:refund`.
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
-import { ConfigError } from "../errors.ts";
+import { ConfigError, ConflictError, OperationError } from "../errors.ts";
 import type {
   IntegrationCaller,
   IntegrationCallResult,
@@ -186,10 +186,26 @@ export type PaymentsEvent =
       occurredAt: string;
     };
 
+/**
+ * Why a refusal for want of a payment account says so (the owner, 2026-12-15: a business may take
+ * no money online at all). It is the business's choice, not a fault: refused as not on sale, the
+ * rule a buyer's screen already words, and never logged as an error.
+ */
+export const PAYMENTS_NOT_CONNECTED = "payments_not_connected";
+
 const notConnected = () =>
-  new ConfigError(
-    "Payments are not connected: an admin connects a payment account in Settings → Integrations",
+  new ConflictError("This business does not take payments online", {
+    rule: "not_for_sale",
+    reason: PAYMENTS_NOT_CONNECTED,
+  });
+
+/** Whether `error` is the refusal of a host with no payment account bound. */
+export function isNotConnected(error: unknown): boolean {
+  return (
+    error instanceof OperationError &&
+    (error.details as { reason?: unknown } | undefined)?.reason === PAYMENTS_NOT_CONNECTED
   );
+}
 
 /**
  * The deployment's payment account: the first active org connection of the payments gatekeeper
