@@ -218,24 +218,19 @@ function StepCard({
 }
 
 function AdminStep({ onNext }: { onNext: () => void }) {
-  const { principal, identityProvider } = Route.useRouteContext();
-  const access = identityProvider === "cloudflare-access";
+  const { principal } = Route.useRouteContext();
   return (
     <StepCard
-      title={access ? "Confirm your Cloudflare Access identity" : "You are the first admin"}
-      description={
-        access
-          ? "People sign in here with Cloudflare Access. The first person through Access is its admin; everyone after joins as a member."
-          : "You created the first account, so you are its admin. Only you can sign up until you invite others or allow sign-up."
-      }
+      title="You are the first admin"
+      description="You created the first account, so you are its admin. Only you can sign up until you invite others or allow sign-up."
       onNext={onNext}
-      nextLabel={access ? "That's me, continue" : "Continue"}
+      nextLabel="Continue"
     >
       <div className="rounded-lg border p-3 text-sm" data-testid="setup-identity">
         <div className="font-medium">{principal.name || principal.email}</div>
         <div className="text-muted-foreground">{principal.email}</div>
         <Badge variant="secondary" className="mt-2">
-          Admin · {access ? "Cloudflare Access" : "email and password"}
+          Admin · email and password
         </Badge>
       </div>
     </StepCard>

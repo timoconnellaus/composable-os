@@ -109,7 +109,7 @@ yourself.
 ## Known limits
 
 - **The first account is first come, first served.** Until you create it, anyone who finds the URL
-  can. Sign up as soon as the install finishes, or put Cloudflare Access in front first.
+  can. Sign up as soon as the install finishes.
 - **Later users** are invited from Settings → People and access → Users and roles.
 - **Integrations are separate.** Add gatekeepers with `--gatekeepers` on the install or a later
   re-run. See [integrations.md](integrations.md).

@@ -5,7 +5,7 @@
 //
 // - A bearer access token (a native app's, ADR 0419) is its session's: a staff user's or a
 //   customer's. When one is sent, no cookie is read.
-// - A staff session (Better Auth's cookie, or Cloudflare Access's JWT, or hosted support access)
+// - A staff session (Better Auth's cookie, or hosted support access)
 //   is staff, with the context the UI's server functions build (`staffContext`), origin `client`.
 // - A customer session (`cos-customer.*`, its own secret and table, stage 22) is that customer.
 // - A practitioner session (`cos-practitioner.*`, its own key and table, stage 43, ADR 0581) is
@@ -511,9 +511,9 @@ async function nativeRoute(
       await issueDeviceSession(db, { audience: "staff", subjectId }, deviceName, now),
     );
   }
-  // Staff sign-in by code: the host's own sign-in only (Better Auth); under Access there is none.
+  // Staff sign-in by code: the host's own sign-in (Better Auth).
   const auth = getBetterAuth(env);
-  if (!auth) throw notSetUp("Staff sign in through Cloudflare Access here, not by code");
+  if (!auth) throw notSetUp("Staff sign-in by code is not set up here");
   const email = field(input, "email", 254);
   if (route === "/auth/staff/code") {
     return requestCode(() => requestStaffCode(auth, email, headers));

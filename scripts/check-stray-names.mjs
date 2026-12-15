@@ -146,6 +146,18 @@ export const RULES = [
     allow: [...CLOUDFLARE_AI_ALLOW, SELF],
   },
   {
+    name: "a Cloudflare sign-in or picture service stage 71 deleted",
+    // The adapter's names and headers, not prose: a comment may still say what was deleted.
+    pattern:
+      /cloudflare-access|CF_ACCESS_|cloudflareaccess\.com|[Cc]f-[Aa]ccess-[Jj]wt|Cloudflare Images/,
+    instead:
+      "the host runs on AWS (stage 71): staff sign in with the host's own sign-in (better-auth), " +
+      "and a picture is served as its original",
+    // Source only, not its tests: docs, ADRs and specs keep the history.
+    only: [/^(?:apps|packages)\/[^/]+\/src\/(?!.*\.test\.[jt]sx?$).*\.(?:[cm]?[jt]sx?|astro)$/],
+    allow: [...CLOUDFLARE_AI_ALLOW, SELF],
+  },
+  {
     name: "a client's booking system",
     pattern: /mind\s?body/i,
     instead: `${SUPPLIER}: say "its current booking system"`,

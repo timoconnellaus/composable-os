@@ -1,5 +1,5 @@
 // Who an import runs as (ADR 0470, shared by every `cos ... import`, ADR 0495): a person, signed in for this run only. With --email the host emails a staff code (its own
-// sign-in); without it the system browser opens the host's staff sign-in (Cloudflare Access,
+// sign-in); without it the system browser opens the host's staff sign-in (its own page or
 // Google), which hands a one-time code back to a port on 127.0.0.1 this command listens on (ADR
 // 0455; the host lists `http://127.0.0.1/cos-sign-in` in NATIVE_REDIRECT_URIS). Either way the
 // host answers with a staff device session, held in this process's memory and nowhere else, and

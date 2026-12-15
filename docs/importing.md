@@ -24,7 +24,7 @@ cos content import ./export --host https://admin.example.com --publish --yes   #
 1. Reads the folder and checks every post and picture (below). Any problem stops the run before
    anyone signs in, with each problem and its file.
 2. Signs you in for this run only: with `--email`, the host emails a staff code (the host's own
-   sign-in); without it, your browser opens the host's staff sign-in (Cloudflare Access, Google)
+   sign-in); without it, your browser opens the host's staff sign-in (its own page, or Google)
    and hands a one-time code back to a port on `127.0.0.1` the command listens on. The session is
    held in the command's memory, nowhere else, and ended on the host when the run finishes. No
    token is read from a file or the environment, or printed.
@@ -120,9 +120,8 @@ Example:
   "Confirm your email"; an admin who signed up with a password must do this once), and the host's
   sign-in mail is on (Settings → People and access → Users and roles, "Send sign-in codes without review"). The host answers the
   same whoever asks, so if no code arrives, check these on the host.
-- Behind Cloudflare Access nothing else: the command calls `/api/v1/*` (the HTTP surface, already
-  bypassed) and uploads to `POST /api/v1/media`, which takes a staff device token only
-  ([docs/deploying.md](deploying.md#what-stays-behind-access-and-what-is-bypassed)).
+- The command calls `/api/v1/*` (the HTTP surface) and uploads to `POST /api/v1/media`, which
+  takes a staff device token only.
 
 ## In local development
 
@@ -324,8 +323,7 @@ ignored:
 - The Courses pack (and Programs, which it requires) installed, and the students already imported
   as people.
 - You are staff. `--publish` needs the publish permission.
-- Stream configured on the host ([docs/stream-runbook.md](stream-runbook.md)). Behind Cloudflare
-  Access nothing else is needed, as for content.
+- Stream configured on the host ([docs/stream-runbook.md](stream-runbook.md)).
 
 ## Subscribers: `cos subscriptions offers import`
 

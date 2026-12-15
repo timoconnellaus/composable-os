@@ -9,7 +9,6 @@ import {
   humanCount,
   type StaffCodes,
 } from "./better-auth.ts";
-import { cloudflareAccessProvider } from "./cloudflare-access.ts";
 import {
   type CustomerIdentity,
   createCustomerAuth,
@@ -51,12 +50,6 @@ export {
   validClientAddress,
 } from "./better-auth.ts";
 export {
-  ACCESS_JWT_HEADER,
-  type CloudflareAccessOptions,
-  cloudflareAccessProvider,
-  normaliseTeamDomain,
-} from "./cloudflare-access.ts";
-export {
   CUSTOMER_AUTH_BASE_PATH,
   CUSTOMER_CODE_ATTEMPTS,
   CUSTOMER_CODE_LENGTH,
@@ -97,8 +90,6 @@ export interface IdentityEnv {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   AUTH_ALLOW_SIGNUP?: string;
-  CF_ACCESS_TEAM_DOMAIN?: string;
-  CF_ACCESS_AUD?: string;
   /** Set in a client's environment on a host of many clients (ADR 0616): `__Host-` cookies. */
   COS_CLIENT_ID?: string;
   /**
@@ -122,7 +113,7 @@ export function identityProviderKind(
   env: Pick<IdentityEnv, "IDENTITY_PROVIDER">,
 ): IdentityProviderKind {
   const kind = env.IDENTITY_PROVIDER?.trim() || "better-auth";
-  if (kind === "better-auth" || kind === "cloudflare-access") return kind;
+  if (kind === "better-auth") return kind;
   // Fail closed: an unknown adapter name must never fall back to something permissive.
   throw new IdentityConfigError(`Unknown IDENTITY_PROVIDER "${kind}"`);
 }
@@ -197,20 +188,7 @@ export function getBetterAuth(env: IdentityEnv): BetterAuthInstance | null {
 
 /** Builds the identity adapter selected by IDENTITY_PROVIDER (default `better-auth`). */
 export function createIdentityProvider(env: IdentityEnv): IdentityProvider {
-  const kind = identityProviderKind(env);
-  if (kind === "cloudflare-access") {
-    if (!env.CF_ACCESS_TEAM_DOMAIN || !env.CF_ACCESS_AUD) {
-      throw new IdentityConfigError(
-        "IDENTITY_PROVIDER=cloudflare-access needs CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD",
-      );
-    }
-    return cloudflareAccessProvider({
-      teamDomain: env.CF_ACCESS_TEAM_DOMAIN,
-      audience: env.CF_ACCESS_AUD,
-      // A many-client host reads no cookie without the `__Host-` prefix (ADR 0619, rule (c)).
-      headerOnly: Boolean(env.COS_CLIENT_ID),
-    });
-  }
+  identityProviderKind(env);
   const auth = getBetterAuth(env);
   if (!auth) throw new IdentityConfigError("Better Auth is not active");
   return betterAuthProvider(auth);

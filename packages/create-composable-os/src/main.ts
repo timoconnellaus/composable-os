@@ -245,7 +245,6 @@ Options
   --channel <c>          stable (default) or beta
   --hostname <h>         "workers.dev" (default) or a hostname on one of your zones
   --zone <name>          the zone of a custom hostname (default: inferred from it)
-  --identity <i>         better-auth (default) or cloudflare-access
   --location <hint>      a location hint for the R2 buckets a first install
                          creates: none (default), or ${Object.keys(LOCATION_HINTS).join(", ")}
                          (oc is Oceania). A preference Cloudflare follows where it can, not a
@@ -1038,23 +1037,14 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
   }
   if (!hostname) throw new CliError("No hostname.");
 
-  // Identity adapter.
-  let identity =
-    previous?.identityProvider ?? (str(flags, "identity") as DeploymentState["identityProvider"]);
-  if (!identity) {
-    identity =
-      io.interactive && !flags.yes
-        ? ((await choose(
-            io,
-            "Sign-in:",
-            ["better-auth", "cloudflare-access"],
-            "better-auth",
-          )) as DeploymentState["identityProvider"])
-        : "better-auth";
+  // Sign-in is the host's own (Better Auth): the Cloudflare Access adapter was deleted in stage 71.
+  const saved: string | undefined = previous?.identityProvider;
+  if (saved && saved !== "better-auth") {
+    throw new CliError(
+      `This install signs in with ${saved}, which the host no longer has (stage 71). Only better-auth remains.`,
+    );
   }
-  if (identity !== "better-auth" && identity !== "cloudflare-access") {
-    throw new CliError("--identity is better-auth or cloudflare-access");
-  }
+  const identity: DeploymentState["identityProvider"] = "better-auth";
 
   // Where new stores are made (ADR 0580): a location hint sent when the R2 buckets are
   // created, chosen at the first install. An install that exists keeps what it was
@@ -1175,16 +1165,6 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
     deps.redactor.add(aiAdminToken);
     appSecrets.CLOUDFLARE_API_TOKEN = aiAdminToken;
   }
-  if (identity === "cloudflare-access") {
-    for (const name of ["CF_ACCESS_TEAM_DOMAIN", "CF_ACCESS_AUD"]) {
-      if (appSecrets[name] || appSet.includes(name)) continue;
-      if (flags.yes || !io.interactive)
-        throw new CliError(`Cloudflare Access needs --secret ${name}=…`);
-      appSecrets[name] = await io.ask(
-        name === "CF_ACCESS_AUD" ? "Access application AUD tag" : "Access team domain",
-      );
-    }
-  }
   // The secrets already stored on each chosen gatekeeper, as deployed.
   const gatekeeperSet = new Map<string, string[]>();
   for (const name of gatekeepers) {
@@ -1210,8 +1190,6 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
   }
 
   let vars: DeploymentState["vars"] = { ...(previous?.vars ?? {}) };
-  if (identity !== "better-auth")
-    vars[app.name] = { ...vars[app.name], IDENTITY_PROVIDER: identity };
   if (modelRoles !== undefined) {
     // Per deployment, in the deployment state: upgrades keep it (ADR 0192).
     vars = withDeploymentVar(vars, manifest, MODEL_ROLES_VAR, modelRoles);

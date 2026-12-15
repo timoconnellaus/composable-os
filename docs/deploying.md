@@ -43,7 +43,7 @@ there (in your fork) to switch adapter. Everything else is a **secret** on `crm-
 
 | Name | Kind | Needed when | Purpose |
 | --- | --- | --- | --- |
-| `IDENTITY_PROVIDER` | var | always | `better-auth` (default) or `cloudflare-access` |
+| `IDENTITY_PROVIDER` | var | always | `better-auth`, the only adapter (stage 71 deleted `cloudflare-access`) |
 | `AUTH_ALLOW_SIGNUP` | var | Better Auth | `false` (default): only the first user can sign up; everyone else is invited (Settings → People and access → Users and roles). `true`: open password and Google sign-up to anyone. Keep it `false` |
 | `NATIVE_REDIRECT_URIS` | var | optional | The app addresses (`gymapp://signed-in`) a native app's browser-based staff sign-in may hand its code to, exactly, comma separated (ADR 0455), and `http://127.0.0.1/cos-sign-in`, `cos content import`'s door on any port (ADR 0470). `cos deploy` sets both (the app's only with a mobile app); the installer sets the loopback one when unset. The page asks the person to confirm before the code goes (ADR 0457). Empty: `/native/staff-sign-in` is not served |
 | `APPROVAL_FLOOR` | var | optional | Approval-policy floor the org's preset can never loosen (ADR 0011/0018). JSON keyed by actor (`human`, `assistant`, `mcp`, `automation`, `extension` or `*`) then risk class (or `*`), with `auto`, `review`, `deny` or `{"autoUpTo": n, "above": "review"}`. Example: `{"*":{"destructive":"review"}}`. Empty: no floor. Malformed: every operation is refused |
@@ -58,21 +58,21 @@ there (in your fork) to switch adapter. Everything else is a **secret** on `crm-
 | `BETTER_AUTH_URL` | secret | Better Auth, recommended | Public origin, e.g. `https://crm.example.com`. Inferred from requests when unset |
 | `GOOGLE_CLIENT_ID` | secret | Google sign-in | OAuth client; redirect URI `<origin>/api/auth/callback/google` |
 | `GOOGLE_CLIENT_SECRET` | secret | Google sign-in | |
-| `CF_ACCESS_TEAM_DOMAIN` | secret | Cloudflare Access | `myteam` or `myteam.cloudflareaccess.com` |
-| `CF_ACCESS_AUD` | secret | Cloudflare Access | The Access application's Audience (AUD) tag |
 | `COS_UPDATE_TOKEN` | secret | optional | Scoped API token for in-app updates ([Updates](#updates)) |
 | `COS_RELEASE_VERSION` | var | releases | The installed release; set by the release manifest, empty from source |
 | `COS_RELEASE_REPO` | var | releases | GitHub repository releases are read from (default `timoconnellaus/composable-os`) |
 | `COS_ACCOUNT_ID` | var | releases | The account the self-updater deploys to; set by the installer |
 
 `BETTER_AUTH_SECRET` is declared in `secrets.required`, so wrangler refuses to deploy `crm-app`
-without it. Set it even with Cloudflare Access (any random value): it keeps the config uniform.
+without it. Staff sign in with the host's own sign-in (Better Auth): stage 71 deleted the
+Cloudflare Access adapter, since nothing in front of the host on AWS but CloudFront could set its
+header.
 
 ### Local development
 
 `pnpm dev` creates `apps/app/.dev.vars` from `.dev.vars.example`; put local secrets there,
 including provider keys (`AI_KEY_DEEPSEEK`, `AI_KEY_OPENAI`, …), `TYPESAFE_API_KEY`,
-`GOOGLE_CLIENT_*` and `CF_ACCESS_*`. Every name in the file reaches the host.
+and `GOOGLE_CLIENT_*`. Every name in the file reaches the host.
 
 `pnpm dev` runs the host on Node (stage 68 step 7): `apps/app/node/dev.mjs` reads the process
 environment and every name in `apps/app/.dev.vars`, and starts the host with the role `all` and
@@ -86,17 +86,14 @@ that every checkout on the machine shares, each with a schema of its own; `pnpm 
 builds the schema from the baseline when it is absent, and `vite dev` adds a local `HYPERDRIVE`
 binding to it (CONTRIBUTING.md, "Postgres locally").
 
-The first user of a deployment (Better Auth sign-up, or the first Cloudflare Access user to load
-the app) becomes its admin; an installed pack's principal is not a user here. On a host of many
+The first user of a deployment (Better Auth sign-up) becomes its admin; an installed pack's principal is not a user here. On a host of many
 clients only the first admin the operator named, by the setup link (see "A client's first admin"
 under "A host of many clients"). After that, an admin adds people on Settings → People and access → Users and roles with an invite
 (ADR 0455): the address, the role, and optionally a pack role or permissions the account holds from
 the start. With Better Auth the person signs in on the sign-in page with "Email me a code"; the
 code, and the invite email, go out from the host's mail connection (also on Settings → People and access → Users and roles, the
 same one customer codes use), and that connection's sends must be set to apply without review on
-Settings → Platform → Integrations. Under Cloudflare Access, add the person to the Access policy: their first
-visit makes the account with what the invite says. Without an invite, a first Access visit is a
-member.
+Settings → Platform → Integrations.
 
 MCP OAuth clients, grants and hashed tokens are rows in the client's own schema
 (`core_oauth_kv`, stage 68 step 4); there is no KV namespace to make. Connecting Claude is
@@ -159,21 +156,10 @@ that caller's codes are refused for 15 minutes. Nothing needs setting up for thi
   arrives from Cloudflare's or its host's address and shares one bucket with every other such
   caller. Give it the client-app binding, or sign it in.
 
-A rule at the edge is still worth adding for volume, since it stops a flood before it reaches the
-Worker. Keep it at a flood level too, or it locks out a shared network before the host would. A
-Cloudflare rate limiting rule on the zone (Security → WAF → Rate limiting rules) counts per IP at
-the edge and stores nothing in the deployment:
-
-| Setting | Value |
-| --- | --- |
-| Expression | `(starts_with(http.request.uri.path, "/api/v1/op/") or starts_with(http.request.uri.path, "/api/customer-auth/") or starts_with(http.request.uri.path, "/f/") or http.request.uri.path eq "/form")` |
-| Counting characteristic | IP (`ip.src`) |
-| Period | 10 seconds |
-| Requests | 300 |
-| Action | Block, for 10 seconds (the client gets 429) |
-
-A deployment on a `workers.dev` hostname has no zone and cannot add the rule; the host's own
-limit holds there too.
+A rule at the edge stops a flood before it reaches the host. On AWS it is a rate-based rule on
+CloudFront's web ACL, made by the fleet's module ([docs/deploying-to-aws.md](deploying-to-aws.md#what-the-module-must-provide-at-the-edge));
+`cos` no longer prints a Cloudflare rule for a zone (stage 71). Keep it at a flood level, or it
+locks out a shared network before the host would.
 
 #### Forms: Turnstile
 
@@ -194,7 +180,7 @@ It is an env-only secret: never in the database, an input or the audit log. With
 from signed-in customers and staff only; every public answer is turned away and admins are told
 once a day. A testing host uses Cloudflare's documented test keys (a secret that always passes).
 The edge rule above counts the calls a form sends (`/api/v1/op/`) and the form page's own paths
-(`/f/`, `/form`); a web app with Forms on names them in its own rule too (`cos create` prints it).
+(`/f/`, `/form`).
 Without the site key, a public form's page says it cannot be sent there. `scripts/deploy.mjs`
 refuses Cloudflare's test keys for either name. Local development and the
 e2e suite use Cloudflare's test keys (`scripts/dev-setup.mjs`). Not yet tried with a real site key
@@ -262,15 +248,7 @@ may be a subdomain (`admin.example.com`), and staff sign in there.
    the host's limits key on (ADR 0940). **Never forward the browser's request headers as they
    came**: a `cos-visitor-address` the browser sent must not reach the host. A web app that sends
    no address is one shared bucket for all its visitors, and the admins are told once a day.
-4. If you add the optional [edge rule for public calls](#public-calls-the-hosts-limits-and-a-rule-at-the-edge),
-   add it on the web app's zone too: calls over a binding do not pass the host's zone, so the
-   host's rule does not see them. The host's own limit per client address holds either way.
-   **Scope it to the routes that
-   reach the host** (the sign-in route, `/auth/` in the template, and the operation route,
-   `/api/v1/op/` by default; `web.routes` in `product.ts` names others), which is the rule `cos`
-   prints. A rule over the whole of `/api/` would, on a site with its own API, throttle the site's
-   own routes for everyone behind one address (an office, a school, a phone network).
-5. **Calls from the browser** (a web block in a page, an Astro site's React island) go to the web
+4. **Calls from the browser** (a web block in a page, an Astro site's React island) go to the web
    app's own `operationRoute(request, env, { allow })` (the template's host module): same origin
    only, JSON only, only the operations `allow` names, forwarding the customer's cookie and the
    `Idempotency-Key` and never an `Authorization` header (ADR 0451). In the browser,
@@ -375,8 +353,7 @@ lockfile, like an Expo app outside the workspace) must be installed before `cos 
 and in CI**: the root's `pnpm install` does not install it. Then it uploads the built web app with its one
 binding, `HOST`, to the host's `ClientApp` entrypoint, and refuses a build with a database, bucket
 or KV binding of its own. **What a person does by hand:** the DNS for the web app's custom
-hostname (`web.hostname` in `product.ts`), the gatekeepers' secrets, and the edge rule below on the
-web app's zone.
+hostname (`web.hostname` in `product.ts`), and the gatekeepers' secrets.
 
 **The host is named for the product** (ADR 0422 as amended): a first install of product `shop`
 makes `shop-app`, `shop-runner`, `shop-gatekeeper-…`, the `shop` database and `shop-…` resources,
@@ -460,10 +437,7 @@ export const product = defineClientProduct({
   `--env` is refused. Redeploying one never changes the other.
 - **Each web app's `HOST`** points at its own environment's host, and each host's
   `CUSTOMER_AUTH_URL` at its own web app, and its `NATIVE_REDIRECT_URIS` at its own app build.
-- **Under [Cloudflare Access](#cloudflare-access)** each environment's host is its own hostname,
-  so each needs its own pair of Access applications: the one in front of the host, and the Bypass
-  one over the paths in [What stays behind Access](#what-stays-behind-access-and-what-is-bypassed).
-  The fake payment provider's page (`/gatekeeper/payments/fake/pay/*`) belongs only in an
+- The fake payment provider's page (`/gatekeeper/payments/fake/pay/*`) belongs only in an
   environment marked `live: false`; `cos deploy` refuses the fake provider anywhere else. Staff are
   invited per environment: an account on staging is not one on live.
 
@@ -704,8 +678,7 @@ It asks for, in order:
 2. **The account** (asked only when the token sees several).
 3. **The hostname:** `workers.dev` (gives `https://crm-app.<subdomain>.workers.dev`) or a hostname on
    one of your zones, e.g. `crm.example.com`, attached as a Worker custom domain.
-4. **Sign-in:** Better Auth (email and password) or Cloudflare Access (then the Access team domain
-   and AUD; see [Cloudflare Access](#cloudflare-access)).
+4. **Sign-in:** Better Auth (email and password), the only adapter.
 
 Then it downloads the newest release on the channel (`--version`, `--channel beta` to choose),
 **checks its sha256 against SHA256SUMS and its GitHub build attestation** (and runs
@@ -722,7 +695,7 @@ secrets. Non-interactive use (CI):
 
 ```sh
 npx @composable-os/cli install --yes --token "$CF_TOKEN" --account "$CF_ACCOUNT_ID" \
-  --hostname crm.example.com --identity better-auth --gatekeepers slack \
+  --hostname crm.example.com --gatekeepers slack \
   --secret crm-gatekeeper-slack:CLIENT_ID=… --secret crm-gatekeeper-slack:CLIENT_SECRET=…
 ```
 
@@ -738,10 +711,10 @@ In-app AI is on by default: both Workers get the Workers AI and Vectorize bindin
 [In-app AI](#in-app-ai)). `--ai off` (or `COS_AI=off`) installs without
 them; upgrades keep the choice, and re-running the install with `--ai on` turns it on (the index is
 created then). With AI on, every model call goes through an **AI Gateway** that the install
-creates for you (see [AI Gateway](#ai-gateway)). `--ai-gateway <id>` picks its id,
+creates for you. `--ai-gateway <id>` picks its id,
 `--ai-gateway off` skips it, and `--provider-key deepseek=<key>` stores a provider key in it.
-`--model-roles <preset|file|default>` sets this deployment's model roles (see
-[Using DeepSeek for every role](#using-deepseek-for-every-role)).
+`--model-roles <preset|file|default>` sets this deployment's model roles. This is the Cloudflare
+installer, deleted in stage 97; the host itself now calls Bedrock ([In-app AI](#in-app-ai)).
 `--ai-admin-token <t>` (or `COS_AI_ADMIN_TOKEN`) stores Settings → Platform → AI's token as crm-app's
 `CLOUDFLARE_API_TOKEN`.
 
@@ -833,6 +806,10 @@ Updates (cached for an hour).
 
 ## Where data is stored
 
+On AWS, where everything is kept and which outside services are on is the residency statement in
+[docs/deploying-to-aws.md](deploying-to-aws.md#where-data-is). What follows is the Cloudflare
+install's, deleted in stage 97.
+
 **The database is where you created it.** Choose its region with the provider (Neon's project
 region, RDS's). The Workers that reach it are placed in that region when its host name says which
 (Neon, RDS), so each query crosses as little distance as it can.
@@ -889,323 +866,80 @@ data is an export into a new install, which no command does.
 
 ## In-app AI
 
-Model roles (ADR 0009, ADR 0150), summaries (ADR 0153) and semantic search (ADR 0154, ADR 0155).
-Everything works without AI; each feature then says "AI is not configured".
+Model roles (ADR 0009, ADR 0150), summaries (ADR 0153) and search by meaning (ADR 0154, ADR 0155).
+Everything works without AI; each feature then says "AI is not configured". Code asks for a role,
+never a model id.
 
-**Bindings.** Workers AI (`"ai": { "binding": "AI" }`) and Vectorize
-(`"vectorize": [{ "binding": "VECTORIZE", "index_name": "crm-records" }]`), both on crm-app and
-crm-runner (whose automation events consumer embeds changed records), are
-remote-only, so the committed `wrangler.jsonc` files leave them out (local development and tests
-use stand-ins, ADR 0156). `create-composable-os` adds them from
-`apps/app/deploy-inputs.json` and `apps/runner/deploy-inputs.json` (`features.ai`, and the
-index's settings under `vectorize`). To do it by hand:
+**Models are Amazon Bedrock's** ([stage 71](stages/71-models-vectors-mail-on-aws.md), ADR 1310
+decision 23). The host calls Bedrock as the fleet's host role, which stage 70's module allows to
+invoke the catalogue's models and profiles, so Bedrock needs no key. `AI_BEDROCK=true` turns it on;
+`cos fleet install` and `upgrade` set it. Each model is called by one route, in this order:
 
-```sh
-pnpm exec wrangler vectorize create crm-records --dimensions=384 --metric=cosine
-pnpm exec wrangler vectorize create-metadata-index crm-records --property-name=object --type=string
-# then add both bindings above to apps/app/wrangler.jsonc and apps/runner/wrangler.jsonc
-```
+1. the Australian inference profile (Sydney and Melbourne), where the model has one;
+2. the model on demand in Sydney;
+3. the US profile.
 
-The index's dimensions must match the `embed` role's model (384 for the shipped
-`@cf/baai/bge-small-en-v1.5`) and the `VECTORIZE_DIMENSIONS` var. A model of another size needs a
-new index. Existing records are embedded by the 10-minute cron after the first deploy (a one-time
-backfill), new and changed ones by the automation events consumer seconds after each write.
+APAC and Global profiles are never used: either may send a prompt anywhere. Prompts and replies
+pass through the route's region and Bedrock keeps neither (invocation logging is off). Nothing the
+host stores leaves Sydney. Settings → AI shows each role's route.
 
-**Variables** (in `apps/app/wrangler.jsonc`, and the model ones also in `apps/runner/wrangler.jsonc`):
+**The shipped defaults** (the record of each choice and its checks is
+[docs/research/models-vectors-mail-spike.md](research/models-vectors-mail-spike.md)):
+
+| Role | Model | Route | Fallback |
+| --- | --- | --- | --- |
+| build, assistant.core, assistant.subagent, review | Amazon Ergo 1.0 | US profile | Amazon Nova Pro |
+| summarise, extract, classify, dictation.cleanup | Amazon Ergo 1.0 | US profile | Amazon Nova Lite |
+| vision | Amazon Nova Pro | US profile | Amazon Nova Lite |
+| embed | Amazon Titan Text Embeddings V2, 512 dimensions | Sydney | none |
+| transcribe, speak | AssemblyAI (needs `AI_KEY_ASSEMBLYAI`) | the US | none |
+
+Ergo takes no temperature, and the runner leaves it out of a call to Ergo. `review` shares Ergo
+with the assistant, so Settings → AI warns that the policy adjudicator is not independent of it
+(ADR 0031) until an admin points `review` at another model.
+
+**Other providers.** OpenAI, Google AI Studio, OpenRouter, DeepSeek, Anthropic and an
+OpenAI-compatible endpoint stay available. A role uses one only when the operator sets its key,
+per client: `cos client secret set <id> AI_KEY_OPENAI`. A key is never set from Settings, never
+stored in the database and never shown. An admin may then point a role at that provider in
+Settings → AI, or the operator for every client with `cos fleet install --model-roles` (the
+`deepseek-flash` preset, a JSON file or inline JSON in the shape of `AI_MODEL_ROLES`).
+
+**Search by meaning** is pgvector: the table `core_vectors` in each client's schema (migration
+1760; `vector(512)`, a cosine HNSW index), made only where the `vector` extension exists (the box's
+Postgres image has it). A client's vectors go with its schema, so erase, export and the box's
+backups cover them. Vectors are derived data and never moved: a client installed with none is
+searchable by text at once, and the backfill queues and embeds every record with no command run.
+An embed model of another size is refused.
+
+**Usage and spend** are the host's own count, per role, model and day (migration 1761), priced
+from the catalogue. Settings → AI shows them. There is no gateway.
+
+**Where it goes** is in the residency statement: [docs/deploying-to-aws.md](deploying-to-aws.md#where-data-is),
+and `residency.get` for one client.
+
+**Variables:**
 
 | Name | Kind | Purpose |
 | --- | --- | --- |
-| `AI_GATEWAY_ID` | var | Send every model call through this AI Gateway (needed for usage and spend per role, and BYOK). Set by `create-composable-os` and the updater to the gateway they create |
-| `CLOUDFLARE_ACCOUNT_ID` | var | Your account id: AI Gateway's unified endpoint for non-Workers-AI providers (without it they are called directly), and Settings → Platform → AI's Cloudflare API calls |
-| `AI_MODEL_ROLES` | var | Deploy-config layer of the registry: JSON, e.g. `{"summarise":{"provider":"openai","model":"gpt-4.1-mini"}}`. Admin overrides in Settings → Platform → AI win over it. Set per deployment with `create-composable-os --model-roles` or `COS_AI_MODEL_ROLES` (a preset such as `deepseek-flash` or `workers-deepseek-flash`, a JSON file or inline JSON); on a host of many clients, `cos fleet install --model-roles` for every client; leave the committed value empty |
+| `AI_BEDROCK` | var | `true`: the host calls Bedrock (set by `cos fleet install`), as the fleet's host role from its credentials file (`COS_AWS_CREDENTIALS_FILE`) |
+| `COS_AWS_CREDENTIALS_FILE` | var | The fleet's host-role credentials file on the box (stage 70), in place of the box's own role |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | secret | A developer's run against Bedrock with their own temporary keys (`.dev.vars`). Never on the box |
+| `AI_MODEL_ROLES` | var | The deploy layer of the registry: JSON, e.g. `{"summarise":{"provider":"openai","model":"gpt-4.1-mini"}}`. Admin overrides in Settings → AI win over it. On a fleet, `cos fleet install --model-roles` sets it for every client |
 | `AI_PROVIDERS` | var | Base URL for `openai-compatible`: `{"openai-compatible":{"baseURL":"https://…/v1"}}` |
-| `AI_GATEWAY_BYOK` | var | Providers whose key AI Gateway holds as BYOK, comma-separated, e.g. `deepseek`. Set by `create-composable-os --provider-key`. Names only, never keys |
-| `VECTORIZE_DIMENSIONS` | var | The Vectorize index's size. Default `384` |
-| `AI_SECRET_SCRIPTS` | var | Workers that Settings → Platform → AI stores provider keys on. Default `crm-app,crm-runner` |
-| `CLOUDFLARE_API_TOKEN` | secret (crm-app) | Settings → Platform → AI's token (deploy script: set `COS_AI_ADMIN_TOKEN`). See permissions below |
-| `AI_GATEWAY_TOKEN` | secret (both Workers) | The gateway's token (AI Gateway Run and Workers AI Read), sent as `cf-aig-authorization`, and as `Authorization` for Workers AI over REST. Generated by `create-composable-os` and the updater |
-| `AI_GATEWAY_REST` | var | `true` when `AI_GATEWAY_TOKEN` can call Workers AI: Workers AI then goes over REST through the gateway with prompt and response logging off ([ADR 0330](adr/0330-self-hosted-workers-ai-over-rest.md)). Set by `create-composable-os` and the updater; empty keeps Workers AI on the binding |
-| `AI_KEY_OPENAI`, `AI_KEY_GOOGLE`, `AI_KEY_OPENROUTER`, `AI_KEY_DEEPSEEK`, `AI_KEY_ANTHROPIC`, `AI_KEY_CUSTOM` | secrets (both Workers) | Provider keys, when not held by AI Gateway (BYOK, the default with a gateway). Sent as `Authorization: Bearer …`. Set from Settings → Platform → AI, or with `wrangler secret put` on both Workers. Never stored in the database |
-| `AI_KEY_ASSEMBLYAI` | secret (both Workers) | AssemblyAI's key, for the speech roles `transcribe` and `speak` ([ADR 0351](adr/0351-assistant-model-roles.md)). Voice is off until it is set; it does not make text AI "configured". Stored as a secret (AssemblyAI is called directly, not through AI Gateway). Set from Settings → Platform → AI or with `wrangler secret put`. Never stored in the database |
-| `TYPESAFE_API_KEY` | secret (both Workers) | The judge's key (Jev, [ADR 0230](adr/0230-jev-as-the-typed-judge.md)), when AI Gateway does not hold it. `wrangler secret put TYPESAFE_API_KEY` on both Workers, or Add key in Settings → Platform → AI's Judge section (needs the Cloudflare API access that provider keys need; [ADR 0234](adr/0234-judge-settings-spend-and-key.md)). Without it and without `JUDGE_BYOK`, the judge is off and nothing changes. Never stored in the database, logged or returned |
-| `JUDGE_BYOK` | var | `true` when AI Gateway holds TypeSafe's key as BYOK under the custom provider `custom-typesafe` (installs create it, inert without a key). Set by `create-composable-os --provider-key typesafe=…` |
-| `JUDGE_PLACEMENTS` | var | The deploy layer of the judge's placement switches, JSON, e.g. `{"summary.statements":true,"outbound.message":true,"sync.jobChange":true}` to turn on the placements that send record content (off in a fresh install; [ADR 0232](adr/0232-judge-defaults-and-user-decisions.md)). Set it on both Workers: crm-app checks summaries, crm-runner checks outbound messages and synced signatures. Ignored for record-content placements on a hosted deployment Admins override it in Settings → Platform → AI. TypeSafe processes in the US with zero retention only on request: ask for it before turning record-content placements on for anyone else's data |
-| `AI_FAKE_VOICE` | var | Local development and e2e only (`.dev.vars`): stand-in speech providers, with no key and no network. Wins over `AI_KEY_ASSEMBLYAI`. Never set it in production |
-| `AI_FAKE_MODEL` | var | Local development and e2e only (`.dev.vars`): deterministic stand-ins for every role and in-memory vectors when there is no `ai` binding. Never set it in production |
+| `AI_KEY_OPENAI`, `AI_KEY_GOOGLE`, `AI_KEY_OPENROUTER`, `AI_KEY_DEEPSEEK`, `AI_KEY_ANTHROPIC`, `AI_KEY_CUSTOM` | secret | A provider's key, set by the operator (`cos client secret set`). Never stored in the database |
+| `AI_KEY_ASSEMBLYAI` | secret | AssemblyAI's key, for the speech roles `transcribe` and `speak` ([ADR 0351](adr/0351-assistant-model-roles.md)). Voice is off until it is set |
+| `TYPESAFE_API_KEY` | secret | The judge's key (Jev, [ADR 0230](adr/0230-jev-as-the-typed-judge.md)). Without it the judge is off. Never stored in the database, logged or returned |
+| `JUDGE_PLACEMENTS` | var | The deploy layer of the judge's placement switches, JSON ([ADR 0232](adr/0232-judge-defaults-and-user-decisions.md)). TypeSafe processes in the US, with zero retention only on request: ask for it before turning on placements that send record content for anyone else's data |
+| `JUDGE_HOSTED` | var | `true` on a fleet: the judge's record-content placements stay off |
+| `COS_BUILD_MONTHLY_USD` | var | The builder's monthly allowance in US dollars, per client on a fleet |
+| `AI_FAKE_MODEL` | var | Local development and e2e only (`.dev.vars`): deterministic stand-ins for every role and vectors in memory, with Bedrock off. Never in production |
+| `AI_FAKE_VOICE` | var | Local development and e2e only: stand-in speech providers, no key and no network. Never in production |
 
-**Settings → Platform → AI's API token** (`CLOUDFLARE_API_TOKEN` on crm-app). Create a custom token scoped
-to your account with:
-
-- Account → **AI Gateway → Edit** and Account → **Secrets Store → Edit**: store keys in AI Gateway
-  (BYOK). This is the key form's default when the deployment has a gateway;
-- Account → **Workers Scripts → Edit**: store provider keys as Workers secrets instead (each save
-  creates a new version of crm-app and crm-runner with the secret);
-- Account → **AI Gateway → Read**: usage and spend per role.
-
-Leave it unset and Settings → Platform → AI shows these instructions instead of the key form; keys can still
-be set with `wrangler secret put AI_KEY_OPENAI --name crm-app` (and `--name crm-runner`).
-No role defaults to a third-party provider: every shipped default is a Workers AI model, so a
-deployment needs no third-party key.
-
-### AI Gateway
-
-All AI calls go through AI Gateway by default (ADR 0180), and provider keys are stored there as
-BYOK. With AI on, `create-composable-os` (install and re-run), `cos upgrade` and Settings → Platform → Updates each
-check the following and create whatever is missing:
-
-- **A gateway per deployment**, named after the install (`crm` for `crm-app`; `--ai-gateway <id>`
-  to choose). It has logging on and **authentication on**. An existing gateway with that id is
-  reused, and its logging and authentication are turned on if they were off.
-- **Custom providers** listed in `apps/app/deploy-inputs.json` under `aiGateway.customProviders`.
-  None ship: the optional providers the registry knows (OpenAI, Google AI Studio, OpenRouter,
-  DeepSeek, Anthropic) are built in to AI Gateway (ADR 0192).
-- **`AI_GATEWAY_ID`** on crm-app and crm-runner, and **`AI_GATEWAY_TOKEN`** on both. The token is
-  an account API token with only **AI Gateway Run** and **Workers AI Read**, scoped to the
-  account, generated once and created again only if a Worker has lost it. A token generated
-  before ADR 0330 (AI Gateway Run only) is replaced once, and the old one deleted after the new
-  one is deployed. Other providers send it as `cf-aig-authorization`.
-- **`AI_GATEWAY_REST=true`** on both, once the token can call Workers AI (ADR 0330). Workers AI
-  (the default for every role) then goes over REST through the gateway with prompt and response
-  logging off. Metadata, tokens and cost are still logged, so Settings → Platform → AI's usage works.
-
-**How calls are routed** (ADR 0203, ADR 0330). Workers AI, with `AI_GATEWAY_REST`:
-`https://api.cloudflare.com/client/v4/accounts/<account>/ai/v1/chat/completions` (and
-`…/ai/v1/embeddings`) with `cf-aig-gateway-id: <gateway>`, `cf-aig-collect-log-payload: false`,
-the role in `cf-aig-metadata` and the gateway token. Without it, the `ai` binding with its
-`gateway` option, which logs prompts and responses in the gateway (the binding cannot turn off
-payload logging alone). Other built-in providers: the gateway's unified endpoint
-`https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/compat/chat/completions`, with the model
-as `provider/model` (`deepseek/deepseek-flash`, `openai/gpt-4.1-mini`,
-`google-ai-studio/gemini-2.5-flash`). Embeddings from a third-party provider use its native
-gateway path. Every gateway call carries `cf-aig-metadata: {"role": …}` for usage per role. With
-BYOK no provider `Authorization` header is sent, so the gateway adds the stored key. With
-`--ai-gateway off` (no `AI_GATEWAY_ID`) Workers AI is called over the binding directly and other
-providers at their own URL, with a key from a Workers secret.
-
-Permissions: the table in [Installing](#installing-npx-composable-oscli-install). If the token lacks
-AI Gateway Edit, the install still finishes: it warns and calls Workers AI directly. If it lacks
-Account API Tokens Edit, the gateway is still created, but you must set `AI_GATEWAY_TOKEN` yourself.
-To do that, create a token with Account → **AI Gateway → Run** and Account → **Workers AI → Read**
-and pass it with `--secret AI_GATEWAY_TOKEN=…` (it goes on both Workers). The installer checks a
-supplied token by listing one Workers AI model with it: if that is refused, Workers AI stays on the
-binding (prompts logged) and it says so. An upgrade whose token lacks Account API Tokens Edit
-keeps an older Run-only token and Workers AI on the binding, with a warning. `--ai-gateway off` turns all of this off.
-Uninstall deletes the gateway only if the install created it.
-
-**Provider keys (BYOK).** A provider that AI Gateway supports natively, such as `deepseek`,
-`openai` or `google-ai-studio`, needs only a key:
-
-```sh
-npx @composable-os/cli install --provider-key deepseek=<DEEPSEEK_API_KEY>   # re-run install; never printed
-npx @composable-os/cli install --provider-key openai=<OPENAI_API_KEY>
-```
-
-This also adds the provider to `AI_GATEWAY_BYOK` on both Workers, so the model registry knows the
-gateway holds its key. You can also add a key later in **Settings → Platform → AI** (it stores keys in the
-gateway by default, the same way, and records the provider itself), or in the dashboard (AI
-Gateway → your gateway → Provider keys). In the dashboard case, also add the provider to
-`AI_GATEWAY_BYOK`. A key is replaced, never
-duplicated, and is never written to the database, a Worker or the output. Code that needs to store a key
-calls `setGatewayProviderKey(accountId, gatewayId, provider, key)` on `@composable-os/release`'s
-`CloudflareClient`. Storing keys needs **Secrets Store: Edit** and **AI Gateway: Edit**.
-
-**Adding a custom provider.** For a provider AI Gateway does not have built in, add an entry to
-`aiGateway.customProviders` in `apps/app/deploy-inputs.json`, then build a release and upgrade:
-
-```json
-{ "slug": "example-llm", "name": "Example LLM", "baseUrl": "https://llm.example.com" }
-```
-
-The slug is lowercase, without the `custom-` prefix, and the base URL is the API root (`https://`
-only): the gateway appends the request path to it. It is called as `custom-<slug>`, and
-`--provider-key example-llm=<key>` stores its key under that name, and so does Settings → Platform → AI's key
-form (provider "AI Gateway custom provider", slug `example-llm`). You can also create one by hand
-in the dashboard (AI Gateway → Custom providers). In the model registry a role names it with the
-provider `custom` and the gateway's model id, `custom-<slug>/<model>`, and declares the model's
-capabilities (ADR 0203), e.g. in `AI_MODEL_ROLES`:
-
-```json
-{ "assistant.core": { "provider": "custom", "model": "custom-example-llm/some-model",
-  "capabilities": { "chat": true, "toolUse": true, "jsonSchema": false, "jsonObject": true,
-    "vision": false, "embedding": false, "contextTokens": 128000 } } }
-```
-
-A custom provider is reached only through the gateway (its key is always BYOK).
-
-### Using DeepSeek for every role
-
-The shipped defaults put every text role on Workers AI. One deployment can instead run every text
-role on **DeepSeek V4.1 Flash** (`deepseek-flash`, on DeepSeek's own platform),
-through AI Gateway, with each role's Workers AI default as its fallback. `embed` stays on Workers
-AI (`bge-small-en-v1.5`, 384 dims), because DeepSeek has no embedding model, and the speech roles
-stay on AssemblyAI. This is the
-**`deepseek-flash` model role preset** (ADR 0192). It is per-deployment config: nothing is
-committed and the shipped defaults do not change.
-
-| Role | Model | Fallback | Thinking |
-| --- | --- | --- | --- |
-| build, summarise, extract, classify, vision, dictation.cleanup | deepseek-flash | the role's Workers AI default | off |
-| assistant.core, assistant.subagent, review | deepseek-flash | the role's Workers AI default | on |
-| embed | bge-small-en-v1.5 (Workers AI) | none | |
-| transcribe, speak | AssemblyAI (needs `AI_KEY_ASSEMBLYAI`) | none | |
-
-`AI_MODEL_ROLES` still accepts the old role name `assistant` and reads it as `assistant.core`,
-with a deprecation warning in the logs ([ADR 0351](adr/0351-assistant-model-roles.md)). A layer
-that sets `assistant.core` and not `assistant.subagent` or `dictation.cleanup` gives them the same
-model (dictation keeps thinking off).
-
-**With `create-composable-os`** (recommended). This needs a release that includes ADR 0192: an older
-release's Workers do not know the `deepseek` provider and ignore the preset.
-
-1. Create an API key on the DeepSeek platform (https://platform.deepseek.com).
-2. Make sure the install token has **AI Gateway: Edit** and **Secrets Store: Edit** (the table in
-   [Installing](#installing-npx-composable-oscli-install)).
-3. Re-run the install against the deployment. A re-run repairs and keeps everything else, and on
-   a new account it installs:
-
-   ```sh
-   npx @composable-os/cli install --model-roles deepseek-flash --provider-key deepseek="$DEEPSEEK_API_KEY"
-   ```
-
-   This does three things:
-   - stores the key in the deployment's AI Gateway as BYOK, under the built-in `deepseek`
-     provider;
-   - sets `AI_GATEWAY_BYOK=deepseek` and the preset's `AI_MODEL_ROLES` on crm-app and crm-runner;
-   - records both in the deployment state, so `cos upgrade` and Settings → Platform → Updates keep them.
-
-   The key is never printed or written to the database or a Worker.
-4. Open **Settings → Platform → AI**. Each role except `embed` shows `deepseek-flash` with source
-   "deploy", and DeepSeek shows as ready (BYOK). Press **Test** on a role to check it.
-
-To go back to the shipped defaults, run `npx @composable-os/cli install --model-roles default`. The key stays in
-the gateway until you delete it there. Settings → Platform → AI overrides still win role by role, and
-`--model-roles` also takes a JSON file or inline JSON in the same shape as `AI_MODEL_ROLES`. It is
-checked when you run it, and a model a role cannot use fails the command.
-
-**Things to know.**
-- **The `review` role is no longer independent.** The policy adjudicator (ADR 0031) is meant to
-  judge with a different model from the assistant's. With this preset both are `deepseek-flash`.
-  Before you switch the adjudicator from shadow to active, consider overriding `review` in
-  Settings → Platform → AI (for example, back to `@cf/openai/gpt-oss-120b`).
-- `deepseek-flash` is an alias that tracks DeepSeek's latest Flash model, so its behaviour can
-  change under the same name.
-- DeepSeek supports JSON mode but not `json_schema`, tool calls, image input and a
-  1,048,576-token context. The JSON roles parse and validate their output, so JSON mode is
-  enough (ADR 0192).
-- If DeepSeek has no key (no BYOK and no `AI_KEY_DEEPSEEK`), its roles fail with "not
-  configured" rather than falling back. The fallback is used when a DeepSeek call fails.
-
-### DeepSeek on Workers AI, with no key (`workers-deepseek-flash`)
-
-The same model, DeepSeek V4.1 Flash, is also hosted by Cloudflare as a Workers AI model,
-`@cf/deepseek-ai/deepseek-v4.1-flash-1017`. The **`workers-deepseek-flash` preset** puts the text
-roles on it through the deployment's own Workers AI (the `AI` binding, or Workers AI's REST endpoint
-through the deployment's gateway): **no DeepSeek key, no BYOK, no third-party provider**
-([ADR 1003](adr/1003-deepseek-flash-on-workers-ai-and-a-fleets-model-roles.md)). It is a different
-preset from `deepseek-flash` (DeepSeek's own platform), which is unchanged.
-
-| Role | Model | Fallback | Thinking |
-| --- | --- | --- | --- |
-| build, summarise, extract, classify, vision, dictation.cleanup | DeepSeek V4.1 Flash (Workers AI) | the role's Workers AI default | off (`reasoning_effort: none`) |
-| assistant.core, assistant.subagent | DeepSeek V4.1 Flash (Workers AI) | the role's Workers AI default | the model's default (`high`) |
-| review | gpt-oss 120B (the shipped default) | Llama 3.3 70B | |
-| embed | bge-small-en-v1.5 (Workers AI) | none | |
-| transcribe, speak | AssemblyAI (needs `AI_KEY_ASSEMBLYAI`) | none | |
-
-- **`review` keeps its own model**, so the policy adjudicator is independent of the assistant
-  (ADR 0031), unlike `deepseek-flash`.
-- **It needs the Workers Paid plan** (or prepaid AI Gateway credits): Cloudflare does not serve
-  this model on Workers Free. Without it, its calls fail and each role answers from its fallback.
-- **Price**: $0.30 per million input tokens, $0.006 per million cached input tokens, $1.20 per
-  million output tokens (Cloudflare's model page and pricing page, read 2026-12-01).
-- **What is from the documentation and not probed yet** (no account was used to build this):
-  `json_schema` output, image input, thinking with multi-turn tool calls (DeepSeek's own API needs
-  the reasoning passed back; Workers AI's schema has no field for it), and whether
-  `reasoning_effort: "none"` alone turns thinking off (the model also lists
-  `chat_template_kwargs.enable_thinking`). Press **Test** on each role in Settings → Platform → AI,
-  and ask the assistant something that calls two tools in a row, before relying on it.
-- Thinking (ADR 0351) is sent as the model's `reasoning_effort`: off is `none`, `low` is `low`,
-  `medium` and `high` are `high`; on sends nothing (the model's default, `high`).
-
-On one deployment: `npx @composable-os/cli install --model-roles workers-deepseek-flash` (a re-run).
-On a host of many clients:
-`cos fleet install --model-roles workers-deepseek-flash` ([A host of many
-clients](#a-host-of-many-clients-stage-66-steps-7-and-8)), on AWS through [cos fleet](#a-host-of-many-clients-on-aws-stage-70).
-
-**Real-model checks.** The semantic search relevance set runs against the real embedding model
-with `CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… pnpm --filter @composable-os/core relevance:real`
-(a token with Workers AI Read). The eval harnesses in `evals/` take their default model from the
-registry's `assistant.core` role.
-
-## Cloudflare Access
-
-1. Create a self-hosted Access application for the app's hostname and copy its AUD tag.
-2. Set `IDENTITY_PROVIDER` to `cloudflare-access` in `apps/app/wrangler.jsonc`.
-3. Set the `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` secrets, then deploy.
-
-Every request is then admitted only with a valid `Cf-Access-Jwt-Assertion` header (or
-`CF_Authorization` cookie) signed by your team, for your application. Protect every hostname the
-Worker answers on (including `workers.dev`, or turn it off), since requests without the JWT are
-rejected but should never get that far.
-
-The desk origin (`desk.` before the host's name, ADR 0649) is a hostname of its own: leave it out
-of the Access application. The tablet holds no Access sign-in, and the desk origin's own handler
-serves only the tablet's two pages and its calls (an enrolled device's credential and a session a
-person on the staff started), never an admin page, and refuses a call that carries a staff
-session.
-
-### What stays behind Access, and what is bypassed
-
-A host that only staff use needs only the MCP bypass below. A **client host** also serves
-customers, the public, payment providers and other outside callers, who never pass Access. Add a
-second Access application on the same hostname with a **Bypass** policy (Include: Everyone) for
-the paths below; Access applies the most specific application's path, so everything else stays
-behind the first application. The list is `apps/app/src/server/access-layout.ts`, and
-`apps/app/test-node/access-layout.test.ts` fails when a route is added that it does not account
-for.
-
-| Path | When | How it authenticates without Access |
-| --- | --- | --- |
-| `/api/v1/*` | always | The HTTP surface decides the caller itself: a native app's bearer token (looked up by hash), a customer cookie signed with `CUSTOMER_AUTH_SECRET`, or an Access JWT verified against your team's keys, issuer and AUD, never trusted unverified. Anything else is the public. Browsers from other origins are refused unless in `API_ALLOWED_ORIGINS`, and a staff cookie from any origin but the host's own is refused there too (ADR 0660). Native sign-in routes take a code and store only hashes. `/api/v1/media/<id>` is a published post's picture for a phone or any outside caller: served only when content they may read shows it (`media.serve`). `POST /api/v1/media` is an upload by a staff device token only (`cos content import`, ADR 0470), and `POST /api/v1/media/<id>/captions` a video's captions the same way (`cos courses import`, ADR 0495): no cookie is taken there |
-| `/api/v1/staffing/feed/*` | always (inside `/api/v1/*`; listed so it stays bypassed) | A staff member's private calendar feed (stage 45, ADR 0628), polled by a calendar app that cannot sign in: the 32-byte random token in the address is the credential, looked up by its SHA-256 (the host keeps nothing else of it); only that person's own shifts, while their account is active and holds the Rostering permission; any other token or path is a 404 like a missing route; limited per token and per address. Cloudflare's own request logs record URLs when Workers Logs are on, so an account member reading them could see a feed's address: turn invocation logs off if that matters, and a person can always rotate theirs |
-| `/api/v1/me/feed/*` | always (inside `/api/v1/*`; listed so it stays bypassed) | A customer's private calendar feed (stage 62, ADR 0890), the same way: the token's SHA-256 looked up in its own table (a staff feed's token opens nothing here), answering only that customer's and their live dependants' bookings, read as the customer, while the account is active; any other token or path is a 404 like a missing route; limited per token and per address. The same note on request logs holds |
-| `/api/customer-auth/*` | customers | Customer sign-in by emailed code, its own secret and tables |
-| `/api/practitioner-auth/*` | outside practitioners | Practitioner sign-in by emailed code (stage 43, ADR 0581): invited or active accounts only, a key derived from `CUSTOMER_AUTH_SECRET`, its own tables |
-| `/api/health` | always | Health and version only (`cos deploy` and monitors read it) |
-| `/gatekeeper/payments/in/*` | payments | The provider's webhook signature (`STRIPE_WEBHOOK_SECRET`) |
-| `/gatekeeper/text/in/*` | text messages | The text provider's webhook signature (receipts and STOP, START and HELP replies) |
-| `/gatekeeper/webhook/in/*` | inbound webhooks | Each endpoint's own signing secret |
-| `/gatekeeper/google/callback`, `/gatekeeper/microsoft/callback` | Google or Outlook calendars | A person's browser back from the provider's consent page: the flow's single-use state, checked against the hash the connection stored, and the code it carries traded with the PKCE verifier the connection sealed (stage 73 step 8) |
-| `/mcp`, `/oauth/token`, `/oauth/register`, `/.well-known/*` | MCP clients | MCP's own OAuth 2.1 bearer tokens and PKCE codes |
-| `/buy`, `/order/*`, `/_serverFn/*`, `/assets/*` | customers buy on the host's own pages | The guest pages call the surface as the public; an order page needs the order's token; a server function needs a verified staff principal unless it is in a `*.public.ts` file; assets are public |
-| `/f/*` | the Forms pack is installed | A form's own page (stage 29, ADR 0728), for a link or a QR code: public by nature. Its calls go to the HTTP surface through the client-app binding's door, as a customer by their verified cookie or the public, never staff; the form door checks the form is open to them, Turnstile, the fill time and the caps. Never framed or cached, no cookie set |
-| `/form` | the Forms pack is installed (personal links are emailed whatever else the host serves) | A personal link's page (ADR 0723), when Settings → Your business → Routine email names the host's own address as the business's site: the 32-byte random token in its address (only its SHA-256 kept) is the only credential, for one Person and one form, used once and only by the send. **Bypass it**: behind Access the token would go into Access's login redirect. Cloudflare's own request logs record the first request's address, token included, when Workers Logs are on, so an account member reading them could see an unused link: turn invocation logs off if that matters (on the host and on the web app's Worker, which serves the same page) |
-| `/gatekeeper/payments/fake/pay/*` | test environments only | The fake provider's checkout page (`PAYMENTS_FAKE_PROVIDER=true`), never live |
-
-Behind Access: the staff app (every page), `/sign-in`, `/api/auth/*`, the assistant
-(`/api/assistant/*`), Build (`/build`, `/api/build/*`), support access (`/support/*`), `/oauth/consent` (where a person signs in for
-MCP), `/connect/handoff`, `/api/media/*` (the media library: staff upload and view pictures; a company's
-site shows its pictures through its own `/api/media/<id>` route over the binding, and a phone asks
-`/api/v1/media/<id>`), `/api/agreements/*` (staff download a signed agreement's PDF and a
-version's blank form; a customer downloads their own at `/api/v1/agreements/…` or over the
-binding), `/api/files/*` (a note's photos and PDFs, served only to staff who may read the note;
-a staff phone asks `/api/v1/files/<id>`), `/blocks` (development only; nothing there when deployed), `/native/staff-sign-in` (a native app's staff sign-in in the system
-browser), and every other `/gatekeeper/*` route: OAuth callbacks and connect pages open in a staff
-member's browser, which carries the Access cookie.
-
-None of the bypassed paths reads an Access header it would no longer receive: only the identity
-adapter reads `Cf-Access-Jwt-Assertion` or `CF_Authorization`, and only to verify it. On a
-bypassed path a staff member's browser may still send the `CF_Authorization` cookie, which is
-verified as anywhere else; a cross-site page cannot use it, because the surface refuses an origin
-it does not list.
-
-`cos content import`, `cos courses import` and the other import commands, `cos rostering import` among them ([docs/importing.md](importing.md)), sign staff in through the system browser
-under Access: add `http://127.0.0.1/cos-sign-in` (no port) to `NATIVE_REDIRECT_URIS`, and the
-command's one-time code comes back to whichever port it listens on.
-
-Under Access, staff are added by invite as above (the invite sets the role; Access decides who gets
-in), and a native app's staff sign-in uses the system browser: set `NATIVE_REDIRECT_URIS` to the
-app's address.
+**Real-model checks.** The search relevance set runs against the real embed model with
+`RELEVANCE_REAL=1` and Bedrock keys in the shell (`pnpm --filter @composable-os/core
+relevance:real`). The eval harnesses in `evals/` take their default model from the registry's
+`assistant.core` role.
 
 ## From source
 
@@ -1329,8 +1063,7 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   - the **Vectorize index** for semantic search (each client's vectors kept apart in it), and the
     **Workers AI binding** on the app and the runner (no Cloudflare permission beyond Workers
     Scripts Edit and Vectorize Edit);
-  - the deployment's **AI Gateway** and its own token, as for a single-client install ([AI
-    Gateway](#ai-gateway)), when the install token has AI Gateway Edit and can make tokens.
+  - the deployment's **AI Gateway** and its own token, as for a single-client install, when the install token has AI Gateway Edit and can make tokens.
     Without them the install still finishes, with a warning: no gateway (and Workers AI over the
     binding, unlogged), or a gateway without its token (Workers AI over the binding *through* the
     gateway, which then logs prompts and replies: ADR 0330). So give the token both or neither.
@@ -1698,28 +1431,3 @@ Save a screenshot of each numbered step to `docs/stages/assets/stage-8-manual/NN
 
 The automated equivalent in a dedicated test account is `.github/workflows/install-test.yml`
 (ADR 0168); create its secrets with `bash scripts/setup-ci-cloudflare.sh`.
-
-### Verify on a real account: Workers AI over REST (ADR 0330)
-
-**Status: not yet run.** The fakes cannot show these; check each on a real self-hosted install
-before relying on "no prompts in AI Gateway logs".
-
-1. **The token.** After an install, the dashboard (Manage account → Account API Tokens) shows
-   `<gateway> AI Gateway (CRM)` with exactly **AI Gateway Run** and **Workers AI Read**
-   on the account. If the install token could not create it (Cloudflare may require the creating
-   token to hold Workers AI itself), the install says so: add **Workers AI: Read** to the install
-   token, or supply one with `--secret AI_GATEWAY_TOKEN=…`.
-2. **Chat over REST.** Settings → AI → Test on a Workers AI role answers `OK`. Then AI Gateway →
-   your gateway → Logs shows the call with model `@cf/…`, tokens, cost and metadata
-   `{"role": …}`, **and no request or response body**. A `401`/`403` from `api.cloudflare.com`
-   means the token lacks Workers AI Read; an AI Gateway authentication error means the gateway
-   also needs `cf-aig-authorization` in a form we do not send (we send it with the same token).
-3. **Embeddings over REST.** Settings → AI → Test on `embed` answers `384-dimension vector`, and the
-   gateway's logs show the embeddings call without its input. If embeddings reach Workers AI but
-   are **not** in the gateway's logs, `cf-aig-gateway-id` is not honoured on `/ai/v1/embeddings`:
-   the call still works and logs nothing, but usage for `embed` is missing.
-4. **Usage.** Settings → AI → Usage shows Workers AI calls per role with tokens and cost.
-5. **Upgrade of an older install.** On an install from before ADR 0330, `npx @composable-os/cli install
-   upgrade` (or Settings → Platform → Updates) prints `AI_GATEWAY_TOKEN: replaced`; the old token is gone from
-   the dashboard afterwards and `AI_GATEWAY_REST` is `true` on crm-app and crm-runner.
-6. **`--ai-gateway off`.** Workers AI still answers (binding), and `AI_GATEWAY_REST` is empty.

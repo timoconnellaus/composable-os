@@ -1,9 +1,8 @@
 // The identity middleware's decisions (src/server/identity.ts), run in workerd against real Postgres.
 
-import { ACCESS_JWT_HEADER, awaitingFirstUser, type IdentityEnv } from "@composable-os/auth";
+import { awaitingFirstUser, type IdentityEnv } from "@composable-os/auth";
 import { env } from "@composable-os/db/testing/env";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { AUD, createAccessKeys, TEAM } from "../../../packages/auth/test/access-jwt.ts";
+import { describe, expect, it } from "vitest";
 import { authorize, isPublicPath, refusesAnonymous } from "../src/server/identity.ts";
 
 const ORIGIN = "https://crm.example.com";
@@ -12,62 +11,6 @@ const page = { handlerType: "router" } as const;
 function get(path: string, headers: Record<string, string> = {}) {
   return new Request(`${ORIGIN}${path}`, { headers });
 }
-
-describe("with IDENTITY_PROVIDER=cloudflare-access", () => {
-  let keys: Awaited<ReturnType<typeof createAccessKeys>>;
-  const accessEnv: IdentityEnv = {
-    ...env,
-    IDENTITY_PROVIDER: "cloudflare-access",
-    CF_ACCESS_TEAM_DOMAIN: "crm-test.cloudflareaccess.com",
-    CF_ACCESS_AUD: AUD,
-  };
-
-  beforeAll(async () => {
-    keys = await createAccessKeys();
-    // The adapter fetches the team's real JWKS URL; serve the test key there.
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = input instanceof Request ? input.url : String(input);
-      if (url === `${TEAM}/cdn-cgi/access/certs`) return Response.json(keys.jwks);
-      return new Response("unexpected fetch", { status: 500 });
-    });
-  });
-  afterAll(() => vi.restoreAllMocks());
-
-  it("admits a request carrying a valid Access JWT", async () => {
-    const token = await keys.sign({ sub: "u-1", email: "ada@example.com", name: "Ada" });
-    const result = await authorize(get("/", { [ACCESS_JWT_HEADER]: token }), accessEnv, page);
-    expect(result).toEqual({
-      ok: true,
-      principal: { userId: "u-1", email: "ada@example.com", name: "Ada", roles: [] },
-    });
-  });
-
-  it("rejects a page request without a JWT", async () => {
-    const result = await authorize(get("/"), accessEnv, page);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.response.status).toBe(401);
-  });
-
-  it("rejects an API request with a JWT for another application", async () => {
-    const token = await keys.sign(
-      { sub: "u-1", email: "a@example.com" },
-      { audience: "other-app" },
-    );
-    const result = await authorize(
-      get("/api/anything", { [ACCESS_JWT_HEADER]: token }),
-      accessEnv,
-      page,
-    );
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.response.status).toBe(401);
-  });
-
-  it("passes a server function call without a JWT on with no Principal", async () => {
-    // Its own middleware (start.ts) refuses it unless its file is *.public.ts.
-    const result = await authorize(get("/_serverFn/x"), accessEnv, { handlerType: "serverFn" });
-    expect(result).toEqual({ ok: true, principal: null });
-  });
-});
 
 describe("with IDENTITY_PROVIDER=better-auth", () => {
   // Sign-up closed, as on a clean checkout, whatever a local .dev.vars says (`pnpm dev` opens it).

@@ -321,7 +321,7 @@ describe("a door account signs in natively", () => {
       role: "member",
       packRole: "doorfix.door",
     });
-    expect(invited).toMatchObject({ role: "viewer", packRole: "doorfix.door", signIn: "code" });
+    expect(invited).toMatchObject({ role: "viewer", packRole: "doorfix.door" });
   });
 
   it("signs in by code with no cookie and holds only the role's operations", async () => {

@@ -105,7 +105,7 @@ and nothing stronger than the repository shows:
   coach's too) and Checklist history (the managers); the Rostering lines say checklists also work
   with no roster, and the web screens' "not yet tried on a live host" covers them. The app's screens are still "not yet
   tried on phones", the web screens "not yet tried on a live host" (nothing has run on a deployed
-  host behind Cloudflare Access), and the calendar address "not yet tried in phone calendars".
+  host), and the calendar address "not yet tried in phone calendars".
 - Knowledge (stage 38) is on row 5 and G4 since its screens were built (step 6, ADR 0708). Its
   cards drop a "Not built yet" item as its step merges: the roster's warning (step 4), the
   assistant answering from procedures (step 7), training courses for staff (steps 10a and 10b); a
