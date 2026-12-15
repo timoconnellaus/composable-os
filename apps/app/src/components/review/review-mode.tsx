@@ -1,0 +1,526 @@
+// Review mode on the web (stage 98, ADR 1320; the mockups in .kim/mockups/platform/review/). For
+// whoever may review (the Feedback pack installed, a test environment, feedback:review): the
+// Review button in the top bar turns it on; then the element under the pointer is outlined with its
+// name, a click pins a comment there instead of pressing, the pins already made on this screen
+// show, and a side panel lists every comment not done. Its own parts are marked `data-review-ui`
+// and are never pinned.
+import {
+  CommentGroups,
+  type CommentRow,
+  CommentThread,
+  ReviewComposer,
+  ReviewOutline,
+  ReviewPinButton,
+  ReviewToggle,
+  type ThreadEntry,
+} from "@composable-os/ui/components/review";
+import { SidePanel } from "@composable-os/ui/components/side-panel";
+import { COS_ATTRIBUTE, type CosName, nameChain, screenName } from "@composable-os/ui/lib/cos-name";
+import { useRouter } from "@tanstack/react-router";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
+import {
+  problemOf,
+  type ReviewComment,
+  type ReviewCommentFull,
+  useAddComment,
+  useDoneComment,
+  useMoveComment,
+  useReply,
+  useReviewComment,
+  useReviewComments,
+} from "#/components/review/api";
+import { captured, installCapture } from "#/components/review/capture";
+import { takePicture } from "#/components/review/picture";
+import { formatRelative } from "#/lib/format";
+
+/** Review mode's own parts carry this; nothing inside them is pinned. */
+const UI = "data-review-ui";
+const ON_KEY = "cos-review-on";
+
+interface Review {
+  /** Whoever may review: the Review button shows. */
+  available: boolean;
+  on: boolean;
+  setOn: (on: boolean) => void;
+  waiting: number;
+}
+
+const ReviewContext = createContext<Review>({
+  available: false,
+  on: false,
+  setOn: () => {},
+  waiting: 0,
+});
+
+/** Review mode for the page it wraps; `role` is the role the reviewer is signed in with. */
+export function ReviewProvider({ role, children }: { role: string | null; children: ReactNode }) {
+  useEffect(installCapture, []);
+  const list = useReviewComments();
+  const available = list.isSuccess;
+  const [on, setOnState] = useState(false);
+  useEffect(() => {
+    if (available && sessionStorage.getItem(ON_KEY) === "1") setOnState(true);
+  }, [available]);
+  const setOn = useCallback((next: boolean) => {
+    sessionStorage.setItem(ON_KEY, next ? "1" : "0");
+    setOnState(next);
+  }, []);
+  const value = useMemo(
+    () => ({ available, on: available && on, setOn, waiting: list.data?.waiting ?? 0 }),
+    [available, on, setOn, list.data?.waiting],
+  );
+  return (
+    <ReviewContext.Provider value={value}>
+      {children}
+      {value.on && <ReviewLayer comments={list.data?.comments ?? []} role={role} />}
+    </ReviewContext.Provider>
+  );
+}
+
+/** The Review button for the top bar, for whoever may review. */
+export function ReviewButton() {
+  const { available, on, setOn, waiting } = useContext(ReviewContext);
+  if (!available) return null;
+  return (
+    <ReviewToggle
+      {...{ [UI]: "" }}
+      className="size-full"
+      on={on}
+      waiting={waiting}
+      onToggle={() => setOn(!on)}
+    />
+  );
+}
+
+// --- The layer over the page -----------------------------------------------------------------------
+
+interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+interface Target {
+  element: Element;
+  chain: CosName[];
+  box: Box;
+}
+
+interface Draft {
+  target: Target;
+  /** Where on the element, 0 to 1 from its top left. */
+  pin: { x: number; y: number };
+  /** Where the click was, in the window. */
+  at: { x: number; y: number };
+}
+
+const inUi = (node: EventTarget | null) =>
+  node instanceof Element && node.closest(`[${UI}]`) !== null;
+
+const boxOf = (element: Element): Box => {
+  const r = element.getBoundingClientRect();
+  return { left: r.left, top: r.top, width: r.width, height: r.height };
+};
+
+/** The element a pointer is on, as review mode names it: the nearest named element around it. */
+function targetOf(node: EventTarget | null): Target | null {
+  if (!(node instanceof Element) || inUi(node)) return null;
+  const element = node.closest(`[${COS_ATTRIBUTE}]`) ?? node;
+  let chain = nameChain(element, screenName(document));
+  // A page with no menu place has no screen name: its address stands for it.
+  if (chain.length === 0) chain = [`screen:${location.pathname}` as CosName];
+  return { element, chain, box: boxOf(element) };
+}
+
+/** Where a comment's element is on this screen now, if it is here. */
+function placeOf(comment: ReviewComment): Box | null {
+  if (!comment.address || !comment.element) return null;
+  try {
+    if (new URL(comment.address).pathname !== location.pathname) return null;
+  } catch {
+    return null;
+  }
+  const found = [
+    ...document.querySelectorAll(`[${COS_ATTRIBUTE}="${CSS.escape(comment.element)}"]`),
+  ];
+  if (found.length === 0) return null;
+  const screen = screenName(document);
+  const wanted = comment.chain.join(" ");
+  const element =
+    found.find((el) => nameChain(el, screen).join(" ") === wanted && !inUi(el)) ?? found[0];
+  if (!element) return null;
+  const box = boxOf(element);
+  return box.width === 0 && box.height === 0 ? null : box;
+}
+
+/** Ask to draw again when the page moves under the pins. */
+function usePageTick() {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    let frame = 0;
+    const again = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setTick((n) => n + 1));
+    };
+    window.addEventListener("scroll", again, true);
+    window.addEventListener("resize", again);
+    const observer = new MutationObserver(again);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", again, true);
+      window.removeEventListener("resize", again);
+      observer.disconnect();
+    };
+  }, []);
+}
+
+function ReviewLayer({ comments, role }: { comments: ReviewComment[]; role: string | null }) {
+  const [hover, setHover] = useState<Target | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [panel, setPanel] = useState<"list" | "closed" | string>("list");
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  usePageTick();
+
+  // While review mode is on, the page is pinned, not pressed. Its own parts work as usual, and a
+  // dialog open on the page neither closes nor takes their focus back (Radix listens on the
+  // document; these run first, on the window).
+  useEffect(() => {
+    const block = (event: Event) => {
+      if (inUi(event.target)) {
+        event.stopPropagation();
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const ownOnly = (event: Event) => {
+      if (inUi(event.target)) event.stopPropagation();
+    };
+    const focusOut = (event: FocusEvent) => {
+      if (inUi(event.relatedTarget)) event.stopPropagation();
+    };
+    const move = (event: PointerEvent) => {
+      if (draftRef.current) return;
+      setHover(targetOf(event.target));
+    };
+    const click = (event: MouseEvent) => {
+      if (inUi(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const target = targetOf(event.target);
+      if (!target) return;
+      const { box } = target;
+      setHover(null);
+      setDraft({
+        target,
+        pin: {
+          x: box.width ? Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) : 0,
+          y: box.height ? Math.min(1, Math.max(0, (event.clientY - box.top) / box.height)) : 0,
+        },
+        at: { x: event.clientX, y: event.clientY },
+      });
+    };
+    const options = { capture: true } as const;
+    for (const type of [
+      "pointerdown",
+      "mousedown",
+      "pointerup",
+      "mouseup",
+      "dblclick",
+      "contextmenu",
+    ])
+      window.addEventListener(type, block, options);
+    for (const type of ["focusin", "wheel", "touchmove"])
+      window.addEventListener(type, ownOnly, options);
+    window.addEventListener("focusout", focusOut, options);
+    window.addEventListener("pointermove", move, options);
+    window.addEventListener("click", click, options);
+    return () => {
+      for (const type of [
+        "pointerdown",
+        "mousedown",
+        "pointerup",
+        "mouseup",
+        "dblclick",
+        "contextmenu",
+      ])
+        window.removeEventListener(type, block, options);
+      for (const type of ["focusin", "wheel", "touchmove"])
+        window.removeEventListener(type, ownOnly, options);
+      window.removeEventListener("focusout", focusOut, options);
+      window.removeEventListener("pointermove", move, options);
+      window.removeEventListener("click", click, options);
+    };
+  }, []);
+
+  const here = comments
+    .map((comment) => ({ comment, box: placeOf(comment) }))
+    .filter((p): p is { comment: ReviewComment; box: Box } => p.box !== null);
+
+  return createPortal(
+    <div {...{ [UI]: "" }} className="pointer-events-none fixed inset-0 z-[1000]">
+      {hover && !draft && <ReviewOutline box={boxOf(hover.element)} name={hover.chain.at(-1)} />}
+      {here.map(({ comment, box }) => (
+        <ReviewPinButton
+          key={comment.id}
+          n={comment.number ?? 0}
+          state={comment.state}
+          waiting={comment.waiting}
+          onOpen={() => setPanel(comment.id)}
+          className="pointer-events-auto fixed"
+          style={{
+            left: box.left + (comment.pin?.x ?? 1) * box.width - 4,
+            top: box.top + (comment.pin?.y ?? 0) * box.height - 20,
+          }}
+        />
+      ))}
+      {draft && (
+        <Composer
+          draft={draft}
+          role={role}
+          onClose={() => setDraft(null)}
+          onPinned={(comment) => {
+            setDraft(null);
+            setPanel(comment.id);
+          }}
+        />
+      )}
+      {panel !== "closed" && (
+        <Panel
+          comments={comments}
+          open={panel === "list" ? null : panel}
+          onOpen={setPanel}
+          onClose={() => setPanel("closed")}
+        />
+      )}
+    </div>,
+    document.body,
+  );
+}
+
+// --- A new comment -------------------------------------------------------------------------------
+
+function Composer({
+  draft,
+  role,
+  onClose,
+  onPinned,
+}: {
+  draft: Draft;
+  role: string | null;
+  onClose: () => void;
+  onPinned: (comment: ReviewComment) => void;
+}) {
+  const [words, setWords] = useState("");
+  const add = useAddComment();
+  const box = boxOf(draft.target.element);
+  const width = 352;
+  // Inside the page, left of the side panel when it is open.
+  const right = window.innerWidth - (Number.parseFloat(document.body.style.paddingRight) || 0) * 16;
+  const left = Math.min(Math.max(8, draft.at.x + 12), right - width - 8);
+  const top = Math.min(Math.max(8, draft.at.y + 12), window.innerHeight - 260);
+  const pin = async () => {
+    const picture = await takePicture({ x: draft.at.x, y: draft.at.y });
+    const { consoleErrors, failedRequests } = captured();
+    const comment = await add.mutateAsync({
+      words: words.trim(),
+      chain: draft.target.chain,
+      pin: draft.pin,
+      address: location.href,
+      width: window.innerWidth,
+      theme: document.documentElement.classList.contains("dark") ? "dark" : "light",
+      platform: "web",
+      ...(role ? { role } : {}),
+      consoleErrors,
+      failedRequests,
+      ...(picture ? { picture } : {}),
+    });
+    onPinned(comment);
+  };
+  return (
+    <>
+      <ReviewOutline box={box} />
+      <ReviewComposer
+        className="pointer-events-auto fixed"
+        style={{ left, top }}
+        names={draft.target.chain}
+        value={words}
+        onValueChange={setWords}
+        onCancel={onClose}
+        onPin={() => void pin().catch(() => {})}
+        busy={add.isPending}
+        error={problemOf(add.error)}
+      />
+    </>
+  );
+}
+
+// --- The side panel ------------------------------------------------------------------------------
+
+const rowOf = (comment: ReviewComment): CommentRow => ({
+  n: comment.number ?? 0,
+  state: comment.state,
+  words: comment.words ?? comment.title ?? "",
+  name: comment.element ?? "",
+  who: comment.madeByName ?? "Someone",
+  when: formatRelative(comment.changedAt),
+  waiting: comment.waiting,
+});
+
+function Panel({
+  comments,
+  open,
+  onOpen,
+  onClose,
+}: {
+  comments: ReviewComment[];
+  open: string | null;
+  onOpen: (id: string) => void;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  // Beside the page, not over it (the mockups): the page gives the panel its width. On a phone it
+  // is a sheet over the lower part of the screen.
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 768px)");
+    const room = () => {
+      document.body.style.paddingRight = wide.matches ? "24rem" : "";
+    };
+    room();
+    wide.addEventListener("change", room);
+    return () => {
+      wide.removeEventListener("change", room);
+      document.body.style.paddingRight = "";
+    };
+  }, []);
+  const groups = useMemo(() => {
+    // Those waiting for you first, then by screen.
+    const waiting = comments.filter((c) => c.waiting);
+    const byScreen = new Map<string, ReviewComment[]>();
+    for (const c of comments.filter((c) => !c.waiting)) {
+      const screen = c.screen ?? "Other";
+      byScreen.set(screen, [...(byScreen.get(screen) ?? []), c]);
+    }
+    return [
+      ...(waiting.length ? [{ screen: "Waiting for you", rows: waiting.map(rowOf) }] : []),
+      ...[...byScreen].map(([screen, list]) => ({
+        screen,
+        rows: list.sort((a, b) => (a.number ?? 0) - (b.number ?? 0)).map(rowOf),
+      })),
+    ];
+  }, [comments]);
+  const openComment = (n: number) => {
+    const comment = comments.find((c) => c.number === n);
+    if (!comment) return;
+    onOpen(comment.id);
+    // A comment on another screen opens that screen, with its pin.
+    if (comment.address) {
+      const url = new URL(comment.address);
+      if (url.pathname !== location.pathname) router.history.push(url.pathname + url.search);
+    }
+  };
+  const current = comments.find((c) => c.id === open);
+  return (
+    <SidePanel
+      className="pointer-events-auto fixed top-0 right-0 h-dvh w-96 overflow-y-auto shadow-xl max-md:top-auto max-md:bottom-0 max-md:h-[62dvh] max-md:w-full max-md:rounded-t-2xl max-md:border-t max-md:border-l-0"
+      title={open ? `Comment ${current?.number ?? ""}` : `Comments · ${comments.length} open`}
+      hasMore={open !== null}
+      onMore={() => onOpen("list")}
+      moreLabel="All comments"
+      onClose={onClose}
+      closeLabel="Close"
+      content={
+        open ? (
+          <OpenComment id={open} />
+        ) : comments.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No comments yet.</p>
+        ) : (
+          <CommentGroups groups={groups} onOpen={openComment} />
+        )
+      }
+    />
+  );
+}
+
+function OpenComment({ id }: { id: string }) {
+  const comment = useReviewComment(id);
+  const [reply, setReply] = useState("");
+  const send = useReply();
+  const move = useMoveComment();
+  const done = useDoneComment();
+  const data = comment.data;
+  if (!data) {
+    return comment.isError ? (
+      <p className="text-sm text-destructive">{problemOf(comment.error)}</p>
+    ) : (
+      <p className="text-sm text-muted-foreground">Loading…</p>
+    );
+  }
+  const busy = send.isPending || move.isPending || done.isPending;
+  return (
+    <CommentThread
+      row={rowOf(data)}
+      names={data.chain}
+      captured={capturedOf(data)}
+      picture={
+        data.picture ? (
+          <img src={`/api/files/${data.picture}`} alt="The screen when the comment was made" />
+        ) : undefined
+      }
+      thread={threadOf(data)}
+      reply={reply}
+      onReplyChange={setReply}
+      onReply={() =>
+        send
+          .mutateAsync({ commentId: data.id, words: reply.trim() })
+          .then(() => setReply(""))
+          .catch(() => {})
+      }
+      onReopen={() => move.mutate({ commentId: data.id, to: "open", from: data.state })}
+      onDone={() => done.mutate({ commentId: data.id, from: data.state })}
+      busy={busy}
+      error={problemOf(send.error ?? move.error ?? done.error)}
+    />
+  );
+}
+
+function capturedOf(c: ReviewCommentFull): { label: string; value: string }[] {
+  return [
+    { label: "Address", value: c.address ? new URL(c.address).pathname : "" },
+    { label: "Width", value: c.width ? `${c.width} px` : "" },
+    { label: "Theme", value: c.theme === "dark" ? "Dark" : "Light" },
+    { label: "Role", value: c.role ?? "" },
+    {
+      label: "Errors",
+      value:
+        c.consoleErrors.length || c.failedRequests.length
+          ? `${c.consoleErrors.length} console, ${c.failedRequests.length} requests`
+          : "None",
+    },
+  ].filter((row) => row.value);
+}
+
+function threadOf(c: ReviewCommentFull): ThreadEntry[] {
+  return c.replies.map((r) => ({
+    key: r.id,
+    who: r.byAgent ? "Agent" : (r.authorName ?? "Someone"),
+    role: r.byAgent ? "agent" : "owner",
+    when: formatRelative(r.at),
+    words: r.words ?? undefined,
+    moved: r.moved ?? undefined,
+    asks: r.asks,
+  }));
+}

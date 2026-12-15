@@ -11,6 +11,7 @@ import type {
   CoreOutput,
   OperationErrorCode,
 } from "@composable-os/core";
+import { keepFailedOperation } from "#/components/review/capture";
 import { callOperation } from "#/server/call-operation";
 
 export class OperationCallError extends Error {
@@ -30,6 +31,10 @@ export async function callOp<N extends CoreOperationName>(
   input: CoreInput<N>,
 ): Promise<CoreOutput<N>> {
   const result = await callOperation({ data: { name, input } });
-  if (!result.ok) throw new OperationCallError(result.error);
+  if (!result.ok) {
+    // Review mode keeps the last failures for a comment (stage 98).
+    keepFailedOperation(name, result.error.code);
+    throw new OperationCallError(result.error);
+  }
   return result.data as CoreOutput<N>;
 }

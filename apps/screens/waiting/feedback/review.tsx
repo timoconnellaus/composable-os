@@ -1,7 +1,8 @@
 // Review mode on the web (stage 98): drawn over a sample page of the gym's Weekly classes, with the
 // New weekly class dialog open where a comment is being made. The page under review is sample
 // content; what is designed here is review mode: the toggle, the outline and name, the comment
-// box, the pins and the side panel (review-parts.tsx).
+// box, the pins and the side panel (the shared parts' review.tsx; ReviewTarget, below, only places
+// them on this sample page as the app's review mode places them over the running screen).
 import { Button } from "@composable-os/ui/components/button";
 import {
   Dialog,
@@ -14,6 +15,15 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { PageHeader } from "@composable-os/ui/components/page-layout";
+import {
+  CommentGroups,
+  type CommentRow,
+  CommentThread,
+  ReviewComposer,
+  ReviewPin,
+  type ReviewState,
+  type ThreadEntry,
+} from "@composable-os/ui/components/review";
 import {
   Select,
   SelectContent,
@@ -30,17 +40,50 @@ import {
   TableHeader,
   TableRow,
 } from "@composable-os/ui/components/table";
+import { cn } from "@composable-os/ui/lib/utils";
 import { PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import {
-  CommentGroups,
-  type CommentRow,
-  CommentThread,
-  ReviewComposer,
-  type ReviewState,
-  ReviewTarget,
-  type ThreadEntry,
-} from "./review-parts.tsx";
+
+const none = () => {};
+
+/** An element on the sample page in review mode: hovered, outlined with its name; pinned, its pin. */
+function ReviewTarget({
+  hovered,
+  name,
+  pin,
+  children,
+  className,
+}: {
+  hovered?: boolean;
+  name?: string | undefined;
+  pin?: { n: number; state: ReviewState; waiting?: boolean | undefined } | undefined;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("relative", className)}>
+      {children}
+      {hovered && (
+        <>
+          <div className="pointer-events-none absolute -inset-1 rounded-md border-2 border-primary-ink bg-primary/10" />
+          {name && (
+            <div className="pointer-events-none absolute -top-8 left-0 z-10 rounded-md bg-foreground px-2 py-1 text-background shadow-md">
+              <span className="font-mono text-xs">{name}</span>
+            </div>
+          )}
+        </>
+      )}
+      {pin && (
+        <ReviewPin
+          n={pin.n}
+          state={pin.state}
+          waiting={pin.waiting}
+          className="absolute -top-3 -right-3 z-10"
+        />
+      )}
+    </div>
+  );
+}
 
 export interface WeeklyClass {
   id: string;
@@ -74,7 +117,7 @@ export interface ReviewViewProps {
         row: CommentRow;
         names: string[];
         captured: { label: string; value: string }[];
-        thread: ThreadEntry[];
+        thread: Omit<ThreadEntry, "key">[];
       };
 }
 
@@ -141,7 +184,10 @@ function WeeklyClassForm({
         {composing && (
           <ReviewComposer
             names={composing.names}
-            text={composing.text}
+            value={composing.text}
+            onValueChange={none}
+            onCancel={none}
+            onPin={none}
             className="absolute top-[58%] left-[calc(100%+12px)]"
           />
         )}
@@ -237,7 +283,12 @@ export function ReviewView({ rows, dialog, hover, composing, pins, panel }: Revi
                 row={panel.row}
                 names={panel.names}
                 captured={panel.captured}
-                thread={panel.thread}
+                thread={panel.thread.map((entry, i) => ({ ...entry, key: String(i) }))}
+                reply=""
+                onReplyChange={none}
+                onReply={none}
+                onReopen={none}
+                onDone={none}
                 picture={<Picture n={panel.row.n} state={panel.row.state} />}
               />
             )

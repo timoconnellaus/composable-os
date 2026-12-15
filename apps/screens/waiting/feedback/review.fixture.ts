@@ -1,8 +1,8 @@
 // Review mode's states (stage 98): the mockups in .kim/mockups/platform/review/ draw ReviewView
 // with each (design/mockups.json).
 
+import type { CommentRow } from "@composable-os/ui/components/review";
 import type { ReviewViewProps, WeeklyClass } from "./review.tsx";
-import type { CommentRow } from "./review-parts.tsx";
 
 const rows: WeeklyClass[] = [
   {

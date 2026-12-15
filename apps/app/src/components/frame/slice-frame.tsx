@@ -362,6 +362,8 @@ export interface FrameEnd {
   search?: ReactNode;
   build?: ReactNode;
   askAI?: ReactNode;
+  /** Review mode's button (stage 98), for whoever may review. */
+  review?: ReactNode;
   notificationBell?: ReactNode;
   userMenu?: ReactNode;
   /** On a phone, under the drawer's menu: what the bar has no room for. */
@@ -430,6 +432,7 @@ export function SliceFrame({
             search={end.search}
             build={end.build}
             askAI={end.askAI}
+            review={end.review}
             notificationBell={end.notificationBell}
             userMenu={end.userMenu}
           />

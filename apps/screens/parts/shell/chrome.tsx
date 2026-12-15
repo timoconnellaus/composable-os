@@ -27,7 +27,7 @@ import {
   SparklesIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { ReviewToggle } from "../../waiting/feedback/review-parts.tsx";
+import { ReviewToggle } from "@composable-os/ui/components/review";
 
 interface Row {
   label: string;
