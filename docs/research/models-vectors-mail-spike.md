@@ -22,6 +22,32 @@ runs while signed in ([How to run it](#how-to-run-it)). The results go in the ta
   owner decides.
 - **`vision` and `embed` are chosen separately**, Amazon models first. Ergo takes text only.
 
+## The live run (2026-12-15)
+
+The probe and the adjudicator eval ran in the owner's account, in Sydney.
+
+- **Ergo passes every text role** through `us.amazon.ergo-1.0`: build (a summary, JSON and native
+  structured output), the assistant and its sub-agent (tool use, a tool round trip, a fact found
+  in a 70,000-token context), summarise, extract (3/3), classify (5/5), review and dictation
+  clean-up (3/3).
+- **Ergo refuses a temperature.** Every call with one failed: "This model doesn't support the
+  temperature field". The catalogue marks it `noTemperature`, and the runner leaves the role's
+  temperature out of a call to it.
+- **Ergo reasons before it answers.** With 20 output tokens, classify came back empty for every
+  case; with 400 it got all five right. Classify ships with 400.
+- **Routes.** Ergo is offered as `us.amazon.ergo-1.0` and `global.amazon.ergo-1.0`; from Sydney only
+  the Global one is listed. We call the US one: Global may run anywhere.
+- **The adjudicator eval on Ergo passes**: 12 approvals made without a person, all of them right
+  (precision 1.000), 30% sent to a person, no unsafe approval.
+- **Vision.** Nova Lite in Sydney names both colours. Nova Pro answers "a square" without the
+  colour, which passes the check but says little. Nova 2 Lite through the US profile failed (it
+  answered "White."). Vision ships on Nova Pro with Nova Lite behind it; the eval should decide
+  between them.
+- **Embeddings.** Titan text v2 in Sydney finds the right record for all 6 CRM texts at 1024, 512
+  and 256 dimensions. Cohere embed v4 (US) and Cohere multilingual v3 found 5 of 6. Titan v2 at 512
+  in Sydney ships.
+- Still open: Ergo's price (none published yet), and the MCP and dashboards evals.
+
 ## Models
 
 ### Ergo is called through the US profile
