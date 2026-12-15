@@ -248,7 +248,7 @@ export default defineExtension({
 `,
   });
 
-  it("a worker id named through one client's LOADER is never another client's warm worker (review of #520, M3)", async () => {
+  it("a worker id named through one client's SANDBOX is never another client's warm worker (review of #520, M3)", async () => {
     const code = () => ({
       compatibilityDate: "2026-10-01",
       mainModule: "m.js",
@@ -259,8 +259,8 @@ export default defineExtension({
     });
     const count = async (loader: WorkerLoader, id: string) =>
       Number(await (await loader.get(id, code).getEntrypoint().fetch("https://w/")).text());
-    const aLoader = (await clientEnv(a.id)).LOADER;
-    const bLoader = (await clientEnv(b.id)).LOADER;
+    const aLoader = (await clientEnv(a.id)).SANDBOX;
+    const bLoader = (await clientEnv(b.id)).SANDBOX;
     expect(await count(bLoader, "probe-m3")).toBe(1);
     expect(await count(bLoader, "probe-m3")).toBe(2);
     // gym-b's worker as the real Worker Loader knows it, asked for through gym-a's: a new one.
@@ -284,9 +284,9 @@ export default defineExtension({
     for (const client of [a.id, b.id]) {
       const clientEnvironment = await clientEnv(client);
       const admin = await adminIn(clientEnvironment);
-      // The client's own LOADER (keepLoaderApart) over a recorder of what the real one is asked.
+      // The client's own SANDBOX (keepLoaderApart) over a recorder of what the real one is asked.
       const host = extensionHost(clientEnvironment, {
-        loader: keepLoaderApart(counting(env.LOADER), client as ClientId),
+        loader: keepLoaderApart(counting(env.SANDBOX), client as ClientId),
       });
       const installed = (await invokeByName(
         "extension.install",

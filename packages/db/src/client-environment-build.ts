@@ -149,8 +149,8 @@ export const BINDING_WRAPPERS: ReadonlyArray<{
         keepObjectsApart(namespace, client, context.objectNamer)) as BindingWrapper,
     },
     { applies: named("RUNNER"), wrap: keepRunnerApart as BindingWrapper },
-    // Review of #520, M3: the client in every Worker Loader id.
-    { applies: named("LOADER"), wrap: keepLoaderApart as BindingWrapper },
+    // Review of #520, M3, and stage 69 decision 13: the client's own sandbox function.
+    { applies: named("SANDBOX"), wrap: keepLoaderApart as BindingWrapper },
     // Stage 72 step 3: the process's threads and chats, under the client's own scope only.
     { applies: named("ASSISTANT", "BUILDER"), wrap: keepScopedApart as BindingWrapper },
     // Stage 74: a socket under its own client's scope only.
@@ -363,7 +363,7 @@ export function withLoopbackRedirects(value: string): string {
  *   deployment's own value (`inherit`), nothing (`empty`) or an empty value (`blank`: no
  *   `COS_PACKS` is no pack, never the deployment's `"*"`).
  * - A shared value (`shared`) is the same object as in `env`, so a cache keyed by it (a WeakMap
- *   on `env.LOADER`, `env.AI`, a `GATEKEEPER_*` binding) is one cache for every client.
+ *   on `env.SANDBOX`, `env.AI`, a `GATEKEEPER_*` binding) is one cache for every client.
  * - A kept-apart binding is its wrapper's result, frozen, or left out when it has none.
  * - The client's secrets are its derived and given ones (`part.derived`, `part.given`), and its
  *   addresses come from its verified hostnames (`part.addresses`); the host's own value of such a

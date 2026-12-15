@@ -1103,6 +1103,9 @@ core_extension_runs	outcome	TEXT	text	kysely-text
 core_extension_runs	error	TEXT	jsonb	check-json	
 core_extension_runs	logs	TEXT	jsonb	check-json	
 core_extension_runs	operations	TEXT	jsonb	check-json	
+core_extension_runs	sandbox_cold	-	boolean	judgment	migration 1765 (stage 69 step 3): no SQLite column
+core_extension_runs	sandbox_init_ms	-	bigint	judgment	migration 1765 (stage 69 step 3): no SQLite column
+core_extension_runs	sandbox_memory_mb	-	bigint	judgment	migration 1765 (stage 69 step 3): no SQLite column
 core_extension_settings	extension_id	TEXT	text	kysely-text	
 core_extension_settings	value	TEXT	jsonb	check-json	
 core_extension_settings	updated_at	TEXT	timestamptz	kysely-instant	

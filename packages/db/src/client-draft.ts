@@ -432,7 +432,7 @@ export function buildDraftEnvironment<E extends object>(live: E, parts: DraftPar
       case "RUNNER":
         out[name] = draftRunner((parts.runner ?? value) as DraftRunnerEntry, parts.client);
         continue;
-      case "LOADER":
+      case "SANDBOX":
         out[name] = draftLoader(value as Sandbox);
         continue;
     }

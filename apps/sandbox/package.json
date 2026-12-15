@@ -1,0 +1,28 @@
+{
+  "name": "@composable-os/sandbox",
+  "version": "0.0.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "description": "Stage 69 (ADR 1310 decisions 18 and 25): where pack, extension and Code Mode code runs. The function's entry (src/function, built into dist/function/index.mjs, the Lambda package) and the host's side (src/host): the door, the Sandbox port over a function, the Lambda invoker and the local sandbox.",
+  "exports": {
+    ".": "./src/host/index.ts",
+    "./protocol": "./src/protocol.ts"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsgo --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@composable-os/aws": "workspace:*",
+    "@composable-os/db": "workspace:*"
+  },
+  "devDependencies": {
+    "@composable-os/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

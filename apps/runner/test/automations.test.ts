@@ -18,6 +18,7 @@ import {
 import { enqueue } from "@composable-os/core/queue";
 import { flag, jsonColumn } from "@composable-os/db";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
+import type { Sandbox } from "@composable-os/db/sandbox";
 import { env } from "@composable-os/db/testing/env";
 import { z } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -696,19 +697,19 @@ describe("event batching", () => {
 });
 
 describe("executor", () => {
-  it("automation advances use LOADER.get with the tool worker's stable id, never load()", async () => {
+  it("automation advances use the Sandbox port's get with the tool worker's stable id, never load()", async () => {
     const gets: string[] = [];
     let loads = 0;
     const loader = {
-      get: (id: string, code: Parameters<WorkerLoader["get"]>[1]) => {
+      get: (id: string, code: Parameters<Sandbox["get"]>[1]) => {
         gets.push(id);
-        return env.LOADER.get(id, code);
+        return (env.SANDBOX as unknown as Sandbox).get(id, code);
       },
-      load: (code: Parameters<WorkerLoader["load"]>[0]) => {
+      load: (code: Parameters<Sandbox["load"]>[0]) => {
         loads += 1;
-        return env.LOADER.load(code);
+        return (env.SANDBOX as unknown as Sandbox).load(code);
       },
-    } as WorkerLoader;
+    } as Sandbox;
     const { result: item } = await createItem({ name: "Loader", level: 1 });
     const ext = await db.query
       .selectFrom("core_extensions")

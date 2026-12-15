@@ -295,22 +295,24 @@ export function clientWorkerIdPrefix(client: ClientId): string {
 }
 
 /**
- * Worker Loader (LOADER), kept apart (review of #520, M3): `get(id, code)` asks for the worker
- * `client:<client>:<id>`, so a pack's warm isolate, and any module-level state its code keeps, is
- * never another client's, and an id a caller passes (even another client's prefixed id) is only a
- * name under this client. `get(null, …)` names no warm worker and goes through as it is; `load`
- * takes no id. A single-client deployment's LOADER is the real one, its ids unchanged.
+ * The sandbox (LOADER), kept apart (review of #520, M3; stage 69 decision 13): every call goes to
+ * the client's own sandbox function (`forClient`), so no environment ever runs two clients' code,
+ * and every key is `client:<client>:<key>`, so a key a caller passes (even another client's
+ * prefixed key) is only a name under this client. `get(null, …)` names no code to keep and goes
+ * through as it is; `load` takes no key. A single-client deployment's LOADER is the real one, its
+ * keys unchanged.
  */
 export function keepLoaderApart(loader: Sandbox, client: ClientId): Sandbox {
   const prefix = clientWorkerIdPrefix(client);
+  const own = loader.forClient ? loader.forClient(client) : loader;
   return {
     get: (id: string | null, getCode: Parameters<Sandbox["get"]>[1]) => {
       if (id !== null && (typeof id !== "string" || id.length === 0)) {
-        refuse("A Worker Loader id is a non-empty string, or null");
+        refuse("A sandbox key is a non-empty string, or null");
       }
-      return loader.get(id === null ? null : `${prefix}${id}`, getCode);
+      return own.get(id === null ? null : `${prefix}${id}`, getCode);
     },
-    load: (code: Parameters<Sandbox["load"]>[0]) => loader.load(code),
+    load: (code: Parameters<Sandbox["load"]>[0]) => own.load(code),
   };
 }
 

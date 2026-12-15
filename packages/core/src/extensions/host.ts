@@ -304,7 +304,7 @@ export interface ProducerResult {
   /** What the script returned: an A2UI document, not yet validated. */
   value?: unknown;
   error?: { code: string; message: string };
-  /** The stable id it ran on (`LOADER.get`). */
+  /** The stable key it ran on (the Sandbox port's `get`). */
   workerId?: string;
   durationMs: number;
 }
@@ -400,7 +400,7 @@ export interface ExtensionHost {
    */
   runCode(input: { code: string; caller: CodeCaller }): Promise<CodeResult>;
   /**
-   * Runs a saved A2UI producer as `caller` on a stable worker (`LOADER.get`, ADR 0043): no model,
+   * Runs a saved A2UI producer as `caller` on a stable key (the Sandbox port's `get`, ADR 0043): no model,
    * no network, and only read operations.
    */
   runProducer(input: ProducerRun): Promise<ProducerResult>;

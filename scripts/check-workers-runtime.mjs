@@ -36,12 +36,11 @@ export const WORKERS_MODULES = ["cloudflare:workers", "cloudflare:workflows", "c
  */
 export const KEPT = {
   "packages/db/test/client-bindings.test.ts":
-    "stages 69, 73 and 74: the Durable Object, Worker Loader and runner wrappers it tests go with the parts those stages replace (the queue and Workflow wrappers went in stage 68 step 8, the bucket's in step 9)",
+    "stages 73 and 74: the Durable Object and runner wrappers it tests go with the parts those stages replace (its sandbox wrapper test is plain code, stage 69) (the queue and Workflow wrappers went in stage 68 step 8, the bucket's in step 9)",
   "packages/db/vitest.workers.config.ts":
-    "stages 69, 73 and 74: the Workers config of client-bindings.test.ts, deleted with it",
+    "stages 73 and 74: the Workers config of client-bindings.test.ts, deleted with it",
 };
 
-const S69 = "stage 69: the sandbox's host modules, the checks and Worker Loader";
 const S73 = "stage 73: connections, the integration host and the fake providers";
 const S97 = "stage 97 step 4: a client web app on Cloudflare, bound to ClientApp";
 
@@ -50,8 +49,10 @@ Object.assign(KEPT, {
   "apps/app/vitest.config.ts":
     "stage 97: the Workers config of the files in test/on-workers.ts (stage 72 step 3 moved the assistant's and the builder's), deleted with the last",
   "apps/app/vitest.two-client.config.ts": S97,
-  "apps/runner/src/executor/host.ts": S69,
-  "apps/runner/src/checker/entry.ts": "stage 69 step 8: the checks in a Lambda function",
+  "apps/runner/src/executor/host.ts":
+    "stage 73 step 9: RunHost is an RpcTarget for the Workers test pool's Worker Loader, which the runner's Workers suites still run packs on (stage 69 step 6 deleted it everywhere else)",
+  "apps/runner/src/checker/entry.ts":
+    "stage 73 step 9: a WorkerEntrypoint for the Workers test pool's Worker Loader, as RunHost is (the sandbox's entry shims cloudflare:workers)",
   "apps/runner/src/integrations/entrypoints.ts": S73,
   "apps/runner/src/integrations/fake.ts": S73,
   "apps/runner/src/integrations/host.ts": S73,

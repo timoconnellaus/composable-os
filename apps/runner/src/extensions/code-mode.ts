@@ -1,5 +1,5 @@
-// Code Mode scripts (ADR 0042, ADR 0043): a short ES module an MCP client model writes, run in a
-// throwaway Dynamic Worker (new code every time, so LOADER.load() with no id) with no network,
+// Code Mode scripts (ADR 0042, ADR 0043): a short ES module an MCP client model writes, run as
+// throwaway code in the sandbox (new code every time, so SANDBOX.load() with no key) with no network,
 // acting as the connected user. The script may import only `codemode:ops`, which is rewritten to a
 // small wrapper over the per-run host RpcTarget so `ops.call` returns values and throws errors.
 // The entry captures console output and returns the script's default export. Patching console is
@@ -163,7 +163,7 @@ export default class extends WorkerEntrypoint {
 }
 `;
 
-/** The throwaway worker for one script: new code every run, so LOADER.load() with no id. */
+/** The throwaway code for one script: new code every run, so SANDBOX.load() with no key. */
 export function codeWorkerCode(script: string): SandboxCode {
   return {
     compatibilityDate: COMPATIBILITY_DATE,
