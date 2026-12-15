@@ -186,7 +186,9 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   STREAM_SIGNING_JWK: APART("the client as creator; another creator's video refused"),
   STREAM_SIGNING_KEY_ID: APART("goes with STREAM_SIGNING_JWK"),
   // Review of #520, M3: every worker id asked for is `client:<id>:<id asked for>`.
-  LOADER: APART("the client in every Worker Loader id (keepLoaderApart)"),
+  SANDBOX: APART(
+    "the client's own sandbox function, and the client in every key (keepLoaderApart)",
+  ),
   // The web process's live sockets (stage 74): a socket under its own client's scope only.
   LIVE_SOCKETS: APART("a socket opened under the client's own scope (keepLiveSocketsApart)"),
   // The checks sandbox (stage 87 step 4, ADR 1092): a service binding to cos-checks, added by the

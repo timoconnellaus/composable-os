@@ -19,7 +19,7 @@ const withoutLoader = (): Env => {
   const refuse = () => {
     throw new Error("the Worker Loader was called");
   };
-  return { ...env, LOADER: { get: refuse, load: refuse } as never };
+  return { ...env, SANDBOX: { get: refuse, load: refuse } as never };
 };
 
 /** The sum of the workspace's revisions: moved by every commit of shipped source. */

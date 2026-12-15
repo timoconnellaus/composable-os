@@ -1,6 +1,6 @@
 // Saved A2UI producers (ADR 0346): a script that reads the CRM as the viewer and returns a card,
 // with no model. Unlike a Code Mode script, the same code runs again and again, so it gets a stable
-// `LOADER.get` id (ADR 0043), and the cached worker serves every viewer. That sets the rules:
+// `SANDBOX.get` key (ADR 0043), and the cached worker serves every viewer. That sets the rules:
 // - the entry patches no globals and keeps nothing in module scope: the viewer's host arrives as
 //   an argument of each run, so two people's runs on one warm worker can never mix;
 // - the script imports nothing; `ops` is handed to its default export;

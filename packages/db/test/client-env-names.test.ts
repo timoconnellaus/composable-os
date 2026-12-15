@@ -13,7 +13,7 @@ const declared = new Set(env.WORKER_ENV_NAMES);
 
 describe("the names of the host's environment", () => {
   it("were found (the scan of the Workers' files works)", () => {
-    for (const name of ["DB", "BLOBS", "APPROVAL_FLOOR", "BETTER_AUTH_SECRET", "LOADER", "AI"]) {
+    for (const name of ["DB", "BLOBS", "APPROVAL_FLOOR", "BETTER_AUTH_SECRET", "SANDBOX", "AI"]) {
       expect(declared.has(name), name).toBe(true);
     }
     expect(declared.has("DEV")).toBe(true);

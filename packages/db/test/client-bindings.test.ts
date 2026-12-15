@@ -20,6 +20,7 @@ import {
 import { ENV_NAME_PATTERNS, ENV_NAMES } from "../src/client-env-names.ts";
 import { hasBindingWrapper } from "../src/client-environment.ts";
 import type { ClientId } from "../src/registry.ts";
+import type { Sandbox, SandboxWorker } from "../src/sandbox.ts";
 
 /** The probe objects of the suite's `PROBE` (testing/vitest.ts): each keeps one value. */
 interface Probe extends Rpc.DurableObjectBranded {
@@ -179,23 +180,24 @@ describe("Durable Object namespaces: the client in every name", () => {
   });
 });
 
-describe("Worker Loader: the client in every worker id (review of #520, M3)", () => {
+describe("the sandbox: the client's own function, the client in every key (review of #520, M3; stage 69)", () => {
   const recordingLoader = () => {
     const asked: (string | null)[] = [];
     let loads = 0;
     return {
       asked,
       loads: () => loads,
+      clients: [] as string[],
       loader: {
         get: (id: string | null) => {
           asked.push(id);
-          return { id } as unknown as WorkerStub;
+          return { id } as unknown as SandboxWorker;
         },
         load: () => {
           loads += 1;
-          return {} as unknown as WorkerStub;
+          return {} as unknown as SandboxWorker;
         },
-      } as unknown as WorkerLoader,
+      } as Sandbox,
     };
   };
 
@@ -216,6 +218,27 @@ describe("Worker Loader: the client in every worker id (review of #520, M3)", ()
     expect(real.loads()).toBe(1);
     expect(() => a.get("", code)).toThrow(ClientPartError);
     expectNoWayBack(a, real.loader);
+  });
+
+  it("sends every call to the client's own function when the sandbox has one per client", () => {
+    const own = recordingLoader();
+    const shared = recordingLoader();
+    const asked: string[] = [];
+    const sandbox: Sandbox = {
+      ...shared.loader,
+      forClient: (client) => {
+        asked.push(client);
+        return own.loader;
+      },
+    };
+    const a = keepLoaderApart(sandbox, A);
+    const code = () => ({ compatibilityDate: "2026-10-01", mainModule: "m.js", modules: {} });
+    a.get("ext:counter:tool", code);
+    a.load(code());
+    expect(asked).toEqual(["gym-a"]);
+    expect(own.asked).toEqual(["client:gym-a:ext:counter:tool"]);
+    expect(own.loads()).toBe(1);
+    expect(shared.asked).toEqual([]);
   });
 });
 
@@ -301,7 +324,7 @@ describe("every method of every wrapper (review of #512, S2)", () => {
     const wrappers: Record<string, object> = {
       objects: keepObjectsApart(real.PROBE, A, clientObjectNamer(HOST, A, null)),
       runner: keepRunnerApart(fakeRunner, A) as object,
-      loader: keepLoaderApart({ get: () => null, load: () => null } as unknown as WorkerLoader, A),
+      loader: keepLoaderApart({ get: () => null, load: () => null } as unknown as Sandbox, A),
       checks: keepChecksApart({ fetch: () => null } as unknown as Fetcher, A),
     };
     const untested: string[] = [];

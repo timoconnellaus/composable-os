@@ -5,9 +5,10 @@
 //   database (HYPERDRIVE), in place of Hyperdrive;
 // - it binds the fleet's bucket as BLOBS (S3; the local S3 in development) and the rate limits its
 //   role counts, in the process (stage 68 step 9);
-// - it binds the Sandbox port as LOADER: the local sandbox (child processes) with COS_SANDBOX=local,
-//   which settings.ts allows only in development and tests (stage 68 step 10); stage 69 brings the
-//   deployment's;
+// - it binds the Sandbox port as SANDBOX (stage 69): with COS_SANDBOX_FUNCTION_PREFIX, each
+//   client's own Lambda function at the version the release published for it, whose runs call back
+//   on this process's door (reached on the box's private address); with COS_SANDBOX=local, the same entry in child processes, which settings.ts allows
+//   only in development and tests; the connections process runs no code and has neither;
 // - it builds `Env` from the settings, binds what later steps bring as stand-ins (pending.ts), and
 //   constructs the runner's entry in process as RUNNER: `web` and `worker` both hold the runner and
 //   call it as a function;
@@ -31,15 +32,16 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
+import { awsCredentialProvider } from "@composable-os/aws";
 import { LIVE_CHANNEL } from "@composable-os/core";
 import { type Held, processHeld } from "@composable-os/core/held";
 import { processRateLimits } from "@composable-os/core/rate-limits";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import { runnerCallerProps } from "@composable-os/db/client-proofs";
-import { localSandbox } from "@composable-os/db/local-sandbox";
 import { createNotices } from "@composable-os/db/notices";
 import { pooledDatabase } from "@composable-os/db/postgres-fleet";
 import { s3Bucket } from "@composable-os/db/s3-bucket";
+import type { Sandbox } from "@composable-os/db/sandbox";
 import Runner, {
   connectionsClient,
   minuteTick,
@@ -49,6 +51,13 @@ import Runner, {
   startConnections,
   startRunner,
 } from "@composable-os/runner/runner";
+import {
+  createDoor,
+  functionSandbox,
+  type Invoker,
+  lambdaInvoker,
+  localSandbox,
+} from "@composable-os/sandbox";
 import { startApp } from "../server/app.ts";
 import { createAssistantHub, THREAD_CHANNEL } from "../server/assistant/hub.ts";
 import { createBuilderHub } from "../server/build/hub.ts";
@@ -140,6 +149,54 @@ function bindConnections(settings: HostSettings, env: Env): StartedConnections |
   return started;
 }
 
+/**
+ * The process's sandbox (stage 69): null for the connections process, which runs no code, and when
+ * COS_SANDBOX is unset. A deployment is a host of many clients: each run is a client's, invoked on
+ * that client's own function (`forClient`), and the host has no function of its own.
+ */
+function startSandbox(settings: HostSettings): { sandbox: Sandbox; close(): void } | null {
+  if (settings.role === "connections") return null;
+  if (settings.sandbox === "local") {
+    const local = localSandbox({ mode: "development" });
+    return { sandbox: local, close: () => local.close() };
+  }
+  const fn = settings.sandboxFunction;
+  if (settings.sandbox !== "function" || !fn) return null;
+  // The door listens on every address of the container; the function reaches it through the
+  // box's private address, where the port is published.
+  const door = createDoor({ bind: "0.0.0.0", port: fn.doorPort, advertise: fn.doorAddress });
+  door
+    .ready()
+    .catch((error: unknown) => console.error("cos-host: the sandbox door did not open:", error));
+  const credentials = awsCredentialProvider({ env: settings.vars });
+  const sandbox = functionSandbox({
+    door,
+    invoker: null,
+    invokerFor: (client) => {
+      const version = fn.versions[client];
+      if (!version) return noFunction(client);
+      return lambdaInvoker({
+        region: fn.region,
+        functionName: `${fn.functionPrefix}-${client}`,
+        qualifier: version,
+        credentials,
+      });
+    },
+  });
+  return { sandbox, close: () => void door.close() };
+}
+
+/** A client with no sandbox function yet: each run is refused, saying so. */
+function noFunction(client: string): Invoker {
+  return {
+    invoke: async () => {
+      throw new Error(
+        `The client ${client} has no sandbox function yet, so its code cannot run: \`cos client add\` creates it`,
+      );
+    },
+  };
+}
+
 /** Starts the host in this process: the database, the runner, the app and, by role, the crons. */
 export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost {
   const database = pooledDatabase(settings.databaseUrl, { max: settings.poolSize });
@@ -153,7 +210,7 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
   });
   const sweep = setInterval(() => limits.sweep(), 60_000);
   sweep.unref();
-  const sandbox = settings.sandbox === "local" ? localSandbox() : null;
+  const sandbox = startSandbox(settings);
   // The process's one listening connection, opened on first use (by the worker or the sockets).
   const notices = createNotices({
     connectionString: settings.databaseUrl,
@@ -166,7 +223,7 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
     ...pendingBindings(),
     ...limits.bindings,
     ...(settings.bucket ? { BLOBS: s3Bucket(settings.bucket) } : {}),
-    ...(sandbox ? { LOADER: sandbox } : {}),
+    ...(sandbox ? { SANDBOX: sandbox.sandbox } : {}),
     ...(sockets ? { LIVE_SOCKETS: sockets } : {}),
     ASSISTANT: threads,
     BUILDER: createBuilderHub(),
