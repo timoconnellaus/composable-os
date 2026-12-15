@@ -191,7 +191,9 @@ export function CoachesView({
                               content={
                                 <>
                                   <LegendKey
-                                    mark={<Bar tone="main" share={barShare} />}
+                                    mark={
+                                      <Bar className="w-4 shrink-0" tone="main" share={barShare} />
+                                    }
                                     label={t("gym.programs.coachingAllCoaches")}
                                   />
                                   <LegendKey
@@ -232,7 +234,13 @@ export function CoachesView({
                               content={legendKeys.map((legendKey) => (
                                 <LegendKey
                                   key={legendKey.id}
-                                  mark={<Bar tone="main" share={legendKey.share} />}
+                                  mark={
+                                    <Bar
+                                      className="w-4 shrink-0"
+                                      tone="main"
+                                      share={legendKey.share}
+                                    />
+                                  }
                                   label={t("gym.programs.shareOfTheSetsTheyProgramAnd")}
                                 />
                               ))}
@@ -270,7 +278,13 @@ export function CoachesView({
                               content={legendKeys2.map((legendKey) => (
                                 <LegendKey
                                   key={legendKey.id}
-                                  mark={<Bar tone="main" share={legendKey.share} />}
+                                  mark={
+                                    <Bar
+                                      className="w-4 shrink-0"
+                                      tone="main"
+                                      share={legendKey.share}
+                                    />
+                                  }
                                   label={t("gym.programs.shareOfTheSetsTheyProgramAnd")}
                                 />
                               ))}
@@ -302,7 +316,13 @@ export function CoachesView({
                               content={legendKeys3.map((legendKey) => (
                                 <LegendKey
                                   key={legendKey.id}
-                                  mark={<Bar tone="main" share={legendKey.share} />}
+                                  mark={
+                                    <Bar
+                                      className="w-4 shrink-0"
+                                      tone="main"
+                                      share={legendKey.share}
+                                    />
+                                  }
                                   label={t("gym.programs.shareOfTheSetsTheyProgramAnd")}
                                 />
                               ))}
@@ -466,22 +486,40 @@ export function CoachesView({
                         cells={
                           <>
                             <BarCell
+                              className="w-59.5 shrink-0"
                               value={value}
                               bar={bars.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-35 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <BarCell
+                              className="w-59.5 shrink-0"
                               value={value2}
                               bar={bars2.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-10.5 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
-                            <BarCell value="–" />
+                            <BarCell className="w-59.5 shrink-0" value="–" />
                             <BarCell
+                              className="w-59.5 shrink-0"
                               value={value3}
                               bar={bars3.map((bar) => (
-                                <Bar key={bar.id} tone="strong" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-43.25 shrink-0"
+                                  tone="strong"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                           </>
@@ -496,9 +534,15 @@ export function CoachesView({
                         cells={barCells.map((barCell) => (
                           <BarCell
                             key={barCell.id}
+                            className="w-59.5 shrink-0"
                             value={barCell.value}
                             bar={barCell.bars.map((bar) => (
-                              <Bar key={bar.id} tone={bar.tone} share={bar.share} />
+                              <Bar
+                                key={bar.id}
+                                className="w-14 shrink-0"
+                                tone={bar.tone}
+                                share={bar.share}
+                              />
                             ))}
                           />
                         ))}
@@ -512,9 +556,15 @@ export function CoachesView({
                         cells={barCells2.map((barCell) => (
                           <BarCell
                             key={barCell.id}
+                            className="w-59.5 shrink-0"
                             value={barCell.value}
                             bar={barCell.bars.map((bar) => (
-                              <Bar key={bar.id} tone={bar.tone} share={bar.share} />
+                              <Bar
+                                key={bar.id}
+                                className="w-3.5 shrink-0"
+                                tone={bar.tone}
+                                share={bar.share}
+                              />
                             ))}
                           />
                         ))}
@@ -528,22 +578,40 @@ export function CoachesView({
                         cells={
                           <>
                             <BarCell
+                              className="w-59.5 shrink-0"
                               value={value12}
                               bar={bars12.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-7 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <BarCell
+                              className="w-59.5 shrink-0"
                               value={value13}
                               bar={bars13.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-3.5 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
-                            <BarCell value="–" />
+                            <BarCell className="w-59.5 shrink-0" value="–" />
                             <BarCell
+                              className="w-59.5 shrink-0"
                               value={value14}
                               bar={bars14.map((bar) => (
-                                <Bar key={bar.id} tone="strong" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-14 shrink-0"
+                                  tone="strong"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                           </>
@@ -558,22 +626,40 @@ export function CoachesView({
                         cells={
                           <>
                             <BarCell
+                              className="w-59.5 shrink-0"
                               value={value15}
                               bar={bars15.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-7 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                             <BarCell
+                              className="w-59.5 shrink-0"
                               value={value16}
                               bar={bars16.map((bar) => (
-                                <Bar key={bar.id} tone="main" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-3.5 shrink-0"
+                                  tone="main"
+                                  share={bar.share}
+                                />
                               ))}
                             />
-                            <BarCell value="–" />
+                            <BarCell className="w-59.5 shrink-0" value="–" />
                             <BarCell
+                              className="w-59.5 shrink-0"
                               value={value17}
                               bar={bars17.map((bar) => (
-                                <Bar key={bar.id} tone="strong" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-10 shrink-0"
+                                  tone="strong"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                           </>
@@ -588,9 +674,15 @@ export function CoachesView({
                         cells={barCells3.map((barCell) => (
                           <BarCell
                             key={barCell.id}
+                            className="w-59.5 shrink-0"
                             value={barCell.value}
                             bar={barCell.bars.map((bar) => (
-                              <Bar key={bar.id} tone={bar.tone} share={bar.share} />
+                              <Bar
+                                key={bar.id}
+                                className="w-3.5 shrink-0"
+                                tone={bar.tone}
+                                share={bar.share}
+                              />
                             ))}
                           />
                         ))}
@@ -603,13 +695,19 @@ export function CoachesView({
                         level="item"
                         cells={
                           <>
-                            <BarCell value="–" />
-                            <BarCell value="–" />
-                            <BarCell value="–" />
+                            <BarCell className="w-59.5 shrink-0" value="–" />
+                            <BarCell className="w-59.5 shrink-0" value="–" />
+                            <BarCell className="w-59.5 shrink-0" value="–" />
                             <BarCell
+                              className="w-59.5 shrink-0"
                               value={value22}
                               bar={bars22.map((bar) => (
-                                <Bar key={bar.id} tone="strong" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-5 shrink-0"
+                                  tone="strong"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                           </>
@@ -623,13 +721,19 @@ export function CoachesView({
                         level="item"
                         cells={
                           <>
-                            <BarCell value="–" />
-                            <BarCell value="–" />
-                            <BarCell value="–" />
+                            <BarCell className="w-59.5 shrink-0" value="–" />
+                            <BarCell className="w-59.5 shrink-0" value="–" />
+                            <BarCell className="w-59.5 shrink-0" value="–" />
                             <BarCell
+                              className="w-59.5 shrink-0"
                               value={value23}
                               bar={bars23.map((bar) => (
-                                <Bar key={bar.id} tone="strong" share={bar.share} />
+                                <Bar
+                                  key={bar.id}
+                                  className="w-2.75 shrink-0"
+                                  tone="strong"
+                                  share={bar.share}
+                                />
                               ))}
                             />
                           </>

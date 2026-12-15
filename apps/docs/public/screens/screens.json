@@ -45,7 +45,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "0b436a50c8559129"
+    "fingerprint": "13fb585ec641ebd8"
   },
   "bookings-parts": {
     "skin": "web",
@@ -69,7 +69,7 @@
     "skin": "web",
     "width": 1280,
     "height": 840,
-    "fingerprint": "f6ecda9bad87d10f"
+    "fingerprint": "b4937f7682568b74"
   },
   "bookings-today": {
     "skin": "web",
@@ -213,13 +213,13 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "6c3085cf0c6bfacf"
+    "fingerprint": "3fa6c1fa5f9731e4"
   },
   "jobs-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "a061e67d6989c809"
+    "fingerprint": "53b6177a79be741e"
   },
   "jobs-parts": {
     "skin": "web",
@@ -315,7 +315,7 @@
     "skin": "web",
     "width": 1024,
     "height": 644,
-    "fingerprint": "e4d068d49a88e42c"
+    "fingerprint": "79e4b5860d74a1fe"
   },
   "memberships-staff-holdings": {
     "skin": "web",
@@ -435,7 +435,7 @@
     "skin": "web",
     "width": 1024,
     "height": 1019,
-    "fingerprint": "7424aa5ccaf76545"
+    "fingerprint": "68f1deaf25bcca5f"
   },
   "programs-class-today": {
     "skin": "web",
@@ -531,7 +531,7 @@
     "skin": "web",
     "width": 800,
     "height": 1059,
-    "fingerprint": "636425256c4fadfe"
+    "fingerprint": "427a3d0bfd48cefe"
   },
   "rostering-checklist": {
     "skin": "web",
@@ -639,13 +639,13 @@
     "skin": "web",
     "width": 1440,
     "height": 611,
-    "fingerprint": "70a588c0d193ce86"
+    "fingerprint": "e7b944da4e1944dd"
   },
   "rostering-week": {
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "a8b86c50cbe9b90e"
+    "fingerprint": "91840087f9662b69"
   },
   "shop-basket": {
     "skin": "web",

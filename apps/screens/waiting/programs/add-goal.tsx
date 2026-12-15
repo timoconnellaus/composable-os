@@ -366,11 +366,11 @@ export function AddGoalView({
                         content={
                           <>
                             <LegendKey
-                              mark={<Bar tone="main" share={barShare2} />}
+                              mark={<Bar className="w-4 shrink-0" tone="main" share={barShare2} />}
                               label={t("gym.programs.lastWeeks", { count })}
                             />
                             <LegendKey
-                              mark={<Bar tone="quiet" share={barShare3} />}
+                              mark={<Bar className="w-4 shrink-0" tone="quiet" share={barShare3} />}
                               label={t("gym.programs.weeksBefore", { count: count2 })}
                             />
                             <LegendKey

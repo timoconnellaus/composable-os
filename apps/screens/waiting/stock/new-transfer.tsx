@@ -23,7 +23,6 @@ export interface NewTransferViewQuantityRow
   id: string;
   detail: string;
   title: string;
-  value: number;
   divider: boolean;
 }
 
@@ -35,7 +34,6 @@ export interface NewTransferViewQuantityRow2
   id: string;
   detail?: string;
   title: string;
-  value: number;
   mark?: string;
   divider: boolean;
   hasDetail: boolean;

@@ -372,6 +372,11 @@ function rowHandler(ctx, row, attr, element, type) {
     if (pick.element === element) {
       pick.attrs.add(attr);
       ctx.rowPicks.set(row.type, pick);
+      // A field the rows' design values gave the same prop (a heat cell's level, a variant in the
+      // design, a number in the part) is the part's prop now: the pick types it, not the field.
+      const body = ctx.rowTypes?.get(row.type);
+      const own = new RegExp(`^  ${field}\\??: [^\\n]*;\\n?`, "m");
+      if (body !== undefined && own.test(body)) ctx.rowTypes.set(row.type, body.replace(own, ""));
       return `${row.item}.${field}`;
     }
   }

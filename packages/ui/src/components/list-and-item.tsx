@@ -58,8 +58,8 @@ export function PaneHeading({
   ...props
 }: PaneHeadingProps) {
   return (
-    <div className={cn("flex gap-3 items-start w-fit", className)} {...props}>
-      <div className="flex flex-col gap-0.5 items-start w-137 shrink-0">
+    <div className={cn("flex gap-3 items-start", className)} {...props}>
+      <div className="flex flex-col gap-0.5 items-start min-w-0 flex-1">
         <h4 className="self-stretch text-base font-semibold text-foreground">{title}</h4>
         {hasSubtitle && (
           <span className="self-stretch text-[13px] leading-4.5 text-muted-foreground">

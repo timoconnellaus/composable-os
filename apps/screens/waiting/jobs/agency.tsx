@@ -401,7 +401,7 @@ export function AgencyView({
       <>
         {!nothingOverdue && (
           <RecordLayout
-            className="md:h-auto self-stretch max-md:hidden max-md:hidden"
+            className="desk:h-auto self-stretch max-md:hidden max-md:hidden"
             main={
               <div className="flex flex-col gap-6 self-stretch">
                 <TileRow
@@ -643,7 +643,7 @@ export function AgencyView({
         )}
         {nothingOverdue && (
           <RecordLayout
-            className="md:h-auto self-stretch max-md:hidden max-md:hidden"
+            className="desk:h-auto self-stretch max-md:hidden max-md:hidden"
             main={
               <div className="flex flex-col gap-6 self-stretch">
                 <TileRow

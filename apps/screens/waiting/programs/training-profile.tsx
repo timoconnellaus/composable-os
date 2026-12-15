@@ -347,7 +347,9 @@ export function TrainingProfileView({
                               content={
                                 <>
                                   <LegendKey
-                                    mark={<Bar tone="main" share={barShare2} />}
+                                    mark={
+                                      <Bar className="w-4 shrink-0" tone="main" share={barShare2} />
+                                    }
                                     label={t("gym.programs.lastWeeks", { count })}
                                   />
                                   <LegendKey

@@ -261,6 +261,15 @@ describe("LineChart, LineMark and ChartPair", () => {
     expect(html.match(/>(70|75|80)%</g)).toHaveLength(3);
   });
 
+  it("keeps a column with no value as a gap: no dot, no words, the line stopped", () => {
+    const gap = [...points, { label: "", value: null }];
+    expect(lineGeometry(gap).map((p) => p.y)).toEqual([70, 47, 24, null]);
+    const html = renderToStaticMarkup(<LineChart label="Heaviest set" points={gap} />);
+    expect(tag(html, "line-chart")).toContain('aria-label="Heaviest set: 70%, 75%, 80%"');
+    expect(html.match(/<polyline/g)).toHaveLength(1);
+    expect(html).toContain('points="0.125,70 0.375,47 0.625,24"');
+  });
+
   it("draws a key's mark as the line, or the quieter grey", () => {
     expect(renderToStaticMarkup(<LineMark />)).toContain("stroke-foreground");
     expect(renderToStaticMarkup(<LineMark tone="grey" />)).toContain("stroke-muted-foreground");

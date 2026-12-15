@@ -84,6 +84,12 @@ export function classesProps(
     // The hero's kicker: the day of the next one ("Today", "Tomorrow", "Thu 10 Dec").
     when: next?.startsAt ? nearDay(next.startsAt, next.timeZone) : "",
     nativeHeroPress: next ? () => open(next) : undefined,
+    // The same hero in the no-signal and undo states (the view names each state's press).
+    nativeHeroPress2: next ? () => open(next) : undefined,
+    // Not built yet: the booked message with its undo (the undo state; stage 96 step 8's Status).
+    message: "",
+    action: "",
+    nativeNoticeBarNoticeOnAction: undefined,
     // Not built yet: classes kept from the last read while there is no signal (its time).
     time: "",
     timeZone: next?.timeZone ?? null,
@@ -238,6 +244,12 @@ export function TimetableScreen({
         value3={bookedAtLabel(booking)}
         value4={cancelByLabel(booking)}
         cancelPress={() => void askCancel(opened, booking)}
+        // Not built yet: the late cancel drawn as its own state (when it was booked, since when a
+        // cancel is late, and what it costs; stage 96 step 8's Status). The host's answer says it.
+        value5=""
+        timeZone={opened.timeZone ?? null}
+        summary=""
+        cancelLatePress={() => void askCancel(opened, booking)}
       />
     );
   } else if (opened) {
@@ -258,6 +270,16 @@ export function TimetableScreen({
         // Status, waiting data): the words name what a member holds.
         membershipName="your membership or pass"
         bookPress={() => void bookIt(opened)}
+        // Not built yet: a class the membership does not cover, the waitlist's join and leave as
+        // states of their own (stage 96 step 8's Status); "Book" answers for each today.
+        time=""
+        // Memberships are bought on the website (decision 9): the app has no page to open yet.
+        seeMembershipsPress={() => undefined}
+        leaveWaitlistPress={() => {
+          const waiting = waitingFor(opened.id, mine.data?.bookings);
+          if (waiting) void askCancel(opened, waiting);
+        }}
+        joinWaitlistPress={() => void bookIt(opened)}
       />
     );
   } else if (timetable.data) {

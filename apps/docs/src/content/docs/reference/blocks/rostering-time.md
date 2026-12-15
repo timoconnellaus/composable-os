@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [rostering](/packs/rostering/screens/) |
 | Add it | `cos add rostering-time` |
 | Files | `time.tsx`, `time-view.tsx`, `LICENSE` |
-| Depends on | [ui-field](/reference/blocks/ui-field/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/), [ui-today](/reference/blocks/ui-today/) |
+| Depends on | [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-timeline](/reference/blocks/ui-timeline/), [ui-today](/reference/blocks/ui-today/) |
 | Packages | `@composable-os/pack-rostering` |
 
 ## Operations it calls

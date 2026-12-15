@@ -11,7 +11,17 @@ import { Select, SelectTrigger, SelectValue } from "../../../../blocks/ui-select
 import { PanelGroup } from "../../../../blocks/ui-side-panel/side-panel.tsx";
 import { ProgramDocument } from "../../../../packs/programs/blocks/programs-builder/builder-parts.tsx";
 import type { BuilderViewProps } from "../../../../packs/programs/blocks/programs-builder/builder-view.tsx";
+import { LibraryPanel } from "../../waiting/programs/library-panel.tsx";
 import { EMPTY, FAULTS, LAYOUT, NAMES, searchSample } from "./programs-sample.ts";
+import {
+  ONLINE_LAYOUT,
+  ONLINE_ON_PLANCHE,
+  PEOPLE_NAMES,
+  PERSON_LAYOUT,
+  PROGRESSIONS,
+  SAM_ON_PLANCHE,
+  SAM_STANDING,
+} from "./programs-sample-people.ts";
 
 const noop = () => undefined;
 
@@ -38,6 +48,80 @@ function sessionOf(options: { layout?: Layout; notSaved?: boolean } = {}): React
     />
   );
 }
+
+/** Frame 331547: Sam Lee's program, where he stands beside each exercise. */
+const personSession = (
+  <ProgramDocument
+    layout={PERSON_LAYOUT}
+    at={{ week: 0, session: 0 }}
+    names={PEOPLE_NAMES}
+    faults={new Map()}
+    change={noop}
+    useBankSearch={searchSample}
+    onAddToBank={async () => null}
+    onShow={noop}
+    audience={{
+      kind: "person",
+      id: "per_sam",
+      name: "Sam Lee",
+      goal: "straddle planche by June",
+      standing: SAM_STANDING,
+    }}
+    progressions={PROGRESSIONS}
+    useLevelCounts={() => SAM_ON_PLANCHE}
+    notSaved={null}
+  />
+);
+
+/** Frame 333628: an online program, how many are at each level. */
+const onlineSession = (
+  <ProgramDocument
+    layout={ONLINE_LAYOUT}
+    at={{ week: 0, session: 0 }}
+    names={PEOPLE_NAMES}
+    faults={new Map()}
+    change={noop}
+    useBankSearch={searchSample}
+    onAddToBank={async () => null}
+    onShow={noop}
+    audience={{ kind: "online", people: 208 }}
+    progressions={PROGRESSIONS}
+    useLevelCounts={() => ONLINE_ON_PLANCHE}
+    notSaved={null}
+  />
+);
+
+/** Frame 329648 (345313 a phone): the library, searched for "planche". */
+const library = (
+  <LibraryPanel
+    query="planche"
+    filter="all"
+    filters={[
+      { value: "progressions", label: "Progressions" },
+      { value: "exercises", label: "Exercises" },
+      { value: "skill", label: "Skill" },
+    ]}
+    progressions={[
+      {
+        id: "planche",
+        name: "Planche",
+        meta: "5 levels · Skill · Push",
+        levels: "Tuck › Adv. tuck › Straddle › Half lay › Full",
+      },
+      {
+        id: "planche-push-up",
+        name: "Planche push-up",
+        meta: "4 levels · Strength · Push",
+        levels: "Pseudo › Tuck › Straddle › Full",
+      },
+    ]}
+    exercises={[
+      { id: "tuck", name: "Tuck planche", detail: "Level 1 of Planche" },
+      { id: "lean", name: "Planche lean", detail: "Skill · Push" },
+      { id: "ppp", name: "Pseudo planche push-up", detail: "Level 1 of Planche push-up" },
+    ]}
+  />
+);
 
 const classType = (
   <PanelGroup
@@ -191,6 +275,46 @@ const main = {
   classType: "Bodyweight",
 } satisfies Partial<BuilderViewProps>;
 
+/** Frame 331547: one person's program. It has nothing to check, so no count. */
+const person = {
+  ...main,
+  programName: "Sam, January to March",
+  summary2: "One person · Sam Lee · Tess Walker",
+  summary3: "One person · Draft · saved 2:08 pm",
+  nothingToCheck: true,
+  // Nothing to check: the phone's header shows no count either.
+  countToCheckPress: { className: "hidden" },
+} satisfies Partial<BuilderViewProps>;
+
+const weeksOf = (phases: [string, number[]][]) =>
+  phases.map(([label, weeks], g) => ({
+    id: String(g + 1),
+    label,
+    contentsRows: weeks.map((n) => ({
+      id: String(n),
+      title: `Week ${n}`,
+      level: "top",
+      state: n === 1 ? ("open" as const) : ("rest" as const),
+      hasDetail: false,
+    })),
+  }));
+
+/** Frame 333628: an online program, six weeks in three phases. */
+const online = {
+  ...main,
+  programName: "Planche from zero",
+  summary2: "Online program · 208 people · Tess Walker",
+  summary3: "Online program · Draft · saved 2:08 pm",
+  countToCheckPress: { className: "hidden" },
+  week2: "Week 1 · Learn",
+  contentsGroups: weeksOf([
+    ["Learn", [1, 2]],
+    ["Build", [3, 4, 5]],
+    ["Test", [6]],
+  ]),
+  nothingToCheck: true,
+} satisfies Partial<BuilderViewProps>;
+
 const samples = {
   /** Frame 326609 (342893 dark). */
   main,
@@ -231,18 +355,34 @@ const samples = {
   notSaved: { ...main, summary: "Not saved · last saved 2:08 pm", notSaved: true },
   /** Frame 165818. */
   newProgram: { ...main, summary: "Class program · Tess Walker", newProgram: true },
+  /** Frame 329648: the library beside the session. */
+  library: { ...main, count: 1 },
+  /** Frame 345313: the library as a sheet over the session. */
+  libraryPhone: { ...main, count: 1 },
+  /** Frame 331547 (343836 dark). */
+  person,
+  /** Frame 337896 (354262 dark). */
+  personPhone: person,
+  /** Frame 333628. */
+  online,
+  /** Frame 339950. */
+  onlinePhone: online,
 } satisfies Record<string, Partial<BuilderViewProps>>;
 
 function placesOf(state: string): Partial<BuilderViewProps> {
-  const session = sessionOf({
-    ...(state === "newProgram" ? { layout: EMPTY } : {}),
-    notSaved: state === "notSaved",
-  });
+  const session = state.startsWith("person")
+    ? personSession
+    : state.startsWith("online")
+      ? onlineSession
+      : sessionOf({
+          ...(state === "newProgram" ? { layout: EMPTY } : {}),
+          notSaved: state === "notSaved",
+        });
   const phone = state.endsWith("Phone");
   return {
     document: phone ? null : session,
     programSession: phone ? session : null,
-    panel: null,
+    panel: state.startsWith("library") ? library : null,
     dropdownMenu: null,
     panelGroup: classType,
   };

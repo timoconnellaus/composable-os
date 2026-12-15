@@ -4,8 +4,10 @@
 // The check calls `window.__renderFrame(spec)`, which mounts the screen's view (a block's generated
 // region, or a waiting screen in apps/screens/waiting/) with one of its fixture's states as its
 // props, in #frame at the page's size, and resolves once it has drawn (or with the error it threw).
-import { Component, type ComponentType, createElement, type ReactNode } from "react";
+import { Toaster, toast } from "@composable-os/ui/components/sonner";
+import { Component, type ComponentType, createElement, Fragment, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { type Chrome, ChromeShell } from "../parts/shell/chrome";
 import "./frames.css";
 
 type Loader = () => Promise<unknown>;
@@ -50,6 +52,16 @@ export interface FrameSpec {
   theme: "light" | "dark";
   /** The Brand mode the frame is drawn in (design/tokens/tokens.css); "Composable OS" is the default. */
   brand: string;
+  /**
+   * The toast the frame shows over its page, raised here as the action raises it in the app
+   * (the mockups give it, design/tools/mockups.mjs; the frames check compares the page alone).
+   */
+  toast?: { success: boolean; title: string; description?: string; action?: string };
+  /**
+   * The staff shell drawn around the page (the mockups give it, with the frame's size as `width`
+   * and `height`); the frames check draws the page alone.
+   */
+  chrome?: Chrome;
 }
 
 class Boundary extends Component<
@@ -72,6 +84,7 @@ let root = createRoot(document.getElementById("root") as HTMLElement);
 
 /** Clears the page between frames: the last screen, and what it left in the body (a portal). */
 function clearPage() {
+  toast.dismiss();
   root.unmount();
   for (const el of [...document.body.children]) {
     if (el.id !== "root" && el.tagName !== "SCRIPT") el.remove();
@@ -130,37 +143,62 @@ async function renderFrame(spec: FrameSpec): Promise<{ ok: boolean; error?: stri
   // A frame pictured whole: the window is the frame, the page sits at its offset in it, and what
   // the screen opens over it (a sheet, in a portal) covers the window as it covers the frame.
   const content = createElement(Boundary, { onError }, element);
-  const inner = spec.page
-    ? createElement(
-        "div",
-        {
-          style: {
-            position: "absolute",
-            left: spec.page.x,
-            top: spec.page.y,
-            width: spec.page.width,
-            height: spec.page.height,
-            overflow: "hidden",
-            display: "flex",
-            flexDirection: "column",
+  const inner = spec.chrome
+    ? createElement(ChromeShell, { chrome: spec.chrome }, content)
+    : spec.page
+      ? createElement(
+          "div",
+          {
+            style: {
+              position: "absolute",
+              left: spec.page.x,
+              top: spec.page.y,
+              width: spec.page.width,
+              height: spec.page.height,
+              overflow: "hidden",
+              display: "flex",
+              flexDirection: "column",
+            },
           },
-        },
-        content,
-      )
-    : content;
+          content,
+        )
+      : content;
   if (spec.page) style.position = "relative";
   if (spec.page && spec.shell)
     style.background = `url(${spec.shell}) 0 0 / ${spec.width}px ${spec.height}px no-repeat, var(--background)`;
+  const frame = createElement(
+    "div",
+    { id: "frame", "data-skin": spec.native ? "native" : "web", style, key: Math.random() },
+    inner,
+  );
   await new Promise<void>((resolve) => {
     root.render(
-      createElement(
-        "div",
-        { id: "frame", "data-skin": spec.native ? "native" : "web", style, key: Math.random() },
-        inner,
-      ),
+      spec.toast
+        ? // The app's own toaster (apps/app/src/routes/__root.tsx), over the page.
+          createElement(
+            Fragment,
+            null,
+            frame,
+            createElement(Toaster, {
+              theme: spec.theme,
+              position: "bottom-right",
+              closeButton: true,
+            }),
+          )
+        : frame,
     );
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
   });
+  if (spec.toast) {
+    const { success, title, description, action } = spec.toast;
+    (success ? toast.success : toast.message)(title, {
+      duration: Number.POSITIVE_INFINITY,
+      ...(description ? { description } : {}),
+      ...(action ? { action: { label: action, onClick: () => {} } } : {}),
+    });
+    // Drawn once it has come in and settled.
+    await new Promise<void>((resolve) => setTimeout(resolve, 700));
+  }
   await document.fonts.ready;
   if (errors.length) return { ok: false, error: errors.join("; ") };
   return { ok: true };
