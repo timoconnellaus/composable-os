@@ -80,6 +80,48 @@ describe("awsCredentialProvider", () => {
     expect((await provider()).accessKeyId).toBe("ASIA1");
   });
 
+  it("reads a fleet's credentials file before the box's role, and again near the keys' expiry", async () => {
+    let clock = Date.parse("2026-12-15T00:00:00Z");
+    const reads: string[] = [];
+    let n = 0;
+    const provider = awsCredentialProvider({
+      env: { COS_AWS_CREDENTIALS_FILE: "/run/cos/aws/credentials.json" },
+      now: () => clock,
+      fetch: (() => {
+        throw new Error("the metadata service is never called");
+      }) as unknown as typeof fetch,
+      readFile: async (path) => {
+        reads.push(path);
+        n += 1;
+        return JSON.stringify({
+          Version: 1,
+          AccessKeyId: `ASIAFILE${n}`,
+          SecretAccessKey: "s",
+          SessionToken: "t",
+          Expiration: "2026-12-15T01:00:00Z",
+        });
+      },
+    });
+    expect((await provider()).accessKeyId).toBe("ASIAFILE1");
+    clock += 30 * 60_000;
+    expect((await provider()).accessKeyId).toBe("ASIAFILE1");
+    clock += 26 * 60_000;
+    expect(await provider()).toEqual({
+      accessKeyId: "ASIAFILE2",
+      secretAccessKey: "s",
+      sessionToken: "t",
+    });
+    expect(reads).toEqual(["/run/cos/aws/credentials.json", "/run/cos/aws/credentials.json"]);
+  });
+
+  it("refuses a credentials file with no keys in it", async () => {
+    const provider = awsCredentialProvider({
+      env: { COS_AWS_CREDENTIALS_FILE: "/x.json" },
+      readFile: async () => "{}",
+    });
+    await expect(provider()).rejects.toThrow(/holds no keys/);
+  });
+
   it("with the instance role off, only the environment's keys", async () => {
     const provider = awsCredentialProvider({ instanceRole: false, fetch: fakeImds("x") });
     await expect(provider()).rejects.toThrow(/AWS_ACCESS_KEY_ID/);

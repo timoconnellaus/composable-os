@@ -2,9 +2,14 @@
 //
 // 1. Keys in the environment (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and, for temporary keys,
 //    AWS_SESSION_TOKEN): a developer's own, or a Worker's secrets.
-// 2. The box's role, from the instance metadata service (IMDSv2): the host on the fleet's box
-//    signs as the role stage 70's module gives it, so no key is stored anywhere. Its temporary
-//    keys are kept until five minutes before they expire, then fetched again.
+// 2. A credentials file (COS_AWS_CREDENTIALS_FILE, stage 70): on the fleet's box, where both fleets
+//    share one instance, each fleet's containers get their own host role's temporary keys from a
+//    file the box's credentials unit keeps fresh (`credential_process`'s JSON: Version,
+//    AccessKeyId, SecretAccessKey, SessionToken, Expiration), mounted read-only. The containers
+//    cannot reach the instance metadata (the hop limit), so a fleet's processes never hold the
+//    box's role or the other fleet's. Read again five minutes before the keys expire.
+// 3. The box's role, from the instance metadata service (IMDSv2): where nothing above is given.
+//    Its temporary keys are kept until five minutes before they expire, then fetched again.
 //
 // Nothing here is module-level: each provider keeps its own keys, so a host of many clients
 // holds one provider per process and no client can reach another's (there are none per client).
@@ -16,6 +21,8 @@ export interface AwsCredentialsEnv {
   AWS_ACCESS_KEY_ID?: string | undefined;
   AWS_SECRET_ACCESS_KEY?: string | undefined;
   AWS_SESSION_TOKEN?: string | undefined;
+  /** A `credential_process` JSON file of temporary keys (stage 70's credentials unit). */
+  COS_AWS_CREDENTIALS_FILE?: string | undefined;
 }
 
 /** Thrown when no source gives keys: nothing was sent to AWS. */
@@ -42,6 +49,8 @@ export interface CredentialProviderOptions {
   now?: () => number;
   /** Off: only the environment's keys (a Worker cannot reach the metadata service). */
   instanceRole?: boolean;
+  /** Reads the credentials file (tests pass their own). */
+  readFile?: (path: string) => Promise<string>;
 }
 
 /** Keys from the environment, or null when they are not both there. */
@@ -51,6 +60,45 @@ export function credentialsFromEnv(env: AwsCredentialsEnv): AwsCredentials | nul
   if (!accessKeyId || !secretAccessKey) return null;
   const sessionToken = env.AWS_SESSION_TOKEN?.trim();
   return { accessKeyId, secretAccessKey, ...(sessionToken ? { sessionToken } : {}) };
+}
+
+/** How often a credentials file with no expiry in it is read again. */
+const FILE_REREAD_MS = 60_000;
+
+/** Reads keys from a `credential_process` JSON file (Node only: the file is on the box). */
+export async function credentialsFromFile(
+  path: string,
+  read: (path: string) => Promise<string> = async (p) =>
+    (await import("node:fs/promises")).readFile(p, "utf8"),
+): Promise<{ credentials: AwsCredentials; expiresAt: number | null }> {
+  let parsed: {
+    AccessKeyId?: unknown;
+    SecretAccessKey?: unknown;
+    SessionToken?: unknown;
+    Expiration?: unknown;
+  };
+  try {
+    parsed = JSON.parse(await read(path));
+  } catch (error) {
+    throw new AwsCredentialsError(
+      `the credentials file ${path} could not be read (${error instanceof Error ? error.message : String(error)})`,
+    );
+  }
+  if (typeof parsed.AccessKeyId !== "string" || typeof parsed.SecretAccessKey !== "string") {
+    throw new AwsCredentialsError(`the credentials file ${path} holds no keys`);
+  }
+  const expiresAt =
+    typeof parsed.Expiration === "string" ? Date.parse(parsed.Expiration) : Number.NaN;
+  return {
+    credentials: {
+      accessKeyId: parsed.AccessKeyId,
+      secretAccessKey: parsed.SecretAccessKey,
+      ...(typeof parsed.SessionToken === "string" && parsed.SessionToken
+        ? { sessionToken: parsed.SessionToken }
+        : {}),
+    },
+    expiresAt: Number.isFinite(expiresAt) ? expiresAt : null,
+  };
 }
 
 interface Held {
@@ -134,6 +182,14 @@ export function awsCredentialProvider(
   const load = async (): Promise<Held> => {
     const fromEnv = credentialsFromEnv(options.env ?? {});
     if (fromEnv) return { credentials: fromEnv, refreshAt: Number.POSITIVE_INFINITY };
+    const file = options.env?.COS_AWS_CREDENTIALS_FILE?.trim();
+    if (file) {
+      const { credentials, expiresAt } = await credentialsFromFile(file, options.readFile);
+      return {
+        credentials,
+        refreshAt: expiresAt === null ? now() + FILE_REREAD_MS : expiresAt - REFRESH_BEFORE_MS,
+      };
+    }
     if (options.instanceRole === false) {
       throw new AwsCredentialsError("No AWS keys: set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY");
     }

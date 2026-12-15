@@ -7,6 +7,10 @@
 #   checks     first: the checks sandbox's image built, tested with no network, and pushed to the
 #              fleet's account's registry (stage 87 step 4; skips the push cleanly until set up).
 #              build then writes into the manifest whether it was pushed (--images-pushed)
+#   host-image the fixture host's image (stage 70 step 2): built for linux/arm64 and amd64, pushed to
+#              this repository's GHCR, built a second time and its digest compared; build names it
+#              by digest in the fixture host's manifest (--image-file, --image-host fixture). A
+#              product repository builds and pushes its own with `cos release build --image`
 #   publish    the draft goes public; stable releases become "latest", betas are pre-releases
 #   suite      the full suite (ci.yml with `full`, ADR 1170), unless a night already passed it for
 #              this commit; publish waits for it, so release last night's commit to skip it
@@ -36,8 +40,9 @@ permissions:
 jobs:
   build:
     name: Build, attest and draft
-    # The manifest says whether the checks image was pushed, so it is built after the push.
-    needs: checks-image-push
+    # The manifest says whether the checks image was pushed, and names the host image by digest,
+    # so it is built after both.
+    needs: [checks-image-push, host-image]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -79,17 +84,21 @@ jobs:
       # hosted product a host of many clients is installed as (stage 66).
       # Only when checks-image-push pushed this version's image does the manifest name it; else a
       # fleet upgraded to it runs without the checks sandbox, and says so (ADR 1092).
+      - uses: actions/download-artifact@v4
+        with:
+          name: host-image
+          path: host-image
       - name: Build the release
         env:
           IMAGES: ${{ needs.checks-image-push.outputs.pushed == 'true' && '--images-pushed' || '' }}
-        run: node scripts/release/build-release.ts --version "${{ steps.version.outputs.version }}" --hosts all --out release-out $IMAGES
+        run: node scripts/release/build-release.ts --version "${{ steps.version.outputs.version }}" --hosts all --out release-out $IMAGES --image-file host-image/image.json --image-host fixture
 
       - name: Reproducibility (a second, uncached build must hash identically)
         env:
           TURBO_FORCE: "true"
           IMAGES: ${{ needs.checks-image-push.outputs.pushed == 'true' && '--images-pushed' || '' }}
         run: |
-          node scripts/release/build-release.ts --version "${{ steps.version.outputs.version }}" --hosts all --out release-check $IMAGES
+          node scripts/release/build-release.ts --version "${{ steps.version.outputs.version }}" --hosts all --out release-check $IMAGES --image-file host-image/image.json --image-host fixture
           diff release-out/SHA256SUMS release-check/SHA256SUMS
           echo "Reproducible:"; cat release-out/SHA256SUMS
 
@@ -217,8 +226,48 @@ jobs:
           node scripts/release/push-checks-image.ts --version "${GITHUB_REF_NAME#v}"
           echo "pushed=true" >> "$GITHUB_OUTPUT"
 
+  host-image:
+    name: The fixture host's image (GHCR)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR with the job's own token
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push the image (linux/arm64, linux/amd64)
+        id: image
+        run: |
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          echo "name=ghcr.io/${owner}/composable-os-fixture-host" >> "$GITHUB_OUTPUT"
+          node scripts/release/build-image.ts --image "ghcr.io/${owner}/composable-os-fixture-host" \
+            --version "${GITHUB_REF_NAME#v}" --host fixture --push --record host-image/image.json
+      - name: Reproducibility (a second build, not pushed, must have the same digest)
+        run: |
+          node scripts/release/build-image.ts --image "${{ steps.image.outputs.name }}" \
+            --version "${GITHUB_REF_NAME#v}" --host fixture --skip-build --out image-check/layout \
+            --record image-check/image.json
+          if ! diff <(node -p "require('./host-image/image.json').digest") <(node -p "require('./image-check/image.json').digest"); then
+            echo "::warning::The second build of the host image has another digest: the release names the pushed one"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: host-image
+          path: host-image/image.json
+          retention-days: 30
+
   smoke:
-    name: Smoke install (real Cloudflare account)
+    name: Smoke install (a box in CI)
     needs: build
     uses: ./.github/workflows/install-test.yml
     with:

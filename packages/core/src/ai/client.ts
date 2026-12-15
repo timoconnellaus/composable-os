@@ -180,6 +180,8 @@ export interface AiEnv {
   AWS_ACCESS_KEY_ID?: string;
   AWS_SECRET_ACCESS_KEY?: string;
   AWS_SESSION_TOKEN?: string;
+  /** The fleet's host-role credentials file on the box (stage 70), in place of the box's role. */
+  COS_AWS_CREDENTIALS_FILE?: string;
   /** Deploy config: a JSON role layer (shipped defaults → this → admin overrides). */
   AI_MODEL_ROLES?: string;
   /** Deploy config: JSON `{ "<provider>": { "baseURL": "…" } }` for openai-compatible. */
@@ -349,8 +351,9 @@ export function providerStatus(
 }
 
 /**
- * The box's role, shared by every runner: its credentials are fetched once and refreshed before
- * they expire. Only the deployment's own role, nothing of a client's.
+ * The fleet's host role (its credentials file on the box, stage 70) or the box's role, shared by
+ * every runner: its credentials are read once and refreshed before they expire. Only the
+ * deployment's own role, nothing of a client's.
  */
 let instanceRole: AwsCredentialProvider | undefined;
 
@@ -360,7 +363,8 @@ function bedrockCredentials(options: ModelRunnerOptions): AwsCredentialProvider 
   if (env.AWS_ACCESS_KEY_ID?.trim() || options.fetch) {
     return awsCredentialProvider({ env, ...(options.fetch ? { fetch: options.fetch } : {}) });
   }
-  instanceRole ??= awsCredentialProvider({});
+  const file = env.COS_AWS_CREDENTIALS_FILE?.trim();
+  instanceRole ??= awsCredentialProvider(file ? { env: { COS_AWS_CREDENTIALS_FILE: file } } : {});
   return instanceRole;
 }
 

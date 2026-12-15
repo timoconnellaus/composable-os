@@ -209,6 +209,10 @@ A product repository (stage 92; a group of products deployed together, built lik
                                          product test and scenarios run on its runner, in workerd
   cos release build --version <x.y.z> [--out release-out] [--platform-source <dir>]
                     [--repository <owner/repo>] [--commit <sha>]
+                    [--image ghcr.io/<owner>/<name> [--push-image]]
+                                         --image: the host image built first (linux/arm64 and
+                                         amd64) and named by digest in the manifest; pushed only
+                                         with --push-image (the release workflow, with its token)
                                          the repository's host, with its products, built from that
                                          source twice and the hashes compared; the manifest names
                                          the platform version and commit (--platform-source: an
@@ -2138,7 +2142,7 @@ async function productCommand(argv: string[], deps: Deps): Promise<number> {
 /** `cos release build --version <v>` in a product repository (stage 92 Part C). */
 async function releaseCommand(argv: string[], deps: Deps): Promise<number> {
   const usage =
-    "Usage: cos release build --version <x.y.z> [--dir <repo>] [--out <dir>] [--host <id>]\n       [--platform-source <dir>] [--repository <owner/repo>] [--commit <sha>] [--images-pushed]";
+    "Usage: cos release build --version <x.y.z> [--dir <repo>] [--out <dir>] [--host <id>]\n       [--platform-source <dir>] [--repository <owner/repo>] [--commit <sha>] [--images-pushed]\n       [--image ghcr.io/<owner>/<name> [--push-image]]";
   if (argv[0] !== "build") {
     deps.io.err(usage);
     return 2;

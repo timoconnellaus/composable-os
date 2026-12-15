@@ -9,7 +9,10 @@
 //                         and cached by commit; the runner's products suite run there on this
 //                         repository's products (their product tests and scenarios, in workerd)
 //   cos release build     the same source; build-release.ts for this repository's one host, with
-//                         its catalogue, twice, hashes compared; the manifest names the platform
+//                         its catalogue, twice, hashes compared; the manifest names the platform.
+//                         With --image ghcr.io/<owner>/<name>, the host image first (build-image.ts,
+//                         stage 70 step 2), named in both builds' manifests; pushed only with
+//                         --push-image (the repository's release workflow, with its GHCR token)
 //
 // The repository:
 //
@@ -393,6 +396,9 @@ export async function releaseBuild(
   if (!version || !isVersion(version)) {
     throw new CliError("--version x.y.z (or x.y.z-beta.n) is needed: the release's own version");
   }
+  const image = str(flags, "image");
+  const push = flags["push-image"] === true;
+  if (push && !image) throw new CliError("--push-image needs --image ghcr.io/<owner>/<name>");
   const pin = readPlatformPin(root);
   const host = repositoryHost(root, flags);
   if (!host) throw new CliError("No hosts/<id>/host.ts here: a release is of a host");
@@ -406,7 +412,30 @@ export async function releaseBuild(
   const out = resolve(root, str(flags, "out") ?? "release-out");
   const scratch = join(tmpdir(), `cos-release-build-${Date.now().toString(36)}`);
   const builds = [join(scratch, "first"), join(scratch, "second")];
+  const imageFile = join(scratch, "image.json");
   try {
+    mkdirSync(scratch, { recursive: true });
+    if (image) {
+      // The image first (stage 70 step 2): built once, its record given to both builds, so the two
+      // bundles compared name the same image and their bytes never depend on a push.
+      deps.io.out(`Building the host image ${image} (${push ? "pushed" : "not pushed"})…`);
+      exec(
+        "node",
+        [
+          "scripts/release/build-image.ts",
+          "--image",
+          image,
+          "--version",
+          version,
+          "--host",
+          host,
+          "--record",
+          imageFile,
+          ...(push ? ["--push"] : ["--out", join(scratch, "image-layout")]),
+        ],
+        { cwd: dir, env: { ...repositoryEnv(root, host), GIT_COMMIT: commit } },
+      );
+    }
     for (const [i, into] of builds.entries()) {
       deps.io.out(`Building ${version} (${i === 0 ? "first" : "second, to compare"})…`);
       exec(
@@ -425,6 +454,7 @@ export async function releaseBuild(
           pin.version,
           ...(repository ? ["--repository", repository] : []),
           ...(flags["images-pushed"] ? ["--images-pushed"] : []),
+          ...(image ? ["--image-file", imageFile] : []),
         ],
         // A build's cache knows COS_PRODUCTS's path, not what is in it: every build is a fresh one.
         { cwd: dir, env: { ...repositoryEnv(root, host), TURBO_FORCE: "true" } },
@@ -442,6 +472,10 @@ export async function releaseBuild(
     deps.io.out(
       `  ${[...parseSums(first).keys()].join(", ")}; platform ${pin.version}, commit ${commit}`,
     );
+    if (image) {
+      const record = JSON.parse(readFileSync(imageFile, "utf8")) as { digest: string };
+      deps.io.out(`  image ${image}@${record.digest}${push ? "" : " (built, not pushed)"}`);
+    }
     return 0;
   } finally {
     rmSync(scratch, { recursive: true, force: true });
