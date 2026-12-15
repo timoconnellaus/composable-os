@@ -1,5 +1,6 @@
 // The live sockets of one web process (stage 74, ADR 1310 decisions 16 and 37), in place of stage
-// 83's `LiveRoom`, with the same frames, so the hub, the TV's page and the phone apps do not change:
+// 83's Durable Object room, with the same frames, so the hub, the TV's page and the phone apps do
+// not change:
 //
 //   socket opens ─► the first message must be a ticket for the socket's client, within 5 seconds
 //   a ticket     ─► its topics are numbered for this socket, in order (1, 2, …): the app numbers

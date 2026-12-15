@@ -43,12 +43,20 @@ export const MODULE_STATE = {
   "apps/app/src/components/screens/screens.tsx#loadedScreens": ["call", BROWSER],
   "apps/app/src/components/screens/screens.tsx#loadingScreens": ["call", BROWSER],
   "apps/app/src/components/views/object-views.tsx#askedFor": ["call", BROWSER],
+  // The tab's one live socket and the queries it watches (stage 74 step 3).
+  "apps/app/src/lib/live.ts#hub": ["call", BROWSER],
+  "apps/app/src/lib/live.ts#liveKeys": ["call", BROWSER],
+  "apps/app/src/lib/live.ts#keyListeners": ["call", BROWSER],
   "apps/app/src/lib/scroll-memory.ts#offsets": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/checklists.tsx#nextKey": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/notes.tsx#nextRow": ["call", BROWSER],
   "apps/app/src/routes/blocks.tsx#linkedFormBlock": ["call", BROWSER],
 
   // --- apps/app: the server's --------------------------------------------------------------
+  "apps/app/src/server/live/upgrade.ts#offers": [
+    "call",
+    "keyed by one upgrade request, gone with it (stage 74 step 2)",
+  ],
   "apps/app/src/server/ai.ts#devVectors": [
     "client",
     "the in-memory stand-in (AI_FAKE_MODEL), one per client environment",
