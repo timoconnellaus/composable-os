@@ -2,11 +2,18 @@
 
 Deploying for the first time? Follow [first-deploy.md](first-deploy.md). This page is the reference.
 
-> **Stage 68 (ADR 1310):** the app and the runner run on Node and are no longer Cloudflare
-> Workers; stage 70 ([70-deploy-to-aws.md](stages/70-deploy-to-aws.md)) deploys them on AWS. Their
+> **On AWS (ADR 1310).** The host runs on Node (stage 68), and a host of many clients, a fleet,
+> runs on one AWS box with `cos fleet` and `cos client` (stage 70): [A host of many
+> clients](#a-host-of-many-clients-a-fleet-on-aws) below, and [Deploying to AWS](deploying-to-aws.md)
+> for the box, the deploy, client domains and backups. The app's and the runner's
 > `wrangler.jsonc` is now `wrangler.test.jsonc`, a test-only config; a release carries no app or
-> runner Worker, and `pnpm run deploy` refuses. What this page says of deploying `crm-app` and
-> `crm-runner` to Cloudflare describes the hosts installed before stage 68.
+> runner Worker, and `pnpm run deploy` refuses.
+>
+> **Going:** the single-client install on Cloudflare (`cos install`, `cos upgrade`, `cos rollback`,
+> `cos uninstall`, `npx @composable-os/cli install`) and a client repo's `cos deploy` to its own
+> Cloudflare account, which most of this page still describes (Workers, Neon or another Postgres
+> through Hyperdrive, R2). Stage 97 step 4 deletes them. What a client repo's deploy does against a
+> fleet is a later stage.
 
 Every deployment needs a Postgres database as well as a Cloudflare account (ADR 1101): Neon, or any
 other Postgres the Workers can reach over TLS. Cloudflare's Hyperdrive sits between the Workers and
@@ -740,7 +747,7 @@ Every update runs the same procedure, whether from the app or the CLI (ADR 0164)
    made. A Workflow the new release adds is named the same way (`-staging`, a client product's
    prefix) and made when its Worker is switched; one the host already runs under the release's
    name (its own Worker's, from an earlier upgrade) keeps that name and is recorded.
-   `cos fleet upgrade` does the same for a host of many clients, before its one upload.
+   A fleet's `cos fleet upgrade` is AWS's own ([What a deploy does](deploying-to-aws.md#what-a-deploy-does)).
 4. If a migration fails, nothing changed: Postgres rolls the whole transaction back. If the switch
    or the smoke check fails, the previous release is redeployed and the migrations are kept (they
    are written to work with the release before them); restore from the backup only if you must.
@@ -902,8 +909,9 @@ with the assistant, so Settings → AI warns that the policy adjudicator is not 
 OpenAI-compatible endpoint stay available. A role uses one only when the operator sets its key,
 per client: `cos client secret set <id> AI_KEY_OPENAI`. A key is never set from Settings, never
 stored in the database and never shown. An admin may then point a role at that provider in
-Settings → AI, or the operator for every client with `cos fleet install --model-roles` (the
-`deepseek-flash` preset, a JSON file or inline JSON in the shape of `AI_MODEL_ROLES`).
+Settings → AI. A single-client install's `--model-roles` (the `deepseek-flash` preset, a JSON file
+or inline JSON in the shape of `AI_MODEL_ROLES`) sets the deploy layer; `cos fleet` sets none, so a
+fleet's clients start from the shipped defaults.
 
 **Search by meaning** is pgvector: the table `core_vectors` in each client's schema (migration
 1760; `vector(512)`, a cosine HNSW index), made only where the `vector` extension exists (the box's
@@ -925,7 +933,7 @@ and `residency.get` for one client.
 | `AI_BEDROCK` | var | `true`: the host calls Bedrock (set by `cos fleet install`), as the fleet's host role from its credentials file (`COS_AWS_CREDENTIALS_FILE`) |
 | `COS_AWS_CREDENTIALS_FILE` | var | The fleet's host-role credentials file on the box (stage 70), in place of the box's own role |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | secret | A developer's run against Bedrock with their own temporary keys (`.dev.vars`). Never on the box |
-| `AI_MODEL_ROLES` | var | The deploy layer of the registry: JSON, e.g. `{"summarise":{"provider":"openai","model":"gpt-4.1-mini"}}`. Admin overrides in Settings → AI win over it. On a fleet, `cos fleet install --model-roles` sets it for every client |
+| `AI_MODEL_ROLES` | var | The deploy layer of the registry: JSON, e.g. `{"summarise":{"provider":"openai","model":"gpt-4.1-mini"}}`. Admin overrides in Settings → AI win over it. `cos fleet` does not set it |
 | `AI_PROVIDERS` | var | Base URL for `openai-compatible`: `{"openai-compatible":{"baseURL":"https://…/v1"}}` |
 | `AI_KEY_OPENAI`, `AI_KEY_GOOGLE`, `AI_KEY_OPENROUTER`, `AI_KEY_DEEPSEEK`, `AI_KEY_ANTHROPIC`, `AI_KEY_CUSTOM` | secret | A provider's key, set by the operator (`cos client secret set`). Never stored in the database |
 | `AI_KEY_ASSEMBLYAI` | secret | AssemblyAI's key, for the speech roles `transcribe` and `speak` ([ADR 0351](adr/0351-assistant-model-roles.md)). Voice is off until it is set |
@@ -966,57 +974,44 @@ Releases are built by `.github/workflows/release.yml` on a `vX.Y.Z` / `vX.Y.Z-be
 bundle and manifest for every product in `hosts/index.ts` and one `SHA256SUMS`; see
 [`scripts/release/README.md`](../scripts/release/README.md).
 
-## A host of many clients (stage 66 steps 7 and 8)
-
-> **On AWS (stage 70).** `cos fleet` and `cos client` now run a fleet on its AWS box
-> ([deploying-to-aws.md](deploying-to-aws.md)). The Cloudflare fleet commands this section
-> describes (`cos fleet keys`, `--cloudflare`, the operator's Worker) were deleted in stage 70
-> step 4; the section stays as the record of the Cloudflare fleet until step 10 rewrites it.
+## A host of many clients (a fleet, on AWS)
 
 One deployment of the host serving many clients, each with a schema of its own in the fleet's
-Postgres database (stage 66, ADRs 0613 to 0619; stage 67, ADR 1101). Live and staging are two
-deployments, each with its own Workers, database, registry, queues and keys. Nothing here changes a single-client install. Not yet run on Cloudflare:
-every command below is proved locally and against the fake API only, and the fleets moved to AWS before one ran
-([A host of many clients on AWS](#a-host-of-many-clients-on-aws-stage-70)).
+Postgres database (stage 66, ADRs 0613 to 0619; stage 67, ADR 1101), on AWS since stage 70 (ADR
+1310). Live and staging are two fleets on one box, each with its own processes, Postgres, buckets,
+sandbox functions, roles and secrets. How the box, the module and the deploy fit together, and
+what each command does on AWS, is [Deploying to AWS](deploying-to-aws.md). The Cloudflare fleet
+(the operator's Worker, `cos fleet keys`, cos-front, Neon through Hyperdrive, Cloudflare for SaaS,
+the *Fleet operate* workflow and the staging check) is deleted (stage 70 step 4); the Cloudflare
+fleets themselves are shut down by stage 97.
 
-A fleet is installed as **the hosted product** (`hosts/composable/host.ts`, "Composable OS"),
-not the CRM: every `cos fleet` and `cos client` command below takes `--host composable`. It
-installs from that product's bundle in a published, attested release
-(`composable-os-composable-<version>.tar.gz`, beside the CRM's), so the fleet's Workers are
-`composable-app`, `composable-runner`, `composable-operator`,
-`composable-front` and
-`composable-gatekeeper-email-send` (staging adds `-staging`). A command without `--host`
-looks for the CRM's fleet, finds none, and changes nothing.
+A fleet is installed as **the hosted product** (`hosts/composable/host.ts`, "Composable OS"), not
+the CRM: every `cos fleet` and `cos client` command takes `--host composable`. `cos fleet` and
+`cos client` run from the owner's machine with the deployer role's keys in the environment
+(`eval "$(aws configure export-credentials --profile <profile> --format env)"`), or from the
+private repository's workflows, each command through SSM on the box.
 
 ```sh
-# Every command here is the hosted product's.
 P="--host composable"
-# Once per environment: the deployment's keys, into a file outside any repository (mode 0600).
-cos fleet keys --env staging --out ~/fleet-keys/staging.json
-# The fleet's connection string comes from COS_FLEET_DATABASE_URL (or is asked hidden), never a flag.
-# The host, its registry (the schema registry), the operator's Worker, cos-front, every fleet
-# binding; the zone the domain is on, the callback hostname and clients.<domain> attached.
-# --location <hint> is chosen here, at the first install only. --ai off too, except that a re-run
-# with --ai on turns AI on later (never off); --model-roles <preset> sets every client's model
-# roles (AI_MODEL_ROLES; a client cannot set its own), kept by upgrades (ADR 1003).
-cos fleet install --cloudflare $P --env staging --keys-file ~/fleet-keys/staging.json \
-  --callback-hostname callback.staging.<fleet domain> --domain staging.<fleet domain> --location oc
-# A client: its registry rows, its database made and migrated, its staff (and desk) hostnames
-# attached. No upload. Its own domain is recorded unverified, and the DNS records it needs printed.
-cos client add gym-a $P --env staging --location oc --desk --web-hostname staging.gym-a.example \
-  --product gym --name "Gym A"   # its product, required; --add <pack> for an addition
-# Once the client has added them: verified and served by cos-front (refused until Cloudflare says so).
-cos client hostname verify gym-a staging.gym-a.example $P --env staging
+# Once: the fleet on the box the module made, its secrets made into /<name>/secret/.
+cos fleet install $P --env staging --domain staging.<fleet domain> \
+  --callback-hostname callback.staging.<fleet domain>
+# A client: its registry rows, its schema, its sandbox function and its sender
+# gym-a.<mail domain>; gym-a-admin.<domain> and gym-a-preview.<domain> need no DNS of their own.
+cos client add gym-a $P --env staging --product gym --name "Gym A"   # --add <pack> for an addition
+# Its own domain: two records printed for its DNS; verify once they are in (Client domains).
+cos client hostname add gym-a www.gym-a.example $P --env staging
+cos client hostname verify gym-a www.gym-a.example $P --env staging
 cos client secret set gym-a GOOGLE_CLIENT_SECRET $P --env staging   # asked for, hidden; sealed
-# Its sender domain: added unverified; verify once it is onboarded to Email Sending in this account.
+# A sender domain of its own: an SES identity; verify once SES has seen its DKIM records.
 cos client sender add gym-a gym-a.example $P --env staging
 cos client sender verify gym-a gym-a.example $P --env staging
-# A release across every client, after a backup of the database: staging first, then live.
-cos fleet upgrade --cloudflare $P --env staging --keys-file ~/fleet-keys/staging.json --version 1.4.0 --backup-taken
-cos fleet upgrade --cloudflare $P --env live --keys-file ~/fleet-keys/live.json --version 1.4.0 --backup-taken
-# A leaving client takes its data and its secrets.
-cos client export gym-a $P --out ./gym-a-export --leaving
-cos client remove gym-a $P                   # export kept 90 days, then erased; id never reused
+# A release across every client: staging first, then live. The backups run on their own.
+cos fleet upgrade $P --env staging --version 1.4.0
+cos fleet check $P --env staging
+cos fleet upgrade $P --env live --version 1.4.0
+# A leaving client: exported to the files bucket, then erased.
+cos client remove gym-a $P --env staging
 ```
 
 - **A client's product and packs.** A client runs one of the products the release carries
@@ -1026,26 +1021,15 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   that the product does not list, each with every pack it requires (`courses` needs `programs`,
   `bookings` and `content`) in the product or the additions; `cos` says what is missing and adds
   nothing itself. The client's environment derives its packs from the two at every request, so a
-  pack a product gains reaches every client of it. An export carries the client's product and
-  additions and an import gives the new client the same, checked the same way; an export made
-  before exports carried them needs `--product <id>` on the import, and is refused when the
-  packs it carried are fewer than the product's plus additions could say. A client added before
-  stage 81 keeps the `COS_PACKS` and `COS_PRESET` rows it has until it is moved onto a product
-  (below). A pack taken off a client later stays installed with its data: nothing is
-  deleted. The packs
-  are installed on the client's first staff or customer request, not by `cos client add`: that
-  request answers within a few seconds, and a call to a pack answers 503 ("still installing") until
-  the install has finished, a few seconds to some tens of seconds for five packs.
-- **Its product.** A deployment's state records the product whose release it runs: a command
-  given another `--host` (with `--database` or not) is refused before anything is made or
-  deleted. A deployment installed before this was recorded is the product whose database it is in
-  (`composable`, `composable-staging`: the hosted product), else the CRM's, until its next
-  upgrade records it.
-- **What a client sees.** Every client of the fleet sees the label "Composable OS": the label is
-  one for the whole host until a client's own label is held in the registry (PR #552). The app's
-  screens, the host's mail, the messages of its errors and its dashboards' descriptions do not say
-  "CRM". **What still says "CRM"**, deliberately (model-facing: changing it is a prompt change and
-  part of the staff contract, left for a later change), and the assistant can repeat it to staff:
+  pack a product gains reaches every client of it. A client added before stage 81 keeps the
+  `COS_PACKS` and `COS_PRESET` rows it has until it is moved onto a product (below). A pack taken
+  off a client later stays installed with its data. The packs are installed on the client's first
+  staff or customer request, not by `cos client add`; a call to a pack answers 503 ("still
+  installing") until the install has finished.
+- **What a client sees.** Its own name (`COS_CLIENT_NAME`, below), else the label "Composable OS".
+  The app's screens, the host's mail, the messages of its errors and its dashboards' descriptions
+  do not say "CRM". **What still says "CRM"**, deliberately (model-facing: changing it is a prompt
+  change and part of the staff contract), and the assistant can repeat it to staff:
   - the assistant's instructions (`packages/core/src/assistant/prompt.ts`, `agent-profiles.ts`,
     `loop.ts`) and the AI roles' descriptions (`ai/roles.ts`);
   - the judge's questions (`judge/questions/*.ts`, `judge/placements.ts`), the adjudicator's
@@ -1055,214 +1039,97 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   - operations' descriptions (`operations/*.ts`, in the staff contract `packages/core/api/v1/
     staff.json`) and the refusals tools return to the model (`integrations/consent.ts`,
     `outbound.ts`, `outbound-check.ts`, `approvals/queue.ts`).
-
-- **AI on a fleet** ([ADR 1003](adr/1003-deepseek-flash-on-workers-ai-and-a-fleets-model-roles.md))
-  is the fleet's, for every client at once. `--ai off` at the first install leaves it off; a
-  re-run of `cos fleet install` with `--ai on` turns it on (it is never turned off this way: the
-  index and every client's vectors would be left behind). Turning it on makes, in the account:
-  - the **Vectorize index** for semantic search (each client's vectors kept apart in it), and the
-    **Workers AI binding** on the app and the runner (no Cloudflare permission beyond Workers
-    Scripts Edit and Vectorize Edit);
-  - the deployment's **AI Gateway** and its own token, as for a single-client install, when the install token has AI Gateway Edit and can make tokens.
-    Without them the install still finishes, with a warning: no gateway (and Workers AI over the
-    binding, unlogged), or a gateway without its token (Workers AI over the binding *through* the
-    gateway, which then logs prompts and replies: ADR 0330). So give the token both or neither.
-
-  **`--model-roles <preset|file|default>`** (on `install`, a re-run included, and on `upgrade`
-  with the new release) sets the deployment's `AI_MODEL_ROLES`, which every client inherits:
-  a client cannot have its own (`cos client setting` refuses it; per-client AI waits for usage to
-  be counted per client). `workers-deepseek-flash` needs no provider key, which a fleet has no way
-  to store for every client; `deepseek-flash` would need one. **What it costs**: every client's
-  calls are billed to the fleet's account, with no limit per client and no count per client
-  (usage is counted per client only on a hosted deployment); the gateway, if any, shows spend per
-  role for all clients together. `workers-deepseek-flash` needs the Workers Paid plan.
-- **The keys file** holds the root key, the sealing key pair, the binding key and the props key.
-  `cos fleet keys` writes it once, refuses a path inside a git working tree, and never prints a
-  key; every `cos fleet install` and `upgrade` reads it (the props of the host's bindings are signed
-  with the props key). It must be the file the fleet was installed with: `cos` compares it with the
-  deployment's sealing public key and a fingerprint of its keys, and refuses any other with nothing
-  changed. Losing it means a planned move of every client: keep it as you keep the account's
-  token.
-- **The operator's Worker** (`<prefix>operator`) is how `cos` reaches clients' databases. Each
-  command sets it a fresh random token and replaces it at the end; it answers nobody else. Setting
-  the token deploys a new version of the Worker, which takes a few seconds to reach every copy of
-  it: a call a copy on the earlier version refuses ("not the operator", before it does anything)
-  is tried again for up to a minute, and `cos` says so. `cos uninstall` and `cos rollback` refuse a
-  fleet's deployment, as `cos install` and `cos upgrade` do. One command at a time uses it: a second command that needs it (`add`, `export`, `import`, `remove`,
-  `fleet upgrade`) is refused, before it changes anything, while another runs. `list`, `secret` and
-  `sender` do not use it and are safe to run beside one; `pause` and `resume` are refused while an
-  update is unfinished (the update resumes every client it paused at its end). A running command
-  keeps its hold alive however long it takes; one that was killed holds it for 30 minutes, and
-  `--take-over` takes it sooner, when you know nothing else is running.
-- **Every command that removes or overwrites** asks for the client's id (or `--yes`); every command
-  takes `--dry-run`; every command that stops part-way is carried on (or, for an update, finished or
-  undone) by running it again: `cos client list` shows what is part-way.
-- **An update** needs a backup of the database taken with its provider just before
-  (`--backup-taken`; refused without it, its dry run too). It pauses every client, migrates each in
-  a transaction of its own, uploads the Workers once, checks them at the host's own health address
-  (`https://<callback hostname>/api/health`, which answers while clients are paused) and resumes.
-  A client whose migration fails is left as it was and stays paused; the others are upgraded. It
-  waits for the next release, then `cos client resume <id>`. A client's own extension on a contract
-  the new release does not run stops the update before anything changes, and so does a client
-  whose product the new release does not carry, or one of whose additions (for a client not yet
-  given a product, its `COS_PACKS`) it does not carry (the release's `products.json` and
-  `packs.json`, stage 81 step 4): each such client is named. A pack a release's product gains is
-  installed for every client of it at that client's next request; a pack it drops is retired, kept
-  and updated where installed.
-- **Export and import** carry the database, files and secrets, not videos. They also carry the
-  client's extension workspace (stage 87 step 11): each of its own extensions' git repository and
-  working copy, under `workspace/` in the `--out` folder, so a leaving business takes its source.
-  The export reads it while the client is moving; the import writes it into the new client while
-  it is paused. `cos install --import` is refused since the move to Postgres: an export cannot yet
-  be installed as a single-client deployment. **An import re-stamps
-  no video:** each video the imported database names must already be the importing client's (its
-  creator `<environment>:<client>`), or not be in this account's Stream at all (named; it does not
-  play here). A video with no creator, any other creator, or one whose creator cannot be read
-  refuses the import, naming each video and its stamp; the client is left paused, never served,
-  and `cos client remove <id>` drops it. Moving a client's videos between deployments is not built
-  yet (copying them is issue #525). `cos client import <id> --from <dir>` adds a new client only;
-  an existing id is refused, and so is an import while an update is unfinished.
-- **What an export's checks catch:** its hashes catch a damaged or cut-short part or file, not a
-  folder someone edited on purpose (the manifest is not signed): **import only an export you
-  trust**. An import carries rows, not SQL, and checks each extension table's definition against a
-  short grammar, but that is no proof an export is harmless (ADR 0618; issue #532).
-  `secrets.json` is **unencrypted** JSON (mode 0600) holding the client's session keys and given
-  secrets: keep it as a password, and delete it once imported.
-- **The fleet's own hostnames** (stage 66 step 8, ADR 0619). `cos fleet install` finds the zone of
-  the account that holds `--domain` (or `--zone <name>`); without one it attaches nothing and says
-  so. With `--attach custom-domains` (the default) each staff, desk and callback hostname is a
-  Workers Custom Domain of the app, put by `cos client add` and removed by `cos client remove`
-  (at most 100 a zone). Every client also has its builder's preview hostname,
-  `<id>-preview.<domain>` (stage 87 step 2, ADR 1091): the app on the draft's copy of its data,
-  signed in only by Build's ticket; `cos client add` attaches it, and `cos client preview <id>`
-  gives one to a client added before. With `--attach wildcard` one `*.<domain>` record and route serve them all and
-  nothing is attached per client; only when `--domain` is the zone's apex, on a zone used for
-  nothing else. `cos client pause` leaves a client's hostnames attached: they answer "being
-  updated". A new hostname can take minutes to answer (its DNS and certificate reach Cloudflare's
-  edges one by one: about 155 s for the staging check's callback hostname). `cos client add`,
-  `import` and `hostname verify` wait until each answers over HTTPS three times running, up to
-  15 minutes, and say if one still does not (the command has still succeeded); `--no-wait` skips
-  the wait.
-- **A client's own domain** (its web hostname) is never under the fleet's registrable domain (no
-  Public Suffix listing; client code runs only on the client's own domain). `cos client hostname
-  add <id> <hostname>` (or `cos client add --web-hostname`) records it unverified, makes it a
-  Cloudflare for SaaS custom hostname on the fleet's zone and prints what the client adds at its
-  DNS provider: a CNAME `<hostname>` to `clients.<fleet domain>`, **DNS only (grey cloud)**, and a
-  TXT `_cos-client.<hostname>` saying `cos-client=<environment>:<id>` (`cos-client=live:gym-a`). It must be a subdomain (`www.<domain>`):
-  a bare domain is refused, and the client redirects it to the subdomain in its own DNS. `cos
-  client hostname verify` serves it (a route to cos-front) only once Cloudflare reports the
-  hostname and its certificate active (real-time validation, once the CNAME exists; this works for
-  a client whose own zone is on Cloudflare, in another account) and the TXT names that client;
-  `remove` takes it away. A hostname, and a domain, is one client's. 100 custom hostnames a zone are
-  included, then $0.10 a month each. A deployment acts only on the custom hostnames and routes it
-  made itself, so a staging fleet on the live fleet's zone never touches live's.
+- **AI on a fleet** is Amazon Bedrock as the fleet's host role, on for every client ([In-app
+  AI](#in-app-ai)). Every client's calls are on the fleet's AWS bill; usage is counted per client
+  in its own schema. `cos fleet` sets no `AI_MODEL_ROLES`: the shipped defaults apply, an admin
+  overrides a role in Settings → AI, and a provider's key is the client's
+  (`cos client secret set <id> AI_KEY_…`).
+- **The fleet's secrets** (`COS_ROOT_KEY`, the sealing key pair, the binding and props keys,
+  `BETTER_AUTH_SECRET`, `CONNECTIONS_KEY`) are made once by `cos fleet install` as SecureString
+  parameters under `/<name>/secret/`, read on the box when the processes' environment is written,
+  and never sent in a command or printed. There is no keys file.
+- **One `cos client` command at a time** holds the fleet; a second is refused before it changes
+  anything. One that was killed holds it until it lapses; `--take-over` takes it sooner, when you
+  know nothing else is running. Each registry statement is one SSM command to the operator process
+  in a session container on the box, so `cos client add` takes minutes.
+- **Every command that removes or overwrites** asks for the client's id (or `--yes`); `--dry-run`
+  changes nothing; a command that stops part-way is carried on by running it again.
+- **An upgrade** migrates the registry, then each client's schema in a transaction of its own under
+  that client's lock. A client whose migration fails is left as it was and named; the others go on.
+  A client's own extension on a contract the new release does not run, a client whose product the
+  release does not carry, or an addition it does not carry, stops the upgrade before anything
+  changes, naming each. A migration marked breaking stops the processes before it runs, and bars
+  `cos fleet rollback` across it. Backups are continuous ([Backups and
+  restore](deploying-to-aws.md#backups-and-restore)), so no backup is asked for first.
+- **Export and import.** `cos client export <id> [--leaving]` writes the client's export (its
+  schema's rows, files, secrets and extension workspace; not videos) to `exports/` in the fleet's
+  files bucket, kept 90 days; `cos client remove` exports first. `cos client export --out` and `cos
+  client import` are refused on AWS, since their files would sit on the box: moving a client
+  between hosts is not built there yet. **An export's hashes catch a damaged file, not one edited
+  on purpose** (the manifest is not signed): import only an export you trust. `secrets.json` is
+  **unencrypted** JSON holding the client's session keys and given secrets: keep it as a password.
+- **The fleet's own hostnames** (ADR 0619): every client's staff hostname `<id>-admin.<domain>`,
+  desk hostname `<id>-desk.<domain>`, builder's preview hostname `<id>-preview.<domain>` (stage 87
+  step 2, ADR 1091; `cos client preview <id>` gives one to a client added before) and the callback
+  hostname are served by the fleet distribution's one wildcard record and certificate, so nothing
+  is attached per client and there is no DNS or certificate to wait for. `cos client pause` leaves them
+  answering "being updated".
+- **A client's own domain** (its web hostname, and its staff and desk hostnames when it wants
+  them there): a CloudFront tenant, made once the client's CNAME points at it and proved by its
+  `_cos-client` TXT record. The order and the records are in [Client
+  domains](deploying-to-aws.md#client-domains). It must be a subdomain (`www.<domain>`); a bare
+  domain is refused. A hostname, and a domain, is one client's. Never under the fleet's registrable
+  domain: client code runs only on a client's own domain.
 - **A client's staff (and desk) hostname on its own domain** (stage 67 step 13, ADR 0619 amended
   2026-12-09): `cos client add <id> --staff-hostname admin.<its domain> [--desk]`, or for a client
   added before `cos client hostname add <id> admin.<its domain> --surface staff` (`--surface desk`
-  for `desk.<its domain>`). Same path and same two records as a web hostname (the CNAME must stay
-  **DNS only**: a proxied one carries no WebSockets, which the assistant needs), and `verify` routes
-  it to cos-app. Until it is verified `<id>-admin.<fleet domain>` is the client's staff address;
-  `verify` makes the own one the address and removes that fallback, and no first admin is named
-  before then (a passkey and the session cookies are bound to the hostname they are made on). The
-  order: add, the client adds its records, `hostname verify` for the staff hostname (and the desk
-  one), then `first-admin`. A desk hostname on the client's own domain needs its staff hostname on
-  the same domain.
-- **Clients' own domains need Cloudflare for SaaS on the fleet's zone**, which is enabled in the
-  dashboard only (the zone's Custom Hostnames page, **Enable**; a payment method on file for a
-  non-enterprise zone). Without it `cos fleet install` still installs the fleet and attaches its own
-  hostnames, says Cloudflare for SaaS is not enabled, and `cos client hostname add` refuses until it
-  is. After enabling it, run `cos fleet install` again to set up `clients.<fleet domain>`.
-- **The token's zone permissions** (on the fleet's zone), besides the account's own: Zone Read, DNS
-  Write, Workers Routes Edit, and SSL and Certificates Edit (custom hostnames and the fallback
-  origin). Workers Custom Domains also need the account's Workers Scripts Edit.
-- **cos-front** (`<prefix>front`) answers clients' own domains: today a holding page for a verified
-  one, a 404 for anything else. Serving the client's published web app is stage 75.
+  for `desk.<its domain>`). Until it is verified `<id>-admin.<fleet domain>` is the client's staff
+  address; `verify` makes the own one the address, and no first admin is named before then (a
+  passkey and the session cookies are bound to the hostname they are made on). A desk hostname on
+  the client's own domain needs its staff hostname on the same domain.
 - **On a host of many clients** a change (any POST, PUT, PATCH or DELETE) is made only from the
   hostname's own pages: a request from another origin is refused, a sibling client's hostname
   included, except a token call, a customer-facing call from the client's own web address or its
-  `API_ALLOWED_ORIGINS`, and gatekeeper callbacks. Only `__Host-` cookies are read.
-- **Email sending** is the one gatekeeper of a host of many clients: `cos fleet install` installs
-  the email-send gatekeeper and `cos fleet upgrade` keeps it (a fleet installed without it gains it
-  at its next upgrade); there is no flag for it (ADR 0618, "A fleet's gatekeepers"). It needs no
-  secret: Cloudflare Email Service is a binding in the fleet's own account. Its `INTERNAL_DOMAINS`
-  is always empty on a fleet. **A client's sign-in mail**, in order:
-  1. The operator onboards the client's sending domain to Email Sending in the fleet's account
-     (Email → Email Sending in the dashboard); every record it adds must show valid. **The domain
-     must be exactly the domain of the From address**: verifying `gym.example` does not allow
-     `hello@mail.gym.example`; register `mail.gym.example` itself for that.
-  2. The operator runs `cos client sender add <id> <domain>`, then `cos client sender verify <id>
-     <domain>`.
-
-  That is all (ADR 0991): within 10 seconds the client's host sends its own mail from
-  **`no-reply@<domain>`**, its built-in mail, with no connection for its admin to set up. Its
-  sign-in codes go out at once, under the Balanced approval policy and an `APPROVAL_FLOOR` that
-  does not review automations' outbound sends ("Customer sign-in" above). Everything else it sends
-  from there (staff and practitioner invites, a declined erase request) waits for a person's
-  approval each time, as the host's ordinary mail does. Nobody can
-  reply to `no-reply@`; Settings → People and access → Users and roles says so. A client wanting an address of its own (one that
-  takes replies) connects Email sending with a sender on its verified domain and chooses it as "The
-  host's mail" on Settings → People and access → Users and roles; it then turns on "Send sign-in codes without review" for that
-  connection itself. Its admin can turn sign-in codes without review off on the built-in mail too.
-  Until a domain is verified, a sign-in code request answers 503 `sign_in_not_set_up` and no code
-  is made. A client sends only from its own verified domains, never another client's or the fleet's
-  own. A pause, an unverify or a removal reaches a running host within 10 seconds (its registry
-  check, `REGISTRY_REFRESH_MS`); from then nothing is sent for that client while it is paused (a
-  send queued before may still be approved once it is resumed), and nothing ever after it is
-  removed.
-- **A client's first day, in order** (stage 66 step 9; ADR 0618, "The first client's day one").
-  Written for the Cloudflare fleet's workflow, deleted in stage 70 step 4; on AWS the same
-  steps are `cos client` commands run from the owner's machine ([A host of many clients on
-  AWS](#a-host-of-many-clients-on-aws-stage-70)), and this list's rewrite is stage 70 step 10.
-  Nothing that could make a client's first account is ever in a command's text: only a hash. Each step names the workflow's inputs; each runs first as a dry run
-  (`dry_run` true, the default), then with `dry_run` false and the `confirm` it names.
-  1. **The owner makes the setup token, on his own machine** (no Cloudflare token needed; refused
-     in CI, and never offered by the workflow):
+  `API_ALLOWED_ORIGINS`, and a provider's callback. Only `__Host-` cookies are read.
+- **A client's sign-in mail** is SES in Sydney (stage 71, ADR 0991). With a fleet whose deployment
+  names its mail domain (contract 3), `cos client add` gives every client the sender
+  `<id>.<mail domain>`, verified, and its host sends its own mail from `no-reply@` that domain at
+  once, with no connection for its admin to set up. A sender domain of the client's own:
+  `cos client sender add <id> <domain>` makes an SES identity tagged with the fleet and prints its
+  DKIM and MAIL FROM records; once the client has added them, `cos client sender verify <id>
+  <domain>`; `remove` deletes the identity. The domain must be exactly the domain of the From
+  address. Its sign-in codes go out at once, under the Balanced approval policy; everything else it
+  sends from there (invites, a declined erase request) waits for a person's approval. A client
+  wanting an address that takes replies connects Email sending with a sender on its verified domain
+  and chooses it as "The host's mail" on Settings → People and access → Users and roles. Until a
+  domain is verified a sign-in code request answers 503 `sign_in_not_set_up`. A client sends only
+  from its own verified domains. A pause, an unverify or a removal reaches a running host within
+  10 seconds (its registry check, `REGISTRY_REFRESH_MS`).
+- **A client's first day, in order** (ADR 0618, "The first client's day one"). Nothing that could
+  make a client's first account is ever in a command's text: only a hash.
+  1. **The owner makes the setup token, on his own machine** (refused in CI):
      ```sh
      cos client first-admin-token --staff-hostname gyma-admin.<fleet domain>
      ```
      It prints the link (`https://gyma-admin.<fleet domain>/sign-in#first-admin=<token>`) and the
-     token's SHA-256. He keeps the link and gives the workflow only the hash.
-  2. **The owner stores the admin's address** as a secret of the fleet's environment (`fleet` for
-     staging, `fleet-live` for live), named `CLIENT_<ID>_ADMIN_EMAIL`: `CLIENT_GYMA_ADMIN_EMAIL`.
-     It is never a workflow input: a public repository's runs keep their inputs. A client id with
-     a hyphen cannot be named so (a secret's name has none), so the workflow refuses a first admin
-     for one, as it refuses `client-secret-set`: give a client that will have one an id without.
-  3. **The workflow adds the client with its packs, label and first admin**: `command=client-add`,
-     `client=gyma`, `location=oc`, `settings=COS_PRODUCT=<gym|crm>` (required; with
-     `COS_ADDITIONS=<pack,pack…>` for additions), `label=Gym A` (its `--name`),
-     `admin_token_sha256=<sha256>` (a hash given names the first admin; without the secret the run
-     is refused before `cos`, naming it); for real, `dry_run=false` (no `confirm`). It runs
+     token's SHA-256.
+  2. **He adds the client with its first admin:**
      ```sh
-     cos client add gyma --location oc --setting COS_PRODUCT=gym --name "Gym A" \
-       --admin <address> --admin-token-sha256 <sha256> --env staging
+     cos client add gyma $P --env staging --product gym --name "Gym A" \
+       --admin <address> --admin-token-sha256 <sha256>
      ```
-     and waits (up to 15 minutes) for the client's new staff hostname to answer. It prints
-     neither a token, a link nor the address: only that the first admin is stored, and until when
-     (72 hours). The address is cut from the run's log and shown redacted (`o***@g***`) in its
-     summary. If the staff hostname still does not answer after the wait, the run's summary says so
-     first: do not send the link until a `client-list` or `hostname-verify` run shows it answering.
-     A new hash replaces the last: `command=client-first-admin`, `client`, `admin_token_sha256`
-     (the address is the same secret), and for real `confirm=gyma`
+     Only the hash is given and kept, with the address, for 72 hours. A new hash replaces the last
      (`cos client first-admin gyma --email <address> --token-sha256 <sha256>`).
-  4. **The owner sends the link to the client's admin himself.** Only that address, with that
-     link, by password sign-up, before it expires, makes the client's first account, which is its
-     admin. With no admin named, nobody can. The link does nothing once the client has an account;
-     `first-admin` cannot tell whether it has one (the people are in the client's database, which
-     these registry commands do not open), so naming one again then is harmless and does nothing.
-  5. **The admin signs up** at the link, then sets up mail in the app (the sign-in mail steps
-     above: the operator's `command=sender-add` with `client` and `sender_domain`, then
-     `command=sender-verify` with the same and, for real, `confirm=gyma`; then Settings →
-     Integrations and Settings → People and access → Users and roles).
-  6. **Additions, origins and redirects** (`cos client setting`, below): `command=client-setting-set`
-     with `client`, `setting_name` and `setting_value`. `COS_ADDITIONS` (only wider) is confirmed by
-     `confirm=gyma`; `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS` and `APPROVAL_EXPIRY_DAYS`,
-     identity and approval settings, only by `confirm=gyma:<NAME>`, after a dry run that shows
-     the exact value. `command=client-setting-list` shows them (never the admin's address).
+  3. **He sends the link to the client's admin himself.** Only that address, with that link, by
+     password sign-up, before it expires, makes the client's first account, which is its admin.
+     With no admin named, nobody can. The link does nothing once the client has an account.
+  4. **The admin signs up** at the link, then sets up the business in the app.
+  5. **Additions, origins and redirects** (`cos client setting`, below).
 
-  `--print-link` (cos makes the token and prints the link once) is for a self-hosted operator at a
-  terminal, and is refused when `CI` or `GITHUB_ACTIONS` is set. `cos client setting list` shows
-  the first admin as set, with its expiry, and its address only with `--show-email`. A
-  single-client install is as before: its installer signs up at `/setup` right after the deploy.
+  `--print-link` (cos makes the token and prints the link once) is for an operator at a terminal,
+  and is refused when `CI` or `GITHUB_ACTIONS` is set. `cos client setting list` shows the first
+  admin as set, with its expiry, and its address only with `--show-email`. A single-client install
+  is as before: its installer signs up at `/setup` right after the deploy.
 - **A running client's settings** (`cos client setting list|set|unset <id> [NAME] [value]`, and
   `cos client add --setting NAME=VALUE`): only `COS_PRODUCT` (at add; later by `cos client
   product set`), `COS_ADDITIONS`, `COS_CLIENT_NAME`, `COS_BUILD_MONTHLY_USD`,
@@ -1301,9 +1168,7 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   product's become its additions, and it refuses when anything the client sees would change: a
   pack of the product the client has not got (it would be installed), or a menu other than the
   one it follows. Run for real (the client's id to confirm, or `--yes`), it writes `COS_PRODUCT`
-  and `COS_ADDITIONS` and removes `COS_PACKS` and `COS_PRESET` in one registry write. From the
-  workflow: `command=client-product-set`, `client`, `product`, a dry run first, then
-  `dry_run=false` with `confirm=<client id>`.
+  and `COS_ADDITIONS` and removes `COS_PACKS` and `COS_PRESET` in one registry write.
   ```sh
   cos client product set gyma gym --env staging --dry-run
   cos client product set gyma gym --env staging
@@ -1327,49 +1192,16 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   routine email (a booking's confirmation, a reminder) carries it as its Reply-To and still goes on
   its own. A Reply-To from anywhere else makes an email an ordinary send that waits for a person;
   sign-in codes never carry one.
-- **Videos (Stream) on a fleet** use the operator's one Stream account for every client. The
-  host keeps each client's part apart (ADR 0617): every upload and copy is stamped with the client
-  as its creator; every call for a video (its details, securing it, captions, deleting it) and
-  every playback token is refused unless Stream says this client made it; every video needs a
-  signed URL, and a token names one video; nothing lists the account's videos. `cos fleet install`
-  takes the account's settings (the [Stream runbook](stream-runbook.md), steps 1 and 2, says how
-  to make the token and the signing key):
-  ```sh
-  cos fleet install --env staging --keys-file ~/fleet-keys/staging.json … \
-    --stream-account-id <account id> --stream-customer-code <code> \
-    --stream-signing-key-id <key id> \
-    --stream-token-file "$RUNNER_TEMP/stream-token" --stream-jwk-file "$RUNNER_TEMP/stream-jwk"
-  ```
-  The three ids are kept in the deployment's state, so every later upload (`cos fleet upgrade`
-  too) sets them again; the token and the key become the app Worker's secrets, which every later
-  upload keeps (`keep_bindings`). The five go together, are checked (ids as 32 hex characters, the
-  key a private RSA JWK), and nothing of the token or the key is printed. A re-run with them
-  replaces them. They are the operator's, never a client's: `cos client secret` does not take them.
-- **Payments, text, inbound webhooks and email receiving** are off for every client of a host of
-  many clients until their gatekeepers are made per client (ADR 0616). A client's Stripe keys can
-  already be stored (`cos client secret set <id> STRIPE_SECRET_KEY`), unused until then.
-
-### The checks sandbox on a fleet
-
-Since stage 69 step 8 the builder's checks run in the fleet's checks function on AWS, a Lambda
-function built from the checks image, one invocation per check run
-([deploying-to-aws.md](deploying-to-aws.md), "What the checks function must be").
-`composable-checks`, its container application, the `checks-image` environment and the push to
-Cloudflare's registry are gone. The release pushes the checks image to GHCR and names it in its
-manifest; `cos fleet install` and `upgrade` copy it into the fleet's ECR repository and publish
-the function. Each run's times are in the host's log, one line:
-`checks: 1 extension(s), checks 5230 ms, total 9012 ms` (the difference is the function's cold
-start and the trips through the door).
-
-## A host of many clients on AWS (stage 70)
-
-The fleets run on AWS (ADR 1310); the Cloudflare fleet's workflows (*Fleet operate*, the fleet
-staging check) and the operator's Worker are deleted (stage 70 step 4). `cos fleet` and `cos
-client` run from the owner's machine with the deployer's keys in the environment (`eval "$(aws
-configure export-credentials --profile <profile> --format env)"`), each command through SSM on the
-fleet's box. What each command does, what the module must give and what `cos` says when it is
-missing: [Deploying to AWS](deploying-to-aws.md) ("What a deploy does", "Clients, rollback and
-status").
+- **Video** (Stream) is not set up on a fleet on AWS: ADR 1310 decision 7 leaves it for the
+  stage that moves it, and `cos fleet` takes no Stream settings.
+- **Payments, text messages and calendars** run in the fleet's connections process (stage 73). A
+  client's Stripe keys are set on its payments connection, sealed; on a host of many clients the
+  process's own `STRIPE_*` do not stand in.
+- **The builder's checks** run in the fleet's checks function, a Lambda function built from the
+  checks image, one invocation per check run ([deploying-to-aws.md](deploying-to-aws.md), "What the
+  checks function must be"). Each run's times are in the host's log, one line:
+  `checks: 1 extension(s), checks 5230 ms, total 9012 ms` (the difference is the function's cold
+  start and the trips through the door).
 
 ## Manual end-to-end run (needs a human)
 

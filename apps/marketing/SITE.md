@@ -32,7 +32,7 @@ the same PR** (`AGENTS.md`, "The site"). The decisions behind it are in
 | 6 | What's inside (`Inside`) | Every product starts with: your records; your rules (stages, prices, who may see and do what, for people and AI); your screens (a web app, a mobile app when needed, for staff and customers); automations (tested before they go live); connections (email, calendars, payments); dashboards (describe a chart and get one). |
 | 7 | Looked after (`Care`) | The subscription covers: hosting and keeping it running; updates to the platform; fixes; changes and new features as the business changes; support for the team. No seats, tiers or add-ons. |
 | 8 | When the business changes (`Control`) | The product is changed by asking, in the app or from Claude, ChatGPT or Cursor. Admins decide what needs a person. Approved (new fields, bulk edits, deletes and outgoing emails wait for sign-off), sandboxed (no internet except through approved connections), audited (every action logged with who and why). |
-| 9 | For developers and agencies (`Developers`) | The same toolkit is available: source available and free to self-host; skills that teach a coding agent to write extensions; Workers and R2 on Cloudflare and a Postgres database, with no servers to manage; the lead says a client product is deployed to a Cloudflare account with a Postgres database. Commands: `npm create composable-os`, `pnpm cos add web-sign-in`, `pnpm cos deploy`, `pnpm cos content import` (and, named in a comment, `cos courses import`, `cos subscriptions offers import` and `cos rostering import`). |
+| 9 | For developers and agencies (`Developers`) | The same toolkit is available: source available and free to self-host; skills that teach a coding agent to write extensions; extension code runs in a sandbox with no network access; the lead says a developer starts a client product from the template, chooses its packs and adds the screens it needs. It names no host or cloud: the host moved to AWS (stage 70), and a client repo's own deploy (`cos deploy`, to a Cloudflare account) is deleted in stage 97 step 4, so the page offers no deploy command. Commands: `npm create composable-os`, `pnpm cos add web-sign-in`, `pnpm cos content import` (and, named in a comment, `cos courses import`, `cos subscriptions offers import` and `cos rostering import`). |
 | 10 | Questions (`src/faq.ts`) | The data is the customer's and they can have the code; the platform's source is public. Cost: one subscription once built, figure after the call. Leaving: they take the code and data. The AI changes only what admins allow. Connections today: email, calendars, payments, webhooks (Slack removed in stage 73 step 9: no product used it). |
 | 11 | The close (`FinalCta`, `CallForm`) | The form: name, email (required), company, what you need. A reply within one working day. No newsletter, no trackers. |
 | | Footer | Composable OS is built and run by Zero BS AI. |
@@ -146,7 +146,8 @@ and nothing stronger than the repository shows:
   routine email becomes on by default, or stops existing, both lines change. They are never
   described as written by AI or as marketing.
 - The client CLI's commands change, including a new import command (row 9; `docs/deploying.md` or
-  `docs/importing.md` changes with it).
+  `docs/importing.md` changes with it). A client repo's deploy onto a fleet (a later stage) puts a
+  deploy command back in row 9.
 - The licence changes (row 9 and the questions).
 - The offer changes: what the subscription covers, the call, the reply time (rows 1, 4, 7, 11).
 - Real proof arrives: Ghetto's quote and case study go in as a new section after row 5, and on the

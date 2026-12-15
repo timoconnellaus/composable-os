@@ -245,3 +245,12 @@ state does not carry from one run to the next as it could in a warm Worker Loade
 stage's amendment of 2026-12-15: one user's run must see nothing another left). Only the platform's
 own code (the type checker, `ours`) stays loaded between runs. The per-run host object is reached
 through the host process's door with a token for that run alone; values cross as JSON.
+
+## Amended 2026-12-15 (stage 69 step 9, [ADR 1315](1315-pack-and-extension-code-in-lambda-as-built.md)): one function per client
+The function is one per client (`<functionPrefix>-<client>`), not one per fleet in Lambda's tenant
+isolation mode, which the account was refused; the stable id names the code within a client's
+function. Worker Loader's implementation, the `LOADER` binding and the loader parts of
+`worker-code.ts` are deleted; only the runner's Workers test suites still bind a Worker Loader as
+`SANDBOX`, until stage 97 step 4. The measurements above are workerd's; Lambda's are in ADR 1315
+(a warm tool call 24 ms at p95, a cold one 768 ms). A burst of runs is a burst of cold starts,
+since Lambda never runs two invocations in one environment.

@@ -3,7 +3,8 @@
 > **Moving to AWS (ADR [1310](adr/1310-one-target-aws.md), 2026-12-14).** The owner decided to move
 > the host entirely to AWS: one target, a Node host on one EC2 box with Postgres beside it, and a
 > Lambda function as the sandbox. Stages 68 to 74 and 97 do the move. The Cloudflare fleet is frozen
-> at its release of the day.
+> at its release of the day until stage 97 shuts it down. Since stage 70 the staging fleet runs on
+> AWS (`cos fleet`, `cos client`; [Deploying to AWS](deploying-to-aws.md)); live follows in stage 97.
 >
 > **Stage 68 is built (ADR [1311](adr/1311-the-host-on-node.md)):** the host runs as Node processes
 > on Postgres ([The host on Node](#the-host-on-node-stage-68)). What stages 69 to 74 replace (the
@@ -55,9 +56,11 @@ in [The platform: what stages 21 to 28 add](#the-platform-what-stages-21-to-28-a
                                         Amazon Bedrock (model roles, stage 71) · SES v2 in Sydney (mail)
 ```
 
-Until stage 70 the Node host runs only locally and in CI; the frozen Cloudflare fleet runs the
-earlier shape (an app Worker and a runner Worker over a service binding, Queues, Workflows, R2,
-Hyperdrive to Neon, gatekeeper Workers).
+A fleet runs this shape on one AWS box (stage 70, below): its web, worker and connections
+processes as containers beside its own Postgres, CloudFront in front, each client's sandbox
+function in subnets with no route out. The frozen Cloudflare fleet, until stage 97 shuts it down,
+runs the earlier shape (an app Worker and a runner Worker over a service binding, Queues,
+Workflows, R2, Hyperdrive to Neon, gatekeeper Workers).
 
 ## Layers
 
@@ -121,30 +124,49 @@ gatekeepers.
 - **Locally**, `docker compose up -d` (`compose.yaml`) starts Postgres and an S3 gateway; `pnpm dev`
   starts both if they are down, applies the migrations and runs the host with the role `all`, the
   local sandbox and Vite's dev server in one Node process.
-- **On AWS** (stage 70, being built): the infrastructure is OpenTofu kept in the private product
-  repository, never here. What it must give `cos` is the **deployment contract**
-  ([`deploying-to-aws.md`](deploying-to-aws.md)): the SSM parameter `/<name>/deployment`, a JSON
-  object with a contract number, checked by `readDeployment` (`packages/release/src/deployment-contract.ts`)
-  before any deploy, and published as `deployment-contract.schema.json` in each release.
-  `cos fleet install` and `upgrade` (`packages/release/src/aws/`, stage 70 step 4) put a release
-  on the fleet's box through SSM Run Command alone: the host image (`apps/app/Dockerfile`, one
-  arm64 image, its digest in the release's manifest) copied into the fleet's ECR repository and
-  pulled by digest; the processes' environment written on the box, its secrets read there; each
-  client's sandbox function (`<prefix>-<client>`) given the release's package and published as a
-  version; the **operator process** (the image run once, `operator migrate`, the operator's
-  Worker's code over a pool) migrating the database; connections, worker and web restarted as
-  systemd units on the Docker network `cos-<name>` beside the module's Postgres, logging through
-  `awslogs`; the smoke check through CloudFront; `/<name>/release` recorded. `cos client`
-  (stage 70 step 5) reaches the registry and the clients' schemas only through SSM, each
-  statement to the operator process in a session container on the box
-  (`packages/release/src/aws/operator.ts`); `client add` makes the client's sandbox function and
-  its sender `<client>.<mail domain>` (contract 3), `sender add` an SES identity tagged with the
-  fleet, `hostname add` a CloudFront distribution tenant on the clients distribution
-  (`create-composable-os/src/fleet/aws-edge.ts`); `cos fleet rollback` and `status`. A migration
-  marked `-- cos: breaking` stops the processes before it runs and bars a rollback across it
-  (`scripts/check-migrations.mjs` in `pnpm lint`).
+- **On AWS** (stage 70; [`deploying-to-aws.md`](deploying-to-aws.md)): the infrastructure is
+  OpenTofu kept in the private product repository, never here, with the fleet's runbooks.
+  - **The box.** One EC2 t4g.small in Sydney runs both fleets, staging and live: each a web, a
+    worker and a connections container of the host image and a Postgres 17 container, on its own
+    Docker network `cos-<name>`, with 2 GiB of swap for the peaks (one fleet with one client idle
+    takes about 780 MiB). No SSH and no open port: `cos` reaches it only through SSM Run Command,
+    and only CloudFront's VPC origin reaches each fleet's web port. Each fleet's containers hold
+    that fleet's host role, from a credentials file the module's unit refreshes.
+  - **The deployment contract.** What the module made is the SSM parameter `/<name>/deployment`, a
+    JSON object with a contract number, checked by `readDeployment`
+    (`packages/release/src/deployment-contract.ts`) before any deploy, and published as
+    `deployment-contract.schema.json` in each release.
+  - **The deploy.** `cos fleet install` and `upgrade` (`packages/release/src/aws/`) put a release
+    on the box through SSM alone: the host image (`apps/app/Dockerfile`, arm64, its digest in the
+    release's manifest) copied into the fleet's ECR repository and pulled by digest; the processes'
+    environment written on the box, its secrets read there from `/<name>/secret/`; each client's
+    sandbox function given the release's package and published, and the checks function the
+    release's checks image; the **operator process** (the image run once, `operator migrate`)
+    migrating the registry and each client's schema; connections, worker and web restarted as
+    systemd units, logging through `awslogs`; the smoke check through CloudFront;
+    `/<name>/release` recorded. `cos fleet rollback` restarts the release before (refused across a
+    migration marked `-- cos: breaking`, which also stops the processes before it runs;
+    `scripts/check-migrations.mjs` in `pnpm lint`), and `cos fleet status` reads it all back.
+  - **Clients.** `cos client` (`create-composable-os/src/fleet/`) reaches the registry and the
+    clients' schemas only through SSM, each statement to the operator process in a session
+    container on the box (`packages/release/src/aws/operator.ts`). `client add` makes the client's
+    schema, its sandbox function and its sender `<client>.<mail domain>`; `sender add` an SES
+    identity tagged with the fleet; `hostname add` and `verify` a CloudFront distribution tenant on
+    the clients distribution (`aws-edge.ts`), made once the client's CNAME points at it, with the
+    certificate CloudFront issues put on it; `export` writes to the files bucket; `remove` deletes
+    the function and the identities with the client.
+  - **The sandbox's boundary** is proved by `cos fleet check` (stage 69, ADR 1315): from inside a
+    client's sandbox function and the checks function, through the fleet's worker.
+  - **Backups.** wal-g archives each fleet's write-ahead log to its backup bucket continuously,
+    with a base backup nightly (both kept 14 days), and a nightly `pg_dump` is kept 30 days. A
+    restore rewinds a whole fleet to a named second and follows the private repository's runbook:
+    about 2¼ minutes onto a fresh box, 16 seconds on the box itself, as drilled on staging.
 
 #### Distribution and updates (stage 8)
+
+> The deploy engine over the Cloudflare API below is the single-client install's (`cos install`,
+> `cos upgrade`, a client repo's `cos deploy`), which stage 97 step 4 deletes. A fleet's deploy is
+> the AWS one above. The release, its verification and its versions stay.
 
 ```
  tag vX.Y.Z ─► release.yml: build-release (twice, hashes compared) ─► attest ─► draft ─► smoke ─► publish
@@ -231,7 +253,8 @@ registry** and compiled to parameterised SQL. `packages/core/README.md` shows ho
 
 **Postgres**, the only database ([ADR 1101](adr/1101-postgres-the-only-database.md), stage 67), with
 real tables ([ADR 0002](adr/0002-d1-real-tables.md)), reached with the `pg` driver through one
-pool per process on the Node host (stage 68; through Hyperdrive on the frozen Cloudflare fleet). A client is a schema: a single-client deployment's records are the schema `host`, a fleet's
+pool per process on the Node host (stage 68; on the frozen Cloudflare fleet, until stage 97,
+through Hyperdrive to Neon). A client is a schema: a single-client deployment's records are the schema `host`, a fleet's
 clients each `c_<client id>` beside the `registry` schema in one database. No table holds a
 client's id.
 
@@ -259,17 +282,15 @@ client's id.
   PGlite.
 
 - **The operator's commands** (stage 66 step 7,
-  [ADR 0618](adr/0618-the-operators-commands-for-a-host-of-many-clients.md)): a fleet deployment
-  (`DeploymentState.fleet`) is deployed by the same engine with ADR 0615's list of bindings added
-  (`packages/release/src/fleet.ts`: the database through `HYPERDRIVE` with `COS_REGISTRY`, the fan-out and parking queues with their consumers and DLQs, the parking ledger's class, the
-  host's keys from the operator's keys file); staging is a second fleet deployment named
-  `-staging`. `cos` writes the registry with the fleet's connection string (`COS_FLEET_DATABASE_URL`,
-  `@composable-os/db/registry-writes`) and reached clients' schemas through the operator's Worker
-  (`apps/operator`, deleted in stage 70 step 4: on AWS the operator process in the host image, sent
-  each statement through SSM, `packages/release/src/aws/operator.ts`): `cos client add`, `cos fleet upgrade`
-  (after `--backup-taken`: pause, migrate each client in a transaction of its own, create what the
-  release declares that the fleet lacks, upload once, smoke, resume; a client whose migration fails
-  is left as it was, paused), `cos client export`/`import`/`remove` (the client's extension source is rows of its schema, so it moves with them: stage 68 step 3), (`@composable-os/db/postgres-transfer`: a schema's rows in parts, imported only as a new client). Each records its progress in `registry_operations`.
+  [ADR 0618](adr/0618-the-operators-commands-for-a-host-of-many-clients.md); on AWS since stage
+  70): a fleet's registry and its clients' schemas are written only by the operator process in the
+  host image, which `cos` reaches through SSM, one statement a command
+  (`packages/release/src/aws/operator.ts`; the operator's Worker, `apps/operator`, is deleted):
+  `cos client add`, `cos fleet upgrade` (migrate each client in a transaction of its own; a client
+  whose migration fails is left as it was and the others go on), `cos client export` (to the files
+  bucket) and `remove` (the client's extension source is rows of its schema, so it moves with
+  them: stage 68 step 3; `@composable-os/db/postgres-transfer`: a schema's rows in parts, imported
+  only as a new client). Each records its progress in `registry_operations`.
   For a client's first day (stage 66 step 9, ADR 0618 "The first client's day one"): `cos client
   setting` changes a fixed list of a running client's settings over the registry alone (each value
   checked; `COS_ADDITIONS` only wider, the host installing a new pack at the next request); `cos
@@ -277,9 +298,7 @@ client's id.
   (`/sign-in#first-admin=<token>`, the token made offline by the owner, `cos client
   first-admin-token`, and only its SHA-256 given to the registry command and kept in
   `COS_FIRST_ADMIN`) is the only way its first account is made on a host
-  of many clients (Better Auth's user-create hook); `cos fleet install --stream-…` keeps the
-  operator's Stream account with the deployment (ids in its state, token and key the app
-  Worker's secrets, kept by every upgrade); `--name` sets
+  of many clients (Better Auth's user-create hook); `--name` sets
   the client's `COS_CLIENT_NAME` (was `COS_PRODUCT_LABEL`, migration 1590), which `productName`
   reads from the client scope the code runs in, so the client's screens and mail name it. A
   client's product (`COS_PRODUCT`, stage 81 step 3; required at `cos client add --product`) is
@@ -298,34 +317,33 @@ client's id.
   (`setDeployedProduct`, refused when it does not match its hash).
   A fleet is installed as the **hosted product** (`hosts/composable/host.ts`, the owner's
   decision of 2026-11-27), not the CRM: `cos fleet install --host composable` takes that
-  product's bundle (`composable-os-composable-<version>.tar.gz`) from a published, attested
-  release, so its Workers are `composable-app`, `composable-runner`,
-  `composable-operator`, `composable-front` and `composable-gatekeeper-email-send`; every later `cos fleet` and
-  `cos client` command names the product too. A tag's release carries a bundle of every product
+  product's release, and every later `cos fleet` and `cos client` command names the product too. A tag's release carries a bundle of every product
   in `hosts/index.ts` (`build-release.ts --hosts all`), each built as it would be alone, with
   one `SHA256SUMS`; `npm create composable-os` and a single-client `cos install` still take the
   CRM's by its name.
 
-- **Hostnames and cos-front** (stage 66 step 8,
-  [ADR 0619](adr/0619-hostnames-and-cos-front.md)): `cos fleet install` learns the zone the fleet's
-  domain is on; `cos` attaches every hostname the registry records. A client's staff and desk
-  hostnames and the callback hostname, on the fleet's domain, reach cos-app (a Workers Custom
-  Domain each, or one wildcard route at a zone's apex); cos-app serves the staff and desk
-  surfaces, and the builder's preview hostname (`<id>-preview.<domain>`, stage 87 step 2,
+- **Hostnames and the front rules** (stage 66 step 8,
+  [ADR 0619](adr/0619-hostnames-and-cos-front.md); on AWS, stage 70 step 7): every hostname of a
+  fleet is one the registry records. A client's staff and desk hostnames and the callback hostname,
+  on the fleet's domain, reach the web process through the fleet's CloudFront distribution, one
+  wildcard record and certificate for them all; it serves the staff and desk surfaces, and the
+  builder's preview hostname (`<id>-preview.<domain>`, stage 87 step 2,
   [ADR 1091](adr/1091-the-draft-scope-and-the-preview-copy.md)): the client's draft scope, its
   preview copy as the database (a second schema, `d_<client id>`, copied from the client's inside
-  Postgres in one unit holding the client's lock, `@composable-os/db/postgres-draft`), signed in by a preview ticket only, every gatekeeper refused. A client's own web domain is a Cloudflare for SaaS custom hostname on the fleet's
-  zone, proved by the client's CNAME and named by its `_cos-client` TXT record, verified in the
-  registry only once Cloudflare reports it active and the record names the client,
-  then routed to **cos-front** (`apps/front`, `@composable-os/db/front`; since stage 68 the `web`
-  process does this itself through `frontFetch`, and `apps/front` is deleted): a fleet Worker with the
-  registry and two vars only, which looks the hostname up exactly, removes every header that
-  could name a client, and hands the request to the client's web target (`WebTarget`) with the
-  client fixed from the registry; today its one target is a holding page, and stage 75 step 5
+  Postgres in one unit holding the client's lock, `@composable-os/db/postgres-draft`), signed in by
+  a preview ticket only, every gatekeeper refused. A client's own domain is a tenant of the fleet's
+  multi-tenant CloudFront distribution with a certificate CloudFront issues for that one name,
+  made once the client's CNAME points at it and named by its `_cos-client` TXT record, verified in
+  the registry only once the certificate is issued and the record names the client. The web
+  process answers it with the **front rules** (`frontFetch`, `@composable-os/db/front`; cos-front,
+  the Worker that did this on Cloudflare, and `apps/front` are deleted): the hostname looked up
+  exactly, every header that could name a client removed, and the request handed to the client's
+  web target (`WebTarget`) with the client fixed from the registry; today its one target is a
+  holding page, and stage 75 step 5
   adds the client's published version. Since there is no Public Suffix listing of the fleet's
   domain, three rules keep clients apart there: client code runs only on a client's own domain
-  (where, since stage 67 step 13, the client's staff and desk hostnames may be too, routed to
-  cos-app; ADR 0619, amended 2026-12-09);
+  (where, since stage 67 step 13, the client's staff and desk hostnames may be too, as tenants
+  served as the staff and desk surfaces; ADR 0619, amended 2026-12-09);
   on a many-client host every state-changing request comes from the exact same origin
   (`apps/app/src/server/same-origin-writes.ts`, with the existing token, allowed-origin and
   callback exceptions); and only `__Host-` cookies are read (`scripts/check-host-cookies.mjs`).
@@ -529,8 +547,40 @@ boundary. Inside the function every run of client code is a fresh process, kille
 so nothing one run sets (globals, module state, files) is seen by the next (the 2026-12-15
 amendment); only the platform's own code (the type checker) stays warm. The run reaches only the
 host modules it is given (CRM operations, the AI model roles, enabled gatekeepers) through its
-host process's door, with a token for that run alone. The runner's Workers test suites still run
-packs under Worker Loader until stage 73 step 9.
+host process's door, with a token for that run alone. The runner's products and two-client Workers
+test suites still run packs under Worker Loader, bound as `SANDBOX` in `wrangler.test.jsonc`, until
+stage 97 step 4.
+
+**The sandbox's security statement** ([ADR 1315](adr/1315-pack-and-extension-code-in-lambda-as-built.md),
+stage 69):
+
+- **Where the code runs.** Pack code, extension code, saved producers and Code Mode scripts run in
+  a Lambda execution environment, a microVM, in the client's own **sandbox function**
+  (`<functionPrefix>-<client>`, one per client: the stage's decision 13), made by `cos client add`
+  and deleted by `cos client remove`. No two clients share an environment; the host can invoke its
+  own fleet's functions and can make, change or delete none.
+- **No route out.** The functions sit in sandbox subnets in a VPC of their own, peered with the
+  box's: no internet gateway, no NAT, no VPC endpoint, and DNS Firewall blocking every name. Their
+  security group reaches only the fleet's door ports on the box's private address; Postgres, the
+  CloudFront listener and the other fleet's doors are closed. The function's role writes its logs
+  and nothing else.
+- **The door and its tokens.** The web and worker processes each have a door, a second listener
+  on the box's private address (`GET /code`, `POST /call`, and `/checks` for the checks function).
+  It answers only a token made for one run, held beside that run's `RunHost`, and ended when the
+  run is answered or passes its deadline. What a run may do there is decided in the host.
+- **Every run a new process.** Inside the function each run of client code is a new Node process
+  with no `process` global, no Node built-ins and a `fetch` that throws at once, ended when its run
+  is answered; only the platform's own code (the type checker) stays loaded. So no run sees what
+  another left, another user's included.
+- **The checks function** runs an extension's tests from the checks image, one invocation per run,
+  in the same subnets, exiting after each (below, "The checks sandbox").
+- **Proved on the fleet.** Part of the boundary is configuration in the private repository's
+  module, so `cos fleet check --env <e>` proves it from inside both functions: nothing out but the
+  door, the door only with the run's own token, the host role able to invoke only its own fleet's
+  functions, and the conformance suite through the client's function
+  ([`deploying-to-aws.md`](deploying-to-aws.md), "Checking the sandbox's boundary").
+- **Not a boundary:** the local sandbox (child processes, `COS_SANDBOX=local`), allowed only in
+  development and tests, and the narrowed globals, which keep packs from depending on Node.
 
 How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
 
@@ -4404,9 +4454,10 @@ checkout of the repository (`pnpm cos ext ...`); how a client repo gets it is st
 
 | Code | Runs where | May |
 | --- | --- | --- |
-| Platform | The host's processes (Workers on the frozen Cloudflare fleet) | Everything, by release only |
-| Shipped extension (pack) | The sandbox, called by the runner, as `extension:<id>` | What its manifest's permissions grant |
-| Runtime extension | The sandbox, called by the runner, as `extension:<id>` | The same, after approval as a diff |
+| Platform | The host's processes on the fleet's box | Everything, by release only |
+| Shipped extension (pack) | The client's sandbox function, a new process per run, called by the runner, as `extension:<id>` | What its manifest's permissions grant, through the door |
+| Runtime extension | The same | The same, after approval as a diff |
+| A business's extension tests | The fleet's checks function, one invocation per run | Nothing but its run's door |
 | Client app, server side | The client's Worker | Call operations as the signed-in customer, or the public, over the `ClientApp` binding; never as staff |
 | Client app, on a device | Phone, browser, TV | The same, with the user's session |
 
