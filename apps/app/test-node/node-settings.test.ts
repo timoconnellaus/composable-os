@@ -168,6 +168,15 @@ describe("the settings", () => {
     expect(() => readSettings({ ...fn, COS_SANDBOX_DOOR_PORT: "" })).toThrow(
       /needs COS_SANDBOX_DOOR_PORT/,
     );
+    const conn = readSettings({
+      ...fn,
+      COS_SANDBOX_DOOR_PORT: undefined,
+      COS_ROLE: "connections",
+      CONNECTIONS_KEY: "k".repeat(64),
+      COS_CONNECTIONS_SOCKET: "/run/cos/connections/connections.sock",
+    });
+    expect(conn.sandbox).toBeNull();
+    expect(conn.sandboxFunction).toBeNull();
     expect(() => readSettings({ ...fn, COS_SANDBOX_FUNCTION_PREFIX: "a b" })).toThrow(
       /COS_SANDBOX_FUNCTION_PREFIX/,
     );

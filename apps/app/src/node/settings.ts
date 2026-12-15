@@ -264,7 +264,9 @@ export function readSettings(source: Readonly<Record<string, string | undefined>
   if (local !== null && local !== "local") {
     throw new Error(`COS_SANDBOX must be "local" or unset (got ${JSON.stringify(local)})`);
   }
-  const deployed = Boolean(source.COS_SANDBOX_FUNCTION_PREFIX?.trim());
+  // The connections process runs no client code and has no door: it ignores the sandbox the box's
+  // shared environment names (the engine writes one host.env for all three processes).
+  const deployed = role !== "connections" && Boolean(source.COS_SANDBOX_FUNCTION_PREFIX?.trim());
   if (local && deployed) {
     throw new Error("COS_SANDBOX=local and COS_SANDBOX_FUNCTION_PREFIX are not set together");
   }
