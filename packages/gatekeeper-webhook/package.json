@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "license": "FSL-1.1-ALv2",
   "private": true,
-  "description": "The inbound webhook gatekeeper's signature schemes, event shaping, types and configurator spec (a module of the connections process since stage 73).",
+  "description": "Inbound webhooks: verifies each provider's signature and delivers typed events to the event log, as a module of the connections process.",
   "type": "module",
   "exports": {
     "./types": "./src/types.d.ts",

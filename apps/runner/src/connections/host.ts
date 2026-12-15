@@ -1036,12 +1036,10 @@ export class ConnectionHost {
     if (hook.enabled) {
       try {
         const record = await this.#record(hook.facetKey);
-        await this.#parts
-          .gatekeeper(record.vendor)
-          .disableHook?.(this.#resourceContext(record), {
-            id: hook.id,
-            controller: hook.controller,
-          });
+        await this.#parts.gatekeeper(record.vendor).disableHook?.(this.#resourceContext(record), {
+          id: hook.id,
+          controller: hook.controller,
+        });
       } catch {}
     }
     await this.#state("hook").delete(hook.id);

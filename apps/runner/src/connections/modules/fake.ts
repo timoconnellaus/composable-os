@@ -331,7 +331,7 @@ export const fakeGatekeeper: Gatekeeper = {
     const { kind, address } = parseResource(context.resource.url);
     const provider = fakeProviderStub(null, address);
     const queue = context.queue;
-    const require = (want: FakeKind) => {
+    const onlyFor = (want: FakeKind) => {
       if (kind !== want) throw new Error(`This session is a ${kind}`);
     };
     return {
@@ -348,7 +348,7 @@ export const fakeGatekeeper: Gatekeeper = {
         );
       },
       async getMessage(id: string) {
-        require("mailbox");
+        onlyFor("mailbox");
         const message = provider.messagesById.get(String(id));
         if (!message) throw new Error(`No message ${id}`);
         await queue.authorizeObservation({
@@ -359,7 +359,7 @@ export const fakeGatekeeper: Gatekeeper = {
         return message;
       },
       async searchMessages(query: string) {
-        require("mailbox");
+        onlyFor("mailbox");
         const q = String(query).toLowerCase();
         const hits = [...provider.messagesById.values()].filter(
           (m) =>
@@ -375,7 +375,7 @@ export const fakeGatekeeper: Gatekeeper = {
         return hits.slice(0, 20);
       },
       async listIdsBetween(from: string, to: string) {
-        require("mailbox");
+        onlyFor("mailbox");
         await queue.authorizeObservation({
           title: "List message ids",
           description: `${from} to ${to}`,
@@ -383,7 +383,7 @@ export const fakeGatekeeper: Gatekeeper = {
         return provider.messageIdsBetween(String(from), String(to));
       },
       async getEvent(id: string) {
-        require("calendar");
+        onlyFor("calendar");
         const event = provider.eventsById.get(String(id));
         if (!event) throw new Error(`No event ${id}`);
         await queue.authorizeObservation({

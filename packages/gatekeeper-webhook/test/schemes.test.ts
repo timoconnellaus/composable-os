@@ -19,7 +19,9 @@ describe("signatures", () => {
     it(`${scheme}: accepts its own signature and refuses another secret's`, async () => {
       const body = JSON.stringify({ id: "evt_1", type: "thing.happened" });
       const headers = lower(await signForScheme(scheme, SECRET, body, NOW));
-      expect(await verifySignature(scheme, SECRET, headers, bytes(body), NOW)).toEqual({ ok: true });
+      expect(await verifySignature(scheme, SECRET, headers, bytes(body), NOW)).toEqual({
+        ok: true,
+      });
       expect(await verifySignature(scheme, "another-secret", headers, bytes(body), NOW)).toEqual({
         ok: false,
         reason: "bad signature",
@@ -78,18 +80,18 @@ describe("shaping", () => {
     if (github.kind === "event") {
       expect(Object.keys(github.event.headers)).toEqual(["x-github-event", "x-github-delivery"]);
     }
-    expect(shape("stripe", {}, JSON.stringify({ id: "evt_9", type: "invoice.paid" }))).toMatchObject(
-      { event: { id: "evt_9", type: "invoice.paid" } },
-    );
+    expect(
+      shape("stripe", {}, JSON.stringify({ id: "evt_9", type: "invoice.paid" })),
+    ).toMatchObject({ event: { id: "evt_9", type: "invoice.paid" } });
     expect(shape("hmac-sha256", {}, "not json")).toMatchObject({
       event: { type: "webhook", payload: { raw: "not json" } },
     });
   });
 
   it("answers Slack's url_verification with its challenge", () => {
-    expect(shape("slack", {}, JSON.stringify({ type: "url_verification", challenge: "c" }))).toEqual(
-      { kind: "slack-challenge", challenge: "c" },
-    );
+    expect(
+      shape("slack", {}, JSON.stringify({ type: "url_verification", challenge: "c" })),
+    ).toEqual({ kind: "slack-challenge", challenge: "c" });
   });
 });
 

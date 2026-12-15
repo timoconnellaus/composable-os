@@ -1,16 +1,16 @@
 ---
 title: "webhook"
-description: "Gatekeeper Worker for inbound webhooks: verifies provider signatures and delivers typed events to a bound hook."
+description: "Inbound webhooks: verifies each provider's signature and delivers typed events to the event log, as a module of the connections process."
 editUrl: false
 ---
 
-Gatekeeper Worker for inbound webhooks: verifies provider signatures and delivers typed events to a bound hook.
+Inbound webhooks: verifies each provider's signature and delivers typed events to the event log, as a module of the connections process.
 
 |  |  |
 | --- | --- |
 | Package | `@composable-os/gatekeeper-webhook` |
 | Host module | `webhook` |
-| Deployed as a Worker | yes |
+| Deployed as a Worker | no |
 | Source | [packages/gatekeeper-webhook](https://github.com/timoconnellaus/composable-os/tree/main/packages/gatekeeper-webhook) |
 
 ## The contract
