@@ -552,12 +552,36 @@ line here (CONTRIBUTING.md, Working in parallel).
   us-east-1, so the CloudFront alarm is off. Memory with one fleet idle (step 1's open question,
   in part): web, worker and connections about 143 MiB each, Postgres 50 MiB, 817 MiB used of the
   t4g.small's 1.8 GiB with no swap. Two fleets fit idle; measure again under load before live.
+  2026-12-15, later: staging runs 0.1.99-beta.3 (the connections process no longer starts the
+  sandbox it has no door for) with its first client, `gym` (`cos client add gym --product gym`: its
+  schema, its sandbox function at version 1, its sender `gym.staging.composableos.dev` verified,
+  `gym-admin` and `gym-preview` answering through the fleet distribution's wildcard). Acceptance 4:
+  `tofu plan` of the box and the staging fleet shows no change (the DNS Firewall's wildcard is
+  written `*.`, as AWS keeps it). Acceptance 5: `cos fleet upgrade --again` with a request loop
+  through CloudFront every 0.25 s saw one gap of about 2.3 s (four 504s). Acceptance 9: no SSH key,
+  metadata hop limit 1, ports 22, 80, 443, 5433, 8080 to 8092 and 9000 closed from outside; 8081
+  open to the CloudFront origin's security group only, the doors to the sandbox's only.
+  Acceptance 3 in part: `scripts/smoke-deployment.mjs` passes on `gym-admin.staging`; the
+  Playwright sign-in journey waits for the gym's first account (the owner's link). Acceptance 10
+  waits for the live fleet (stage 97).
 
 - **Step 7** — built — commit fe08f6b40 — Client domains: tenants, `cos client hostname add`, the front rules in the web process
   `cos client hostname add <client> <domain>` on AWS makes a CloudFront distribution tenant on the clients distribution (`cloudfront.clients`), tagged with the fleet, its certificate CloudFront-managed (validated by CloudFront once the CNAME points at it), and prints the CNAME to the connection group's routing endpoint and the `_cos-client` TXT; `verify` marks it active once the tenant is enabled and its certificate issued; `remove` disables and deletes the tenant. A tenant of another fleet, or one AWS refuses to show, is refused. The tenant's id is kept where the Cloudflare custom hostname's was (`customHostnameId`). A fleet with `cloudfront.clients` null refuses client domains and says so. The front rules already ran in the web process (`apps/app/src/server/entry.ts`, `frontFetch` for `web` surfaces) and `apps/front` was already gone before this step. Deviations: (1) hostnames under the fleet's own domains need no tenant (the fleet distribution's wildcard serves them), so `attach` and `detach` of those do nothing; (2) built against the fake only: the first real tenant is the owner's to make on staging.
 
 - **Step 8** — superseded — by stage 69 step 8 (ADR 1310 decision 26) — The builder's checks off Cloudflare Containers
 
-- **Step 9** — not built — needs: step 6 — Backups and the restore drill (private)
+- **Step 9** — built — commit aaf3ddf — Backups and the restore drill (private)
+  In `Composable-OS/products` (branch `aws-infra`): `infra/aws/RESTORE.md` (restoring a fleet on its
+  box, when the box is gone, one client's schema, the drill) and `infra/aws/scripts/restore.sh`
+  (the backup role assumed, the fleet's Postgres image built, the newest base backup before the
+  target fetched, the WAL replayed to it, promoted). Drilled 2026-12-15 on staging: a marker row
+  before a named second and one 20 s after; a fresh t4g.small with the box's profile restored to the
+  second in about 2 min 15 s from launch (34 s to answer SSM, 70 s to install Docker, 23 s for wal-g
+  and the image, 4 s to fetch the base backup, 3 s to replay 1 h 12 min of WAL); all 327 tables'
+  row counts matched the source, the marker held the first row only, `c_gym` at its 13th
+  migration; the nightly dump restored into an empty Postgres with `pg_restore --exit-on-error`.
+  The script, run again on the box itself, took 16 s. Deviation: the target is named to the second
+  and rounded up past the last commit to keep (a target cut to the whole second stopped before a
+  commit 0.29 s into it), so "a named minute" is "a named second".
 
 - **Step 10** — not built — needs: step 5, step 7, step 9 — Docs, the skill and the site
