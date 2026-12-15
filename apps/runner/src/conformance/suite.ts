@@ -5,11 +5,12 @@
 // expected.json; the local sandbox (sandbox-conformance.test.ts) and the deployed function (step 7)
 // must give the same, but for what the amendment of 2026-12-15 changed on purpose (AMENDED).
 import type { Sandbox, SandboxWorker } from "@composable-os/db/sandbox";
-import { typecheck } from "../../src/executor/build-cache.ts";
-import { extensionWorkerCode, moduleSet } from "../../src/executor/worker-code.ts";
-import { buildExtension } from "../../src/extensions/build.ts";
-import { buildScript, codeWorkerCode } from "../../src/extensions/code-mode.ts";
-import { loadSucrase } from "../../src/sucrase.ts";
+import { typecheck } from "../executor/build-cache.ts";
+import { extensionWorkerCode, moduleSet } from "../executor/worker-code.ts";
+import { buildExtension } from "../extensions/build.ts";
+import { buildScript, codeWorkerCode } from "../extensions/code-mode.ts";
+import { loadSucrase } from "../sucrase.ts";
+import recorded from "./expected.json" with { type: "json" };
 
 /**
  * A run's host as the sandbox sees it: answers `ops` with what it was asked, records the rest. (On
@@ -276,4 +277,59 @@ export async function runConformance(
     if (!skip.includes(name)) results[name] = await run(sandbox, tag);
   }
   return results;
+}
+
+/** What every case must give: the results recorded on Worker Loader, as amended. */
+export const EXPECTED: Record<string, Observed> = {
+  ...(recorded.results as Record<string, Observed>),
+  ...AMENDED,
+};
+
+/** JSON with its keys in order, so two equal values are one text. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+/** One case's outcome against what was recorded. */
+export interface ConformanceItem {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+/**
+ * Runs every case on `sandbox` (a client's deployed function) and says per case whether it gave
+ * the recorded result; a case that throws in the suite itself fails, saying so.
+ */
+export async function conformanceItems(sandbox: Sandbox, tag: string): Promise<ConformanceItem[]> {
+  const items: ConformanceItem[] = [];
+  for (const [name, run] of Object.entries(CASES)) {
+    let observed: Observed;
+    try {
+      observed = await run(sandbox, tag);
+    } catch (error) {
+      items.push({
+        name,
+        ok: false,
+        detail: `the case could not run: ${error instanceof Error ? error.message : String(error)}`,
+      });
+      continue;
+    }
+    const want = canonical(EXPECTED[name]);
+    const got = canonical(observed);
+    items.push({
+      name,
+      ok: want === got,
+      detail:
+        want === got ? "as recorded" : `gave ${got.slice(0, 400)}; recorded ${want.slice(0, 400)}`,
+    });
+  }
+  return items;
 }
