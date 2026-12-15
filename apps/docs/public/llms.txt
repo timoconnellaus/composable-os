@@ -547,6 +547,7 @@
 - [quote.* operations](https://docs.composableos.dev/reference/operations/quote/): The core operations named quote.*
 - [record.* operations](https://docs.composableos.dev/reference/operations/record/): The core operations named record.*
 - [recurring.* operations](https://docs.composableos.dev/reference/operations/recurring/): The core operations named recurring.*
+- [residency.* operations](https://docs.composableos.dev/reference/operations/residency/): The core operations named residency.*
 - [rooms.* operations](https://docs.composableos.dev/reference/operations/rooms/): The core operations named rooms.*
 - [routine.* operations](https://docs.composableos.dev/reference/operations/routine/): The core operations named routine.*
 - [routineMail.* operations](https://docs.composableos.dev/reference/operations/routinemail/): The core operations named routineMail.*

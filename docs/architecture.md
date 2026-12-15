@@ -391,7 +391,7 @@ client's id.
   support cookie's key and its client-address key are derived with HKDF from the host's
   `COS_ROOT_KEY` for that client, purpose, environment and secret generation, and stored nowhere
   (a deployment imported as a client keeps its own, stored sealed; a leaving client takes its
-  own). A client's given secrets (its own Google sign-in, Cloudflare Access, Turnstile, judge and
+  own). A client's given secrets (its own Google sign-in, Turnstile, judge and
   AI keys) are sealed with HPKE (X25519, AES-256-GCM) to the host's public key in
   `registry_secrets`, bound to the environment, kind, client, name and key id, written only by
   the operator's command (`@composable-os/db/registry-sealing`, which can seal but never open) and
@@ -1214,8 +1214,9 @@ app's frame, reached from a Build link the frame draws for `extensions:manage`.
 
 ### 7. Identity
 
-A deploy-time **identity adapter** ([ADR 0008](adr/0008-identity-adapters.md)): Better Auth (the
-default) or Cloudflare Access, selected by env var. The MCP OAuth 2.1 server sits on top and delegates
+A deploy-time **identity adapter** ([ADR 0008](adr/0008-identity-adapters.md)): Better Auth, selected by env var.
+Stage 71 deleted the Cloudflare Access adapter: on AWS nothing but CloudFront is in front of the
+host, so no header Access sets could be trusted. The MCP OAuth 2.1 server sits on top and delegates
 login to the active adapter. Identity is never runtime-pluggable.
 
 **The desk origin** ([ADR 0649](adr/0649-signing-at-the-desk.md)). A request to the host's second
@@ -1231,11 +1232,9 @@ In `cos-app`, one TanStack Start request middleware resolves the **Principal** f
 route, server route and server function call. Everything is private by default: only `/sign-in`,
 `/api/health`, the adapter's own routes (`/api/auth/*`) and server functions in `*.public.ts` files
 are reachable without one. The OAuth routes (`/oauth/*`, `/.well-known/oauth-*`) and `/mcp`
-are handled before TanStack Start by the OAuth provider, which checks Bearer tokens itself. A request without a Principal is redirected to sign-in (pages, Better
-Auth) or gets a 401 (APIs, private server functions, and, under Cloudflare Access, every page and
-API route outside the public paths above). A `*.public.ts` server function answers a request with
-no Principal under either adapter, Cloudflare Access included (a request without an Access JWT,
-such as one to the `workers.dev` address, gets its answer as anyone would). A server
+are handled before TanStack Start by the OAuth provider, which checks Bearer tokens itself. A request without a Principal is redirected to sign-in (pages) or gets
+a 401 (APIs, private server functions). A `*.public.ts` server function answers a request with no
+Principal as it would anyone. A server
 function is judged by its file in the function middleware every server function runs
 (`serverFnAccessMiddleware` in `start.ts`), over HTTP or in-process while a page renders: the
 request middleware is never told which function a request names. A function whose file is not
@@ -1245,19 +1244,14 @@ production build with no session (CI's full suite runs it, nightly and before a 
 **Staff accounts and invites** ([ADR 0455](adr/0455-staff-invites-and-native-sign-in-by-tokens.md)).
 Sign-up stays closed after the first user (`AUTH_ALLOW_SIGNUP=false`). A human admin invites a
 person by address on Settings → People and access → Users and roles (`user.invite`, not on MCP), with the role, pack role and
-grants the account will hold. With Better Auth, they accept by signing in with a code the host
-emails to that address (Better Auth's email OTP plugin, two of its routes served); the account is
-made in one insert with what the invite says, and an invite never applies to an account that
-exists. Under Cloudflare Access, Access decides who gets in and the invite is accepted on the
-person's first request. The host sends staff mail itself, on the one connection chosen for the
+grants the account will hold. They accept by signing in with a code the host emails to that
+address (Better Auth's email OTP plugin, two of its routes served); the account is made in one
+insert with what the invite says, and an invite never applies to an account that exists. The host sends staff mail itself, on the one connection chosen for the
 host's mail (on a host of many clients, with none chosen, its built-in `no-reply@` mail, ADR 0991). A code goes only to a verified address; a staff member confirms their own (the first
 admin's password sign-up leaves it unconfirmed) with a code sent to it (`user.confirmEmail`,
 ADR 0457). A native app's or a command-line tool's browser sign-in (`/native/staff-sign-in`) shows
 a confirm page and hands its code over only on the confirmed, same-origin POST. Deactivating an
-account ends its cookie and device sessions. Which paths a host
-behind Access keeps behind it and which it bypasses is `apps/app/src/server/access-layout.ts`,
-held to the route table by `apps/app/test-node/access-layout.test.ts` (`docs/deploying.md`,
-"Cloudflare Access").
+account ends its cookie and device sessions.
 
 ### 8. AI
 
@@ -1301,6 +1295,12 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   ([ADR 0151](adr/0151-provider-keys-as-workers-secrets-or-byok.md), stage 71). Usage and spend
   per role come from the host's own count (`core_ai_usage`, priced from the catalogue; a model
   with no price is shown as unpriced).
+- **The residency statement** (`residency.get`, admins; `packages/core/src/residency.ts`, stage 71
+  step 6): what the host stores stays in Sydney, and every outside service that is on for the
+  client is named with where it runs, what passes through it and why it is on. It is read from
+  the client's resolved roles and the keys set: Bedrock's US profile with the roles that use it,
+  each other provider with a key, AssemblyAI, the judge, Turnstile and Stream. The fleet-wide
+  statement is in `docs/deploying-to-aws.md`, "Where data is".
 - **Stage 17 additions** ([ADR 0351](adr/0351-assistant-model-roles.md)): `assistant.core` (the
   front agent) replaces `assistant`, whose old config maps to it; `assistant.subagent` is the
   default for agents, and an agent profile may name another role, never a model. Every role has
@@ -1608,7 +1608,7 @@ apps/
 packages/
   core/                operations registry, risk classes, policy types, model role registry (ai/), the judge (judge/), schema reconciler
   db/                  the Postgres handle, baseline and migrations (incl. core_base_* views), typed core schema
-  auth/                IdentityProvider interface; better-auth and cloudflare-access adapters
+  auth/                IdentityProvider interface; the better-auth adapter
   sdk/                 the extension contract (defineExtension, defineTool), formula language, test harness
   product/             HostDefinition and defineHost (a host's names), and defineClientProduct for a
                        client repository (the npm name @composable-os/product is kept, stage 81)
@@ -2460,7 +2460,7 @@ hours in the zone, so a clock-change week is drawn from the host's times.
 **The staff calendar feed** (stage 45 step 5, [ADR 0628](adr/0628-the-staff-calendar-feed-and-the-shared-calendar-writer.md),
 `packages/core/src/staffing/feed.ts`, `operations/staffing-feed.ts`,
 `apps/app/src/server/http/staffing-feed.ts`, migration 0814): `GET /api/v1/staffing/feed/<token>.ics`,
-served by cos-app before the HTTP surface and bypassing Access (a calendar app cannot sign in). The
+served by cos-app before the HTTP surface (a calendar app cannot sign in). The
 token (32 random bytes) is the credential: made by the person's own `staffing.feed.rotate` (Rostering's
 `feedRotate`, `humanOnly`), shown once, kept only as its SHA-256 in `core_staff_feed` with the tool that
 made it. A fetch answers while the account is active and may still call that tool, reading the
@@ -2772,7 +2772,7 @@ own address, so it works with no JavaScript: `/f/<slug>` for a link or a QR code
 where a personal link's email opens. Its calls are the typed client's (`x.forms.form`,
 `x.forms.submit`) over the client-app binding's door, in-process: a customer by their verified
 cookie or the public, never staff, each send with the page's Idempotency-Key. cos-app serves both
-paths on its own address (in the Access bypass list) and over the `ClientApp` binding, and the
+paths on its own address and over the `ClientApp` binding, and the
 client template's `formPageRoute` forwards them from the business's site with the customer's cookie
 and the form's fields only, and every call names the visitor's address (ADR 0940). A send is
 taken only from the page's own origin (`Sec-Fetch-Site: same-origin`, else its own or a `null`
@@ -2955,8 +2955,9 @@ hands the body to `media.upload` as `ctx.upload`, never in an operation's input.
 hostname for a phone) streams what `media.serve` allows: staff any live item, outsiders only one
 the current version of a record they may read shows in a field they may read
 (`core_published_media`, written with the version). A company's site forwards its own
-`/api/media/<id>` over the binding (the client template's `mediaRoute`). Widths came from Cloudflare Images when
-`IMAGES` was bound; the Node host has no resizer (stage 68) and serves the original. The `image` field type is `{ media, alt, focal? }`. The Trash purge deletes a
+`/api/media/<id>` over the binding (the client template's `mediaRoute`). A client may ask a width (`?w=`), but nothing
+resizes: the host serves the original (stage 71 deleted the Cloudflare Images seam, and nothing
+replaces it). The `image` field type is `{ media, alt, focal? }`. The Trash purge deletes a
 picture's row, and a trigger queues its R2 key on the blob deletion path (ADR 0320).
 
 **Record files** ([ADR 0834](adr/0834-record-files.md), `packages/core/src/operations/file.ts`,

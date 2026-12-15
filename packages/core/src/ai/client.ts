@@ -210,6 +210,11 @@ export interface AiEnv {
   JUDGE_PLACEMENTS?: string;
   /** "true" on a hosted (SaaS) deployment: the judge's record-content placements stay off. */
   JUDGE_HOSTED?: string;
+  /**
+   * The client's Turnstile secret, seen by operations as "set" only (`aiEnvView`): read for the
+   * residency statement (`residency.get`). The check itself is the intake runtime's.
+   */
+  TURNSTILE_SECRET_KEY?: string;
 }
 
 export interface ModelRunnerOptions {

@@ -1,7 +1,7 @@
-// Staff invites (ADR 0455): the operations, and accepting an invite under Cloudflare Access.
+// Staff invites (ADR 0455): the operations, and accepting an invite on a principal's first request.
 // Inviting, changing, revoking and listing invites are a human admin's: refused to every AI or
-// MCP actor and to a member, not on MCP, and audited. Accepting under Access gives the account
-// what the invite says on its first request, once.
+// MCP actor and to a member, not on MCP, and audited. A principal the host has no row for yet
+// gets what the invite says on its first request, once.
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -113,7 +113,6 @@ describe("user.invite", () => {
       role: "member",
       permissions: ["records:publish"],
       status: "pending",
-      signIn: "code",
       invitationEmail: "not_sent",
     });
     const second = await invite({ email, packRole: "invitefix.door" });
@@ -194,7 +193,7 @@ describe("user.invite", () => {
   });
 });
 
-describe("under Cloudflare Access, the first request accepts the invite", () => {
+describe("a principal with no row yet: the first request accepts the invite", () => {
   it("makes the account with the invite's role and pack role, once", async () => {
     const email = `${unique("access")}@example.com`;
     const made = await invite({ email, packRole: "invitefix.door" });

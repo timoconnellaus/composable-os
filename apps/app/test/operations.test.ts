@@ -74,7 +74,7 @@ describe("runOperation", () => {
     expect(anonymous).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });
 
-  it("provisions a CRM user for an identity it has not seen (Cloudflare Access)", async () => {
+  it("provisions a CRM user for an identity it has not seen", async () => {
     const accessUser: Principal = {
       userId: "access-sub-123",
       email: "New.Person@Example.com",

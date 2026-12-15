@@ -1,8 +1,7 @@
 // Staff invites (ADR 0455): a human admin invites a person by address, with the role, pack role
 // and grants the account will hold from the start. Inviting, changing and revoking are admins
 // only, humans only, not on MCP, and audited (object `user_invite`). Accepting is not an
-// operation: it is signing in with a code emailed to the address (packages/auth), or the first
-// request under Cloudflare Access (resolveActingUser).
+// operation: it is signing in with a code emailed to the address (packages/auth).
 import type { CoreDatabase, CoreUserInviteTable } from "@composable-os/db";
 import type { Kysely, Selectable } from "kysely";
 import { z } from "zod";
@@ -124,9 +123,8 @@ export const userInvite = defineOperation({
   name: "user.invite",
   description:
     "Invite a person to a staff account by email, with the role, and optionally the pack role " +
-    "and permissions, the account will hold from the start. With the built-in sign-in they accept " +
-    "by signing in with a code emailed to that address; under Cloudflare Access, by their first " +
-    "visit once Access lets them in. Sign-up stays closed to everyone else. An address with an " +
+    "and permissions, the account will hold from the start. They accept by signing in with a " +
+    "code emailed to that address. Sign-up stays closed to everyone else. An address with an " +
     "account cannot be invited; inviting an address again replaces its pending invite. Expires " +
     "in 7 days. Admins only, and only a human can call it.",
   input: z.object({
@@ -134,10 +132,8 @@ export const userInvite = defineOperation({
     ...accessInput,
   }),
   output: inviteSchema.extend({
-    /** How they get in: an emailed code (`code`) or Cloudflare Access (`access`). */
-    signIn: z.enum(["code", "access"]),
     /** Whether the invite notice was emailed, waits for review (it holds no secret), or not. */
-    invitationEmail: z.enum(["sent", "pending", "not_sent", "not_needed"]),
+    invitationEmail: z.enum(["sent", "pending", "not_sent"]),
   }),
   permission: "users:manage",
   risk: "write",
@@ -199,19 +195,13 @@ export const userInvite = defineOperation({
     }
     ctx.write(ctx.db.insertInto("core_user_invite").values(row));
     ctx.recordChange({ object: "user_invite", id, action: "create", after: audited(row) });
-    const signIn = ctx.hostMail?.staffSignIn ?? "code";
     const hostMail = ctx.hostMail;
     const invitedBy = ctx.user.name || ctx.user.email;
     return ctx.afterCommit(async () => ({
       ...toInvite(row, ctx.now),
-      signIn,
-      // Under Access there is nothing to sign in to here: Access lets them in.
-      invitationEmail:
-        signIn === "access"
-          ? ("not_needed" as const)
-          : hostMail
-            ? await hostMail.sendStaffInvite({ to: email, invitedBy })
-            : ("not_sent" as const),
+      invitationEmail: hostMail
+        ? await hostMail.sendStaffInvite({ to: email, invitedBy })
+        : ("not_sent" as const),
     }));
   },
 });

@@ -482,7 +482,7 @@ describe("given secrets, sealed to the host", () => {
   it("are left out, named, when the host has no private key or a row's name does not fit its kind", async () => {
     await seedTwoClients();
     const keyring = await openingKeyring(PRIVATE);
-    await writeClientSecret(real.REGISTRY, PUBLIC, live(A, "CF_ACCESS_AUD"), known("aud"));
+    await writeClientSecret(real.REGISTRY, PUBLIC, live(A, "TYPESAFE_API_KEY"), known("judge"));
     const without = await readClientSecrets(real.REGISTRY, null, "live", A);
     expect(without.given).toEqual({});
     expect(without.problems).toEqual([expect.stringMatching(/COS_SECRETS_PRIVATE_KEY is not set/)]);
@@ -493,7 +493,7 @@ describe("given secrets, sealed to the host", () => {
       .bind(A, new Uint8Array(32), new Uint8Array(32), PUBLIC.id)
       .run();
     const opened = await readClientSecrets(real.REGISTRY, keyring, "live", A);
-    expect(Object.keys(opened.given)).toEqual(["CF_ACCESS_AUD"]);
+    expect(Object.keys(opened.given)).toEqual(["TYPESAFE_API_KEY"]);
     expect(opened.problems).toEqual([expect.stringMatching(/BETTER_AUTH_SECRET .*not a given/)]);
   });
 });

@@ -54,8 +54,18 @@ Each operation's actors and each tool's flags are on their reference pages.
 
 ## Model roles
 
-Code asks for a model **role** (such as `review`), never a model id. A deployment maps roles to
-models in Settings → Platform → AI; calls go through AI Gateway.
+Code asks for a model **role** (such as `review`), never a model id. The shipped models are
+Amazon Bedrock's: Amazon Ergo for the text roles, Nova Pro for pictures and Titan for search by
+meaning. Each model is called through the Australian inference profile where it has one, else in
+Sydney, else through the US profile ([stage 71](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/71-models-vectors-mail-on-aws.md)). An
+admin may point a role at another model in Settings → Platform → AI, which shows where each role
+is called, its usage and its cost. Another provider (OpenAI, Anthropic and others) can be used only
+with a key the operator sets; keys are never set from Settings or stored in the database.
+
+Search by meaning keeps its vectors in the client's own schema (pgvector), so they go with its
+data. What the host stores stays in Sydney; `residency.get` names every outside service that is
+on for a business, with what passes through it
+([docs/deploying-to-aws.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/deploying-to-aws.md#where-data-is)).
 
 ## MCP and the assistant
 

@@ -181,10 +181,6 @@ export const MODULE_STATE = {
     "client",
     "keyed by the secret the key is imported from",
   ],
-  "packages/auth/src/cloudflare-access.ts#remoteKeySets": [
-    "independent",
-    "Cloudflare Access's public keys, by the team's address",
-  ],
   "packages/auth/src/index.ts#betterAuthCache": ["client", BY_ENV],
   "packages/auth/src/index.ts#requestScopeOf": [
     "independent",

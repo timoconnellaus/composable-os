@@ -111,8 +111,7 @@ export async function authorize(
     target.searchParams.set("redirect", url.pathname + url.search);
     return { ok: false, response: Response.redirect(target.toString(), 302) };
   }
-  // Cloudflare Access sits in front of the Worker, so a request without a valid JWT got past
-  // Access some other way (e.g. the workers.dev URL). Never serve it.
+  // A provider with no sign-in page of its own: never serve a request it did not admit.
   return { ok: false, response: unauthorized() };
 }
 

@@ -114,6 +114,8 @@ export function aiEnvView(env: AiAppEnv): AiEnv {
     ...(env.TYPESAFE_API_KEY ? { TYPESAFE_API_KEY: "set" } : {}),
     ...(env.JUDGE_PLACEMENTS ? { JUDGE_PLACEMENTS: env.JUDGE_PLACEMENTS } : {}),
     ...(env.JUDGE_HOSTED ? { JUDGE_HOSTED: env.JUDGE_HOSTED } : {}),
+    // Turnstile's secret as "set" only, for the residency statement (stage 71).
+    ...(env.TURNSTILE_SECRET_KEY ? { TURNSTILE_SECRET_KEY: "set" } : {}),
   };
   for (const [key, value] of Object.entries(env)) {
     if (key.startsWith("AI_KEY_") && value) (view as Record<string, unknown>)[key] = "set";

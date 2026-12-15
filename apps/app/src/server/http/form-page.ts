@@ -1,7 +1,6 @@
 // The form page on the host (stage 29 step 4, ADR 0728): a form for a link or a QR code
 // (`/f/<slug>`) and a personal link from an email (`/form?t=<token>`), drawn by the Forms pack's
-// page (`@composable-os/pack-forms/page`). Served on the host's own address (public: in the
-// Access bypass list, access-layout.ts) and over the client-app binding (bound.ts), so a business's
+// page (`@composable-os/pack-forms/page`). Served on the host's own address (public) and over the client-app binding (bound.ts), so a business's
 // web app serves the same page on its own site by forwarding these paths (the template's
 // `formPageRoute`).
 //

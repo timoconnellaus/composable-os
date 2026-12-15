@@ -1,7 +1,7 @@
 // Who is calling is resolved on every staff request (resolveActingUser): one row of core_user's
 // primary key, however many accounts there are, not a read of the whole table
-// (docs/cloudflare-costs.md). A user known only by email (a Cloudflare Access user whose id is
-// not a row) is still found, case-insensitively, as before.
+// (docs/cloudflare-costs.md). A user known only by email (a principal whose id is not a
+// row) is still found, case-insensitively, as before.
 import { beforeAll, describe, expect, it } from "vitest";
 import { newId, resolveActingUser } from "../src/index.ts";
 import { meterDatabase, rawSql } from "./database.ts";

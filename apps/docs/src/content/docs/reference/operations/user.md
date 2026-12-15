@@ -116,7 +116,7 @@ No fields.
 
 ## user.invite
 
-Invite a person to a staff account by email, with the role, and optionally the pack role and permissions, the account will hold from the start. With the built-in sign-in they accept by signing in with a code emailed to that address; under Cloudflare Access, by their first visit once Access lets them in. Sign-up stays closed to everyone else. An address with an account cannot be invited; inviting an address again replaces its pending invite. Expires in 7 days. Admins only, and only a human can call it.
+Invite a person to a staff account by email, with the role, and optionally the pack role and permissions, the account will hold from the start. They accept by signing in with a code emailed to that address. Sign-up stays closed to everyone else. An address with an account cannot be invited; inviting an address again replaces its pending invite. Expires in 7 days. Admins only, and only a human can call it.
 
 |  |  |
 | --- | --- |
@@ -148,8 +148,7 @@ Invite a person to a staff account by email, with the role, and optionally the p
 | `createdAt` | string | yes |   |   |
 | `expiresAt` | string | yes |   |   |
 | `status` | `"pending"`, `"expired"` | yes |   |   |
-| `signIn` | `"code"`, `"access"` | yes |   |   |
-| `invitationEmail` | `"sent"`, `"pending"`, `"not_sent"`, `"not_needed"` | yes |   |   |
+| `invitationEmail` | `"sent"`, `"pending"`, `"not_sent"` | yes |   |   |
 
 ## user.invites
 

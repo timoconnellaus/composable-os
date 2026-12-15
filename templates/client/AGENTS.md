@@ -36,6 +36,4 @@ common work are in `skills/` (start with `start-client-app` and `add-block`).
 - **Signing and store keys are a person's.** Never create, see, hold or set a signing key, a store
   key or the deploy credential, never approve the app workflow's run, submit for review or release
   to the public. `cos app credentials` names what a person sets.
-- **Before opening the web app to the public,** add the rate limiting rule for public calls on the
-  web app's zone (`cos create` and `cos init` print it).
 <!-- /composable-os: client repo rules -->

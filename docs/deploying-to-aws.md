@@ -130,6 +130,18 @@ Not in the parameter, because they do not vary:
 
 The containers are `cos`'s: the module installs none.
 
+## What the module must provide at the edge
+
+A rate-based rule on the web ACL of the fleet's CloudFront distributions, to stop a flood before it
+reaches the box. It counts per client address over the routes the public reaches: the HTTP surface
+(`/api/v1/`), sign-in (`/api/auth/`, `/api/customer-auth/`), and with the Forms pack `/f/` and
+`/form`. Set it at
+a flood level (300 requests in 10 seconds, then blocked for a minute), or it locks out a shared
+network (a gym's wifi, a phone carrier's NAT) before the host would. The host keeps its own limits
+per address and per caller in the web process (stage 68) and does not depend on the rule. It
+replaces the Cloudflare rate limiting rule `cos` used to print for a zone, deleted in
+[stage 71](stages/71-models-vectors-mail-on-aws.md).
+
 ## What the deployer role may do
 
 Per fleet, and nothing else:
@@ -224,6 +236,32 @@ client's migrations are the release's own files on the box.
 applies one stops the processes before it migrates, so the old release never runs on the new
 schema, and records it, so a rollback across it is refused. An additive migration runs while the
 old release serves.
+
+## Where data is
+
+The residency statement (ADR 1310 decision 10). **Everything the host stores stays in Sydney**
+(`ap-southeast-2`): the box's volumes and their snapshots, the files and backup buckets, CloudWatch
+Logs, SSM parameters, Lambda (code only) and the state bucket (no personal data). CloudFront caches
+only hashed static assets. Certificates and DNS hold names. SES's suppression list holds addresses,
+in Sydney. Bedrock is called with invocation logging off, so it keeps no prompt or reply.
+
+**Outside services.** Each of these is on only when the condition beside it holds, and sees only
+what the table says:
+
+| Service | On when | Where it runs | What passes through it |
+| --- | --- | --- | --- |
+| Amazon Bedrock, US profile | A role's model has no Australian profile and is not offered in Sydney. With the shipped defaults: every text role (Amazon Ergo 1.0) and `vision` (Amazon Nova Pro); `embed` stays in Sydney | The United States | The prompts and replies of each call; Bedrock keeps neither |
+| OpenAI, Google AI Studio, OpenRouter, DeepSeek, Anthropic, an OpenAI-compatible endpoint | The operator set the provider's key for the client (`cos client secret set <id> AI_KEY_…`) | Where the provider runs it | The prompts and replies of the roles pointed at it |
+| AssemblyAI | `AI_KEY_ASSEMBLYAI` is set: voice is on | The United States | The audio of a voice conversation and the words spoken back |
+| TypeSafe (the judge) | `TYPESAFE_API_KEY` is set | The United States | The judge's questions, with the record content its placements send |
+| Cloudflare Turnstile | The client's Turnstile keys are set: public forms are open | Cloudflare's network | A visitor's address and browser when they send a public form. It keeps no record |
+| Cloudflare Stream | Video is set up | Cloudflare's network | The videos and captions uploaded, kept until deleted |
+
+For one client, `residency.get` (admins) answers with the services that are on for it: its
+roles as resolved (an admin may point a role at another Bedrock model or at a provider whose key
+is set) and the keys its environment holds. A provider a client connects later through a
+connection (payments, text, mail, calendars) stores what passes through it where it chooses;
+[stage 73](stages/73-connections-on-aws.md) adds those to the statement.
 
 ## What `cos` says when the parameter is wrong
 

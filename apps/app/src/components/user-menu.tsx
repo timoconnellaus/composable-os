@@ -52,7 +52,7 @@ export function UserMenu({
   preferences = true,
 }: {
   principal: Principal;
-  /** Set when sign-out is a plain URL (Cloudflare Access); otherwise Better Auth's API is used. */
+  /** Set when sign-out is a plain URL; otherwise Better Auth's API is used. */
   signOutUrl: string | null;
   /**
    * Offers confirming the account's email (`user.emailStatus`). False in a fixed-role account's

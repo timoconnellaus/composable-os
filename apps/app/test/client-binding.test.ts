@@ -200,6 +200,7 @@ describe("a bound Worker can never act as staff (criterion 3)", () => {
       "x-cos-principal": JSON.stringify({ kind: "staff", userId: admin.id, roles: ["admin"] }),
       "x-cos-user": admin.id,
       "x-cos-audience": "staff",
+      // Headers Cloudflare Access once set in front of the host (deleted in stage 71).
       "cf-access-authenticated-user-email": admin.email,
       "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiJ9.eyJlbWFpbCI6ImFkbWluIn0.forged",
     };

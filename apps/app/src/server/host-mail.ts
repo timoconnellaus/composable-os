@@ -8,7 +8,7 @@
 //   kind applies at once (`signInMailState`); otherwise sign-in by code says it is not set up.
 // - The invite notice: an ordinary send (`hostMailCall`, origin `system.staff-mail`). It holds no
 //   secret, may wait for review, and never holds back a code (the sign-in kind is independent).
-import { identityProviderKind, type StaffCodes } from "@composable-os/auth";
+import type { StaffCodes } from "@composable-os/auth";
 import {
   CUSTOMER_MAIL_ORIGIN,
   customerCodeTarget,
@@ -108,9 +108,7 @@ export function hostMailFor(env: MailEnv, requestOrigin: string | undefined): Ho
   // environment (APP_ORIGIN, from its staff hostname, ADR 0616), never the request's; a client
   // with none gets no invite, and the log says why.
   const appOrigin = clientOf(env) === null ? requestOrigin : staffAddress(env);
-  const staffSignIn = identityProviderKind(env) === "cloudflare-access" ? "access" : "code";
   return {
-    staffSignIn,
     signInMailProblem: () => signInMailProblem(env),
     sendSignInCode: (message) => sendSignInCode(env, "staff", message),
     async sendPractitionerInvite({ to, invitedBy, discipline }) {

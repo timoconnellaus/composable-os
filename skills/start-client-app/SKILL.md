@@ -142,7 +142,7 @@ a live host side by side in one account, `environments` in `product.ts`): each i
      client in the app. Staff sign in with `staffSession({ hostUrl, store: staffSecureStore,
      deviceName, random })` (`requestCode` and `signIn` by code, or `signInWithBrowser` with
      `redirectUri: "<scheme>://staff-sign-in"` and expo-web-browser's `openAuthSessionAsync` when
-     staff sign in with Google or Cloudflare Access), then `staff.client(createTicketingDoorClient)`.
+     staff sign in with Google), then `staff.client(createTicketingDoorClient)`.
      The staff session has its own slot; a staff token goes only to the host.
    - **An adopted Expo app** on `expo/tsconfig.base` needs `allowImportingTsExtensions` and
      `noEmit` for the host module's `.ts` imports: `cos init` shows that change as a diff.
@@ -194,9 +194,7 @@ a live host side by side in one account, `environments` in `product.ts`): each i
    - invite staff (Settings → People and access → Users and roles), with a pack role for a coach at the door;
    - for a custom hostname, `web.hostname` in `product.ts` (or `environments.<name>.web.hostname`)
      and its DNS;
-   - the gatekeepers' secrets `cos deploy` named;
-   - before opening the web app to the public, the rate limiting rule `cos` prints, on the web
-     app's zone.
+   - the gatekeepers' secrets `cos deploy` named.
 
 ## The rules
 

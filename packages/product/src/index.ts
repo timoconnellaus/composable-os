@@ -230,12 +230,6 @@ export interface ClientProductDefinition {
      * adopted site does today, and `cos deploy` only checks it; its wrangler config binds HOST.
      */
     deploy?: "cos" | "own";
-    /**
-     * The web app's routes that reach the host, for the edge rate-limit rule `cos` prints (so it
-     * names only those): the sign-in route (default `/auth/`) and the operation route
-     * (`operationRoute`, default `/api/v1/op/`).
-     */
-    routes?: { signIn?: string; operations?: string };
   };
   /**
    * The mobile app, if the repo has one: its folder, where its generated client is, and the pack

@@ -150,8 +150,6 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   CLIENT_ADDRESS_SECRET: DERIVED("the HMAC of a client address for rate limits"),
   GOOGLE_CLIENT_ID: GIVEN("the client's own Google sign-in"),
   GOOGLE_CLIENT_SECRET: GIVEN("the client's own Google sign-in"),
-  CF_ACCESS_TEAM_DOMAIN: GIVEN("the client's own Cloudflare Access"),
-  CF_ACCESS_AUD: GIVEN("the client's own Cloudflare Access"),
   TYPESAFE_API_KEY: GIVEN("the client's own judge key"),
   TURNSTILE_SITE_KEY: GIVEN("a Turnstile widget lists the hostnames it answers on"),
   TURNSTILE_SECRET_KEY: GIVEN("a Turnstile widget lists the hostnames it answers on"),

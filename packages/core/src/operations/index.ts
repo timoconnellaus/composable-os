@@ -105,6 +105,7 @@ import { recordContactsOperations } from "./record-contacts.ts";
 import { recordImportOperations } from "./record-import.ts";
 import { recordVersionOperations } from "./record-versions.ts";
 import { recurringOperations } from "./recurring.ts";
+import { residencyOperations } from "./residency.ts";
 import { restrictedOperations } from "./restricted.ts";
 import { retentionOperations } from "./retention.ts";
 import { roomsOperations } from "./rooms.ts";
@@ -252,6 +253,7 @@ export const coreOperations = [
   ...capacityOperations,
   ...stockOperations,
   ...recurringOperations,
+  ...residencyOperations,
   ...staffingOperations,
   ...roomsOperations,
   ...staffingFeedOperations,

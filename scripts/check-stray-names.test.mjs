@@ -146,3 +146,22 @@ test("the Cloudflare AI, search and mail services are refused in host source, no
     [],
   );
 });
+
+test("Cloudflare Access and Cloudflare Images are refused in host source, not in tests or docs (stage 71)", () => {
+  for (const line of [
+    'IDENTITY_PROVIDER: "cloudflare-access"',
+    "env.CF_ACCESS_AUD",
+    'request.headers.get("cf-access-jwt-assertion")',
+    "// Cloudflare Images resizes it",
+  ]) {
+    const problems = checkStrayNames([["packages/auth/src/index.ts", line]], RULES, ALLOW);
+    assert.equal(problems.length, 1, line);
+    for (const path of [
+      "packages/auth/test/better-auth.test.ts",
+      "docs/deploying.md",
+      "packages/create-composable-os/src/main.ts",
+    ]) {
+      assert.deepEqual(checkStrayNames([[path, line]], RULES, ALLOW), [], `${path}: ${line}`);
+    }
+  }
+});

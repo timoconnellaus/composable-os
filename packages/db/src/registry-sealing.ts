@@ -108,8 +108,6 @@ export function isDerivedSecretName(name: unknown): name is string {
 export const GIVEN_SECRET_NAMES: ReadonlySet<string> = new Set([
   "GOOGLE_CLIENT_ID",
   "GOOGLE_CLIENT_SECRET",
-  "CF_ACCESS_TEAM_DOMAIN",
-  "CF_ACCESS_AUD",
   "TYPESAFE_API_KEY",
   "TURNSTILE_SITE_KEY",
   "TURNSTILE_SECRET_KEY",

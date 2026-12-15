@@ -30,7 +30,7 @@
 //   its own key and table, for an active account. Never both: one call is one hat, and a request
 //   carrying both kinds is refused.
 // - It is never staff. This entrypoint does not read a staff session at all: no Better Auth staff
-//   cookie, no Cloudflare Access JWT, no support access. A request with an Authorization header
+//   cookie, no support access. A request with an Authorization header
 //   (a native app's bearer token, staff or customer) is refused: a bound Worker forwards the
 //   cookie its own hostname holds, never a token.
 // - It is never a customer (or practitioner) who has not signed in: no header, claim or body field names the
