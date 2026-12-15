@@ -4,6 +4,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { probeSandboxFunction } from "../src/host/boundary.ts";
 import { createDoor } from "../src/host/door.ts";
 import { PROTOCOL_VERSION } from "../src/protocol.ts";
 import { code, Host } from "./code.ts";
@@ -73,6 +74,35 @@ describe("the function's package", () => {
     expect(host.seen).toEqual([["ops", "call", [7]]]);
     // The entry's own line, with the key and the time: never the code's.
     expect(out).toMatch(/"cos":"sandbox","key":"k","cold":true/);
+  });
+
+  it("runs the boundary probe in the function's own process, with the role's keys", async () => {
+    const outcome = await probeSandboxFunction({
+      door,
+      invoker: {
+        async invoke(invocation) {
+          const { out } = await asLambda(invocation, {
+            AWS_LAMBDA_FUNCTION_NAME: "composable-test-sandbox-gym-a",
+            AWS_ACCESS_KEY_ID: "AKIDEXAMPLE",
+            AWS_SECRET_ACCESS_KEY: "x",
+          });
+          return { ok: true, answer: JSON.parse(out.split("ANSWER ")[1] ?? "null"), report: null };
+        },
+      },
+      targets: {
+        publicAddress: "127.0.0.1:9",
+        publicName: "localhost",
+        aws: { region: "ap-southeast-2", name: "localhost", address: "127.0.0.1" },
+        closed: [],
+      },
+    });
+    if (!outcome.ok) throw new Error(outcome.reason);
+    const items = Object.fromEntries(outcome.report.items.map((i) => [i.name, i]));
+    expect(items["the own door with the run's token (the control)"]?.ok).toBe(true);
+    expect(items["the own door with an ended run's token"]?.ok).toBe(true);
+    // The keys were kept for the probe before the environment lost them: the call was tried.
+    const aws = items["AWS with the function role's credentials (STS at 127.0.0.1)"];
+    expect(aws?.detail).not.toMatch(/no credentials/);
   });
 
   it("refuses to start outside Lambda", async () => {

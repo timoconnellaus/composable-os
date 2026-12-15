@@ -13,9 +13,13 @@ import { readdirSync, rmSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { credentialsFromEnv } from "@composable-os/aws";
 import { handleCheckRun } from "./function.ts";
 
 const API = process.env.AWS_LAMBDA_RUNTIME_API;
+// The role's keys, for the boundary probe alone (stage 69 step 7), which tries them against AWS
+// and must fail; a check run's job is given none of the environment (supervise.ts).
+const roleKeys = credentialsFromEnv(process.env);
 const BASE = "/2018-06-01/runtime";
 
 /** One request to the Runtime API; no timeout (`next` waits for the invocation). */
@@ -83,7 +87,7 @@ async function main(): Promise<void> {
     } catch {
       // Refused below, as not a checks invocation.
     }
-    const result = await handleCheckRun(event);
+    const result = await handleCheckRun(event, { probeCredentials: roleKeys });
     // The log holds the outcome and the time, never a file's text or the token.
     console.log(
       `checks: ${result.ok ? "answered" : `not answered: ${result.message}`} in ${result.ms} ms`,

@@ -1,4 +1,4 @@
-// `cos client …`, `cos fleet rollback` and `cos fleet status` on AWS (stage 70 step 5, ADR 0618 on
+// `cos client …`, `cos fleet rollback`, `cos fleet status` and `cos fleet check` on AWS (stage 70 step 5, ADR 0618 on
 // AWS): the client commands' code is unchanged (clients.ts, settings.ts); what they reach is.
 //
 // - **The registry** is the fleet's Postgres on the box, which `cos` cannot connect to: each
@@ -30,8 +30,10 @@ import { readClient } from "@composable-os/db/registry-writes";
 import {
   type AwsFleetContext,
   BoxOperatorError,
+  boundaryPassed,
   boxOperatorActions,
   boxRegistry,
+  checkFleetBoundary,
   FleetDeployError,
   type FleetState,
   fleetStatus,
@@ -442,4 +444,49 @@ export async function fleetStatusAws(flags: Flags, deps: Deps): Promise<number> 
   );
   out(`  health ${status.health.ok ? "ok" : "FAILING"}: ${status.health.detail}`);
   return status.health.ok ? 0 : 1;
+}
+
+/**
+ * `cos fleet check --env <e> [--client <id>] [--no-conformance]` (stage 69 step 7): the sandbox's
+ * boundary proved from inside the deployed functions, the host role's Lambda permissions and the
+ * conformance suite through a client's function, each item PASS or FAIL. Exits 1 on any failure.
+ * Reads and changes nothing.
+ */
+export async function fleetCheckAws(flags: Flags, deps: Deps): Promise<number> {
+  const environment = environmentOf(flags);
+  const host = productOf(flags, deps).id;
+  const name = `${host}-${environment}`;
+  const other = `${host}-${environment === "live" ? "staging" : "live"}`;
+  const client = str(flags, "client");
+  let report: Awaited<ReturnType<typeof checkFleetBoundary>>;
+  try {
+    report = await checkFleetBoundary(awsContextOf(flags, deps), name, {
+      ...(client ? { client } : {}),
+      other,
+      ...(flags["no-conformance"] ? { conformance: false } : {}),
+    });
+  } catch (error) {
+    if (error instanceof FleetDeployError) throw new CliError(error.message);
+    throw error;
+  }
+  const out = (line: string) => deps.io.out(line);
+  out(`${name}: the sandbox's boundary, checked through ${report.client}'s function`);
+  for (const note of report.notes) out(`  note: ${note}`);
+  let failed = 0;
+  for (const section of report.sections) {
+    out(`  ${section.name}`);
+    for (const item of section.items) {
+      const mark = item.skipped ? "SKIP" : item.ok ? "PASS" : "FAIL";
+      if (!item.ok && !item.skipped) failed += 1;
+      out(`    ${mark} ${item.name}: ${item.detail}`);
+    }
+  }
+  if (!boundaryPassed(report)) {
+    deps.io.err(
+      `${failed} item${failed === 1 ? "" : "s"} FAILED: the boundary does not hold as stage 69 says`,
+    );
+    return 1;
+  }
+  out("Every item held.");
+  return 0;
 }

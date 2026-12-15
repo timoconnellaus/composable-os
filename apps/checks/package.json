@@ -14,6 +14,7 @@
     "build": "node scripts/build.mjs"
   },
   "dependencies": {
+    "@composable-os/aws": "workspace:*",
     "@composable-os/config": "workspace:*",
     "@composable-os/core": "workspace:*",
     "@composable-os/extension-check": "workspace:*",

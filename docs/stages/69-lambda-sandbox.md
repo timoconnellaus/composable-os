@@ -609,7 +609,29 @@ longer carries from one run to the next, as it could on Worker Loader (ADR 0043'
   `cloudflare:workers`; Worker Loader refuses a plain class) until stage 73 step 9 moves those
   suites to Node.
 
-- **Step 7** — not built — needs: step 4, step 5 — The boundary check and the suite against the deployed function
+- **Step 7** — in progress — branch `aws/69-boundary` — The boundary check and the suite against the deployed function
+  Built and tested offline; the run against the staging fleet is the coordinator's, who marks the
+  step built after it. `cos fleet check --env <e> [--client <id>] [--no-conformance]` sends one SSM
+  command: the box script adds the box's public listener (the instance metadata) and asks the
+  fleet's worker inside its container (`docker exec <name>-worker node … cos.mjs boundary-check`,
+  to a Unix socket only that container reaches), which runs, in `apps/app/src/node/boundary.ts`:
+  the probe (`apps/sandbox/src/probe.ts`) from inside the client's sandbox function (a probe
+  invocation, run in the function's own process with its real network) and from inside the checks
+  function (a check run whose read is the targets and whose answer is the report); criterion 10
+  from the host role's credentials (`checkHostPermissions`: dry-run invokes of its own functions
+  allowed and of the other fleet's refused, GetFunction, UpdateFunctionConfiguration with a revision
+  that never matches and CreateFunction with a role of no account refused by Lambda itself); and
+  the conformance suite (moved to `apps/runner/src/conformance`) through the client's deployed
+  function, each case against the recorded result. PASS, FAIL or SKIP per item; exits 1 on any
+  failure. Docs: `docs/deploying-to-aws.md` (Checking the sandbox's boundary). Deviations: (1) the
+  suite runs in the worker process, on request, not in the operator container: a function can call
+  back only on the doors' ports, which web and worker hold, and the worker has the host role's
+  keys; (2) "another run's token" is a token no run holds: a token is a run's only name at the door,
+  so another run's can only be guessed; (3) a reset connection (ECONNREFUSED) counts as reached;
+  (4) the function role's keys are kept in the function's own process for the probe before they
+  leave the environment; (5) running the check on every deploy stays stage 70's (the engine does
+  not call it yet); criterion 6 on the deployed function (two users' markers) is not part of the
+  check.
 
 - **Step 8** — built — commit 4ca8bccd9; commit 5efad1328; commit 14c91ae38; commit 207059984 — The checks in a Lambda function; cos-checks and its container deleted
   Extensions' tests on Node: `defineExtensionTestConfig` (`@composable-os/config/extension-test`,

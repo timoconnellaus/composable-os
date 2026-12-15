@@ -9,7 +9,8 @@
     "./runner": {
       "types": "./src/runner-entry.d.ts",
       "default": "./src/runner.ts"
-    }
+    },
+    "./conformance": "./src/conformance/suite.ts"
   },
   "scripts": {
     "bundle": "node scripts/bundle.mjs",

@@ -11,6 +11,9 @@
 //   only in development and tests; the connections process runs no code and has neither;
 // - beside it, the fleet's checks function as CHECKS (stage 69 step 8), with COS_CHECKS_FUNCTION
 //   and the version the release published: a check run reads and answers through the same door;
+// - the `worker` role, with a deployed sandbox, serves the boundary check on a socket inside its
+//   container (boundary.ts, stage 69 step 7): the probe from inside the functions, the host role's
+//   Lambda permissions and the conformance suite, for `cos fleet check`;
 // - it builds `Env` from the settings, binds what later steps bring as stand-ins (pending.ts), and
 //   constructs the runner's entry in process as RUNNER: `web` and `worker` both hold the runner and
 //   call it as a function;
@@ -44,6 +47,7 @@ import { createNotices } from "@composable-os/db/notices";
 import { pooledDatabase } from "@composable-os/db/postgres-fleet";
 import { s3Bucket } from "@composable-os/db/s3-bucket";
 import type { Sandbox } from "@composable-os/db/sandbox";
+import { conformanceItems } from "@composable-os/runner/conformance";
 import Runner, {
   connectionsClient,
   minuteTick,
@@ -68,6 +72,14 @@ import { createAssistantHub, THREAD_CHANNEL } from "../server/assistant/hub.ts";
 import { createBuilderHub } from "../server/build/hub.ts";
 import { type AppParts, hostFetch } from "../server/entry.ts";
 import { createLiveSockets, type LiveSockets } from "../server/live/sockets.ts";
+import {
+  BOUNDARY_SOCKET,
+  type BoundaryReport,
+  type BoundaryRequest,
+  hostPermissions,
+  runBoundaryCheck,
+  serveBoundaryCheck,
+} from "./boundary.ts";
 import { clientClosedResponse, closedByClient } from "./http.ts";
 import { pendingBindings } from "./pending.ts";
 import { type HostSettings, runsWorker, SHUTDOWN_GRACE_MS, servesHttp } from "./settings.ts";
@@ -160,9 +172,13 @@ function bindConnections(settings: HostSettings, env: Env): StartedConnections |
  * COS_SANDBOX is unset. A deployment is a host of many clients: each run is a client's, invoked on
  * that client's own function (`forClient`), and the host has no function of its own.
  */
-function startSandbox(
-  settings: HostSettings,
-): { sandbox: Sandbox; checks: ChecksPort | null; close(): void } | null {
+function startSandbox(settings: HostSettings): {
+  sandbox: Sandbox;
+  checks: ChecksPort | null;
+  /** The boundary check (stage 69 step 7), on a deployment's sandbox only. */
+  boundary?: (request: BoundaryRequest) => Promise<BoundaryReport>;
+  close(): void;
+} | null {
   if (settings.role === "connections") return null;
   if (settings.sandbox === "local") {
     const local = localSandbox({ mode: "development" });
@@ -177,34 +193,51 @@ function startSandbox(
     .ready()
     .catch((error: unknown) => console.error("cos-host: the sandbox door did not open:", error));
   const credentials = awsCredentialProvider({ env: settings.vars });
-  const sandbox = functionSandbox({
-    door,
-    invoker: null,
-    invokerFor: (client) => {
-      const version = fn.versions[client];
-      if (!version) return noFunction(client);
-      return lambdaInvoker({
-        region: fn.region,
-        functionName: `${fn.functionPrefix}-${client}`,
-        qualifier: version,
-        credentials,
-      });
-    },
-  });
+  const invokerFor = (client: string): Invoker => {
+    const version = fn.versions[client];
+    if (!version) return noFunction(client);
+    return lambdaInvoker({
+      region: fn.region,
+      functionName: `${fn.functionPrefix}-${client}`,
+      qualifier: version,
+      credentials,
+    });
+  };
+  const sandbox = functionSandbox({ door, invoker: null, invokerFor });
   // The fleet's checks function: a check run reads its files and posts its answer on this door.
   const checksFn = settings.checksFunction;
-  const checks = checksFn
-    ? checksFunction({
-        door,
-        invoker: lambdaChecksInvoker({
-          region: fn.region,
-          functionName: checksFn.functionName,
-          qualifier: checksFn.version,
-          credentials,
-        }),
+  const checksInvoker = checksFn
+    ? lambdaChecksInvoker({
+        region: fn.region,
+        functionName: checksFn.functionName,
+        qualifier: checksFn.version,
+        credentials,
       })
     : null;
-  return { sandbox, checks, close: () => void door.close() };
+  const checks = checksInvoker ? checksFunction({ door, invoker: checksInvoker }) : null;
+  const boundary = (request: BoundaryRequest) =>
+    runBoundaryCheck(
+      {
+        door,
+        region: fn.region,
+        functionPrefix: fn.functionPrefix,
+        versions: fn.versions,
+        invokerFor,
+        sandboxFor: (client) => sandbox.forClient?.(client) ?? sandbox,
+        checks:
+          checksFn && checksInvoker
+            ? {
+                functionName: checksFn.functionName,
+                version: checksFn.version,
+                invoker: checksInvoker,
+              }
+            : null,
+        permissions: hostPermissions(fn.region, credentials),
+        conformance: conformanceItems,
+      },
+      request,
+    );
+  return { sandbox, checks, boundary, close: () => void door.close() };
 }
 
 /** A client with no sandbox function yet: each run is refused, saying so. */
@@ -232,6 +265,11 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
   const sweep = setInterval(() => limits.sweep(), 60_000);
   sweep.unref();
   const sandbox = startSandbox(settings);
+  // The boundary check (stage 69 step 7): asked of the worker, inside its container only.
+  const boundary =
+    sandbox?.boundary && runsWorker(settings.role)
+      ? serveBoundaryCheck(BOUNDARY_SOCKET, sandbox.boundary)
+      : null;
   // The process's one listening connection, opened on first use (by the worker or the sockets).
   const notices = createNotices({
     connectionString: settings.databaseUrl,
@@ -365,6 +403,7 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
         const finished = await held.drain(graceMs);
         await stopping;
         await notices.close().catch(() => {});
+        await boundary?.close().catch(() => {});
         sandbox?.close();
         await connections?.close().catch(() => {});
         await database.close().catch(() => {});

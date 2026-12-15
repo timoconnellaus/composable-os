@@ -250,12 +250,47 @@ client's migrations are the release's own files on the box.
   database is not rewound. Refused after a breaking migration.
 - `cos fleet status --env <e>`: the release, the units, each client's sandbox version, whether a
   rollback is possible and the newest backup.
+- `cos fleet check --env <e>`: the sandbox's boundary, below.
 
 **Breaking migrations.** A migration that drops, renames or tightens carries the line
 `-- cos: breaking` (`pnpm lint` refuses one without it, from migration 1791). A deploy that
 applies one stops the processes before it migrates, so the old release never runs on the new
 schema, and records it, so a rollback across it is refused. An additive migration runs while the
 old release serves.
+
+## Checking the sandbox's boundary
+
+`cos fleet check --env <e> [--client <id>] [--no-conformance]` proves on a deployed fleet what
+[stage 69](stages/69-lambda-sandbox.md) says of its sandbox (criteria 2, 3 and 10). Run it after
+`cos fleet install`, after an upgrade, after `cos client add`, and after any change to the module's
+network or roles. It reads and changes nothing, takes a minute or two, prints PASS, FAIL or SKIP
+for each item and exits 1 when any item failed. It needs what `cos fleet status` needs: the
+deployer's keys in the environment and `ssm:SendCommand` on the box.
+
+One SSM command asks the fleet's worker process, inside its container (`docker exec <name>-worker
+node /app/apps/app/node/cos.mjs boundary-check`, to a socket only that container reaches), to run
+the check. The worker holds a door the functions may call and the host role's credentials, so:
+
+- **From inside a client's sandbox function** (`--client`, or the first client with a function)
+  **and from inside the checks function**, as runs the worker starts: a connection to a public
+  address (1.1.1.1:443), a lookup of a public name (example.com), STS by name, STS signed with the
+  function role's keys at an address the worker looked up, the box's public listener (its address
+  from the instance metadata, read by the box's script), its web listener on the private address,
+  the fleet's Postgres port and the other fleet's two doors must each not connect. A reset counts
+  as a connection: a packet came back. The worker's door with no token, with an ended run's token
+  and with a token no run holds must answer 401 or 403, and with the run's own token must answer.
+- **From the host role's credentials:** a dry run (`InvocationType: DryRun`) of its own sandbox
+  and checks functions at their published versions must be allowed; a dry run of the other fleet's
+  must be refused, and so must `GetFunction`, `UpdateFunctionConfiguration` (with a revision that
+  never matches) and `CreateFunction` (with a role of no account), each by Lambda itself
+  (`AccessDeniedException` naming the Lambda action, not `iam:PassRole`). Nothing runs and nothing
+  changes, whether allowed or not.
+- **The conformance suite** (`apps/runner/src/conformance`) through the client's function, each
+  case against the results recorded on Worker Loader (`--no-conformance` leaves it out).
+
+The other fleet is the one of the other environment on the same box (`<host id>-live` for
+staging). When it is not installed its items are skipped and the check says so. The probe is an
+invocation only the host's role can make: no tenant's code invokes a function.
 
 ## Where data is
 

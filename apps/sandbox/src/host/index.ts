@@ -1,6 +1,16 @@
 // @composable-os/sandbox, the host's side (stage 69): the door, the Sandbox port over a sandbox
 // function, Lambda's invoker and the local sandbox. The function's own entry is src/function,
 // built into dist/function by scripts/build.mjs.
+
+export type { ProbeItem, ProbeReport } from "../probe.ts";
+export {
+  checkHostPermissions,
+  type PermissionTargets,
+  type ProbeOutcome,
+  type ProbeRequest,
+  probeChecksFunction,
+  probeSandboxFunction,
+} from "./boundary.ts";
 export {
   CHECKS_DEADLINE_MS,
   CHECKS_MARGIN_MS,

@@ -147,6 +147,7 @@ installing a product with no repository.
   cos fleet install --env <live|staging> --domain <d> --callback-hostname <h> [--version x.y.z]
   cos fleet upgrade --env <e> [--version x.y.z] [--again]
   cos fleet rollback --env <e> [--yes], cos fleet status --env <e>
+  cos fleet check --env <e> [--client <id>] [--no-conformance]
                                          a release on the fleet's box through SSM, from the
                                          module's /<name>/deployment; AWS keys from the
                                          environment

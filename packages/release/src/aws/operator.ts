@@ -41,7 +41,8 @@ interface Answer {
   usage?: boolean;
 }
 
-async function inflate(packed: string): Promise<string> {
+/** A packed answer's text (`COS-RESULT-Z `: zlib, then base64). */
+export async function inflatePacked(packed: string): Promise<string> {
   const bytes = Uint8Array.from(atob(packed), (c) => c.charCodeAt(0));
   const stream = new Blob([bytes as Uint8Array<ArrayBuffer>])
     .stream()
@@ -97,7 +98,7 @@ export class BoxOperatorClient {
     }
     let answer: Answer;
     try {
-      answer = JSON.parse(await inflate(line.slice(PACKED_RESULT_LINE.length))) as Answer;
+      answer = JSON.parse(await inflatePacked(line.slice(PACKED_RESULT_LINE.length))) as Answer;
     } catch {
       throw new BoxOperatorError(`the operator's answer to ${command} could not be read`);
     }

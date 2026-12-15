@@ -55,7 +55,9 @@ the steps are in [docs/deploying.md](../deploying.md), "A host of many clients")
   a newer release across every client: the image, each client's sandbox function, the migrations,
   the restart, a smoke check through CloudFront. A fleet needs no payments setting.
   `cos fleet rollback --env <e>` restarts the release before (refused after a breaking
-  migration); `cos fleet status --env <e>` says what runs. The Cloudflare fleet commands are gone.
+  migration); `cos fleet status --env <e>` says what runs; `cos fleet check --env <e>` proves the
+  sandbox's boundary from inside the deployed functions and runs the conformance suite through
+  one, PASS or FAIL per item. The Cloudflare fleet commands are gone.
 - `cos client add` gives a client its schema, its own sandbox function and the product its
   required `--product <id>` names (`gym`, `crm`), with any additions (`--add <pack>`): its packs
   are the product's and the additions, derived at every request; `pause`, `resume`, `secret`,

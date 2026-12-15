@@ -228,6 +228,9 @@ importers:
 
   apps/checks:
     dependencies:
+      '@composable-os/aws':
+        specifier: workspace:*
+        version: link:../../packages/aws
       '@composable-os/config':
         specifier: workspace:*
         version: link:../../packages/config

@@ -20,6 +20,7 @@ import {
   afterAwsAdd,
   afterAwsRemove,
   awsSenderCommand,
+  fleetCheckAws,
   fleetRollbackAws,
   fleetStatusAws,
   ownSenderDomains,
@@ -87,6 +88,12 @@ export const FLEET_USAGE = `cos fleet: a host of many clients on AWS (stage 70, 
                  refused across a breaking migration)
   cos fleet status --env <e>     the release, the box's processes, each client's sandbox
                  version, whether a rollback is possible, the newest backup
+  cos fleet check --env <e> [--client <id>] [--no-conformance]
+                 the sandbox's boundary, from the fleet's worker on the box: from inside a
+                 client's sandbox function and the checks function, nothing out but the door,
+                 and the door only with the run's token; the host role invokes its own
+                 functions only and reads, changes or creates none; the conformance suite through
+                 the client's function. PASS or FAIL each; exits 1 on any failure
 cos client: the clients of a fleet (each takes --env <live|staging>, default live). Each reaches
   the registry and the operator process through SSM on the box, with the same release flags as
   the deploy (the release the fleet runs). Not on AWS: export --out, import.
@@ -484,6 +491,7 @@ export async function runFleetCommand(argv: string[], deps: Deps): Promise<numbe
     if (command === "upgrade") return await fleetUpgradeAws(flags, deps);
     if (command === "rollback") return await fleetRollbackAws(flags, deps);
     if (command === "status") return await fleetStatusAws(flags, deps);
+    if (command === "check") return await fleetCheckAws(flags, deps);
     deps.io.err(FLEET_USAGE);
     return 2;
   } catch (error) {
