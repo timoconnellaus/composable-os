@@ -1,0 +1,22 @@
+// A fixture Worker for the release manifest's tests (scripts/release/test/manifest-lib.test.ts).
+// No package has a released Worker since stage 73 step 9 deleted the unused gatekeepers (decision
+// 29); stage 97 step 4 deletes the release's Worker tooling. Until then this stands in for one, so
+// the generator keeps its tests.
+{
+  "name": "cos-gatekeeper-fixture",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-04",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "invocation_logs": false }
+  },
+  "vars": {
+    "BASE_URL": "http://localhost:8787",
+    "FIXTURE_ALLOW_INSECURE": "false"
+  },
+  "migrations": [{ "tag": "v0", "new_sqlite_classes": ["FixtureAccount"] }]
+}

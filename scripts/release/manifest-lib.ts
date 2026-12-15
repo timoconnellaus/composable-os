@@ -18,7 +18,7 @@
 // Every account-specific value becomes a placeholder (see packages/release/src/manifest.ts). A
 // config key this generator does not know fails the build: a new kind of setting needs a decision
 // about how installed deployments get it.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { deployedName, type HostDefinition } from "@composable-os/product";
 import {
@@ -123,6 +123,7 @@ const NOT_RELEASED = new Set([
 export function readDeployablePackages(root: string): DeployablePackage[] {
   const out: DeployablePackage[] = [];
   for (const parent of ["apps", "packages"]) {
+    if (!existsSync(join(root, parent))) continue;
     for (const name of readdirSync(join(root, parent)).sort()) {
       const dir = `${parent}/${name}`;
       if (NOT_RELEASED.has(dir)) continue;

@@ -27,14 +27,23 @@
     {
       "bindings": [
         {
-          "name": "MCP_ALLOW_INSECURE",
+          "name": "BASE_URL",
+          "text": "https://$HOSTNAME/gatekeeper/fixture",
+          "type": "plain_text"
+        },
+        {
+          "name": "FIXTURE_ALLOW_INSECURE",
           "text": "false",
           "type": "plain_text"
+        },
+        {
+          "name": "API_KEY",
+          "text": "$SECRET(API_KEY)",
+          "type": "secret_text"
         }
       ],
       "compatibilityDate": "2026-09-04",
       "compatibilityFlags": [
-        "allow_irrevocable_stub_storage",
         "global_fetch_strictly_public"
       ],
       "crons": [],
@@ -42,8 +51,7 @@
       "durableObjectMigrations": [
         {
           "new_sqlite_classes": [
-            "McpAccount",
-            "McpGatekeeperImpl"
+            "FixtureAccount"
           ],
           "tag": "v0"
         }
@@ -52,12 +60,12 @@
       "modules": [
         {
           "name": "index.js",
-          "sha256": "7f0d60e5a485b24e7b439e24ece30a53fe585a3fa16a8883e0b66c8fbccaa05a",
-          "size": 65,
+          "sha256": "f37b838ed5ef9ea3357bbc3faccb10abd58683bbabc7fda5ace09b4123d9f91c",
+          "size": 69,
           "type": "esm"
         }
       ],
-      "name": "fixture-gatekeeper-mcp",
+      "name": "fixture-gatekeeper-fixture",
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -66,271 +74,20 @@
         }
       },
       "optional": true,
-      "package": "packages/gatekeeper-mcp",
-      "public": false,
-      "queueConsumers": [],
-      "role": "gatekeeper",
-      "secrets": [],
-      "sha256": "f23d311cf4e860da5f811b006ff50ef1e3a00f6b3e0a45e0e5067045c03aeeca",
-      "shortName": "mcp"
-    },
-    {
-      "bindings": [
-        {
-          "name": "CLIENT_ID",
-          "text": "$SECRET(CLIENT_ID)",
-          "type": "secret_text"
-        },
-        {
-          "name": "CLIENT_SECRET",
-          "text": "$SECRET(CLIENT_SECRET)",
-          "type": "secret_text"
-        }
-      ],
-      "compatibilityDate": "2026-09-04",
-      "compatibilityFlags": [
-        "allow_irrevocable_stub_storage"
-      ],
-      "crons": [],
-      "dependsOn": [],
-      "durableObjectMigrations": [
-        {
-          "new_sqlite_classes": [
-            "UserAccount",
-            "SlackWorkspaceGatekeeperImpl",
-            "SlackConversationGatekeeperImpl",
-            "SlackThreadGatekeeperImpl"
-          ],
-          "tag": "v0"
-        }
-      ],
-      "mainModule": "index.js",
-      "modules": [
-        {
-          "name": "index.js",
-          "sha256": "ace6f74eb14d3f4648e662e95c2d034307010c6e832df1c494e55eebe4bd040d",
-          "size": 67,
-          "type": "esm"
-        }
-      ],
-      "name": "fixture-gatekeeper-slack",
-      "optional": true,
-      "package": "packages/gatekeeper-slack",
+      "package": "packages/gatekeeper-fixture",
       "public": false,
       "queueConsumers": [],
       "role": "gatekeeper",
       "secrets": [
         {
-          "description": "Slack app OAuth client ID",
-          "name": "CLIENT_ID",
-          "required": true,
-          "source": "user"
-        },
-        {
-          "description": "Slack app OAuth client secret",
-          "name": "CLIENT_SECRET",
+          "description": "The fixture service's API key",
+          "name": "API_KEY",
           "required": true,
           "source": "user"
         }
       ],
-      "sha256": "d2b115e8a7235bbeb142a31a022e45b2f5af082f64609053f5a38a3ab8d9a55a",
-      "shortName": "slack"
-    },
-    {
-      "bindings": [
-        {
-          "name": "BASE_URL",
-          "text": "https://$HOSTNAME/gatekeeper/slack-post",
-          "type": "plain_text"
-        },
-        {
-          "name": "SLACK_API_BASE",
-          "text": "",
-          "type": "plain_text"
-        },
-        {
-          "name": "SLACK_OAUTH_BASE",
-          "text": "",
-          "type": "plain_text"
-        },
-        {
-          "name": "CLIENT_ID",
-          "text": "$SECRET(CLIENT_ID)",
-          "type": "secret_text"
-        },
-        {
-          "name": "CLIENT_SECRET",
-          "text": "$SECRET(CLIENT_SECRET)",
-          "type": "secret_text"
-        }
-      ],
-      "compatibilityDate": "2026-09-04",
-      "compatibilityFlags": [
-        "allow_irrevocable_stub_storage"
-      ],
-      "crons": [],
-      "dependsOn": [],
-      "durableObjectMigrations": [
-        {
-          "new_sqlite_classes": [
-            "SlackPostUserAccount",
-            "SlackPostGatekeeper"
-          ],
-          "tag": "v1"
-        }
-      ],
-      "mainModule": "index.js",
-      "modules": [
-        {
-          "name": "index.js",
-          "sha256": "6c4979ec468ab1fc96bdea5004d7fe8cbefeea12ab06c388475509763bd367d0",
-          "size": 72,
-          "type": "esm"
-        }
-      ],
-      "name": "fixture-gatekeeper-slack-post",
-      "observability": {
-        "enabled": true,
-        "head_sampling_rate": 1,
-        "logs": {
-          "invocation_logs": false
-        }
-      },
-      "optional": true,
-      "package": "packages/gatekeeper-slack-post",
-      "public": false,
-      "queueConsumers": [],
-      "role": "gatekeeper",
-      "secrets": [
-        {
-          "description": "Slack app (the same app as gatekeeper-slack) OAuth client ID",
-          "name": "CLIENT_ID",
-          "required": true,
-          "source": "user"
-        },
-        {
-          "description": "Slack app (the same app as gatekeeper-slack) OAuth client secret",
-          "name": "CLIENT_SECRET",
-          "required": true,
-          "source": "user"
-        }
-      ],
-      "sha256": "8d1296fb74ac4ffdbac86c2804861c73648fbed01d6a7f1530362ace1c518fa5",
-      "shortName": "slack-post"
-    },
-    {
-      "bindings": [
-        {
-          "name": "AI",
-          "type": "ai"
-        }
-      ],
-      "compatibilityDate": "2026-09-04",
-      "compatibilityFlags": [
-        "allow_irrevocable_stub_storage"
-      ],
-      "crons": [],
-      "dependsOn": [],
-      "durableObjectMigrations": [
-        {
-          "new_sqlite_classes": [
-            "WebSearchGatekeeper"
-          ],
-          "tag": "v1"
-        }
-      ],
-      "mainModule": "index.js",
-      "modules": [
-        {
-          "name": "index.js",
-          "sha256": "0beea22001a6ddb4fab1d59b46d15e326cb80d1736599cee240e8377ebd34cbb",
-          "size": 71,
-          "type": "esm"
-        }
-      ],
-      "name": "fixture-gatekeeper-websearch",
-      "observability": {
-        "enabled": true,
-        "head_sampling_rate": 1,
-        "logs": {
-          "invocation_logs": false
-        }
-      },
-      "optional": true,
-      "package": "packages/gatekeeper-websearch",
-      "public": false,
-      "queueConsumers": [],
-      "role": "gatekeeper",
-      "secrets": [],
-      "sha256": "6b1022c893bf3dee67b1fc9aad14be46160bf10fe05d36f87a45e16cf4208ab3",
-      "shortName": "websearch"
-    },
-    {
-      "bindings": [
-        {
-          "name": "CLIENT_ID",
-          "text": "$SECRET(CLIENT_ID)",
-          "type": "secret_text"
-        },
-        {
-          "name": "CLIENT_SECRET",
-          "text": "$SECRET(CLIENT_SECRET)",
-          "type": "secret_text"
-        }
-      ],
-      "compatibilityDate": "2026-09-04",
-      "compatibilityFlags": [
-        "allow_irrevocable_stub_storage"
-      ],
-      "crons": [],
-      "dependsOn": [],
-      "durableObjectMigrations": [
-        {
-          "new_sqlite_classes": [
-            "UserAccount",
-            "ZoomInfoGatekeeperImpl"
-          ],
-          "tag": "v0"
-        }
-      ],
-      "mainModule": "index.js",
-      "modules": [
-        {
-          "name": "index.js",
-          "sha256": "4f83fc5d713d102cfd431c7d24fdfe8cdf4a1882c1204c691bf4a7a12cb4a798",
-          "size": 70,
-          "type": "esm"
-        }
-      ],
-      "name": "fixture-gatekeeper-zoominfo",
-      "observability": {
-        "enabled": true,
-        "head_sampling_rate": 1,
-        "logs": {
-          "invocation_logs": false
-        }
-      },
-      "optional": true,
-      "package": "packages/gatekeeper-zoominfo",
-      "public": false,
-      "queueConsumers": [],
-      "role": "gatekeeper",
-      "secrets": [
-        {
-          "description": "ZoomInfo OAuth client ID",
-          "name": "CLIENT_ID",
-          "required": true,
-          "source": "user"
-        },
-        {
-          "description": "ZoomInfo OAuth client secret",
-          "name": "CLIENT_SECRET",
-          "required": true,
-          "source": "user"
-        }
-      ],
-      "sha256": "6f62f5e413eead0a3d9803005a59326d0c8ad7a86db76a1e822ed3c00acb46e7",
-      "shortName": "zoominfo"
+      "sha256": "51818e52481db797f9a84f164167f800ff899531d92184ccc48901c507a98a93",
+      "shortName": "fixture"
     }
   ],
   "wranglerVersion": "0.0.0-fixture"
