@@ -4,7 +4,12 @@
   "extends": "@composable-os/config/tsconfig.base.json",
   "compilerOptions": { "types": ["node"] },
   "include": ["dev-database.ts", "screens-plugin.ts", "test-node", "vitest.node.config.ts"],
-  // The worker's test reaches the Node host's code (src/node/worker.ts), which is typed with the
-  // Worker's types beside the rest of src: tsconfig.json checks it.
-  "exclude": ["test-node/worker.test.ts"]
+  // The worker's and the live tests reach the app's code (src/node/worker.ts, src/server/live,
+  // src/lib/live.ts), which is typed with the Worker's types beside the rest of src: tsconfig.json
+  // checks them.
+  "exclude": [
+    "test-node/worker.test.ts",
+    "test-node/live-sockets.test.ts",
+    "test-node/live-refetch.test.ts"
+  ]
 }

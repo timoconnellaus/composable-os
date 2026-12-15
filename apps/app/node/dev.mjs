@@ -91,6 +91,15 @@ try {
   process.exit(1);
 }
 await vite.listen();
+// WebSockets (stage 74): every upgrade goes to the host, as src/node/serve.ts sends them, except
+// Vite's own (its module reloading, by its subprotocol). One left unanswered would hang, and a
+// browser holds a host's later handshakes behind one still connecting.
+const VITE_PROTOCOLS = new Set(["vite-hmr", "vite-ping"]);
+vite.httpServer?.on("upgrade", (req, socket, head) => {
+  if (!VITE_PROTOCOLS.has(req.headers["sec-websocket-protocol"] ?? "")) {
+    server.devUpgrade(req, socket, head);
+  }
+});
 vite.printUrls();
 console.log(`cos-host: ${host.settings.role}, schema ${postgres.schema}`);
 

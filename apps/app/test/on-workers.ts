@@ -19,5 +19,4 @@ export const ON_WORKERS: Record<string, string> = {
     "stage 97 step 4: a client web app on Cloudflare, bound to ClientApp",
   "test/public-limit.test.ts":
     "stage 97 step 4: a client web app on Cloudflare, bound to ClientApp",
-  "test/live-room.test.ts": "stage 74: the live room's Durable Object",
 };

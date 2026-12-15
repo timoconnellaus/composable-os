@@ -8,6 +8,7 @@ import type { CrmDb } from "@composable-os/db";
 import type { RecordEventType } from "@composable-os/sdk";
 import { capValue } from "../approvals/caps.ts";
 import { diffRecords, type FieldDiff } from "../diff.ts";
+import { liveNoticeStatements } from "../live/notice.ts";
 import type { RecordChange } from "../operation.ts";
 import type { Actor, Origin, OutsideActor } from "../principals.ts";
 import { AUTOMATION_EVENT_RULES, enqueueStatements } from "../queue/jobs.ts";
@@ -181,10 +182,12 @@ export const AUTOMATION_EVENT_KIND = AUTOMATION_EVENT_RULES.name;
 
 /**
  * The client's queue as an EventSink: one `automation-event` job per message in the caller's
- * batch, and the notice that wakes the worker for `scope` (the client's, `jobScopeOf`) on commit.
+ * batch, and the notice that wakes the worker for `scope` (the client's, `jobScopeOf`) on commit;
+ * and a commit's live topics as notices for `scope` (stage 74), in the same batch.
  */
 export function jobsEventSink(scope: string): EventSink {
   return {
+    announce: (topics) => liveNoticeStatements(scope, topics),
     statements(db, messages, now) {
       return enqueueStatements(
         db,

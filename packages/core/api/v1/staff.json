@@ -119918,6 +119918,7 @@
         ],
         "additionalProperties": false
       },
+      "live": true,
       "invalidates": [],
       "pack": "bookings"
     },
@@ -120083,6 +120084,7 @@
         ],
         "additionalProperties": false
       },
+      "live": true,
       "invalidates": [],
       "pack": "bookings"
     },
@@ -121778,6 +121780,7 @@
         ],
         "additionalProperties": false
       },
+      "live": true,
       "invalidates": [],
       "pack": "bookings"
     },
@@ -121947,6 +121950,7 @@
         ],
         "additionalProperties": false
       },
+      "live": true,
       "invalidates": [],
       "pack": "bookings"
     },
@@ -151445,6 +151449,7 @@
         ],
         "additionalProperties": false
       },
+      "live": true,
       "invalidates": [],
       "pack": "rostering"
     },

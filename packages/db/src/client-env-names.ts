@@ -168,7 +168,6 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   BLOBS: APART("a key prefix per client, added on write and removed on list"),
   VECTORIZE: APART("a namespace per client"),
   ASSISTANT: APART("the client in every object's name"),
-  LIVE_ROOM: APART("the client in every object's name"),
   BUILDER: APART("the client in every object's name"),
   INTEGRATION_HOST: APART("the client in every object's name"),
   FAKE_ACCOUNT: APART("the client in every object's name"),
@@ -182,6 +181,8 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   STREAM_SIGNING_KEY_ID: APART("goes with STREAM_SIGNING_JWK"),
   // Review of #520, M3: every worker id asked for is `client:<id>:<id asked for>`.
   LOADER: APART("the client in every Worker Loader id (keepLoaderApart)"),
+  // The web process's live sockets (stage 74): a socket under its own client's scope only.
+  LIVE_SOCKETS: APART("a socket opened under the client's own scope (keepLiveSocketsApart)"),
   // The checks sandbox (stage 87 step 4, ADR 1092): a service binding to cos-checks, added by the
   // deploy engine where the account has Containers. Each client's runs go to its own container.
   CHECKS_SANDBOX: APART("the client names its own checks container (keepChecksApart)"),

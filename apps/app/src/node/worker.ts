@@ -166,6 +166,11 @@ export interface WorkerOptions {
   appJobKinds?: (env: Env) => JobKind<never>[];
   /** The fleet database (the pool's connection string), for the listening connection. */
   connectionString: string;
+  /**
+   * The process's listening connection, shared with its live sockets (stage 74): the worker
+   * listens on it and leaves it open when it stops. Absent, the worker opens its own and closes it.
+   */
+  notices?: Notices;
   /** Holds each piece of work so shutdown waits for it. */
   hold<T>(work: () => Promise<T>): Promise<T>;
   /** Leaves the clock off (tests drive `tick`). */
@@ -237,10 +242,12 @@ export async function startWorker(options: WorkerOptions): Promise<BackgroundWor
     });
   };
 
-  const notices: Notices = deps.createNotices({
-    connectionString: options.connectionString,
-    onError: (error) => log("the listening connection", error),
-  });
+  const notices: Notices =
+    options.notices ??
+    deps.createNotices({
+      connectionString: options.connectionString,
+      onError: (error) => log("the listening connection", error),
+    });
   // Every served scope runs its due jobs: at start (work that waited while no worker ran), and
   // after the listening connection was cut (notices sent while it was down are lost).
   const catchUp = async () => {
@@ -262,7 +269,7 @@ export async function startWorker(options: WorkerOptions): Promise<BackgroundWor
       clock.stop();
       await unlisten().catch(() => {});
       await waker.stop();
-      await notices.close().catch(() => {});
+      if (!options.notices) await notices.close().catch(() => {});
     },
   };
 }

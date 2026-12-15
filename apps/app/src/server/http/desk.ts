@@ -201,7 +201,7 @@ export async function handleDesk(
     return withDeskHeaders(await page(request));
   }
   // A screen's live socket (stage 83, ADR 1030): its first message is a ticket a device's read
-  // gave it, checked by the client's live room; no cookie is read here.
+  // gave it, checked by the live sockets; no cookie is read here.
   if (url.pathname === DESK_LIVE_PATH) return liveSocket(request, env, "desk");
   const call = /^\/api\/desk\/([a-z][a-zA-Z0-9.]*)$/.exec(url.pathname)?.[1];
   const deviceCall = Boolean(call && DEVICE_CALL_RE.test(call));

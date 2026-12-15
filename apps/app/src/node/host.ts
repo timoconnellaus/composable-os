@@ -15,14 +15,23 @@
 // - `fetch` serves one request as the Workers' `fetch` entry did, held until it settles;
 // - the `worker` role runs the background work (worker.ts, stage 68 step 8): the schedule list,
 //   each client's jobs, woken by NOTIFY, a timer and the minute tick;
+// - the `web` role holds the live sockets (stage 74, server/live/sockets.ts), bound as
+//   LIVE_SOCKETS, told of each write's live topics by its `cos_live` notice; `upgrade` takes a
+//   socket's upgrade request through the entries (upgrade.ts);
+// - the process holds one listening connection (`@composable-os/db/notices`), which the worker's
+//   jobs and the web's live sockets share;
 // - `close` stops taking work, waits for what the process holds for up to the grace, and ends the
 //   pool.
 
+import type { IncomingMessage } from "node:http";
+import type { Duplex } from "node:stream";
+import { LIVE_CHANNEL } from "@composable-os/core";
 import { type Held, processHeld } from "@composable-os/core/held";
 import { processRateLimits } from "@composable-os/core/rate-limits";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import { runnerCallerProps } from "@composable-os/db/client-proofs";
 import { localSandbox } from "@composable-os/db/local-sandbox";
+import { createNotices } from "@composable-os/db/notices";
 import { pooledDatabase } from "@composable-os/db/postgres-fleet";
 import { s3Bucket } from "@composable-os/db/s3-bucket";
 import Runner, {
@@ -33,8 +42,10 @@ import Runner, {
 } from "@composable-os/runner/runner";
 import { startApp } from "../server/app.ts";
 import { type AppParts, hostFetch } from "../server/entry.ts";
+import { createLiveSockets, type LiveSockets } from "../server/live/sockets.ts";
 import { pendingBindings } from "./pending.ts";
 import { type HostSettings, runsWorker, SHUTDOWN_GRACE_MS, servesHttp } from "./settings.ts";
+import { createUpgrader } from "./upgrade.ts";
 import { appJobKinds, type BackgroundWorker, startWorker } from "./worker.ts";
 
 export interface NodeHost {
@@ -45,8 +56,15 @@ export interface NodeHost {
   readonly held: Held;
   /** One request, through the app's entries. Refused once the host is closing. */
   fetch(request: Request): Promise<Response>;
+  /** An `Upgrade: websocket` request (a live socket), through the same entries. */
+  upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void;
   /** The `worker` role's background work, once it has started (null in a `web` process). */
   readonly worker: Promise<BackgroundWorker> | null;
+  /**
+   * The `web` role's live sockets (null in a `worker` process), and when they hear notices: once
+   * the listening connection listens to `cos_live`.
+   */
+  readonly live: { sockets: LiveSockets; listening: Promise<void> } | null;
   /** Whether the host is closing: it takes no new work. */
   readonly closing: boolean;
   /**
@@ -93,12 +111,19 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
   const sweep = setInterval(() => limits.sweep(), 60_000);
   sweep.unref();
   const sandbox = settings.sandbox === "local" ? localSandbox() : null;
+  // The process's one listening connection, opened on first use (by the worker or the sockets).
+  const notices = createNotices({
+    connectionString: settings.databaseUrl,
+    onError: (error) => console.error("cos-host: the listening connection:", error),
+  });
+  const sockets = servesHttp(settings.role) ? createLiveSockets() : null;
   const env = {
     ...settings.vars,
     ...pendingBindings(),
     ...limits.bindings,
     ...(settings.bucket ? { BLOBS: s3Bucket(settings.bucket) } : {}),
     ...(sandbox ? { LOADER: sandbox } : {}),
+    ...(sockets ? { LIVE_SOCKETS: sockets } : {}),
     HYPERDRIVE: database.binding,
   } as unknown as Env;
   const ctx = runnerContext(env, held);
@@ -122,17 +147,45 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
           runner: { runnerJobKinds, minuteTick },
           appJobKinds,
           connectionString: settings.databaseUrl,
+          notices,
           hold: (work) => held.hold(work),
         }),
       )
     : null;
   worker?.catch((error: unknown) => console.error("cos-host: the worker did not start:", error));
+  // A write's live topics, from any process: told to this process's sockets. While the connection
+  // was down notices were lost, so every socket is closed and its app reconnects and reads again.
+  let unlisten: (() => Promise<void>) | null = null;
+  const listening = sockets
+    ? notices
+        .listen(LIVE_CHANNEL, (payload) => sockets.notice(payload), {
+          catchUp: () => sockets.closeAll(),
+        })
+        .then((stop) => {
+          unlisten = stop;
+        })
+    : null;
+  listening?.catch((error: unknown) =>
+    console.error("cos-host: live sockets hear no notices:", error),
+  );
+  const upgrader = createUpgrader(
+    (request) => {
+      if (closing) return Promise.resolve(closingResponse());
+      return held.hold(async () => {
+        await app.ready();
+        return hostFetch(request, env, appCtx, parts);
+      });
+    },
+    { callerAddressHeader: settings.callerAddressHeader },
+  );
 
   return {
     settings,
     env,
     held,
     worker,
+    live: sockets && listening ? { sockets, listening } : null,
+    upgrade: (req, socket, head) => upgrader.upgrade(req, socket, head),
     get closing() {
       return closing;
     },
@@ -148,8 +201,13 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
         closing = true;
         const stopping = worker?.then((started) => started.stop()).catch(() => {});
         clearInterval(sweep);
+        // A socket is no work held: each is closed now, and its app reconnects to the next process.
+        sockets?.closeAll();
+        upgrader.close();
+        await unlisten?.().catch(() => {});
         const finished = await held.drain(graceMs);
         await stopping;
+        await notices.close().catch(() => {});
         sandbox?.close();
         await database.close().catch(() => {});
         return finished;

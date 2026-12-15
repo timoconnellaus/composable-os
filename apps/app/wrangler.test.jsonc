@@ -20,9 +20,6 @@
   "durable_objects": {
     "bindings": [
       { "name": "ASSISTANT", "class_name": "AssistantAgent" },
-      // One live room per client (stage 83, ADR 1030), named `live`: hibernatable sockets that
-      // hear "changed" after a commit, never data.
-      { "name": "LIVE_ROOM", "class_name": "LiveRoom" },
       // The business's builder (stage 87, ADR 1090), named `build`: the one builder chat its
       // admins share, one turn at a time.
       { "name": "BUILDER", "class_name": "BuilderAgent" }
@@ -36,7 +33,9 @@
     { "tag": "v4", "new_sqlite_classes": ["LiveRoom"] },
     { "tag": "v5", "new_sqlite_classes": ["BuilderAgent"] },
     // Agents run a slice at a time on the queue in the worker process (stage 72 step 4).
-    { "tag": "v6", "deleted_classes": ["AgentJob"] }
+    { "tag": "v6", "deleted_classes": ["AgentJob"] },
+    // The live room moved into the Node host's web process (stage 74).
+    { "tag": "v7", "deleted_classes": ["LiveRoom"] }
   ],
   "vars": {
     // "true" in .dev.vars only (local development, `pnpm dev` adds it): a test environment, where

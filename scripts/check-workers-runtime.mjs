@@ -44,15 +44,12 @@ export const KEPT = {
 const S69 = "stage 69: the sandbox's host modules, the checks and Worker Loader";
 const S72 = "stage 72: the assistant's and the builder's Durable Objects";
 const S73 = "stage 73: connections, the integration host and the fake providers";
-const S74 = "stage 74: the live room's Durable Object";
 const S97 = "stage 97 step 4: a client web app on Cloudflare, bound to ClientApp";
 
 Object.assign(KEPT, {
-  "apps/app/src/server/live/index.ts": S74,
-  "apps/app/src/server/live/room.ts": S74,
   "apps/app/src/server/http/bound.ts": S97,
   "apps/app/vitest.config.ts":
-    "stages 72, 74 and 97: the Workers config of the files in test/on-workers.ts, deleted with the last",
+    "stages 72 and 97: the Workers config of the files in test/on-workers.ts, deleted with the last",
   "apps/app/vitest.two-client.config.ts": S97,
   "apps/runner/src/executor/host.ts": S69,
   "apps/runner/src/checker/entry.ts": "stage 69 step 8: the checks in a Lambda function",
@@ -62,7 +59,7 @@ Object.assign(KEPT, {
   "apps/runner/src/integrations/queue.ts": S73,
   "apps/runner/src/runner.ts": `${S73}: the runner's Workers suite binds its entry (test/worker.ts)`,
   "apps/app/test/deployment-env.ts":
-    "stages 72, 74 and 97: the setup file of the app's Workers suites, deleted with the last",
+    "stages 72 and 97: the setup file of the app's Workers suites, deleted with the last",
   "apps/runner/test/workers-env.ts": `${S73}: the setup file of the runner's Workers suites`,
   "apps/runner/test/worker.ts": `${S73}: the main module of the runner's Workers suite`,
   "apps/runner/test/fake-connection.ts": S73,

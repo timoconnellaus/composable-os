@@ -116,12 +116,10 @@ export interface ToolCascade {
 
 /**
  * What a tool's run says about live topics (stage 83, ADR 1030): what a live read's handler
- * watched, and the topics the run's own operation calls committed in cos-runner, which the
- * calling Worker announces with its own call.
+ * watched. What its own operation calls changed each announced in its own batch (stage 74).
  */
 export interface RunToolLive {
   watched?: [string, string, string][];
-  changed?: string[];
 }
 
 export type RunToolResult =

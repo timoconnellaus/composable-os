@@ -5,7 +5,6 @@ import { boundTestEnv } from "./bound-env.ts";
 
 export { AssistantAgent } from "../src/server/assistant/agent.ts";
 export { BuilderAgent } from "../src/server/build/agent.ts";
-export { LiveRoom } from "../src/server/live/room.ts";
 
 /**
  * cos-app's ClientApp entrypoint (stage 24), which the company-web fixture Worker binds to: the

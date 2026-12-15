@@ -5,7 +5,6 @@
 export { AssistantAgent } from "../src/server/assistant/agent.ts";
 export { BuilderAgent } from "../src/server/build/agent.ts";
 export { ClientApp } from "../src/server/http/bound.ts";
-export { LiveRoom } from "../src/server/live/room.ts";
 
 export default {
   fetch: () => new Response("two-client test worker"),
