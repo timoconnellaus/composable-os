@@ -528,7 +528,7 @@ line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 5** — not built — needs: step 4 — The client commands over SSM; rollback, status; additive and breaking migrations
 
-- **Step 6** — in progress — private repository, branch `aws-infra` — The module, complete (private); staging up on AWS
+- **Step 6** — in progress — branch `aws-infra` — The module, complete (private, in `Composable-OS/products`); staging up on AWS
   2026-12-15: the module is written in `Composable-OS/products` (`infra/aws/`: `bootstrap`, the box
   stack, the fleet stack with `envs/staging` and `envs/live`, `modules/deployment-parameter`), with
   offline checks (`infra/aws/test/run.sh`: fmt, validate, `tofu test` with mock providers, the
