@@ -49,8 +49,11 @@ const runOne = (n: number) =>
 
 describe("tool run throughput", () => {
   it(`runs ${N} concurrent tool runs without queueing them one by one`, async () => {
-    // Warm: the build, the Dynamic Worker and the compiler are not what this measures.
+    // Warm: the build, the sandbox's environments and the compiler are not what this measures. A
+    // sandbox function's environment answers one invocation at a time (stage 69), so N at once
+    // need N environments, which a first round starts, as Lambda's concurrency would.
     expect(await runOne(-1)).toMatchObject({ ok: true, value: -1 });
+    await Promise.all(Array.from({ length: N }, (_, n) => runOne(-2 - n)));
     const single = Date.now();
     await runOne(0);
     const singleMs = Date.now() - single;
