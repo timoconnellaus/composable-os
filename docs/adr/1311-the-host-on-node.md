@@ -210,3 +210,10 @@ the next stages and later readers look for them.
   which has none on Node until the Lambda function (stage 69); a client web app bound to
   `ClientApp` (stage 97). The Cloudflare fleet keeps running the frozen release; no Cloudflare
   migration is written for what this stage deleted.
+
+## Amended 2026-12-15 (stage 69 steps 2 to 6): the local sandbox moved
+
+The local sandbox is now `localSandbox` in `@composable-os/sandbox` (`apps/sandbox`), which runs
+the sandbox function's own entry in child processes; `@composable-os/db/local-sandbox` is deleted.
+The binding is `SANDBOX`, not `LOADER`. A deployment's sandbox is each client's own Lambda function
+(`COS_SANDBOX_FUNCTION_PREFIX`, `COS_SANDBOX_VERSIONS`), its runs calling back on the process's door.
