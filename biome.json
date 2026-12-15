@@ -28,6 +28,7 @@
       "!templates/client/apps/mobile/src/client",
       "!blocks/ui-*",
       "!evals/*/recordings",
+      "!packages/agent-voice/src/vendor",
       "!packages/gatekeeper-interface/src",
       "!packages/gatekeeper-interface/testing",
       "!packages/gatekeeper-observability/src",

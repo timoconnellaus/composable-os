@@ -12,6 +12,10 @@ export interface LiveServerSocket {
   close(code: number, reason: string): void;
   /** Each text message, in order. */
   onMessage(handler: (text: string) => void): void;
+  /** A binary message (a voice call's audio, stage 72 step 6). Absent where none is carried. */
+  sendBinary?(data: ArrayBuffer): void;
+  /** Each binary message, in order. Absent where none is carried. */
+  onBinary?(handler: (data: ArrayBuffer) => void): void;
   /** Once, when it closed or failed, from either side. */
   onClose(handler: () => void): void;
 }

@@ -36,7 +36,6 @@ test("allowed imports pass", () => {
     "packages/agent-x/src/index.ts": [
       'import { z } from "zod";',
       'import { streamText } from "ai";',
-      'import type { Agent } from "agents";',
       'import { useState } from "react";',
       'export * from "@composable-os/agent-core";',
       'export { thing } from "./thing.ts";',
@@ -59,6 +58,18 @@ test("a planted CRM import fails", () => {
     const problems = checkAgentImports(root);
     assert.equal(problems.length, 1);
     assert.match(problems[0], /imports "@composable-os\/core"/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the Agents SDK fails (stage 72 step 6 removed it)", () => {
+  const root = fixture({
+    "packages/agent-x/package.json": okPackage,
+    "packages/agent-x/src/index.ts": 'import { withVoice } from "agents/voice";',
+  });
+  try {
+    assert.match(checkAgentImports(root).join("\n"), /imports "agents\/voice"/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

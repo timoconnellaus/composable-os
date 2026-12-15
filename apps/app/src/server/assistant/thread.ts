@@ -25,8 +25,10 @@
 // and replayed (ADR 0201). Writes to the database's records go only through operations: the
 // turn's tool calls, `thread.open` once, and one `thread.finishTurn` per turn.
 //
-// Voice (ADR 0349) is not on this host yet (stage 72 step 6): a call socket is refused and voice
-// reports off.
+// Voice (ADR 0349, stage 72 step 6): a socket at the same path with `?call=talk` or `?call=dictation`
+// carries a call, not the thread. The web process holds it (agent-voice's `VoiceCalls`, one set per
+// person in this process's hub), relays its audio to the speech providers, and a spoken message is
+// a turn like any other, in this thread, through the same tools and approvals.
 import { type A2uiPart, prepareCard } from "@composable-os/agent-a2ui";
 import {
   assembleContext,
@@ -43,7 +45,18 @@ import {
   type ThreadMessage,
   unreadCount,
 } from "@composable-os/agent-core";
-import { callKindOf } from "@composable-os/agent-voice";
+import {
+  type CallKind,
+  callKindOf,
+  type Playout,
+  type SpeechMode,
+  type SpeechUsage,
+  type VoiceCallPlan,
+  VoiceCalls,
+  type VoiceFacts,
+  type VoiceHost,
+  type VoiceSocket,
+} from "@composable-os/agent-voice";
 import { splitSpoken } from "@composable-os/agent-voice/text";
 import {
   type ActingUser,
@@ -88,6 +101,7 @@ import {
   scrubPattern,
   scrubText,
   scrubValue,
+  spokenTail,
   type ThreadClientFrame,
   type ThreadMemoryState,
   type ThreadSearchHit,
@@ -137,6 +151,7 @@ import { ASSISTANT_IDLE } from "./job-kind.ts";
 import { type HeldLock, threadLockHeld, tryThreadLock, waitThreadLock } from "./lock.ts";
 import { type AssistantMcp, connectAssistantMcp } from "./mcp-client.ts";
 import { deliverRoutineMessage } from "./routines.ts";
+import { recordSpeechUsage, voiceCallPlan } from "./voice.ts";
 
 export interface AssistantEnv extends OperationsEnv {
   /** Assistant changes count against the same per-minute write budget as MCP (ADR 0091). */
@@ -160,6 +175,8 @@ export interface TurnRequest {
   context?: AssistantContext | undefined;
   /** How the message came: typed unless it says otherwise. */
   via?: MessageVia | undefined;
+  /** A spoken turn: how the reply will be spoken (ADR 0349). */
+  spoken?: SpeechMode | undefined;
 }
 
 /** A refusal comes back as a value, as it did over RPC. */
@@ -655,10 +672,11 @@ export class AssistantThread {
   // -------------------------------------------------------------------------------------------
   // WebSockets: every open sidebar and /assistant page, on any device
 
-  /** A window's socket, which the entry accepted for this person (`?call=` is voice: not yet). */
+  /** A window's socket, which the entry accepted for this person (`?call=`: a voice call). */
   async connect(socket: LiveServerSocket, url: string): Promise<void> {
-    if (callKindOf(url)) {
-      socket.close(THREAD_CLOSE.refused, "Voice is not on this host yet");
+    const kind = callKindOf(url);
+    if (kind) {
+      this.#call(socket, kind);
       return;
     }
     const held = this.#hub.attach(this.#scope, this.#userId, socket, this.#db);
@@ -723,6 +741,74 @@ export class AssistantThread {
       default:
         return;
     }
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Voice (ADR 0349): a call on its own socket. A spoken message is a turn like any other.
+
+  /** A voice socket: the call is held here, its audio relayed to the speech providers. */
+  #call(socket: LiveServerSocket, kind: CallKind) {
+    const { sendBinary, onBinary } = socket;
+    if (!sendBinary || !onBinary) {
+      socket.close(THREAD_CLOSE.refused, "This socket cannot carry a call");
+      return;
+    }
+    const calls = threadVoice(this.#env, this.#userId);
+    const line: VoiceSocket = {
+      id: crypto.randomUUID(),
+      send: (text) => socket.send(text),
+      sendBinary: (data) => sendBinary.call(socket, data),
+    };
+    calls.open(line, kind, this.#voiceHost());
+    socket.onMessage((text) => calls.message(line, text));
+    onBinary.call(socket, (data) => calls.message(line, data));
+    socket.onClose(() => calls.close(line));
+  }
+
+  /** The hooks a call runs this thread's turns through. */
+  #voiceHost(): VoiceHost {
+    return {
+      planVoiceCall: async (): Promise<VoiceCallPlan | null> =>
+        voiceCallPlan(this.#env, await this.#actingUser()),
+      startSpokenTurn: (_socket, text, facts, mode) => this.#startSpokenTurn(text, facts, mode),
+      stopSpokenTurn: (turn) => {
+        const running = this.#entry.running;
+        if (running?.turn === turn) running.abort.abort();
+      },
+      recordPlayout: (turn, playout) => this.#recordPlayout(turn, playout),
+      recordVoiceUsage: (_socket, usage: SpeechUsage) =>
+        recordSpeechUsage(this.#env, this.#userId, usage),
+    };
+  }
+
+  async #startSpokenTurn(text: string, facts: VoiceFacts, mode: SpeechMode) {
+    // Speaking over a reply that is still being written here ends it.
+    const previous = this.#entry.running;
+    if (previous) {
+      previous.abort.abort();
+      await previous.done;
+    }
+    const context = assistantContextSchema.safeParse(facts.context);
+    const running = await this.#startTurn({
+      text: text.slice(0, 20_000),
+      via: "voice",
+      spoken: mode,
+      ...(context.success ? { context: context.data } : {}),
+    });
+    return { turn: running.turn, text: replyText(running) };
+  }
+
+  /** What was heard of a turn's reply, kept with it and shown in the open windows. */
+  async #recordPlayout(turn: number, playout: Playout) {
+    // The reply is stored when its turn ends, which may be just after it was cut off.
+    const running = this.#entry.running;
+    if (running?.turn === turn) await running.done;
+    const reply = (await this.#store.turn(turn)).findLast(
+      (m) => m.role === "assistant" && messageText(m).trim(),
+    );
+    if (!reply) return;
+    await this.#store.setPlayout(reply.seq, playout);
+    this.#broadcast({ type: "playout", turn, playout });
   }
 
   /** Is the chat on screen on any of the person's devices (this process's windows)? */
@@ -1368,6 +1454,7 @@ export class AssistantThread {
           record: request.context?.record,
         });
         tail.push(...memory.tail);
+        if (request.spoken) tail.push(spokenTail(request.spoken));
         let memoryState = memory.state;
         await this.#setMeta({ memory: JSON.stringify(memoryState) });
         const hint = await orchestratorHint(
@@ -1416,6 +1503,9 @@ export class AssistantThread {
         });
         await Promise.all(saves);
         newMessages = messagesFromResponse(running.turn, request.via ?? "text", result.response);
+        if (request.spoken && result.status === "stopped") {
+          newMessages = withCutOffText(newMessages, running);
+        }
         newMessages = attachCards(newMessages, cards);
         steps = result.steps;
         planModel = this.#planModel(
@@ -1514,6 +1604,58 @@ export class AssistantThread {
     this.#emit(running, { type: "turn-end", status, at: new Date().toISOString() });
     this.#broadcast({ type: "unread", unread, lastSeenSeq: await this.#lastSeen() });
   }
+}
+
+/** A spoken turn's reply as it streams: its text deltas, until the turn ends. */
+async function* replyText(running: RunningTurn): AsyncGenerator<string> {
+  const events = [...running.events];
+  let wake: (() => void) | null = null;
+  const listener = (event: AssistantEvent) => {
+    events.push(event);
+    wake?.();
+  };
+  running.listeners.add(listener);
+  try {
+    for (;;) {
+      const event = events.shift();
+      if (!event) {
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+        continue;
+      }
+      if (event.type === "text") yield event.delta;
+      if (event.type === "turn-end") return;
+    }
+  } finally {
+    running.listeners.delete(listener);
+  }
+}
+
+/**
+ * A reply cut off mid-stream leaves no response messages, but the person heard the start of it and
+ * the chat showed it: keep the text that streamed, so what was heard can be recorded against it.
+ */
+function withCutOffText(
+  messages: Omit<ThreadMessage, "seq" | "createdAt">[],
+  running: RunningTurn,
+): Omit<ThreadMessage, "seq" | "createdAt">[] {
+  if (messages.some((m) => m.role === "assistant" && messageText(m).trim())) return messages;
+  const text = running.events.map((e) => (e.type === "text" ? e.delta : "")).join("");
+  if (!text.trim()) return messages;
+  return [
+    ...messages,
+    { turn: running.turn, role: "assistant", via: "voice", parts: [{ type: "text", text }] },
+  ];
+}
+
+/** The person's voice calls in this process (made at the first); tests set their limits. */
+export function threadVoice(env: AssistantEnv, userId: string): VoiceCalls {
+  const hub = env.ASSISTANT;
+  if (!hub) throw new ThreadError(503, "The assistant is not available on this deployment");
+  const entry = hub.entry(jobScopeOf(env), userId);
+  entry.voice ??= new VoiceCalls();
+  return entry.voice;
 }
 
 /** The person's words of a stored message (for previews and tests). */

@@ -10,8 +10,20 @@ import { type WebSocket, WebSocketServer } from "ws";
 import { type LiveServerSocket, offerSocket } from "../server/live/upgrade.ts";
 import { type RequestOptions, toRequest } from "./http.ts";
 
-/** The largest message a socket takes: a ticket is a few kilobytes. */
+/**
+ * The largest message a socket takes: a ticket is a few kilobytes, a voice call's audio chunk
+ * (100 ms of 16 kHz 16-bit mono) about 3.
+ */
 const MAX_MESSAGE_BYTES = 64 * 1024;
+
+/** A binary message's bytes as one ArrayBuffer of its own. */
+function arrayBufferOf(data: Buffer | ArrayBuffer | Buffer[]): ArrayBuffer {
+  if (data instanceof ArrayBuffer) return data;
+  const bytes = Array.isArray(data) ? Buffer.concat(data) : data;
+  const copy = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(copy).set(bytes);
+  return copy;
+}
 
 /** A `ws` socket as the live sockets see it. */
 export function serverSocket(ws: WebSocket): LiveServerSocket {
@@ -21,6 +33,12 @@ export function serverSocket(ws: WebSocket): LiveServerSocket {
     onMessage(handler) {
       ws.on("message", (data, binary) => {
         if (!binary) handler(data.toString());
+      });
+    },
+    sendBinary: (data) => ws.send(data),
+    onBinary(handler) {
+      ws.on("message", (data, binary) => {
+        if (binary) handler(arrayBufferOf(data));
       });
     },
     onClose(handler) {

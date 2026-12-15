@@ -356,9 +356,13 @@ const PROCESS_ONLY = new Set(["notice", "closeAll", "size"]);
  * closing every socket, counting them) is refused. A single-client deployment's are the real ones.
  */
 export function keepScopedApart<T extends ScopedBinding>(binding: T, client: ClientId): T {
-  return new Proxy(binding, {
-    get(target, member, receiver) {
-      const value = Reflect.get(target, member, receiver);
+  // The proxy's target is an empty object of its own, never the hub: a client's environment is
+  // frozen (client-environment-build.ts), and freezing a proxy freezes its target, after which a
+  // get trap may not hand back anything but the frozen member itself.
+  return new Proxy({} as T, {
+    get(_shell, member) {
+      const target = binding;
+      const value = Reflect.get(target, member);
       if (typeof value !== "function") return value;
       if (typeof member === "string" && PROCESS_ONLY.has(member)) {
         return () => refuse("This is the whole process's, not one client's");

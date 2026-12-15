@@ -1326,7 +1326,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
    │             └─► other web processes' sockets for the same person
    ├─ compaction planner (pure cost model, wake-up assistant-idle before cache expiry)
    ├─ memory writer (inline, Jev-gated) ──► core_memory
-   ├─ voice: off until stage 72 step 6 (VOICE_CALLS)
+   ├─ voice: call socket ⇄ VoiceCalls (agent-voice) ⇄ AssemblyAI; one call per person per process
    └─ spawns ──► agent job: rows + slices on the queue (worker process)   (assistant.subagent)
                     └─ stages change sets; reports progress to the thread; never chats
  cos-runner: AutomationWorkflow ─ personal routine ─ gates (plain, Jev) ─ step "message me"
@@ -1344,7 +1344,9 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   reasoning content (ADR 0201). The database holds one `core_assistant_thread` row per user, written once
   per finished turn, and the people, organisations and hashed emails each turn referenced, so an
   erase finds the thread and scrubs it before it commits (ADR 0019 amendment,
-  ADR 0320). `EVAL_VIA=assistant` runs the eval sets through it.
+  ADR 0320); since stage 72 step 7 it also scrubs the thread's turn rows, events and compaction
+  note, the builder's chat (`core_build_message`, `core_build_turn`) and agents' job rows, and a
+  client's export carries all of them. `EVAL_VIA=assistant` runs the eval sets through it.
 
   The context keeps a byte-stable cached prefix (instructions, tools, memory, a "where we left
   off" note, messages since the compaction) and puts pending memory lines, page context and
@@ -1379,8 +1381,11 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   risk that the server enforces, the two-step button or the exact phrase (ADR 0345). Rich messages are
   **A2UI** from a versioned catalogue (ADR 0346); plugins (ADR 0347) were withdrawn by ADR 1090;
   **connected assistants** in the same workspace exchange Jev-checked messages under a contract
-  (ADR 0348); **voice** ran on `agents/voice` (ADR 0349) and is off between stage 72 step 3 and
-  step 6 (`VOICE_CALLS`: the operations get no voice runtime and a call socket is refused): a spoken message is a normal turn in the
+  (ADR 0348); **voice** (ADR 0349, on Node since stage 72 step 6) is the web process's own: the
+  call socket reaches the thread through stage 74's upgrade path, and `VoiceCalls` in
+  `packages/agent-voice` relays the browser's audio to AssemblyAI and the reply's speech back, in
+  the protocol the Agents SDK's `VoiceClient` speaks (that client is vendored in
+  `agent-voice/src/vendor/`; the `agents` package is gone): a spoken message is a normal turn in the
   thread (`via: voice`), the browser reports played milliseconds and the thread stores what was
   heard (`playout`), and the model is shown only that. The general machinery lives in
   MIT-licensed `packages/agent-*`, which never import CRM code; the CRM binding is in

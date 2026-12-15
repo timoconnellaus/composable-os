@@ -7,6 +7,8 @@
 // - **The running turn** of a thread, when this process runs it: its events so far, the readers
 //   following it (an SSE response, a spoken reply) and its stop button.
 // - **What a thread keeps between turns in this process**: compaction's planner (`kept`).
+// - **The person's voice calls** on this process's sockets (`voice`, stage 72 step 6): a voice
+//   socket carries a call, not the thread, so it is not among `sockets`.
 // - **Notices from the other processes** on `cos_assistant`, heard on the process's one listening
 //   connection (src/node/host.ts): "<process> <scope> <person> e <turn> <seq>" says a turn running
 //   elsewhere has events up to `seq` in core_assistant_turn_event, which this process reads and
@@ -17,6 +19,7 @@
 //
 // No Node types and no database driver here: a socket is `LiveServerSocket` (server/live/upgrade.ts)
 // and the reads go through the client's own handle, which the socket or reader brought.
+import type { VoiceCalls } from "@composable-os/agent-voice";
 import type { AssistantEvent, ThreadServerFrame } from "@composable-os/core";
 import { type CrmDb, jsonColumn } from "@composable-os/db";
 import type { LiveServerSocket } from "../live/upgrade.ts";
@@ -56,6 +59,8 @@ export interface ThreadEntry {
   scrubs: unknown[];
   /** What the thread keeps between calls in this process (compaction's planner). */
   readonly kept: Map<string, unknown>;
+  /** The person's voice calls held by this process (made at the first). */
+  voice: VoiceCalls | null;
   /** The client's handle a socket or reader brought: what a notice's events are read with. */
   db: CrmDb | null;
   /** How far a turn running elsewhere has been forwarded here. */
@@ -124,6 +129,7 @@ export function createAssistantHub(options: { id?: string } = {}): AssistantHub 
         running: null,
         scrubs: [],
         kept: new Map(),
+        voice: null,
         db: null,
         remote: null,
       };

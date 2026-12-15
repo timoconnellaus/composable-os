@@ -250,6 +250,39 @@ export async function queueScrubAgentJobs(
         .where("id", "=", row.id),
     );
   }
+  // A finished job whose changes still wait for review keeps its brief in its working row
+  // (core_agent_job_work, stage 72 step 4) until they are decided: redacted here, in this batch.
+  // A live job's is scrubbed by its host above.
+  const resting = rows
+    .filter((r) => !(LIVE_STATES as readonly string[]).includes(r.state) && mentions(r, pattern))
+    .map((r) => r.id);
+  for (const ids of chunk(resting)) {
+    const work = await ctx.db
+      .selectFrom("core_agent_job_work")
+      .select(["job_id", "spec"])
+      .where("job_id", "in", ids)
+      .execute();
+    for (const row of work) {
+      const spec = jsonColumn<{
+        title?: string;
+        brief?: string;
+        records?: { object: string; id: string }[];
+      }>(row.spec);
+      const after = {
+        ...scrubValue(spec, pattern),
+        ...(spec.records
+          ? { records: spec.records.filter((r) => !scrub.terms.includes(r.id)) }
+          : {}),
+      };
+      if (JSON.stringify(after) === JSON.stringify(spec)) continue;
+      ctx.write(
+        ctx.db
+          .updateTable("core_agent_job_work")
+          .set({ spec: JSON.stringify(after) })
+          .where("job_id", "=", row.job_id),
+      );
+    }
+  }
   if (refs.length) {
     ctx.write(ctx.db.deleteFrom("core_agent_job_refs").where("ref", "in", jsonList(refs)));
   }

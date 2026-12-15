@@ -42,4 +42,11 @@ describe("keepScopedApart", () => {
     expect(() => kept.size()).toThrow(ClientPartError);
     expect(real.calls).toEqual([]);
   });
+
+  it("works frozen, as a client's environment holds it", () => {
+    const real = Object.freeze(hub());
+    const kept = Object.freeze(keepScopedApart(real, "gym-a" as never));
+    expect(kept.entry("gym-a", "u1")).toEqual({ scope: "gym-a", userId: "u1" });
+    expect(() => kept.entry("gym-b", "u1")).toThrow(ClientPartError);
+  });
 });
