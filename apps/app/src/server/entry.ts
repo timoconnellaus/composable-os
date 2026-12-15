@@ -134,8 +134,8 @@ function dispatchOne(
   const pathname = new URL(request.url).pathname;
   if (isDeskPath(pathname)) return new Response("Not found", { status: 404 });
   if (isSupportRoute(pathname)) return handleSupportRoute(request, env);
-  // The assistant thread's WebSocket (ADR 0340) goes straight to the person's object: TanStack
-  // Start does not pass a 101 response through. Identity is enforced here the same way.
+  // The assistant thread's WebSocket (ADR 0340) is taken here for the person's thread (stage 72
+  // step 3): TanStack Start does not take a socket. Identity is enforced here the same way.
   if (pathname === SOCKET_PATH) return assistantSocket(request, env);
   // A signed agreement's PDF and a version's blank form (stage 44 step 4, ADR 0645): the
   // operations decide who may have one; the route draws it. Before the surface, as media is.

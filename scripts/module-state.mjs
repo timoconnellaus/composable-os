@@ -65,13 +65,13 @@ export const MODULE_STATE = {
     "client",
     "the embedding drain, one per client's database (one slot on a single client)",
   ],
-  "apps/app/src/server/assistant/agent.ts#AssistantAgent.options": [
-    "independent",
-    "the Agents SDK's options for the class, set in code",
+  "apps/app/src/server/assistant/thread.ts#outboxes": [
+    "call",
+    "keyed by one running turn (its events waiting to be written), gone with it (stage 72 step 3)",
   ],
-  "apps/app/src/server/build/agent.ts#BuilderAgent.options": [
-    "independent",
-    "the Agents SDK's options for the class, set in code",
+  "apps/app/src/server/assistant/thread.ts#holds": [
+    "call",
+    "keyed by one running turn (its hold on the thread's lock), gone with it (stage 72 step 3)",
   ],
   "apps/app/src/server/assistant/voice.ts#fakes": [
     "independent",

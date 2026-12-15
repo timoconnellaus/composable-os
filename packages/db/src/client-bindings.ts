@@ -354,8 +354,7 @@ export function isObjectName(
 const objectIdClient = new WeakMap<DurableObjectId, ClientId>();
 
 /**
- * A Durable Object namespace (ASSISTANT, BUILDER,
- * INTEGRATION_HOST, FAKE_ACCOUNT, FAKE_PROVIDER), kept apart: every object is named by the
+ * A Durable Object namespace (INTEGRATION_HOST, FAKE_ACCOUNT, FAKE_PROVIDER), kept apart: every object is named by the
  * client's namer (`idFromName`, `getByName`), and `get` opens only an id made by a wrapper for the
  * same client. `idFromString` (a hex id says nothing of whose it is) and `newUniqueId` (an object
  * with no name cannot know its client) are refused. The object reads its client from its own name
@@ -444,6 +443,38 @@ export function keepLiveSocketsApart(
       sockets.open(socket, opened);
     },
   };
+}
+
+// --- The assistant's threads and the builder's chats: a client's own scope only -------------
+
+/** What a process keeps of the threads or chats it holds (apps/app's assistant and build hubs). */
+export type ScopedBinding = object;
+
+/** What a client may not call on a process's threads: what is the whole process's. */
+const PROCESS_ONLY = new Set(["notice", "closeAll", "size"]);
+
+/**
+ * The process's assistant threads (ASSISTANT) and builder chats (BUILDER), stage 72 step 3, kept
+ * apart: every call names the client scope it is for first, and a client's environment may name
+ * only its own (its id, or its draft's `<id>~draft`); what is the whole process's (a notice heard,
+ * closing every socket, counting them) is refused. A single-client deployment's are the real ones.
+ */
+export function keepScopedApart<T extends ScopedBinding>(binding: T, client: ClientId): T {
+  return new Proxy(binding, {
+    get(target, member, receiver) {
+      const value = Reflect.get(target, member, receiver);
+      if (typeof value !== "function") return value;
+      if (typeof member === "string" && PROCESS_ONLY.has(member)) {
+        return () => refuse("This is the whole process's, not one client's");
+      }
+      return (scope: unknown, ...rest: unknown[]) => {
+        if (scope !== client && scope !== `${client}~draft`) {
+          refuse("A thread is reached under its own client's scope only");
+        }
+        return (value as (...args: unknown[]) => unknown).call(target, scope, ...rest);
+      };
+    },
+  });
 }
 
 // --- The checks sandbox: the client names the container ---------------------------------------

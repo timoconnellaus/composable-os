@@ -18,8 +18,13 @@
 // - the `web` role holds the live sockets (stage 74, server/live/sockets.ts), bound as
 //   LIVE_SOCKETS, told of each write's live topics by its `cos_live` notice; `upgrade` takes a
 //   socket's upgrade request through the entries (upgrade.ts);
+// - every role binds the assistant's threads and the builder's chats as ASSISTANT and BUILDER
+//   (stage 72 step 3: server/assistant/hub.ts, server/build/hub.ts): a turn runs in the web
+//   process that took its message, and the worker posts agents' reports and routines' messages
+//   and runs compaction's idle wake-ups; the `web` role's thread sockets hear the other
+//   processes' turns on `cos_assistant`;
 // - the process holds one listening connection (`@composable-os/db/notices`), which the worker's
-//   jobs and the web's live sockets share;
+//   jobs, the web's live sockets and its thread sockets share;
 // - `close` stops taking work, waits for what the process holds for up to the grace, and ends the
 //   pool.
 
@@ -45,6 +50,8 @@ import Runner, {
   startRunner,
 } from "@composable-os/runner/runner";
 import { startApp } from "../server/app.ts";
+import { createAssistantHub, THREAD_CHANNEL } from "../server/assistant/hub.ts";
+import { createBuilderHub } from "../server/build/hub.ts";
 import { type AppParts, hostFetch } from "../server/entry.ts";
 import { createLiveSockets, type LiveSockets } from "../server/live/sockets.ts";
 import { pendingBindings } from "./pending.ts";
@@ -153,6 +160,7 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
     onError: (error) => console.error("cos-host: the listening connection:", error),
   });
   const sockets = servesHttp(settings.role) ? createLiveSockets() : null;
+  const threads = createAssistantHub();
   const env = {
     ...settings.vars,
     ...pendingBindings(),
@@ -160,6 +168,8 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
     ...(settings.bucket ? { BLOBS: s3Bucket(settings.bucket) } : {}),
     ...(sandbox ? { LOADER: sandbox } : {}),
     ...(sockets ? { LIVE_SOCKETS: sockets } : {}),
+    ASSISTANT: threads,
+    BUILDER: createBuilderHub(),
     HYPERDRIVE: database.binding,
   } as unknown as Env;
   const ctx = runnerContext(env, held);
@@ -205,6 +215,21 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
   listening?.catch((error: unknown) =>
     console.error("cos-host: live sockets hear no notices:", error),
   );
+  // Turns running in another web process: their events and frames, for this process's windows.
+  // While the connection was down some were lost, so every window reconnects and reads again.
+  let unlistenThreads: (() => Promise<void>) | null = null;
+  const threadsListening = sockets
+    ? notices
+        .listen(THREAD_CHANNEL, (payload) => threads.notice(payload), {
+          catchUp: () => threads.closeAll(),
+        })
+        .then((stop) => {
+          unlistenThreads = stop;
+        })
+    : null;
+  threadsListening?.catch((error: unknown) =>
+    console.error("cos-host: the assistant's sockets hear no notices:", error),
+  );
   const upgrader = createUpgrader(
     (request) => {
       if (closing) return Promise.resolve(closingResponse());
@@ -240,8 +265,10 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
         clearInterval(sweep);
         // A socket is no work held: each is closed now, and its app reconnects to the next process.
         sockets?.closeAll();
+        threads.closeAll();
         upgrader.close();
         await unlisten?.().catch(() => {});
+        await unlistenThreads?.().catch(() => {});
         const finished = await held.drain(graceMs);
         await stopping;
         await notices.close().catch(() => {});

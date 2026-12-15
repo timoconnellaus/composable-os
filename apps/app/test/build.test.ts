@@ -1,5 +1,5 @@
-// Stage 87 step 1 (ADR 1090): the builder end to end in workerd. /api/build/* over the business's
-// one BuilderAgent (`build`), which runs the scripted stand-in on role `build` (AI_FAKE_MODEL)
+// Stage 87 step 1 (ADR 1090): the builder end to end. /api/build/* over the business's one builder
+// chat (`build`, rows since stage 72 step 3), which runs the scripted stand-in on role `build` (AI_FAKE_MODEL)
 // through our own MCP server in the builder's mode: a builder tool's call (a screen: a dashboard)
 // becomes a change in the draft, with its words in the checklist under the reply; two admins share
 // the chat and the draft; a member is refused; the builder cannot call what is not a builder tool
@@ -22,7 +22,7 @@ import { jsonColumn } from "@composable-os/db";
 import { env } from "@composable-os/db/testing/env";
 import { beforeEach, describe, expect, it } from "vitest";
 import { aiContextFor } from "../src/server/ai.ts";
-import type { BuildChatState } from "../src/server/build/agent.ts";
+import type { BuildChatState } from "../src/server/build/chat.ts";
 import { type BuilderHttpEnv, handleBuildChat, handleBuildTurn } from "../src/server/build/http.ts";
 import { buildPreviewFor } from "../src/server/build/preview-port.ts";
 import { callForMcp, type McpCaller } from "../src/server/mcp/tools.ts";

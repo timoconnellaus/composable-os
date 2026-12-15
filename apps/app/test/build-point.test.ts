@@ -16,7 +16,7 @@ import {
   pointedAt,
   pointedContext,
 } from "../src/lib/point.ts";
-import type { BuildChatState } from "../src/server/build/agent.ts";
+import type { BuildChatState } from "../src/server/build/chat.ts";
 import { type BuilderHttpEnv, handleBuildChat, handleBuildTurn } from "../src/server/build/http.ts";
 import { rawSql } from "./database.ts";
 

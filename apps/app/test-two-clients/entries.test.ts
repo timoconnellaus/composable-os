@@ -33,8 +33,6 @@ import {
 } from "@composable-os/db/testing/two-clients";
 import { asD1 } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { threadStub } from "../src/server/assistant/http.ts";
-import { builderStub } from "../src/server/build/http.ts";
 import { type AppParts, hostFetch } from "../src/server/entry.ts";
 import { createAppHandler } from "../src/server/mcp/handler.ts";
 import { requestEnv } from "../src/server/request-env.ts";
@@ -317,43 +315,6 @@ describe("each client's staff, at their own address (criterion 3)", () => {
     await aEnv.BLOBS.put("media/logo", "A's logo");
     expect(await bEnv.BLOBS.get("media/logo")).toBeNull();
     expect(await (await aEnv.BLOBS.get("media/logo"))?.text()).toBe("A's logo");
-  });
-
-  it("have their own assistant threads: the same user id is two threads", async () => {
-    const aEnv = await clientEnv(a.id);
-    const bEnv = await clientEnv(b.id);
-    const aThread = await threadStub(aEnv.ASSISTANT as never, "user-1");
-    await aThread.threadState("user-1", {});
-    // B's object of the same name is another object: it has no owner yet, so user-2 takes it.
-    const bThread = await threadStub(bEnv.ASSISTANT as never, "user-1");
-    await expect((async () => await bThread.threadState("user-2", {}))()).resolves.toBeTruthy();
-    // A's is user-1's: user-2 is refused there.
-    await expect((async () => await aThread.threadState("user-2", {}))()).rejects.toThrow(
-      /No such thread/,
-    );
-    // The raw namespace with a name that carries no client refuses.
-    const raw = host.ASSISTANT.get(host.ASSISTANT.idFromName("user:1"));
-    await expect((async () => await raw.threadState("user-1", {}))()).rejects.toThrow();
-  });
-});
-
-describe("the builder (stage 87, ADR 1090): one per client", () => {
-  it("each client has its own builder chat, and the raw namespace refuses a name with no proof", async () => {
-    const aEnv = await clientEnv(a.id);
-    const bEnv = await clientEnv(b.id);
-    const aBuilder = await builderStub(aEnv.BUILDER as never);
-    const bBuilder = await builderStub(bEnv.BUILDER as never);
-    // A's admin builds in A's chat; B's builder reads B's database, which has no such person.
-    // (The RPC stub's type cannot spell the chat's state: it is read as plain data.)
-    const chat = (await aBuilder.chatState(A.userId)) as unknown as { items: unknown[] };
-    expect(chat.items).toEqual([]);
-    await expect((async () => await bBuilder.chatState(A.userId))()).rejects.toThrow(
-      /cannot sign in/,
-    );
-    const raw = host.BUILDER.get(host.BUILDER.idFromName("build"));
-    await expect((async () => await raw.chatState("usr_nobody"))()).rejects.toThrow();
-    const forged = host.BUILDER.get(host.BUILDER.idFromName(`${b.id}:${"0".repeat(32)}:build`));
-    await expect((async () => await forged.chatState("usr_nobody"))()).rejects.toThrow();
   });
 });
 
@@ -638,16 +599,6 @@ describe("what code below an entry could reach through exports (review of #512, 
     for (const props of [{ client: b.id }, { client: b.id, proof: "0".repeat(32) }]) {
       const response = await minted(props).fetch(`https://${b.hostname}/api/v1/manifest`);
       expect(response.status).toBe(404);
-    }
-  });
-
-  it("cannot open another client's object with the raw namespace: its name needs the proof", async () => {
-    const raw = (exports as unknown as { AssistantAgent: DurableObjectNamespace }).AssistantAgent;
-    for (const name of [`${b.id}:user:x`, `${b.id}:${"0".repeat(32)}:user:x`]) {
-      const stub = raw.get(raw.idFromName(name)) as unknown as {
-        threadState(u: string, o: object): Promise<unknown>;
-      };
-      await expect((async () => await stub.threadState("x", {}))()).rejects.toThrow();
     }
   });
 });

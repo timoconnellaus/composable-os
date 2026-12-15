@@ -208,3 +208,10 @@ would be able to do that sort of stuff." So:
 ## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
 
 The builder's preview copy is a second Postgres schema, not a second D1 database.
+
+## Amended 2026-12-15 (stage 72 step 3, ADR 1313): rows, not an object
+
+The builder's chat no longer lives in a `BuilderAgent` Durable Object: it is rows in the client's
+schema (`core_build_message`, `core_build_turn`), with one turn at a time by a Postgres advisory
+lock. A message sent while a turn runs waits for it in the same web process and is refused by
+another.

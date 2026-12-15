@@ -107,8 +107,8 @@ gatekeepers.
   (`@composable-os/db/notices`); the worker listens on one connection outside the pool and runs
   that scope's jobs. A timer covers work due within the minute, and the minute tick is the floor.
   A paused, moving or behind client is not visited: its jobs wait in its schema. Job kinds:
-  `automation-event`, `workflow-slice`, and `routine-delivery`, which waits unclaimed until stage
-  72. A job that fails its last retry is dead, kept 30 days for the operator.
+  `automation-event`, `workflow-slice`, and the app's: `routine-delivery` (a routine's message
+  into its owner's thread), `agent-slice` and `assistant-idle` (stage 72). A job that fails its last retry is dead, kept 30 days for the operator.
 - **Workflows** run on the host's own engine (`@composable-os/core/workflows`): instances, step
   outcomes and events as rows, a slice a job, `run` replayed with stored outcomes. Only
   `AutomationWorkflow` uses it.
@@ -1124,10 +1124,12 @@ Build ([ADR 1090](adr/1090-the-builder.md), [spec](stages/87-the-builder.md)): a
 and admins change its app's design by talking to the builder at `/build`, a full-screen page outside the
 app's frame, reached from a Build link the frame draws for `extensions:manage`.
 
-- **The agent.** `BuilderAgent` (`apps/app/src/server/build/agent.ts`), one per client: `BUILDER`,
-  named `build` in the client's namer (ADR 0615's table), on the Agents SDK. One chat the admins
-  share (each message says who wrote it), one turn at a time (a message sent meanwhile waits), model
-  role `build`, agent-core's store, assembly and tool loop. `/api/build/turn`, `/api/build/chat`,
+- **The chat.** `BuildChat` (`apps/app/src/server/build/chat.ts`), one per client, as rows in its
+  schema (`core_build_message`, `core_build_turn`, `core_build_notice`, migration 1782; stage 72
+  step 3, ADR 1313). One chat the admins share (each message says who wrote it), one turn at a
+  time by the thread lock (`build`; a message sent meanwhile waits in the process running the turn,
+  and another process refuses it with 409), model role `build`, agent-core's assembly and tool
+  loop. The running turn is the web process's (`BUILDER`, `createBuilderHub`). `/api/build/turn`, `/api/build/chat`,
   `/chat/stream` and `/chat/stop` reach it; it checks `extensions:manage` itself.
 - **Its tools.** An in-process MCP client of `createCrmMcpServer` in the builder's mode
   (`McpCaller.build`), actor `assistant`, origin surface `build`: every read, and the **builder
@@ -1323,31 +1325,34 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   [ADR 0201](adr/0201-assistant-reasoning-content.md)):
 
 ```
- Browser (sidebar · /assistant · voice) ──WebSocket (Agents SDK: chat frames + binary audio)──┐
-                                                                                               ▼
- cos-app: AssistantAgent DO  name user:<userId>   (agent-core Thread + CRM binding)
-   SQLite: messages, turns, compactions, when memory last folded, search index (FTS5), unread, jobs
+ Browser (sidebar · /assistant) ──WebSocket /api/assistant/socket (chat frames)──┐
+                                                                                  ▼
+ web process: the person's thread (thread.ts)   one writer: advisory lock cos-thread:<schema>:assistant:<user>
+   rows: core_assistant_message (search), _turn, _meta, _turn_event; one core_assistant_thread row
    ├─ turn engine ─ context assembly ─ chatModels("assistant.core") ─ tools = in-process MCP client
    │     └─ approvals (tap · typed · spoken, Jev-checked) ─ change sets ─ adjudicator
-   ├─ compaction planner (pure cost model, alarm before cache expiry)
+   ├─ events ─► own sockets; every 50 ms ─► core_assistant_turn_event + NOTIFY cos_assistant
+   │             └─► other web processes' sockets for the same person
+   ├─ compaction planner (pure cost model, wake-up assistant-idle before cache expiry)
    ├─ memory writer (inline, Jev-gated) ──► core_memory
-   ├─ voice (agent-voice: withVoice, own socket per call) ─ AssemblyAI STT + TTS, direct
+   ├─ voice: off until stage 72 step 6 (VOICE_CALLS)
    └─ spawns ──► agent job: rows + slices on the queue (worker process)   (assistant.subagent)
-                    └─ stages change sets; reports progress to the parent; never chats
+                    └─ stages change sets; reports progress to the thread; never chats
  cos-runner: AutomationWorkflow ─ personal routine ─ gates (plain, Jev) ─ step "message me"
-   ─► routine-delivery job (Queue cos-routine-delivery before stage 68) ─► AssistantAgent (stage 72)
- Connected assistants: AssistantAgent ⇄ AssistantAgent via core.agentMessage (Jev-adjudicated, logged)
+   ─► routine-delivery job (worker process) ─► the person's thread
+ Connected assistants: thread ⇄ thread via core.agentMessage (Jev-adjudicated, logged)
 ```
 
-  Each person has **one thread** that never resets, in one `AssistantAgent` Durable Object on the
-  Cloudflare Agents SDK; the docked sidebar and `/assistant` show the same thread (ADR 0340). What
+  Each person has **one thread** that never resets, kept as rows in the client's schema with one
+  writer at a time (stage 72 step 3, [ADR 1313](adr/1313-the-assistants-thread-on-node.md)); the
+  docked sidebar and `/assistant` show the same thread (ADR 0340). What
   still holds from stage 7b: the assistant is an MCP client of the same server `/mcp` builds per
   request, connected in process, so its tools, descriptions and results are an external client's;
   it acts as actor `assistant` for the signed-in person with origin `{ surface: "assistant",
   sessionId }`, its pending actions group in the session's change set, and it keeps and replays
   reasoning content (ADR 0201). The database holds one `core_assistant_thread` row per user, written once
   per finished turn, and the people, organisations and hashed emails each turn referenced, so an
-  erase finds the thread and asks its object to scrub it before it commits (ADR 0019 amendment,
+  erase finds the thread and scrubs it before it commits (ADR 0019 amendment,
   ADR 0320). `EVAL_VIA=assistant` runs the eval sets through it.
 
   The context keeps a byte-stable cached prefix (instructions, tools, memory, a "where we left
@@ -1365,8 +1370,8 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   (`core_automations` with `scope = 'personal'`, plus `core_routine`) that message the thread. Their
   Workflow runs plain then Jev gates and queues ids on `cos-routine-delivery`, which cos-app consumes
   to post the message, since cos-runner cannot bind back to cos-app (ADR 0343). Since stage 68 the
-  ids are a `routine-delivery` job in the client's schema; no process handles that kind until
-  stage 72 step 3 brings the thread to Node, so routine messages wait. Longer work runs as **agents**: a job's
+  ids are a `routine-delivery` job in the client's schema, which the worker process runs into the
+  thread (stage 72 step 3). Longer work runs as **agents**: a job's
   row, its working rows (`core_agent_job_work`, `core_agent_job_message`) and its slices on the
   client's queue, run by the worker process (`apps/app/src/server/assistant/job.ts`, stage 72 step
   4; the `AgentJob` Durable Object is gone), that stage changes for review and never block
@@ -1383,7 +1388,8 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   risk that the server enforces, the two-step button or the exact phrase (ADR 0345). Rich messages are
   **A2UI** from a versioned catalogue (ADR 0346); plugins (ADR 0347) were withdrawn by ADR 1090;
   **connected assistants** in the same workspace exchange Jev-checked messages under a contract
-  (ADR 0348); **voice** runs on `agents/voice` (ADR 0349): a spoken message is a normal turn in the
+  (ADR 0348); **voice** ran on `agents/voice` (ADR 0349) and is off between stage 72 step 3 and
+  step 6 (`VOICE_CALLS`: the operations get no voice runtime and a call socket is refused): a spoken message is a normal turn in the
   thread (`via: voice`), the browser reports played milliseconds and the thread stores what was
   heard (`playout`), and the model is shown only that. The general machinery lives in
   MIT-licensed `packages/agent-*`, which never import CRM code; the CRM binding is in
@@ -1392,24 +1398,31 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   As built in wave 1 (W1, W10): `agent-core` holds the thread model (`ThreadMessage` with `seq`,
   `turn`, `role`, `via`, `parts`, `playout`, `deletedAt`), the asynchronous message store interface
   (stage 72 step 2; `PostgresMessageStore` in core keeps a thread as rows of `core_assistant_message`
-  with Postgres search, and the Durable Objects' synchronous SQLite store with an FTS5 index stays
-  until step 3 moves the thread onto those rows), context assembly (`assembleContext`, `prefixHash`), pending-line slots, the unread count,
-  the turn loop (`runTurn`) and the channel seam. `AssistantAgent`
-  (`apps/app/src/server/assistant/agent.ts`) keeps the thread in its SQLite, stores each user
-  message with its tail block so history replays byte for byte, and streams a turn's events to
-  every WebSocket (`/api/assistant/socket`, routed in `src/server.ts` before TanStack Start) and to
-  the HTTP turn route. The browser keeps one socket per tab (`ThreadProvider`): both views show the
+  with Postgres search), context assembly (`assembleContext`, `prefixHash`), pending-line slots, the unread count,
+  the turn loop (`runTurn`) and the channel seam. `AssistantThread`
+  (`apps/app/src/server/assistant/thread.ts`, stage 72 step 3) keeps the thread as rows, stores
+  each user message with its tail block so history replays byte for byte, and runs a turn in the
+  web process that took the message, under the thread's advisory lock (`assistant/lock.ts`; a
+  message while another process holds it gets 409, and a dead process's turn shows as
+  interrupted). It streams the turn's events to the person's sockets in this process
+  (`AssistantHub`, bound as `ASSISTANT`, kept apart per client by `keepScopedApart`; the socket
+  comes through stage 74's upgrade path) and to the HTTP turn route, and every 50 ms writes them to
+  `core_assistant_turn_event` with a `NOTIFY cos_assistant` naming only the process, the scope,
+  the person and the last sequence number, so another web process forwards them to its sockets and
+  a reload resumes from the table (`/thread/stream?after=N`). The reply, the turn's status and the
+  next idle wake-up are stored, and the lock released, before `turn-end` is sent. The browser keeps one socket per tab (`ThreadProvider`): both views show the
   same items, and a reply that arrives while the chat is on screen on any device is already seen.
   `thread.search`, `thread.deleteMessage`, `thread.markSeen` and `thread.status` are operations
-  over the `assistantThreads` port; `thread.open` and `thread.finishTurn` are the object's own
+  over the `assistantThreads` port; `thread.open` and `thread.finishTurn` are the thread's own
   bookkeeping. `pnpm lint` runs `scripts/check-agent-imports.mjs` and its test.
 
   Compaction (W2) is in `apps/app/src/server/assistant/compaction.ts`, behind a few hook points in
-  the object, over agent-core's maths. The model is sent the messages after the last compaction;
+  the thread, over agent-core's maths. The model is sent the messages after the last compaction;
   there is no other trim. Each response's usage becomes cache observations and per-user usage
-  stats in one `thread_meta` row, then the planner runs at the turn's end. It either compacts or
-  sets the object's one idle alarm (an Agents SDK schedule) just before the estimated cache expiry,
-  and the alarm runs the planner again. A compaction makes one summary call on `assistant.core`
+  stats in one `core_assistant_meta` value, then the planner runs at the turn's end. It either
+  compacts or sets the thread's one idle wake-up (`assistant-idle` on the client's queue, keyed by
+  the person) just before the estimated cache expiry, and the worker's run of it asks the planner
+  again. A compaction makes one summary call on `assistant.core`
   over the last turn's exact prefix and history, then commits the note and the seq it covers in
   one transaction. Messages are never touched, so everything stays searchable, and a turn arriving
   during the call runs on the old context and simply falls after the seq. The review data rides on
@@ -1447,7 +1460,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   `authoring.intent` asks five Choices per added or changed automation in `extension.check`
   (given a request) and `extension.propose`, adds `intent/*` warnings, stores the verdicts on
   the proposal row (`intent_check`); the assistant passes
-  the person's own words (`personsWords`, set by its Durable Object). Thresholds come from
+  the person's own words (`personsWords`, set by their thread). Thresholds come from
   labelled sets (`pnpm eval:calibrate`, `evals/judge`), and tests and CI only replay committed
   recordings ([ADR 0231](adr/0231-judge-calibration-and-replay.md)). The automations eval graded
   intent with the same questions (withdrawn until the builder drives it, stage 87 step 3). `summary.generate` checks each statement of a new summary and
@@ -1882,9 +1895,17 @@ As built (stage 23; ADRs [0415](adr/0415-the-http-surface-as-built.md),
 #### Live updates (stage 83 step 1; on Postgres, stage 74)
 
 [ADR 1030](adr/1030-live-updates-screens-and-the-live-session.md) decides them;
-[ADR 1031](adr/1031-live-updates-as-built.md) records how they were first built, and
-[ADR 1310](adr/1310-one-target-aws.md) (decisions 16, 37 and 38) moves them onto Postgres. The
+[ADR 1031](adr/1031-live-updates-as-built.md) records how they were first built,
+[ADR 1310](adr/1310-one-target-aws.md) (decisions 16, 37 and 38) moves them onto Postgres, and
+[ADR 1312](adr/1312-live-updates-on-postgres-as-built.md) records how that was built. The
 socket says "changed" and nothing else; every screen reads again through the same operation.
+
+**Making a read live** (a shipped pack; the write-extension skill, Live screens): declare the live
+field on the object the screen lists (`live: ["<field>"]`, an id-valued relation or user field),
+mark the read tool `live: true`, and call `ctx.live.watch(object, field, value)` for each value its
+answer covers. Nothing else: the read answers with a ticket, the screen's query layer hands it to
+the tab's socket, and every write, in any process, announces its own topics in its own
+transaction.
 
 - **Topics.** An object declares its live fields (`live: ["person"]`, a relation to one record or
   a user field; `cos ext check` and install refuse a runtime extension's). A topic is

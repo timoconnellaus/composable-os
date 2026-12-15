@@ -3,9 +3,9 @@
 //   checks ─► plain gates, then Jev gates, before any model call
 //   deliver ─► one `routine-delivery` job in the client's queue, for the person's assistant thread
 //
-// The job holds ids only: nothing about a person sits in the queue. Until stage 72 brings the
-// assistant to the Node host no process handles the kind, so deliveries wait as jobs (stage 68
-// step 8). The checks stay in the run's `report`, where the why panel and an erase find them.
+// The job holds ids only: nothing about a person sits in the queue. The worker process posts it
+// into the person's thread (the app's job kinds, stage 72 step 3). The checks stay in the run's
+// `report`, where the why panel and an erase find them.
 import {
   judgeUsageStatement,
   loadTriggerRecord,

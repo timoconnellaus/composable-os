@@ -33,8 +33,7 @@ import {
 } from "@composable-os/core";
 import { type AiAppEnv, aiContextFor } from "./ai.ts";
 import { approvalExpiryDays } from "./approval-expiry.ts";
-import type { AssistantAgent } from "./assistant/agent.ts";
-import { threadStub } from "./assistant/http.ts";
+import type { AssistantHub } from "./assistant/hub.ts";
 import { agentJobHost } from "./assistant/job-host.ts";
 import { clientKeyOf } from "./client-key.ts";
 import { type DeskEnv, deskHostFor } from "./desk.ts";
@@ -67,8 +66,11 @@ export interface OperationsEnv extends AiAppEnv, DeskEnv {
   COS_ACCOUNT_ID?: string;
   /** Optional scoped token for in-app updates (a secret). */
   COS_UPDATE_TOKEN?: string;
-  /** Each person's assistant thread (ADR 0340): thread.* operations and erase reach it. */
-  ASSISTANT?: DurableObjectNamespace<AssistantAgent>;
+  /**
+   * The process's assistant threads (ADR 0340; stage 72 step 3, assistant/hub.ts): thread.*
+   * operations and erase reach a person's thread through them.
+   */
+  ASSISTANT?: AssistantHub;
   /** The host's auth secret: the keys of check-in codes and PINs are derived from it (ADR 0783). */
   BETTER_AUTH_SECRET?: string;
 }
@@ -82,32 +84,25 @@ export function agentJobsFor(env: OperationsEnv): AgentJobHost {
 }
 
 /**
- * The assistant threads as operations see them (ADR 0340): each person's AssistantAgent object,
- * for `thread.*` and for an erase to redact (ADR 0019 amendment).
+ * The assistant threads as operations see them (ADR 0340): each person's thread, rows in the
+ * client's schema (assistant/thread.ts, loaded at the first call), for `thread.*` and for an erase
+ * to redact (ADR 0019 amendment).
  */
 export function assistantThreadsFor(env: OperationsEnv): AssistantThreadStore | undefined {
-  const namespace = env.ASSISTANT;
-  if (!namespace) return undefined;
-  const stub = (userId: string) => threadStub(namespace, userId);
+  if (!env.ASSISTANT) return undefined;
+  const threads = async () => {
+    const { assistantThreads } = await import("./assistant/thread.ts");
+    const store = assistantThreads(env);
+    if (!store) throw new Error("The assistant is not available on this deployment");
+    return store;
+  };
   return {
-    async search(userId, query, limit) {
-      return (await stub(userId)).search(userId, query, limit);
-    },
-    async deleteMessage(userId, seq) {
-      return (await stub(userId)).deleteMessage(userId, seq);
-    },
-    async markSeen(userId, seq) {
-      return (await stub(userId)).markSeen(userId, seq);
-    },
-    async postCard(userId, part, via) {
-      return (await stub(userId)).postCard(userId, part, via);
-    },
-    async deliverRoutine(userId, delivery) {
-      return (await stub(userId)).deliverRoutine(userId, delivery);
-    },
-    async scrub(userId, scrub) {
-      await (await stub(userId)).scrub(scrub);
-    },
+    search: async (userId, query, limit) => (await threads()).search(userId, query, limit),
+    deleteMessage: async (userId, seq) => (await threads()).deleteMessage(userId, seq),
+    markSeen: async (userId, seq) => (await threads()).markSeen(userId, seq),
+    postCard: async (userId, part, via) => (await threads()).postCard(userId, part, via),
+    deliverRoutine: async (userId, delivery) => (await threads()).deliverRoutine(userId, delivery),
+    scrub: async (userId, scrub) => (await threads()).scrub(userId, scrub),
   };
 }
 

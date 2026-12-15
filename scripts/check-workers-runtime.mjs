@@ -36,20 +36,19 @@ export const WORKERS_MODULES = ["cloudflare:workers", "cloudflare:workflows", "c
  */
 export const KEPT = {
   "packages/db/test/client-bindings.test.ts":
-    "stages 69 and 72 to 74: the Durable Object, Worker Loader and runner wrappers it tests go with the parts those stages replace (the queue and Workflow wrappers went in stage 68 step 8, the bucket's in step 9)",
+    "stages 69, 73 and 74: the Durable Object, Worker Loader and runner wrappers it tests go with the parts those stages replace (the queue and Workflow wrappers went in stage 68 step 8, the bucket's in step 9)",
   "packages/db/vitest.workers.config.ts":
-    "stages 69 and 72 to 74: the Workers config of client-bindings.test.ts, deleted with it",
+    "stages 69, 73 and 74: the Workers config of client-bindings.test.ts, deleted with it",
 };
 
 const S69 = "stage 69: the sandbox's host modules, the checks and Worker Loader";
-const S72 = "stage 72: the assistant's and the builder's Durable Objects";
 const S73 = "stage 73: connections, the integration host and the fake providers";
 const S97 = "stage 97 step 4: a client web app on Cloudflare, bound to ClientApp";
 
 Object.assign(KEPT, {
   "apps/app/src/server/http/bound.ts": S97,
   "apps/app/vitest.config.ts":
-    "stages 72 and 97: the Workers config of the files in test/on-workers.ts, deleted with the last",
+    "stage 97: the Workers config of the files in test/on-workers.ts (stage 72 step 3 moved the assistant's and the builder's), deleted with the last",
   "apps/app/vitest.two-client.config.ts": S97,
   "apps/runner/src/executor/host.ts": S69,
   "apps/runner/src/checker/entry.ts": "stage 69 step 8: the checks in a Lambda function",
@@ -59,7 +58,7 @@ Object.assign(KEPT, {
   "apps/runner/src/integrations/queue.ts": S73,
   "apps/runner/src/runner.ts": `${S73}: the runner's Workers suite binds its entry (test/worker.ts)`,
   "apps/app/test/deployment-env.ts":
-    "stages 72 and 97: the setup file of the app's Workers suites, deleted with the last",
+    "stage 97: the setup file of the app's Workers suites, deleted with the last",
   "apps/runner/test/workers-env.ts": `${S73}: the setup file of the runner's Workers suites`,
   "apps/runner/test/worker.ts": `${S73}: the main module of the runner's Workers suite`,
   "apps/runner/test/products/runtime.ts": `${S73}: the products suite deploys through the integration host`,

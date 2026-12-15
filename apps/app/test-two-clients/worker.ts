@@ -1,9 +1,7 @@
-// The two-client suite's Worker (vitest.two-client.config.ts): the app's real Durable Object
-// classes and its real ClientApp entrypoint, which the web app fixtures bind to with the client
+// The two-client suite's Worker (vitest.two-client.config.ts): the app's real ClientApp
+// entrypoint, which the web app fixtures bind to with the client
 // in their binding's props. TanStack Start needs its build, so `fetch` is not served here: the
 // suite calls the app's entries (src/server/entry.ts) itself.
-export { AssistantAgent } from "../src/server/assistant/agent.ts";
-export { BuilderAgent } from "../src/server/build/agent.ts";
 export { ClientApp } from "../src/server/http/bound.ts";
 
 export default {

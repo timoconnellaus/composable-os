@@ -1,31 +1,37 @@
-// The in-app assistant end to end in workerd (ADR 0030, ADR 0200, ADR 0340): /api/assistant/*
-// and the WebSocket over the person's one AssistantAgent Durable Object, which acts as actor
-// `assistant` through our own MCP server, with the scripted stand-in model (AI_FAKE_MODEL).
-// Covers the page context in the tail, the pipeline as for MCP (gate, pending actions in the
-// thread's change set, audit), one thread per user that survives the object restarting and is
-// shared by two devices, a byte-stable prefix across turns, search, delete, unread, and erase.
+// The in-app assistant end to end on the Node host (ADR 0030, ADR 0200, ADR 0340; stage 72 step
+// 3): /api/assistant/* and the WebSocket over the person's one thread, rows in the client's schema,
+// which acts as actor `assistant` through our own MCP server, with the scripted stand-in model
+// (AI_FAKE_MODEL). Covers the page context in the tail, the pipeline as for MCP (gate, pending
+// actions in the thread's change set, audit), one thread per user that survives the process
+// restarting and is shared by two devices (on one web process or two), one writer per thread, an
+// interrupted turn, resuming a running turn, a byte-stable prefix across turns, search, delete,
+// unread, and erase.
 
-import { evictDurableObject } from "cloudflare:test";
 import type { Principal } from "@composable-os/auth";
 import {
   type AssistantEvent,
   type AssistantThreadState,
+  fakeStandIn,
   invokeByName,
   resolveActingUser,
   type ThreadServerFrame,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { createNotices } from "@composable-os/db/notices";
 import { env } from "@composable-os/db/testing/env";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   type AssistantHttpEnv,
   handleSocket,
   handleState,
   handleStream,
   handleTurn,
-  threadStub,
 } from "../src/server/assistant/http.ts";
+import { createAssistantHub, THREAD_CHANNEL } from "../src/server/assistant/hub.ts";
+import { tryThreadLock } from "../src/server/assistant/lock.ts";
+import { assistantThread } from "../src/server/assistant/thread.ts";
 import { runOperation } from "../src/server/operations.ts";
+import { openWindow, readEvents } from "./assistant-helpers.ts";
 import { rawSql } from "./database.ts";
 
 const ORIGIN = "https://crm.test";
@@ -48,15 +54,6 @@ async function member(role: "member" | "admin" = "member") {
 
 function human(user: Awaited<ReturnType<typeof member>>["user"]) {
   return { actor: "human" as const, user, origin: { surface: "ui" as const }, db };
-}
-
-async function readEvents(response: Response): Promise<AssistantEvent[]> {
-  const text = await response.text();
-  return text
-    .split("\n\n")
-    .map((frame) => frame.split("\n").find((l) => l.startsWith("data: ")))
-    .filter((l): l is string => Boolean(l))
-    .map((l) => JSON.parse(l.slice(6)) as AssistantEvent);
 }
 
 async function turn(
@@ -103,43 +100,12 @@ async function createPerson(user: Awaited<ReturnType<typeof member>>["user"], na
   )) as { id: string; displayName: string };
 }
 
-/** A device's WebSocket to the thread, collecting what the server sends. */
-async function device(principal: Principal) {
-  const response = await handleSocket(
-    new Request(`${ORIGIN}/api/assistant/socket`, {
-      headers: { upgrade: "websocket", origin: ORIGIN },
-    }),
-    appEnv,
-    principal,
-  );
-  expect(response.status).toBe(101);
-  const ws = response.webSocket;
-  if (!ws) throw new Error("no WebSocket");
-  ws.accept();
-  const frames: ThreadServerFrame[] = [];
-  const waiters: {
-    test: (f: ThreadServerFrame) => boolean;
-    resolve: (f: ThreadServerFrame) => void;
-  }[] = [];
-  ws.addEventListener("message", (message) => {
-    const frame = JSON.parse(String(message.data)) as ThreadServerFrame;
-    frames.push(frame);
-    for (const w of [...waiters]) {
-      if (w.test(frame)) {
-        waiters.splice(waiters.indexOf(w), 1);
-        w.resolve(frame);
-      }
-    }
-  });
-  const next = (test: (f: ThreadServerFrame) => boolean, from = 0) =>
-    new Promise<ThreadServerFrame>((resolve, reject) => {
-      const seen = frames.slice(from).find(test);
-      if (seen) return resolve(seen);
-      waiters.push({ test, resolve });
-      setTimeout(() => reject(new Error("timed out waiting for a frame")), 10_000);
-    });
-  return { ws, frames, next, send: (frame: unknown) => ws.send(JSON.stringify(frame)) };
-}
+/** A device's window on the thread. */
+const device = (principal: Principal) => openWindow(principal);
+
+afterEach(() => {
+  fakeStandIn.holdTurn = null;
+});
 
 describe("the in-app assistant", () => {
   it("answers about the record the person is looking at (context in the tail)", async () => {
@@ -258,12 +224,11 @@ describe("the in-app assistant", () => {
     expect(dashboards.items.map((d) => d.title)).toContain("Tasks by status dashboard");
   });
 
-  it("keeps one thread per user that survives the object restarting", async () => {
+  it("keeps one thread per user that survives the process restarting", async () => {
     const { principal, user } = await member();
     const first = await turn(principal, { text: "Hello" });
-    // The object is evicted (a deploy, or idle): the thread is still there.
-    const stub = await threadStub(appEnv.ASSISTANT as never, user.id);
-    await evictDurableObject(stub as never);
+    // The process restarts (a deploy): what it held in memory is gone, the thread is still there.
+    (appEnv as { ASSISTANT?: unknown }).ASSISTANT = createAssistantHub();
     const second = await turn(principal, { text: "Hello again" });
     expect(second.id).toBe(first.id);
     expect(second.events[0]).toMatchObject({ type: "turn-start", turn: 2 });
@@ -298,8 +263,7 @@ describe("the in-app assistant", () => {
       context: { path: `/people/${ada.id}`, record: { object: "person", id: ada.id } },
     });
     await turn(principal, { text: "Thanks", context: { path: "/tasks", title: "Tasks" } });
-    const stub = await threadStub(appEnv.ASSISTANT as never, user.id);
-    const hashes = await stub.prefixHashes(user.id);
+    const hashes = await assistantThread(appEnv, user.id).prefixHashes();
     expect(hashes).toHaveLength(3);
     expect(hashes[0]?.prefixHash).toMatch(/^[0-9a-f]{64}$/);
     expect(new Set(hashes.map((h) => h.prefixHash)).size).toBe(1);
@@ -335,8 +299,8 @@ describe("the in-app assistant", () => {
     expect(JSON.stringify(synced.state.items)).toEqual(
       JSON.stringify((await state(principal)).items),
     );
-    phone.ws.close();
-    laptop.ws.close();
+    phone.close();
+    laptop.close();
   });
 
   it("counts unread replies and clears them when seen", async () => {
@@ -476,5 +440,111 @@ describe("the in-app assistant", () => {
     expect(found.data.hits).toEqual([]);
     expect(await refs(id)).toEqual([]);
     expect(JSON.stringify(await state(bystander.principal))).toBe(untouched);
+  });
+
+  it("streams a turn to two windows held by two web processes (stage 72 criterion 2)", async () => {
+    const { principal } = await member();
+    // A second web process: its own threads, hearing the first's turns on its listening connection.
+    const other = createAssistantHub();
+    const otherEnv = { ...appEnv, ASSISTANT: other } as AssistantHttpEnv;
+    const hyperdrive = (env as unknown as { HYPERDRIVE: { connectionString: string } }).HYPERDRIVE;
+    const notices = createNotices({ connectionString: hyperdrive.connectionString });
+    const stop = await notices.listen(THREAD_CHANNEL, (payload) => other.notice(payload));
+    try {
+      const here = await openWindow(principal);
+      const there = await openWindow(principal, { on: otherEnv });
+      await here.next((f) => f.type === "state");
+      await there.next((f) => f.type === "state");
+      here.send({ type: "send", text: "Hello from this window", context: { path: "/" } });
+      const start = await there.next((f) => f.type === "event" && f.event.type === "turn-start");
+      expect(start).toMatchObject({ event: { text: "Hello from this window" } });
+      await here.next((f) => f.type === "event" && f.event.type === "turn-end");
+      await there.next((f) => f.type === "event" && f.event.type === "turn-end");
+      const text = (frames: ThreadServerFrame[]) =>
+        frames
+          .map((f) => (f.type === "event" && f.event.type === "text" ? f.event.delta : ""))
+          .join("");
+      expect(text(here.frames).length).toBeGreaterThan(0);
+      expect(text(there.frames)).toBe(text(here.frames));
+      // Each event once, in order, on the other process too.
+      const seqs = there.frames.flatMap((f) => (f.type === "event" ? [f.event.seq] : []));
+      expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
+      expect(new Set(seqs).size).toBe(seqs.length);
+      // The unread count after the turn reaches the other process's window as well.
+      await there.next((f) => f.type === "unread");
+      // A notice carries ids and counts: the stored events are the thread's, read from the table.
+      here.close();
+      there.close();
+    } finally {
+      await stop();
+      await notices.close();
+    }
+  });
+
+  it("refuses a second message while a turn runs anywhere, and frees the thread when its process dies (criterion 3)", async () => {
+    const { principal, user } = await member();
+    await turn(principal, { text: "Hello" });
+    // Another web process holds the thread's lock: its turn is running.
+    const held = await tryThreadLock(env.DB, `assistant:${user.id}`);
+    expect(held).not.toBeNull();
+    const refused = await handleTurn(
+      new Request(`${ORIGIN}/api/assistant/turn`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify({ text: "Me too" }),
+      }),
+      appEnv,
+      principal,
+    );
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain("A reply is still being written");
+    // That process dies mid-turn: its connection closes and the lock goes with it, leaving the
+    // turn `running` in the table.
+    await rawSql.run(
+      "INSERT INTO core_assistant_turn (user_id, turn, status, started_at) VALUES (?, 2, 'running', ?)",
+      user.id,
+      new Date().toISOString(),
+    );
+    expect((await state(principal)).running).toMatchObject({ turn: 2 });
+    await held?.release();
+    const after = await state(principal);
+    expect(after.running).toBeNull();
+    expect(after.items.find((i) => i.kind === "error")).toMatchObject({
+      turn: 2,
+      message: "This reply was interrupted. Ask again to continue.",
+    });
+    // The thread is free again: the next message is answered.
+    const next = await turn(principal, { text: "Hello again" });
+    expect(next.events[0]).toMatchObject({ type: "turn-start", turn: 3 });
+    expect(next.events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
+  });
+
+  it("resumes a running turn's stream from where it stopped (criterion 4)", async () => {
+    const { principal } = await member();
+    let release = () => {};
+    fakeStandIn.holdTurn = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = await handleTurn(
+      new Request(`${ORIGIN}/api/assistant/turn`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify({ text: "Hello" }),
+      }),
+      appEnv,
+      principal,
+    );
+    expect(started.status).toBe(200);
+    // A reload mid-turn: the thread says what is running, and the stream resumes after it.
+    const running = await state(principal);
+    expect(running.running).toMatchObject({ lastSeq: 1 });
+    const resumed = await handleStream(appEnv, principal, running.running?.lastSeq ?? 0);
+    expect(resumed.status).toBe(200);
+    release();
+    const events = await readEvents(resumed);
+    expect(events[0]?.seq).toBe(2);
+    expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
+    const all = await readEvents(started);
+    expect(all.slice(1).map((e) => e.seq)).toEqual(events.map((e) => e.seq));
   });
 });

@@ -1,5 +1,5 @@
-// Agents and approvals end to end in workerd (ADR 0344, ADR 0345, stage 17 acceptance criteria 7, 8
-// and the spoken approval of 12): the person's AssistantAgent, AgentJob objects with their alarms,
+// Agents and approvals end to end (ADR 0344, ADR 0345, stage 17 acceptance criteria 7, 8 and the
+// spoken approval of 12): the person's thread (rows, stage 72 step 3), agent jobs on the queue,
 // the in-process tools and the scripted model, over real Postgres. The stand-in judge answers
 // `grant.leastPrivilege` and `approval.intent` (AI_FAKE_MODEL).
 import type { Principal } from "@composable-os/auth";
@@ -18,10 +18,12 @@ import {
 import { runDue } from "@composable-os/core/queue";
 import { env } from "@composable-os/db/testing/env";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
+import type { AssistantHttpEnv } from "../src/server/assistant/http.ts";
 import { type AgentJobEnv, runAgentSlice } from "../src/server/assistant/job.ts";
 import { AGENT_SLICE, type SlicePayload } from "../src/server/assistant/job-host.ts";
+import { assistantThread } from "../src/server/assistant/thread.ts";
 import { agentJobsFor, type OperationsEnv } from "../src/server/operations.ts";
+import { runInClientEnv } from "../src/server/request-env.ts";
 import { threadState as state, turn } from "./assistant-helpers.ts";
 import { rawSql } from "./database.ts";
 
@@ -494,7 +496,10 @@ describe("what an agent is told and may do", () => {
     const m = await member();
     const start = routineAgentStarter();
     if (!start) throw new Error("the starter is not registered");
-    const out = await start({ userId: m.user.id, brief: "Check the renewals due this month." });
+    // Delivery calls it inside the client's scope, as the routine-delivery job runs.
+    const out = await runInClientEnv(env as unknown as Env, () =>
+      start({ userId: m.user.id, brief: "Check the renewals due this month." }),
+    );
     expect(out.text).toBeTruthy();
     const { jobs } = (await invokeByName(
       "agent.status",
@@ -737,15 +742,12 @@ describe("approvals in the chat", () => {
   it("a spoken approval goes through the same check, as spoken", async () => {
     const m = await member();
     const pending = await pendingNote(m);
-    const stub = await threadStub(appEnv.ASSISTANT as never, m.user.id);
-    const start = await (
-      stub as unknown as {
-        startTurn(
-          request: Record<string, unknown>,
-        ): Promise<{ ok: boolean; stream: ReadableStream }>;
-      }
-    ).startTurn({ userId: m.user.id, text: "yeah do it", via: "voice", spoken: "short" });
-    expect(start.ok).toBe(true);
+    // A spoken message reaches the thread as voice does (stage 72 step 6 brings the call back).
+    const start = await assistantThread(appEnv, m.user.id).startTurn({
+      text: "yeah do it",
+      via: "voice",
+    });
+    if (!start.ok) throw new Error(start.message);
     await new Response(start.stream).text();
     expect(await actionStatus(m, pending.actionId)).toMatchObject({
       status: "applied",

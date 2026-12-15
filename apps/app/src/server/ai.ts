@@ -39,7 +39,7 @@ import {
 } from "@composable-os/core";
 import { processHeld } from "@composable-os/core/held";
 import { type CrmDb, databaseOf } from "@composable-os/db";
-import { voiceContextFor } from "./assistant/voice.ts";
+import { VOICE_CALLS, voiceContextFor } from "./assistant/voice.ts";
 import { clientKeyOf } from "./client-key.ts";
 
 export interface AiAppEnv extends AiEnv {
@@ -261,7 +261,8 @@ export function aiContextFor(env: AiAppEnv, db: CrmDb) {
     ...(models || judgeHasKey(judge) ? { onQueued: adjudicationHook() } : {}),
     aiAdmin: aiAdminFor(env),
     aiEnv: aiEnvView(env),
-    ...voiceContextFor(env, db),
+    // Voice reports off while no host takes a call (voice.ts, VOICE_CALLS).
+    ...(VOICE_CALLS ? voiceContextFor(env, db) : {}),
   };
 }
 

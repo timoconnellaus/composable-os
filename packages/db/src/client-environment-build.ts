@@ -11,6 +11,7 @@ import {
   keepLoaderApart,
   keepObjectsApart,
   keepRunnerApart,
+  keepScopedApart,
   keepVectorsApart,
 } from "./client-bindings.ts";
 import {
@@ -145,13 +146,15 @@ export const BINDING_WRAPPERS: ReadonlyArray<{
     { applies: named("BLOBS"), wrap: keepBucketApart as BindingWrapper },
     { applies: named("VECTORIZE"), wrap: keepVectorsApart as BindingWrapper },
     {
-      applies: named("ASSISTANT", "BUILDER", "INTEGRATION_HOST", "FAKE_ACCOUNT", "FAKE_PROVIDER"),
+      applies: named("INTEGRATION_HOST", "FAKE_ACCOUNT", "FAKE_PROVIDER"),
       wrap: ((namespace: DurableObjectNamespace, client: ClientId, context: WrapperContext) =>
         keepObjectsApart(namespace, client, context.objectNamer)) as BindingWrapper,
     },
     { applies: named("RUNNER"), wrap: keepRunnerApart as BindingWrapper },
     // Review of #520, M3: the client in every Worker Loader id.
     { applies: named("LOADER"), wrap: keepLoaderApart as BindingWrapper },
+    // Stage 72 step 3: the process's threads and chats, under the client's own scope only.
+    { applies: named("ASSISTANT", "BUILDER"), wrap: keepScopedApart as BindingWrapper },
     // Stage 74: a socket under its own client's scope only.
     { applies: named("LIVE_SOCKETS"), wrap: keepLiveSocketsApart as BindingWrapper },
     // Stage 87 step 4 (ADR 1092): the client names its own checks container.
