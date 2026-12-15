@@ -59,8 +59,11 @@ function pinned(extra: Record<string, unknown> = {}) {
   };
 }
 
-const rowOf = (host: ReturnType<typeof createTestHost>, object: string, id: string) =>
-  host.records.get(object)?.get(id) ?? {};
+const rowOf = (
+  host: ReturnType<typeof createTestHost>,
+  object: string,
+  id: string,
+): Record<string, unknown> => host.records.get(object)?.get(id) ?? {};
 
 describe("the Feedback pack (test host)", () => {
   it("passes the contract checks: test environments only, a restricted permission, done a person's", () => {

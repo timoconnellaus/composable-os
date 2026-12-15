@@ -209,7 +209,7 @@ Spec agreed (2026-12-16). Each build step changes its own line here
 
 - **Step 1** — not built — needs: nothing — The names on the web, ADR 1320
 
-- **Step 2** — not built — needs: nothing — The Feedback pack
+- **Step 2** — built — commit 19087011f — The Feedback pack (branch stage-98-feedback): `feedback.comment` and `feedback.reply`, seven tools under the restricted `feedback:review` (commentAdd, commentList, commentGet, commentMove, commentDone, replyAdd, commentWait), done only through commentDone (a person's own), waiting for the reviewer from a reply that asks; ADR 1325: `testOnly` tools, reads the host waits on (commentWait, up to 60 seconds), `ctx.caller.actor`. The picture is kept as a record file's id; attaching a record file to the comment is not built (record files attach to notes only)
 
 - **Step 3** — not built — needs: steps 1 and 2 — Review mode on the web
 
