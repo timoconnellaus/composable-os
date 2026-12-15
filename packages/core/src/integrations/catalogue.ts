@@ -176,6 +176,16 @@ export function keepsBooks(vendor: string): boolean {
   return catalogueEntry(vendor)?.implements === "accounting";
 }
 
+/**
+ * Why extension code may not use `codemode:<vendor>` here (stage 73 step 7): the gatekeeper is
+ * not offered to this business (the host has none, or its provider's settings are not set). The
+ * same words at install and at the call.
+ */
+export function gatekeeperNotOffered(vendor: string): string {
+  const title = catalogueEntry(vendor)?.title ?? vendor;
+  return `codemode:${vendor} is not available: the ${title} gatekeeper is not offered on this host`;
+}
+
 /** `GATEKEEPER_<NAME>`: the cos-runner service binding of a vendor. */
 export function vendorBinding(vendor: string): string {
   return `GATEKEEPER_${vendor.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}`;
