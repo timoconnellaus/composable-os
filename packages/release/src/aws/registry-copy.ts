@@ -32,10 +32,13 @@ interface Manifest {
 /** A client of one registry, holding the bearer tokens it was given per repository. */
 class Registry {
   readonly tokens = new Map<string, string>();
-  constructor(
-    readonly access: RegistryAccess,
-    readonly fetcher: typeof fetch,
-  ) {}
+  readonly access: RegistryAccess;
+  readonly fetcher: typeof fetch;
+  // No parameter properties: the release scripts run this file with Node's type stripping.
+  constructor(access: RegistryAccess, fetcher: typeof fetch) {
+    this.access = access;
+    this.fetcher = fetcher;
+  }
 
   private async authorise(repository: string): Promise<Record<string, string>> {
     if (this.access.authorization) return { authorization: this.access.authorization };

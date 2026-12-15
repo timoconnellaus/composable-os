@@ -541,7 +541,15 @@ line here (CONTRIBUTING.md, Working in parallel).
   CloudFront's alarms carry no action; a backup role per fleet apart from the host's; the box
   writes `/<name>/secret/postgres` once at first start; nothing about Stripe is required (the
   owner, 2026-12-15). Contract 2 (step 4) adds what decision 13 of stage 69 and the two
-  CloudFront distributions need.
+  CloudFront distributions need. Staging is up on AWS (2026-12-15): `cos fleet install --env
+  staging` of a local trial release (0.1.99-beta.1, its image built on the owner's machine into a
+  local registry and copied to the fleet's ECR by the engine) answers
+  `https://callback.staging.composableos.app/api/health` through CloudFront; the Cloudflare
+  staging fleet's `callback.staging` and `ghetto-admin.staging` custom domains were removed for it
+  (stage 97, the owner's approval). Also refused by the organisation's policy: CloudWatch alarms in
+  us-east-1, so the CloudFront alarm is off. Memory with one fleet idle (step 1's open question,
+  in part): web, worker and connections about 143 MiB each, Postgres 50 MiB, 817 MiB used of the
+  t4g.small's 1.8 GiB with no swap. Two fleets fit idle; measure again under load before live.
 
 - **Step 7** — not built — needs: step 4, step 6 — Client domains: tenants, `cos client hostname add`, the front rules in the web process
 
