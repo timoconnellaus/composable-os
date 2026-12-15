@@ -564,7 +564,7 @@ export function operatorCallOf(
 
 /** A box's answer to an operator call: the operator's answer, packed as the script prints it. */
 export async function packedAnswer(answer: unknown): Promise<FakeBoxAnswer> {
-  const stream = new Blob([new TextEncoder().encode(JSON.stringify(answer)) as BlobPart])
+  const stream = new Blob([new TextEncoder().encode(JSON.stringify(answer)) as Uint8Array<ArrayBuffer>])
     .stream()
     .pipeThrough(new CompressionStream("deflate"));
   const packed = new Uint8Array(await new Response(stream).arrayBuffer());

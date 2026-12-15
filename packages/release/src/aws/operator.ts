@@ -43,7 +43,7 @@ interface Answer {
 
 async function inflate(packed: string): Promise<string> {
   const bytes = Uint8Array.from(atob(packed), (c) => c.charCodeAt(0));
-  const stream = new Blob([bytes as BlobPart])
+  const stream = new Blob([bytes as Uint8Array<ArrayBuffer>])
     .stream()
     .pipeThrough(new DecompressionStream("deflate"));
   return new Response(stream).text();
