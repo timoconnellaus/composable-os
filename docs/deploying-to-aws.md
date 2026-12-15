@@ -208,7 +208,10 @@ client's migrations are the release's own files on the box.
   FROM records printed; `verify` marks it verified once SES has seen them.
 - `cos client hostname add <id> <domain>`: a tenant on `cloudfront.clients` with a
   CloudFront-managed certificate; the CNAME to the connection group and the `_cos-client` TXT
-  printed; `verify` marks it active once the certificate is issued.
+  printed; `verify` marks it active once the certificate is issued. CloudFront makes the tenant
+  only once the domain's CNAME points at the routing endpoint, so for a domain not pointing yet
+  `add` records the hostname and prints the records, and `verify` makes the tenant when the CNAME
+  is in place (then once more after the certificate is issued).
 - `cos client export --out` and `cos client import` are refused: their files would sit on the
   box. `cos client export` writes to `exports/` in the files bucket.
 - `cos fleet rollback --env <e>`: the release before restarted with its sandbox versions; the
