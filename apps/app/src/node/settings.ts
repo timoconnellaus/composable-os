@@ -6,12 +6,12 @@
 // COS_DATABASE "postgres". The database binding (the pool) and the runner are added by the host
 // (host.ts), not here.
 
-/** What a process runs: HTTP (`web`), the background work (`worker`), or both (`all`). */
-export const ROLES = ["web", "worker", "all"] as const;
+/**
+ * What a process runs: HTTP (`web`), the background work (`worker`), both (`all`), or the
+ * connections process (`connections`, stage 73), the one that alone holds provider credentials.
+ */
+export const ROLES = ["web", "worker", "all", "connections"] as const;
 export type Role = (typeof ROLES)[number];
-
-/** Named now, filled by stage 73: the process that alone holds provider credentials. */
-export const RESERVED_ROLES = ["connections"] as const;
 
 /** How long a process finishes what it holds after SIGTERM before it exits (the spec's 30 s). */
 export const SHUTDOWN_GRACE_MS = 30_000;
@@ -49,6 +49,8 @@ const HOST_SETTINGS = [
   "COS_BUCKET_ACCESS_KEY_ID",
   "COS_BUCKET_SECRET_ACCESS_KEY",
   "COS_RATE_LIMIT_KEYS",
+  "COS_CONNECTIONS_SOCKET",
+  "CONNECTIONS_KEY",
 ] as const;
 
 export interface HostSettings {
@@ -86,19 +88,23 @@ export interface HostSettings {
   } | null;
   /** The most keys the in-process rate limits hold together (`COS_RATE_LIMIT_KEYS`). */
   rateLimitKeys: number;
+  /**
+   * The connections process (stage 73, ADR 1310 decision 17): its Unix socket
+   * (`COS_CONNECTIONS_SOCKET`), which `connections` serves and `web` and `worker` call; and its key
+   * (`CONNECTIONS_KEY`), which only `connections` (or `all` in development) is given. Neither is
+   * part of `Env`. `all` runs the process inside itself, with its key, or in development with a
+   * key of its own start; without either, and `web` or `worker` without a socket, the host has no
+   * connections process (as before stage 73).
+   */
+  connections: { socket: string | null; key: string | null };
   /** The vars and secrets the code reads as `Env`. */
   vars: Record<string, string>;
 }
 
-/** The role a process was started with. `connections` is reserved for stage 73. */
+/** The role a process was started with. */
 export function parseRole(value: string | undefined): Role {
   const role = (value ?? "").trim();
   if ((ROLES as readonly string[]).includes(role)) return role as Role;
-  if ((RESERVED_ROLES as readonly string[]).includes(role)) {
-    throw new Error(
-      `COS_ROLE=${role} is not on this host yet: the connections process is stage 73's`,
-    );
-  }
   throw new Error(
     `COS_ROLE must be one of ${ROLES.join(", ")} (got ${JSON.stringify(value ?? "")})`,
   );
@@ -107,6 +113,27 @@ export function parseRole(value: string | undefined): Role {
 /** Whether `role` serves HTTP. */
 export function servesHttp(role: Role): boolean {
   return role === "web" || role === "all";
+}
+
+/**
+ * The connections settings for `role`: the key only where the process runs, a socket where it is
+ * served or called. Refuses a key in `web` or `worker`, and a `connections` process without both.
+ */
+function connectionsSettings(
+  role: Role,
+  source: Readonly<Record<string, string | undefined>>,
+): HostSettings["connections"] {
+  const socket = source.COS_CONNECTIONS_SOCKET?.trim() || null;
+  const key = source.CONNECTIONS_KEY?.trim() || null;
+  if (key && (role === "web" || role === "worker")) {
+    throw new Error(
+      `CONNECTIONS_KEY is given to the connections process only, never to COS_ROLE=${role}`,
+    );
+  }
+  if (role === "connections" && (!key || !socket)) {
+    throw new Error("COS_ROLE=connections needs CONNECTIONS_KEY and COS_CONNECTIONS_SOCKET");
+  }
+  return { socket, key };
 }
 
 /** Whether `role` runs the background work. */
@@ -130,6 +157,7 @@ function positiveInteger(name: string, value: string | undefined, fallback: numb
  */
 export function readSettings(source: Readonly<Record<string, string | undefined>>): HostSettings {
   const role = parseRole(source.COS_ROLE);
+  const connections = connectionsSettings(role, source);
   const databaseUrl = source.DATABASE_URL?.trim();
   if (!databaseUrl) throw new Error("DATABASE_URL is not set: the host has no database to reach");
   const vars: Record<string, string> = { ...DEFAULT_VARS };
@@ -179,6 +207,7 @@ export function readSettings(source: Readonly<Record<string, string | undefined>
     sandbox,
     bucket,
     rateLimitKeys: positiveInteger("COS_RATE_LIMIT_KEYS", source.COS_RATE_LIMIT_KEYS, 100_000),
+    connections,
     vars,
   };
 }

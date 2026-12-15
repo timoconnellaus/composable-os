@@ -17,7 +17,7 @@ import {
 } from "@composable-os/core";
 import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fakeProviderStub } from "../src/integrations/fake.ts";
+import { fakeProviderStub } from "../src/connections/modules/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";

@@ -3,14 +3,17 @@
 // automation on the preview copy that sends an email through its bound connection runs, on the
 // copy, in a Workflow stamped as the draft's; its send is refused at the integration host, recorded
 // in the copy as "would have sent", and nothing reaches the provider. Live is untouched.
-import { env, exports } from "cloudflare:workers";
+
 import { type ActingUser, invokeByName } from "@composable-os/core";
 import { previewCopyOf, wouldHaveSent } from "@composable-os/db/client-draft";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { automationHost } from "../src/automations/host.ts";
-import { fakeProviderStub } from "../src/integrations/fake.ts";
+import { fakeProviderStub } from "../src/connections/modules/fake.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { executionContext } from "./execution-context.ts";
 import { connectFake } from "./fake-connection.ts";
 import { context, createAdmin, db, install, unique } from "./helpers.ts";
 import { fastEngines } from "./jobs.ts";
@@ -128,9 +131,7 @@ describe("nothing sends from a draft", () => {
 
 describe("the runner's draft entry", () => {
   it("runs a method in the draft scope of a single-client deployment, and only a runner method", async () => {
-    const runner = exports.default as unknown as {
-      callDraft(method: string, args: unknown[]): Promise<unknown>;
-    };
+    const runner = new Runner(executionContext(), env as unknown as Env);
     // Through an async function: an RPC promise awaited by `expect` alone is reported unhandled.
     const call = async (method: string) => runner.callDraft(method, []);
     await expect(call("ping")).resolves.toMatchObject({ ok: true });

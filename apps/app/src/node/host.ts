@@ -18,22 +18,26 @@
 // - `close` stops taking work, waits for what the process holds for up to the grace, and ends the
 //   pool.
 
+import { randomBytes } from "node:crypto";
 import { processRateLimits } from "@composable-os/core/rate-limits";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import { runnerCallerProps } from "@composable-os/db/client-proofs";
+import { localSandbox } from "@composable-os/db/local-sandbox";
 import { pooledDatabase } from "@composable-os/db/postgres-fleet";
 import { s3Bucket } from "@composable-os/db/s3-bucket";
 import Runner, {
+  connectionsClient,
   minuteTick,
   type RunnerEntry,
   runnerJobKinds,
+  type StartedConnections,
+  startConnections,
   startRunner,
 } from "@composable-os/runner/runner";
 import { startApp } from "../server/app.ts";
 import { type AppParts, hostFetch } from "../server/entry.ts";
 import { type Held, processHeld } from "./held.ts";
 import { pendingBindings } from "./pending.ts";
-import { localSandbox } from "@composable-os/db/local-sandbox";
 import { type HostSettings, runsWorker, SHUTDOWN_GRACE_MS, servesHttp } from "./settings.ts";
 import { type BackgroundWorker, startWorker } from "./worker.ts";
 
@@ -79,6 +83,38 @@ function runnerContext(env: Env, held: Held): ExecutionContext {
   } as unknown as ExecutionContext;
 }
 
+/**
+ * The connections process (stage 73, ADR 1310 decision 17), bound as CONNECTIONS: run here by the
+ * `connections` role (serving its socket) and by `all` (inside the one process, with its key, or
+ * in development a key of this start's, so what was connected is lost at restart); reached
+ * through the socket by `web` and `worker`. Null when this process runs none.
+ */
+function bindConnections(settings: HostSettings, env: Env): StartedConnections | null {
+  const bindings = env as unknown as Record<string, unknown>;
+  const { key, socket } = settings.connections;
+  if (settings.role === "web" || settings.role === "worker") {
+    if (socket) bindings.CONNECTIONS = connectionsClient(socket);
+    return null;
+  }
+  let runKey = key;
+  if (!runKey && settings.role === "all" && settings.development) {
+    runKey = randomBytes(32).toString("base64");
+    console.warn(
+      "cos-host: no CONNECTIONS_KEY; the connections process seals with a key of this start's (development)",
+    );
+  }
+  if (!runKey) return null;
+  const started = startConnections(env as never, {
+    key: runKey,
+    socket: settings.role === "connections" ? socket : null,
+  });
+  started.ready.catch((error: unknown) =>
+    console.error("cos-host: the connections process did not start:", error),
+  );
+  bindings.CONNECTIONS = started.binding;
+  return started;
+}
+
 /** Starts the host in this process: the database, the runner, the app and, by role, the crons. */
 export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost {
   const database = pooledDatabase(settings.databaseUrl, { max: settings.poolSize });
@@ -104,6 +140,7 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
   const ctx = runnerContext(env, held);
   // One environment for both: the runner's code reads the same settings and bindings.
   startRunner(env as never);
+  const connections = bindConnections(settings, env);
   const runnerEntry: RunnerEntry = new Runner(ctx, env as never);
   (env as unknown as { RUNNER: RunnerEntry }).RUNNER = runnerEntry;
   const app = startApp(env);
@@ -150,6 +187,7 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
         const finished = await held.drain(graceMs);
         await stopping;
         sandbox?.close();
+        await connections?.close().catch(() => {});
         await database.close().catch(() => {});
         return finished;
       })();

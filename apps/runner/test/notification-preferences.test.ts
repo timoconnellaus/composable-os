@@ -21,7 +21,7 @@ import { jsonColumn } from "@composable-os/db";
 import { env } from "@composable-os/db/testing/env";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { beforeAll, describe, expect, it } from "vitest";
-import { fakeProviderStub } from "../src/integrations/fake.ts";
+import { fakeProviderStub } from "../src/connections/modules/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { runNotificationCron } from "../src/notifications/deliver.ts";
 import { setPreset } from "./automation-fixture.ts";

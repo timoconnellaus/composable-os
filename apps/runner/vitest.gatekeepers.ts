@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 /**
- * Our own gatekeepers (packages/gatekeeper-webhook, packages/gatekeeper-email-send), bundled to
+ * Our own gatekeepers (packages/gatekeeper-email-send and the others still Workers), bundled to
  * run next to the runner as auxiliary Workers, so tests drive the real gatekeepers through the
  * integration host. `accounting-fake` is the fake accounting system's gatekeeper (stage 61,
  * packages/gatekeeper-accounting/src/fake-worker.ts) and `booking-system-fake` the fake booking
@@ -13,7 +13,6 @@ import { build } from "esbuild";
  * in local development.
  */
 export type GatekeeperName =
-  | "webhook"
   | "email-send"
   | "payments"
   | "text"

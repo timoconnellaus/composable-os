@@ -1,7 +1,6 @@
 // Signature verification for each scheme, with WebCrypto. `crypto.subtle.verify("HMAC", …)`
 // compares in constant time, so a provided signature is never compared byte by byte here.
 
-import { hexEncode } from "@composable-os/gatekeeper-kit/connect-nonce";
 import type { WebhookScheme } from "./types.js";
 
 /** How far a signed timestamp may be from now, in seconds (as Stripe and Slack recommend). */
@@ -109,7 +108,8 @@ async function verifyStripe(
   const key = await hmacKey(secret);
   const signed = concat(`${timestamp}.`, body);
   for (const signature of signatures) {
-    if (await crypto.subtle.verify("HMAC", key, signature, signed)) return { ok: true };
+    if (await crypto.subtle.verify("HMAC", key, signature as BufferSource, signed as BufferSource))
+      return { ok: true };
   }
   return { ok: false, reason: "bad signature" };
 }
@@ -127,7 +127,12 @@ async function verifyPrefixedHex(
   if (!value.startsWith(prefix)) return { ok: false, reason: "malformed signature" };
   const signature = parseSha256Hex(value.slice(prefix.length));
   if (!signature) return { ok: false, reason: "malformed signature" };
-  const valid = await crypto.subtle.verify("HMAC", await hmacKey(secret), signature, signed);
+  const valid = await crypto.subtle.verify(
+    "HMAC",
+    await hmacKey(secret),
+    signature as BufferSource,
+    signed as BufferSource,
+  );
   return valid ? { ok: true } : { ok: false, reason: "bad signature" };
 }
 
@@ -197,4 +202,8 @@ export async function signForScheme(
         "X-Slack-Signature": `v0=${await hex(`v0:${timestamp}:${body}`)}`,
       };
   }
+}
+
+function hexEncode(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }

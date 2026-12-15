@@ -79,6 +79,7 @@ import { runAutomationCron } from "./automations/schedule.ts";
 import { type ChecksEnv, runChecks } from "./checks/sandbox.ts";
 import { inClientScope, provideRunnerClientScope } from "./client-scope.ts";
 import { connectionsOf, passInbound } from "./connections/client.ts";
+import { connectionsClient, startConnections } from "./connections/node.ts";
 import { Executor, type ExecutorOptions } from "./executor/executor.ts";
 import { packsProblem } from "./extensions/shipped-list.ts";
 import { recordInstall, stampedInstall } from "./extensions/shipped-stamp.ts";
@@ -145,7 +146,14 @@ export {
 export { IntegrationHost, PaymentSink } from "./integrations/host.ts";
 export type { PingResult, RunnerRpc } from "./rpc.ts";
 /** The client's extension workspace: versions, working copies, the build cache (rows). */
-export { automationEngine, automationWorkflow, extensionWorkspace, runnerJobKinds };
+export {
+  automationEngine,
+  automationWorkflow,
+  connectionsClient,
+  extensionWorkspace,
+  runnerJobKinds,
+  startConnections,
+};
 
 /**
  * The extension host: execution in this isolate (the executor), source in the client's schema.
@@ -791,4 +799,13 @@ export const ENTRY_SHAPE: {
   startRunner: typeof import("./runner-entry.d.ts").startRunner;
   runnerJobKinds: typeof import("./runner-entry.d.ts").runnerJobKinds;
   minuteTick: typeof import("./runner-entry.d.ts").minuteTick;
-} = { Runner, startRunner, runnerJobKinds, minuteTick };
+  startConnections: typeof import("./runner-entry.d.ts").startConnections;
+  connectionsClient: typeof import("./runner-entry.d.ts").connectionsClient;
+} = {
+  Runner,
+  startRunner,
+  runnerJobKinds,
+  minuteTick,
+  startConnections: startConnections as never,
+  connectionsClient,
+};

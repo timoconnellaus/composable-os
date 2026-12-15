@@ -66,7 +66,10 @@ describe("one call at a time per connection", () => {
         log.push(`${name}:end`);
       });
     await Promise.all([call("a", id, 150), call("b", id, 10)]);
-    expect(log).toEqual(["a:start", "a:end", "b:start", "b:end"]);
+    // Whichever takes the lock first ends before the other starts.
+    const first = log[0]?.split(":")[0];
+    const second = first === "a" ? "b" : "a";
+    expect(log).toEqual([`${first}:start`, `${first}:end`, `${second}:start`, `${second}:end`]);
 
     log.length = 0;
     await Promise.all([call("c", id, 150), call("d", unique("conn"), 10)]);

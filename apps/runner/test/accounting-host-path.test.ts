@@ -18,6 +18,7 @@ import { GATEKEEPER_MODULES } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { hostFor, integrationRuntime } from "../src/integrations/runtime.ts";
 import { rawSql } from "./database.ts";
+import { connectFake } from "./fake-connection.ts";
 import { createAdmin, db, unique } from "./helpers.ts";
 
 const integrations = integrationRuntime(env);
@@ -180,22 +181,15 @@ describe("the host's accounting call (purpose accounting)", () => {
   });
 
   it("reaches books only, and books only by that purpose", async () => {
-    await op("integration.setVendor", { vendor: "webhook", enabled: true });
-    const other = await op<{ connection: { id: string } }>("connection.create", {
-      vendor: "webhook",
-      scope: "org",
-    });
-    const endpointId = unique("books").toLowerCase().slice(0, 30);
-    await op("connection.configure", {
-      id: other.connection.id,
-      pattern: "webhook://endpoint/:endpointId",
-      method: "configure",
-      args: [{ endpointId, scheme: "hmac-sha256" }],
-    });
+    // Another connection (the fake provider's outbox, stage 73: the webhook Worker is gone).
+    await op("integration.setVendor", { vendor: "fake", enabled: true });
+    const address = `${unique("books")}@fake.test`;
+    const otherId = await connectFake((name, input) => op(name, input), address);
     const bound = await op<{ resource: { key: string } }>("connection.bindResource", {
-      id: other.connection.id,
-      url: `webhook://endpoint/${endpointId}`,
+      id: otherId,
+      url: `fake://outbox/${address}`,
     });
+    const other = { connection: { id: otherId } };
     const error = await refusal(
       callAsHost({
         connectionId: other.connection.id,

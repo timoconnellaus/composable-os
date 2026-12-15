@@ -20,3 +20,19 @@ export function runnerJobKinds(env: never): JobKind<never>[];
 
 /** The runner's minute schedule for one client (stage 68 step 8). */
 export function minuteTick(env: never, at: Date): Promise<unknown>;
+
+/** The connections process in this process (stage 73): its in-process binding and its socket. */
+export interface StartedConnections {
+  readonly binding: object;
+  readonly ready: Promise<void>;
+  close(): Promise<void>;
+}
+
+/** Starts the connections process for `env`, serving `socket` when given (connections/node.ts). */
+export function startConnections(
+  env: never,
+  options: { key: string | undefined; socket: string | null },
+): StartedConnections;
+
+/** The local call to the connections process listening at `socket`. */
+export function connectionsClient(socket: string): object;

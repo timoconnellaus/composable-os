@@ -8,7 +8,6 @@
 //   kind; so does the host itself with a message that is not the template;
 // - a send waiting for review does not hold back a code.
 
-import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
   CUSTOMER_MAIL_ORIGIN,
@@ -23,17 +22,18 @@ import {
   signInMailState,
 } from "@composable-os/core";
 import { flag, jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fakeProviderStub } from "../src/integrations/fake.ts";
+import { fakeProviderStub } from "../src/connections/modules/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 
 function op<T>(
   user: ActingUser,

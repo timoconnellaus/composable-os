@@ -254,15 +254,6 @@
     },
     {
       "implicit": true,
-      "name": "fixture-gatekeeper-webhook:WebhookEndpoint",
-      "optional": true,
-      "type": "durable_object",
-      "usedBy": [
-        "fixture-gatekeeper-webhook"
-      ]
-    },
-    {
-      "implicit": true,
       "name": "fixture-runner:FakeAccount",
       "optional": false,
       "type": "durable_object",
@@ -2039,60 +2030,6 @@
       ],
       "sha256": "6f3a3679ba2334afdea71a9299785bdf3cab3be7b1000fcb0ab68247fe33a175",
       "shortName": "text"
-    },
-    {
-      "bindings": [
-        {
-          "class_name": "WebhookEndpoint",
-          "name": "WEBHOOK_ENDPOINT",
-          "type": "durable_object_namespace"
-        },
-        {
-          "name": "BASE_URL",
-          "text": "https://$HOSTNAME/gatekeeper/webhook",
-          "type": "plain_text"
-        }
-      ],
-      "compatibilityDate": "2026-09-04",
-      "compatibilityFlags": [
-        "allow_irrevocable_stub_storage"
-      ],
-      "crons": [],
-      "dependsOn": [],
-      "durableObjectMigrations": [
-        {
-          "new_sqlite_classes": [
-            "WebhookEndpoint",
-            "WebhookEndpointGatekeeper"
-          ],
-          "tag": "v1"
-        }
-      ],
-      "mainModule": "index.js",
-      "modules": [
-        {
-          "name": "index.js",
-          "sha256": "d457a97a9a64041cab5989901163f1dc01f3f897af977d2274329e57b175f9c2",
-          "size": 69,
-          "type": "esm"
-        }
-      ],
-      "name": "fixture-gatekeeper-webhook",
-      "observability": {
-        "enabled": true,
-        "head_sampling_rate": 1,
-        "logs": {
-          "invocation_logs": false
-        }
-      },
-      "optional": true,
-      "package": "packages/gatekeeper-webhook",
-      "public": false,
-      "queueConsumers": [],
-      "role": "gatekeeper",
-      "secrets": [],
-      "sha256": "203981f82485dbbcbae7db6704ecea2db83532c46e6f618e5e81c3c6f1753f67",
-      "shortName": "webhook"
     },
     {
       "bindings": [

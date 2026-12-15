@@ -5,7 +5,6 @@
 // Real Postgres, the integration host with the fake provider, the real webhook gatekeeper, the workflow engine
 // (driven by the test) and Worker Loader.
 
-import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
   AUTOMATION_EVENT_KIND,
@@ -17,21 +16,23 @@ import {
 } from "@composable-os/core";
 import { flag, jsonColumn } from "@composable-os/db";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchAutomationMessages } from "../src/automations/dispatch.ts";
 import { pollIntegrationEvents } from "../src/automations/integration-events.ts";
-import { fakeProviderStub } from "../src/integrations/fake.ts";
-import { hostFor, integrationRuntime } from "../src/integrations/runtime.ts";
+import { connectionsOf } from "../src/connections/client.ts";
+import { fakeProviderStub } from "../src/connections/modules/fake.ts";
+import { integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { runRow, runsOf, setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { connectFake } from "./fake-connection.ts";
 import { context, createAdmin, createMember, db, install, unique } from "./helpers.ts";
 import { drainJobs, fastEngines } from "./jobs.ts";
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 
 const EXT = "runas";
 const ITEM = `${EXT}.item`;
@@ -311,7 +312,10 @@ describe("AC4: run-as bindings", () => {
     });
     await op(admin, "automation.enable", { id: WELCOME });
     expect(await automationRow(WELCOME)).toMatchObject({ paused_reason: null });
-    await hostFor(env, mine).credentialsChanged("expired");
+    await connectionsOf(env)?.credentialsChanged?.(
+      { connectionId: mine, state: "expired" },
+      jobScopeOf(env),
+    );
     expect((await automationRow(WELCOME)).paused_reason).toMatch(/credentials expired/);
     // The run would be refused anyway: nothing is bound.
     const { runId } = await runWelcome(admin, "Late");
@@ -402,7 +406,9 @@ describe("AC5: webhook and sync-event triggers", () => {
           "SELECT count(*) AS n FROM core_integration_event WHERE source = 'webhook' AND consumed_at IS NULL",
         )
       )?.n ?? 0;
-    await vi.waitFor(async () => expect(await unconsumed()).toBe(2), { timeout: 10_000 });
+    // The connections process stored each verified event with a job that delivers it.
+    await drainJobs();
+    await vi.waitFor(async () => expect(Number(await unconsumed())).toBe(2), { timeout: 10_000 });
 
     await using jobs = fastEngines();
     const polled = await pollIntegrationEvents(env);
