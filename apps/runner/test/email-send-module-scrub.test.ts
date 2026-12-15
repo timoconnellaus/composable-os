@@ -2,10 +2,10 @@
 // queue may ask; a waiting send of the copy is dropped and never sent, a later send under its key
 // (or a retry's) is refused, and its recipients and subject leave the sent history. It reads
 // nothing back. All text here is fixture text.
-import { env } from "cloudflare:workers";
+
 import { beforeEach, describe, expect, it } from "vitest";
-import type { EmailSendReceipt } from "../src/types";
-import { resetFakes, sentEmails, submissions } from "./fakes";
+import type { EmailSendReceipt } from "../../../packages/gatekeeper-email-send/src/types.ts";
+import { env, resetFakes, sentEmails, submissions } from "./email-send-module.ts";
 
 const SENDER_URL = "email-send://sender/crm%40example.com";
 
@@ -146,15 +146,16 @@ describe("scrubAgreementCopy", () => {
     expect(sentEmails).toEqual([]);
   });
 
-  it("a copy that failed to send: its journal record holding the message is dropped", async () => {
+  it("a copy that failed to send: its journal record keeps no message to drop", async () => {
     const h = await host(AGREEMENTS);
     const receipt = await send(h, copyOf("aga_fail1"));
-    const { fakeEmail } = await import("./fakes");
+    const { fakeEmail } = await import("./email-send-module.ts");
     fakeEmail.failNext = true;
-    // The provider fails mid-send: the outcome is unknown, and the record (the whole message)
-    // is kept as failed.
+    // The provider fails mid-send: the outcome is unknown, and the record is kept as failed
+    // without the message (the module keeps a message only while it waits), so the scrub finds
+    // it with nothing to drop.
     await expect(h.apply(receipt.id)).rejects.toThrow();
-    expect(await scrub(h, "agreement-copy:aga_fail1")).toMatchObject({ dropped: 1 });
+    expect(await scrub(h, "agreement-copy:aga_fail1")).toMatchObject({ found: true, dropped: 0 });
     expect(JSON.stringify(await listed(h))).not.toContain("member@members.test");
   });
 });

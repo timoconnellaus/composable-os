@@ -6,12 +6,20 @@
 // `ConnectionHost` with the gatekeeper modules offered here. It also answers the requests a
 // provider or a person's browser makes at `/gatekeeper/<vendor>/*`, which web passes through
 // unchanged, and the worker's wake-ups.
-import { CATALOGUE } from "@composable-os/core";
+import {
+  CATALOGUE,
+  HOST_MAIL_CONNECTION_ID,
+  HOST_MAIL_NOT_SET_UP,
+  type HostMailSender,
+  hostMailAddress,
+} from "@composable-os/core";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import { clientOf } from "@composable-os/db/client-environment";
 import { scopeEnvironment } from "@composable-os/db/job-scopes";
 import { sql } from "kysely";
+import { NO_CLIENT_SENDER_DOMAINS } from "../../../../packages/gatekeeper-email-send/src/sender.ts";
 import { inClientScope } from "../client-scope.ts";
+import { clientSenderDomains } from "../integrations/senders.ts";
 import type {
   Gatekeeper,
   InboundContext,
@@ -67,6 +75,12 @@ export class ConnectionsProcess {
         !servesManyClients(this.#options.env)
       );
     }
+    // Email sending sends a client's mail only from its own verified sender domains (ADR 0616):
+    // a client with none is not offered it.
+    if (vendor === "email-send" && clientSenderDomains(env)?.length === 0) return false;
+    // Receiving is a local part at the deployment's domain: on a host of many clients it would be
+    // every client's, so it is offered on a host of one business only.
+    if (vendor === "email") return clientOf(env) === null && !servesManyClients(this.#options.env);
     return gatekeeper.offered?.(env as unknown as Record<string, string | undefined>) ?? true;
   }
 
@@ -74,6 +88,8 @@ export class ConnectionsProcess {
     const gatekeeper = this.#gatekeepers.get(vendor);
     if (!gatekeeper) throw new Error(`The ${vendor} gatekeeper is not deployed here`);
     if (!this.#offered(env, vendor)) {
+      // A client with no verified sender domain is told why, in words it can act on.
+      if (vendor === "email-send") throw new Error(NO_CLIENT_SENDER_DOMAINS);
       throw new Error(
         vendor === "fake"
           ? "The fake provider is turned off"
@@ -99,6 +115,7 @@ export class ConnectionsProcess {
       key: this.#options.key,
       gatekeeper: (vendor) => this.#gatekeeper(env, vendor),
       origin,
+      processEnv: this.#options.env,
       fireHook: (connectionId, hookId) =>
         this.#locked(env, scope, connectionId, (host) => host.hookFired(hookId)),
     };
@@ -131,6 +148,7 @@ export class ConnectionsProcess {
     if (method === "availableVendors") return this.availableVendors(scope);
     const env = await this.#env(scope);
     const input = (raw && typeof raw === "object" ? raw : {}) as Input;
+    if (method === "hostMail") return this.#hostMail(env, scope);
     if (method === "inbound") {
       return this.#inbound(env, scope, String(input.vendor ?? ""), input.request as InboundWire);
     }
@@ -194,6 +212,25 @@ export class ConnectionsProcess {
       default:
         throw new Error(`No connections method ${method}`);
     }
+  }
+
+  /**
+   * The host's built-in mail on a host of many clients (ADR 0991), made or bound anew to match the
+   * client's verified sender domains: the first of them (they come sorted), or none. Null on a
+   * host of one business. The domains come from the client's own environment and nothing else.
+   */
+  async #hostMail(env: Env, scope: string): Promise<HostMailSender | null> {
+    const domains = clientSenderDomains(env);
+    if (domains === null) return null;
+    const domain = domains[0];
+    const address = domain ? hostMailAddress(domain) : null;
+    const bound = this.#offered(env, "email-send")
+      ? await this.#locked(env, scope, HOST_MAIL_CONNECTION_ID, (host) =>
+          host.ensureHostMail(address),
+        )
+      : null;
+    if (!address || !bound) return { address: null, resource: null, problem: HOST_MAIL_NOT_SET_UP };
+    return { address, resource: bound.resource, problem: null };
   }
 
   async #inbound(

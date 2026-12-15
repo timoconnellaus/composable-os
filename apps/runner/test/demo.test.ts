@@ -29,7 +29,7 @@ import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, host, install, source } from "./helpers.ts";
-import { waitDelivered } from "./jobs.ts";
+import { drainJobs, waitDelivered } from "./jobs.ts";
 import { packFiles } from "./pack-files.ts";
 
 /** The fixture product's packs, each as the release carries it. */
@@ -79,8 +79,12 @@ async function loadAll(): Promise<Job> {
     const job = await run<Job>("demo.step", { dataset: "fixture" });
     if (job.error) throw new Error(`demo stopped at ${job.done}/${job.total}: ${job.error}`);
     if (job.state === "loaded") return job;
-    if ((job as Job & { waiting?: boolean }).waiting)
+    if ((job as Job & { waiting?: boolean }).waiting) {
+      // A step waits on the provider's events, which the worker delivers as connection-event jobs
+      // (stage 73 step 4): run what is due, as the worker process does beside web.
+      await drainJobs();
       await new Promise((r) => setTimeout(r, 1_000));
+    }
   }
   throw new Error("demo never finished");
 }
@@ -160,10 +164,7 @@ describe("the fixture's demo", () => {
     expect(status.datasets[0]?.gaps.join(" ")).not.toContain("Memberships");
   }, 1_800_000);
 
-  // Skipped since stage 73 step 4 moved payments into the connections process: the fake
-  // provider's later events make no active membership on Node yet. Stage 73 step 6's build finds
-  // why and turns this on again.
-  it.skip("then the pretend provider's events make memberships, and a charge fails", async () => {
+  it("then the pretend provider's events make memberships, and a charge fails", async () => {
     // The pretend provider's events arrive in their own time, as a real provider's do: the
     // memberships they make follow the load, and then a charge fails.
     await waitDelivered(

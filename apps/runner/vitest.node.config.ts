@@ -31,6 +31,15 @@ export default defineNodeTestConfig({
     // The payments module's fake provider (stage 73 step 4), off localhost with its own secret.
     PAYMENTS_FAKE_PROVIDER: "true",
     PAYMENTS_FAKE_WEBHOOK_SECRET: "fake-payments-test-secret",
+    // The text module's fake provider and the business's sender number (stage 73 step 5).
+    TEXT_PROVIDER: "fake",
+    TEXT_SENDER_NUMBER: "+61400000999",
+    TEXT_FAKE_WEBHOOK_SECRET: "fake-text-test-secret",
+    // The email-send module (stage 73 step 6): the domains a sender may use and the colleagues'.
+    // No AWS keys: SES is signed with the box's role, which the fake SES answers for
+    // (test/fake-ses.ts), so nothing else in the suite reaches AWS.
+    ALLOWED_SENDER_DOMAINS: "example.com",
+    INTERNAL_DOMAINS: "example.com",
   },
   test: {
     exclude: Object.keys(ON_WORKERS),

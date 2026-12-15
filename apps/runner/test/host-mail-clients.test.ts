@@ -1,12 +1,11 @@
-// The host's built-in mail on a host of many clients (ADR 0991), through the runner's real
-// integration host and the real email-send gatekeeper (SENDER_DOMAINS_PER_CLIENT). A client the
-// operator verified a sender domain for sends its sign-in codes from `no-reply@<domain>` at once,
-// with no admin connecting, binding, choosing or switching anything; its invites wait for review as
-// any ordinary send; no other caller can use it; an admin can turn its sign-in kind off, or choose a
-// connection of their own and back; unverifying the domain stops it; and each client's is its own.
-// A client of this file's own (gym-h), added as `cos client add` and `cos client sender verify`
-// write the registry, so gym-a's and gym-b's rows stay as the other files need them.
-
+// The host's built-in mail on a host of many clients (ADR 0991), through the connections process
+// and its email-send module (stage 73 step 6). A client the operator verified a sender domain for
+// sends its sign-in codes from `no-reply@<domain>` at once, with no admin connecting, binding,
+// choosing or switching anything; its invites wait for review as any ordinary send; no other caller
+// can use it; an admin can turn its sign-in kind off, or choose a connection of their own and back;
+// unverifying the domain stops it; and each client's is its own. Each client's environment is built
+// as the directory builds it, with its verified sender domains (`COS_SENDER_DOMAINS`); its schema
+// is this file's own, so the clients here share one (the two-client suite keeps schemas apart).
 import {
   type ActingUser,
   customerCodeEmail,
@@ -25,28 +24,20 @@ import {
   signInMailState,
   staffInviteEmail,
 } from "@composable-os/core";
-import { environmentFor, REGISTRY_REFRESH_MS } from "@composable-os/db/client-environment";
-import type { ClientId } from "@composable-os/db/registry";
-import { addSenderDomain, verifySenderDomain } from "@composable-os/db/registry-senders";
-import {
-  addClientRows,
-  recordSchemaVersion,
-  setClientStatus,
-} from "@composable-os/db/registry-writes";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
+import type { ClientRecord } from "@composable-os/db/registry";
 import { env } from "@composable-os/db/testing/env";
-import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
-import {
-  asD1,
-  makeTwoClientDatabase,
-  twoClientRegistryDb,
-} from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
+// The directory builds a client's environment; only it may, so a test reaches the builder itself.
+import { buildClientEnvironment } from "../../../packages/db/src/client-environment-build.ts";
+import { connectionsProcess, inProcessConnections } from "../src/connections/gatekeepers.ts";
+import { newConnectionsKey } from "../src/connections/seal.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { extensionHost } from "../src/runner.ts";
+import { rawSql } from "./database.ts";
+import { outbox } from "./fake-ses.ts";
 
-const host = env as unknown as Env & {
-  TEST_EMAIL_OUTBOX: { list(): Promise<OutboxMessage[]> };
-};
+const host = env as unknown as Env;
 
 interface OutboxMessage {
   from: string;
@@ -56,28 +47,50 @@ interface OutboxMessage {
   replyTo?: string;
 }
 
-const h = { id: "gym-h-host-mail", hostname: "gym-h-host-mail.test", domain: "mail.gym-h.test" };
+const h = { id: "gym-h", hostname: "staff.gym-h.test", domain: "mail.gym-h.test" };
 const NO_REPLY = `no-reply@${h.domain}`;
 
-const freshHost = () => ({ ...host }) as unknown as Env;
-const afterRefresh = () => new Promise((resolve) => setTimeout(resolve, REGISTRY_REFRESH_MS + 500));
+/** Each client scope's environment, as the directory resolves it for the connections process. */
+const scopes = new Map<string, Env>();
+let fleet: Env;
 
-async function clientEnv(id: string, from: Env = host): Promise<Env> {
-  const found = await environmentFor(from, id);
-  if (!found.served) throw new Error(`no environment for ${id}`);
-  return found.env;
+const record = (id: string): ClientRecord =>
+  ({
+    id,
+    environment: "live",
+    status: "active",
+    tier: "standard",
+    repository: null,
+    locationHint: null,
+    schemaVersion: null,
+    secretGeneration: "a1".repeat(16),
+    imported: false,
+  }) as ClientRecord;
+
+/** A client's environment with these verified sender domains (the registry's, sorted). */
+function clientEnv(id: string, senderDomains: string[]): Env {
+  const built = buildClientEnvironment(fleet, {
+    client: record(id),
+    settings: {},
+    database: host.DB,
+    senderDomains,
+  });
+  scopes.set(jobScopeOf(built), built);
+  return built;
 }
 
-async function adminIn(clientEnvironment: Env): Promise<ActingUser> {
+/** An admin of the client (its schema is this file's, so `_in` only names whose). */
+async function adminIn(_in: Env): Promise<ActingUser> {
   const id = newId("user");
   const email = `admin-${id}@staff.test`;
   const now = new Date().toISOString();
-  await asD1(clientEnvironment.DB)
-    .prepare(
-      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, TRUE, ?, ?, 'admin')",
-    )
-    .bind(id, email, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, TRUE, ?, ?, 'admin')",
+    id,
+    email,
+    now,
+    now,
+  );
   return { id, email, name: "Admin", role: "admin" };
 }
 
@@ -104,7 +117,7 @@ let clientH: Client;
 let unique = 0;
 const someone = (where: string) => `person-${++unique}-${crypto.randomUUID().slice(0, 8)}@${where}`;
 const outboxTo = async (to: string) =>
-  (await host.TEST_EMAIL_OUTBOX.list()).filter((m) => m.to.includes(to));
+  ((await outbox.list()) as OutboxMessage[]).filter((m) => m.to.includes(to));
 
 /** A customer's sign-in code through the host's mail as cos-app sends it (host-mail.ts). */
 async function sendCode(c: Client, to: string, code: string): Promise<void> {
@@ -123,21 +136,17 @@ interface Settings {
 }
 
 beforeAll(async () => {
-  await setUpTwoClients(env);
-  await addClientRows(twoClientRegistryDb(host), {
-    id: h.id,
-    environment: "live",
-    tier: "standard",
-    hostnames: [{ hostname: h.hostname, surface: "staff" }],
+  const process = await connectionsProcess(host, newConnectionsKey(), async (scope) => {
+    return scopes.get(scope) ?? null;
   });
-  const version = await makeTwoClientDatabase(host, h.id);
-  await recordSchemaVersion(twoClientRegistryDb(host), h.id as ClientId, version);
-  // What `cos client sender add` then `verify` write: the only set-up there is.
-  await addSenderDomain(twoClientRegistryDb(host), h.id, h.domain);
-  await verifySenderDomain(twoClientRegistryDb(host), h.id, h.domain);
-  await setClientStatus(twoClientRegistryDb(host), h.id as ClientId, "active");
-  await afterRefresh();
-  const hEnv = await clientEnv(h.id, freshHost());
+  fleet = {
+    ...host,
+    CONNECTIONS: inProcessConnections(process),
+    COS_PROPS_KEY: "host-mail-clients-test-props-key-0123456789",
+    COS_HOST_ENVIRONMENT: "live",
+    COS_BINDING_KEY: "host-mail-clients-test-binding-key-0123456789",
+  } as unknown as Env;
+  const hEnv = clientEnv(h.id, [h.domain]);
   clientH = client(hEnv, await adminIn(hEnv));
 }, 60_000);
 
@@ -153,10 +162,10 @@ describe("a client whose sender domain the operator verified", () => {
     expect(settings.hostMail).toEqual({ address: NO_REPLY, problem: null, inUse: true });
     expect(settings.signInMail).toMatchObject({ ready: true, byHost: true, problem: null });
     // Not a connection anyone made: no row, so no operation, tool or extension can name it.
-    const row = await asD1(clientH.env.DB)
-      .prepare("SELECT COUNT(*) AS n FROM core_integration_connection WHERE id = ?")
-      .bind(HOST_MAIL_CONNECTION_ID)
-      .first<{ n: number }>();
+    const row = await rawSql.first<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM core_integration_connection WHERE id = ?",
+      HOST_MAIL_CONNECTION_ID,
+    );
     expect(row?.n).toBe(0);
     await expect(
       clientH.op("integration.call", {
@@ -192,10 +201,10 @@ describe("a client whose sender domain the operator verified", () => {
     expect(outcome.status).toBe("pending");
     expect(await outboxTo(to)).toEqual([]);
     // A person rejects it: nothing is sent.
-    const waiting = await asD1(clientH.env.DB)
-      .prepare("SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending'")
-      .bind(HOST_MAIL_CONNECTION_ID)
-      .first<{ id: string }>();
+    const waiting = await rawSql.first<{ id: string }>(
+      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending'",
+      HOST_MAIL_CONNECTION_ID,
+    );
     await clientH.op("approval.reject", { actionIds: [waiting?.id] });
     expect(await outboxTo(to)).toEqual([]);
   });
@@ -206,6 +215,7 @@ describe("a client whose sender domain the operator verified", () => {
       await loadHostMailSender(clientH.integrations),
     );
     if ("problem" in target) throw new Error(target.problem);
+    const someoneHere = await adminIn(clientH.env);
     // A person too: their outbound actions apply at once, and nobody set this address up.
     for (const actor of ["human", "assistant", "mcp", "automation"] as const) {
       await expect(
@@ -216,8 +226,8 @@ describe("a client whose sender domain the operator verified", () => {
           args: [{ to: [someone("x.test")], subject: "Hi", text: "Hi." }],
           caller: {
             actor,
-            userId: "usr_someone",
-            userName: "Someone",
+            userId: someoneHere.id,
+            userName: someoneHere.name,
             role: "admin",
             origin: { surface: "ui" },
           },
@@ -240,12 +250,10 @@ describe("a client whose sender domain the operator verified", () => {
       { to, ...staffInviteEmail("The CRM", "Admin", `https://${h.hostname}/sign-in`) },
     );
     expect(outcome.status).toBe("pending");
-    const pending = await asD1(clientH.env.DB)
-      .prepare(
-        "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
-      )
-      .bind(HOST_MAIL_CONNECTION_ID)
-      .first<{ id: string }>();
+    const pending = await rawSql.first<{ id: string }>(
+      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
+      HOST_MAIL_CONNECTION_ID,
+    );
     await clientH.op("approval.approve", { actionIds: [pending?.id] });
     const [mail] = await outboxTo(to);
     expect(mail?.from).toBe(NO_REPLY);
@@ -259,23 +267,22 @@ describe("a client whose sender domain the operator verified", () => {
     });
     const id = `erq_${crypto.randomUUID().replaceAll("-", "").slice(0, 26)}`;
     const now = new Date().toISOString();
-    await asD1(clientH.env.DB)
-      .prepare(
-        "INSERT INTO core_erase_request (id, person_id, requested_at, due_at, status) VALUES (?, ?, ?, ?, 'open')",
-      )
-      .bind(id, person.id, now, now)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_erase_request (id, person_id, requested_at, due_at, status) VALUES (?, ?, ?, ?, 'open')",
+      id,
+      person.id,
+      now,
+      now,
+    );
     const reason = "Invoices must be kept for seven years.";
     const done = await clientH.op<{ email: string }>("eraseRequest.decline", { id, reason });
     // Not at once, although a person declined it: the host sends it, and it waits.
     expect(done.email).toBe("pending");
     expect(await outboxTo(email)).toEqual([]);
-    const pending = await asD1(clientH.env.DB)
-      .prepare(
-        "SELECT id, user_id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
-      )
-      .bind(HOST_MAIL_CONNECTION_ID)
-      .first<{ id: string; user_id: string }>();
+    const pending = await rawSql.first<{ id: string; user_id: string }>(
+      "SELECT id, user_id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
+      HOST_MAIL_CONNECTION_ID,
+    );
     expect(pending?.user_id).toBe("system");
     await clientH.op("approval.approve", { actionIds: [pending?.id] });
     const [mail] = await outboxTo(email);
@@ -327,8 +334,8 @@ describe("a client whose sender domain the operator verified", () => {
 
 describe("each client's built-in mail", () => {
   it("is its own: gym-a's goes from gym-a's domain, gym-b's from gym-b's", async () => {
-    const aEnv = await clientEnv(TWO_CLIENTS.a.id);
-    const bEnv = await clientEnv(TWO_CLIENTS.b.id);
+    const aEnv = clientEnv("gym-a", ["mail.gym-a.test"]);
+    const bEnv = clientEnv("gym-b", ["mail.gym-b.test"]);
     const a = await integrationRuntime(aEnv).hostMail?.();
     const b = await integrationRuntime(bEnv).hostMail?.();
     expect(a?.address).toBe("no-reply@mail.gym-a.test");
@@ -365,10 +372,10 @@ describe("once the operator unverifies the client's only sender domain", () => {
     if ("problem" in before) throw new Error(before.problem);
     // What earlier tests left waiting (a code the admin's off held) is rejected: actions on one
     // sender apply in order.
-    const { results: left } = await asD1(clientH.env.DB)
-      .prepare("SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending'")
-      .bind(HOST_MAIL_CONNECTION_ID)
-      .all<{ id: string }>();
+    const left = await rawSql.all<{ id: string }>(
+      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending'",
+      HOST_MAIL_CONNECTION_ID,
+    );
     if (left.length) await clientH.op("approval.reject", { actionIds: left.map((r) => r.id) });
     // An invite waiting for approval when the domain is unverified.
     const invited = someone("new-staff.test");
@@ -378,60 +385,139 @@ describe("once the operator unverifies the client's only sender domain", () => {
       { to: invited, ...staffInviteEmail("The CRM", "Admin", `https://${h.hostname}/sign-in`) },
     );
     expect(queued.status).toBe("pending");
-    const waiting = await asD1(clientH.env.DB)
-      .prepare(
-        "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
-      )
-      .bind(HOST_MAIL_CONNECTION_ID)
-      .first<{ id: string }>();
-    await twoClientRegistryDb(host)
-      .prepare(
-        "UPDATE registry_sender_domains SET verified = FALSE, verified_at = NULL WHERE domain = ?",
-      )
-      .bind(h.domain)
-      .run();
-    await afterRefresh();
-    const later = client(await clientEnv(h.id, freshHost()), await adminIn(clientH.env));
-    expect(await later.integrations.hostMail?.()).toEqual({
-      address: null,
-      resource: null,
-      problem: HOST_MAIL_NOT_SET_UP,
-    });
-    const settings = await later.op<Settings>("customer.settings.get", {});
-    expect(settings.hostMail).toEqual({
-      address: null,
-      problem: HOST_MAIL_NOT_SET_UP,
-      inUse: false,
-    });
-    expect(settings.signInMail).toMatchObject({ ready: false, problem: HOST_MAIL_NOT_SET_UP });
-    expect(
-      await signInMailState(later.db, {}, await loadHostMailSender(later.integrations)),
-    ).toMatchObject({ ready: false });
-    // The sender bound before is gone, and a send through it is refused: nothing goes out.
-    const to = someone("customer.test");
-    await expect(
-      sendCustomerCode(signInMailCall(later.integrations, "system.customer-mail"), before.target, {
-        to,
-        code: "999999",
-      }),
-    ).rejects.toThrow();
-    expect(await outboxTo(to)).toEqual([]);
-    // The invite waiting since is refused when approved, by the gatekeeper's own check, and
-    // nothing goes out.
-    const decided = await later
-      .op("approval.approve", { actionIds: [waiting?.id] })
-      .catch((error: unknown) => error);
-    const said = decided instanceof Error ? decided.message : JSON.stringify(decided);
-    expect(said).toMatch(/no verified sender domain/);
-    expect(said).not.toMatch(/No resource/);
-    expect(await outboxTo(invited)).toEqual([]);
-    // Verified again: the host's mail is back, with nothing for an admin to do.
-    await verifySenderDomain(twoClientRegistryDb(host), h.id, h.domain);
-    await afterRefresh();
-    const again = client(await clientEnv(h.id, freshHost()), await adminIn(clientH.env));
+    const waiting = await rawSql.first<{ id: string }>(
+      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
+      HOST_MAIL_CONNECTION_ID,
+    );
+    // The operator unverifies it: the client's environment as the directory builds it next.
+    const later = client(clientEnv(h.id, []), await adminIn(clientH.env));
+    try {
+      expect(await later.integrations.hostMail?.()).toEqual({
+        address: null,
+        resource: null,
+        problem: HOST_MAIL_NOT_SET_UP,
+      });
+      const settings = await later.op<Settings>("customer.settings.get", {});
+      expect(settings.hostMail).toEqual({
+        address: null,
+        problem: HOST_MAIL_NOT_SET_UP,
+        inUse: false,
+      });
+      expect(settings.signInMail).toMatchObject({ ready: false, problem: HOST_MAIL_NOT_SET_UP });
+      expect(
+        await signInMailState(later.db, {}, await loadHostMailSender(later.integrations)),
+      ).toMatchObject({ ready: false });
+      // The sender bound before is gone, and a send through it is refused: nothing goes out.
+      const to = someone("customer.test");
+      await expect(
+        sendCustomerCode(
+          signInMailCall(later.integrations, "system.customer-mail"),
+          before.target,
+          {
+            to,
+            code: "999999",
+          },
+        ),
+      ).rejects.toThrow();
+      expect(await outboxTo(to)).toEqual([]);
+      // The invite waiting since is refused when approved, by the gatekeeper's own check, and
+      // nothing goes out.
+      const decided = await later
+        .op("approval.approve", { actionIds: [waiting?.id] })
+        .catch((error: unknown) => error);
+      const said = decided instanceof Error ? decided.message : JSON.stringify(decided);
+      expect(said).toMatch(/no verified sender domain/);
+      expect(said).not.toMatch(/No resource/);
+      expect(await outboxTo(invited)).toEqual([]);
+      // Verified again: the host's mail is back, with nothing for an admin to do.
+    } finally {
+      clientEnv(h.id, [h.domain]);
+    }
+    const again = client(clientEnv(h.id, [h.domain]), await adminIn(clientH.env));
     expect((await again.integrations.hostMail?.())?.address).toBe(NO_REPLY);
     const back = someone("customer.test");
     await sendCode(again, back, "123321");
     expect((await outboxTo(back))[0]?.from).toBe(NO_REPLY);
   }, 60_000);
+});
+
+describe("an admin's own email-send connection", () => {
+  const senderUrl = (address: string) => `email-send://sender/${encodeURIComponent(address)}`;
+  async function emailConnection(c: Client): Promise<string> {
+    await c.op("integration.setVendor", { vendor: "email-send", enabled: true });
+    const created = await c.op<{ connection: { id: string } }>("connection.create", {
+      vendor: "email-send",
+      scope: "org",
+    });
+    return created.connection.id;
+  }
+
+  it("is offered to a client with a verified sender domain, and not to one with none", async () => {
+    expect(await clientH.integrations.availableVendors()).toContain("email-send");
+    const none = client(clientEnv("gym-n", []), await adminIn(clientH.env));
+    expect(await none.integrations.availableVendors()).not.toContain("email-send");
+  });
+
+  it("binds an address at the client's own domain only, and answers its domains in the configurator", async () => {
+    const id = await emailConnection(clientH);
+    const bound = await clientH.op("connection.bindResource", {
+      id,
+      url: senderUrl(`hello@${h.domain}`),
+    });
+    expect(JSON.stringify(bound)).toContain(encodeURIComponent(`hello@${h.domain}`));
+    expect(
+      await clientH.integrations.configure({
+        connectionId: id,
+        pattern: "email-send://sender/:address",
+        method: "allowedDomains",
+        args: [],
+      }),
+    ).toEqual([h.domain]);
+    // Another client's domain, the deployment's list, a domain under its own.
+    for (const address of ["hello@mail.gym-b.test", "hello@example.com", `hello@sub.${h.domain}`]) {
+      await expect(
+        clientH.op("connection.bindResource", { id, url: senderUrl(address) }),
+        address,
+      ).rejects.toThrow(/not one of this business's verified sender domains \(mail\.gym-h\.test\)/);
+    }
+  });
+
+  it("binds, sends and applies nothing once the client's domain is unverified", async () => {
+    const id = await emailConnection(clientH);
+    const bound = await clientH.op<{ resource: { key: string } }>("connection.bindResource", {
+      id,
+      url: senderUrl(`desk@${h.domain}`),
+    });
+    const resource = bound.resource.key;
+    const to = someone("later.test");
+    const queued = await sendEmail(
+      hostMailCall(clientH.integrations, "Admin invited a staff member", STAFF_MAIL_ORIGIN),
+      { connectionId: id, resource },
+      { to, subject: "Hello", text: "Hello." },
+    );
+    expect(queued.status).toBe("pending");
+    const pending = await rawSql.first<{ id: string }>(
+      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
+      id,
+    );
+    const later = client(clientEnv(h.id, []), await adminIn(clientH.env));
+    await expect(
+      later.op("connection.bindResource", { id, url: senderUrl(`other@${h.domain}`) }),
+    ).rejects.toThrow(/no verified sender domain/);
+    await expect(
+      sendEmail(
+        hostMailCall(later.integrations, "Admin invited a staff member", STAFF_MAIL_ORIGIN),
+        { connectionId: id, resource },
+        { to: someone("later.test"), subject: "Hello", text: "Hello." },
+      ),
+    ).rejects.toThrow(/no verified sender domain/);
+    const decided = await later
+      .op("approval.approve", { actionIds: [pending?.id] })
+      .catch((error: unknown) => error);
+    const said = decided instanceof Error ? decided.message : JSON.stringify(decided);
+    expect(said).toMatch(/no verified sender domain/);
+    expect(await outboxTo(to)).toEqual([]);
+    // Verified again, for what runs after.
+    clientEnv(h.id, [h.domain]);
+  });
 });

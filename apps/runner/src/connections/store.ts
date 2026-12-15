@@ -223,14 +223,14 @@ export function journalOf(db: CrmDb, connectionId: string, resourceKey: string):
         .where("action", "=", action)
         .execute();
     },
-    async list<T>() {
-      const rows = await db.query
+    async list<T>(status?: ActionStatus) {
+      let query = db.query
         .selectFrom("core_connection_action")
         .select(["action", "status", "body"])
         .where("connection_id", "=", connectionId)
-        .where("resource_key", "=", resourceKey)
-        .orderBy("action")
-        .execute();
+        .where("resource_key", "=", resourceKey);
+      if (status) query = query.where("status", "=", status);
+      const rows = await query.orderBy("action").execute();
       return rows.map((r) => ({
         action: Number(r.action),
         status: r.status as ActionStatus,

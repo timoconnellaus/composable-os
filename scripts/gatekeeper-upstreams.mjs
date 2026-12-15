@@ -81,8 +81,11 @@ export const PACKAGES = [
     target: "packages/gatekeeper-email",
     upstream: "packages/gatekeeper-email",
     dirs: ["src"],
-    files: [["packages/gatekeeper-email/README.md", "README.md"]],
-    keep: ["src/generated"],
+    // Since stage 73 step 6 mail arrives through SES and the connections process: the README and
+    // src/mailbox.ts and src/parse.ts are ours. A sync brings back upstream's Worker
+    // (src/email.ts, src/observability.ts): delete them again (UPSTREAM.md).
+    files: [],
+    keep: ["src/generated", "src/mailbox.ts", "src/parse.ts"],
   },
   {
     target: "packages/gatekeeper-zoominfo",

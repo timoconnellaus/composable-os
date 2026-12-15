@@ -150,7 +150,9 @@ describe("email through the email-send gatekeeper", () => {
   });
 });
 
-describe("Slack through the fake provider's workspace", () => {
+// Slack is not ported to the connections process (stage 73 decision 29): the fake provider lost its
+// Slack resource at step 2, and Slack's delivery is deleted with the old host at step 9.
+describe.skip("Slack through the fake provider's workspace", () => {
   it("DMs a person who chose Slack, and posts each org route once", async () => {
     slackAddress = `${unique("team")}@fake.test`;
     const connection = await connectFake((name, input) => op(admin, name, input), slackAddress);

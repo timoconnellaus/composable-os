@@ -1859,9 +1859,7 @@ describe("tax at checkout on tickets (stage 42 criteria 12a, 12b and 12c)", () =
 // --- Issue #257: the day-before reminder reaches the holder -----------------------------------------
 
 describe("the event reminder (issue #257)", () => {
-  // Skipped until stage 73 step 6 brings the email-send gatekeeper to the connections process: the
-  // file left the Workers pool at step 4 (the payments gatekeeper), and Node has no email-send yet.
-  it.skip("emails the holder's primary address the day before, as routine email (ADR 0590)", async () => {
+  it("emails the holder's primary address the day before, as routine email (ADR 0590)", async () => {
     const { event, tickets } = await paidTickets(2);
     // Tomorrow, in UTC: the reminder is due today.
     const tomorrow = new Date(Date.now() + DAY);
@@ -1940,8 +1938,7 @@ describe("a ticket re-pointed at another buyer's order (the fourth review, R4-T)
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
 
-  // Skipped until stage 73 step 6 (the email-send gatekeeper), as the event reminder above.
-  it.skip("a caller cannot write a ticket's order; one re-pointed outside the rules holds the buyer's email", async () => {
+  it("a caller cannot write a ticket's order; one re-pointed outside the rules holds the buyer's email", async () => {
     await using _fast = fastEngines();
     await run("integration.setVendor", { vendor: "email-send", enabled: true }, staff(admin));
     const conn = await run<{ connection: { id: string } }>(

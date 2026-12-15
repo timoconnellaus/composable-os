@@ -1,11 +1,11 @@
 // The fake text provider, for development and tests (ADR 0672): it sends nothing anywhere. Its
-// ledger (one Durable Object) keeps what was "sent" and the checking codes, which tests read
-// through `FakeTextControl`, and its webhook (`/in/fake`) takes receipts and replies signed with
-// FAKE_WEBHOOK_SECRET, exactly as a real provider's would be checked. It is refused off
-// localhost without its own secret, and `cos deploy` refuses it in a live environment.
+// ledger keeps what was "sent" and the checking codes in the process's memory, which tests read as
+// a member's phone (`fakeTextLedger()`), and its webhook (`/in/fake`) takes receipts and replies
+// signed with the fake's secret, exactly as a real provider's would be checked. It is refused off
+// localhost without its own secret, and `cos deploy` refuses it in a live environment. It is never
+// on a host of many clients (the text gatekeeper is not offered there, ADR 0616).
 
-import { DurableObject } from "cloudflare:workers";
-import { ActionApplyError } from "@composable-os/gatekeeper-kit/actions";
+import { ActionApplyError } from "./errors.js";
 import {
   fakeWebhookSecret,
   type ProviderEvent,
@@ -23,65 +23,74 @@ const CODE_TRIES = 5;
 /** The ledger keeps this many sent texts. */
 const SENT_LIMIT = 500;
 
-export class FakeTextLedger extends DurableObject {
+export class FakeTextLedger {
+  #seq = 0;
+  readonly #sent: FakeSent[] = [];
+  readonly #codes = new Map<string, { code: string; at: number; tries: number }>();
+  readonly #refused = new Set<string>();
+
   /** Records a sent text; a number the test marked unreachable is refused before sending. */
   async send(input: { from: string; to: string; text: string }): Promise<FakeSent | null> {
-    const kv = this.ctx.storage.kv;
-    if (kv.get(`refuse:${input.to}`)) return null;
-    const seq = (kv.get<number>("seq") ?? 0) + 1;
-    kv.put("seq", seq);
-    const sent: FakeSent = { providerRef: `ftx_${seq}`, ...input, at: new Date().toISOString() };
-    kv.put(`sent:${String(seq).padStart(10, "0")}`, sent);
-    const keys = [...kv.list({ prefix: "sent:" })].map(([key]) => key);
-    for (const key of keys.slice(0, Math.max(0, keys.length - SENT_LIMIT))) kv.delete(key);
-    return sent;
+    if (this.#refused.has(input.to)) return null;
+    this.#seq += 1;
+    const sent: FakeSent = {
+      providerRef: `ftx_${this.#seq}`,
+      ...input,
+      at: new Date().toISOString(),
+    };
+    this.#sent.push(sent);
+    if (this.#sent.length > SENT_LIMIT) this.#sent.splice(0, this.#sent.length - SENT_LIMIT);
+    return { ...sent };
   }
 
   async startCheck(to: string): Promise<string> {
     const code = String(
       100_000 + ((crypto.getRandomValues(new Uint32Array(1))[0] as number) % 900_000),
     );
-    this.ctx.storage.kv.put(`code:${to}`, { code, at: Date.now(), tries: 0 });
+    this.#codes.set(to, { code, at: Date.now(), tries: 0 });
     return code;
   }
 
   async check(to: string, code: string): Promise<boolean> {
-    const kv = this.ctx.storage.kv;
-    const held = kv.get<{ code: string; at: number; tries: number }>(`code:${to}`);
+    const held = this.#codes.get(to);
     if (!held || Date.now() - held.at > CODE_TTL_MS || held.tries >= CODE_TRIES) return false;
     if (held.code !== code) {
-      kv.put(`code:${to}`, { ...held, tries: held.tries + 1 });
+      this.#codes.set(to, { ...held, tries: held.tries + 1 });
       return false;
     }
-    kv.delete(`code:${to}`);
+    this.#codes.delete(to);
     return true;
   }
 
-  /** What was sent, oldest first (tests only, through FakeTextControl). */
+  /** What was sent, oldest first (tests only). */
   async sent(): Promise<FakeSent[]> {
-    return [...this.ctx.storage.kv.list<FakeSent>({ prefix: "sent:" })].map(([, v]) => v);
+    return this.#sent.map((s) => ({ ...s }));
   }
 
   /** The code last sent to `to` (tests only), as the member reads it on their phone. */
   async codeFor(to: string): Promise<string | null> {
-    return this.ctx.storage.kv.get<{ code: string }>(`code:${to}`)?.code ?? null;
+    return this.#codes.get(to)?.code ?? null;
   }
 
   /** Makes the fake refuse texts to `to` (a test of a refused send). */
   async refuse(to: string, refuse: boolean): Promise<void> {
-    if (refuse) this.ctx.storage.kv.put(`refuse:${to}`, true);
-    else this.ctx.storage.kv.delete(`refuse:${to}`);
+    if (refuse) this.#refused.add(to);
+    else this.#refused.delete(to);
   }
 
   async clear(): Promise<void> {
-    for (const [key] of [...this.ctx.storage.kv.list()]) this.ctx.storage.kv.delete(key);
+    this.#sent.length = 0;
+    this.#codes.clear();
+    this.#refused.clear();
   }
 }
 
-export function fakeLedger(env: TextEnv): DurableObjectStub<FakeTextLedger> {
-  const ns = env.FAKE_TEXT_LEDGER as DurableObjectNamespace<FakeTextLedger> | undefined;
-  if (!ns) throw new Error("The fake text provider has no ledger binding (FAKE_TEXT_LEDGER).");
-  return ns.get(ns.idFromName("fake"));
+/** The fake's phones in this process: development and tests only. */
+const ledger = new FakeTextLedger();
+
+/** The fake provider's ledger (what it "sent", the codes), as a member's phone shows them. */
+export function fakeTextLedger(): FakeTextLedger {
+  return ledger;
 }
 
 // ── The webhook's signature: `t=<unix seconds>,v1=<hex>` of HMAC-SHA256(secret, `${t}.${body}`).
@@ -99,7 +108,7 @@ async function hmacKey(secret: string, usage: "sign" | "verify"): Promise<Crypto
   );
 }
 
-function signedBytes(t: string, body: Uint8Array): Uint8Array {
+function signedBytes(t: string, body: Uint8Array): Uint8Array<ArrayBuffer> {
   const prefix = encoder.encode(`${t}.`);
   const out = new Uint8Array(prefix.byteLength + body.byteLength);
   out.set(prefix, 0);
@@ -202,15 +211,15 @@ export function fakeTextProvider(env: TextEnv): TextProvider {
   return {
     name: "fake",
     async send(input) {
-      const sent = await fakeLedger(env).send(input);
+      const sent = await ledger.send(input);
       if (!sent) throw new ActionApplyError("The fake provider refused this number.");
       return { providerRef: sent.providerRef };
     },
     async startCheck(input) {
-      await fakeLedger(env).startCheck(input.to);
+      await ledger.startCheck(input.to);
     },
     async check(input) {
-      return fakeLedger(env).check(input.to, input.code);
+      return ledger.check(input.to, input.code);
     },
     verifyWebhook: (headers, body, nowSeconds) =>
       verifyFakeWebhook(fakeWebhookSecret(env), headers, body, nowSeconds),

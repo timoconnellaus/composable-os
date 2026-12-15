@@ -181,18 +181,19 @@ describe("the hosted product's release manifest", () => {
       expect(name === "composable" || name.startsWith("composable-"), name).toBe(true);
       expect(ACCOUNT_HOLDS).not.toContain(name);
     }
-    // A fleet installs the email-send gatekeeper and every fleet Worker (the operator and the
-    // checks sandbox). The app and the runner are not Workers since stage 68 (ADR 1310): they run
-    // on Node, and stage 70 deploys them on AWS.
-    for (const name of [
-      "composable-operator",
-      "composable-checks",
-      "composable-gatekeeper-email-send",
-    ]) {
+    // A fleet installs every fleet Worker (the operator and the checks sandbox). The app and the
+    // runner are not Workers since stage 68 (ADR 1310), nor the email-send gatekeeper since
+    // stage 73 step 6: they run on Node, and stage 70 deploys them on AWS.
+    for (const name of ["composable-operator", "composable-checks"]) {
       expect(workers).toContain(name);
     }
-    expect(workers).not.toContain("composable-app");
-    expect(workers).not.toContain("composable-runner");
+    for (const name of [
+      "composable-app",
+      "composable-runner",
+      "composable-gatekeeper-email-send",
+    ]) {
+      expect(workers).not.toContain(name);
+    }
     const fleet = manifest.workers.filter(isFleetWorker).map((w) => w.name);
     expect(fleet.length).toBeGreaterThanOrEqual(2);
     for (const name of fleet) expect(name.startsWith("composable-")).toBe(true);

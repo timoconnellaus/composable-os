@@ -1,16 +1,16 @@
 ---
 title: "email-send"
-description: "Gatekeeper Worker that sends email through Amazon SES, each send an approval-queue action."
+description: "Email sending through Amazon SES: the message rules, the SES transport, the calendar file, the agreement copy and the sender configurator, run as a module of the connections process."
 editUrl: false
 ---
 
-Gatekeeper Worker that sends email through Amazon SES, each send an approval-queue action.
+Email sending through Amazon SES: the message rules, the SES transport, the calendar file, the agreement copy and the sender configurator, run as a module of the connections process.
 
 |  |  |
 | --- | --- |
 | Package | `@composable-os/gatekeeper-email-send` |
 | Host module | `email-send` |
-| Deployed as a Worker | yes |
+| Deployed as a Worker | no |
 | Source | [packages/gatekeeper-email-send](https://github.com/timoconnellaus/composable-os/tree/main/packages/gatekeeper-email-send) |
 
 ## The contract

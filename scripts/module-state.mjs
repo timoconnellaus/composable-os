@@ -422,16 +422,20 @@ export const MODULE_STATE = {
     "the SDK's test harness's id counter; never in a Worker",
   ],
 
+  "packages/gatekeeper-text/src/fake.ts#ledger": [
+    "independent",
+    "the fake text provider's phones (what it sent, the codes): development and tests only, never on a host of many clients (ADR 0616)",
+  ],
+  "apps/runner/src/connections/modules/email.ts#certificates": [
+    "independent",
+    "Amazon SNS's public signing certificates by their URL: the same for every client, no record",
+  ],
   "packages/gatekeeper-payments/src/kv.ts#lanes": [
     "independent",
     "the last call waiting on each fake payments ledger, so its calls run one at a time: a promise's tail, no record; the fake is never on a host of many clients (ADR 0616)",
   ],
 
   // --- gatekeepers: their Workers serve every client's connections --------------------------
-  "packages/gatekeeper-email/src/email.ts#emailConfiguratorEnvs": [
-    "client",
-    "keyed by the configurator object, one per connection's session",
-  ],
   "packages/gatekeeper-kit/src/actions.ts#submissions": [
     "client",
     "keyed by one connection's journal object",

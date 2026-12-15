@@ -61,7 +61,8 @@ export interface Journal {
   add(body: unknown): Promise<number>;
   get<T>(action: number): Promise<{ status: ActionStatus; body: T } | null>;
   set(action: number, status: ActionStatus, body?: unknown): Promise<void>;
-  list<T>(): Promise<{ action: number; status: ActionStatus; body: T }[]>;
+  /** The journal's actions, or only those with `status`. */
+  list<T>(status?: ActionStatus): Promise<{ action: number; status: ActionStatus; body: T }[]>;
 }
 
 /** A verified inbound event, as a gatekeeper stores it for delivery. */
@@ -89,6 +90,11 @@ export interface AccountContext {
    * account (a connect flow), which has nothing to expire.
    */
   credentialsExpired?(): Promise<void>;
+  /**
+   * The process's own settings, which a client's environment on a host of many clients does not
+   * carry (the fleet's AWS keys for SES). Absent: `vars` are the process's own.
+   */
+  readonly processVars?: Readonly<Record<string, string | undefined>>;
 }
 
 /** What a gatekeeper reaches about one bound resource. */

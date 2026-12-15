@@ -1,8 +1,17 @@
-import { env } from "cloudflare:workers";
-import type { ActionField } from "@composable-os/gatekeeper-interface/gatekeeper";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { EmailSendReceipt, EmailSendRecord } from "../src/types";
-import { fakeEmail, observations, resetFakes, sentEmails, submissions } from "./fakes";
+import type {
+  EmailSendReceipt,
+  EmailSendRecord,
+} from "../../../packages/gatekeeper-email-send/src/types.ts";
+import type { ActionField } from "./email-send-module.ts";
+import {
+  env,
+  fakeEmail,
+  observations,
+  resetFakes,
+  sentEmails,
+  submissions,
+} from "./email-send-module.ts";
 
 const SENDER_URL = "email-send://sender/crm%40example.com";
 
@@ -54,18 +63,20 @@ describe("facet", () => {
     expect(description).toMatchObject({
       url: SENDER_URL,
       title: "Email from crm@example.com",
-      suggestedBindingName: "EMAIL_SEND",
+      bindingName: "EMAIL_SEND",
       tsType: "EmailSendSession",
     });
     expect(await stub.types()).toContain("EmailSendSession");
     expect(await stub.call("getSender", [])).toBe("crm@example.com");
   });
 
-  it("lists email.internal and email.signin as its auto-approvable kinds", async () => {
+  it("marks only colleagues' mail and sign-in codes auto-approvable, each with its kind", async () => {
     const h = await host();
-    expect(await h.autoApprovable()).toEqual([
-      { tag: "email.internal", label: "Send email to colleagues" },
-      { tag: "email.signin", label: "Send sign-in codes" },
+    await send(h, { to: ["ana@example.com"], subject: "Hi", text: "Hi." });
+    await send(h, external);
+    expect(submissions.map(([, d]) => [d.autoApprovable, d.actionKind])).toEqual([
+      [true, { tag: "email.internal", label: "Send email to colleagues" }],
+      [false, { tag: "email.send", label: "Send email" }],
     ]);
   });
 });
@@ -162,7 +173,7 @@ describe("send", () => {
     expect(await listSent(h)).toEqual([
       expect.objectContaining({ id, status: "rejected", subject: "Your quote" }),
     ]);
-    await expect(h.apply(id)).rejects.toThrow(/Unknown pending action/);
+    await expect(h.apply(id)).rejects.toThrow(/no longer pending/);
     expect(sentEmails).toEqual([]);
   });
 
@@ -173,13 +184,6 @@ describe("send", () => {
     await expect(h.apply(id)).rejects.toThrow(/may or may not have gone out/);
     await expect(h.apply(id)).rejects.toThrow(/may or may not have gone out/);
     expect(sentEmails).toEqual([]);
-  });
-
-  it("cannot be reverted", async () => {
-    const h = await host();
-    const { id } = await send(h, external);
-    await h.apply(id);
-    await expect(h.revert(id)).rejects.toThrow(/cannot be unsent/);
   });
 });
 
@@ -269,7 +273,7 @@ describe("the host's sign-in mail (ADR 0456)", () => {
       { ...code, text: code.text.replace("ignore this email", "reply with your password") },
     ];
     for (const message of variants) {
-      resetFakes();
+      await resetFakes();
       const h = await host({ hostSignIn: true });
       await send(h, message);
       expect(submissions[0]?.[1].actionKind?.tag, JSON.stringify(message)).not.toBe("email.signin");
@@ -295,11 +299,11 @@ describe("the host's sign-in mail (ADR 0456)", () => {
 
   it("gives the address change's code and notice the sign-in kind, from the host's queue only", async () => {
     for (const message of [changeCode, changed]) {
-      resetFakes();
+      await resetFakes();
       const h = await host({ hostSignIn: true });
       await send(h, message);
       expect(submissions[0]?.[1].actionKind?.tag, message.subject).toBe("email.signin");
-      resetFakes();
+      await resetFakes();
       const other = await host();
       await send(other, message);
       expect(submissions[0]?.[1].actionKind?.tag, message.subject).toBe("email.send");
@@ -319,7 +323,7 @@ describe("the host's sign-in mail (ADR 0456)", () => {
       { ...changed, to: ["old@customer.test", "b@customer.test"] },
     ];
     for (const message of variants) {
-      resetFakes();
+      await resetFakes();
       const h = await host({ hostSignIn: true });
       await send(h, message);
       expect(submissions[0]?.[1].actionKind?.tag, JSON.stringify(message)).not.toBe("email.signin");

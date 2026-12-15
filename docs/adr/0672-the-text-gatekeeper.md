@@ -149,3 +149,18 @@ The numbers that replied STOP moved to the consent register's suppression list: 
 it, and STOP and START write there (`packages/core/src/contact/suppression.ts`). Nothing else about
 STOP, START or HELP changed. A text is also stopped, when it is prepared and again when it is
 claimed, by the member's own choice in their account (`contactDecision`, ADR 0675).
+
+## Amendment, 2026-12-15 (stage 73 step 5, ADR 1310 decision 17)
+
+The gatekeeper is a module of the connections process (`apps/runner/src/connections/modules/text.ts`),
+not the `cos-gatekeeper-text` Worker, which is deleted with its `TextEvents` and `FakeTextLedger`
+Durable Objects. What `TextEvents` held is now under the sender resource's own keys in the
+client's schema (`core_connection_state`): the salt (one per connection, not per deployment), the
+delivery ids seen, each sent text's host key, the stops and HELP's once a day (still salted
+hashes), the codes a number had today and the idempotency keys, kept by age. A verified receipt or
+reply is stored once as a connection event with the `connection-event` job that applies it, so no
+host hook is bound (`subscribe` and the `text-events` queue are gone), and a STOP is kept whether
+or not one ever was. The provider's keys and `TEXT_PROVIDER`, `TEXT_SENDER_NUMBER` and the fake's
+`TEXT_FAKE_WEBHOOK_SECRET` are the process's settings. The fake's phones are held in the process's
+memory (development and tests only). Telnyx, the first real provider, is planned and parked: this
+step is built against the fake provider only.

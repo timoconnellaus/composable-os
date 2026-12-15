@@ -1056,6 +1056,13 @@ call, and runs each gatekeeper as a module of our own interface, not a Worker. A
 at `/gatekeeper/<vendor>/*` passes through web to it unchanged.
 _Avoid_: connections service, integration worker
 
+### Received mail
+
+Mail sent to a mailbox at the deployment's own domain (`<name>@<domain>`, the `email` gatekeeper):
+Amazon SES receives it into the deployment's bucket, and the connections process hands it to the
+host's ingest as a synced mailbox's mail (stage 73 step 6). Only on a host of one business.
+_Avoid_: email routing (that was Cloudflare's), inbound hook
+
 ### Sharing level
 
 How much a connection's synced mail and meetings disclose to the CRM, chosen by its owner: *full*
@@ -1732,8 +1739,8 @@ own web address or allowed origins, and gatekeeper callbacks are the exceptions.
 
 A domain a client of a host that serves many clients sends its email from, held in the registry
 for that client alone (none under or over another client's), and used only once the operator has
-verified it: onboarded to Email Sending in the deployment's Cloudflare account, and the client's.
-The email-send gatekeeper refuses a sender on any other domain. Verifying one gives the client its
+verified it: onboarded to Email Sending in the deployment's account (on AWS, an SES identity in
+Sydney), and the client's. The email-send gatekeeper refuses a sender on any other domain. Verifying one gives the client its
 built-in mail, `no-reply@` that domain (ADR 0991).
 _Avoid_: allowed sender domains (that is a single-client deployment's list)
 

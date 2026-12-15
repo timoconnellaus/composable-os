@@ -1,11 +1,11 @@
 // Routine mail (ADR 0590): a send gets the routine kind only when the host's own queue says it is
 // routine mail decided routine, and only when the message has routine shape. Anything else is an
 // ordinary send, which the host holds for a person.
-import { env } from "cloudflare:workers";
+
 import { beforeEach, describe, expect, it } from "vitest";
-import { isRoutineShaped } from "../src/routine";
-import type { EmailSendReceipt } from "../src/types";
-import { resetFakes, sentEmails, submissions } from "./fakes";
+import { isRoutineShaped } from "../../../packages/gatekeeper-email-send/src/routine.ts";
+import type { EmailSendReceipt } from "../../../packages/gatekeeper-email-send/src/types.ts";
+import { env, resetFakes, sentEmails, submissions } from "./email-send-module.ts";
 
 const SENDER_URL = "email-send://sender/crm%40example.com";
 const SITE = "https://gym.example";
@@ -71,7 +71,7 @@ describe("the routine kind", () => {
       { ...routine, calendar: { ...routine.calendar, description: "Anything at all" } },
     ];
     for (const message of variants) {
-      resetFakes();
+      await resetFakes();
       const h = await host({ hostRoutine: { siteOrigin: SITE } });
       await send(h, message);
       expect(kindOf(), JSON.stringify(message)).not.toBe("email.routine");
@@ -111,7 +111,7 @@ describe("a Reply-To on routine mail", () => {
 
   it("the business's own reply address, as the host's queue names it, keeps the routine kind", async () => {
     for (const replyTo of [REPLY, "Hello@Gym.Example"]) {
-      resetFakes();
+      await resetFakes();
       const h = await host({ hostRoutine: { siteOrigin: SITE, replyTo: REPLY } });
       const receipt = await send(h, { ...routine, replyTo });
       expect(kindOf(), replyTo).toBe("email.routine");
@@ -128,7 +128,7 @@ describe("a Reply-To on routine mail", () => {
       [{ siteOrigin: SITE }, REPLY],
     ];
     for (const [hostRoutine, replyTo] of cases) {
-      resetFakes();
+      await resetFakes();
       const h = await host({ hostRoutine });
       await send(h, { ...routine, replyTo });
       expect(kindOf(), `${JSON.stringify(hostRoutine)} ${replyTo}`).toBe("email.send");
@@ -177,7 +177,7 @@ describe("the one-tap stop (ADR 0675)", () => {
       [{ hostRoutine: { siteOrigin: null } }, link],
     ];
     for (const [options, value] of cases) {
-      resetFakes();
+      await resetFakes();
       const h = await host(options);
       await expect(send(h, { ...stoppable, listUnsubscribe: value })).rejects.toThrow(
         /listUnsubscribe is set only by the host's routine mail/,
