@@ -17,7 +17,7 @@ import { t } from "@composable-os/pack-programs/messages";
 import { GripVerticalIcon } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { cn } from "../ui-utils/utils.ts";
-import { itemName, type Lookup, prescriptionOf } from "./class-session.tsx";
+import { itemName, type Lookup, prescriptionOf, useShown } from "./class-session.tsx";
 
 /** How long a drag held over a session or a week waits before it opens it. */
 export const SPRING_MS = 700;
@@ -73,10 +73,12 @@ export function useDrag({
   onDrop: (dragged: Dragged, target: DropTarget | null) => void;
   onSpring: (target: Extract<DropTarget, { kind: "pill" | "week" }>) => void;
 }) {
-  const [dragged, setDragged] = useState<Dragged | null>(null);
-  const [point, setPoint] = useState<{ x: number; y: number } | null>(null);
-  const [over, setOver] = useState<DropTarget | null>(null);
-  const [springing, setSpringing] = useState<string>("");
+  // A drag held from the start only where `ClassBuilderShown` says so (a frame of the design).
+  const held = useShown().drag;
+  const [dragged, setDragged] = useState<Dragged | null>(held?.dragged ?? null);
+  const [point, setPoint] = useState<{ x: number; y: number } | null>(held?.point ?? null);
+  const [over, setOver] = useState<DropTarget | null>(held?.springing ?? null);
+  const [springing, setSpringing] = useState<string>(keyOf(held?.springing ?? null));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handlers = useRef({ onDrop, onSpring });
   handlers.current = { onDrop, onSpring };

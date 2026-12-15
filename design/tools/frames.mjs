@@ -274,7 +274,7 @@ function intended() {
 }
 
 /** The page, served and opened (as the parts checks open theirs). */
-async function openHarness() {
+export async function openHarness() {
   const { createRequire } = await import("node:module");
   const SCREENS = join(ROOT, "apps/screens");
   const require = createRequire(join(SCREENS, "package.json"));

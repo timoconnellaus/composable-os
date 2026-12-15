@@ -29,7 +29,6 @@ export interface DeliveriesViewQuantityRow
   > {
   id: string;
   title: string;
-  value: number;
   divider: boolean;
 }
 

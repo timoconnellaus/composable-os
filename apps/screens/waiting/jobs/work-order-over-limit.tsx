@@ -441,7 +441,7 @@ export function WorkOrderOverLimitView({
         />
       </div>
       <RecordLayout
-        className="md:h-auto self-stretch max-md:hidden"
+        className="desk:h-auto self-stretch max-md:hidden"
         main={
           <div className="flex flex-col gap-6 self-stretch">
             <Alert className="self-stretch" variant="default">

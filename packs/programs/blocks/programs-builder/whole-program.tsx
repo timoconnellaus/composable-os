@@ -26,6 +26,7 @@ import { PencilIcon, PlusIcon, RotateCwIcon } from "lucide-react";
 import { type CSSProperties, Fragment, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { cn } from "../ui-utils/utils.ts";
+import { useShown } from "./class-session.tsx";
 import {
   counting,
   type PhaseHooks,
@@ -211,7 +212,7 @@ export function WholeProgram({
   programs?: PhaseHooks;
   exerciseName?: NameOf;
 }) {
-  const [across, setAcross] = useState<number | null>(null);
+  const [across, setAcross] = useState<number | null>(useShown().across ?? null);
   if (across !== null)
     return (
       <SessionAcrossWeeks

@@ -201,7 +201,7 @@ export function InvoicesView({
                     number={number}
                   />
                   <InvoicePartyPhone
-                    className="md:h-auto self-stretch *:self-stretch w-auto"
+                    className="desk:h-auto self-stretch *:self-stretch w-auto"
                     content={
                       <>
                         <DetailItem
@@ -218,7 +218,7 @@ export function InvoicesView({
                     }
                   />
                   <InvoicePartyPhone
-                    className="md:h-auto self-stretch *:self-stretch w-auto"
+                    className="desk:h-auto self-stretch *:self-stretch w-auto"
                     content={
                       <>
                         <DetailItem
@@ -235,7 +235,7 @@ export function InvoicesView({
                     }
                   />
                   <InvoiceLines
-                    className="md:h-auto self-stretch *:self-stretch w-auto"
+                    className="desk:h-auto self-stretch *:self-stretch w-auto"
                     content={moneyLines.map((moneyLine) => (
                       <MoneyLine
                         key={moneyLine.id}
@@ -375,7 +375,7 @@ export function InvoicesView({
                           number={number}
                         />
                         <InvoiceParty
-                          className="md:h-auto self-stretch *:self-stretch w-auto"
+                          className="desk:h-auto self-stretch *:self-stretch w-auto"
                           content={
                             <>
                               <DetailItem
@@ -392,7 +392,7 @@ export function InvoicesView({
                           }
                         />
                         <InvoiceParty
-                          className="md:h-auto self-stretch *:self-stretch w-auto"
+                          className="desk:h-auto self-stretch *:self-stretch w-auto"
                           content={
                             <>
                               <DetailItem
@@ -409,7 +409,7 @@ export function InvoicesView({
                           }
                         />
                         <InvoiceLines
-                          className="md:h-auto self-stretch *:self-stretch w-auto"
+                          className="desk:h-auto self-stretch *:self-stretch w-auto"
                           content={moneyLines.map((moneyLine) => (
                             <MoneyLine
                               key={moneyLine.id}
@@ -438,7 +438,7 @@ export function InvoicesView({
                     }
                   />
                   <PaneActions
-                    className="md:h-auto self-stretch"
+                    className="desk:h-auto self-stretch"
                     layout="row"
                     content={
                       <>
@@ -601,7 +601,7 @@ export function InvoicesView({
                           number={number}
                         />
                         <InvoiceParty
-                          className="md:h-auto self-stretch *:self-stretch w-auto"
+                          className="desk:h-auto self-stretch *:self-stretch w-auto"
                           content={
                             <>
                               <DetailItem
@@ -618,7 +618,7 @@ export function InvoicesView({
                           }
                         />
                         <InvoiceParty
-                          className="md:h-auto self-stretch *:self-stretch w-auto"
+                          className="desk:h-auto self-stretch *:self-stretch w-auto"
                           content={
                             <>
                               <DetailItem
@@ -635,7 +635,7 @@ export function InvoicesView({
                           }
                         />
                         <InvoiceLines
-                          className="md:h-auto self-stretch *:self-stretch w-auto"
+                          className="desk:h-auto self-stretch *:self-stretch w-auto"
                           content={moneyLines.map((moneyLine) => (
                             <MoneyLine
                               key={moneyLine.id}
@@ -771,7 +771,7 @@ export function InvoicesView({
                     </AlertDescription>
                   </Alert>
                   <PaneActions
-                    className="md:h-auto self-stretch"
+                    className="desk:h-auto self-stretch"
                     layout="row"
                     content={
                       <Button className="h-9" variant="default" size="default" {...buttonPress}>

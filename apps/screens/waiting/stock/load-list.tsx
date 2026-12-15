@@ -20,7 +20,6 @@ export interface LoadListViewQuantityRow
   id: string;
   detail: string;
   title: string;
-  value: number;
   divider: boolean;
 }
 

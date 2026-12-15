@@ -246,7 +246,7 @@ export function UnpaidInvoicesView({
                   number={number2}
                 />
                 <InvoicePartyPhone
-                  className="md:h-auto self-stretch *:self-stretch w-auto"
+                  className="desk:h-auto self-stretch *:self-stretch w-auto"
                   content={
                     <>
                       <DetailItem
@@ -263,7 +263,7 @@ export function UnpaidInvoicesView({
                   }
                 />
                 <InvoicePartyPhone
-                  className="md:h-auto self-stretch *:self-stretch w-auto"
+                  className="desk:h-auto self-stretch *:self-stretch w-auto"
                   content={
                     <>
                       <DetailItem
@@ -280,7 +280,7 @@ export function UnpaidInvoicesView({
                   }
                 />
                 <InvoiceLines
-                  className="md:h-auto self-stretch *:self-stretch w-auto"
+                  className="desk:h-auto self-stretch *:self-stretch w-auto"
                   content={moneyLines.map((moneyLine) => (
                     <MoneyLine
                       key={moneyLine.id}
@@ -374,7 +374,7 @@ export function UnpaidInvoicesView({
                           number={number2}
                         />
                         <InvoiceParty
-                          className="md:h-auto self-stretch *:self-stretch w-auto"
+                          className="desk:h-auto self-stretch *:self-stretch w-auto"
                           content={
                             <>
                               <DetailItem
@@ -391,7 +391,7 @@ export function UnpaidInvoicesView({
                           }
                         />
                         <InvoiceParty
-                          className="md:h-auto self-stretch *:self-stretch w-auto"
+                          className="desk:h-auto self-stretch *:self-stretch w-auto"
                           content={
                             <>
                               <DetailItem
@@ -408,7 +408,7 @@ export function UnpaidInvoicesView({
                           }
                         />
                         <InvoiceLines
-                          className="md:h-auto self-stretch *:self-stretch w-auto"
+                          className="desk:h-auto self-stretch *:self-stretch w-auto"
                           content={moneyLines.map((moneyLine) => (
                             <MoneyLine
                               key={moneyLine.id}
@@ -556,7 +556,7 @@ export function UnpaidInvoicesView({
                           number={number2}
                         />
                         <InvoiceParty
-                          className="md:h-auto self-stretch *:self-stretch w-auto"
+                          className="desk:h-auto self-stretch *:self-stretch w-auto"
                           content={
                             <>
                               <DetailItem
@@ -573,7 +573,7 @@ export function UnpaidInvoicesView({
                           }
                         />
                         <InvoiceParty
-                          className="md:h-auto self-stretch *:self-stretch w-auto"
+                          className="desk:h-auto self-stretch *:self-stretch w-auto"
                           content={
                             <>
                               <DetailItem
@@ -590,7 +590,7 @@ export function UnpaidInvoicesView({
                           }
                         />
                         <InvoiceLines
-                          className="md:h-auto self-stretch *:self-stretch w-auto"
+                          className="desk:h-auto self-stretch *:self-stretch w-auto"
                           content={moneyLines.map((moneyLine) => (
                             <MoneyLine
                               key={moneyLine.id}

@@ -437,6 +437,44 @@ const RESERVED = new Set([
   "ref",
   "class",
   "default",
+  // JavaScript's reserved words: a prop is destructured by its name, so it cannot be one (a
+  // shift's "Break" was `break`, 2026-12-15).
+  "break",
+  "case",
+  "catch",
+  "const",
+  "continue",
+  "debugger",
+  "delete",
+  "do",
+  "else",
+  "enum",
+  "export",
+  "extends",
+  "false",
+  "finally",
+  "for",
+  "function",
+  "if",
+  "import",
+  "in",
+  "instanceof",
+  "let",
+  "new",
+  "null",
+  "return",
+  "super",
+  "switch",
+  "this",
+  "throw",
+  "true",
+  "try",
+  "typeof",
+  "var",
+  "void",
+  "while",
+  "with",
+  "yield",
 ]);
 
 // ---- pixels and sizes
@@ -732,12 +770,13 @@ function sizeTokensOf(ctx, n, parentLayout, isRoot) {
   let h = c.sizing_v;
   // On a screen, a layout part (one that holds slots: a record's layout) drawn at a fixed height is
   // as tall as what it holds: the frame's height is its sample's, and the part's own height (a
-  // preview's) gives way.
+  // preview's) gives way. Said with the part's own variant (desk:), so it replaces the part's
+  // height where the two are merged; md: came earlier in the stylesheet and lost to it.
   if (ctx.mode === "screen" && vertical && h === "fixed" && n.type === "instance") {
     const props = componentOf(ctx.doc, n)?.comp?.props ?? {};
     if (Object.values(props).some((d) => d?.type === "slot")) {
       h = "hug";
-      out.push("md:h-auto");
+      out.push("desk:h-auto");
     }
   }
   if (grid) {
@@ -2950,6 +2989,18 @@ function buildPart(ctx, n, el, parentLayout) {
     n.width === n.height
   )
     el.tokens.push(sizeCls("size", n.width), "shrink-0");
+  // A part resized where it sits in a row, with no sizing of its own (a table's head, drawn as
+  // wide as the cells under it), keeps that width: the design holds it at the width it was given.
+  if (
+    ctx.platform !== "native" &&
+    !n.child_layout &&
+    !info.name?.startsWith("icon/") &&
+    n.overrides?.includes("size") &&
+    parentLayout?.mode === "horizontal" &&
+    typeof n.width === "number" &&
+    n.width !== info.comp?.width
+  )
+    el.tokens.push(sizeCls("w", n.width), "shrink-0");
   el.tokens.push(...overrideTokens(ctx, n));
   // On a phone screen, a part the instance pins to a height of its own (a photo in a tile that is
   // as tall as what it holds) keeps that height: the part fills its place, which has none.
@@ -3183,6 +3234,11 @@ function slotHeld(ctx, frame, kids) {
     return kids;
   }
   const pad = padded ? paddingTokens(ctx, frame) : [];
+  // The wrapper holds the slot's elements in the part's place, so it lines them up as the slot
+  // does: a bar chart's columns of different heights stand on one line (items-end).
+  const crossAlign = { center: "items-center", max: "items-end", baseline: "items-baseline" }[
+    L.cross_align
+  ];
   return [
     {
       key: `${kids[0].key}#held`,
@@ -3194,6 +3250,10 @@ function slotHeld(ctx, frame, kids) {
         ...(L.mode === "vertical" ? ["flex-col"] : []),
         ...(gapped ? [`gap-${g.step ?? "0"}`] : []),
         ...pad,
+        ...(crossAlign && kids.length > 1 ? [crossAlign] : []),
+        // In a row the wrapper is the slot's one element: it takes the slot's width, as the
+        // elements it holds took it in the design (a bar chart's columns across the chart).
+        ...(L.mode === "horizontal" && kids.length > 1 ? ["min-w-0", "flex-1"] : []),
         "self-stretch",
       ],
       when: null,

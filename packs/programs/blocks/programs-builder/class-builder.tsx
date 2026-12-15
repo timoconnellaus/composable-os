@@ -115,6 +115,7 @@ import {
   type ProgressionInfo,
   type SavedWarmup,
   SessionBody,
+  useShown,
 } from "./class-session.tsx";
 import { PhaseMenu, PhasePicker, phaseStripes, phaseTint, usePhaseList } from "./phase-labels.tsx";
 import { WholeProgram } from "./whole-program.tsx";
@@ -255,17 +256,29 @@ export function ClassBuilder({
   };
   const phaseOf = (id: string | null) => phases.find((p) => p.id === id);
 
-  // --- Where the coach is, and what is open ---
-  const [place, setPlace] = useState({ week: 0, session: 0 });
-  const [mode, setMode] = useState<Mode>("session");
-  const [stack, setStack] = useState<UndoStack<Doc> | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-  const [phaseMenu, setPhaseMenu] = useState<number | null>(null);
-  const [picking, setPicking] = useState<{ from: number; to: number; phase?: string } | null>(null);
+  // --- Where the coach is, and what is open (the app opens it at the start: `ClassBuilderShown`) ---
+  const start = useShown();
+  const [place, setPlace] = useState(start.place ?? { week: 0, session: 0 });
+  const [mode, setMode] = useState<Mode>(start.mode ?? "session");
+  const [stack, setStack] = useState<UndoStack<Doc> | null>(() => {
+    if (!start.undo && !start.redo) return null;
+    const present: Doc = { layout, title };
+    const step = (label: string) => ({ before: present, after: present, label });
+    return {
+      present,
+      past: start.undo ? [step(start.undo)] : [],
+      future: start.redo ? [step(start.redo)] : [],
+    };
+  });
+  const [toast, setToast] = useState<string | null>(start.toast ?? null);
+  const [phaseMenu, setPhaseMenu] = useState<number | null>(start.phaseMenu ?? null);
+  const [picking, setPicking] = useState<{ from: number; to: number; phase?: string } | null>(
+    start.picking ?? null,
+  );
   const [weekMenu, setWeekMenu] = useState<number | null>(null);
-  const [pillMenu, setPillMenu] = useState<number | null>(null);
-  const [naming, setNaming] = useState<number | null>(null);
-  const [publishing, setPublishing] = useState(false);
+  const [pillMenu, setPillMenu] = useState<number | null>(start.pillMenu ?? null);
+  const [naming, setNaming] = useState<number | null>(start.naming ?? null);
+  const [publishing, setPublishing] = useState(start.publishing ?? false);
   const [programName, setProgramName] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const springFrom = useRef<{ week: number; session: number } | null>(null);
@@ -507,8 +520,9 @@ export function ClassBuilder({
     icon: ReactNode,
     onClick: () => void,
     disabled = false,
+    tipShown = false,
   ) => (
-    <Tooltip>
+    <Tooltip defaultOpen={tipShown}>
       <TooltipTrigger asChild>
         <Button
           variant="ghost"
@@ -557,7 +571,7 @@ export function ClassBuilder({
     </Button>
   );
   const moreMenu = (
-    <DropdownMenu>
+    <DropdownMenu defaultOpen={start.versions}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
@@ -641,6 +655,7 @@ export function ClassBuilder({
           <Undo2Icon aria-hidden />,
           doUndo,
           !undoTip,
+          start.undoTip,
         )}
         {phone
           ? null
@@ -1191,7 +1206,8 @@ function WeekTileView({
   return (
     <li
       className={cn(
-        "flex shrink-0 flex-col gap-1",
+        // Relative: the phase picker and menu open under the tile, at its anchor.
+        "relative flex shrink-0 flex-col gap-1",
         phone ? (tile.repeat ? "w-12" : "w-16") : "w-34",
         joinLeft && "-ml-2",
       )}
@@ -1320,6 +1336,8 @@ function SessionPill({
 }) {
   const down = useRef<{ x: number; y: number } | null>(null);
   const press = useLongPressMenu(() => onMenu(true));
+  // A pill drawn already being named (a frame of the design) is not focused: nothing typed yet.
+  const focus = useShown().naming === undefined;
   return (
     <li
       className="relative shrink-0"
@@ -1365,7 +1383,7 @@ function SessionPill({
         </span>
         {naming ? (
           <Input
-            autoFocus
+            autoFocus={focus}
             className="h-8 w-40 border-transparent bg-transparent shadow-none"
             aria-label={t("gym.programs.builder.sessionName", { n: number })}
             placeholder={t("gym.programs.builder.name")}

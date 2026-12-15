@@ -111,6 +111,7 @@ export function NewProgram({
   onOpen,
   onCancel,
   backHref,
+  initial,
 }: {
   programs: NewProgramHooks;
   /** The program made is opened in the builder. */
@@ -118,6 +119,15 @@ export function NewProgram({
   onCancel: () => void;
   /** Where "Programs" goes back to (the list). */
   backHref?: string | undefined;
+  /** What the page opens with: a person already chosen, a program picked, a rule, a name. */
+  initial?:
+    | {
+        person?: { id: string; name: string } | undefined;
+        picked?: string | undefined;
+        rule?: string | undefined;
+        name?: string | undefined;
+      }
+    | undefined;
 }) {
   const phone = useIsMobile();
   const list = programs.usePrograms();
@@ -129,14 +139,16 @@ export function NewProgram({
   const choosing = staff && chosenFor !== "person";
   // Phases are a class program's, which only staff write.
   const phaseList = programs.usePhases(staff);
-  const [person, setPerson] = useState<{ id: string; name: string } | null>(null);
+  const [person, setPerson] = useState<{ id: string; name: string } | null>(
+    initial?.person ?? null,
+  );
   const [search, setSearch] = useState("");
   const people = programs.usePeople(search);
   const [from, setFrom] = useState<"library" | "blank" | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initial?.picked ?? null);
   const [query, setQuery] = useState("");
-  const [rule, setRule] = useState("same");
-  const [typedName, setName] = useState<string | null>(null);
+  const [rule, setRule] = useState(initial?.rule ?? "same");
+  const [typedName, setName] = useState<string | null>(initial?.name ?? null);
   const [chosenDays, setDays] = useState<number[] | null>(null);
   const [chosenWeeks, setWeeks] = useState<number | null>(null);
   const [chosenPhases, setPhases] = useState<string[] | null>(null);
@@ -317,7 +329,8 @@ export function NewProgram({
             return (
               <PhaseWeek
                 key={week}
-                className={phone ? "min-w-0 flex-1" : "w-15"}
+                // A phase's weeks sit in a box as wide as they are, so each week has its width.
+                className={phone ? "w-9 shrink-0" : "w-15"}
                 phase={String(span.phase) as "1"}
                 size={phone ? "touch" : "default"}
                 week={String(week)}
