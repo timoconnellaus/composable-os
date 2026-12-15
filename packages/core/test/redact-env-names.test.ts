@@ -52,6 +52,8 @@ const NOT_A_SECRET = new Set<string>([
   "MCP_ACCESS_TOKEN_TTL",
   // The names of the Workers Settings → AI writes secrets to, not a secret.
   "AI_SECRET_SCRIPTS",
+  // The path of the fleet's host-role credentials file on the box (stage 70), not its contents.
+  "COS_AWS_CREDENTIALS_FILE",
 ]);
 
 const LOOKS_SECRET = /(?:KEY|SECRET|TOKEN|PASSWORD|JWK|CREDENTIAL|PRIVATE)/;
