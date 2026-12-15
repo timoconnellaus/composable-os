@@ -31,7 +31,10 @@ test("bridge: chat completions go to Converse in the profile's region and come b
     const res = await fetch(`${base}/chat/completions`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer any" },
-      body: JSON.stringify({ model: "us.amazon.ergo-1.0", messages: [{ role: "user", content: "hi" }] }),
+      body: JSON.stringify({
+        model: "us.amazon.ergo-1.0",
+        messages: [{ role: "user", content: "hi" }],
+      }),
     });
     assert.equal(res.status, 200);
     const json = await res.json();
@@ -69,7 +72,10 @@ test("bridge: native structured output refused falls back to a JSON-only instruc
   const fake = {
     converse: async (_m, body) => {
       bodies.push(body);
-      if (body.outputConfig) throw Object.assign(new Error("ValidationException: outputConfig not supported"), { status: 400 });
+      if (body.outputConfig)
+        throw Object.assign(new Error("ValidationException: outputConfig not supported"), {
+          status: 400,
+        });
       return reply([{ text: '{"a":1}' }]);
     },
   };
@@ -79,7 +85,10 @@ test("bridge: native structured output refused falls back to a JSON-only instruc
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         model: "us.amazon.ergo-1.0",
-        response_format: { type: "json_schema", json_schema: { name: "x", schema: { type: "object" } } },
+        response_format: {
+          type: "json_schema",
+          json_schema: { name: "x", schema: { type: "object" } },
+        },
         messages: [{ role: "user", content: "hi" }],
       }),
     });
@@ -91,7 +100,9 @@ test("bridge: native structured output refused falls back to a JSON-only instruc
 });
 
 test("bridge: embeddings go to InvokeModel", async () => {
-  const fake = { invoke: async (modelId) => ({ embedding: modelId.includes("titan") ? [0.1, 0.2] : [] }) };
+  const fake = {
+    invoke: async (modelId) => ({ embedding: modelId.includes("titan") ? [0.1, 0.2] : [] }),
+  };
   await withBridge(fake, async (base) => {
     const res = await fetch(`${base}/embeddings`, {
       method: "POST",
@@ -105,7 +116,9 @@ test("bridge: embeddings go to InvokeModel", async () => {
 });
 
 test("bridge: a Bedrock error comes back with its status", async () => {
-  const fake = { converse: async () => Promise.reject(Object.assign(new Error("AccessDenied"), { status: 403 })) };
+  const fake = {
+    converse: async () => Promise.reject(Object.assign(new Error("AccessDenied"), { status: 403 })),
+  };
   await withBridge(fake, async (base) => {
     const res = await fetch(`${base}/chat/completions`, {
       method: "POST",
@@ -119,16 +132,37 @@ test("bridge: a Bedrock error comes back with its status", async () => {
 test("probe: discovers Ergo, routes it, runs every check and writes the record", async () => {
   const models = {
     "ap-southeast-2": [
-      { modelId: "amazon.titan-embed-text-v2:0", providerName: "Amazon", inputModalities: ["TEXT"], outputModalities: ["EMBEDDING"], inferenceTypesSupported: ["ON_DEMAND"] },
-      { modelId: "amazon.nova-2-lite-v1:0", providerName: "Amazon", inputModalities: ["TEXT", "IMAGE"], outputModalities: ["TEXT"], inferenceTypesSupported: ["INFERENCE_PROFILE"] },
+      {
+        modelId: "amazon.titan-embed-text-v2:0",
+        providerName: "Amazon",
+        inputModalities: ["TEXT"],
+        outputModalities: ["EMBEDDING"],
+        inferenceTypesSupported: ["ON_DEMAND"],
+      },
+      {
+        modelId: "amazon.nova-2-lite-v1:0",
+        providerName: "Amazon",
+        inputModalities: ["TEXT", "IMAGE"],
+        outputModalities: ["TEXT"],
+        inferenceTypesSupported: ["INFERENCE_PROFILE"],
+      },
     ],
     "us-east-1": [
-      { modelId: "amazon.ergo-1.0", providerName: "Amazon", inputModalities: ["TEXT"], outputModalities: ["TEXT"], inferenceTypesSupported: ["INFERENCE_PROFILE"] },
+      {
+        modelId: "amazon.ergo-1.0",
+        providerName: "Amazon",
+        inputModalities: ["TEXT"],
+        outputModalities: ["TEXT"],
+        inferenceTypesSupported: ["INFERENCE_PROFILE"],
+      },
     ],
   };
   const profiles = {
     "ap-southeast-2": [{ inferenceProfileId: "au.amazon.nova-2-lite-v1:0" }],
-    "us-east-1": [{ inferenceProfileId: "us.amazon.ergo-1.0" }, { inferenceProfileId: "global.amazon.ergo-1.0" }],
+    "us-east-1": [
+      { inferenceProfileId: "us.amazon.ergo-1.0" },
+      { inferenceProfileId: "global.amazon.ergo-1.0" },
+    ],
   };
   const seen = [];
   const fake = {
@@ -138,21 +172,31 @@ test("probe: discovers Ergo, routes it, runs every check and writes the record",
       seen.push(modelId);
       const prompt = JSON.stringify(body.messages);
       if (body.toolConfig) {
-        if (prompt.includes("toolResult")) return reply([{ text: "Acme's phone is 02 5550 1234." }]);
-        return reply([{ toolUse: { toolUseId: "t", name: "find_organisation", input: { name: "Acme" } } }], "tool_use");
+        if (prompt.includes("toolResult"))
+          return reply([{ text: "Acme's phone is 02 5550 1234." }]);
+        return reply(
+          [{ toolUse: { toolUseId: "t", name: "find_organisation", input: { name: "Acme" } } }],
+          "tool_use",
+        );
       }
       if (body.messages[0].content.some((b) => b.image)) return reply([{ text: "Red" }]);
       return reply([{ text: "{}" }]);
     },
     invoke: async () => ({ embedding: [1, 0, 0] }),
   };
-  const record = await runProbe({ client: fake, now: new Date("2026-12-14T00:00:00Z"), context: false });
+  const record = await runProbe({
+    client: fake,
+    now: new Date("2026-12-14T00:00:00Z"),
+    context: false,
+  });
   const review = record.roles.find((r) => r.role === "review");
   assert.equal(review.model, "amazon.ergo-1.0");
   assert.equal(review.route.modelId, "us.amazon.ergo-1.0");
   const core = record.roles.find((r) => r.role === "assistant.core");
   assert.ok(core.checks.find((c) => c.name === "tool use").ok);
-  const vision = record.roles.find((r) => r.role === "vision" && r.model === "amazon.nova-2-lite-v1:0");
+  const vision = record.roles.find(
+    (r) => r.role === "vision" && r.model === "amazon.nova-2-lite-v1:0",
+  );
   assert.equal(vision.route.profile, "Australian");
   const embed = record.roles.find((r) => r.role === "embed");
   assert.equal(embed.route.profile, "Sydney, in region");

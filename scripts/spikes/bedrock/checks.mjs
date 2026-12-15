@@ -16,7 +16,11 @@ const score = (results) => ({
 
 /** One label per text; a reply passes when it is the expected label (case and spaces ignored). */
 export const checkClassify = (got, expected) =>
-  score(expected.map((want, i) => (norm(got[i]) === norm(want) ? true : `case ${i + 1}: expected ${want}, got ${norm(got[i])}`)));
+  score(
+    expected.map((want, i) =>
+      norm(got[i]) === norm(want) ? true : `case ${i + 1}: expected ${want}, got ${norm(got[i])}`,
+    ),
+  );
 
 /** The first JSON object in a reply. */
 export function firstJsonObject(text) {
@@ -43,7 +47,11 @@ export const checkExtract = (got, expected) =>
 
 /** The cleaned text must equal the expected one, punctuation and case ignored. */
 export const checkDictation = (got, expected) =>
-  score(expected.map((want, i) => (norm(got[i]) === norm(want) ? true : `case ${i + 1}: got "${got[i]}"`)));
+  score(
+    expected.map((want, i) =>
+      norm(got[i]) === norm(want) ? true : `case ${i + 1}: got "${got[i]}"`,
+    ),
+  );
 
 export function cosine(a, b) {
   let dot = 0;

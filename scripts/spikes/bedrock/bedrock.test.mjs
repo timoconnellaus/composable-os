@@ -2,19 +2,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  canonicalPath,
   chooseRoute,
+  credentialsFromEnv,
+  embedBody,
   fromConverse,
   parseEmbedding,
   regionForModelId,
   signRequest,
   toConverse,
-  embedBody,
-  credentialsFromEnv,
-  canonicalPath,
 } from "./bedrock.mjs";
 import { checkClassify, checkDictation, checkExtract, checkRetrieval, cosine } from "./checks.mjs";
-import { renderReport } from "./report.mjs";
 import { pngSquare } from "./png.mjs";
+import { renderReport } from "./report.mjs";
 
 // AWS's SigV4 test suite, case get-vanilla (aws-sig-v4-test-suite).
 test("SigV4 signs AWS's get-vanilla test case to its published signature", () => {
@@ -52,7 +52,10 @@ test("SigV4 adds the session token and escapes a model id's colon in the path", 
     now: new Date("2026-12-14T00:00:00Z"),
   });
   assert.equal(headers["x-amz-security-token"], "T");
-  assert.match(headers.authorization, /SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date;x-amz-security-token/);
+  assert.match(
+    headers.authorization,
+    /SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date;x-amz-security-token/,
+  );
 });
 
 test("SigV4's canonical path encodes the sent path again (a model id's colon becomes %253A)", () => {
@@ -68,7 +71,11 @@ test("credentials: a Bedrock API key wins; access keys otherwise; none is an err
     bearer: "k",
   });
   assert.deepEqual(
-    credentialsFromEnv({ AWS_ACCESS_KEY_ID: "a", AWS_SECRET_ACCESS_KEY: "s", AWS_SESSION_TOKEN: "t" }),
+    credentialsFromEnv({
+      AWS_ACCESS_KEY_ID: "a",
+      AWS_SECRET_ACCESS_KEY: "s",
+      AWS_SESSION_TOKEN: "t",
+    }),
     { accessKeyId: "a", secretAccessKey: "s", sessionToken: "t" },
   );
   assert.throws(() => credentialsFromEnv({}), /No AWS credentials/);
@@ -123,7 +130,11 @@ test("toConverse: system, tools, a tool round trip and JSON mode", () => {
     tools: [
       {
         type: "function",
-        function: { name: "find", description: "Find", parameters: { type: "object", properties: {} } },
+        function: {
+          name: "find",
+          description: "Find",
+          parameters: { type: "object", properties: {} },
+        },
       },
     ],
     tool_choice: "required",
@@ -133,7 +144,9 @@ test("toConverse: system, tools, a tool round trip and JSON mode", () => {
       {
         role: "assistant",
         content: null,
-        tool_calls: [{ id: "c1", type: "function", function: { name: "find", arguments: '{"q":"Acme"}' } }],
+        tool_calls: [
+          { id: "c1", type: "function", function: { name: "find", arguments: '{"q":"Acme"}' } },
+        ],
       },
       { role: "tool", tool_call_id: "c1", content: '{"id":1}' },
       { role: "user", content: "Thanks" },
@@ -170,10 +183,15 @@ test("toConverse: an image data URL becomes an image block; json_schema asks for
     ],
     response_format: {
       type: "json_schema",
-      json_schema: { name: "answer", schema: { type: "object", properties: { c: { type: "string" } } } },
+      json_schema: {
+        name: "answer",
+        schema: { type: "object", properties: { c: { type: "string" } } },
+      },
     },
   });
-  assert.deepEqual(body.messages[0].content[1], { image: { format: "png", source: { bytes: "AAAA" } } });
+  assert.deepEqual(body.messages[0].content[1], {
+    image: { format: "png", source: { bytes: "AAAA" } },
+  });
   assert.equal(body.outputConfig.textFormat.type, "json_schema");
   assert.equal(body.outputConfig.textFormat.structure.jsonSchema.name, "answer");
   assert.equal(typeof body.outputConfig.textFormat.structure.jsonSchema.schema, "string");
@@ -204,7 +222,11 @@ test("fromConverse: text, tool calls, stop reasons and usage", () => {
     arguments: '{"q":"Acme"}',
   });
   assert.deepEqual(reply.usage, { prompt_tokens: 10, completion_tokens: 5 });
-  assert.equal(fromConverse({ output: { message: { content: [] } }, stopReason: "max_tokens" }, "m").choices[0].finish_reason, "length");
+  assert.equal(
+    fromConverse({ output: { message: { content: [] } }, stopReason: "max_tokens" }, "m").choices[0]
+      .finish_reason,
+    "length",
+  );
 });
 
 test("embeddings: each family's request body, and the vector found in any reply shape", () => {
@@ -213,24 +235,37 @@ test("embeddings: each family's request body, and the vector found in any reply 
     dimensions: 512,
     normalize: true,
   });
-  assert.equal(embedBody("amazon.nova-2-multimodal-embeddings-v1:0", "hi", 1024).singleEmbeddingParams.embeddingDimension, 1024);
-  assert.deepEqual(embedBody("cohere.embed-v4:0", "hi"), { texts: ["hi"], input_type: "search_document" });
+  assert.equal(
+    embedBody("amazon.nova-2-multimodal-embeddings-v1:0", "hi", 1024).singleEmbeddingParams
+      .embeddingDimension,
+    1024,
+  );
+  assert.deepEqual(embedBody("cohere.embed-v4:0", "hi"), {
+    texts: ["hi"],
+    input_type: "search_document",
+  });
   assert.deepEqual(parseEmbedding({ embedding: [1, 2] }), [1, 2]);
-  assert.deepEqual(parseEmbedding({ embeddings: [{ embeddingType: "TEXT", embedding: [3] }] }), [3]);
+  assert.deepEqual(
+    parseEmbedding({ embeddings: [{ embeddingType: "TEXT", embedding: [3] }] }),
+    [3],
+  );
   assert.deepEqual(parseEmbedding({ embeddings: { float: [[4, 5]] } }), [4, 5]);
   assert.throws(() => parseEmbedding({ nothing: true }), /No embedding/);
 });
 
 test("checks: classify, extract and dictation score against their expected answers", () => {
-  assert.deepEqual(checkClassify(["billing", "Support ", "sales"], ["billing", "support", "spam"]), {
-    passed: 2,
-    total: 3,
-    failures: ["case 3: expected spam, got sales"],
-  });
-  const extract = checkExtract(['{"name":"Ann","phone":"0400"}', "not json"], [
-    { name: "Ann", phone: "0400" },
-    { name: "Bo" },
-  ]);
+  assert.deepEqual(
+    checkClassify(["billing", "Support ", "sales"], ["billing", "support", "spam"]),
+    {
+      passed: 2,
+      total: 3,
+      failures: ["case 3: expected spam, got sales"],
+    },
+  );
+  const extract = checkExtract(
+    ['{"name":"Ann","phone":"0400"}', "not json"],
+    [{ name: "Ann", phone: "0400" }, { name: "Bo" }],
+  );
   assert.equal(extract.passed, 1);
   assert.equal(checkDictation(["Send it Friday."], ["send it friday"]).passed, 1);
 });

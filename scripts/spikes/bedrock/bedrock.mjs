@@ -32,7 +32,10 @@ const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const hmac = (key, data) => createHmac("sha256", key).update(data).digest();
 /** RFC 3986 encoding, as SigV4 wants it. */
 const rfc3986 = (s) =>
-  encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  encodeURIComponent(s).replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
 
 /**
  * Signs a request; returns the headers to send (the given ones plus host, x-amz-date,
@@ -58,7 +61,9 @@ export function signRequest({
   if (signPayloadHeader) all["x-amz-content-sha256"] = payloadHash;
   if (credentials.sessionToken) all["x-amz-security-token"] = credentials.sessionToken;
   const names = Object.keys(all).sort();
-  const canonicalHeaders = names.map((n) => `${n}:${String(all[n]).trim().replace(/\s+/g, " ")}\n`).join("");
+  const canonicalHeaders = names
+    .map((n) => `${n}:${String(all[n]).trim().replace(/\s+/g, " ")}\n`)
+    .join("");
   const signedHeaders = names.join(";");
   const path = canonicalPath(u.pathname);
   const query = [...u.searchParams.entries()]
@@ -66,7 +71,9 @@ export function signRequest({
     .sort(([a, x], [b, y]) => (a === b ? (x < y ? -1 : 1) : a < b ? -1 : 1))
     .map(([k, v]) => `${k}=${v}`)
     .join("&");
-  const canonicalRequest = [method, path, query, canonicalHeaders, signedHeaders, payloadHash].join("\n");
+  const canonicalRequest = [method, path, query, canonicalHeaders, signedHeaders, payloadHash].join(
+    "\n",
+  );
   const scope = `${day}/${region}/${service}/aws4_request`;
   const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, sha256(canonicalRequest)].join("\n");
   let key = hmac(`AWS4${credentials.secretAccessKey}`, day);
@@ -82,7 +89,12 @@ export function signRequest({
 
 /** SigV4's canonical path for a non-S3 service: the already-encoded path encoded again. */
 export const canonicalPath = (pathname) =>
-  pathname === "/" ? "/" : pathname.split("/").map((seg) => rfc3986(seg)).join("/");
+  pathname === "/"
+    ? "/"
+    : pathname
+        .split("/")
+        .map((seg) => rfc3986(seg))
+        .join("/");
 
 const lower = (h) => Object.fromEntries(Object.entries(h).map(([k, v]) => [k.toLowerCase(), v]));
 
@@ -96,16 +108,36 @@ export class BedrockError extends Error {
 }
 
 /** One signed call. `plane` is "runtime" (bedrock-runtime) or "control" (bedrock). */
-export async function bedrockCall({ credentials, region, plane, method = "POST", path, body, fetchImpl = fetch }) {
+export async function bedrockCall({
+  credentials,
+  region,
+  plane,
+  method = "POST",
+  path,
+  body,
+  fetchImpl = fetch,
+}) {
   const host = `${plane === "runtime" ? "bedrock-runtime" : "bedrock"}.${region}.amazonaws.com`;
   const url = `https://${host}${path}`;
   const text = body === undefined ? "" : JSON.stringify(body);
   const base = body === undefined ? {} : { "content-type": "application/json" };
   const headers = credentials.bearer
     ? { ...base, authorization: `Bearer ${credentials.bearer}` }
-    : signRequest({ method, url, headers: base, body: text, service: "bedrock", region, credentials });
+    : signRequest({
+        method,
+        url,
+        headers: base,
+        body: text,
+        service: "bedrock",
+        region,
+        credentials,
+      });
   delete headers.host;
-  const res = await fetchImpl(url, { method, headers, body: body === undefined ? undefined : text });
+  const res = await fetchImpl(url, {
+    method,
+    headers,
+    body: body === undefined ? undefined : text,
+  });
   const out = await res.text();
   if (!res.ok) throw new BedrockError(res.status, out, `${method} ${host}${path.split("?")[0]}`);
   return out ? JSON.parse(out) : {};
@@ -114,7 +146,13 @@ export async function bedrockCall({ credentials, region, plane, method = "POST",
 const modelPath = (modelId, action) => `/model/${encodeURIComponent(modelId)}/${action}`;
 
 export const converse = (credentials, modelId, body, region = regionForModelId(modelId)) =>
-  bedrockCall({ credentials, region, plane: "runtime", path: modelPath(modelId, "converse"), body });
+  bedrockCall({
+    credentials,
+    region,
+    plane: "runtime",
+    path: modelPath(modelId, "converse"),
+    body,
+  });
 
 export const invokeModel = (credentials, modelId, body, region = regionForModelId(modelId)) =>
   bedrockCall({ credentials, region, plane: "runtime", path: modelPath(modelId, "invoke"), body });
@@ -126,7 +164,13 @@ export async function listInferenceProfiles(credentials, region) {
   do {
     const q = new URLSearchParams({ maxResults: "1000", typeEquals: "SYSTEM_DEFINED" });
     if (next) q.set("nextToken", next);
-    const page = await bedrockCall({ credentials, region, plane: "control", method: "GET", path: `/inference-profiles?${q}` });
+    const page = await bedrockCall({
+      credentials,
+      region,
+      plane: "control",
+      method: "GET",
+      path: `/inference-profiles?${q}`,
+    });
     out.push(...(page.inferenceProfileSummaries ?? []));
     next = page.nextToken;
   } while (next);
@@ -134,7 +178,13 @@ export async function listInferenceProfiles(credentials, region) {
 }
 
 export async function listFoundationModels(credentials, region) {
-  const page = await bedrockCall({ credentials, region, plane: "control", method: "GET", path: "/foundation-models" });
+  const page = await bedrockCall({
+    credentials,
+    region,
+    plane: "control",
+    method: "GET",
+    path: "/foundation-models",
+  });
   return page.modelSummaries ?? [];
 }
 
@@ -196,13 +246,19 @@ export function toConverse(req) {
     if (m.role === "system") system.push({ text: m.content });
     else if (m.role === "user") push("user", userBlocks(m.content));
     else if (m.role === "tool") {
-      push("user", [{ toolResult: { toolUseId: m.tool_call_id, content: [{ text: String(m.content) }] } }]);
+      push("user", [
+        { toolResult: { toolUseId: m.tool_call_id, content: [{ text: String(m.content) }] } },
+      ]);
     } else if (m.role === "assistant") {
       const blocks = [];
       if (m.content) blocks.push({ text: m.content });
       for (const call of m.tool_calls ?? []) {
         blocks.push({
-          toolUse: { toolUseId: call.id, name: call.function.name, input: JSON.parse(call.function.arguments || "{}") },
+          toolUse: {
+            toolUseId: call.id,
+            name: call.function.name,
+            input: JSON.parse(call.function.arguments || "{}"),
+          },
         });
       }
       if (blocks.length) push("assistant", blocks);
@@ -238,7 +294,8 @@ export function toConverse(req) {
     // "auto" and unset leave Converse's default (auto); "none" is not in Converse, also left out.
     const choice = req.tool_choice;
     if (choice === "required") body.toolConfig.toolChoice = { any: {} };
-    else if (choice && typeof choice === "object") body.toolConfig.toolChoice = { tool: { name: choice.function.name } };
+    else if (choice && typeof choice === "object")
+      body.toolConfig.toolChoice = { tool: { name: choice.function.name } };
   }
   return body;
 }
@@ -255,7 +312,10 @@ const STOP = {
 /** A Converse reply as an OpenAI chat-completions response. */
 export function fromConverse(res, model) {
   const blocks = res.output?.message?.content ?? [];
-  const text = blocks.filter((b) => typeof b.text === "string").map((b) => b.text).join("");
+  const text = blocks
+    .filter((b) => typeof b.text === "string")
+    .map((b) => b.text)
+    .join("");
   const calls = blocks
     .filter((b) => b.toolUse)
     .map((b) => ({
@@ -270,7 +330,8 @@ export function fromConverse(res, model) {
     model,
     choices: [{ index: 0, message, finish_reason: STOP[res.stopReason] ?? res.stopReason ?? null }],
   };
-  if (res.usage) out.usage = { prompt_tokens: res.usage.inputTokens, completion_tokens: res.usage.outputTokens };
+  if (res.usage)
+    out.usage = { prompt_tokens: res.usage.inputTokens, completion_tokens: res.usage.outputTokens };
   return out;
 }
 
@@ -311,10 +372,11 @@ export function parseEmbedding(reply) {
           if (found) return found;
         }
       }
-      if (Array.isArray(v)) for (const item of v) {
-        const found = walk(item);
-        if (found) return found;
-      }
+      if (Array.isArray(v))
+        for (const item of v) {
+          const found = walk(item);
+          if (found) return found;
+        }
     }
     return null;
   };
