@@ -1,8 +1,8 @@
 // The rule `cos ext test` checks before it runs an extension's tests (ADR 0405): every tool and
 // every automation the extension declares is named in a test file. Runtime-neutral: the cos
-// command reads the names from the manifest it evaluates (node/test.ts); the checks sandbox
-// (apps/checks) is sent them by the runner, which evaluated the manifest under Worker Loader, so
-// the sandbox never runs an extension's code outside workerd.
+// command reads the names from the manifest it evaluates (node/test.ts); the checks function
+// (apps/checks) is sent them by the runner, which evaluated the manifest in the sandbox, so the
+// checks never evaluate an extension's manifest themselves.
 
 /** The names an extension's manifest declares that its tests must name. */
 export interface DeclaredNames {

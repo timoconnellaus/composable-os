@@ -29,7 +29,6 @@ import {
   type Feature,
   MANIFEST_VERSION,
   type ManifestBinding,
-  type ManifestContainer,
   type ManifestInput,
   type ManifestModule,
   type ManifestSecret,
@@ -108,9 +107,8 @@ export interface DeployablePackage {
  * (the Composable OS site, ADR 0191) is deployed on its own by .github/workflows/marketing.yml, the
  * docs site (ADR 0930) by .github/workflows/docs.yml. The proof of the Postgres handle through
  * Hyperdrive (apps/pg-proof, stage 67) is a measurement, deployed only by hand by its own
- * scripts/deploy.mjs. The checks sandbox (apps/checks, stage 87 step 4, ADR 1092) is released as a
- * `fleet` Worker: optional, and deployed only on a deployment whose state is a fleet's, never on a
- * single-client one. The operator's Worker (apps/operator) is gone: on AWS the operator is a
+ * scripts/deploy.mjs. The builder's checks (apps/checks) are no Worker since stage 69 step 8: the
+ * checks image runs as a Lambda function (the manifest's `checks`). The operator's Worker (apps/operator) is gone: on AWS the operator is a
  * process of the host image (stage 70).
  */
 const NOT_RELEASED = new Set([
@@ -209,9 +207,6 @@ export function checkAiGateway(dir: string, value: unknown): AiGatewayConfig {
 }
 
 function roleOf(dir: string): WorkerRole {
-  if (dir === "apps/checks") {
-    return "fleet";
-  }
   if (dir.startsWith("packages/gatekeeper-")) return "gatekeeper";
   throw new Error(`cannot classify deployable package ${dir}: decide its role in manifest-lib.ts`);
 }
@@ -251,9 +246,6 @@ const HANDLED_KEYS = new Set([
   "version_metadata",
   "browser",
   "analytics_engine_datasets",
-  // A container (cos-checks): its class, instance type and instance cap. The image is built and
-  // pushed by release.yml, named for the product and tagged with the version (containerEntries).
-  "containers",
   "secrets",
   "vars",
 ]);
@@ -289,8 +281,6 @@ interface Context {
   /** The product the release is of: every Worker and resource is named from it. */
   product: HostDefinition;
   version: string;
-  /** Whether the release's container images were pushed (`ReleaseSources.imagesPushed`). */
-  imagesPushed: boolean;
   resources: Map<string, ResourceEntry>;
 }
 
@@ -569,7 +559,6 @@ export async function buildWorkerEntry(build: WorkerBuild, ctx: Context): Promis
     bindings.push({ type: "secret_text", name: secret.name, text: `$SECRET(${secret.name})` });
   }
 
-  const containers = containerEntries(config, name, ctx.version, ctx.imagesPushed);
   const entry: Omit<WorkerEntry, "sha256"> = {
     name,
     package: pkg.dir,
@@ -589,46 +578,8 @@ export async function buildWorkerEntry(build: WorkerBuild, ctx: Context): Promis
     ...(build.assets ? { assets: build.assets } : {}),
     queueConsumers,
     dependsOn: [...dependsOn].sort(),
-    ...(containers.length ? { containers } : {}),
   };
   return { ...entry, sha256: await sha256Hex(JSON.stringify(entry)) };
-}
-
-/**
- * A Worker's containers, as a release ships them: the class, the instance type and cap from
- * wrangler.jsonc, and, when release.yml pushed it (`imagesPushed`), the image named for the
- * product's Worker (`composable-checks`) and tagged with the version
- * (scripts/release/push-checks-image.ts). Without it the manifest names no image, and the engine
- * makes no container application. wrangler.jsonc's own `image` (a Dockerfile) is for a
- * developer's `wrangler deploy` only.
- */
-export function containerEntries(
-  config: WranglerConfig,
-  workerName: string,
-  version: string,
-  imagesPushed: boolean,
-): ManifestContainer[] {
-  const list = (config.containers ?? []) as {
-    class_name?: string;
-    instance_type?: string;
-    max_instances?: number;
-  }[];
-  return list.map((c, i) => {
-    if (!c.class_name) throw new Error(`${workerName}: containers[${i}] has no class_name`);
-    return {
-      className: c.class_name,
-      ...(imagesPushed
-        ? { image: { name: imageName(workerName, list.length, i), tag: version } }
-        : {}),
-      instanceType: c.instance_type ?? "standard-1",
-      maxInstances: c.max_instances ?? 1,
-    };
-  });
-}
-
-/** The image's name: the Worker's name, with the container's index when it has several. */
-function imageName(workerName: string, count: number, index: number): string {
-  return count === 1 ? workerName : `${workerName}-${index}`;
 }
 
 export interface ReleaseSources {
@@ -639,11 +590,6 @@ export interface ReleaseSources {
   commit: string;
   repository: string;
   wranglerVersion: string;
-  /**
-   * Whether release.yml pushed the release's container images (the checks sandbox's) to the
-   * fleet's registry before building it. Only then does the manifest name them.
-   */
-  imagesPushed?: boolean;
 }
 
 /**
@@ -698,7 +644,6 @@ export async function generateManifest(
   const ctx: Context = {
     product: sources.product,
     version: sources.version,
-    imagesPushed: sources.imagesPushed ?? false,
     resources: new Map(),
   };
   const workers: WorkerEntry[] = [];

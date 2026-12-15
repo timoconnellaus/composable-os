@@ -84,6 +84,7 @@ export const SCANNED = {
   nodeOnly: [
     "packages/product/src/node.ts",
     "packages/config/vitest.ts",
+    "packages/config/extension-test.ts",
     "apps/runner/src/generated/typescript.js",
     "apps/runner/src/generated/sucrase.js",
   ],

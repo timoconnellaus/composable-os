@@ -41,8 +41,10 @@ const GOLDEN = join(HERE, "testdata", "golden-manifest.json");
 
 // The fixture host, the build's own (stage 92 Part D).
 const PRODUCT = hosts[BUILD_HOST] as HostDefinition;
-const OPERATOR_DIR = "apps/checks";
-const OPERATOR = `${PRODUCT.names.resourcePrefix}checks`;
+// The Worker the generator tests change: a gatekeeper, since the checks left the release's Workers
+// (stage 69 step 8).
+const OPERATOR_DIR = "packages/gatekeeper-mcp";
+const OPERATOR = `${PRODUCT.names.resourcePrefix}gatekeeper-mcp`;
 const DEMO = join(HERE, "testdata", "products", "demo", "product.ts");
 
 async function fixtureManifest(version = "1.0.0", product = PRODUCT): Promise<ReleaseManifest> {
@@ -78,7 +80,8 @@ describe("release manifest", () => {
     expect(manifest.product).toBe("demo");
     expect(manifest.productLabel).toBe("Demo");
     const names = manifest.workers.map((w) => w.name);
-    expect(names).toContain("demo-checks");
+    expect(names).toContain("demo-gatekeeper-mcp");
+    expect(names).not.toContain("demo-checks");
     expect(names.filter((n) => !n.startsWith("demo-"))).toEqual([]);
     expect(names.filter((n) => n.startsWith("demo-gatekeeper-")).length).toBeGreaterThan(0);
     // No app or runner Worker: they run on Node since stage 68.
@@ -196,7 +199,7 @@ describe("release manifest", () => {
 
   it("carries a feature's bindings from deploy-inputs.json, tagged with the feature", async () => {
     // No released Worker declares one since stage 68 (the app's and the runner's Workers AI and
-    // Vectorize, stage 7a): the operator's stands in, as a Worker's deploy-inputs.json would give it.
+    // Vectorize, stage 7a): the MCP gatekeeper's stands in, as a Worker's deploy-inputs.json would give it.
     const packages = readDeployablePackages(ROOT);
     const operator = packages.find((p) => p.dir === OPERATOR_DIR);
     if (!operator) throw new Error("no operator");

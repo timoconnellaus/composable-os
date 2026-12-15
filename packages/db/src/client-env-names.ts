@@ -110,7 +110,7 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
     "the operator's update of the deployment; per client it runs through the registry (step 7)",
   ),
   // Development only (stage 87 step 4): a checks server on the developer's machine, `pnpm --filter
-  // @composable-os/checks dev`. A deployment reaches the sandbox through CHECKS_SANDBOX.
+  // @composable-os/checks dev`. A deployment reaches the checks function through CHECKS.
   COS_CHECKS_URL: HOST("a development setting: one local checks server for the whole machine"),
   // Set by the Cloudflare deploy engine (packages/release, scripts/deploy.mjs), which stage 97
   // deletes. The host reads none of them since stage 71 moved its models to Bedrock.
@@ -192,14 +192,14 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   ),
   // The web process's live sockets (stage 74): a socket under its own client's scope only.
   LIVE_SOCKETS: APART("a socket opened under the client's own scope (keepLiveSocketsApart)"),
-  // The checks sandbox (stage 87 step 4, ADR 1092): a service binding to cos-checks, added by the
-  // deploy engine where the account has Containers. Each client's runs go to its own container.
-  CHECKS_SANDBOX: APART("the client names its own checks container (keepChecksApart)"),
 
   // --- The same for every client ------------------------------------------------------------
   // The connections process's local call (stage 73, ADR 1310 decision 17): every call names the
   // client's scope, which the client's own environment gives (jobScopeOf), never a caller.
   CONNECTIONS: SHARED("the local call to the connections process; each call names its client"),
+  // The builder's checks (stage 69 step 8, ADR 1310 decision 26): the fleet's checks function, one
+  // invocation per run, whose environment serves no other run; a run carries only its own files.
+  CHECKS: SHARED("the checks function: one invocation per run, which keeps nothing between runs"),
   AI_BEDROCK: SHARED("a flag: the fleet's box may call Bedrock, as its own role, for any client"),
   AI_FAKE_MODEL: SHARED("a test flag"),
   AI_FAKE_VOICE: SHARED("a test flag"),

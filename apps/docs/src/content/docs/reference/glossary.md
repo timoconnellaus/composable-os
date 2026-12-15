@@ -2047,13 +2047,13 @@ _Avoid_: studio, editor (for the whole page), the assistant (a person's own thre
 
 ### Checks sandbox
 
-(stage 87 step 4, ADR 1092)
+(stage 87 step 4, ADR 1092; stage 69 step 8)
 
-The container where a business's own extension gets the checks a pack gets in a checkout that need
-Node: `cos ext test` (every tool and automation named in a test, and the tests passing) and the
-screen lint. Built for each release from the platform's checkout, with no network, one per
-business. The builder's extension changes and Publish run it; extension code itself still runs in
-the runner.
+Where a business's own extension gets the checks a pack gets in a checkout: `cos ext test` (every
+tool and automation named in a test, and the tests passing) and the screen lint. The fleet's checks
+function, a Lambda function built for each release from the platform's checkout, with no route
+out, one invocation per check run, which reads the files from the host's door and answers there.
+The builder's extension changes and Publish run it.
 _Avoid_: test runner, CI (for this)
 
 ### Draft

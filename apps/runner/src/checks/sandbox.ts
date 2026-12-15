@@ -1,15 +1,17 @@
-// The checks sandbox, from the runner (stage 87 step 4, ADR 1092): reads each extension's files at
-// its commit from the workspace and sends them to cos-checks, which runs `cos ext test` and the
-// screen lint in a container with no network. Extension code is still compiled and run here, under
-// Worker Loader (ADR 0043): the names of the tools and automations its tests must mention are
-// taken from the manifest evaluated here and sent with the files, so the sandbox never runs an
-// extension's code outside workerd.
+// The builder's checks, from the runner (stage 87 step 4, ADR 1092; stage 69 step 8, ADR 1310
+// decision 26): reads each extension's files at its commit from the workspace and has them
+// checked (`cos ext test` and the screen lint) where nothing can reach out. The names of the tools
+// and automations its tests must mention are taken from the manifest evaluated in the sandbox and
+// sent with the files.
 //
-// Where it is sent:
-// - CHECKS_SANDBOX, a service binding to cos-checks, on a deployment with Containers. A sandbox
-//   that is bound and does not answer is `broken`: the checks fail, and Publish waits.
-// - COS_CHECKS_URL, development only: the same server run by `pnpm --filter @composable-os/checks
-//   dev` on the developer's machine. One that does not answer is `not_run`.
+// Where they are checked:
+// - CHECKS, the fleet's checks function (a Lambda function built from the checks image, one
+//   invocation per run), which reads the run through this process's door and answers there
+//   (@composable-os/sandbox's `checksFunction`). One that is bound and does not answer is
+//   `broken`: the checks fail, and Publish waits. One that gives up at its deadline answers as the
+//   checks do when a test never ends.
+// - COS_CHECKS_URL, development only: the same checks as a server run by `pnpm --filter
+//   @composable-os/checks dev` on the developer's machine. One that does not answer is `not_run`.
 // - Neither: `not_run`. The checks are the dry run and the extension check, and the publish
 //   dialog says the tests did not run.
 import type {
@@ -18,25 +20,26 @@ import type {
   SandboxIssue,
   SandboxRun,
 } from "@composable-os/core";
+import type { ChecksPort } from "@composable-os/sandbox";
 
 /**
- * How long a run may take: five minutes in the container (its deadline, apps/checks
- * supervise.ts), after at most one run of the same client's before it. Past it the request is
- * cancelled and the container kills the run.
+ * How long the development server may take: five minutes for the checks (their deadline, apps/checks
+ * supervise.ts), after at most one run before it. Past it the request is cancelled and the server
+ * kills the run.
  */
-const RUN_TIMEOUT_MS = 10 * 60_000;
+const DEV_TIMEOUT_MS = 10 * 60_000;
 
 /** The most extensions one run checks (MAX_EXTENSIONS in apps/checks). */
 export const MAX_SANDBOX_EXTENSIONS = 10;
 
-/** What the runner's environment may hold for the sandbox. */
+/** What the runner's environment may hold for the checks. */
 export interface ChecksEnv {
-  CHECKS_SANDBOX?: Fetcher;
+  CHECKS?: ChecksPort;
   COS_CHECKS_URL?: string;
 }
 
 const NOT_SET_UP =
-  "This deployment has no checks sandbox (it needs Containers), so the extension tests and the screen rules did not run.";
+  "This deployment has no checks function, so the extension tests and the screen rules did not run.";
 
 function isIssue(value: unknown): value is SandboxIssue {
   const v = value as SandboxIssue | null;
@@ -90,7 +93,7 @@ export async function runChecks(
   extensions: readonly { id: string; commit: string }[],
   source: ChecksSource,
 ): Promise<SandboxRun> {
-  const bound = env.CHECKS_SANDBOX;
+  const bound = env.CHECKS;
   const devUrl = env.COS_CHECKS_URL?.trim();
   if (!bound && !devUrl) return { state: "not_run", reason: NOT_SET_UP };
   if (!extensions.length) {
@@ -130,26 +133,52 @@ export async function runChecks(
       declares: declares(evaluated.manifest),
     });
   }
-  const body = JSON.stringify({ extensions: sent });
-  const init: RequestInit = {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body,
-    signal: AbortSignal.timeout(RUN_TIMEOUT_MS),
-  };
-  const fail = (reason: string): SandboxRun =>
-    bound
-      ? { state: "broken", reason: `The checks sandbox did not answer: ${reason}` }
-      : {
-          state: "not_run",
-          reason: `The local checks server at ${devUrl} did not answer (${reason}): start it with pnpm --filter @composable-os/checks dev.`,
-        };
   const began = Date.now();
+  if (bound) {
+    const outcome = await bound.run({ extensions: sent });
+    if (outcome.state === "timed_out") {
+      return {
+        state: "ran",
+        tests: {
+          ok: false,
+          issues: [
+            {
+              extension: sent[0]?.id ?? "",
+              check: "tests",
+              message: `The checks took longer than ${Math.round(outcome.deadlineMs / 1000)} s and were stopped: a test or the code it runs may never finish`,
+            },
+          ],
+        },
+        screens: { ok: true, issues: [] },
+        ms: Date.now() - began,
+      };
+    }
+    if (outcome.state === "failed") {
+      return { state: "broken", reason: `The checks function did not answer: ${outcome.reason}` };
+    }
+    const run = readAnswer(outcome.answer);
+    if (!run) {
+      const said = (outcome.answer as { error?: unknown } | null)?.error;
+      return {
+        state: "broken",
+        reason: `The checks function did not answer: ${typeof said === "string" ? said.slice(0, 300) : "its answer was not a checks answer"}`,
+      };
+    }
+    console.log(timingLine(extensions.length, run, began));
+    return run;
+  }
+  const fail = (reason: string): SandboxRun => ({
+    state: "not_run",
+    reason: `The local checks server at ${devUrl} did not answer (${reason}): start it with pnpm --filter @composable-os/checks dev.`,
+  });
   let response: Response;
   try {
-    response = bound
-      ? await bound.fetch("https://cos-checks/run", init)
-      : await fetch(new URL("/run", devUrl), init);
+    response = await fetch(new URL("/run", devUrl), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ extensions: sent }),
+      signal: AbortSignal.timeout(DEV_TIMEOUT_MS),
+    });
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error));
   }
@@ -163,26 +192,16 @@ export async function runChecks(
   }
   const run = readAnswer(parsed);
   if (!run) return fail("its answer was not a checks answer");
-  console.log(timingLine(extensions.length, response.headers.get("cos-checks-start"), run, began));
+  console.log(timingLine(extensions.length, run, began));
   return run;
 }
 
 /**
- * The run's times, in the runner's log: whether the container was started for it and how long it
- * took to be ready (cos-checks' `cos-checks-start` header), the checks' own time in the container,
- * and the whole, as the builder waited for it. What a check costs from a cold container is read
- * from this line (docs/deploying.md, "The checks sandbox on a fleet").
+ * The run's times, in the runner's log: the checks' own time in the function and the whole, as
+ * the builder waited for it. The difference is the function's start (a cold start every run) and
+ * the trips through the door; the function's own log has its numbers.
  */
-export function timingLine(
-  count: number,
-  start: string | null,
-  run: SandboxRun,
-  began: number,
-): string {
-  const container = /^(cold|warm);ms=(\d+)$/.exec(start ?? "");
-  const ready = container
-    ? `${container[1]} container ready in ${container[2]} ms`
-    : "container n/a";
+export function timingLine(count: number, run: SandboxRun, began: number): string {
   const checks = run.state === "ran" ? `checks ${run.ms} ms` : "checks n/a";
-  return `checks sandbox: ${count} extension(s), ${ready}, ${checks}, total ${Date.now() - began} ms`;
+  return `checks: ${count} extension(s), ${checks}, total ${Date.now() - began} ms`;
 }

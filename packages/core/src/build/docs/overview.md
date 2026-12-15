@@ -46,12 +46,13 @@ is not the builder's: that is done on the app's own screens or with the Assistan
   check that fails is recorded as a failed change with its issues, which keeps Publish disabled
   until a passing commit replaces it; a change that uses the extension's objects (a board of its
   records) is checked after it on the copy.
-- **The checks sandbox**: a container with the platform's own checkout and no network, where an
+- **The checks sandbox**: a function with the platform's own checkout and no network, where an
   extension's files at their commit get what `cos ext test` and the screen lint give a pack:
-  every tool and automation named in a test, the tests passing in workerd, and no hand-written
-  shared part, local money or date formatter, or rule in a block. `build.extension` runs it with
-  the extension check, so a tool no test names or a failing test fails the change and the builder
-  is told which; Publish runs it again. One container per business.
+  every tool and automation named in a test, the tests passing, and no hand-written shared part,
+  local money or date formatter, or rule in a block. `build.extension` runs it with the extension
+  check, so a tool no test names or a failing test fails the change and the builder is told which;
+  Publish runs it again. Each check run gets a function of its own, which nothing of another run
+  reaches.
 - **A reverse**: what undoes a change once live: a named operation (a view made is deleted, a
   dashboard changed is changed back to what it held, a dashboard deleted is made again).
 - **A version**: what one Publish applied, with what undoes each change.
@@ -147,7 +148,8 @@ the app on a copy of the business's data, with its viewers, widths, outlines, Re
 and the would-have-sent list; the monthly limit; pointing at something in the preview; and
 extensions written through the builder; and the checks sandbox. Export and import of the
 extension workspace and starting a product are not built yet. On a deployment without the
-checks sandbox (it needs Containers, and the deploy engine does not make it yet), the checks pass
-without an extension's tests and screen rules, and the dialog says they did not run. Without a
+checks sandbox (a release without the checks image, or development without the local server),
+the checks pass without an extension's tests and screen rules, and the dialog says they did not
+run. Without a
 copy (a deployment that has none), a change to something another change in the draft makes
 (renaming a dashboard the draft adds) is checked when it is published.

@@ -1,27 +1,42 @@
-// The checks the sandbox runs (stage 87 step 4, ADR 1092): for each extension sent, `cos ext test`
-// (every tool and automation named in a test file, then its Vitest tests in workerd) and the
-// screen lint (the shared parts, the block lint, the display lint). This is the work of one run's
-// job process (job.ts), which the server starts in a process group of its own and kills, with
-// everything it started, when the run ends, passes its deadline or is cancelled (supervise.ts).
+// The checks (stage 87 step 4, ADR 1092; stage 69 step 8): for each extension sent, `cos ext test`
+// (every tool and automation named in a test file, then its Vitest tests) and the screen lint (the
+// shared parts, the block lint, the display lint). This is the work of one run's job process
+// (job.ts), which the checks function (function.ts) or the development server (server.ts) starts
+// in a process group of its own and kills, with everything it started, when the run ends, passes
+// its deadline or is cancelled (supervise.ts).
 //
-// The extension's code never runs in Node here. The names its tests must mention come from the
-// runner, which evaluated the manifest under Worker Loader; its tests run in workerd, with no
-// network; the lint reads its files as text.
+// The extension's tests run in Node, under the config every extension's tests run under
+// (`defineExtensionTestConfig`, @composable-os/config/extension-test), with the SDK's host faked in
+// memory. ADR 1092's rule, restated (stage 69): an extension's code never runs in a host process,
+// or in any process that holds a credential, a client's data or the host's network. Deployed, the
+// job runs in the checks function's microVM, with no route out; it is given none of the function's
+// environment (no credentials, no runtime address), only what a test needs. The names its tests
+// must mention come from the runner, which evaluated the manifest in the sandbox; the lint reads
+// its files as text.
 //
-// Each extension's files are written to a folder of their own under `work/` in this package, so
-// the test toolchain (vitest, the Workers pool, the SDK and its test host) resolves from this
-// package's node_modules. The tests see only source files: a config file or a dot-file is never
-// put where vite or vitest would load it, and the platform's vitest config and the report sit
-// outside the extension's folder. The lint reads every file. The run's folder is removed when its
-// checks end.
+// Each run writes in a folder of its own under the work root (the system's temporary folder: the
+// only place a Lambda function may write). Beside the extension's folder it has the run's vitest
+// config, vite's cache, the report, and a `node_modules` of its own whose entries link to what a
+// test may import from this package's (vitest, the SDK, the test config). It is a real folder, so
+// what vite writes there (`.vite-temp`) lands in the run, never in the read-only toolchain. The
+// tests see only source files: a config file or a dot-file is never put where vite or vitest would
+// load it. The lint reads every file. The run's folder is removed when its checks end.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, normalize, relative, sep } from "node:path";
 import type { SandboxCheckResult, SandboxIssue } from "@composable-os/core";
 import { isTestFile, missingTests } from "@composable-os/extension-check/untested";
-import { PACKAGE_DIR } from "./run-paths.ts";
+import { PACKAGE_DIR, WORK_ROOT } from "./run-paths.ts";
 import { screenIssues } from "./screens.ts";
 
 /** At most this many extensions in one request. */
@@ -42,14 +57,9 @@ const MAX_NAMES = 200;
 const vitestConfig = (
   root: string,
   run: string,
-) => `import { defineWorkersTestConfig } from "@composable-os/config/vitest";
+) => `import { defineExtensionTestConfig } from "@composable-os/config/extension-test";
 
-const config = defineWorkersTestConfig({
-  workers: {
-    miniflare: { compatibilityDate: "2026-10-01", compatibilityFlags: ["nodejs_compat"] },
-  },
-  include: ["**/*.test.ts"],
-});
+const config = defineExtensionTestConfig({ include: ["**/*.test.ts"] });
 
 export default {
   ...config,
@@ -58,6 +68,23 @@ export default {
   css: { postcss: {} },
 };
 `;
+
+/** What an extension's tests, and the run's config, may import: linked into each run. */
+const IMPORTABLE = ["vitest", "@composable-os/sdk", "@composable-os/config"];
+
+/**
+ * The run's own `node_modules`: a real folder (vite writes `.vite-temp` in the nearest one) whose
+ * entries link to this package's copies of what a test may import. Node and vite follow a link to
+ * where it points, so each package's own imports resolve from the toolchain, as they would here.
+ */
+function linkToolchain(run: string): void {
+  for (const name of IMPORTABLE) {
+    const target = realpathSync(join(PACKAGE_DIR, "node_modules", name));
+    const link = join(run, "node_modules", name);
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(target, link, "dir");
+  }
+}
 
 /** One extension to check: its id, its files by path from its folder, and what it declares. */
 export interface SandboxExtension {
@@ -141,6 +168,10 @@ function writeExtension(ext: SandboxExtension, workRoot: string): RunFolders {
     put(folders.all, path, text);
     if (writtenForTests(path)) put(folders.tests, path, text);
   }
+  linkToolchain(run);
+  // The run's modules are ES modules, as an extension's are; this file is ours, never the extension's.
+  writeFileSync(join(run, "package.json"), '{ "private": true, "type": "module" }\n');
+  mkdirSync(join(run, "home"));
   writeFileSync(join(run, "vitest.config.ts"), vitestConfig(folders.tests, run));
   return folders;
 }
@@ -155,7 +186,7 @@ export async function checkExtensions(
   options: { workRoot?: string; started?: (id: string) => void } = {},
 ): Promise<ChecksAnswer> {
   const begun = Date.now();
-  const workRoot = options.workRoot ?? join(PACKAGE_DIR, "work");
+  const workRoot = options.workRoot ?? WORK_ROOT;
   const tests: SandboxIssue[] = [];
   const screens: SandboxIssue[] = [];
   for (const ext of extensions) {
@@ -221,8 +252,8 @@ function errorLine(output: string): string | null {
 }
 
 /**
- * Runs the extension's tests in workerd; each failing test is an issue. The config and the
- * report are in the run's folder, beside the extension's: nothing the extension sent is either.
+ * Runs the extension's tests in Node; each failing test is an issue. The config and the report are
+ * in the run's folder, beside the extension's: nothing the extension sent is either.
  */
 async function vitestIssues(
   id: string,
@@ -248,6 +279,7 @@ async function vitestIssues(
       `--outputFile=${report}`,
     ],
     dir,
+    runDir,
   );
   if (!existsSync(report)) {
     return [
@@ -271,8 +303,10 @@ async function vitestIssues(
     ];
   }
   const out: SandboxIssue[] = [];
+  // vitest names files by their real path (the system's temporary folder may be a link).
+  const real = realpathSync(dir);
   for (const file of parsed.testResults ?? []) {
-    const shown = relative(dir, file.name).split(sep).join("/");
+    const shown = relative(real, file.name).split(sep).join("/");
     const failed = (file.assertionResults ?? []).filter((a) => a.status === "failed");
     for (const a of failed) {
       out.push(
@@ -290,6 +324,25 @@ async function vitestIssues(
 }
 
 /**
+ * What the tests' processes are given of the environment: what Node and vitest need, the run's own
+ * home and temporary folder, and nothing else. In the checks function the job's environment holds
+ * the function's credentials and the Lambda runtime's address: neither reaches the tests.
+ */
+export function testEnvironment(runDir: string): Record<string, string> {
+  return {
+    PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
+    HOME: join(runDir, "home"),
+    TMPDIR: join(runDir, "home"),
+    TZ: "UTC",
+    LANG: "C.UTF-8",
+    NODE_ENV: "test",
+    CI: "1",
+    FORCE_COLOR: "0",
+    NO_COLOR: "1",
+  };
+}
+
+/**
  * Runs a command to its end. It stays in the job's process group: the run's deadline stops it,
  * and whatever it started, with the job (supervise.ts).
  */
@@ -297,11 +350,12 @@ function run(
   command: string,
   args: string[],
   cwd: string,
+  runDir: string,
 ): Promise<{ code: number; output: string }> {
   return new Promise((done, fail) => {
     const child = spawn(command, args, {
       cwd,
-      env: { ...process.env, CI: "1", FORCE_COLOR: "0", NO_COLOR: "1" },
+      env: testEnvironment(runDir),
       stdio: ["ignore", "pipe", "pipe"],
     });
     let output = "";

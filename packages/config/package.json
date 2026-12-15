@@ -10,6 +10,7 @@
     "./tsconfig.vendored.json": "./tsconfig.vendored.json",
     "./biome-preset.json": "./biome-preset.json",
     "./vitest": "./vitest.ts",
+    "./extension-test": "./extension-test.ts",
     "./text-modules": "./text-modules.ts"
   },
   "dependencies": {
