@@ -698,15 +698,15 @@ Spec agreed (2026-12-14). Each build step changes its own line here (CONTRIBUTIN
 
 - **Step 6** — built — commit 38d79e64b — The workflow engine: `@composable-os/core/workflows` (the port, instances, steps, events and slices on the queue, a lease per instance), migration 1757 (`core_workflow_instances`, `core_workflow_steps`, `core_workflow_events`), with its Node suite; not wired (step 8)
 
-- **Step 7** — in progress — branch `aws/COS-92` — needs: step 1, step 2 — The switch: the Node entries, roles, the runner in process, `pnpm dev` on Node
+- **Step 7** — built — commit ff4247999 — The switch: the Node entries, roles, the runner in process, `pnpm dev` on Node
 
-- **Step 8** — not built — needs: step 5, step 6, step 7 — The switch: background work wired; Queues, Workflows, crons, fan-out and parking deleted
+- **Step 8** — built — commit 8cf3a8fd3 — The switch: background work wired; Queues, Workflows, crons, fan-out and parking deleted. Deviations: the release's Workers build and the fleet's queue and parking provisioning went in step 11 (commit f27992f8e); the minute tick skips draft scopes; the bookings e2e lost its replay of the outbox
 
-- **Step 9** — not built — needs: step 7 — The switch: files on S3 and rate limits in the process
+- **Step 9** — built — commit 2c817d697 — The switch: files on S3 and rate limits in the process. Deviation: the local S3 is Versity Gateway (`node scripts/s3.mjs`), not MinIO
 
-- **Step 10** — not built — needs: step 7 — The switch: the Sandbox port and the local sandbox
+- **Step 10** — built — commit d978e6bdb — The switch: the Sandbox port and the local sandbox. Deviations: the local sandbox lives in `@composable-os/db/local-sandbox` (step 11 moved it there for the runner's suite); Worker Loader's deletion is stage 69 step 6
 
-- **Step 11** — not built — needs: step 3, step 4, step 8, step 9, step 10 — The switch: the app's and the runner's suites on Node; `wrangler.jsonc` deleted
+- **Step 11** — built — commit c07f3b08e — The switch: the app's and the runner's suites on Node; `wrangler.jsonc` deleted. The files left on the Workers pool are each app's `test/on-workers.ts`, with their stage, and the two-client suites; `scripts/check-workers-runtime.mjs` guards the app and the runner. Deviations: each app keeps a `wrangler.test.jsonc` for those files, from which `wrangler types` still makes `Env` until stage 97 step 4; BLOBS in those Workers suites is Miniflare's R2 (the S3 client needs DOMParser); a receipt's daily limit is counted again in one write after its row (the worker's jobs run at once)
 
 - **Step 12** — not built — needs: step 11 — End to end against the Node host, in the full suite
 
