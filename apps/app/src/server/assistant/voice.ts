@@ -1,7 +1,8 @@
 // Voice wiring for cos-app (ADR 0349): which speech providers a deployment has, what a call runs
 // with, the speech part of the operations' context, and the usage log. Voice is off until
-// AI_KEY_ASSEMBLYAI is set. The sockets go straight to AssemblyAI with the key as a secret (ADR
-// 0349's amendment), so usage is counted here.
+// AI_KEY_ASSEMBLYAI is set. A call is held by the web process on the person's socket (thread.ts,
+// agent-voice's `VoiceCalls`, stage 72 step 6), which opens its own sockets to AssemblyAI with the
+// key as a secret (ADR 0349's amendment), so usage is counted here.
 import {
   AssemblyAISpeech,
   AssemblyAITranscriber,
@@ -28,13 +29,6 @@ export interface VoiceEnv {
   AI_KEY_ASSEMBLYAI?: string;
   AI_FAKE_VOICE?: string;
 }
-
-/**
- * Whether a host takes a call. Not between stage 72 step 3 (the thread left its Durable Object,
- * whose voice mixin took the call) and step 6 (voice on Node): until then voice reports off to the
- * operations, so the app shows no call or dictation, and a call socket is refused.
- */
-export const VOICE_CALLS = false;
 
 const PREVIEW_TEXT = "Hi, this is how I sound. Let me know what you need.";
 
