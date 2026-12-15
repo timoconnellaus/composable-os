@@ -4,7 +4,8 @@
 // - `connection-event`: delivers one inbound event the connections process verified and stored
 //   (store.ts, `storeEvent`) to what applies it: a webhook's to the event log stage 5's triggers
 //   read (ADR 0113), a payment's to its order (ADR 0429), a text's receipt or reply to its message
-//   and number (ADR 0672). Delivery is at least once (a failure is retried with the job's backoff);
+//   and number (ADR 0672), a received email to the host's ingest with its body in the client's
+//   part of the bucket (stage 73 step 6). Delivery is at least once (a failure is retried with the job's backoff);
 //   what applies it is keyed by the provider's id, so a repeat applies once. Reading the stored
 //   event needs no credential, so the worker does it on its own.
 // - `connection-wake`: a connection's wake-up (a staged connect's expiry, a sync pass), handed to
@@ -13,14 +14,19 @@ import {
   applyStoredPaymentEvent,
   applyTextEvent,
   errorForLog,
+  invoke,
   recordIntegrationEvents,
   recordPaymentEvent,
+  SNIPPET_MAX,
+  type SyncItem,
 } from "@composable-os/core";
 import type { JobKind } from "@composable-os/core/queue";
 import { jsonColumn } from "@composable-os/db";
+import { parseReceived } from "../../../../packages/gatekeeper-email/src/parse.ts";
 import { paymentEventDeps } from "../integrations/payments.ts";
 import { connectionsOf, connectionsRuntime } from "./client.ts";
-import { WAKE_JOB } from "./host.ts";
+import { loadUser, WAKE_JOB } from "./host.ts";
+import { INBOUND_MAIL_PREFIX, type ReceivedMailEvent } from "./modules/email.ts";
 import { EVENT_JOB } from "./store.ts";
 
 /** Delivered events are kept this long (a provider's retries come within days). */
@@ -74,6 +80,8 @@ export async function deliverEvent(env: Env, job: EventJob): Promise<boolean> {
   } else if (row.vendor === "text") {
     const done = await applyTextEvent(db.query, payload);
     if (done === "ignored") console.warn("text: a delivered event was not one this host applies");
+  } else if (row.vendor === "email") {
+    await deliverReceivedMail(env, job.connectionId, payload as ReceivedMailEvent | null);
   } else {
     console.warn(`connections: no delivery for ${row.vendor} events`);
   }
@@ -92,6 +100,65 @@ export async function deliverEvent(env: Env, job: EventJob): Promise<boolean> {
       .where("received_at", "<", new Date(now.getTime() - EVENT_KEEP_MS).toISOString()),
   ]);
   return true;
+}
+
+/**
+ * A received message, from the deployment's bucket (where SES's receipt rule put it) to the host's
+ * ingest as the mailbox's owner, as a synced mailbox's mail is taken in; its body is kept in the
+ * client's part of the bucket (`email-bodies/`) when the connection shares in full, and the raw
+ * message is then deleted. A message already gone (delivered before) is nothing to do.
+ */
+async function deliverReceivedMail(
+  env: Env,
+  connectionId: string,
+  event: ReceivedMailEvent | null,
+): Promise<void> {
+  const key = event?.objectKey;
+  if (!event || typeof key !== "string" || !key.startsWith(INBOUND_MAIL_PREFIX)) {
+    console.warn("email: a delivered event was not one this host applies");
+    return;
+  }
+  const blobs = env.BLOBS;
+  if (!blobs) throw new Error("No bucket to read received mail from");
+  const object = await blobs.get(key);
+  if (!object) return;
+  const connection = await env.DB.query
+    .selectFrom("core_integration_connection")
+    .select(["owner_user_id", "status"])
+    .where("id", "=", connectionId)
+    .executeTakeFirst();
+  if (connection && connection.status !== "disconnected") {
+    const mail = await parseReceived(await object.arrayBuffer());
+    const body = mail.text ?? mail.html ?? "";
+    const messageId = mail.messageId ?? `${event.sesMessageId}@ses`;
+    const item: SyncItem = {
+      kind: "email",
+      op: "upsert",
+      providerId: `${event.mailbox}:${event.sesMessageId}`,
+      messageId,
+      threadKey: mail.inReplyTo ?? messageId,
+      subject: mail.subject.slice(0, 1000),
+      snippet: body.slice(0, SNIPPET_MAX),
+      hasBody: body !== "",
+      from: mail.from ? { email: mail.from.address, name: mail.from.name || null } : null,
+      to: mail.to.slice(0, 200).map((a) => ({ email: a.address, name: a.name || null })),
+      cc: mail.cc.slice(0, 200).map((a) => ({ email: a.address, name: a.name || null })),
+      sentAt: mail.date ?? new Date(event.receivedAt).toISOString(),
+    };
+    const user = await loadUser(env.DB, connection.owner_user_id);
+    const out = await invoke(
+      "sync.ingest",
+      { connectionId, items: [item] },
+      {
+        actor: "automation",
+        user,
+        origin: { surface: "automation", automationId: `mail-in:${connectionId}` },
+        db: env.DB,
+      },
+    );
+    for (const stored of out.bodies) await blobs.put(stored.key, body);
+  }
+  await blobs.delete(key);
 }
 
 /** The job kinds the worker runs for connections in `env`'s schema. */

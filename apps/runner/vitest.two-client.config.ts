@@ -10,7 +10,6 @@ import {
   TEST_PROPS_KEY,
   twoClientRegistry,
 } from "@composable-os/db/testing/vitest";
-import { bundleGatekeeper, FAKE_EMAIL_SERVICE, FAKE_SES_BINDINGS } from "./vitest.gatekeepers.ts";
 
 const config = defineWorkersTestConfig({
   include: ["test-two-clients/**/*.test.ts"],
@@ -35,41 +34,6 @@ const config = defineWorkersTestConfig({
         COS_BINDING_KEY: "two-client-suite-binding-key-0123456789abcdef",
         TURNSTILE_SECRET_KEY: "",
       },
-      // The email-send gatekeeper as a many-client deployment runs it (ADR 0616, "Email
-      // sending per client"): SENDER_DOMAINS_PER_CLIENT set, and a deployment's list it must
-      // never read; SES is the fake, whose outbox the suite reads.
-      serviceBindings: {
-        GATEKEEPER_EMAIL_SEND: {
-          name: "cos-gatekeeper-email-send",
-          entrypoint: "GatekeeperVendor",
-        },
-        TEST_EMAIL_OUTBOX: { name: "fake-email-service", entrypoint: "Outbox" },
-      },
-      workers: [
-        {
-          name: "cos-gatekeeper-email-send",
-          modules: true,
-          scriptPath: await bundleGatekeeper("email-send"),
-          compatibilityDate: "2026-09-04",
-          compatibilityFlags: ["allow_irrevocable_stub_storage"],
-          bindings: {
-            ALLOWED_SENDER_DOMAINS: "everyone.test",
-            INTERNAL_DOMAINS: "",
-            SENDER_DOMAINS_PER_CLIENT: "true",
-            ...FAKE_SES_BINDINGS.bindings,
-          },
-          serviceBindings: FAKE_SES_BINDINGS.serviceBindings,
-          durableObjects: {
-            EMAIL_SEND_GATEKEEPER: { className: "EmailSendGatekeeper", useSQLite: true },
-          },
-        },
-        {
-          name: "fake-email-service",
-          modules: [{ type: "ESModule", path: "fake-email.mjs", contents: FAKE_EMAIL_SERVICE }],
-          compatibilityDate: "2026-09-04",
-          durableObjects: { SENT: { className: "Sent", useSQLite: true } },
-        },
-      ],
     }),
   }),
 });

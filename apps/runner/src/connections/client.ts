@@ -1,7 +1,7 @@
 // Core's `IntegrationRuntime` port in web and worker (stage 73 step 2): every method is a local
 // call to the connections process (`CONNECTIONS`, transport.ts), carrying the client's scope, which
 // the client's own environment gives (jobScopeOf), never a caller. Core's port does not change.
-import { HOST_MAIL_NOT_SET_UP, type IntegrationRuntime } from "@composable-os/core";
+import type { IntegrationRuntime } from "@composable-os/core";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { clientSenderDomains } from "../integrations/senders.ts";
 import type { InboundWire } from "./process.ts";
@@ -41,12 +41,14 @@ export function connectionsRuntime(env: Env, binding: ConnectionsBinding): Conne
     configure: call("configure"),
     call: call("call"),
     callAsHost: call("callAsHost"),
-    // The host's built-in mail on a host of many clients (ADR 0991) comes with email-send (stage
-    // 73 step 6); until then a client with a verified domain is told it is not set up.
+    // The host's built-in mail on a host of many clients (ADR 0991): `con_host_mail` in the
+    // connections process, from the client's own verified sender domains (stage 73 step 6).
     hostMail: async () =>
       clientSenderDomains(env) === null
         ? null
-        : { address: null, resource: null, problem: HOST_MAIL_NOT_SET_UP },
+        : ((await binding.hostMail?.(null, scope)) as Awaited<
+            ReturnType<NonNullable<IntegrationRuntime["hostMail"]>>
+          >),
     sendRoutineMessage: call("sendRoutineMessage"),
     sendRoutineText: call("sendRoutineText"),
     types: call("types"),

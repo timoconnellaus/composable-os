@@ -12,9 +12,10 @@
 /** Which step of stage 68, or which stage, brings each binding to the Node host. */
 export const PENDING_BINDINGS: Readonly<Record<string, string>> = Object.freeze({
   LOADER: "stage 69 (the sandbox function); in development COS_SANDBOX=local",
-  // The connections process (CONNECTIONS) answers core's port; what still reaches the old host
-  // here is the host's own mail on a host of many clients and the providers' Worker callbacks.
-  INTEGRATION_HOST: "stage 73 step 6 (the host's mail) and step 9 (the old host deleted)",
+  // The connections process (CONNECTIONS) answers core's port, the host's own mail on a host of
+  // many clients included (step 6); nothing on Node reaches the old host, which the Workers host
+  // and the files still on the Workers pool keep until step 9 deletes it.
+  INTEGRATION_HOST: "stage 73 step 9 (the old host deleted)",
 });
 
 /** Thrown by a binding the Node host has no version of yet. */

@@ -1,16 +1,22 @@
 // The gatekeeper modules the connections process offers (stage 73). A provider whose module is not
-// here yet still runs as its Worker until its step moves it (the spec's steps 5 to 8).
+// here yet still runs as its Worker until its step moves it (the spec's steps 7 and 8).
 import type { Gatekeeper } from "./gatekeeper.ts";
+import { emailGatekeeper } from "./modules/email.ts";
+import { emailSendGatekeeper } from "./modules/email-send.ts";
 import { fakeGatekeeper } from "./modules/fake.ts";
 import { paymentsGatekeeper } from "./modules/payments.ts";
+import { textGatekeeper } from "./modules/text.ts";
 import { webhookGatekeeper } from "./modules/webhook.ts";
 import { ConnectionsProcess } from "./process.ts";
 import { secretKey } from "./seal.ts";
 import { connectionsBinding, inProcessTransport } from "./transport.ts";
 
 export const GATEKEEPERS: readonly Gatekeeper[] = [
+  emailGatekeeper,
+  emailSendGatekeeper,
   fakeGatekeeper,
   paymentsGatekeeper,
+  textGatekeeper,
   webhookGatekeeper,
 ];
 

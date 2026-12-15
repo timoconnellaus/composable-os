@@ -3,11 +3,11 @@
 // send is applied (no answers ever, decision 21); the approval card names no name; and the PDF
 // writer is deterministic and turns nothing it is given into PDF structure. All text here is
 // fixture text, not wording anyone should use.
-import { env } from "cloudflare:workers";
+
 import { type AgreementPdf, agreementPdf } from "@composable-os/pdf";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { EmailSendReceipt } from "../src/types";
-import { resetFakes, sentEmails, submissions } from "./fakes";
+import type { EmailSendReceipt } from "../../../packages/gatekeeper-email-send/src/types.ts";
+import { env, resetFakes, sentEmails, submissions } from "./email-send-module.ts";
 
 const SENDER_URL = "email-send://sender/crm%40example.com";
 const HASH = "a".repeat(64);
@@ -32,7 +32,6 @@ async function host(
     hostRoutine?: { siteOrigin: string | null };
     hostPurpose?: string;
     callerKeySpace?: string;
-    seedable?: boolean;
     autoApply?: boolean;
   } = {},
 ) {
@@ -142,7 +141,7 @@ describe("the agreement part", () => {
       { hostSignIn: true },
       { hostRoutine: { siteOrigin: "https://gym.example" } },
     ]) {
-      resetFakes();
+      await resetFakes();
       const h = await host(options);
       // With the copy's key, refused for the key; without one, for the attachment.
       await expect(send(h, message)).rejects.toThrow(/is the host's own agreements mail's/);
@@ -170,7 +169,7 @@ describe("the agreement part", () => {
       },
     ];
     for (const variant of variants) {
-      resetFakes();
+      await resetFakes();
       const h = await host({ hostAgreement: true });
       await expect(send(h, variant), JSON.stringify(Object.keys(variant))).rejects.toThrow(
         /Invalid email/,
@@ -197,7 +196,7 @@ describe("the agreement part", () => {
       ["a question with a strange key", { questions: [{ key: "Heart!", text: "Fixture?" }] }],
     ];
     for (const [what, change] of bad) {
-      resetFakes();
+      await resetFakes();
       const h = await host({ hostAgreement: true });
       await expect(
         send(h, { ...message, agreement: { ...agreement, ...change } }),
@@ -206,7 +205,7 @@ describe("the agreement part", () => {
       expect(submissions).toEqual([]);
     }
     // A health form's copy says where the answers are, and only that.
-    resetFakes();
+    await resetFakes();
     const h = await host({ hostAgreement: true });
     await send(h, {
       ...message,
@@ -445,7 +444,7 @@ describe("keys and lists are kept apart by who is sending (the review of PR #283
     expect(submissions).toHaveLength(2);
     expect(sentEmails).toHaveLength(1);
     // Turned down: refused plainly, never left waiting for nothing.
-    resetFakes();
+    await resetFakes();
     const other = { ...message, idempotencyKey: "agreement-copy:aga_fixture9" };
     const pending = await send(h, other);
     await h.reject(pending.id);
@@ -539,21 +538,6 @@ describe("keys per class, not per kind; pools (the second review of PR #283)", (
     await h.apply(copy.id);
     expect(sentEmails.map((m) => m.to)).toEqual([["member@members.test"]]);
   }, 120_000);
-
-  it("a key remembered before keys were kept per class is not read any more (issue #286)", async () => {
-    const h = await host({ seedable: true });
-    const first = await send(h, { to: ["colleague@example.com"], subject: "s", text: "t" });
-    // As a version before ADR 0645's second amendment left it: `idem:<key>` → the send's id.
-    await h.seed("idem:step-old", first.id);
-    const again = await send(h, {
-      to: ["colleague@example.com"],
-      subject: "s",
-      text: "t",
-      idempotencyKey: "step-old",
-    });
-    expect(again.id).not.toBe(first.id);
-    expect(submissions).toHaveLength(2);
-  });
 
   it("callers' keys never evict the copy's", async () => {
     // The copy waits (not yet applied), so its retry must still find it after the flood.

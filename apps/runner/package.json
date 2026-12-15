@@ -27,6 +27,7 @@
     "@composable-os/extension-check": "workspace:*",
     "@composable-os/product": "workspace:*",
     "@composable-os/hosts": "workspace:*",
+    "@composable-os/pdf": "workspace:*",
     "@composable-os/sdk": "workspace:*",
     "kysely": "0.29.8",
     "sucrase": "3.35.0",

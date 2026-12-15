@@ -18,6 +18,7 @@ const OURS = {
   "packages/gatekeeper-microsoft": ["__tests__/upstream-echo.test.ts"],
   "packages/gatekeeper-slack": ["src/upstream-echo.test.ts"],
   "packages/gatekeeper-websearch": ["__tests__/upstream-echo.test.ts"],
+  "packages/gatekeeper-email": ["src/mailbox.ts", "src/parse.ts"],
 };
 
 test("every file of ours inside a synced dir is on its package's keep list", () => {

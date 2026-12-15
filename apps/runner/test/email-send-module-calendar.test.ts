@@ -1,13 +1,13 @@
 // The "add to calendar" file (ADR 0571): made by the gatekeeper from a message's `calendar`, valid
 // iCalendar (RFC 5545), attached to the email only when the send is applied, shown to the approver
 // in one line, and nothing else attachable.
-import { env } from "cloudflare:workers";
-import type { ActionField } from "@composable-os/gatekeeper-interface/gatekeeper";
+
 import { beforeEach, describe, expect, it } from "vitest";
-import { calendarFile, icsTime } from "../src/calendar";
-import { isSignInCodeMessage } from "../src/sign-in";
-import type { EmailSendReceipt } from "../src/types";
-import { resetFakes, sentEmails, submissions } from "./fakes";
+import { calendarFile, icsTime } from "../../../packages/gatekeeper-email-send/src/calendar.ts";
+import { isSignInCodeMessage } from "../../../packages/gatekeeper-email-send/src/sign-in.ts";
+import type { EmailSendReceipt } from "../../../packages/gatekeeper-email-send/src/types.ts";
+import type { ActionField } from "./email-send-module.ts";
+import { env, resetFakes, sentEmails, submissions } from "./email-send-module.ts";
 
 const SENDER_URL = "email-send://sender/crm%40example.com";
 let seq = 0;

@@ -1,6 +1,6 @@
 import { defineWorkersTestConfig } from "@composable-os/config/vitest";
 import { postgresSetupFiles, withPostgres } from "@composable-os/db/testing/vitest";
-import { bundleGatekeeper, FAKE_EMAIL_SERVICE, FAKE_SES_BINDINGS } from "./vitest.gatekeepers.ts";
+import { bundleGatekeeper } from "./vitest.gatekeepers.ts";
 
 /**
  * cos-runner's suite: `include` its test files, with `setupFiles` after the one giving each test
@@ -34,13 +34,6 @@ export const runnerTestConfig = (
           COS_CHECKS_URL: "",
         },
         serviceBindings: {
-          GATEKEEPER_EMAIL_SEND: {
-            name: "cos-gatekeeper-email-send",
-            entrypoint: "GatekeeperVendor",
-          },
-          GATEKEEPER_TEXT: { name: "cos-gatekeeper-text", entrypoint: "GatekeeperVendor" },
-          // What the fake text provider "sent" and the codes, as a member's phone shows them.
-          TEST_TEXT_PHONES: { name: "cos-gatekeeper-text", entrypoint: "FakeTextControl" },
           GATEKEEPER_ACCOUNTING_FAKE: {
             name: "cos-gatekeeper-accounting-fake",
             entrypoint: "GatekeeperVendor",
@@ -49,7 +42,6 @@ export const runnerTestConfig = (
             name: "cos-gatekeeper-booking-system-fake",
             entrypoint: "GatekeeperVendor",
           },
-          TEST_EMAIL_OUTBOX: { name: "fake-email-service", entrypoint: "Outbox" },
           // What a test does to the fake books, as a bookkeeper (or a failing network) would.
           TEST_ACCOUNTING_BOOKS: {
             name: "cos-gatekeeper-accounting-fake",
@@ -62,40 +54,6 @@ export const runnerTestConfig = (
           },
         },
         workers: [
-          {
-            name: "cos-gatekeeper-email-send",
-            modules: true,
-            scriptPath: await bundleGatekeeper("email-send"),
-            compatibilityDate: "2026-09-04",
-            compatibilityFlags: ["allow_irrevocable_stub_storage"],
-            bindings: {
-              ALLOWED_SENDER_DOMAINS: "example.com",
-              INTERNAL_DOMAINS: "example.com",
-              ...FAKE_SES_BINDINGS.bindings,
-            },
-            serviceBindings: FAKE_SES_BINDINGS.serviceBindings,
-            durableObjects: {
-              EMAIL_SEND_GATEKEEPER: { className: "EmailSendGatekeeper", useSQLite: true },
-            },
-          },
-          {
-            name: "cos-gatekeeper-text",
-            modules: true,
-            scriptPath: await bundleGatekeeper("text"),
-            compatibilityDate: "2026-09-04",
-            compatibilityFlags: ["allow_irrevocable_stub_storage"],
-            bindings: {
-              BASE_URL: "http://crm.test/gatekeeper/text",
-              TEXT_PROVIDER: "fake",
-              TEXT_SENDER_NUMBER: "+61400000999",
-              FAKE_WEBHOOK_SECRET: "fake-text-test-secret",
-            },
-            durableObjects: {
-              TEXT_EVENTS: { className: "TextEvents", useSQLite: true },
-              FAKE_TEXT_LEDGER: { className: "FakeTextLedger", useSQLite: true },
-              TEXT_GATEKEEPER: { className: "TextGatekeeper", useSQLite: true },
-            },
-          },
           {
             name: "cos-gatekeeper-accounting-fake",
             modules: true,
@@ -125,12 +83,6 @@ export const runnerTestConfig = (
                 useSQLite: true,
               },
             },
-          },
-          {
-            name: "fake-email-service",
-            modules: [{ type: "ESModule", path: "fake-email.mjs", contents: FAKE_EMAIL_SERVICE }],
-            compatibilityDate: "2026-09-04",
-            durableObjects: { SENT: { className: "Sent", useSQLite: true } },
           },
         ],
       }),

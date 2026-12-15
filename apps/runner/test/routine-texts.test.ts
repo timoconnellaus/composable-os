@@ -34,9 +34,12 @@ import { flag } from "@composable-os/db";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
+import { fakeTextLedger } from "../../../packages/gatekeeper-text/src/fake.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
 import { waitWithJobs } from "./jobs.ts";
 import { meterStatements } from "./statement-meter.ts";
@@ -91,6 +94,7 @@ const shippedHost: ExtensionHost = {
 };
 
 const integrations = integrationRuntime(env);
+const runner = new Runner(executionContext(), env as unknown as Env);
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const SITE = "https://gym.example";
@@ -277,7 +281,7 @@ async function confirmAndText(bookingId: string): Promise<Row> {
   return rowById(text.id);
 }
 
-const sentTo = async (to: string) => (await env.TEST_TEXT_PHONES.sent()).filter((s) => s.to === to);
+const sentTo = async (to: string) => (await fakeTextLedger().sent()).filter((s) => s.to === to);
 
 // The fake provider's webhook, signed as the provider signs it.
 async function webhook(events: unknown[]): Promise<Response> {
@@ -294,7 +298,8 @@ async function webhook(events: unknown[]): Promise<Response> {
     await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${t}.${body}`)),
   );
   const v1 = [...mac].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return env.GATEKEEPER_TEXT.fetch(
+  return runner.gatekeeperFetch(
+    "text",
     new Request("http://crm.test/gatekeeper/text/in/fake", {
       method: "POST",
       headers: { "content-type": "application/json", "x-fake-signature": `t=${t},v1=${v1}` },
@@ -419,7 +424,7 @@ describe("which number is textable (ADR 0673)", { timeout: 60_000 }, () => {
       as(who),
     );
     expect(started.number).not.toContain(phone.to.slice(4, -3));
-    const code = (await env.TEST_TEXT_PHONES.codeFor(phone.to)) as string;
+    const code = (await fakeTextLedger().codeFor(phone.to)) as string;
     expect(code).toMatch(/^\d{6}$/);
     expect(
       await run(
@@ -440,7 +445,7 @@ describe("which number is textable (ADR 0673)", { timeout: 60_000 }, () => {
     const phone = mobile();
     const who = await member("ai-then-checked", phone, mcp);
     await run("me.phone.startCheck", { number: phone.typed }, as(who));
-    const code = (await env.TEST_TEXT_PHONES.codeFor(phone.to)) as string;
+    const code = (await fakeTextLedger().codeFor(phone.to)) as string;
     expect(await run("me.phone.check", { number: phone.typed, code }, as(who))).toEqual({
       checked: true,
     });
@@ -451,7 +456,7 @@ describe("which number is textable (ADR 0673)", { timeout: 60_000 }, () => {
     const phone = mobile();
     const owner = await member("checker", phone);
     await run("me.phone.startCheck", { number: phone.typed }, as(owner));
-    const code = (await env.TEST_TEXT_PHONES.codeFor(phone.to)) as string;
+    const code = (await fakeTextLedger().codeFor(phone.to)) as string;
     await run("me.phone.check", { number: phone.typed, code }, as(owner));
     const other = await member("other", phone);
     const row = await confirmAndText(await booking(other));
@@ -780,7 +785,7 @@ describe("the review of PR #435", { timeout: 60_000 }, () => {
     const phone = mobile();
     const who = await member("guesses", phone);
     await run("me.phone.startCheck", { number: phone.typed }, as(who));
-    const code = (await env.TEST_TEXT_PHONES.codeFor(phone.to)) as string;
+    const code = (await fakeTextLedger().codeFor(phone.to)) as string;
     const wrong = code === "111111" ? "222222" : "111111";
     for (let i = 0; i < 3; i += 1) {
       expect(await run("me.phone.check", { number: phone.typed, code: wrong }, as(who))).toEqual({

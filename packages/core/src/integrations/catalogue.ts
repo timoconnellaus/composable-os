@@ -80,8 +80,8 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
   {
     vendor: "email",
     title: "Inbound email",
-    description: "Receive mail at an address of yours (Cloudflare Email Routing).",
-    connect: "oauth",
+    description: "Receive mail at an address of yours (Amazon SES receiving).",
+    connect: "auto",
     scopes: ["org"],
   },
   {

@@ -24,6 +24,7 @@ import {
   claimRoutineText,
   dropStopTokens,
   evaluateGate,
+  HOST_MAIL_CONNECTION_ID,
   type IntegrationCaller,
   type IntegrationCallResult,
   invoke,
@@ -53,6 +54,7 @@ import { cancelWakeUp, setWakeUp } from "@composable-os/core/queue";
 import type { CrmDb } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { runnerJudge } from "../extensions/ai.ts";
+import { isBuiltInHostMail } from "../integrations/host-mail.ts";
 import { HostQueue, type QueueCaller, type QueueHost } from "../integrations/queue.ts";
 import { adapterFor, type SyncKind } from "../integrations/sync.ts";
 import type {
@@ -93,6 +95,11 @@ interface Meta {
   scope: "personal" | "org";
   ownerUserId: string;
   title: string;
+  /**
+   * The host's built-in mail (ADR 0991): written only by `ensureHostMail`, on the connection
+   * `con_host_mail`, which has no row in core_integration_connection.
+   */
+  builtIn?: true;
 }
 
 interface PendingConnect {
@@ -184,7 +191,8 @@ function isCallableName(method: string): boolean {
   return /^[a-zA-Z][a-zA-Z0-9]{0,60}$/.test(method) && method !== "constructor";
 }
 
-async function loadUser(db: CrmDb, id: string): Promise<ActingUser> {
+/** A user as an operation acts for them (the system user included). */
+export async function loadUser(db: CrmDb, id: string): Promise<ActingUser> {
   if (id === SYSTEM_USER.id) return SYSTEM_USER;
   const row = await db.query
     .selectFrom("core_user")
@@ -207,6 +215,8 @@ export interface HostParts {
   gatekeeper(vendor: string): Gatekeeper;
   /** The public origin for gatekeeper paths (`<origin>/gatekeeper/<vendor>`). */
   origin: string;
+  /** The deployment's own environment, as the process was started with it. */
+  processEnv?: Env;
   /** A hook fired outside any call: the process runs `hookFired` on the connection, locked. */
   fireHook(connectionId: string, hookId: string): Promise<void>;
 }
@@ -279,6 +289,11 @@ export class ConnectionHost {
       ),
       baseUrl: `${this.#parts.origin}/gatekeeper/${vendor}`,
       vars: this.#vars(),
+      ...(this.#parts.processEnv
+        ? {
+            processVars: this.#parts.processEnv as unknown as Record<string, string | undefined>,
+          }
+        : {}),
     };
   }
 
@@ -538,6 +553,42 @@ export class ConnectionHost {
     return { accountLabel: (await gatekeeper.describeAccount(account)).label };
   }
 
+  /**
+   * The host's built-in mail (ADR 0991), kept to `address` (`no-reply@<the client's first verified
+   * sender domain>`), or with no sender while there is none. Only the process's `hostMail` calls
+   * it, on the connection `con_host_mail`, with an address it made from the client's own
+   * environment. The account is email-send's, as an admin's Email sending connection's is, and the
+   * sender is bound as `connection.bindResource` binds one, so its domain is checked against the
+   * client's verified ones. A sender no longer wanted stays bound: an action waiting for approval
+   * keeps its resource, and the gatekeeper refuses it at apply once its domain is not verified.
+   */
+  async ensureHostMail(address: string | null): Promise<{ resource: string } | null> {
+    if (this.#id !== HOST_MAIL_CONNECTION_ID) {
+      throw new Error("Only the host's built-in mail connection keeps the host's mail");
+    }
+    const store = this.#state("meta");
+    let meta = await store.get<Meta>("meta");
+    if (meta && !meta.builtIn) throw new Error("This connection is not the host's built-in mail");
+    // A client that never had a sender gets no state at all.
+    if (!meta && !address) return null;
+    if (!meta) {
+      meta = {
+        connectionId: HOST_MAIL_CONNECTION_ID,
+        vendor: "email-send",
+        scope: "org",
+        ownerUserId: SYSTEM_USER.id,
+        title: "Your host's mail",
+        builtIn: true,
+      };
+      await store.put("meta", meta);
+      this.#metaCache = meta;
+    }
+    if (!address) return null;
+    if (!(await this.#accountMarker())) await store.put("connected", true);
+    const bound = await this.bindResource(`email-send://sender/${encodeURIComponent(address)}`);
+    return { resource: bound.key };
+  }
+
   async disconnect(): Promise<void> {
     const meta = await this.#meta();
     const gatekeeper = this.#parts.gatekeeper(meta.vendor);
@@ -650,7 +701,7 @@ export class ConnectionHost {
       ownerUserId: meta.ownerUserId,
       facetKey: record.key,
       resourceTitle: record.title,
-      builtInHostMail: false,
+      builtInHostMail: isBuiltInHostMail(this.#env, meta),
       apply: (facetKey, action, stoppable) => this.applyOutbound(facetKey, action, stoppable),
       reject: async (facetKey, action) => {
         await this.rejectOutbound(facetKey, action);
@@ -731,6 +782,13 @@ export class ConnectionHost {
     const meta = await this.#meta();
     if (meta.scope === "personal" && input.caller.userId !== meta.ownerUserId) {
       throw new Error("A personal connection is used only by its owner's actors");
+    }
+    // The built-in mail sends the host's own mail only (ADR 0991): the system user, from host
+    // code. No person, assistant, agent, MCP client, automation or extension: none can name it
+    // anyway (it has no connection row), and this holds if one ever could. A person's send would
+    // apply at once (people's outbound actions are auto), and nobody set this address up.
+    if (meta.builtIn && input.caller.userId !== SYSTEM_USER.id) {
+      throw new Error("Your host's mail sends only the host's own mail");
     }
     if (!isCallableName(input.method)) throw new Error("Not a session method");
     const user = await loadUser(this.#db, input.caller.userId);

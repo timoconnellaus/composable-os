@@ -14,13 +14,4 @@ export const ON_WORKERS: Record<string, string> = {
     "stage 73 step 9: the accounting fake (its connection's books)",
   "test/accounting-outbox.test.ts": "stage 73 step 9: the accounting fake (its connection's books)",
   "test/booking-system-fake.test.ts": "stage 73 step 9: the booking system fake gatekeeper",
-  "test/bookings-held.test.ts": "stage 73 step 6: the email-send gatekeeper",
-  "test/bookings-messages.test.ts": "stage 73 step 6: the email-send gatekeeper",
-  "test/forms-links.test.ts": "stage 73 step 6: the email-send gatekeeper",
-  "test/notification-delivery.test.ts":
-    "stage 73 step 6: the email-send gatekeeper, and Slack (deleted at step 9)",
-  "test/routine-mail-reads.test.ts": "stage 73 step 6: the email-send gatekeeper",
-  "test/routine-mail.test.ts": "stage 73 step 6: the email-send gatekeeper",
-  "test/routine-messages.test.ts": "stage 73 step 6: the email-send gatekeeper",
-  "test/routine-texts.test.ts": "stage 73 step 5: the text gatekeeper",
 };

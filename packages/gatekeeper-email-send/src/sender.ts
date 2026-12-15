@@ -33,32 +33,6 @@ export function senderFromUrl(url: unknown): string {
   return `${address.slice(0, at)}@${address.slice(at + 1).toLowerCase()}`;
 }
 
-/**
- * Whether this gatekeeper serves a host of many clients (`SENDER_DOMAINS_PER_CLIENT`, stage 66):
- * then a sender is allowed only on the domains the host gives for the client of the session, the
- * bind or the apply, and `ALLOWED_SENDER_DOMAINS` is never read (it would be every client's).
- */
-export function sendsPerClient(env: { SENDER_DOMAINS_PER_CLIENT?: string }): boolean {
-  return env.SENDER_DOMAINS_PER_CLIENT === "true";
-}
-
-const DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-const MAX_CLIENT_DOMAINS = 100;
-
-/**
- * The client's verified sender domains as the host gave them (a list of lowercase domains), or
- * null when it gave none or anything else: never a guess, so a malformed answer allows nothing.
- */
-export function clientSenderDomains(value: unknown): string[] | null {
-  if (!Array.isArray(value) || value.length > MAX_CLIENT_DOMAINS) return null;
-  const out: string[] = [];
-  for (const domain of value) {
-    if (typeof domain !== "string" || domain.length > 253 || !DOMAIN.test(domain)) return null;
-    out.push(domain);
-  }
-  return out;
-}
-
 /** The refusal when the host gave no domain for the client: nothing is sent. */
 export const NO_CLIENT_SENDER_DOMAINS =
   "Refused: this business has no verified sender domain, so email is not sent from it. The " +
@@ -85,7 +59,7 @@ export function assertSenderAllowed(sender: string, allowedDomains: string | und
   if (allowed.length === 0) {
     throw new Error(
       "No sender domains are configured for email sending: an administrator must set " +
-        "ALLOWED_SENDER_DOMAINS on the cos-gatekeeper-email-send Worker.",
+        "ALLOWED_SENDER_DOMAINS for the connections process.",
     );
   }
   const domain = domainOf(sender);

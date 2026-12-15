@@ -2,10 +2,10 @@
 // queued. Who the host drops is left out (the receipt says how many), nobody left is the plain
 // refusal, and a stoppable email goes to each recipient on their own, ending with their own stop
 // link, which the approver and the caller never see. The host's own mail is not asked here.
-import { env } from "cloudflare:workers";
+
 import { beforeEach, describe, expect, it } from "vitest";
-import type { EmailSendReceipt } from "../src/types";
-import { resetFakes, sentEmails, submissions } from "./fakes";
+import type { EmailSendReceipt } from "../../../packages/gatekeeper-email-send/src/types.ts";
+import { env, resetFakes, sentEmails, submissions } from "./email-send-module.ts";
 
 const SENDER_URL = "email-send://sender/crm%40example.com";
 const LINK_A = "https://gym.example/stop?t=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
