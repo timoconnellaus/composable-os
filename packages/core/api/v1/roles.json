@@ -374,6 +374,21 @@
       ]
     },
     {
+      "permission": "feedback:review",
+      "pack": "feedback",
+      "label": "Feedback: review the app on local development and staging, leave comments on its screens, and answer the questions about them",
+      "restricted": true,
+      "operations": [
+        "x.feedback.commentAdd",
+        "x.feedback.commentDone",
+        "x.feedback.commentGet",
+        "x.feedback.commentList",
+        "x.feedback.commentMove",
+        "x.feedback.commentWait",
+        "x.feedback.replyAdd"
+      ]
+    },
+    {
       "permission": "jobs:prices",
       "pack": "jobs",
       "label": "Jobs: see and set prices, costs and rates on jobs, approve and void lines, and download what is unbilled",
@@ -532,6 +547,7 @@
     "dailychecks": "general",
     "deals": "general",
     "equipment": "general",
+    "feedback": "general",
     "forms": "general",
     "jobs": "general",
     "knowledge": "general",
