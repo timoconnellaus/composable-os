@@ -361,6 +361,50 @@ describe("a client's own domain on CloudFront (stage 70 step 7)", () => {
     expect(aws.tenants.size).toBe(0);
   });
 
+  it("keeps the rules of a client's own domain: no bare domain, none under the fleet's, one client each, the TXT naming it", async () => {
+    const { aws, ctx, txt } = await world();
+    for (const c of ["gym", "yoga"]) {
+      await addClient(ctx, { id: c, settings: { COS_PRODUCT: "fixture-b" } });
+    }
+    await expect(hostnameCommand(ctx, "add", "gym", "gymexample.com")).rejects.toThrow(
+      /bare|apex|subdomain/,
+    );
+    await expect(hostnameCommand(ctx, "add", "gym", "www.staging.example.app")).rejects.toThrow(
+      /fleet's domain/,
+    );
+    expect(await hostnameCommand(ctx, "add", "gym", "www.gym.example.com")).toBe(0);
+    await expect(hostnameCommand(ctx, "add", "yoga", "www.gym.example.com")).rejects.toThrow(
+      /Taken/,
+    );
+    const tenant = [...aws.tenants.values()][0];
+    if (tenant) tenant.certificate = "issued";
+    // Its TXT names another client: refused, nothing changed.
+    txt["_cos-client.www.gym.example.com"] = ["cos-client=staging:yoga"];
+    await expect(hostnameCommand(ctx, "verify", "gym", "www.gym.example.com")).rejects.toThrow(
+      /names another client/,
+    );
+    expect(
+      (await listHostnames(registry, gym)).find((h) => h.hostname === "www.gym.example.com")
+        ?.verified,
+    ).toBe(false);
+  });
+
+  it("makes a staff hostname on the client's own domain its address once verified, the fleet's one gone", async () => {
+    const { aws, ctx, txt } = await world();
+    await addClient(ctx, { id: "gym", settings: { COS_PRODUCT: "fixture-b" } });
+    expect(
+      await hostnameCommand(ctx, "add", "gym", "admin.gym.example.com", { surface: "staff" }),
+    ).toBe(0);
+    const tenant = [...aws.tenants.values()][0];
+    if (tenant) tenant.certificate = "issued";
+    txt["_cos-client.admin.gym.example.com"] = ["cos-client=staging:gym"];
+    expect(await hostnameCommand(ctx, "verify", "gym", "admin.gym.example.com")).toBe(0);
+    const staff = (await listHostnames(registry, gym)).filter((h) => h.surface === "staff");
+    expect(staff).toEqual([
+      expect.objectContaining({ hostname: "admin.gym.example.com", verified: true, primary: true }),
+    ]);
+  });
+
   it("refuses a domain another fleet's tenant serves", async () => {
     const { aws, ctx } = await world();
     await addClient(ctx, { id: "gym", settings: { COS_PRODUCT: "fixture-b" } });

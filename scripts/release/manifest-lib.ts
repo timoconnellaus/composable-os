@@ -76,7 +76,7 @@ export function parseJsonc(text: string): unknown {
 export type WranglerConfig = Record<string, any>;
 
 export interface DeployablePackage {
-  /** Repository-relative directory, e.g. `apps/operator`. */
+  /** Repository-relative directory, e.g. `apps/checks`. */
   dir: string;
   role: WorkerRole;
   config: WranglerConfig;
@@ -108,10 +108,10 @@ export interface DeployablePackage {
  * (the Composable OS site, ADR 0191) is deployed on its own by .github/workflows/marketing.yml, the
  * docs site (ADR 0930) by .github/workflows/docs.yml. The proof of the Postgres handle through
  * Hyperdrive (apps/pg-proof, stage 67) is a measurement, deployed only by hand by its own
- * scripts/deploy.mjs. The operator's Worker (apps/operator, stage 66 step 7, ADR 0618) and cos-front (apps/front, step 8, ADR 0619) are released as `fleet` Workers: optional, and deployed only on a deployment
- * whose state is a fleet's (packages/release fleet.ts), never on a single-client one, as is the checks
- * sandbox (apps/checks, stage 87 step 4, ADR 1092): cos-checks and its container, whose image
- * release.yml pushes to the fleet's account.
+ * scripts/deploy.mjs. The checks sandbox (apps/checks, stage 87 step 4, ADR 1092) is released as a
+ * `fleet` Worker: optional, and deployed only on a deployment whose state is a fleet's, never on a
+ * single-client one. The operator's Worker (apps/operator) is gone: on AWS the operator is a
+ * process of the host image (stage 70).
  */
 const NOT_RELEASED = new Set([
   "apps/app",
@@ -209,7 +209,7 @@ export function checkAiGateway(dir: string, value: unknown): AiGatewayConfig {
 }
 
 function roleOf(dir: string): WorkerRole {
-  if (dir === "apps/operator" || dir === "apps/front" || dir === "apps/checks") {
+  if (dir === "apps/checks") {
     return "fleet";
   }
   if (dir.startsWith("packages/gatekeeper-")) return "gatekeeper";
