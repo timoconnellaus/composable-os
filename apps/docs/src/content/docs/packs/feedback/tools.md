@@ -49,6 +49,7 @@ Add a review comment on an element of a screen of the running app, as review mod
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
+| `number` | number or null | yes |   | The comment's number, its pin's: 1 up as they are made |
 | `title` | string or null | yes |   |   |
 | `words` | string or null | yes |   |   |
 | `state` | `"open"`, `"seen"`, `"working"`, `"fixed"`, `"done"` | yes |   |   |
@@ -97,6 +98,7 @@ Review comments, newest change first: by default every comment not done; narrow 
 | --- | --- | --- | --- | --- |
 | `comments` | array of object | yes |   |   |
 | `comments[].id` | string | yes |   |   |
+| `comments[].number` | number or null | yes |   | The comment's number, its pin's: 1 up as they are made |
 | `comments[].title` | string or null | yes |   |   |
 | `comments[].words` | string or null | yes |   |   |
 | `comments[].state` | `"open"`, `"seen"`, `"working"`, `"fixed"`, `"done"` | yes |   |   |
@@ -144,6 +146,7 @@ One review comment with everything it keeps (the words, the element's chain of n
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
+| `number` | number or null | yes |   | The comment's number, its pin's: 1 up as they are made |
 | `title` | string or null | yes |   |   |
 | `words` | string or null | yes |   |   |
 | `state` | `"open"`, `"seen"`, `"working"`, `"fixed"`, `"done"` | yes |   |   |
@@ -211,6 +214,7 @@ Move a review comment: to seen (you have read it), working (on it now), fixed (w
 | --- | --- | --- | --- | --- |
 | `comment` | object | yes |   |   |
 | `comment.id` | string | yes |   |   |
+| `comment.number` | number or null | yes |   | The comment's number, its pin's: 1 up as they are made |
 | `comment.title` | string or null | yes |   |   |
 | `comment.words` | string or null | yes |   |   |
 | `comment.state` | `"open"`, `"seen"`, `"working"`, `"fixed"`, `"done"` | yes |   |   |
@@ -270,6 +274,7 @@ Mark a review comment done: the reviewer agrees it is right now. A person's own 
 | --- | --- | --- | --- | --- |
 | `comment` | object | yes |   |   |
 | `comment.id` | string | yes |   |   |
+| `comment.number` | number or null | yes |   | The comment's number, its pin's: 1 up as they are made |
 | `comment.title` | string or null | yes |   |   |
 | `comment.words` | string or null | yes |   |   |
 | `comment.state` | `"open"`, `"seen"`, `"working"`, `"fixed"`, `"done"` | yes |   |   |
@@ -330,6 +335,7 @@ Reply in a review comment's thread. `asks: true` makes it a question for the rev
 | --- | --- | --- | --- | --- |
 | `comment` | object | yes |   |   |
 | `comment.id` | string | yes |   |   |
+| `comment.number` | number or null | yes |   | The comment's number, its pin's: 1 up as they are made |
 | `comment.title` | string or null | yes |   |   |
 | `comment.words` | string or null | yes |   |   |
 | `comment.state` | `"open"`, `"seen"`, `"working"`, `"fixed"`, `"done"` | yes |   |   |
@@ -388,6 +394,7 @@ What changed in the review since `cursor`: comments added, moved, replied to or 
 | --- | --- | --- | --- | --- |
 | `changes` | array of object | yes |   | Oldest change first; lastChange says what it was |
 | `changes[].id` | string | yes |   |   |
+| `changes[].number` | number or null | yes |   | The comment's number, its pin's: 1 up as they are made |
 | `changes[].title` | string or null | yes |   |   |
 | `changes[].words` | string or null | yes |   |   |
 | `changes[].state` | `"open"`, `"seen"`, `"working"`, `"fixed"`, `"done"` | yes |   |   |

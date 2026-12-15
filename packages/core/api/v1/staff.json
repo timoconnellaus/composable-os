@@ -125485,6 +125485,13 @@
           "id": {
             "type": "string"
           },
+          "number": {
+            "description": "The comment's number, its pin's: 1 up as they are made",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "title": {
             "type": [
               "string",
@@ -125668,6 +125675,7 @@
         },
         "required": [
           "id",
+          "number",
           "title",
           "words",
           "state",
@@ -125745,6 +125753,13 @@
             "properties": {
               "id": {
                 "type": "string"
+              },
+              "number": {
+                "description": "The comment's number, its pin's: 1 up as they are made",
+                "type": [
+                  "number",
+                  "null"
+                ]
               },
               "title": {
                 "type": [
@@ -125929,6 +125944,7 @@
             },
             "required": [
               "id",
+              "number",
               "title",
               "words",
               "state",
@@ -126075,6 +126091,13 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "number": {
+            "description": "The comment's number, its pin's: 1 up as they are made",
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "title": {
             "type": [
@@ -126388,6 +126411,7 @@
         },
         "required": [
           "id",
+          "number",
           "title",
           "words",
           "state",
@@ -126462,6 +126486,13 @@
               "properties": {
                 "id": {
                   "type": "string"
+                },
+                "number": {
+                  "description": "The comment's number, its pin's: 1 up as they are made",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
                 },
                 "title": {
                   "type": [
@@ -126646,6 +126677,7 @@
               },
               "required": [
                 "id",
+                "number",
                 "title",
                 "words",
                 "state",
@@ -126746,6 +126778,13 @@
             "properties": {
               "id": {
                 "type": "string"
+              },
+              "number": {
+                "description": "The comment's number, its pin's: 1 up as they are made",
+                "type": [
+                  "number",
+                  "null"
+                ]
               },
               "title": {
                 "type": [
@@ -126930,6 +126969,7 @@
             },
             "required": [
               "id",
+              "number",
               "title",
               "words",
               "state",
@@ -127095,6 +127135,13 @@
                 "id": {
                   "type": "string"
                 },
+                "number": {
+                  "description": "The comment's number, its pin's: 1 up as they are made",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
                 "title": {
                   "type": [
                     "string",
@@ -127278,6 +127325,7 @@
               },
               "required": [
                 "id",
+                "number",
                 "title",
                 "words",
                 "state",
@@ -127384,6 +127432,13 @@
             "properties": {
               "id": {
                 "type": "string"
+              },
+              "number": {
+                "description": "The comment's number, its pin's: 1 up as they are made",
+                "type": [
+                  "number",
+                  "null"
+                ]
               },
               "title": {
                 "type": [
@@ -127568,6 +127623,7 @@
             },
             "required": [
               "id",
+              "number",
               "title",
               "words",
               "state",

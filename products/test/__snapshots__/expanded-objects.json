@@ -4591,6 +4591,12 @@
   "feedback.comment": {
     "description": "What a reviewer said is wrong with one element of a screen, with the element's names, the screen's address, width, theme and platform, who made it, recent errors and a picture. Open, seen, working on it, fixed or done; replies thread under it.",
     "fields": {
+      "number": {
+        "description": "The comment's number, 1 up in the order comments are made: its pin's, and how the reviewer and the agent name it.",
+        "label": "Number",
+        "readOnly": true,
+        "type": "number"
+      },
       "title": {
         "description": "The first line of what was said, set when the comment is made.",
         "label": "Comment",
@@ -4870,6 +4876,9 @@
     },
     "icon": "message-square",
     "indexes": [
+      [
+        "number"
+      ],
       [
         "state",
         "changedAt"

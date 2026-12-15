@@ -20,12 +20,13 @@ What a reviewer said is wrong with one element of a screen, with the element's n
 | Title field | `title` |
 | Listed in | no menu: reached by links and search |
 | Behaviours | [`states`](/reference/behaviours/#states) |
-| Indexes | `state, changedAt`; `screen, state`; `changedAt`; `lastReplyAsks` |
+| Indexes | `number`; `state, changedAt`; `screen, state`; `changedAt`; `lastReplyAsks` |
 
 ### Fields
 
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
+| `number` | `number` | Number |   | read-only | The comment's number, 1 up in the order comments are made: its pin's, and how the reviewer and the agent name it. |
 | `title` | `text` | Comment |   | read-only | The first line of what was said, set when the comment is made. |
 | `words` | `longText` | What is wrong |   | read-only | What the reviewer said, as they wrote it. |
 | `state` | `select` | State |   | one of `open`, `seen`, `working`, `fixed`, `done`; default `"open"` |   |
