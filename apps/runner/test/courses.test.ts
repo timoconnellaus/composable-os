@@ -12,7 +12,6 @@
 // open; logged with Programs' own tools; none for someone without access) and 14 (a draft over
 // MCP; its publish request is queued for a person, ADR 0480).
 
-import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
   type AutomationTestReport,
@@ -27,6 +26,7 @@ import {
   setVideoHost,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   COURSES_HOOKS_CALL,
@@ -36,8 +36,10 @@ import {
 import type { Outline } from "../../../packs/courses/outline.ts";
 import { automationHost } from "../src/automations/host.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, host, newCustomer, refusal, run } from "./helpers.ts";
 import { waitWithJobs } from "./jobs.ts";
 import { packFiles } from "./pack-files.ts";
@@ -74,9 +76,7 @@ const shippedHost: ExtensionHost = {
 const BASE = "https://host.test/api/v1/media/fake-stream";
 const stream = createFakeStream({ baseUrl: BASE, autoReady: true });
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 const RETURN = "https://studio.test/thanks";
 const COURSE = "courses.course";
 const BUNDLE = "courses.bundle";

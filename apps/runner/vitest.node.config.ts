@@ -28,6 +28,9 @@ export default defineNodeTestConfig({
     APP_ORIGIN: "http://crm.test",
     INTEGRATIONS_FAKE_PROVIDER: "true",
     TURNSTILE_SECRET_KEY: "",
+    // The payments module's fake provider (stage 73 step 4), off localhost with its own secret.
+    PAYMENTS_FAKE_PROVIDER: "true",
+    PAYMENTS_FAKE_WEBHOOK_SECRET: "fake-payments-test-secret",
   },
   test: {
     exclude: Object.keys(ON_WORKERS),

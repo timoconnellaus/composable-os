@@ -141,3 +141,18 @@ export function waitWithJobs<T>(
     return check();
   }, options);
 }
+
+/**
+ * `vi.waitFor` with the due jobs run before each look (stage 73 step 4): a provider's verified
+ * event reaches the host through its `connection-event` job, which the worker runs; here the
+ * test does, as often as it looks.
+ */
+export function waitDelivered<T>(
+  check: () => T | Promise<T>,
+  options?: Parameters<typeof vi.waitFor>[1],
+): Promise<T> {
+  return vi.waitFor(async () => {
+    await drainJobs();
+    return check();
+  }, options);
+}

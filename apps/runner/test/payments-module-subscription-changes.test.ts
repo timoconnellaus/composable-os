@@ -3,31 +3,34 @@
 // the next period with nothing prorated; a pause from now or later until a date, ended early; and
 // none of them reaching the provider until the action is applied (an agent's session waits for a
 // person). The Stripe provider's requests against recorded shapes (no real Stripe).
-import { env, exports } from "cloudflare:workers";
-import type { ActionDescription } from "@composable-os/gatekeeper-interface/gatekeeper";
-import { ActionApplyError, ActionOutcomeUnknownError } from "@composable-os/gatekeeper-kit/actions";
+
 import { describe, expect, it, vi } from "vitest";
-import { type FakeLedgerState, fakeLedger } from "../src/fake.js";
-import { advanceFakeSubscription } from "../src/routes.js";
-import { StripeProvider } from "../src/stripe.js";
+import {
+  ActionApplyError,
+  ActionOutcomeUnknownError,
+} from "../../../packages/gatekeeper-payments/src/errors.ts";
+import type { FakeLedgerState } from "../../../packages/gatekeeper-payments/src/fake.ts";
+import { StripeProvider } from "../../../packages/gatekeeper-payments/src/stripe.ts";
 import type {
   PaymentsCheckout,
   PaymentsEvent,
   PaymentsSubscriptionChangeReceipt,
-} from "../src/types.js";
+} from "../../../packages/gatekeeper-payments/src/types.ts";
+import type { ActionDescription } from "../src/connections/gatekeeper.ts";
+import {
+  advanceFake,
+  fakeLedger,
+  host as openHost,
+  paymentsFetch,
+  unique,
+} from "./payments-module.ts";
 
 const RETURN_URL = "https://gym.example.com/account";
 const DAY = 86_400_000;
 
-let counter = 0;
-function unique(prefix: string): string {
-  return `${prefix}_${Date.now().toString(36)}${(counter++).toString(36)}`;
-}
-
 /** A session; the host's own orders call by default (plan changes and pauses are the host's only). */
 async function host(asHost = true) {
-  const stub = env.TEST_HOST.getByName(unique("host"));
-  await stub.open("fake", asHost);
+  const stub = await openHost("fake", asHost);
   await stub.bindAndEnable();
   return stub;
 }
@@ -42,7 +45,7 @@ async function eventsFor(h: Host, id: string): Promise<SubscriptionEvent[]> {
 }
 
 async function ledgerSubscription(id: string) {
-  const state = (await fakeLedger(env as never).state()) as FakeLedgerState;
+  const state = (await fakeLedger().state()) as FakeLedgerState;
   const sub = state.subscriptions.find((s) => s.subscriptionId === id);
   if (!sub) throw new Error("no fake subscription");
   return sub;
@@ -61,7 +64,7 @@ async function started(h: Host, id: string) {
       idempotencyKey: `sub-${id}`,
     },
   ])) as PaymentsCheckout;
-  const answer = await exports.default.fetch(
+  const answer = await paymentsFetch(
     new Request(checkout.url, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -162,7 +165,7 @@ describe("a plan change at the fake provider", () => {
     expect(paid?.invoice?.amountPaid).toBeGreaterThan(2900);
     expect(paid?.invoice?.amountPaid).toBeLessThanOrEqual(3000);
     // The next renewal is the new price.
-    await advanceFakeSubscription(env as never, sub.ref, "renew");
+    await advanceFake(sub.ref, "renew");
     await vi.waitFor(async () => expect(await eventsFor(h, id)).toHaveLength(6));
     // The renewal's invoice, whichever of its two events was recorded last.
     const renewal = (await eventsFor(h, id)).slice(4).find((e) => e.trigger === "invoice_paid");
@@ -173,7 +176,7 @@ describe("a plan change at the fake provider", () => {
     const h = await host();
     const id = unique("sbs");
     const sub = await started(h, id);
-    await advanceFakeSubscription(env as never, sub.ref, "card_declines");
+    await advanceFake(sub.ref, "card_declines");
     const receipt = (await h.call("changeSubscription", [
       change(id, sub.ref),
     ])) as PaymentsSubscriptionChangeReceipt;
@@ -182,8 +185,8 @@ describe("a plan change at the fake provider", () => {
     const failed = (await eventsFor(h, id))[2];
     expect(failed?.trigger).toBe("invoice_payment_failed");
     expect(failed?.subscription).toMatchObject({ status: "active", amount: 3000 });
-    await advanceFakeSubscription(env as never, sub.ref, "card_works");
-    await advanceFakeSubscription(env as never, sub.ref, "recover");
+    await advanceFake(sub.ref, "card_works");
+    await advanceFake(sub.ref, "recover");
     await vi.waitFor(async () => expect(await eventsFor(h, id)).toHaveLength(5));
     expect((await eventsFor(h, id))[3]?.subscription.amount).toBe(6000);
   });
@@ -199,7 +202,7 @@ describe("a plan change at the fake provider", () => {
     await vi.waitFor(async () => expect(await eventsFor(h, id)).toHaveLength(3));
     expect((await eventsFor(h, id))[2]?.subscription.amount).toBe(2000);
     expect((await ledgerSubscription(id)).invoices).toHaveLength(1);
-    await advanceFakeSubscription(env as never, sub.ref, "renew");
+    await advanceFake(sub.ref, "renew");
     await vi.waitFor(async () => expect(await eventsFor(h, id)).toHaveLength(5));
     expect(
       (await eventsFor(h, id)).slice(3).find((e) => e.trigger === "invoice_paid")?.invoice
@@ -231,8 +234,8 @@ describe("a pause at the fake provider", () => {
       subscription: { status: "paused" },
     });
     // No renewal while paused.
-    await expect(advanceFakeSubscription(env as never, sub.ref, "renew")).rejects.toThrow(/paused/);
-    await advanceFakeSubscription(env as never, sub.ref, "pause_ends");
+    await expect(advanceFake(sub.ref, "renew")).rejects.toThrow(/paused/);
+    await advanceFake(sub.ref, "pause_ends");
     await vi.waitFor(async () => expect(await eventsFor(h, id)).toHaveLength(5));
     const [resumed, paid] = (await eventsFor(h, id)).slice(3);
     expect(resumed?.trigger).toBe("resumed");
@@ -266,7 +269,7 @@ describe("a pause at the fake provider", () => {
     ])) as PaymentsSubscriptionChangeReceipt;
     await h.apply(withdrawn.id);
     await vi.waitFor(async () => expect((await ledgerSubscription(id)).pauseAt).toBeNull());
-    await expect(advanceFakeSubscription(env as never, sub.ref, "pause_starts")).rejects.toThrow();
+    await expect(advanceFake(sub.ref, "pause_starts")).rejects.toThrow();
   });
 
   it("refuses malformed pauses and changes before anything is queued", async () => {
@@ -703,7 +706,7 @@ describe("what the gatekeeper says came of an action, and voiding at the fake pr
     ])) as PaymentsSubscriptionChangeReceipt;
     await expect(h.apply(refused.id)).rejects.toThrow(/^\[apply-outcome:refused\] /);
     // A pending upgrade voided: the fake's price stays, its open invoice gone.
-    await advanceFakeSubscription(env as never, sub.ref, "card_declines");
+    await advanceFake(sub.ref, "card_declines");
     const up = (await h.call("changeSubscription", [
       change(id, sub.ref),
     ])) as PaymentsSubscriptionChangeReceipt;
@@ -735,7 +738,7 @@ describe("what the gatekeeper says came of an action, and voiding at the fake pr
     const h = await host();
     const id = unique("sbs");
     const sub = await started(h, id);
-    await advanceFakeSubscription(env as never, sub.ref, "card_declines");
+    await advanceFake(sub.ref, "card_declines");
     const up = (await h.call("changeSubscription", [
       change(id, sub.ref),
     ])) as PaymentsSubscriptionChangeReceipt;

@@ -1,5 +1,5 @@
-import { ActionApplyError, ActionOutcomeUnknownError } from "@composable-os/gatekeeper-kit/actions";
 import { describe, expect, it } from "vitest";
+import { ActionApplyError, ActionOutcomeUnknownError } from "../src/errors.js";
 import { formatMinor } from "../src/money.js";
 import { signatureHeader } from "../src/signature.js";
 import { mapStripeEvent, StripeProvider, verifyStripeWebhook } from "../src/stripe.js";

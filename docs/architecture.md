@@ -850,7 +850,7 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   credentials (AES-GCM, bound to the client, connection and name), action journal and inbound events
   are the client's `core_connection_*` tables (migration 1790); its wake-ups are `connection-wake`
   jobs on the queue of our own. Gatekeepers are modules of our own interface
-  (`connections/gatekeeper.ts`): the fake provider and the inbound webhooks so far, the rest still
+  (`connections/gatekeeper.ts`): the fake provider, the inbound webhooks and payments so far, the rest still
   their Workers through the old host until their steps. An inbound request passes through web
   unchanged; a verified event is stored with its id in one transaction with the `connection-event`
   job that delivers it (at least once, applied once by its id).
@@ -964,8 +964,8 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   is exempt. A connected server that addresses people by its own ids cannot be checked.
 - **Gatekeepers we wrote**: `gatekeeper-email-send` (its transport is Amazon SES v2 in Sydney,
   `sesTransport`, signed with the box's role, since stage 71), `gatekeeper-slack-post`,
-  `gatekeeper-webhook` (a module of the connections process since stage 73, no longer a Worker),
-  `gatekeeper-text` (texts, above).
+  `gatekeeper-webhook` and `gatekeeper-payments` (modules of the connections process since stage 73
+  steps 3 and 4, no longer Workers), `gatekeeper-text` (texts, above).
   `gatekeeper-accounting` (stage 61, ADR 0880) is the **accounting contract** every accounting
   gatekeeper serves, not a gatekeeper of its own: the session's types and input checks, the shared
   facet (`AccountingGatekeeper`, which applies each write once by the host's reference, refuses
@@ -3294,12 +3294,18 @@ one order again with a token of which only the hash is stored. `order.start`, `o
 
 Payments ([ADR 0429](adr/0429-payments-gatekeeper-verified-events-and-refunds.md)) go through
 `gatekeeper-payments`, one gatekeeper with Stripe and a fake provider behind a provider-neutral
-interface, on the org's own account; its keys are its own Worker secrets. `order.checkout` opens
-the provider's hosted page for what `chargeFor` says and sends the buyer back to a listed origin;
-coming back changes nothing. The gatekeeper verifies the provider's webhook and delivers a typed
-event to the integration host's `PaymentSink`, which stores it in `core_payment_event` and applies
-it with `order.applyPaymentEvent { provider, eventId }`: the operation reads the event the host
-stored, so no input can describe a payment, and retries on `order_stale`. The minute cron expires
+interface, on the org's own account. Since stage 73 step 4 it is a module of the connections
+process (`apps/runner/src/connections/modules/payments.ts`): a business's Stripe keys are set through
+its configurator (`setStripeKeys`) and sealed in `core_connection_secret`, opened only in that
+process; on a host of one business the process's own `STRIPE_*` stand in until then, and on a host
+of many none do. `order.checkout` opens the provider's hosted page for what `chargeFor` says and
+sends the buyer back to a listed origin; coming back changes nothing. The gatekeeper verifies the
+provider's webhook and stores the event with its id, in one transaction with the
+`connection-event` job that delivers it: the job records it in `core_payment_event` and applies it
+with `order.applyPaymentEvent { provider, eventId }`: the operation reads the event the host
+stored, so no input can describe a payment, and retries on `order_stale`. Its refunds and other
+actions are journalled in `core_connection_action`; the fake provider's books are the bound fake
+resource's own rows in `core_connection_state`. The minute cron expires
 unpaid orders and applies anything left; the daily maintenance tells admins about late payments
 and overdue balances. A refund is the gatekeeper's outbound action `payments.refund`, always
 reviewed and approved only by a person with `orders:refund`; the order is `refunded` when the

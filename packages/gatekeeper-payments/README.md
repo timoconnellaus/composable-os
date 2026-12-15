@@ -1,17 +1,26 @@
 # @composable-os/gatekeeper-payments
 
-The payments gatekeeper (Worker `cos-gatekeeper-payments`), part of stage 25 (orders and payments).
-It is provider-neutral: the org takes money on the payment provider's own hosted page, and this
-Worker opens that page, reads its outcome, submits refunds for approval and delivers the provider's
-verified payment and refund events to the hook the CRM's integration host bound. For payments in
-person (stage 50, ADR 0774) it registers card readers to the account and puts the host's payments
-on them; the reader is driven from the server, so nothing of the provider's runs on the tablet.
+The payments gatekeeper's provider code, part of stage 25 (orders and payments). It is
+provider-neutral: the org takes money on the payment provider's own hosted page, and the gatekeeper
+opens that page, reads its outcome, submits refunds for approval and stores the provider's verified
+payment and refund events for the host. For payments in person (stage 50, ADR 0774) it registers
+card readers to the account and puts the host's payments on them; the reader is driven from the
+server, so nothing of the provider's runs on the tablet.
 
-- **Keys are Worker secrets of this gatekeeper only.** The Stripe secret key and webhook signing
-  secret are set on `cos-gatekeeper-payments` and never leave it. The host, the CRM and extension
-  code never see them.
-- **Card details never reach this Worker or the CRM.** The customer types them on the provider's
-  page. This Worker sees only amounts, currencies, the host's ids and the provider's references.
+Since stage 73 step 4 it is a module of the connections process
+(`apps/runner/src/connections/modules/payments.ts`, ADR 1310 decision 17), not a Worker: the
+`cos-gatekeeper-payments` Worker, its `PaymentsEvents` and `FakePaymentsLedger` Durable Objects and
+its Workers tests are deleted. This package keeps the provider code (Stripe and the fake provider),
+the routes, the input guards, the action descriptions' helpers and the types agents code against,
+with no Worker imports.
+
+- **Keys are the connection's, sealed.** A business's Stripe secret key and webhook signing secret
+  are set through the configurator (`setStripeKeys`), sealed in `core_connection_secret` with the
+  connections process's key and never read back. Only the connections process opens them; web,
+  worker, extension code and anyone reading the database never see them. On a host of one
+  business, the process's own `STRIPE_*` settings stand in until the connection has its own.
+- **Card details never reach the host.** The customer types them on the provider's page. The
+  gatekeeper sees only amounts, currencies, the host's ids and the provider's references.
 
 One real provider (Stripe) and one fake provider for development and tests, behind one interface
 (`PaymentProvider` in [`src/provider.ts`](src/provider.ts)). It is auto-provisioned (no connect
@@ -21,18 +30,13 @@ flow).
 
 | Export | What it is |
 | --- | --- |
-| `GatekeeperVendor` (also the default export) | The vendor entrypoint. Its `fetch` serves the public routes. `describe()` reports `displayName: "Payments"`, `autoProvisionsAccount: true`, `providesAuth: false`; `createAccount()` mints a `PaymentsAccount`; `connectAccount()` throws. |
-| `PaymentsAccount` | The account (`GatekeeperUser`). `getGatekeeperClassFor("payments://merchant/<provider>")` returns the facet class; `startResourceConfigurator("payments://merchant/:provider")` returns `{ iframeHtml, ui }`. |
-| `PaymentsGatekeeper` | The per-provider gatekeeper facet (Durable Object class, `Gatekeeper<PaymentsSession>`, props `{ provider }`). Holds the refund action journal. |
-| `PaymentsHookController` | The `HookController` the session passes to `bindHook()` (props `{ provider }`). |
-| `PaymentsEvents` | The Durable Object per provider (`idFromName(provider)`): seen event ids, recent events, the hook's initiator and its delivery queue. |
-| `FakePaymentsLedger` | The fake provider's books (`idFromName("fake")`): checkouts, refunds, subscriptions, fake card readers and payouts. |
-| `FakePaymentsControl` | What a test does to the fake provider's payouts (fake on only; a service binding, no route). |
-| `PaymentsVerifier` | The trivial `GatekeeperUserVerifier` (every collaborator may observe). |
-| `PaymentsConfiguratorUi` | The configurator's `ui` capability. |
-
-The agent- and host-facing types are in [`src/types.d.ts`](src/types.d.ts) (also exported as
-`@composable-os/gatekeeper-payments/types`), served by `getTypeScriptTypes()`.
+| `./provider` | `PaymentProvider`, the settings a connection reads (`PaymentsSettings`), whether a provider is available and why not. |
+| `./stripe` | The Stripe provider over `fetch`, and the mapping of Stripe's events, payouts and balance transactions. |
+| `./fake` | The fake provider and its books (`FakePaymentsLedger`, over a synchronous key-value snapshot of the resource's own keys, `src/kv.ts`). |
+| `./routes` | The routes under `/gatekeeper/payments/*` as plain requests and answers: the webhooks, the fake pages. |
+| `./validate` | The guards on every session input. |
+| `./errors` | `ActionApplyError`, `ActionOutcomeUnknownError` and the `[apply-outcome:…]` tag core reads. |
+| `./types` | The agent- and host-facing types ([`src/types.d.ts`](src/types.d.ts)), served by the gatekeeper's `types()`. |
 
 ## Resource
 
@@ -40,17 +44,21 @@ One grantable type, **Payment account**, URL pattern `payments://merchant/:provi
 `payments://merchant/stripe` or `payments://merchant/fake`. The suggested binding name is
 `PAYMENTS`, the session type `PaymentsSession`, the hook type `PaymentsEventHook`.
 
-`getGatekeeperClassFor` refuses `fake` unless `PAYMENTS_FAKE_PROVIDER` is `"true"`, and `stripe`
-unless the `STRIPE_SECRET_KEY` secret is set, each with an error saying what to set.
+Binding refuses `fake` unless `PAYMENTS_FAKE_PROVIDER` is `"true"`, and `stripe` until the
+connection has a Stripe secret key (or, on a host of one business, the process has one), each with
+an error saying what to set.
 
-The configurator `ui` has `providers()` → `[{ name, title, available }]` (never a key) and
-`resourceUrl(provider)`. The iframe is an inert fallback; there is no configurator spec module.
+The configurator has `providers` → `[{ name, title, available }]` (never a key),
+`resourceUrl(provider)`, and `setStripeKeys({ secretKey, webhookSecret?, account? })`, which checks
+their form (`sk_…` or `rk_…`, `whsec_…`, `acct_…`), seals them and answers
+`{ ok, webhookUrl }`. No method reads a key back.
 
 ## Routes
 
-All under `BASE_URL` (trailing slashes stripped), served by the default entrypoint's `fetch`. The
-CRM proxies `https://<crm-origin>/gatekeeper/payments/*` here. A request outside the base path, or
-to an unknown path, is `404`.
+All under `<origin>/gatekeeper/payments`. The web process passes each request to the connections
+process unchanged (body bytes and headers), so a signature is checked where the secret is. A
+request outside the base path, to an unknown path, or for a provider no connection has bound, is
+`404`.
 
 | Route | Answer |
 | --- | --- |
@@ -60,13 +68,13 @@ to an unknown path, is `404`.
 | `POST {base}/fake/pay/:ref` | Pay or cancel on the fake page (fake on only). |
 | `GET {base}/fake/reader/:ref` | A fake card reader's screen (fake on only): the payment on it, with Tap card, Decline and Cancel. `404` for an unknown reader. |
 | `POST {base}/fake/reader/:ref` | `outcome=tap`, `decline` or `cancel` at the fake reader (fake on only); `303` back to its screen. |
-| (no route) | The fake ledger is read only through its own binding: a route would show every checkout and its return address (a guest's order link) on a public staging host (ADR 0458). |
+| (no route) | The fake ledger is read by no route: a route would show every checkout and its return address (a guest's order link) on a public staging host (ADR 0458). |
 
 Webhook answers:
 
 | Answer | When |
 | --- | --- |
-| `200 {"ok":true}` | Verified, stored and queued for the hook (if one is enabled). |
+| `200 {"ok":true}` | Verified and stored under its id, in one transaction with the `connection-event` job that delivers it to its order. A delivery of several events stores each under `<id>#<n>`. |
 | `200 {"ok":true,"duplicate":true}` | Verified, but the provider event id was seen before: acknowledged, not delivered again. |
 | `200 {"ok":true,"ignored":true}` | Verified, but an event type this gatekeeper does not map. Nothing is stored. |
 | `401 {"ok":false,"error":"<reason>"}` | Missing, malformed or wrong signature, a timestamp more than 300 s from now, an unparseable body, or no signing secret configured. Nothing is stored or delivered. |
@@ -81,8 +89,8 @@ keys are ignored. The comparison is constant time (`crypto.subtle.verify`).
 
 | Route | Header | Secret |
 | --- | --- | --- |
-| `/in/stripe` | `Stripe-Signature` | `STRIPE_WEBHOOK_SECRET` |
-| `/in/fake` | `X-Fake-Signature` | the `FAKE_WEBHOOK_SECRET` secret, or `fake-payments-dev-secret` when unset (localhost only) |
+| `/in/stripe` | `Stripe-Signature` | the connection's sealed webhook secret (or the process's `STRIPE_WEBHOOK_SECRET` on a host of one business) |
+| `/in/fake` | `X-Fake-Signature` | the process's `PAYMENTS_FAKE_WEBHOOK_SECRET`, or `fake-payments-dev-secret` when unset (localhost only) |
 
 ### Stripe events
 
@@ -110,7 +118,7 @@ interface PaymentsSession {
   createCheckout(input: PaymentsCheckoutInput): Promise<PaymentsCheckout>; // observation, no approval
   getPayment(ref: string): Promise<PaymentsPayment>;                       // observation
   refund(input: PaymentsRefundInput): Promise<PaymentsRefundReceipt>;      // action payments.refund
-  subscribe(hook: PaymentsEventHook): Promise<void>;                       // bindHook
+  subscribe(hook: PaymentsEventHook): Promise<void>;                       // kept; binds nothing
   // …the subscription methods below, and the card readers (ADR 0774):
   registerReader(input): Promise<PaymentsReaderChangeReceipt>;  // host only; action payments.reader.register
   removeReader(input): Promise<PaymentsReaderChangeReceipt>;    // host only; action payments.reader.remove
@@ -173,9 +181,8 @@ Stripe is sent, are exactly as before.
 `getPayment(ref)` records an observation and returns `{ provider, ref, status: "open" | "paid" |
 "expired", orderId, amount, currency, paymentRef }`.
 
-`subscribe(hook)` asks the host to bind a hook (`Receive payment events (<provider>)`). Once a human
-approves and the host calls `controller.enable(initiator, target)`, the provider's `PaymentsEvents`
-DO stores the initiator; `controller.disable()` forgets it and cancels pending deliveries.
+`subscribe(hook)` binds nothing since stage 73 step 4: a bound payment account already delivers
+every verified event to the host (Events, below).
 
 ### Subscriptions (stage 32a, ADRs 0485 and 0486)
 
@@ -236,18 +243,18 @@ type PaymentsEvent =
   | { kind: "reader"; provider; eventId; readerRef; checkoutRef | null; outcome: "failed" | "cancelled"; failureCode | null; occurredAt };
 ```
 
-Currencies are upper case, amounts minor units, `occurredAt` ISO 8601. For each new event the DO
-calls `initiator.startHook()`, records an observation `Payment event <kind>` (amounts, ids and
-currency only: never an email or card data), then calls `callback.receiveEvent(event)`. Delivery
-runs from the DO's alarm through the kit's `HookDeliveryQueue`: a failing hook is retried with
-backoff and dropped after 8 attempts with a warning that quotes nothing. Each provider keeps its
-last 100 events and the event ids of the last 30 days (at most 10,000) for replay dedupe.
+Currencies are upper case, amounts minor units, `occurredAt` ISO 8601. Each verified event is
+stored once under its provider id in `core_connection_event`, with the `connection-event` job that
+delivers it (apps/runner's `connections/deliver.ts`): the host records it against its order
+(`recordPaymentEvent`) and applies it once. A repeat of an id is acknowledged and not stored again.
+There is no hook to bind: a bound payment account delivers every verified event, so `subscribe()`
+is kept for agents written to it and does nothing.
 
 ## The refund action
 
 `refund(input)` validates `{ orderId, paymentRef, amount, currency, reason (1 to 500 characters),
 refundId (1 to 64) }` and submits an action of kind `{ tag: "payments.refund", label: "Refund a
-payment" }`. It is never auto-approvable (`getAutoApprovableActions()` returns `[]`), and nothing is
+payment" }`. It is journalled in `core_connection_action`, is never auto-approvable, and nothing is
 sent until the host applies it. It returns `{ status: "pending" | "sent", id }`.
 
 The approver sees a title like `Refund 25.00 AUD on order ord_x` (minor units formatted with the
@@ -255,14 +262,14 @@ currency's digits) and the fields Provider, Order, Payment, Amount (`25.00 AUD (
 units)`), Reason and Refund id, shown literally (`descriptionIsComplete: true`,
 `implementsRevert: false`).
 
-- **apply** calls the provider's `refund` once (`claimBeforeApply`, so a crash mid-call is never
-  replayed). A refusal before anything was refunded (a Stripe 4xx, the fake refusing an over-refund)
+- **apply** calls the provider's `refund` once: the journal row is claimed before the call, so a
+  claim found by a later apply is an unknown outcome, never a second call. A refusal before anything was refunded (a Stripe 4xx, the fake refusing an over-refund)
   fails it terminally (`ActionApplyError`). A 5xx or network failure is an unknown outcome
   (`ActionOutcomeUnknownError`): it is never retried blindly, and the approver should check the
   provider before submitting it again. A Stripe 429 is a plain error, left pending for a retry,
   which the idempotency key makes safe.
 - **reject** sends nothing.
-- **revert** throws: a refund cannot be taken back.
+- There is no revert: a refund cannot be taken back (`implementsRevert: false`).
 
 ## Stripe
 
@@ -288,10 +295,12 @@ type and code, never its message.
 
 ## The fake provider
 
-On only when `PAYMENTS_FAKE_PROVIDER` is `"true"`, and off localhost only with its own
-`FAKE_WEBHOOK_SECRET`. For development, tests and staging (an environment marked `live: false`).
+On only when `PAYMENTS_FAKE_PROVIDER` is `"true"`, off localhost only with its own
+`PAYMENTS_FAKE_WEBHOOK_SECRET`, and never on a host of many businesses. For development, tests and
+staging (an environment marked `live: false`). Its books are the bound fake resource's own keys in
+the client's schema (`core_connection_state`), each call run one at a time over a snapshot of them.
 
-- `createCheckout` records a checkout in `FakePaymentsLedger` (ref `fcs_…`, expiring in 30
+- `createCheckout` records a checkout in the fake's books (ref `fcs_…`, expiring in 30
   minutes) and returns `url = {base}/fake/pay/<ref>`.
 - `GET {base}/fake/pay/:ref` is a self-contained page ("Fake payment page", no external assets, no
   card fields) showing the description and amount, with a **Pay** form (`outcome=pay`) and a
@@ -317,7 +326,7 @@ On only when `PAYMENTS_FAKE_PROVIDER` is `"true"`, and off localhost only with i
   refund the ledger holds once (`fpo_…`, lines `ftx_…`), each payment with a development fee of
   1.75% and 30 minor units (not any provider's price). In development, a first page of
   `listPayouts` pays out everything settled before today, arriving today. Tests drive it through
-  `FakePaymentsControl` (a service binding, never a route): `makePayout` (with extra lines, a
+  the books directly (`fakePaymentsLedger(db)` in the module, never a route): `makePayout` (with extra lines, a
   dispute, an adjustment or a charge the host never saw, a skew so its lines do not sum, or one made
   by hand with no lines), `makePayouts`, `failPayout` (the next payout carries its money as a
   `payout_reversal` line naming it), `configurePayoutReads` (`unavailable`, `error`, `revoked`, a
@@ -332,36 +341,29 @@ On only when `PAYMENTS_FAKE_PROVIDER` is `"true"`, and off localhost only with i
 
 ## Environment
 
+The connections process's own settings, read for the client (on a host of many businesses, none of
+them: each business sets its own keys):
+
 | Variable | Meaning |
 | --- | --- |
-| `BASE_URL` | The public base, e.g. `https://crm.example.com/gatekeeper/payments`. Builds the fake page URLs and the route prefix. Empty means `http://localhost:5173/gatekeeper/payments`. |
 | `STRIPE_API_BASE` | The Stripe API base. Empty means `https://api.stripe.com`. |
-| `STRIPE_ACCOUNT` | A Stripe connected account id, sent as `Stripe-Account`. Empty means the key's own account. |
-| `PAYMENTS_FAKE_PROVIDER` | `"true"` turns the fake provider on, but off localhost only when the `FAKE_WEBHOOK_SECRET` secret is set (the default secret is public, ADR 0485). Default `"false"`. |
+| `STRIPE_ACCOUNT` | A Stripe connected account id, sent as `Stripe-Account`, under the connection's own (`setStripeKeys`'s `account`). Empty means the key's own account. |
+| `STRIPE_SECRET_KEY` | The Stripe secret (or restricted) key, under the connection's sealed one. Without either, the Stripe account is refused. |
+| `STRIPE_WEBHOOK_SECRET` | The `whsec_…` secret of the Stripe webhook endpoint posting to `{base}/in/stripe`, under the connection's sealed one. Without either, every Stripe delivery is `401`. |
+| `PAYMENTS_FAKE_PROVIDER` | `"true"` turns the fake provider on, but off localhost only when `PAYMENTS_FAKE_WEBHOOK_SECRET` is set (the default secret is public, ADR 0485). Default `"false"`. |
+| `PAYMENTS_FAKE_WEBHOOK_SECRET` | The fake provider's signing secret. Unset means `fake-payments-dev-secret`, accepted only when the host's origin is `http://localhost` or `http://127.0.0.1` (the CRM's dev server and e2e). |
 
-| Secret (optional, `wrangler secret put`) | Meaning |
-| --- | --- |
-| `STRIPE_SECRET_KEY` | The Stripe secret (or restricted) key. Without it the Stripe account is refused. |
-| `STRIPE_WEBHOOK_SECRET` | The `whsec_…` secret of the Stripe webhook endpoint posting to `{base}/in/stripe`. Without it every Stripe delivery is `401`. |
-| `FAKE_WEBHOOK_SECRET` | The fake provider's signing secret. Not set by a person: the installer and `cos deploy` generate it, once, for a deployment that turns the fake on (only an environment marked `live: false` may), never print it and keep it on later deploys (issue #217). Unset means `fake-payments-dev-secret`, accepted only when `BASE_URL` is `http://localhost` or `http://127.0.0.1` (the CRM's dev server and e2e). |
-
-The secrets are declared for the release manifest in [`deploy-inputs.json`](deploy-inputs.json)
-and typed in [`src/env.d.ts`](src/env.d.ts). Bindings: `PAYMENTS_EVENTS` (`PaymentsEvents`),
-`FAKE_PAYMENTS` (`FakePaymentsLedger`). Compatibility flag `allow_irrevocable_stub_storage` (the
-stored initiator).
+The public base is the host's origin with `/gatekeeper/payments` (`APP_ORIGIN`).
 
 ## Development
 
 ```sh
-pnpm --filter @composable-os/gatekeeper-payments typecheck   # wrangler types --check + tsc
-pnpm --filter @composable-os/gatekeeper-payments test        # workerd, @cloudflare/vitest-plugin
-pnpm --filter @composable-os/gatekeeper-payments build       # wrangler deploy --dry-run
+pnpm --filter @composable-os/gatekeeper-payments typecheck
+pnpm --filter @composable-os/gatekeeper-payments test        # Node: Stripe's mapping, tax, the upstream echo
 ```
 
-The tests run `__tests__/worker.ts`, which re-exports the Worker and adds `TestHost` (a Durable
-Object that plays the integration host through `ctx.facets`) and `TestInitiator`. The test config
-turns the fake provider on and sets test-only Stripe secrets; the Stripe provider's HTTP calls are
+The gatekeeper itself is tested in apps/runner in Node: `test/payments-module-*.test.ts` drive the
+module against an in-memory context (`test/payments-module.ts`), as the Worker's test host did, and
+`payments.test.ts`, `subscriptions.test.ts`, `shop.test.ts` and the rest drive it through the real
+host and the connections process, with the fake provider on. The Stripe provider's HTTP calls are
 tested with an injected `fetch`.
-
-No capnweb-validate decorators: the CRM's Vite dev server runs this Worker as an auxiliary worker
-and cannot transform them, so every RPC input is checked by hand (`src/validate.ts`).

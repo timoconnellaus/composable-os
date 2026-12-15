@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import { defineWorkersTestConfig } from "@composable-os/config/vitest";
 import { postgresSetupFiles, withPostgres } from "@composable-os/db/testing/vitest";
 import { bundleGatekeeper, FAKE_EMAIL_SERVICE, FAKE_SES_BINDINGS } from "./vitest.gatekeepers.ts";
@@ -39,9 +38,6 @@ export const runnerTestConfig = (
             name: "cos-gatekeeper-email-send",
             entrypoint: "GatekeeperVendor",
           },
-          GATEKEEPER_PAYMENTS: { name: "cos-gatekeeper-payments", entrypoint: "GatekeeperVendor" },
-          // What a test does to the fake provider's payouts, as the provider would (stage 52 step 4).
-          TEST_PAYMENTS: { name: "cos-gatekeeper-payments", entrypoint: "FakePaymentsControl" },
           GATEKEEPER_TEXT: { name: "cos-gatekeeper-text", entrypoint: "GatekeeperVendor" },
           // What the fake text provider "sent" and the codes, as a member's phone shows them.
           TEST_TEXT_PHONES: { name: "cos-gatekeeper-text", entrypoint: "FakeTextControl" },
@@ -80,25 +76,6 @@ export const runnerTestConfig = (
             serviceBindings: FAKE_SES_BINDINGS.serviceBindings,
             durableObjects: {
               EMAIL_SEND_GATEKEEPER: { className: "EmailSendGatekeeper", useSQLite: true },
-            },
-          },
-          {
-            name: "cos-gatekeeper-payments",
-            modules: true,
-            scriptPath: await bundleGatekeeper("payments"),
-            compatibilityDate: "2026-09-04",
-            compatibilityFlags: ["allow_irrevocable_stub_storage"],
-            bindings: {
-              BASE_URL: "http://crm.test/gatekeeper/payments",
-              PAYMENTS_FAKE_PROVIDER: "true",
-              FAKE_WEBHOOK_SECRET: "fake-payments-test-secret",
-              STRIPE_API_BASE: "",
-              STRIPE_ACCOUNT: "",
-            },
-            durableObjects: {
-              PAYMENTS_EVENTS: { className: "PaymentsEvents", useSQLite: true },
-              FAKE_PAYMENTS: { className: "FakePaymentsLedger", useSQLite: true },
-              PAYMENTS_GATEKEEPER: { className: "PaymentsGatekeeper", useSQLite: true },
             },
           },
           {

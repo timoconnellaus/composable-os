@@ -5,26 +5,26 @@
 // transactions are mapped without the bank account, and a key that may not read them answers
 // `unavailable` instead of failing.
 
-import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { fakeLedger } from "../src/fake.js";
-import { StripeProvider, stripePayoutLineRead, stripePayoutRead } from "../src/stripe.js";
-import type { PaymentsPayoutLinePage, PaymentsPayoutPage } from "../src/types.js";
-
-let counter = 0;
-function unique(prefix: string): string {
-  return `${prefix}_${Date.now().toString(36)}${(counter++).toString(36)}`;
-}
+import {
+  StripeProvider,
+  stripePayoutLineRead,
+  stripePayoutRead,
+} from "../../../packages/gatekeeper-payments/src/stripe.ts";
+import type {
+  PaymentsPayoutLinePage,
+  PaymentsPayoutPage,
+} from "../../../packages/gatekeeper-payments/src/types.ts";
+import { fakeLedger, host as openHost, unique } from "./payments-module.ts";
 
 async function host(asHost = true) {
-  const stub = env.TEST_HOST.getByName(unique("host"));
-  await stub.open("fake", asHost);
+  const stub = await openHost("fake", asHost);
   return stub;
 }
 
 /** A paid checkout in the fake ledger, as the hosted page leaves it. */
 async function paid(amount: number, currency = "AUD") {
-  const ledger = fakeLedger(env);
+  const ledger = fakeLedger();
   const checkout = await ledger.createCheckout({
     orderId: unique("ord"),
     amount,
@@ -40,7 +40,7 @@ async function paid(amount: number, currency = "AUD") {
 
 describe("the fake provider's payouts", () => {
   it("pays out each payment and refund once, with its fee, and lists them a page at a time", async () => {
-    const ledger = fakeLedger(env);
+    const ledger = fakeLedger();
     await ledger.configurePayoutReads({ auto: false, pageSize: 2, reads: "ok" });
     const a = await paid(10_000);
     const b = await paid(2_000);
@@ -101,7 +101,7 @@ describe("the fake provider's payouts", () => {
   });
 
   it("answers a refusal as unavailable, and fails as a provider fails", async () => {
-    const ledger = fakeLedger(env);
+    const ledger = fakeLedger();
     const h = await host();
     await ledger.configurePayoutReads({ reads: "unavailable" });
     expect(await h.call("listPayouts", [{ since: "2026-04-01" }])).toMatchObject({
@@ -358,7 +358,7 @@ describe("Stripe's payouts", () => {
 
 describe("the fake provider's failures and cursors", () => {
   it("a failed payout's money comes back in the next payout as a reversal line naming it", async () => {
-    const ledger = fakeLedger(env);
+    const ledger = fakeLedger();
     await ledger.configurePayoutReads({ auto: false, pageSize: 100, reads: "ok" });
     const first = await ledger.makePayout({
       currency: "AUD",

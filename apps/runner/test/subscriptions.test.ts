@@ -5,7 +5,6 @@
 // action and shows only once the provider's event says so. What is subscribed to is the online
 // plan fixture (packages/core/test/fixtures/onlineplan), reconciled as a shipped pack would be.
 
-import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
   applyPlan,
@@ -14,18 +13,20 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { flag, jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { manifestSchema, toManifest } from "@composable-os/sdk";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import planExtension from "../../../packages/core/test/fixtures/onlineplan/index.ts";
 import { signatureHeader } from "../../../packages/gatekeeper-payments/src/signature.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, unique } from "./helpers.ts";
+import { waitDelivered } from "./jobs.ts";
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 const RETURN = "https://shop.test/account";
 /** The fake provider's signing secret in these tests (vitest.config.ts): off localhost it needs one. */
 const FAKE_SECRET = "fake-payments-test-secret";
@@ -168,7 +169,7 @@ describe("a subscription through the fake provider", () => {
       }),
     );
     expect(page.status).toBe(303);
-    await vi.waitFor(
+    await waitDelivered(
       async () => expect((await subscription(started.subscriptionId))?.state).toBe("trialing"),
       { timeout: 15_000 },
     );
@@ -228,7 +229,7 @@ describe("a subscription through the fake provider", () => {
     // Not signed with the provider's secret: refused at the gatekeeper, nothing changes.
     expect((await deliver(renewal, "not-the-secret")).status).toBe(401);
     expect((await deliver(renewal)).status).toBe(200);
-    await vi.waitFor(
+    await waitDelivered(
       async () => {
         const order = await rawSql.first(
           "SELECT state, total, period_start FROM core_order WHERE subscription_id = ?",
@@ -249,7 +250,7 @@ describe("a subscription through the fake provider", () => {
       { id: started.subscriptionId, reason: "Asked by phone" },
       staff(admin),
     );
-    await vi.waitFor(
+    await waitDelivered(
       async () =>
         expect(flag((await subscription(started.subscriptionId))?.cancel_at_period_end)).toBe(true),
       { timeout: 15_000 },

@@ -81,9 +81,9 @@ rows and statements from each statement's cursor (`cursor.rowsRead`, `cursor.row
 | `GmailHookDriver`, `ChatHookDriver`, `OutlookHookDriver` | gatekeeper-google, gatekeeper-microsoft | mailbox or space | yes |
 | `EmailAddress` | gatekeeper-email | address | yes |
 | `WebhookEndpoint` | gatekeeper-webhook (`WEBHOOK_ENDPOINT`) | endpoint | yes |
-| `PaymentsEvents` | gatekeeper-payments (`PAYMENTS_EVENTS`) | provider (`"stripe"`) | yes |
+| `PaymentsEvents` | gatekeeper-payments (`PAYMENTS_EVENTS`), deleted in stage 73 step 4 | provider (`"stripe"`) | yes |
 | `FakeAccount`, `FakeProvider`, `FakeGatekeeper` | cos-runner | address, account | development and tests only (`GATEKEEPER_FAKE` is never deployed) |
-| `FakePaymentsLedger` | gatekeeper-payments (`FAKE_PAYMENTS`) | deployment | only with `PAYMENTS_FAKE_PROVIDER=true` |
+| `FakePaymentsLedger` | gatekeeper-payments (`FAKE_PAYMENTS`), deleted in stage 73 step 4 | deployment | only with `PAYMENTS_FAKE_PROVIDER=true` |
 | `FakeAccountingBooks` | gatekeeper-accounting `wrangler.fake.jsonc` | deployment | development and tests only |
 | `TestHost`, `TestHooks`, `TrackerHost`, `Sent`, `Conformance*` | test workers | test | never deployed |
 

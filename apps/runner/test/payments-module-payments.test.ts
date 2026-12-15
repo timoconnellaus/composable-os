@@ -1,57 +1,57 @@
-import { env, exports } from "cloudflare:workers";
-import type {
-  ActionDescription,
-  ActionField,
-} from "@composable-os/gatekeeper-interface/gatekeeper";
 import { describe, expect, it, vi } from "vitest";
-import { type FakeLedgerState, fakeLedger } from "../src/fake.js";
-import { assertProviderAvailable, unavailableReason } from "../src/provider.js";
-import { signatureHeader } from "../src/signature.js";
+import type { ActionDescription } from "../src/connections/gatekeeper.ts";
+import { paymentsGatekeeper } from "../src/connections/modules/payments.ts";
+import {
+  BASE,
+  FAKE_SECRET,
+  fakeLedger,
+  memoryStore,
+  host as openHost,
+  paymentsFetch,
+  recentEvents,
+  STRIPE_SECRET,
+  unique,
+  VARS,
+} from "./payments-module.ts";
+
+type ActionField = NonNullable<ActionDescription["fields"]>[number];
+
+/** A payments account of its own, its sealed keys in memory. */
+function accountWith(vars: Record<string, string> = VARS) {
+  const secrets = new Map<string, string>();
+  const account = {
+    connectionId: unique("con"),
+    vendor: "payments",
+    account: memoryStore(),
+    secrets: {
+      get: async (name: string) => secrets.get(name) ?? null,
+      put: async (name: string, value: string) => void secrets.set(name, value),
+      delete: async (name: string) => void secrets.delete(name),
+    },
+    baseUrl: BASE,
+    vars,
+  };
+  return { account, secrets };
+}
+
+import type { FakeLedgerState } from "../../../packages/gatekeeper-payments/src/fake.ts";
+import {
+  assertProviderAvailable,
+  unavailableReason,
+} from "../../../packages/gatekeeper-payments/src/provider.ts";
+import { signatureHeader } from "../../../packages/gatekeeper-payments/src/signature.ts";
 import type {
   PaymentsCheckout,
   PaymentsCheckoutInput,
   PaymentsEvent,
   PaymentsPayment,
   PaymentsRefundReceipt,
-} from "../src/types.js";
+} from "../../../packages/gatekeeper-payments/src/types.ts";
 
-// vitest.config.ts sets BASE_URL with a trailing slash, which the Worker strips.
-const BASE = "https://crm.example.com/gatekeeper/payments";
-const FAKE_SECRET = "fake-payments-test-secret";
-const STRIPE_SECRET = "whsec_test_0123456789abcdef";
 const RETURN_URL = "https://shop.example.com/orders/return?o=1";
 
-// The RPC stub types of entrypoints returned over RPC collapse; these are the shapes used here.
-type Ui = {
-  providers(): Promise<{ name: string; title: string; available: boolean }[]>;
-  resourceUrl(provider: unknown): Promise<string>;
-};
-type Account = {
-  describe(): Promise<{ displayName: string }>;
-  getSupportedResources(): Promise<{ urlPattern: string; title: string; grantable?: boolean }[]>;
-  getGatekeeperClassFor(url: string): Promise<unknown>;
-  startResourceConfigurator(pattern: string): Promise<{ iframeHtml: string; ui: Ui }>;
-};
-const vendor = exports.GatekeeperVendor as unknown as {
-  describe(): Promise<{
-    displayName: string;
-    autoProvisionsAccount?: boolean;
-    providesAuth?: boolean;
-  }>;
-  createAccount(): Promise<Account>;
-  connectAccount(callback: unknown): Promise<unknown>;
-  getSupportedResources(): Promise<{ urlPattern: string; title: string; grantable?: boolean }[]>;
-  getTypeScriptTypes(): Promise<string>;
-};
-
-let counter = 0;
-function unique(prefix: string): string {
-  return `${prefix}_${Date.now().toString(36)}${(counter++).toString(36)}`;
-}
-
 async function host(provider: "fake" | "stripe" = "fake") {
-  const stub = env.TEST_HOST.getByName(unique("host"));
-  await stub.open(provider);
+  const stub = await openHost(provider);
   return stub;
 }
 type Host = Awaited<ReturnType<typeof host>>;
@@ -77,7 +77,7 @@ function payPath(checkout: PaymentsCheckout): string {
 }
 
 function submitPage(checkout: PaymentsCheckout, fields: Record<string, string>): Promise<Response> {
-  return exports.default.fetch(
+  return paymentsFetch(
     new Request(checkout.url, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -98,11 +98,11 @@ async function eventsFor(h: Host, orderId: string): Promise<MoneyEvent[]> {
 
 async function ledger(): Promise<FakeLedgerState> {
   // Through the ledger's own binding: no route serves it (ADR 0458).
-  return (await fakeLedger(env as never).state()) as FakeLedgerState;
+  return (await fakeLedger().state()) as FakeLedgerState;
 }
 
 function post(path: string, body: string, headers: Record<string, string>): Promise<Response> {
-  return exports.default.fetch(
+  return paymentsFetch(
     new Request(`${BASE}${path}`, {
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
@@ -131,28 +131,24 @@ async function paidCheckout(
 
 describe("the vendor and account", () => {
   it("describes an auto-provisioned vendor with one grantable resource type", async () => {
-    const description = await vendor.describe();
-    expect(description).toMatchObject({
+    expect(paymentsGatekeeper.describe()).toEqual({
       displayName: "Payments",
       autoProvisionsAccount: true,
-      providesAuth: false,
     });
-    const resources = await vendor.getSupportedResources();
-    expect(resources).toEqual([
+    const { account } = accountWith();
+    expect(await paymentsGatekeeper.supportedResources(account)).toEqual([
       expect.objectContaining({
         urlPattern: "payments://merchant/:provider",
         title: "Payment account",
         grantable: true,
       }),
     ]);
-    await expect(vendor.connectAccount({})).rejects.toThrow(/auto-provisioned/);
-    const account = await vendor.createAccount();
-    expect((await account.describe()).displayName).toBe("Payments");
-    expect(await account.getSupportedResources()).toEqual(resources);
+    expect(paymentsGatekeeper.beginConnect).toBeUndefined();
+    expect(await paymentsGatekeeper.describeAccount(account)).toEqual({ label: "Payments" });
   });
 
-  it("serves self-contained session types", async () => {
-    const types = await vendor.getTypeScriptTypes();
+  it("serves self-contained session types", () => {
+    const types = paymentsGatekeeper.types();
     for (const name of [
       "PaymentsSession",
       "PaymentsEventHook",
@@ -168,17 +164,17 @@ describe("the vendor and account", () => {
   });
 
   it("refuses URLs that are not payment account URLs", async () => {
-    const account = await vendor.createAccount();
+    const { account } = accountWith();
     for (const url of [
       "payments://merchant/paypal",
       "payments://merchant/stripe/x",
       "https://example.com",
     ]) {
-      await expect(account.getGatekeeperClassFor(url)).rejects.toThrow(/payment account URL/);
+      await expect(paymentsGatekeeper.bind(account, url)).rejects.toThrow(/payment account URL/);
     }
-    await expect(account.startResourceConfigurator("https://other/*")).rejects.toThrow(
-      /Unsupported/,
-    );
+    await expect(
+      paymentsGatekeeper.configure?.(account, "https://other/*", "providers", []),
+    ).rejects.toThrow(/Unsupported/);
   });
 
   it("refuses the fake provider when it is off, and Stripe without a secret key", () => {
@@ -186,7 +182,7 @@ describe("the vendor and account", () => {
       /PAYMENTS_FAKE_PROVIDER=true/,
     );
     expect(() => assertProviderAvailable({ PAYMENTS_FAKE_PROVIDER: "false" }, "stripe")).toThrow(
-      /STRIPE_SECRET_KEY/,
+      /Stripe is not set up/,
     );
     expect(
       unavailableReason({ PAYMENTS_FAKE_PROVIDER: "false", STRIPE_SECRET_KEY: "sk_x" }, "stripe"),
@@ -194,35 +190,73 @@ describe("the vendor and account", () => {
     expect(unavailableReason({ PAYMENTS_FAKE_PROVIDER: "true" } as never, "fake")).toBeUndefined();
   });
 
-  it("offers a configurator capability naming the providers this deployment has", async () => {
-    const account = await vendor.createAccount();
-    const { iframeHtml, ui } = await account.startResourceConfigurator(
-      "payments://merchant/:provider",
-    );
-    expect(iframeHtml).toContain("Payment account");
-    expect(await ui.providers()).toEqual([
+  it("offers a configurator naming the providers this deployment has", async () => {
+    const { account } = accountWith();
+    const configure = (method: string, args: unknown[] = []) =>
+      paymentsGatekeeper.configure?.(account, "payments://merchant/:provider", method, args);
+    expect(await configure("providers")).toEqual([
       { name: "stripe", title: "Stripe", available: true },
       { name: "fake", title: "Fake provider (development)", available: true },
     ]);
-    expect(await ui.resourceUrl("fake")).toBe("payments://merchant/fake");
-    await expect(ui.resourceUrl("paypal")).rejects.toThrow(/provider/);
+    expect(await configure("resourceUrl", ["fake"])).toBe("payments://merchant/fake");
+    await expect(configure("resourceUrl", ["paypal"])).rejects.toThrow(/provider/);
+    await expect(configure("readKeys")).rejects.toThrow(/Not a configurator method/);
+  });
+
+  it("seals the business's Stripe keys through the configurator alone, never giving them back", async () => {
+    // A process with no Stripe keys of its own: the client's own make Stripe available.
+    const { account, secrets } = accountWith({ PAYMENTS_FAKE_PROVIDER: "true" });
+    const configure = (method: string, args: unknown[] = []) =>
+      paymentsGatekeeper.configure?.(account, "payments://merchant/:provider", method, args);
+    expect(await configure("providers")).toContainEqual({
+      name: "stripe",
+      title: "Stripe",
+      available: false,
+    });
+    await expect(paymentsGatekeeper.bind(account, "payments://merchant/stripe")).rejects.toThrow(
+      /Stripe is not set up/,
+    );
+    for (const bad of [
+      { secretKey: "pk_test_abcdefgh123" },
+      { secretKey: "sk_test_abcdefgh123", webhookSecret: "nope" },
+      { secretKey: "sk_test_abcdefgh123", account: "acct-x" },
+    ]) {
+      await expect(configure("setStripeKeys", [bad])).rejects.toThrow(TypeError);
+    }
+    expect(secrets.size).toBe(0);
+    const answer = await configure("setStripeKeys", [
+      { secretKey: "sk_test_abcdefgh123", webhookSecret: "whsec_abcdefgh123", account: "acct_1" },
+    ]);
+    expect(answer).toEqual({ ok: true, webhookUrl: `${BASE}/in/stripe` });
+    expect(JSON.stringify(answer)).not.toContain("sk_test");
+    expect([...secrets.keys()].sort()).toEqual(["stripe:secret-key", "stripe:webhook-secret"]);
+    expect(await account.account.get("stripe:account")).toBe("acct_1");
+    expect(await paymentsGatekeeper.bind(account, "payments://merchant/stripe")).toMatchObject({
+      url: "payments://merchant/stripe",
+      bindingName: "PAYMENTS",
+      tsType: "PaymentsSession",
+    });
+    await paymentsGatekeeper.revoke(account);
+    expect(secrets.size).toBe(0);
+    expect(await account.account.get("stripe:account")).toBeNull();
   });
 });
 
 describe("the facet and session", () => {
-  it("describes the facet and has no auto-approvable actions", async () => {
-    const stub = env.TEST_HOST.getByName(unique("describe"));
-    expect(await stub.open("fake")).toEqual({
+  it("describes the resource and has no auto-approvable actions", async () => {
+    const { account } = accountWith();
+    expect(await paymentsGatekeeper.bind(account, "payments://merchant/fake")).toEqual({
       url: "payments://merchant/fake",
+      pattern: "payments://merchant/:provider",
       title: "Payments with Fake provider (development)",
-      snippet: expect.stringContaining("refund"),
-      suggestedBindingName: "PAYMENTS",
+      bindingName: "PAYMENTS",
       tsType: "PaymentsSession",
       hookTsType: "PaymentsEventHook",
     });
-    expect(await stub.autoApprovable()).toEqual([]);
-    expect(await stub.types()).toContain("PaymentsSession");
-    expect(await stub.call("provider", [])).toBe("fake");
+    const h = await host();
+    expect(await h.autoApprovable()).toEqual([]);
+    expect(await h.types()).toContain("PaymentsSession");
+    expect(await h.call("provider", [])).toBe("fake");
   });
 
   it("opens a fake checkout after recording an observation, once per idempotency key", async () => {
@@ -307,7 +341,7 @@ describe("the fake hosted page", () => {
   it("shows the order and amount with Pay and Cancel, self-contained", async () => {
     const h = await host();
     const checkout = await openCheckout(h, unique("ord"));
-    const response = await exports.default.fetch(new Request(checkout.url));
+    const response = await paymentsFetch(new Request(checkout.url));
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
     const html = await response.text();
@@ -321,8 +355,7 @@ describe("the fake hosted page", () => {
 
   it("pays once: one payment event to the hook and a 303 back to the return URL", async () => {
     const h = await host();
-    const bound = await h.bindAndEnable();
-    expect(bound.title).toContain("Fake provider");
+    await h.bindAndEnable();
     const orderId = unique("ord");
     const checkout = await openCheckout(h, orderId);
 
@@ -342,10 +375,7 @@ describe("the fake hosted page", () => {
       paymentRef: expect.stringMatching(/^fpi_/),
       occurredAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
     });
-    const { firingObservations } = await h.recorded();
-    const observed = firingObservations.find((o) => o.description.includes(orderId));
-    expect(observed?.title).toBe("Payment event payment");
-    expect(observed?.description).toContain("25.00 AUD");
+    // Stored for delivery to its order (deliver.ts); no hook firing records an observation.
 
     // A second pay is a no-op: still redirected, nothing more delivered.
     const again = await submitPage(checkout, { outcome: "pay" });
@@ -387,7 +417,7 @@ describe("the fake hosted page", () => {
     await h.bindAndEnable();
     const orderId = unique("ord");
     const checkout = await openCheckout(h, orderId);
-    const page = await exports.default.fetch(new Request(checkout.url));
+    const page = await paymentsFetch(new Request(checkout.url));
     const csp = page.headers.get("content-security-policy") ?? "";
     expect(csp).toContain(`form-action 'self' ${new URL(RETURN_URL).origin};`);
     expect(csp).toContain("frame-ancestors 'none'");
@@ -398,7 +428,7 @@ describe("the fake hosted page", () => {
       { origin: "null" },
       { "sec-fetch-site": "same-site" },
     ]) {
-      const refused = await exports.default.fetch(
+      const refused = await paymentsFetch(
         new Request(checkout.url, {
           method: "POST",
           headers: { "content-type": "application/x-www-form-urlencoded", ...headers },
@@ -410,7 +440,7 @@ describe("the fake hosted page", () => {
     }
     expect(await eventsFor(h, orderId)).toHaveLength(0);
     // Its own page's form, as a browser sends it.
-    const own = await exports.default.fetch(
+    const own = await paymentsFetch(
       new Request(checkout.url, {
         method: "POST",
         headers: {
@@ -427,13 +457,13 @@ describe("the fake hosted page", () => {
   });
 
   it("serves no route that reads the ledger", async () => {
-    const state = await exports.default.fetch(new Request(`${BASE}/fake/state`));
+    const state = await paymentsFetch(new Request(`${BASE}/fake/state`));
     expect(state.status).toBe(404);
   });
 
   it("answers 404 for an unknown ref and 400 for an unknown outcome", async () => {
     const h = await host();
-    const unknown = await exports.default.fetch(new Request(`${BASE}/fake/pay/fcs_unknown`));
+    const unknown = await paymentsFetch(new Request(`${BASE}/fake/pay/fcs_unknown`));
     expect(unknown.status).toBe(404);
     const unknownPost = await submitPage(
       {
@@ -521,10 +551,10 @@ describe("inbound webhooks", () => {
   it("answers 413 to an oversized body and 405 to a GET", async () => {
     const big = JSON.stringify({ blob: "x".repeat(300 * 1024) });
     expect((await post("/in/stripe", big, { "Stripe-Signature": "t=1,v1=00" })).status).toBe(413);
-    expect((await exports.default.fetch(new Request(`${BASE}/in/fake`))).status).toBe(405);
-    expect((await exports.default.fetch(new Request(`${BASE}/elsewhere`))).status).toBe(404);
+    expect((await paymentsFetch(new Request(`${BASE}/in/fake`))).status).toBe(405);
+    expect((await paymentsFetch(new Request(`${BASE}/elsewhere`))).status).toBe(404);
     expect(
-      (await exports.default.fetch(new Request("https://crm.example.com/other/in/stripe"))).status,
+      (await paymentsFetch(new Request("https://crm.example.com/other/in/stripe"))).status,
     ).toBe(404);
   });
 
@@ -716,7 +746,9 @@ describe("refunds", () => {
       currency: "AUD",
       occurredAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
     });
-    await expect(h.revert(receipt.id)).rejects.toThrow(/cannot be taken back/);
+    // A refund cannot be taken back: the action says so, and the host offers no revert.
+    const submitted = (await h.recorded()).submissions.find(([id]) => id === receipt.id)?.[1];
+    expect(submitted?.implementsRevert).toBe(false);
   });
 
   it("sends nothing for a rejected refund", async () => {
@@ -734,7 +766,7 @@ describe("refunds", () => {
       },
     ])) as PaymentsRefundReceipt;
     await h.reject(receipt.id);
-    await expect(h.apply(receipt.id)).rejects.toThrow(/Unknown pending action/);
+    await expect(h.apply(receipt.id)).rejects.toThrow(/refused\] Action \d+ is no longer pending/);
     expect((await ledger()).refunds.filter((r) => r.paymentRef === paymentRef)).toEqual([]);
   });
 
@@ -822,9 +854,7 @@ describe("card data", () => {
     const cardLike = /\d{13,19}/;
     expect(JSON.stringify(await ledger())).not.toMatch(cardLike);
     expect(JSON.stringify(await eventsFor(h, orderId))).not.toMatch(cardLike);
-    const recent = await env.PAYMENTS_EVENTS.get(env.PAYMENTS_EVENTS.idFromName("fake")).listEvents(
-      100,
-    );
+    const recent = await recentEvents("fake", 100);
     expect(JSON.stringify(recent)).not.toMatch(cardLike);
   });
 });
