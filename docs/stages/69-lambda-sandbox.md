@@ -676,4 +676,13 @@ longer carries from one run to the next, as it could on Worker Loader (ADR 0043'
   and 11 for the checks function need the AWS account: proved here only locally and in the image
   test.
 
-- **Step 9** — not built — needs: step 6, step 7, step 8 — Docs, the ADR and the amendments
+- **Step 9** — built — commit 14410e226 — Docs, the ADR and the amendments
+  [ADR 1315](../adr/1315-pack-and-extension-code-in-lambda-as-built.md) records the stage as built
+  and carries the security statement (one function per client, decision 13; no route out; the door
+  and its tokens; every run a new process; the checks function; `cos fleet check`), with the spike's
+  numbers. `docs/architecture.md` (Extensions: the security statement; Trust boundaries) and
+  `CONTEXT.md` (sandbox function, door, checks function, boundary check) say the same. ADRs 0006,
+  0025, 0042, 0043 and 1092 carry a dated note of 2026-12-15. Deviations: the ADR number is 1315,
+  in block DH, whose row in `docs/parallel-work.md` is left as written (CONTRIBUTING.md); the
+  statement says the deploy does not yet run `cos fleet check` (step 7's deviation 5) and that the
+  runner's Workers suites still bind a Worker Loader until stage 97 step 4 (step 6's deviation).
