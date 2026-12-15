@@ -51,6 +51,8 @@ Object.assign(KEPT, {
   "apps/app/vitest.two-client.config.ts": S97,
   "apps/runner/src/executor/host.ts":
     "stage 73 step 9: RunHost is an RpcTarget for the Workers test pool's Worker Loader, which the runner's Workers suites still run packs on (stage 69 step 6 deleted it everywhere else)",
+  "apps/runner/src/checker/entry.ts":
+    "stage 73 step 9: a WorkerEntrypoint for the Workers test pool's Worker Loader, as RunHost is (the sandbox's entry shims cloudflare:workers)",
   "apps/runner/src/integrations/entrypoints.ts": S73,
   "apps/runner/src/integrations/fake.ts": S73,
   "apps/runner/src/integrations/host.ts": S73,

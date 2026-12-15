@@ -601,11 +601,12 @@ longer carries from one run to the next, as it could on Worker Loader (ADR 0043'
   locally by `apps/sandbox/test/clean-runs.test.ts`; step 7 shows it on the deployed function.
 
 - **Step 6** — built — commit c1644a3ce — Worker Loader deleted
-  The binding is `SANDBOX` everywhere; the checker is a plain class with no `cloudflare:workers`
-  import; `keepLoaderApart` sends a client's calls to its own function (`forClient`). Deviation,
+  The binding is `SANDBOX` everywhere; `keepLoaderApart` sends a client's calls to its own function (`forClient`). Deviation,
   criterion 12 only in part: the runner's Workers suites (products, two-client, accounting) still
   run packs in workerd, so `wrangler.test.jsonc` keeps a Worker Loader bound as `SANDBOX` and
-  `RunHost` stays an `RpcTarget` until stage 73 step 9 moves those suites to Node.
+  `RunHost` stays an `RpcTarget` and the checker a `WorkerEntrypoint` (the function's entry shims
+  `cloudflare:workers`; Worker Loader refuses a plain class) until stage 73 step 9 moves those
+  suites to Node.
 
 - **Step 7** — not built — needs: step 4, step 5 — The boundary check and the suite against the deployed function
 
