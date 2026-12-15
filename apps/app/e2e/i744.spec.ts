@@ -139,9 +139,11 @@ test("a drop that opens the missing-field dialog is not dragged again", async ({
     expect(await drops(page)).toBe(1);
     await expect(cardIn("nbLead", name)).toBeVisible();
     // Answering the dialog moves it. The list may not open to a click that lands while the drop
-    // is still settling: click again until it has.
+    // is still settling: then it is opened from the keyboard, as the box has the focus.
+    const reason = ask.getByRole("combobox");
+    await reason.click();
     await expect(async () => {
-      if (!(await page.getByRole("listbox").isVisible())) await ask.getByRole("combobox").click();
+      if (!(await page.getByRole("listbox").isVisible())) await reason.press("Enter");
       await expect(page.getByRole("option", { name: "Price" })).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 15_000 });
     await page.getByRole("option", { name: "Price" }).click();

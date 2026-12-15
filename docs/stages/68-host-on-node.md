@@ -708,6 +708,21 @@ Spec agreed (2026-12-14). Each build step changes its own line here (CONTRIBUTIN
 
 - **Step 11** — built — commit c07f3b08e — The switch: the app's and the runner's suites on Node; `wrangler.jsonc` deleted. The files left on the Workers pool are each app's `test/on-workers.ts`, with their stage, and the two-client suites; `scripts/check-workers-runtime.mjs` guards the app and the runner. Deviations: each app keeps a `wrangler.test.jsonc` for those files, from which `wrangler types` still makes `Env` until stage 97 step 4; BLOBS in those Workers suites is Miniflare's R2 (the S3 client needs DOMParser); a receipt's daily limit is counted again in one write after its row (the worker's jobs run at once)
 
-- **Step 12** — not built — needs: step 11 — End to end against the Node host, in the full suite
+- **Step 12** — built — commit 7503024da — End to end against the Node host, in the full suite: the
+  suite's web server is the Node host as `pnpm dev` runs it (`node/dev.mjs` through
+  `e2e/dev-server.mjs`, the default; the workerd crash watch deleted), given local development's
+  stand-ins the Workers had (the fake integration and payment providers, the Turnstile test secret,
+  a test environment). The full run locally: 282 passed, 9 skipped, 1 failed (i744's missing-field
+  dialog, a list that did not open to a click under load: fixed, then passed alone three times);
+  the 9 skipped are phone-only, desktop-only and walkthrough-mode tests, none waiting on a stage.
+  Stage-tagged skips: none (stages 71 to 74 as merged bring back what the spec expected to skip);
+  the convention for one is in CONTRIBUTING.md. MCP OAuth against the Node host:
+  `connected-apps.spec.ts` (registration, consent, the PKCE exchange, an MCP call, revocation).
+  Host fixes: a client that goes away mid-request is not logged (TanStack Start gets a 499 abort,
+  the Node server's requests carry the client's signal); the builder's preview copy is rebuilt one
+  at a time per client in a process, and a refresh replays the changes read once the copy is
+  filled. Deviations: run locally, not in CI's nightly (nothing is pushed from here); four spec
+  faults the full run found are fixed in the specs (places with Jobs installed, cooling-off's
+  refunds left waiting, inbox's caret, i744's list)
 
 - **Step 13** — built — commit 9a8e459b2 — Docs and the ADR: ADR 1311 (the processes, the jobs and what wakes them, the workflow engine, extension source as rows, rate limits in the process); dated notes on ADRs 0004, 0043, 0091, 0130, 0171, 0615 and 1230; `docs/architecture.md`, `CONTEXT.md` and `CONTRIBUTING.md` brought up to the Node host
