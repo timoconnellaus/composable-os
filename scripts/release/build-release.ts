@@ -8,6 +8,11 @@
 //   <out>/<prefix>-<version>.tar.gz          the bundle (manifest.json, modules/, assets/, migrations/)
 //   <out>/<prefix>-<version>.manifest.json   the manifest alone, for preflight without the bundle
 //   <out>/deployment-contract.schema.json    the deployment contract's JSON Schema (stage 70)
+//
+// The bundle also carries, for a fleet on AWS (stage 70 step 2, deployables.ts): the host image's
+// record (--image-file, written by build-image.ts after it pushed the image; the manifest's
+// `image`), the sandbox function's package (`sandbox/sandbox.zip`, the manifest's `sandbox`) and
+// the lowest deployment contract the release runs on (the manifest's `contract`).
 //   <out>/SHA256SUMS                         sha256 of the three
 //
 // <prefix> comes from the product (releaseFilePrefix in packages/product).
@@ -17,6 +22,7 @@
 //
 // Usage: node scripts/release/build-release.ts --version 1.2.3 [--host crm] [--out release-out]
 //          [--repository owner/repo] [--skip-build] [--images-pushed]
+//          [--image-file <image.json> [--image-host <id>]] [--sandbox-package <zip>]
 //        node scripts/release/build-release.ts --version 1.2.3 --hosts all [--out release-out]
 //
 // --images-pushed: release.yml pushed this version's container images (the checks sandbox's) to
@@ -66,6 +72,7 @@ import { type KitCatalog, kitProducts, type Product } from "@composable-os/produ
 import {
   assertUnresolved,
   clientKitEntry,
+  DEPLOYMENT_CONTRACT,
   DEPLOYMENT_CONTRACT_SCHEMA_FILE,
   deploymentContractSchemaText,
   formatSums,
@@ -74,11 +81,14 @@ import {
   normaliseGzipHeader,
   postgresEntry,
   releaseAssetNames,
+  sandboxEntry,
+  sandboxPath,
   sha256Hex,
   stableStringify,
   writeTar,
 } from "@composable-os/release";
 import { collectClientKit } from "./client-kit.ts";
+import { findSandboxPackage, readImageRecord } from "./deployables.ts";
 import {
   generateManifest,
   readDeployablePackages,
@@ -351,6 +361,24 @@ async function buildOne(
   };
   // The host it is built for, as data (stage 92 Part B): a CLI that does not carry it reads it here.
   manifest.host = JSON.parse(JSON.stringify(product)) as Record<string, unknown>;
+  // What a fleet on AWS deploys (stage 70 step 2): the lowest contract this release's cos reads,
+  // the image pushed before this build, and the sandbox function's package.
+  manifest.contract = DEPLOYMENT_CONTRACT;
+  // With --hosts all, the image is one host's (--image-host, release.yml's fixture host).
+  const imageHost = typeof args["image-host"] === "string" ? args["image-host"] : null;
+  if (typeof args["image-file"] === "string" && (!imageHost || imageHost === product.id)) {
+    manifest.image = readImageRecord(args["image-file"]);
+  }
+  const sandbox = findSandboxPackage(
+    ROOT,
+    typeof args["sandbox-package"] === "string" ? args["sandbox-package"] : undefined,
+  );
+  if (sandbox) {
+    manifest.sandbox = await sandboxEntry(sandbox.file, sandbox.bytes);
+    console.log(`sandbox package: ${sandbox.from} (${sandbox.bytes.length} bytes)`);
+  } else {
+    console.log("sandbox package: none declared (stage 69 builds it); the release carries none");
+  }
 
   const manifestText = `${stableStringify(manifest)}\n`;
   const enc = new TextEncoder();
@@ -362,6 +390,9 @@ async function buildOne(
   for (const [path, bytes] of kit) entries.push({ path: `client/${path}`, bytes });
   for (const [name, sql] of postgres) {
     entries.push({ path: `postgres/${name}`, bytes: enc.encode(sql) });
+  }
+  if (sandbox && manifest.sandbox) {
+    entries.push({ path: sandboxPath(manifest.sandbox), bytes: sandbox.bytes });
   }
   // node:zlib at a fixed level; the header's time and OS bytes are pinned.
   const bundle = normaliseGzipHeader(new Uint8Array(gzipSync(writeTar(entries), { level: 9 })));

@@ -209,6 +209,10 @@ A product repository (stage 92; a group of products deployed together, built lik
                                          product test and scenarios run on its runner, in workerd
   cos release build --version <x.y.z> [--out release-out] [--platform-source <dir>]
                     [--repository <owner/repo>] [--commit <sha>]
+                    [--image ghcr.io/<owner>/<name> [--push-image]]
+                                         --image: the host image built first (linux/arm64 and
+                                         amd64) and named by digest in the manifest; pushed only
+                                         with --push-image (the release workflow, with its token)
                                          the repository's host, with its products, built from that
                                          source twice and the hashes compared; the manifest names
                                          the platform version and commit (--platform-source: an
@@ -444,6 +448,8 @@ export function parseArgs(argv: string[]): { command: string; flags: Flags } {
       "postgres",
       "backup-taken",
       "database-restored",
+      "cloudflare",
+      "again",
     ].includes(key);
     let value: string | boolean = true;
     if (takesValue) {
@@ -459,6 +465,20 @@ export function parseArgs(argv: string[]): { command: string; flags: Flags } {
 }
 
 export interface Env {
+  /** The deployer's AWS keys and region (`cos fleet` on AWS, stage 70). */
+  AWS_ACCESS_KEY_ID?: string;
+  AWS_SECRET_ACCESS_KEY?: string;
+  AWS_SESSION_TOKEN?: string;
+  AWS_REGION?: string;
+  AWS_DEFAULT_REGION?: string;
+  /** Every AWS service at this address (tests and the install test on a box in CI). */
+  COS_AWS_ENDPOINT?: string;
+  /** "local": the box's containers log to Docker's files (the install test on a box in CI only). */
+  COS_BOX_LOGS?: string;
+  /** A token that may read the release's image (GHCR), when GITHUB_TOKEN may not. */
+  COS_IMAGE_TOKEN?: string;
+  /** The image registry's origin instead of https://<registry> (the install test on a box in CI). */
+  COS_IMAGE_REGISTRY_ORIGIN?: string;
   /** Cloudflare API base (tests: the fake). */
   COS_CLOUDFLARE_API?: string;
   /** GitHub API base and download origin (tests: the fake). */
@@ -2138,7 +2158,7 @@ async function productCommand(argv: string[], deps: Deps): Promise<number> {
 /** `cos release build --version <v>` in a product repository (stage 92 Part C). */
 async function releaseCommand(argv: string[], deps: Deps): Promise<number> {
   const usage =
-    "Usage: cos release build --version <x.y.z> [--dir <repo>] [--out <dir>] [--host <id>]\n       [--platform-source <dir>] [--repository <owner/repo>] [--commit <sha>] [--images-pushed]";
+    "Usage: cos release build --version <x.y.z> [--dir <repo>] [--out <dir>] [--host <id>]\n       [--platform-source <dir>] [--repository <owner/repo>] [--commit <sha>] [--images-pushed]\n       [--image ghcr.io/<owner>/<name> [--push-image]]";
   if (argv[0] !== "build") {
     deps.io.err(usage);
     return 2;

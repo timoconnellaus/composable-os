@@ -1235,6 +1235,11 @@ bundle and manifest for every product in `hosts/index.ts` and one `SHA256SUMS`; 
 
 ## A host of many clients (stage 66 steps 7 and 8)
 
+> **On AWS (stage 70 step 4).** `cos fleet install` and `cos fleet upgrade` now put a fleet on its
+> AWS box ([deploying-to-aws.md](deploying-to-aws.md), "What a deploy does"). The Cloudflare
+> commands this section describes take `--cloudflare` until stage 70 retires them:
+> `cos fleet install --cloudflare …`, `cos fleet upgrade --cloudflare …`.
+
 One deployment of the host serving many clients, each with a schema of its own in the fleet's
 Postgres database (stage 66, ADRs 0613 to 0619; stage 67, ADR 1101). Live and staging are two
 deployments, each with its own Workers, database, registry, queues and keys. Nothing here changes a single-client install. Not yet run on Cloudflare:
@@ -1262,7 +1267,7 @@ cos fleet keys --env staging --out ~/fleet-keys/staging.json
 # --location <hint> is chosen here, at the first install only. --ai off too, except that a re-run
 # with --ai on turns AI on later (never off); --model-roles <preset> sets every client's model
 # roles (AI_MODEL_ROLES; a client cannot set its own), kept by upgrades (ADR 1003).
-cos fleet install $P --env staging --keys-file ~/fleet-keys/staging.json \
+cos fleet install --cloudflare $P --env staging --keys-file ~/fleet-keys/staging.json \
   --callback-hostname callback.staging.<fleet domain> --domain staging.<fleet domain> --location oc
 # A client: its registry rows, its database made and migrated, its staff (and desk) hostnames
 # attached. No upload. Its own domain is recorded unverified, and the DNS records it needs printed.
@@ -1275,8 +1280,8 @@ cos client secret set gym-a GOOGLE_CLIENT_SECRET $P --env staging   # asked for,
 cos client sender add gym-a gym-a.example $P --env staging
 cos client sender verify gym-a gym-a.example $P --env staging
 # A release across every client, after a backup of the database: staging first, then live.
-cos fleet upgrade $P --env staging --keys-file ~/fleet-keys/staging.json --version 1.4.0 --backup-taken
-cos fleet upgrade $P --env live --keys-file ~/fleet-keys/live.json --version 1.4.0 --backup-taken
+cos fleet upgrade --cloudflare $P --env staging --keys-file ~/fleet-keys/staging.json --version 1.4.0 --backup-taken
+cos fleet upgrade --cloudflare $P --env live --keys-file ~/fleet-keys/live.json --version 1.4.0 --backup-taken
 # A leaving client takes its data and its secrets.
 cos client export gym-a $P --out ./gym-a-export --leaving
 cos client remove gym-a $P                   # export kept 90 days, then erased; id never reused

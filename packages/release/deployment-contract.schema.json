@@ -91,18 +91,33 @@
     "sandbox": {
       "type": "object",
       "properties": {
-        "functionName": {
+        "functionPrefix": {
           "type": "string",
-          "pattern": "^[A-Za-z0-9_-]{1,64}$",
-          "description": "The fleet's sandbox function (stage 69)."
+          "pattern": "^[A-Za-z0-9_-]{1,40}$",
+          "description": "What each client's sandbox function is named under: <functionPrefix>-<client> (stage 69 decision 13)."
         },
         "securityGroupId": {
           "type": "string",
           "pattern": "^sg-[0-9a-f]{8,17}$",
-          "description": "The security group the sandbox function's runs use."
+          "description": "The security group every sandbox function's runs use."
+        },
+        "subnetIds": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^subnet-[0-9a-f]{8,17}$",
+            "description": "A sandbox subnet."
+          },
+          "description": "The sandbox subnets every sandbox function runs in; sent with every change of a function's configuration."
+        },
+        "roleArn": {
+          "type": "string",
+          "pattern": "^arn:aws:iam::\\d{12}:role\\/[A-Za-z0-9+=,.@_/-]+$",
+          "description": "The role every sandbox function runs as."
         }
       },
-      "required": ["functionName", "securityGroupId"],
+      "required": ["functionPrefix", "securityGroupId", "subnetIds", "roleArn"],
       "additionalProperties": false
     },
     "checks": {
@@ -125,18 +140,50 @@
     "cloudfront": {
       "type": "object",
       "properties": {
-        "distributionId": {
-          "type": "string",
-          "pattern": "^E[A-Z0-9]{5,20}$",
-          "description": "The fleet's multi-tenant distribution, which client domains are tenants of."
+        "fleet": {
+          "type": "object",
+          "properties": {
+            "distributionId": {
+              "type": "string",
+              "pattern": "^E[A-Z0-9]{5,20}$",
+              "description": "The fleet distribution: the fleet's domain and every hostname under it."
+            },
+            "domain": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+\\.cloudfront\\.net$",
+              "description": "The fleet distribution's own domain, which the deploy's smoke check goes through."
+            }
+          },
+          "required": ["distributionId", "domain"],
+          "additionalProperties": false
         },
-        "domain": {
-          "type": "string",
-          "pattern": "^[a-z0-9]+\\.cloudfront\\.net$",
-          "description": "The distribution's own domain."
+        "clients": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "distributionId": {
+                  "type": "string",
+                  "pattern": "^E[A-Z0-9]{5,20}$",
+                  "description": "The multi-tenant distribution client domains are tenants of."
+                },
+                "connectionGroupId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,128}$",
+                  "description": "The connection group a client domain's CNAME points at."
+                }
+              },
+              "required": ["distributionId", "connectionGroupId"],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Client domains' distribution; null when the fleet has none."
         }
       },
-      "required": ["distributionId", "domain"],
+      "required": ["fleet", "clients"],
       "additionalProperties": false
     },
     "secrets": {
@@ -156,16 +203,11 @@
       "properties": {
         "repository": {
           "type": "string",
-          "pattern": "^ghcr\\.io\\/[a-z0-9-]+(\\/[a-z0-9._-]+)+$",
-          "description": "Where the box pulls the host image from, by digest."
-        },
-        "tokenParameter": {
-          "type": "string",
-          "pattern": "^(\\/[A-Za-z0-9_.-]+)+$",
-          "description": "The SecureString parameter holding the read-only token for the image's repository."
+          "pattern": "^(?!.*\\.dkr\\.ecr\\.)[a-z0-9]+([._-][a-z0-9]+)*(\\/[a-z0-9]+([._-][a-z0-9]+)*)*$",
+          "description": "The fleet's ECR repository the deploy copies the host image into, by digest, and the box pulls it from with its own role."
         }
       },
-      "required": ["repository", "tokenParameter"],
+      "required": ["repository"],
       "additionalProperties": false
     },
     "logGroup": {

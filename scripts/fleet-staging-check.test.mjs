@@ -2716,7 +2716,7 @@ test("the database's connection string: out of the environment first, given to c
     env: { COS_FLEET_DATABASE_URL: url },
     secrets: () => secrets,
     log: (line) => logged.push(line),
-  })(["fleet", "install", "--yes"]);
+  })(["fleet", "install", "--cloudflare", "--yes"]);
   const text = `${logged.join("\n")}\n${run.out}`;
   assert.match(text, /given in its environment/);
   for (const part of [url, "p%40ss%2Fw0rd", "p@ss/w0rd", "ep-made-up-123456.db-region.example"]) {

@@ -2215,6 +2215,7 @@ export function checkSteps() {
         const install = await must(ctx, [
           "fleet",
           "install",
+          "--cloudflare",
           "--keys-file",
           ctx.keysFile,
           "--callback-hostname",
@@ -2670,6 +2671,7 @@ export function checkSteps() {
             [
               "fleet",
               "upgrade",
+              "--cloudflare",
               "--keys-file",
               ctx.keysFile,
               "--version",

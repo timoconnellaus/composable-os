@@ -22,9 +22,13 @@ reach it. A number only ever adds: a module that meets contract N meets every lo
 parameter newer than `cos` knows is read and its extra fields ignored. Up to the number `cos`
 knows, a field it does not know is refused as a mistake.
 
+Contract 2 is the one exception: it changed fields of contract 1 before any fleet ran on it, when
+the engine (step 4) and the module were aligned (2026-12-15). `cos` reads contract 2 or later only.
+
 | Contract | What it asks of the module |
 | --- | --- |
-| 1 | The parameter below, every field; the box, the roles and the fixed places below |
+| 1 | The parameter, every field; the box, the roles and the fixed places below |
+| 2 | `sandbox.functionName` becomes `sandbox.functionPrefix` (one function per client, [stage 69](stages/69-lambda-sandbox.md) decision 13) and gains `subnetIds` and `roleArn`; `cloudfront` splits into `fleet` and `clients`; `image` names the fleet's ECR repository, with no token. The containers run as uid and gid 1000, so the credentials file is group 1000's |
 
 ## The parameter
 
@@ -43,38 +47,46 @@ knows, a field it does not know is refused as a mistake.
 | `ports.postgres` | The fleet's Postgres server, reachable only from the fleet's container network |
 | `buckets.files` | The fleet's files bucket |
 | `buckets.backups` | The fleet's backup bucket: WAL, base backups, nightly dumps. Not the files bucket |
-| `sandbox.functionName` | The fleet's sandbox function |
-| `sandbox.securityGroupId` | The security group the sandbox function's runs use |
+| `sandbox.functionPrefix` | What each client's sandbox function is named under: `<functionPrefix>-<client>`. Starts with `<name>` |
+| `sandbox.securityGroupId` | The security group every sandbox function's runs use |
+| `sandbox.subnetIds` | The sandbox subnets every sandbox function runs in. `cos` sends them, with the group, on every change of a function's configuration (the deployer's IAM condition) |
+| `sandbox.roleArn` | The role every sandbox function runs as (the deployer may pass only this one) |
 | `checks.functionName` | The fleet's checks function (stage 69 step 8) |
 | `checks.repository` | The fleet's private ECR repository the checks image is copied into, by name only: the registry is the account's in the region, so no account id is written |
-| `cloudfront.distributionId` | The fleet's multi-tenant distribution; a client's own domain is a tenant of it |
-| `cloudfront.domain` | The distribution's own domain (`….cloudfront.net`) |
+| `cloudfront.fleet.distributionId` | The fleet distribution: `<domain>` and `*.<domain>`, every hostname of the fleet's own (staff, desk, callback) |
+| `cloudfront.fleet.domain` | The fleet distribution's own domain (`….cloudfront.net`). The deploy's smoke check goes through it, on the callback hostname |
+| `cloudfront.clients` | The multi-tenant distribution client domains are tenants of (`distributionId`, and `connectionGroupId`, where a client domain's CNAME points); `null` when the fleet has none |
 | `secrets.path` | Where the fleet's secrets live as SecureString parameters, under `/<name>/` (`/<name>/secret/`) |
-| `image.repository` | The GHCR repository the box pulls the host image from, by digest (`ghcr.io/<owner>/<name>`) |
-| `image.tokenParameter` | The SecureString parameter, under `/<name>/`, holding the read-only token for that repository |
+| `image.repository` | The fleet's private ECR repository, by name: the deploy copies the release's host image into it by digest, and the box pulls it with its own role. No token is kept |
 | `logGroup` | The fleet's CloudWatch log group |
 
-Beyond the schema, `cos` checks that the four ports are four different ports and that the two
-buckets are two buckets.
+Beyond the schema, `cos` checks that the four ports are four different ports, that the two
+buckets are two buckets, that the two repositories are two repositories and that the sandbox
+prefix starts with `<name>`.
 
 An example (every id made up):
 
 ```json
 {
-  "contract": 1,
+  "contract": 2,
   "region": "ap-southeast-2",
   "box": { "instanceId": "i-0123456789abcdef0", "privateAddress": "10.40.1.23" },
   "ports": { "web": 8081, "doors": { "web": 9081, "worker": 9082 }, "postgres": 5433 },
   "buckets": { "files": "composable-staging-files", "backups": "composable-staging-backups" },
-  "sandbox": { "functionName": "composable-staging-sandbox", "securityGroupId": "sg-0abc1234def567890" },
-  "checks": { "functionName": "composable-staging-checks", "repository": "composable-staging/checks" },
-  "cloudfront": { "distributionId": "E2EXAMPLE1ABCD", "domain": "d1example.cloudfront.net" },
-  "secrets": { "path": "/composable-staging/secret/" },
-  "image": {
-    "repository": "ghcr.io/composable-os/products-host",
-    "tokenParameter": "/composable-staging/secret/ghcr-token"
+  "sandbox": {
+    "functionPrefix": "composable-staging-sandbox",
+    "securityGroupId": "sg-0abc1234def567890",
+    "subnetIds": ["subnet-0abc1234def567890", "subnet-0abc1234def567891"],
+    "roleArn": "arn:aws:iam::111122223333:role/composable-staging-sandbox"
   },
-  "logGroup": "/composable-staging/host"
+  "checks": { "functionName": "composable-staging-checks", "repository": "composable-staging/checks" },
+  "cloudfront": {
+    "fleet": { "distributionId": "E2EXAMPLE1ABCD", "domain": "d1example.cloudfront.net" },
+    "clients": { "distributionId": "E3EXAMPLE2ABCD", "connectionGroupId": "cg_2exampleabcd" }
+  },
+  "secrets": { "path": "/composable-staging/secret/" },
+  "image": { "repository": "composable-staging/host" },
+  "logGroup": "/composable-staging"
 }
 ```
 
@@ -85,9 +97,12 @@ Not in the parameter, because they do not vary:
 | Place | What |
 | --- | --- |
 | `/<name>/secret/postgres` | The password of the fleet's Postgres administrative role (SecureString), under `secrets.path` |
-| `/<name>/release` | Written by `cos` after each deploy: the release on the box. The module does not manage it |
+| `/<name>/secret/<NAME>` | The fleet's own secrets (`COS_ROOT_KEY`, `COS_SECRETS_PRIVATE_KEY`, `COS_BINDING_KEY`, `COS_PROPS_KEY`, `BETTER_AUTH_SECRET`, `CONNECTIONS_KEY`), made once by `cos fleet install` and never replaced. No payments setting: a fleet without Stripe keys installs and runs, and payments are not offered |
+| `/<name>/settings` | Written by `cos fleet install`: the environment, the fleet's domain, the callback hostname and the public half of the secrets key. Not secret |
+| `/<name>/release` | Written by `cos` after each deploy: the release on the box (its image, each client's sandbox version, the checks version) and the one before. The module does not manage it |
+| `cos-<name>` | On the box: the fleet's Docker network. The module's Postgres is on it as `postgres`, on `ports.postgres`, published nowhere; the fleet's containers join it |
 | `/srv/cos/<name>/` | On the box, owned by root: where `cos` writes the fleet's unit files and environment |
-| `/srv/cos/<name>/aws/credentials.json` | On the box, 0400, root: the fleet's host-role credentials, kept fresh by the module's credentials unit; `cos` mounts it read-only into the fleet's containers |
+| `/srv/cos/<name>/aws/credentials.json` | On the box: the fleet's host-role credentials in `credential_process` form, kept fresh by the module's credentials unit and replaced by rename. The directory is 0750 and the file 0440, both root's and group 1000's: the containers run as uid and gid 1000 (the image's `node`), and `cos` mounts the directory read-only, never the file |
 
 ## What the box must provide
 
@@ -95,6 +110,12 @@ Not in the parameter, because they do not vary:
 - A Postgres server for each fleet, reachable from that fleet's containers on `ports.postgres`,
   with an administrative role whose password is in `/<name>/secret/postgres`.
 - `/srv/cos/<name>/`, owned by root.
+- The AWS CLI, `python3`, `curl` and systemd (Amazon Linux 2023 has them): `cos`'s scripts use them.
+- The box's own role may read the fleet's secrets (`ssm:GetParametersByPath` on `/<name>/secret`
+  and `ssm:GetParameter(s)` under it, decrypted), log in to ECR and pull from the fleet's image
+  repository, and write the containers' log streams in the fleet's log group (Docker's `awslogs`
+  driver runs as the box). A secret is read on the box by the step that writes the processes'
+  environment, never sent in a command: SSM keeps a command's text.
 - The credentials unit: it assumes each fleet's host role every 45 minutes and writes that fleet's
   credentials file. Containers cannot reach the instance metadata (hop limit 1).
 - Inbound only from CloudFront's VPC origin on each fleet's `ports.web`, and from each fleet's
@@ -109,16 +130,51 @@ Per fleet, and nothing else:
 - `ssm:SendCommand` on the box with the `AWS-RunShellScript` document, and reading the command's
   output.
 - Reading and writing the parameters under `/<name>/`.
-- Lambda `UpdateFunctionCode` and `PublishVersion` on the fleet's sandbox function and checks
-  function.
+- Lambda `GetFunction`, `UpdateFunctionCode` and `PublishVersion` on each client's sandbox
+  function (`<functionPrefix>-*`) and the checks function; `UpdateFunctionConfiguration` on a
+  sandbox function only with the fleet's sandbox subnets and group.
 - CloudFront distribution tenants under the fleet's prefix.
-- Pushing to the fleet's checks ECR repository.
+- `ecr:GetAuthorizationToken`, and pushing to the fleet's image and checks repositories.
 
 ## What the host's processes may do
 
 Through the fleet's host role: the fleet's files bucket; invoking the fleet's sandbox and checks
 functions; the fleet's log group; and what [stage 71](stages/71-models-vectors-mail-on-aws.md) adds
 (SES, Bedrock). Never Secrets Manager, SSM, or anything of another fleet.
+
+## What a deploy does
+
+`cos fleet install --env <e> --domain <d> --callback-hostname <h>` and `cos fleet upgrade --env
+<e>` run the same steps, each on the box a script sent through SSM Run Command
+(`packages/release/src/aws/`). Nothing on the box changes before the restart: a refusal before
+it leaves the running release as it was.
+
+1. **Locate:** `/<name>/deployment` at the release's contract; `/<name>/release` (install: none;
+   upgrade: an older version, or `--again`).
+2. **Preflight:** the fleet's secrets by name (install makes the missing ones), the box (Docker,
+   the network `cos-<name>`, the credentials file and its group), then the operator's preflight
+   over the database: a client whose schema is newer than the release, or whose extension speaks
+   a contract the release does not, stops the deploy.
+3. **Image:** the release's host image copied from GHCR into `image.repository` by digest, then
+   pulled on the box by digest.
+4. **Settings:** the processes' environment written beside the running one, the secrets read on
+   the box.
+5. **Sandbox:** each client's sandbox function given the release's package and published as a
+   version (a client without a function yet is named; `cos client` makes it), and the checks
+   function given the release's checks image. The release is started with those versions.
+6. **Migrate:** the operator process (`docker run … operator migrate`): the fleet's database, the
+   registry, each client's schema. One client's failure leaves its schema as it was and the
+   others go on.
+7. **Restart:** connections, worker and web restarted as systemd units (`cos-<name>-<process>`),
+   each `docker run` of the image by digest on `cos-<name>`, its output to `logGroup` through
+   `awslogs`; then the web process's health at this version, on the box.
+8. **Smoke:** `https://<callback hostname>/api/health` through the fleet distribution.
+9. **Record:** `/<name>/release`.
+
+The deployer's keys come from the environment (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+`AWS_SESSION_TOKEN`: GitHub's OIDC action gives them, or `aws configure export-credentials
+--format env` on a person's machine), the region from `--region`, `AWS_REGION` or
+`ap-southeast-2`. A private image is read with `GITHUB_TOKEN` (or `COS_IMAGE_TOKEN`).
 
 ## What `cos` says when the parameter is wrong
 
@@ -137,5 +193,5 @@ too low lists the change for each number between the parameter's and the release
 ## Switches
 
 The module's switches (`rds`, `multi_az`, `load_balancer`, `nat`, `fargate_host`) are off, and
-contract 1 describes that shape only. A switch that changes what `cos` must do (Postgres off the
+contract 2 describes that shape only. A switch that changes what `cos` must do (Postgres off the
 box, for one) adds its fields under a later contract number.

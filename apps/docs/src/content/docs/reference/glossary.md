@@ -148,6 +148,25 @@ second target is reversed. Operations, packs and extensions never ask where they
 _Avoid_: platform (that is Composable OS), cloud, backend, provider (a provider is a model's or a
 payment's)
 
+### Box
+
+(stage 70, ADR 1310)
+
+The one EC2 instance a fleet's processes run on, staging's and live's side by side, each fleet on
+its own Docker network `cos-<name>` with its own Postgres. `cos` reaches it only through SSM Run
+Command. Its infrastructure is the private repository's module, which tells `cos` what it made in
+the **deployment contract** (`/<name>/deployment`).
+_Avoid_: server, instance (in prose), VM
+
+### Operator process
+
+(stage 70 step 4)
+
+The host image run once on the box (`operator prepare|preflight|migrate|clients|op`), the only
+process that writes the registry and makes or changes a client's schema: on AWS, what the
+operator's Worker was.
+_Avoid_: migration job, operator Worker (the Cloudflare one)
+
 ### Host
 
 The trusted code of one deployment: the app (staff UI, `/mcp`, the operations registry and

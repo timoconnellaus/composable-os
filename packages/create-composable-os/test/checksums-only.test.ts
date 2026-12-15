@@ -28,7 +28,17 @@ async function keys(world: World): Promise<string> {
 const install = (world: World, keysPath: string, ...more: string[]) =>
   runIn(
     world,
-    ...["fleet", "install", "--env", "live", "--keys-file", keysPath, "--version", "1.0.0"],
+    ...[
+      "fleet",
+      "install",
+      "--cloudflare",
+      "--env",
+      "live",
+      "--keys-file",
+      keysPath,
+      "--version",
+      "1.0.0",
+    ],
     ...["--callback-hostname", "callback.fleet.example", "--domain", "fleet.example"],
     ...more,
   );
@@ -64,7 +74,17 @@ describe("--checksums-only (a private repository's fleet release)", () => {
 
       const upgraded = await runIn(
         world,
-        ...["fleet", "upgrade", "--env", "live", "--keys-file", keysPath, "--version", "1.1.0"],
+        ...[
+          "fleet",
+          "upgrade",
+          "--cloudflare",
+          "--env",
+          "live",
+          "--keys-file",
+          keysPath,
+          "--version",
+          "1.1.0",
+        ],
         ...["--yes", "--backup-taken", "--skip-staging", "--checksums-only"],
       );
       expect(upgraded.code, upgraded.output).toBe(0);

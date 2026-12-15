@@ -236,9 +236,11 @@ export interface SesEnv {
   AWS_ACCESS_KEY_ID?: string;
   AWS_SECRET_ACCESS_KEY?: string;
   AWS_SESSION_TOKEN?: string;
+  /** On the box: the fleet's host-role credentials file (stage 70), read before the box's role. */
+  COS_AWS_CREDENTIALS_FILE?: string;
 }
 
-/** The transport for an environment: SES with its keys, or, on the box, the box's role. */
+/** The transport for an environment: SES with its keys, or, on the box, the fleet's role. */
 export function sesTransportFromEnv(env: SesEnv, fetcher?: typeof fetch): EmailTransport {
   return sesTransport({
     ...(env.SES_REGION ? { region: env.SES_REGION } : {}),

@@ -471,6 +471,7 @@ export function plan(i) {
     "fleet-install": () => [
       "fleet",
       "install",
+      "--cloudflare",
       "--keys-file",
       KEYS,
       "--callback-hostname",
@@ -504,6 +505,7 @@ export function plan(i) {
     "fleet-upgrade": () => [
       "fleet",
       "upgrade",
+      "--cloudflare",
       "--keys-file",
       KEYS,
       "--version",

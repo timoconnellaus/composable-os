@@ -17,6 +17,11 @@ import type { HostSettings } from "./node/settings.ts";
 import type { AppParts } from "./server/entry.ts";
 import { createAppHandler } from "./server/mcp/handler.ts";
 
+export {
+  OperatorUsage,
+  RESULT_PREFIX as OPERATOR_RESULT_PREFIX,
+  runOperator,
+} from "./node/operator.ts";
 export { serveHost, shutDownOnSignal } from "./node/serve.ts";
 export { readSettings, servesHttp } from "./node/settings.ts";
 

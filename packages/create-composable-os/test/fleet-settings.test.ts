@@ -455,6 +455,7 @@ describe("the commands, through cos itself", () => {
         world,
         "fleet",
         "install",
+        "--cloudflare",
         "--env",
         "staging",
         "--keys-file",

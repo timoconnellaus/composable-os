@@ -96,8 +96,25 @@ function firstAddress(value: string | string[] | undefined): string | null {
   return first ? first : null;
 }
 
+/**
+ * CloudFront's viewer header (the box's, stage 70): `address:port`, an IPv6 address unbracketed
+ * (`2001:db8::1:46532`). CloudFront sets it and replaces any the caller sent.
+ */
+export const CLOUDFRONT_VIEWER_ADDRESS = "cloudfront-viewer-address";
+
+/** The address in CloudFront's `address:port`, the port dropped. */
+export function viewerAddress(value: string | string[] | undefined): string | null {
+  const text = (Array.isArray(value) ? value[0] : value)?.trim();
+  if (!text) return null;
+  const bracketed = /^\[([^\]]+)\]:\d+$/.exec(text);
+  if (bracketed) return bracketed[1] as string;
+  const at = text.lastIndexOf(":");
+  return at > 0 && /^\d+$/.test(text.slice(at + 1)) ? text.slice(0, at) : text;
+}
+
 /** The caller's address for `req`: the trusted proxy's word, else the socket's. */
 export function callerAddressOf(req: IncomingMessage, header: string | null): string | null {
+  if (header === CLOUDFRONT_VIEWER_ADDRESS) return viewerAddress(req.headers[header]);
   if (header) return firstAddress(req.headers[header]);
   const socket = req.socket.remoteAddress ?? null;
   // An IPv4 caller on a dual-stack socket reads as ::ffff:a.b.c.d.

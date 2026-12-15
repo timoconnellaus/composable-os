@@ -210,8 +210,8 @@ export async function orgExtensions(env: ShippedListEnv): Promise<ShippedSource[
 
 /**
  * Whether this runner is a Vite development build: `vite dev` (apps/app's auxiliary Worker) and the
- * tests. Every shipped runner is bundled by wrangler (scripts/build.mjs), which defines no
- * `import.meta.env`, so a var set by hand on a deployed Worker cannot turn it on.
+ * tests. The shipped runner is bundled into the app's production build (`vite build`, stage 68),
+ * where `import.meta.env.DEV` is false, so a var set by hand on a deployment cannot turn it on.
  */
 const VITE_DEV = (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true;
 

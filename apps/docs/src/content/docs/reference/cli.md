@@ -131,6 +131,10 @@ installing a product with no repository.
                                          product test and scenarios run on its runner, in workerd
   cos release build --version <x.y.z> [--out release-out] [--platform-source <dir>]
                     [--repository <owner/repo>] [--commit <sha>]
+                    [--image ghcr.io/<owner>/<name> [--push-image]]
+                                         --image: the host image built first (linux/arm64 and
+                                         amd64) and named by digest in the manifest; pushed only
+                                         with --push-image (the release workflow, with its token)
                                          the repository's host, with its products, built from that
                                          source twice and the hashes compared; the manifest names
                                          the platform version and commit (--platform-source: an

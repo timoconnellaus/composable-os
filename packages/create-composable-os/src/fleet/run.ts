@@ -66,6 +66,7 @@ import {
   releasePostgresMigrations,
   STAGING_DATABASE_URL_ENV,
 } from "../postgres-deployment.ts";
+import { fleetInstallAws, fleetUpgradeAws } from "./aws.ts";
 import {
   addClient,
   canonicalDomain,
@@ -133,9 +134,18 @@ export const CLIENT_COMMANDS = [
   "preview",
 ] as const;
 
-export const FLEET_USAGE = `cos fleet: a host of many clients (stage 66, docs/deploying.md "A host of many clients")
+export const FLEET_USAGE = `cos fleet: a host of many clients on AWS (stage 70, docs/deploying-to-aws.md)
+  cos fleet install --env <live|staging> --domain <d> --callback-hostname <h> [--version x.y.z]
+                 [--region <r>] (default AWS_REGION, else ap-southeast-2)
+                 the fleet <host id>-<env> on its box, from /<name>/deployment (the module's);
+                 its keys and secrets made once into /<name>/secret/; AWS keys from the
+                 environment (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)
+  cos fleet upgrade --env <e> [--version x.y.z] [--again] [--region <r>]
+                 a newer release on the box: images, sandbox functions, migrations, restart,
+                 the smoke check through CloudFront; --again deploys the running version again
+cos fleet on Cloudflare (until stage 70 step 5 retires it): every command below takes --cloudflare
   cos fleet keys --env <live|staging> --out <file>     the deployment's keys, into <file> (0600, outside any repository)
-  cos fleet install --env <e> --keys-file <file> --callback-hostname <h> --domain <d> [--version x.y.z]
+  cos fleet install --cloudflare --env <e> --keys-file <file> --callback-hostname <h> --domain <d> [--version x.y.z]
                  [--location <hint>] (at the first install only) [--ai on|off]
                  (--ai on also on a re-run, to turn AI on; never off once on)
                  [--model-roles <preset|file|default>]   every client's model roles (AI_MODEL_ROLES),
@@ -146,7 +156,7 @@ export const FLEET_USAGE = `cos fleet: a host of many clients (stage 66, docs/de
                  the zone is the fleet's alone
                  [--stream-account-id <id> --stream-customer-code <c> --stream-signing-key-id <id>
                   --stream-token-file <f> --stream-jwk-file <f>]   the operator's Stream account
-  cos fleet upgrade --env <e> --keys-file <file> [--version x.y.z] [--model-roles <m>] [--dry-run] [--yes] [--skip-staging]
+  cos fleet upgrade --cloudflare --env <e> --keys-file <file> [--version x.y.z] [--model-roles <m>] [--dry-run] [--yes] [--skip-staging]
                  [--backup-taken]   on Postgres: you took the database's backup with its provider first
   On Postgres (stage 67): cos fleet install --postgres, or with COS_FLEET_DATABASE_URL set; the
   connection string is COS_FLEET_DATABASE_URL or asked hidden, never a flag (staging's, read by a
@@ -1092,8 +1102,17 @@ export async function runFleetCommand(argv: string[], deps: Deps): Promise<numbe
   }
   try {
     if (command === "keys") return await fleetKeys(flags, deps);
-    if (command === "install") return await fleetInstall(flags, deps);
-    if (command === "upgrade") return await fleetUpgrade(flags, deps);
+    // On AWS (stage 70 step 4); on Cloudflare only when asked, until step 5 retires it.
+    if (command === "install") {
+      return flags.cloudflare
+        ? await fleetInstall(flags, deps)
+        : await fleetInstallAws(flags, deps);
+    }
+    if (command === "upgrade") {
+      return flags.cloudflare
+        ? await fleetUpgrade(flags, deps)
+        : await fleetUpgradeAws(flags, deps);
+    }
     deps.io.err(FLEET_USAGE);
     return 2;
   } catch (error) {
