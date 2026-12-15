@@ -23,9 +23,9 @@ import {
   resolveRoles,
   routeOf,
   SHIPPED_ROLES,
+  setHostAwsCredentials,
   usageCost,
   usageModelOptions,
-  useHostAwsCredentials,
   VECTOR_DIMENSIONS,
   workspaceUsage,
 } from "../src/index.ts";
@@ -343,7 +343,7 @@ describe("the host's credentials (stage 70)", () => {
     const bedrock = fakeBedrock(() => "OK");
     vi.stubGlobal("fetch", bedrock.fetch);
     let asked = 0;
-    useHostAwsCredentials(async () => {
+    setHostAwsCredentials(async () => {
       asked += 1;
       return { accessKeyId: "AKIDHOSTROLE", secretAccessKey: "host-secret" };
     });

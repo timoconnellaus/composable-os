@@ -2,7 +2,12 @@
 // port is not part of the address.
 import type { IncomingMessage } from "node:http";
 import { describe, expect, it } from "vitest";
-import { CLOUDFRONT_VIEWER_ADDRESS, callerAddressOf, toRequest, viewerAddress } from "../src/node/http.ts";
+import {
+  CLOUDFRONT_VIEWER_ADDRESS,
+  callerAddressOf,
+  toRequest,
+  viewerAddress,
+} from "../src/node/http.ts";
 
 describe("CloudFront's viewer address", () => {
   it("drops the port, from IPv4 and from IPv6", () => {

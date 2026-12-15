@@ -368,7 +368,7 @@ let instanceRole: AwsCredentialProvider | undefined;
  * (it is a HOST name, client-env-names.ts), so without this every model call made for a client
  * would fall back to the instance metadata service, which the box keeps from its containers.
  */
-export function useHostAwsCredentials(provider: AwsCredentialProvider): void {
+export function setHostAwsCredentials(provider: AwsCredentialProvider): void {
   instanceRole = provider;
 }
 
