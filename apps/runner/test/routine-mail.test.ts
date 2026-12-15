@@ -1,5 +1,5 @@
 // Routine mail (ADR 0590) on the shipped packs, through a real email-send gatekeeper and the fake
-// Email Service, under the default (Balanced) preset. A member's routine email goes out on its
+// SES, under the default (Balanced) preset. A member's routine email goes out on its
 // own; and every way of getting an email out without a person's approval that is not a shipped
 // pack's own declared email to the record's own people is tried here, and fails:
 //   - as the assistant or an MCP client (a change an AI made, not approved: held for a person);

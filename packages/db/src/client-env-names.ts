@@ -97,20 +97,25 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   COS_PROPS_KEY_PREVIOUS: HOST(
     "the props key before a rotation, still accepted, never used to sign",
   ),
-  CLOUDFLARE_API_TOKEN: HOST(
-    "Settings → AI writes the deployment's Worker secrets with it, every client's at once (ADR 0151), and it can read AI Gateway's logs",
-  ),
-  AI_SECRET_SCRIPTS: HOST("the Workers CLOUDFLARE_API_TOKEN writes to"),
+  // The fleet's own AWS keys, where a developer runs Bedrock with keys rather than the box's role
+  // (stage 71): one account's credential, no client's.
+  AWS_ACCESS_KEY_ID: HOST("the fleet's AWS key: Bedrock for every client, no client's own"),
+  AWS_SECRET_ACCESS_KEY: HOST("the fleet's AWS key: Bedrock for every client, no client's own"),
   COS_UPDATE_TOKEN: HOST(
     "the operator's update of the deployment; per client it runs through the registry (step 7)",
   ),
   // Development only (stage 87 step 4): a checks server on the developer's machine, `pnpm --filter
   // @composable-os/checks dev`. A deployment reaches the sandbox through CHECKS_SANDBOX.
   COS_CHECKS_URL: HOST("a development setting: one local checks server for the whole machine"),
-  COS_TENANT_ID: HOST("Platform AI's tenant tag (ADR 0213): one per deployment, no client's"),
-  AI_CUSTOMER_GATEWAY: HOST(
-    "a hosted deployment's own AI Gateway: one tenant's logs, not a client's",
-  ),
+  // Set by the Cloudflare deploy engine (packages/release, scripts/deploy.mjs), which stage 97
+  // deletes. The host reads none of them since stage 71 moved its models to Bedrock.
+  CLOUDFLARE_API_TOKEN: HOST("the deploy engine's account token, every client's at once"),
+  AI: HOST("the deploy engine's model binding: read by no code since stage 71"),
+  VECTORIZE: HOST("the deploy engine's index binding: read by no code since stage 71"),
+  AI_GATEWAY_TOKEN: HOST("the deploy engine's gateway token: read by no code since stage 71"),
+  AI_GATEWAY_ID: HOST("the deploy engine's gateway: read by no code since stage 71"),
+  AI_GATEWAY_REST: HOST("the deploy engine's gateway switch: read by no code since stage 71"),
+  AI_GATEWAY_BYOK: HOST("the deploy engine's gateway keys: read by no code since stage 71"),
   // Stage 66 step 6 (ADR 0616): the host's two keys, set by the deploy engine on a many-client
   // deployment only (step 7), different on staging and live. Read by the directory alone.
   COS_ROOT_KEY: HOST("every client's derived secrets come from it (registry-secrets.ts)"),
@@ -166,7 +171,6 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
 
   // --- Shared bindings and credentials with a part per client (step 4's wrappers) ------------
   BLOBS: APART("a key prefix per client, added on write and removed on list"),
-  VECTORIZE: APART("a namespace per client"),
   ASSISTANT: APART("the client in every object's name"),
   AGENT_JOB: APART("the client in every object's name"),
   LIVE_ROOM: APART("the client in every object's name"),
@@ -188,21 +192,11 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   CHECKS_SANDBOX: APART("the client names its own checks container (keepChecksApart)"),
 
   // --- The same for every client ------------------------------------------------------------
-  AI: SHARED("Workers AI inference: answers each call, keeps nothing of a client between calls"),
-  AI_GATEWAY_ID: SHARED("the operator's gateway's name, not a credential"),
-  AI_GATEWAY_TOKEN: SHARED(
-    "generated with AI Gateway Run and Workers AI Read only (release/gateway.ts): it sends requests and cannot read the gateway's logs",
-  ),
-  AI_GATEWAY_REST: SHARED("a flag: Workers AI over REST through the gateway"),
-  AI_GATEWAY_BYOK: SHARED("a flag: the gateway adds the operator's stored provider keys"),
-  AI_PLATFORM_TOKEN: SHARED('the Platform AI token, the operator\'s own (stage 66, "Secrets")'),
-  AI_PLATFORM_GATEWAY_ID: SHARED("the platform gateway's name"),
-  AI_PLATFORM_ACCOUNT_ID: SHARED("the platform gateway's account id"),
+  AI_BEDROCK: SHARED("a flag: the fleet's box may call Bedrock, as its own role, for any client"),
   AI_FAKE_MODEL: SHARED("a test flag"),
   AI_FAKE_VOICE: SHARED("a test flag"),
-  JUDGE_BYOK: SHARED("a flag: the judge's key is in the gateway"),
   JUDGE_PLACEMENTS: SHARED("where the product uses the judge"),
-  VECTORIZE_DIMENSIONS: SHARED("the index's dimensions"),
+  JUDGE_HOSTED: SHARED("a flag: the deployment is hosted, so record content stays in"),
   CLOUDFLARE_ACCOUNT_ID: SHARED("the account's id, not a credential"),
   STREAM_ACCOUNT_ID: SHARED("the account's id, not a credential"),
   STREAM_CUSTOMER_CODE: SHARED("the playback hostname's code, public in every video URL"),

@@ -640,6 +640,8 @@ export interface CoreAiUsageTable {
   requests: ColumnType<number, number | undefined, number>;
   tokens_in: ColumnType<number, number | undefined, number>;
   tokens_out: ColumnType<number, number | undefined, number>;
+  /** Migration 1761 (stage 71): the model that answered; '' on rows from before. */
+  model: ColumnType<string, string | undefined, string>;
 }
 
 export interface CoreAllowanceTable {

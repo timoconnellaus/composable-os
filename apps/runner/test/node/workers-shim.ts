@@ -25,4 +25,5 @@ export function waitUntil(promise: Promise<unknown>): void {
 
 export const env: Record<string, never> = Object.freeze({});
 const workerExports: Record<string, never> = Object.freeze({});
+
 export { workerExports as exports };

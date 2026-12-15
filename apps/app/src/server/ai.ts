@@ -1,26 +1,23 @@
-// In-app AI for cos-app (ADRs 0150-0155): the model role registry, the vector store, Settings →
-// AI's Cloudflare API access, and the post-commit hook that drains the embedding queue.
+// In-app AI for cos-app (ADRs 0150-0155, stage 71): the model role registry on Amazon Bedrock, the
+// vector store (pgvector in the client's schema), usage counting, and the post-commit hook that
+// drains the embedding queue.
 //
-// Every binding is optional. Without `AI` (and no other provider configured) there is no model
-// runner and AI features say "AI is not configured"; without `VECTORIZE` semantic search falls
-// back to full-text. AI_FAKE_MODEL=true (local dev and e2e only) answers every role with
-// deterministic stand-ins and keeps vectors in memory, since neither Workers AI nor Vectorize runs
-// locally.
+// Without Bedrock (AI_BEDROCK) and no other provider configured there is no model runner and AI
+// features say "AI is not configured"; search is then by text only. AI_FAKE_MODEL=true (local dev
+// and e2e only) answers every role with deterministic stand-ins and keeps vectors in memory, since
+// their vectors mean nothing.
 import { waitUntil } from "cloudflare:workers";
 import {
   type AdjudicatorDeps,
-  type AiAdmin,
   type AiEnv,
   adjudicatePendingAction,
   backfillEmbeddingQueue,
+  bedrockOn,
   type CommitEvent,
   clientScopesHeld,
-  cloudflareAiAdmin,
-  customerGateway,
   devJudge,
   drainAllEmbeddings,
   fakeModels,
-  hostedModelOptions,
   type InvocationContext,
   type Judge,
   judgeFor,
@@ -34,6 +31,7 @@ import {
   pgvectorStore,
   platformAiAllowed,
   type QueuedEvent,
+  usageModelOptions,
   type VectorStore,
 } from "@composable-os/core";
 import { type CrmDb, databaseOf } from "@composable-os/db";
@@ -44,10 +42,6 @@ import { bothCommitHooks, type LiveEnv, liveCommitHook } from "./live/index.ts";
 export interface AiAppEnv extends AiEnv {
   /** "true": stand-in speech providers (local dev and e2e only), like AI_FAKE_MODEL. */
   AI_FAKE_VOICE?: string;
-  /** Secret: Cloudflare API token for Settings → AI (keys, usage). */
-  CLOUDFLARE_API_TOKEN?: string;
-  /** Worker scripts that get provider key secrets. Default cos-app,cos-runner. */
-  AI_SECRET_SCRIPTS?: string;
 }
 
 // The in-memory stand-in, one per environment (stage 66 step 5, ADR 0617): it holds records'
@@ -73,7 +67,7 @@ export function vectorStoreFor(env: AiAppEnv, db: CrmDb): VectorStore {
 
 /** Local dev and e2e: the stand-in models answer every role (AI_FAKE_MODEL). */
 function usesStandIns(env: AiAppEnv): boolean {
-  return env.AI_FAKE_MODEL === "true" && !env.AI;
+  return env.AI_FAKE_MODEL === "true" && !bedrockOn(env);
 }
 
 /** The registry-backed model runner, reading admin overrides from the database once per runner. */
@@ -81,22 +75,23 @@ export function modelsFor(env: AiAppEnv, db: CrmDb): ModelRunner | undefined {
   return modelRunnerFromEnv(env, {
     loadSettings: () => loadAiSettings(db.query),
     fakes: fakeModels(),
-    // Hosted plans (ADR 0211): platform AI only while the plan's allowance lasts; BYOK always.
+    // Hosted plans (ADR 0211): Bedrock only while the plan's allowance lasts; the operator's keys
+    // always.
     platformAi: () => platformAiAllowed(db.query),
-    // Hosted (ADR 0213 amendment): the plan for the tenant tag, and usage counted in the database.
-    ...hostedModelOptions(env, db.query, schedule),
+    // Every call's tokens, counted in the client's database for Settings → AI (stage 71).
+    ...usageModelOptions(db.query, schedule),
   });
 }
 
 /**
- * The judge (ADR 0230): Jev when a key is reachable (BYOK in AI Gateway, or TYPESAFE_API_KEY),
+ * The judge (ADR 0230): Jev when TYPESAFE_API_KEY is set,
  * otherwise off with no network call. The placement switches are read from the database at most once, and
  * only when a placement first asks: building it costs nothing.
  */
 export function judgeOf(env: AiAppEnv, db: CrmDb): Judge {
   // Local dev and e2e only, as fakeModels: a keyword stand-in for authoring.intent, so the
-  // approval screen's intent check works without TypeSafe. Never with a real key or AI binding.
-  if (env.AI_FAKE_MODEL === "true" && !env.AI && !judgeRoute(env).ready) return devJudge;
+  // approval screen's intent check works without TypeSafe. Never with a real key or Bedrock.
+  if (usesStandIns(env) && !judgeRoute(env).ready) return devJudge;
   return judgeFor(env, { loadSettings: () => loadJudgeSettings(db.query) });
 }
 
@@ -109,36 +104,20 @@ function schedule(work: Promise<unknown>) {
   }
 }
 
-/** Settings → AI's reach: the Cloudflare API. */
-export function aiAdminFor(env: AiAppEnv): AiAdmin {
-  return cloudflareAiAdmin(env);
-}
-
 /** What operations see of the AI environment: which keys exist, never their values. */
 export function aiEnvView(env: AiAppEnv): AiEnv {
   const view: AiEnv = {
-    ...(env.AI ? { AI: true } : {}),
-    ...(env.AI_GATEWAY_ID ? { AI_GATEWAY_ID: env.AI_GATEWAY_ID } : {}),
-    ...(env.CLOUDFLARE_ACCOUNT_ID ? { CLOUDFLARE_ACCOUNT_ID: env.CLOUDFLARE_ACCOUNT_ID } : {}),
+    // Whether Bedrock is on, never the AWS keys.
+    ...(bedrockOn(env) ? { AI_BEDROCK: "true" } : {}),
     ...(env.AI_MODEL_ROLES ? { AI_MODEL_ROLES: env.AI_MODEL_ROLES } : {}),
     ...(env.AI_PROVIDERS ? { AI_PROVIDERS: env.AI_PROVIDERS } : {}),
-    ...(env.AI_GATEWAY_BYOK ? { AI_GATEWAY_BYOK: env.AI_GATEWAY_BYOK } : {}),
-    ...(env.AI_GATEWAY_REST ? { AI_GATEWAY_REST: env.AI_GATEWAY_REST } : {}),
-    ...(env.VECTORIZE_DIMENSIONS ? { VECTORIZE_DIMENSIONS: env.VECTORIZE_DIMENSIONS } : {}),
     // The builder's monthly allowance (stage 87 step 7): the operator's, never the business's.
     ...(env.COS_BUILD_MONTHLY_USD ? { COS_BUILD_MONTHLY_USD: env.COS_BUILD_MONTHLY_USD } : {}),
     ...(env.AI_FAKE_MODEL ? { AI_FAKE_MODEL: env.AI_FAKE_MODEL } : {}),
     // The judge's key, as "set" only (ADR 0230, ADR 0151).
     ...(env.TYPESAFE_API_KEY ? { TYPESAFE_API_KEY: "set" } : {}),
-    ...(env.JUDGE_BYOK ? { JUDGE_BYOK: env.JUDGE_BYOK } : {}),
     ...(env.JUDGE_PLACEMENTS ? { JUDGE_PLACEMENTS: env.JUDGE_PLACEMENTS } : {}),
-    // Hosted placement (ADR 0213 amendment): ids only; the platform token and the customer's
-    // gateway token are shown as "set" (their values never reach an operation).
-    ...(env.AI_PLATFORM_GATEWAY_ID ? { AI_PLATFORM_GATEWAY_ID: env.AI_PLATFORM_GATEWAY_ID } : {}),
-    ...(env.AI_PLATFORM_ACCOUNT_ID ? { AI_PLATFORM_ACCOUNT_ID: env.AI_PLATFORM_ACCOUNT_ID } : {}),
-    ...(env.AI_PLATFORM_TOKEN ? { AI_PLATFORM_TOKEN: "set" } : {}),
-    ...(env.COS_TENANT_ID ? { COS_TENANT_ID: env.COS_TENANT_ID } : {}),
-    ...(customerGatewayView(env) ? { AI_CUSTOMER_GATEWAY: customerGatewayView(env) } : {}),
+    ...(env.JUDGE_HOSTED ? { JUDGE_HOSTED: env.JUDGE_HOSTED } : {}),
   };
   for (const [key, value] of Object.entries(env)) {
     if (key.startsWith("AI_KEY_") && value) (view as Record<string, unknown>)[key] = "set";
@@ -255,7 +234,8 @@ export function adjudicationHook(): (event: QueuedEvent, ctx: InvocationContext)
 /** The AI part of an InvocationContext. */
 export function aiContextFor(env: AiAppEnv, db: CrmDb) {
   const models = modelsFor(env, db);
-  const vectors = vectorStoreFor(env, db);
+  // No embed role, no vectors: search is full-text and similar records are unavailable.
+  const vectors = models?.embed ? vectorStoreFor(env, db) : undefined;
   // The embedding drain, and the client's live room told what a commit changed (ADR 1030).
   const onCommitted = bothCommitHooks(
     embeddingHook(db, models, vectors),
@@ -268,24 +248,12 @@ export function aiContextFor(env: AiAppEnv, db: CrmDb) {
   return {
     ...(models ? { models } : {}),
     judge,
-    vectors,
+    ...(vectors ? { vectors } : {}),
     ...(viaEvents ? { embedViaEvents: true } : {}),
     ...(onCommitted ? { onCommitted } : {}),
     // The adjudicator can review with the `review` role or with Jev (ADR 0233).
     ...(models || judgeHasKey(judge) ? { onQueued: adjudicationHook() } : {}),
-    aiAdmin: aiAdminFor(env),
     aiEnv: aiEnvView(env),
     ...voiceContextFor(env, db),
   };
-}
-
-/** The customer's own gateway for operations: ids, and the token only as "set". */
-function customerGatewayView(env: AiAppEnv): string | undefined {
-  const own = customerGateway(env);
-  if (!own) return undefined;
-  return JSON.stringify({
-    accountId: own.accountId,
-    gatewayId: own.gatewayId,
-    ...(own.token ? { token: "set" } : {}),
-  });
 }

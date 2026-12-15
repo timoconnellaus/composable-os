@@ -11,8 +11,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
 import Runner, { ClientRunner, extensionWorkspace } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
-import { createAdmin } from "./helpers.ts";
 import { executionContext } from "./execution-context.ts";
+import { createAdmin } from "./helpers.ts";
 
 /** This deployment with no Worker Loader: an install's checks fail. */
 const withoutLoader = (): Env => {

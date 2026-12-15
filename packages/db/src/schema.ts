@@ -4676,8 +4676,9 @@ export interface CoreSupportGrantsTable {
 }
 
 /**
- * Migration 0260 (ADR 0213 amendment): model usage counted in a hosted workspace, per day, role
- * and provider. `billed` is 1 for Platform AI, 0 for the customer's own key.
+ * Migration 0260 (ADR 0213 amendment): model usage counted per day, role and provider, and per
+ * model since migration 1761 (its price comes from the catalogue). `billed` is 1 for Amazon
+ * Bedrock (the fleet pays), 0 for a provider keyed by the operator.
  */
 /** Voice settings per person (ADR 0349). */
 export interface CoreVoicePrefsTable {
@@ -4718,6 +4719,8 @@ export interface CoreAiUsageTable {
   requests: number;
   tokens_in: number;
   tokens_out: number;
+  /** Migration 1761 (stage 71): the model that answered; '' on rows from before. */
+  model: string;
 }
 
 /** Migration 0358 (ADR 0341): one row per assistant model response, for review. Kept 180 days. */

@@ -21,6 +21,7 @@
 import { processRateLimits } from "@composable-os/core/rate-limits";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import { runnerCallerProps } from "@composable-os/db/client-proofs";
+import { localSandbox } from "@composable-os/db/local-sandbox";
 import { pooledDatabase } from "@composable-os/db/postgres-fleet";
 import { s3Bucket } from "@composable-os/db/s3-bucket";
 import Runner, {
@@ -33,7 +34,6 @@ import { startApp } from "../server/app.ts";
 import { type AppParts, hostFetch } from "../server/entry.ts";
 import { type Held, processHeld } from "./held.ts";
 import { pendingBindings } from "./pending.ts";
-import { localSandbox } from "@composable-os/db/local-sandbox";
 import { type HostSettings, runsWorker, SHUTDOWN_GRACE_MS, servesHttp } from "./settings.ts";
 import { type BackgroundWorker, startWorker } from "./worker.ts";
 

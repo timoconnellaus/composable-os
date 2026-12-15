@@ -5,7 +5,7 @@
 -- (the text's hash, the model), and a drain writes both in one unit of work.
 --
 -- 512 dimensions: the shipped embed model, Amazon Titan Text Embeddings V2 at 512 (stage 71's
--- spike; `VECTOR_DIMENSIONS` in core's vectors.ts says the same, and the embed role's check refuses
+-- spike; `VECTOR_DIMENSIONS` in core's roles.ts says the same, and the embed role's check refuses
 -- a model of another size). A B-tree on the object and an HNSW cosine index: a query filters by
 -- object in SQL and the planner chooses, an exact scan of the object's rows for a small client and
 -- the approximate index for a large one (the spike's measurements; pgvector's default iterative

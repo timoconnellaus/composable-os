@@ -14,7 +14,7 @@ Extension code runs with no network of its own. External access goes only throug
 | [booking-system](/reference/gatekeepers/booking-system/) |   |   | The read-only booking-system contract every booking-system gatekeeper implements: its types, input checks, the shared session, a fake booking system and the conformance suite. |
 | [configurator-ui](/reference/gatekeepers/configurator-ui/) |   |   | The authoring API gatekeeper resource-configurator modules import (type-only stubs from cloudflare-os packages/configurator-ui). The upstream sandbox runtime and frame build are not vendored. |
 | [email](/reference/gatekeepers/email/) | `email` | yes | Gatekeeper Worker that receives inbound email (Cloudflare Email Routing) and delivers it to hooks. Vendored from cloudflare-os. |
-| [email-send](/reference/gatekeepers/email-send/) | `email-send` | yes | Gatekeeper Worker that sends email through Cloudflare Email Service, each send an approval-queue action. |
+| [email-send](/reference/gatekeepers/email-send/) | `email-send` | yes | Gatekeeper Worker that sends email through Amazon SES, each send an approval-queue action. |
 | [google](/reference/gatekeepers/google/) | `google` | yes | Gatekeeper Worker for Google Workspace (Gmail, Calendar, Drive, Docs, Sheets, Slides, Chat, BigQuery). Vendored from cloudflare-os. |
 | [interface](/reference/gatekeepers/interface/) |   |   | The Cloudflare OS gatekeeper RPC interface (vendored from workshop-shared/src/gatekeeper.ts). |
 | [kit](/reference/gatekeepers/kit/) |   |   | Building blocks for gatekeepers: connect-flow, credential, action, observation, and simulation primitives. Vendored from cloudflare-os. Not a deployable Worker. |

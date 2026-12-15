@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { defineWorkersTestConfig } from "@composable-os/config/vitest";
 import { postgresSetupFiles, withPostgres } from "@composable-os/db/testing/vitest";
-import { bundleGatekeeper, FAKE_EMAIL_SERVICE } from "./vitest.gatekeepers.ts";
+import { bundleGatekeeper, FAKE_EMAIL_SERVICE, FAKE_SES_BINDINGS } from "./vitest.gatekeepers.ts";
 
 /**
  * cos-runner's suite: `include` its test files, with `setupFiles` after the one giving each test
@@ -86,8 +86,12 @@ export const runnerTestConfig = (
             scriptPath: await bundleGatekeeper("email-send"),
             compatibilityDate: "2026-09-04",
             compatibilityFlags: ["allow_irrevocable_stub_storage"],
-            bindings: { ALLOWED_SENDER_DOMAINS: "example.com", INTERNAL_DOMAINS: "example.com" },
-            serviceBindings: { EMAIL: { name: "fake-email-service", entrypoint: "FakeEmail" } },
+            bindings: {
+              ALLOWED_SENDER_DOMAINS: "example.com",
+              INTERNAL_DOMAINS: "example.com",
+              ...FAKE_SES_BINDINGS.bindings,
+            },
+            serviceBindings: FAKE_SES_BINDINGS.serviceBindings,
             durableObjects: {
               EMAIL_SEND_GATEKEEPER: { className: "EmailSendGatekeeper", useSQLite: true },
             },

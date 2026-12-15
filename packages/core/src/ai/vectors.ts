@@ -13,12 +13,6 @@ import type { CompiledQuery } from "kysely";
 import { sql } from "kysely";
 import { sha256Hex } from "../digest.ts";
 
-/**
- * The size of every stored vector: migration 1760's `vector(512)`, the shipped embed model's size
- * (Titan Text Embeddings V2 at 512). The embed role refuses a model of another size.
- */
-export const VECTOR_DIMENSIONS = 512;
-
 /** The most matches one query returns. */
 export const MAX_VECTOR_MATCHES = 50;
 

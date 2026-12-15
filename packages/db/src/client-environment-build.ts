@@ -10,7 +10,6 @@ import {
   keepLoaderApart,
   keepObjectsApart,
   keepRunnerApart,
-  keepVectorsApart,
 } from "./client-bindings.ts";
 import {
   adoptDraftMark,
@@ -142,7 +141,6 @@ export const BINDING_WRAPPERS: ReadonlyArray<{
     },
     // Stage 66 step 4 (client-bindings.ts, ADR 0615).
     { applies: named("BLOBS"), wrap: keepBucketApart as BindingWrapper },
-    { applies: named("VECTORIZE"), wrap: keepVectorsApart as BindingWrapper },
     {
       applies: named(
         "ASSISTANT",
@@ -303,12 +301,11 @@ function openSchemaCopy(
   live: object,
   copy: SchemaPreviewCopy,
 ) {
-  const raw = env as unknown as { VECTORIZE?: VectorizeIndex; RUNNER?: DraftRunnerEntry };
+  const raw = env as unknown as { RUNNER?: DraftRunnerEntry };
   return copy((database) =>
     buildDraftEnvironment(live, {
       database: frozen(database),
       client: client.id,
-      ...(raw.VECTORIZE ? { vectors: raw.VECTORIZE } : {}),
       ...(raw.RUNNER ? { runner: raw.RUNNER } : {}),
     }),
   );

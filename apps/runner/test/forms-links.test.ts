@@ -1,6 +1,6 @@
 // Stage 29 step 5 (ADRs 0723 and 0724) on the shipped packs: Forms beside Bookings and
 // Memberships in the real host and sandbox, the automations bound to a real email-send connection
-// whose Email Service is the fake outbox.
+// whose SES is the fake outbox.
 //
 // What it shows (criteria 13, 14 and 15): a member ticked as come is emailed, after the set
 // minutes, a personal link to the gym's feedback form, at most once a month; a child's goes to

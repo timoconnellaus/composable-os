@@ -1,18 +1,13 @@
 // codemode:ai: the model roles extensions may use (summarise, extract, classify), resolved through
-// the model role registry in @composable-os/core (ADR 0009, ADR 0150): shipped defaults (Workers AI) → deploy
-// config → Settings → AI overrides, through AI Gateway when AI_GATEWAY_ID is set. Without any
-// configured model the module fails with a clear error rather than reaching any network.
-//
-// On a hosted deployment these roles are Platform AI with the tenant tag (ADR 0213 amendment).
-// The tag is built by the model client from this Worker's env and the entitlement row: nothing an
-// extension passes (the text, the fields, the labels) can reach a header, so an extension cannot
-// bill its calls to another tenant.
+// the model role registry in @composable-os/core (ADR 0009, ADR 0150): shipped defaults (Amazon
+// Bedrock, stage 71) → deploy config → Settings → AI overrides. Without any configured model the
+// module fails with a clear error rather than reaching any network. Nothing an extension passes
+// (the text, the fields, the labels) reaches a header or a credential.
 
 import { waitUntil } from "cloudflare:workers";
 import {
   type AiEnv,
   AiNotConfiguredError,
-  hostedModelOptions,
   type Judge,
   type JudgeEnv,
   judgeFor,
@@ -21,6 +16,7 @@ import {
   type ModelRunner,
   modelRunnerFromEnv,
   platformAiAllowed,
+  usageModelOptions,
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
 
@@ -42,10 +38,11 @@ export function runnerModels(env: object): ModelRunner | null {
       ...(db
         ? {
             loadSettings: () => loadAiSettings(db.query),
-            // Hosted plans (ADR 0211): platform AI only while the allowance lasts; BYOK always.
+            // Hosted plans (ADR 0211): Bedrock only while the allowance lasts; the operator's
+            // keys always.
             platformAi: () => platformAiAllowed(db.query),
-            // Hosted: the plan for the tenant tag, and usage counted in the database.
-            ...hostedModelOptions(e, db.query, schedule),
+            // Every call's tokens, counted in the client's database (stage 71).
+            ...usageModelOptions(db.query, schedule),
           }
         : {}),
     }) ?? null
@@ -53,8 +50,8 @@ export function runnerModels(env: object): ModelRunner | null {
 }
 
 /**
- * The judge for cos-runner's environment (ADR 0230), as cos-app builds it: Jev when a key is
- * reachable, otherwise off with no network call. Asked by a routine's gates (ADR 0343), by
+ * The judge for cos-runner's environment (ADR 0230), as cos-app builds it: Jev when its key is
+ * set, otherwise off with no network call. Asked by a routine's gates (ADR 0343), by
  * sync.jobChange (ADR 0236) and by outbound.message (ADR 0238).
  */
 export function runnerJudge(env: object): Judge {
@@ -99,7 +96,7 @@ export async function runModelRole(
   const models = runnerModels(env);
   if (!models) {
     throw new AiNotConfiguredError(
-      "AI is not configured for this deployment: add an `ai` binding to cos-runner (docs/deploying.md)",
+      "AI is not configured for this deployment: Amazon Bedrock is not on (AI_BEDROCK, docs/deploying.md)",
     );
   }
   const { text } = await models.run(role, [{ role: "user", content: prompt(role, args) }]);

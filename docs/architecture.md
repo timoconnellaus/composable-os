@@ -45,7 +45,7 @@ in [The platform: what stages 21 to 28 add](#the-platform-what-stages-21-to-28-a
                          └─────────────────────────────┬─────────────────────────────────────┘
                                                        ▼
                                              external services
- Postgres via Hyperdrive (a schema per client) · R2 (files) · Vectorize (record embeddings) · AI Gateway → Workers AI by default / other providers optional (per model role)
+ Postgres via Hyperdrive (a schema per client; record embeddings in core_vectors, pgvector) · R2 (files) · Amazon Bedrock by default / other providers optional (per model role)
 ```
 
 ## Layers
@@ -369,8 +369,8 @@ client's id.
   `core_blob_deletion`, drained after the commit and by the 10-minute cron). Erased people's
   addresses go on the **erased-address list** (`core_erased_address`, SHA-256 hashes only), which
   `sync.ingest` checks so they are not collected again. Each erase writes an **erase log** entry
-  (hashes) to R2, outside the database, and `erasure.reapply` re-applies erasures after a restore. AI
-  Gateway calls turn payload logging off (self-hosted Workers AI too, over REST, ADR 0330), and
+  (hashes) to R2, outside the database, and `erasure.reapply` re-applies erasures after a restore.
+  Model calls go to Amazon Bedrock, which keeps no prompts or answers (stage 71), and
   errors reach Workers Logs masked (`errorForLog`). An organisation erase drops a shared email's
   body only when no person is left linked to it; otherwise it scrubs the organisation's terms
   from it (ADR 0320 amendment). A person erase ends every subscription the Person pays for or
@@ -884,8 +884,9 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   (`contact.refused`, for people only). The host's own essential mail (sign-in codes, an
   agreement's copy, an order's confirmation, the cooling-off summary, a phone check, staff notices)
   is exempt. A connected server that addresses people by its own ids cannot be checked.
-- **Gatekeepers we wrote**: `gatekeeper-email-send`, `gatekeeper-slack-post`, `gatekeeper-webhook`,
-  `gatekeeper-text` (texts, above).
+- **Gatekeepers we wrote**: `gatekeeper-email-send` (its transport is Amazon SES v2 in Sydney,
+  `sesTransport`, signed with the box's role, since stage 71), `gatekeeper-slack-post`,
+  `gatekeeper-webhook`, `gatekeeper-text` (texts, above).
   `gatekeeper-accounting` (stage 61, ADR 0880) is the **accounting contract** every accounting
   gatekeeper serves, not a gatekeeper of its own: the session's types and input checks, the shared
   facet (`AccountingGatekeeper`, which applies each write once by the host's reference, refuses
@@ -1138,49 +1139,39 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
 [ADR 0150](adr/0150-model-role-registry-and-ai-sdk.md)). Code asks for a role, never a model.
 
 ```
- operation ── ctx.models.run("summarise", …) ──► registry: shipped (Workers AI) → AI_MODEL_ROLES → Settings → Platform → AI
+ operation ── ctx.models.run("summarise", …) ──► registry: shipped (Bedrock) → AI_MODEL_ROLES → Settings → Platform → AI
                                                     │ capability check (tools, JSON, context, vision, embeddings)
                                                     ▼
-                                AI SDK ── @ai-sdk/openai-compatible ── api.cloudflare.com/…/ai/v1 + cf-aig-gateway-id ──► AI Gateway ─► Workers AI
-                                            (AI_GATEWAY_REST: cf-aig-metadata: role; cf-aig-collect-log-payload: false; token: AI Gateway Run + Workers AI Read)
-                                       └─ without AI_GATEWAY_REST: workers-ai-provider ── AI binding, gateway: { id, metadata: { role } } ──► AI Gateway ─► Workers AI
-                                       └─ @ai-sdk/openai-compatible ── …/{gateway}/compat, model "provider/model" ─► AI Gateway ─► provider
-                                            (cf-aig-metadata: role, cf-aig-authorization; BYOK: no Authorization)
-                                          no gateway (--ai-gateway off): binding without the option; provider's own URL
- hosted (AI_PLATFORM_GATEWAY_ID set):
-   Workers AI roles = Platform AI ── @ai-sdk/openai-compatible ── api.cloudflare.com/…/ai/v1 + cf-aig-gateway-id ─► shared platform gateway ─► Workers AI
-                                       (cf-aig-metadata: role, tenant, plan; cf-aig-collect-log-payload: false; cf-aig-skip-cache)
-   own keys (AI_KEY_<P> secrets) ─────── provider's own URL, or the customer's own gateway (AI_CUSTOMER_GATEWAY)
+                                AI SDK ── @ai-sdk/amazon-bedrock ── SigV4 (the box's role, or AWS_* keys) ──► Bedrock
+                                            Australian profile (au.<model>, ap-southeast-2) when the model has one,
+                                            else on demand in Sydney, else the US profile (us.<model>, us-east-1)
+                                       └─ other providers ── the provider's own URL with the operator's AI_KEY_<P>
+ every call's tokens ─► core_ai_usage (day, role, provider, model) ─► Settings → AI, priced from the catalogue
 ```
 
-- **The registry** resolves each role through shipped defaults (every role on Workers AI),
-  deploy config (`AI_MODEL_ROLES`) and admin overrides (`core_settings.ai_settings`), rejecting
-  models without the role's capabilities, with one fallback per role. cos-app passes the runner to
-  operations as `ctx.models`; cos-runner uses the same registry for `codemode:ai` and proposal
-  summaries. Every call goes through AI Gateway when `AI_GATEWAY_ID` is set, tagged with its role;
-  the installer and the updater create a gateway per deployment and set it
-  ([ADR 0180](adr/0180-ai-gateway-provisioned-per-deployment.md)).
-- **Providers** (gateway-first, [ADR 0203](adr/0203-gateway-first-model-registry.md)):
-  Workers AI (over REST through the gateway with payload logging off when the installer set
-  `AI_GATEWAY_REST`, [ADR 0330](adr/0330-self-hosted-workers-ai-over-rest.md); otherwise the
-  binding, with its `gateway` option) and, optionally, OpenAI, Google AI Studio,
-  OpenRouter, DeepSeek, Anthropic and AI Gateway **custom providers**, called through the
-  gateway's unified endpoint (`…/{gateway}/compat`) with `provider/model` ids
-  (`deepseek/deepseek-flash`, `custom-<slug>/<model>`). Embeddings use the provider-native path.
-  Other OpenAI-compatible endpoints are called directly. With no gateway every provider
-  is called at its own URL. A deployment can pick a **model role preset**
-  (`create-composable-os --model-roles deepseek-flash`, or `workers-deepseek-flash` for the same
-  model on Workers AI with no key, [ADR 1003](adr/1003-deepseek-flash-on-workers-ai-and-a-fleets-model-roles.md);
-  a fleet's with `cos fleet install --model-roles`), stored as its `AI_MODEL_ROLES` in the deployment
-  state, and `AI_GATEWAY_BYOK` says which providers' keys the gateway holds
-  ([ADR 0192](adr/0192-deepseek-provider-and-model-role-presets.md)). The shipped defaults stay
-  on Workers AI.
-- **Settings → Platform → AI** (`ai.*` operations, admins): per role provider, model, fallback, capability
-  badges, a Test button and a warning when `review` shares the assistant's model (ADR 0031);
-  provider keys stored as AI Gateway BYOK (the default with a gateway, through
-  `CloudflareClient.setGatewayProviderKey`) or as Workers secrets, **never in the database** ([ADR 0151](adr/0151-provider-keys-as-workers-secrets-or-byok.md));
-  usage and spend per role from AI Gateway's logs, cached 10 minutes
-  ([ADR 0152](adr/0152-usage-and-spend-per-role.md)).
+- **The registry** resolves each role through shipped defaults (every text role on Amazon
+  Bedrock: Amazon Ergo for chat and agent work with a Nova fallback, Nova Pro for vision, Titan
+  Text Embeddings V2 at 512 dimensions for `embed`; stage 71), deploy config (`AI_MODEL_ROLES`)
+  and admin overrides (`core_settings.ai_settings`), rejecting models without the role's
+  capabilities, with one fallback per role. cos-app passes the runner to operations as
+  `ctx.models`; cos-runner uses the same registry for `codemode:ai` and proposal summaries.
+- **Providers** (`packages/core/src/ai/roles.ts`, `client.ts`): `bedrock` needs no key, since
+  the box's role may invoke it (`AI_BEDROCK=true`, or `AWS_ACCESS_KEY_ID` and
+  `AWS_SECRET_ACCESS_KEY` off the box); `@composable-os/aws` signs each request. A catalogue
+  entry names the inference profiles its model has; `bedrockRoute` picks the Australian profile
+  first, then Sydney on demand, then the US profile, and never the APAC or Global profiles.
+  OpenAI, Google AI Studio, OpenRouter, DeepSeek, Anthropic and OpenAI-compatible endpoints stay,
+  called directly with a key the operator sets as a secret. A deployment can pick a **model
+  role preset** (`create-composable-os --model-roles deepseek-flash`,
+  [ADR 0192](adr/0192-deepseek-provider-and-model-role-presets.md)), stored as its
+  `AI_MODEL_ROLES`.
+- **Settings → Platform → AI** (`ai.*` operations, admins): per role provider, model, the
+  Bedrock profile it is called through, fallback, capability badges, a Test button and a warning
+  when `review` shares the assistant's model (ADR 0031). Provider keys are the operator's
+  secrets, **never in the database and never set from Settings**
+  ([ADR 0151](adr/0151-provider-keys-as-workers-secrets-or-byok.md), stage 71). Usage and spend
+  per role come from the host's own count (`core_ai_usage`, priced from the catalogue; a model
+  with no price is shown as unpriced).
 - **Stage 17 additions** ([ADR 0351](adr/0351-assistant-model-roles.md)): `assistant.core` (the
   front agent) replaces `assistant`, whose old config maps to it; `assistant.subagent` is the
   default for agents, and an agent profile may name another role, never a model. Every role has
@@ -1188,26 +1179,19 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   uncached input, cache writes, cached reads and output, and a published cache lifetime where
   known, for the compaction planner ([ADR 0341](adr/0341-compaction-cost-model-and-cache-lifetime-learner.md)).
   `transcribe` (AssemblyAI streaming) and `speak` (AssemblyAI-TTS-1) share one key,
-  `AI_KEY_ASSEMBLYAI` (a Workers secret; voice is off until it is set). AI Gateway cannot carry
-  their streaming sockets, so they are the one direct call, with usage logged by us in
+  `AI_KEY_ASSEMBLYAI` (a Workers secret; voice is off until it is set). They are streaming
+  sockets, with usage logged by us in
   `core_voice_usage` ([ADR 0349](adr/0349-voice-on-agents-voice.md)). `dictation.cleanup` runs with
   thinking off.
   Within a config layer, `assistant.subagent` and `dictation.cleanup` follow `assistant.core` unless
   set themselves, and `AI_MODEL_ROLES` still reads `assistant` as `assistant.core` with a
   deprecation warning (migration 0351 rewrote stored admin settings).
-- **Hosted placement** ([ADR 0213 amendment](adr/0213-ai-usage-billing.md),
-  `packages/core/src/ai/platform.ts`): the same code, switched by deploy vars set at
-  provisioning. Every Workers AI role becomes **Platform AI** (registry provider `platform`), called over
-  Workers AI's REST endpoint through the one shared platform gateway; the model client forces the
-  tenant tag, payload-logging off and cache-skip onto every such request at the fetch, so nothing
-  a caller passes (extension code through `codemode:ai` included) can re-tag it. `platformAi`
-  entitlements gate it. The customer's own keys are Workers secrets on the deployment's Workers,
-  set by Settings → AI through the Cloudflare API, called directly (or through their own
-  connected gateway), never billed. (The signed channel that set them through the stage 10
-  control plane, ADR 0250, was deleted by stage 92 step 8.) Usage is counted in `core_ai_usage` and shown in
-  Settings → Platform → AI, split into billed and own-key. The builder's role `build` is limited
+- **Allowance and the builder's limit** ([ADR 0211](adr/0211-plans-and-entitlements.md)):
+  `platformAi` entitlements gate the models the fleet pays for (Bedrock); a provider keyed by the
+  operator is never blocked. Usage is counted in `core_ai_usage` per day, role, provider and model
+  (migration 1761), `billed` meaning Bedrock. The builder's role `build` is limited
   per client per calendar month (stage 87 step 7, `packages/core/src/build/monthly-limit.ts`):
-  its rows in `core_ai_usage` priced at the role's model's peak rates, against the operator's
+  its rows in `core_ai_usage` priced at their model's rates (else the role's peak rates), against the operator's
   `COS_BUILD_MONTHLY_USD` registry setting or the host definition's `buildMonthlyUsd`;
   `build.usage` answers the month's use, and at the limit a builder turn is refused.
 - **Summaries** (`summary.*`, [ADR 0153](adr/0153-ai-summaries.md)): record summaries (people,
@@ -1217,24 +1201,25 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   digest ([ADR 0206](adr/0206-daily-digest.md)) opens with a one or two sentence AI overview (one
   `summarise` call per digest, in cos-runner's cron, labelled AI-generated; the plain digest
   without AI or on any error).
-- **Semantic search** ([ADR 0154](adr/0154-embeddings-queue-and-vectorize.md),
+- **Semantic search** ([ADR 0154](adr/0154-embeddings-queue-and-vectorize.md), pgvector since stage 71,
   [ADR 0155](adr/0155-hybrid-search-similar-records-and-retrieval.md)):
 
 ```
  write ─► pipeline commit ─► stage 5 record events (Queue) ─► cos-runner consumer ─► embedRecordEvents
-         (no Vectorize, erase, sync: core_embedding_queue rows in the batch ─► onCommitted ─► drain)
+         (no embed role on the runner, erase, sync: core_embedding_queue rows in the batch ─► onCommitted ─► drain)
                                        10-minute cron (cos-app) ─► backfill + drain retries
- drain: text per record ─► SHA-256 unchanged? skip : embed role (≤100 per call) ─► Vectorize (cos-records)
- search.hybrid: FTS5 (all words, any word) + Vectorize nearest ─► reciprocal rank fusion ─► Cmd-K, retrieval
- record.similar: the record's stored vector ─► Vectorize nearest ─► "Similar records"
+ drain: text per record ─► SHA-256 unchanged? skip : embed role (Titan, one text a call) ─► core_vectors (the client's schema)
+ search.hybrid: full text (all words, any word) + core_vectors nearest (cosine) ─► reciprocal rank fusion ─► Cmd-K, retrieval
+ record.similar: the record's stored vector ─► core_vectors nearest ─► "Similar records"
 ```
 
   Private and metadata-only synced activities are never embedded; an erase deletes vectors and
   summaries. Changed records are embedded from stage 5's record events by cos-runner's queue
   consumer; the database queue is only the fallback (ADR 0154 amendment).
 - **Bindings are optional** ([ADR 0156](adr/0156-optional-ai-bindings-and-local-stand-ins.md)):
-  The deploy engine adds `ai` (both Workers) and `vectorize` (cos-app). Without them AI features
-  say AI is not configured and search is full-text only. Locally `AI_FAKE_MODEL=true` answers
+  Without Bedrock (`AI_BEDROCK`) or a keyed provider, AI features say AI is not configured and
+  search is full-text only. `core_vectors` is in every client's schema where the database has the
+  `vector` extension (migration 1760); the box's Postgres image includes it. Locally `AI_FAKE_MODEL=true` answers
   every role with deterministic stand-ins and keeps vectors in memory.
 - **The in-app assistant** (stage 17, [spec](stages/17-assistant.md); ADRs
   [0340](adr/0340-one-assistant-thread-per-user.md) to [0351](adr/0351-assistant-model-roles.md);
@@ -1347,8 +1332,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   registry, not a model role (`packages/core/src/judge/`, `ctx.judge` built by `judgeFor`).
   Code asks it typed questions (Choice, Noul, Score) at a named **placement** and gets
   probabilities; code holds the thresholds and decides. Its provider is **Jev**, pinned in code,
-  reached through AI Gateway's custom provider `custom-typesafe`, with its key as BYOK or the
-  `TYPESAFE_API_KEY` secret. Placements: does a proposed automation or extension do what the
+  called directly with the operator's `TYPESAFE_API_KEY` secret. Placements: does a proposed automation or extension do what the
   person asked (advice), the adjudicator's Jev reviewer (fails closed), each summary statement
   against its facts, model-written outbound messages (fails closed), job changes from signatures
   and the shape of a described widget. Without a key the judge is off and nothing changes.
@@ -1390,9 +1374,9 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
 
 ```
  placement ── ctx.judge.ask({ placement, state, questions }) ──► off? JudgeUnavailable("off")
-                                                                    │ on: key via BYOK or TYPESAFE_API_KEY
+                                                                    │ on: key TYPESAFE_API_KEY
                                                                     ▼
-                    jevJudge (fetch) ─► AI Gateway custom-typesafe ─► api.typesafe.ai/v1/systemone (JEV_MODEL)
+                    jevJudge (fetch) ─► api.typesafe.ai/v1/systemone (JEV_MODEL)
                                                                     │
  typed answers (validated) or JudgeUnavailable { reason } ◄────────┘  ─► code: thresholds, fail open or closed
 ```
@@ -1434,7 +1418,7 @@ How stage 4a built it:
   pack's list or record screen is drawn there, a tab's URL value is its key, and a link from
   before named tabs (`?tab=timeline`, `?tab=x:<ext>.<name>`) opens the tab that holds it.
 - **Describe a widget** ([ADR 0059](adr/0059-describe-a-widget.md)): `widget.describe` asks the
-  `build` role (Workers AI through the optional `AI` binding on cos-app) for a widget, validates
+  `build` role for a widget, validates
   and previews it; without AI it says so.
 
 ### 10. Hosted SaaS (stage 10)
@@ -1452,12 +1436,9 @@ without it:
 - **Support grants** ([ADR 0212](adr/0212-customer-approved-support-grants.md)): requested by
   staff, approved by the customer's admin in Settings → People and access → Support access, time-limited, a dedicated
   support user, audited on both sides; entry by an Ed25519-signed token (`/support/enter`).
-- **Platform AI** ([ADR 0213](adr/0213-ai-usage-billing.md) and its amendment): with
-  `AI_PLATFORM_GATEWAY_ID`, `AI_PLATFORM_ACCOUNT_ID`, `COS_TENANT_ID` and the shared
-  `AI_PLATFORM_TOKEN` set, every Workers AI role runs through one shared platform gateway with a
-  tenant tag (the hosted placement in section 6). Nothing sets these today: the deploy engine and
-  `cos fleet` do not, and a fleet's client environment leaves `COS_TENANT_ID` out (it is the
-  host's, `client-env-names.ts`).
+- **AI the fleet pays for** ([ADR 0213](adr/0213-ai-usage-billing.md) and its amendment): the
+  shared platform gateway it described is gone (stage 71); Bedrock is what the fleet pays for,
+  counted per client in `core_ai_usage` and gated by `platformAi`.
 
 ## Repository layout
 

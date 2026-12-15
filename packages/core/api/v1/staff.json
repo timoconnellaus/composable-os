@@ -14994,112 +14994,6 @@
       "invalidates": []
     },
     {
-      "name": "ai.connectGateway",
-      "description": "Hosted workspaces only (admins): connect the customer's own AI Gateway, so calls with their own provider keys go through it and they get its logs and spend. Takes the Cloudflare account id, the gateway id and, for an authenticated gateway, a token with AI Gateway Run. Stored as a secret on the workspace's Workers, never in the database. Platform AI never goes through it. Pass `disconnect` to remove it.",
-      "risk": "write",
-      "audiences": [
-        "staff"
-      ],
-      "kind": "mutation",
-      "input": {
-        "type": "object",
-        "properties": {
-          "disconnect": {
-            "default": false,
-            "type": "boolean"
-          },
-          "accountId": {
-            "type": "string",
-            "pattern": "^[a-f0-9]{32}$"
-          },
-          "gatewayId": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-_]{0,63}$"
-          },
-          "token": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 4096
-          }
-        }
-      },
-      "output": {
-        "type": "object",
-        "properties": {
-          "connected": {
-            "type": "boolean"
-          },
-          "gatewayId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "connected",
-          "gatewayId"
-        ],
-        "additionalProperties": false
-      },
-      "invalidates": [
-        "ai.cacheReport",
-        "ai.cacheSettings",
-        "ai.settings",
-        "ai.testRole",
-        "ai.usage"
-      ]
-    },
-    {
-      "name": "ai.deleteProviderKey",
-      "description": "Remove a provider's key (admins): deletes the Workers secret from cos-app and cos-runner, or forgets that the provider's key is held by AI Gateway (remove it there too).",
-      "risk": "write",
-      "audiences": [
-        "staff"
-      ],
-      "kind": "mutation",
-      "input": {
-        "type": "object",
-        "properties": {
-          "provider": {
-            "type": "string",
-            "enum": [
-              "openai",
-              "google",
-              "openrouter",
-              "deepseek",
-              "anthropic",
-              "openai-compatible",
-              "custom",
-              "assemblyai"
-            ]
-          }
-        },
-        "required": [
-          "provider"
-        ]
-      },
-      "output": {
-        "type": "object",
-        "properties": {
-          "provider": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "provider"
-        ],
-        "additionalProperties": false
-      },
-      "invalidates": [
-        "ai.cacheReport",
-        "ai.cacheSettings",
-        "ai.settings",
-        "ai.testRole",
-        "ai.usage"
-      ]
-    },
-    {
       "name": "ai.recordCacheReview",
       "description": "Record cache observations and compaction decisions from your assistant thread when no turn is finishing (an idle alarm, a compaction). Called by the thread itself.",
       "risk": "write",
@@ -15623,89 +15517,8 @@
       ]
     },
     {
-      "name": "ai.setProviderKey",
-      "description": "Store a provider's API key (admins): in AI Gateway (BYOK, the default when the deployment has a gateway) or as a Workers secret on cos-app and cos-runner, through the Cloudflare API. A custom provider's key is BYOK only, under `custom-<slug>`. The key goes straight to Cloudflare: it is never written to the database, the audit log or any response.",
-      "risk": "write",
-      "audiences": [
-        "staff"
-      ],
-      "kind": "mutation",
-      "input": {
-        "type": "object",
-        "properties": {
-          "provider": {
-            "type": "string",
-            "enum": [
-              "openai",
-              "google",
-              "openrouter",
-              "deepseek",
-              "anthropic",
-              "openai-compatible",
-              "custom",
-              "assemblyai"
-            ]
-          },
-          "apiKey": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 4096
-          },
-          "mode": {
-            "type": "string",
-            "enum": [
-              "secret",
-              "byok"
-            ]
-          },
-          "customProvider": {
-            "type": "string",
-            "pattern": "^(custom-)?[a-z0-9][a-z0-9-]{0,62}$"
-          }
-        },
-        "required": [
-          "provider",
-          "apiKey"
-        ]
-      },
-      "output": {
-        "type": "object",
-        "properties": {
-          "provider": {
-            "type": "string"
-          },
-          "stored": {
-            "type": "string",
-            "enum": [
-              "secret",
-              "byok"
-            ]
-          },
-          "targets": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "provider",
-          "stored",
-          "targets"
-        ],
-        "additionalProperties": false
-      },
-      "invalidates": [
-        "ai.cacheReport",
-        "ai.cacheSettings",
-        "ai.settings",
-        "ai.testRole",
-        "ai.usage"
-      ]
-    },
-    {
       "name": "ai.settings",
-      "description": "Settings → AI (admins): every model role with its provider, model, fallback, params, capabilities and where the setting comes from (shipped default, deploy config or admin override), which providers are ready (a key as a Workers secret or AI Gateway BYOK, never the key itself), and the semantic search index. Read-only.",
+      "description": "Settings → AI (admins): every model role with its provider, model, fallback, params, capabilities and where the setting comes from (shipped default, deploy config or admin override), where a Bedrock model is called (its profile and region), which providers are ready (Bedrock, or a key the operator set, never the key itself), and search by meaning. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -15754,15 +15567,13 @@
                 "provider": {
                   "type": "string",
                   "enum": [
-                    "workers-ai",
-                    "platform",
+                    "bedrock",
                     "openai",
                     "google",
                     "openrouter",
                     "deepseek",
                     "anthropic",
                     "openai-compatible",
-                    "custom",
                     "assemblyai"
                   ]
                 },
@@ -15867,15 +15678,13 @@
                         "provider": {
                           "type": "string",
                           "enum": [
-                            "workers-ai",
-                            "platform",
+                            "bedrock",
                             "openai",
                             "google",
                             "openrouter",
                             "deepseek",
                             "anthropic",
                             "openai-compatible",
-                            "custom",
                             "assemblyai"
                           ]
                         },
@@ -16019,6 +15828,34 @@
                     "null"
                   ]
                 },
+                "route": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "profile": {
+                          "type": "string",
+                          "enum": [
+                            "Australian",
+                            "Sydney",
+                            "US"
+                          ]
+                        },
+                        "region": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "profile",
+                        "region"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "warnings": {
                   "type": "array",
                   "items": {
@@ -16041,6 +15878,7 @@
                 "requirements",
                 "ready",
                 "notReadyReason",
+                "route",
                 "warnings"
               ],
               "additionalProperties": false
@@ -16054,15 +15892,13 @@
                 "id": {
                   "type": "string",
                   "enum": [
-                    "workers-ai",
-                    "platform",
+                    "bedrock",
                     "openai",
                     "google",
                     "openrouter",
                     "deepseek",
                     "anthropic",
                     "openai-compatible",
-                    "custom",
                     "assemblyai"
                   ]
                 },
@@ -16080,10 +15916,8 @@
                     {
                       "type": "string",
                       "enum": [
-                        "secret",
-                        "byok",
-                        "binding",
-                        "platform"
+                        "role",
+                        "secret"
                       ]
                     },
                     {
@@ -16102,9 +15936,6 @@
                     "string",
                     "null"
                   ]
-                },
-                "byokPossible": {
-                  "type": "boolean"
                 }
               },
               "required": [
@@ -16114,8 +15945,7 @@
                 "ready",
                 "keySource",
                 "reason",
-                "secretName",
-                "byokPossible"
+                "secretName"
               ],
               "additionalProperties": false
             }
@@ -16128,15 +15958,13 @@
                 "provider": {
                   "type": "string",
                   "enum": [
-                    "workers-ai",
-                    "platform",
+                    "bedrock",
                     "openai",
                     "google",
                     "openrouter",
                     "deepseek",
                     "anthropic",
                     "openai-compatible",
-                    "custom",
                     "assemblyai"
                   ]
                 },
@@ -16219,80 +16047,6 @@
               "additionalProperties": false
             }
           },
-          "admin": {
-            "type": "object",
-            "properties": {
-              "api": {
-                "type": "boolean"
-              },
-              "gateway": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "keyModes": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "secret",
-                    "byok"
-                  ]
-                }
-              },
-              "scripts": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "missing": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "hosted": {
-                "type": "boolean"
-              },
-              "customerGateway": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "accountId": {
-                        "type": "string"
-                      },
-                      "gatewayId": {
-                        "type": "string"
-                      },
-                      "authenticated": {
-                        "type": "boolean"
-                      }
-                    },
-                    "required": [
-                      "accountId",
-                      "gatewayId",
-                      "authenticated"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "api",
-              "gateway",
-              "keyModes",
-              "scripts",
-              "missing"
-            ],
-            "additionalProperties": false
-          },
           "semanticSearch": {
             "type": "object",
             "properties": {
@@ -16326,7 +16080,6 @@
           "roles",
           "providers",
           "catalogue",
-          "admin",
           "semanticSearch"
         ],
         "additionalProperties": false
@@ -16367,15 +16120,13 @@
               "provider": {
                 "type": "string",
                 "enum": [
-                  "workers-ai",
-                  "platform",
+                  "bedrock",
                   "openai",
                   "google",
                   "openrouter",
                   "deepseek",
                   "anthropic",
                   "openai-compatible",
-                  "custom",
                   "assemblyai"
                 ]
               },
@@ -16565,7 +16316,7 @@
     },
     {
       "name": "ai.updateRole",
-      "description": "Choose the provider, model, fallback and settings (max output tokens, temperature, thinking off, on or a level) for one model role (admins), or reset it to the deploy/shipped default. The model and the fallback must have every capability the role needs (tool use, JSON schema, context size, vision, embeddings): an unsuitable model is rejected. Keys are not set here (ai.setProviderKey).",
+      "description": "Choose the provider, model, fallback and settings (max output tokens, temperature, thinking off, on or a level) for one model role (admins), or reset it to the deploy/shipped default. The model and the fallback must have every capability the role needs (tool use, JSON schema, context size, vision, embeddings): an unsuitable model is rejected. Keys are not set here: the operator sets them as secrets.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -16598,15 +16349,13 @@
           "provider": {
             "type": "string",
             "enum": [
-              "workers-ai",
-              "platform",
+              "bedrock",
               "openai",
               "google",
               "openrouter",
               "deepseek",
               "anthropic",
               "openai-compatible",
-              "custom",
               "assemblyai"
             ]
           },
@@ -16708,15 +16457,13 @@
                   "provider": {
                     "type": "string",
                     "enum": [
-                      "workers-ai",
-                      "platform",
+                      "bedrock",
                       "openai",
                       "google",
                       "openrouter",
                       "deepseek",
                       "anthropic",
                       "openai-compatible",
-                      "custom",
                       "assemblyai"
                     ]
                   },
@@ -16844,7 +16591,7 @@
     },
     {
       "name": "ai.usage",
-      "description": "Usage and spend per model role over the last N days (admins), from AI Gateway's logs: requests, tokens, cost in USD, cache hits and errors. Cached for 10 minutes. Says why when AI Gateway or the Cloudflare API is not configured. Read-only.",
+      "description": "Usage and spend per model role over the last N days (admins), from the host's own count of every model call: requests, tokens and cost in USD at the model catalogue's prices, per role and per provider, and speech. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -16864,15 +16611,6 @@
       "output": {
         "type": "object",
         "properties": {
-          "available": {
-            "type": "boolean"
-          },
-          "reason": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "days": {
             "type": "number"
           },
@@ -16896,11 +16634,8 @@
                 "cost": {
                   "type": "number"
                 },
-                "cached": {
-                  "type": "number"
-                },
-                "errors": {
-                  "type": "number"
+                "unpriced": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -16909,27 +16644,49 @@
                 "tokensIn",
                 "tokensOut",
                 "cost",
-                "cached",
-                "errors"
+                "unpriced"
               ],
               "additionalProperties": false
             }
           },
-          "truncated": {
-            "type": "boolean"
-          },
-          "sampled": {
-            "type": "number"
-          },
-          "fetchedAt": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "gateway",
-              "workspace"
-            ]
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "billed": {
+                  "type": "boolean"
+                },
+                "requests": {
+                  "type": "number"
+                },
+                "tokensIn": {
+                  "type": "number"
+                },
+                "tokensOut": {
+                  "type": "number"
+                },
+                "cost": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "provider",
+                "label",
+                "billed",
+                "requests",
+                "tokensIn",
+                "tokensOut",
+                "cost"
+              ],
+              "additionalProperties": false
+            }
           },
           "speech": {
             "type": "array",
@@ -16962,49 +16719,15 @@
               "additionalProperties": false
             }
           },
-          "providers": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "provider": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "billed": {
-                  "type": "boolean"
-                },
-                "requests": {
-                  "type": "number"
-                },
-                "tokensIn": {
-                  "type": "number"
-                },
-                "tokensOut": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "provider",
-                "label",
-                "billed",
-                "requests",
-                "tokensIn",
-                "tokensOut"
-              ],
-              "additionalProperties": false
-            }
+          "fetchedAt": {
+            "type": "string"
           }
         },
         "required": [
-          "available",
-          "reason",
           "days",
           "roles",
-          "truncated",
-          "sampled",
+          "providers",
+          "speech",
           "fetchedAt"
         ],
         "additionalProperties": false
@@ -60012,7 +59735,7 @@
     },
     {
       "name": "judge.get",
-      "description": "The judge (Jev): whether it has a key, where the key is held and where calls go (never the key), the pinned model, each placement with its switch, fail mode, the data it sends and its spend over the last 30 days, and the policy adjudicator's reviewer. Admins only, people only. Read-only.",
+      "description": "The judge (Jev): whether it has a key (never the key), the pinned model, each placement with its switch, fail mode, the data it sends and its spend over the last 30 days, and the policy adjudicator's reviewer. Admins only, people only. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -60033,25 +59756,7 @@
               {
                 "type": "string",
                 "enum": [
-                  "byok",
                   "secret"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "viaGateway": {
-            "type": "boolean"
-          },
-          "route": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "gateway",
-                  "direct"
                 ]
               },
               {
@@ -60067,39 +59772,6 @@
               "string",
               "null"
             ]
-          },
-          "keyStore": {
-            "type": "object",
-            "properties": {
-              "available": {
-                "type": "boolean"
-              },
-              "via": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "cloudflare"
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "missing": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            },
-            "required": [
-              "available",
-              "via",
-              "missing"
-            ],
-            "additionalProperties": false
           },
           "model": {
             "type": "string"
@@ -60230,11 +59902,8 @@
         "required": [
           "on",
           "keySource",
-          "viaGateway",
-          "route",
           "hosted",
           "problem",
-          "keyStore",
           "model",
           "pricePerMillionInputTokensUsd",
           "spendDays",
@@ -60247,59 +59916,6 @@
         "additionalProperties": false
       },
       "invalidates": []
-    },
-    {
-      "name": "judge.setKey",
-      "description": "Store or remove the judge's TypeSafe API key (admins): the Worker secret TYPESAFE_API_KEY on cos-app and cos-runner through the Cloudflare API. It takes effect within seconds. The key is never written to the database, the audit log or any response. Removing it turns the judge off, and the policy adjudicator falls back to the LLM reviewer unless it is set to Jev.",
-      "risk": "write",
-      "audiences": [
-        "staff"
-      ],
-      "kind": "mutation",
-      "input": {
-        "type": "object",
-        "properties": {
-          "apiKey": {
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 8,
-                "maxLength": 4096
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The TypeSafe API key, or null to remove it"
-          }
-        },
-        "required": [
-          "apiKey"
-        ]
-      },
-      "output": {
-        "type": "object",
-        "properties": {
-          "stored": {
-            "type": "boolean"
-          },
-          "targets": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "stored",
-          "targets"
-        ],
-        "additionalProperties": false
-      },
-      "invalidates": [
-        "judge.get",
-        "judge.test"
-      ]
     },
     {
       "name": "judge.test",
@@ -60392,25 +60008,7 @@
               {
                 "type": "string",
                 "enum": [
-                  "byok",
                   "secret"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "viaGateway": {
-            "type": "boolean"
-          },
-          "route": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "gateway",
-                  "direct"
                 ]
               },
               {
@@ -60426,39 +60024,6 @@
               "string",
               "null"
             ]
-          },
-          "keyStore": {
-            "type": "object",
-            "properties": {
-              "available": {
-                "type": "boolean"
-              },
-              "via": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "cloudflare"
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "missing": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            },
-            "required": [
-              "available",
-              "via",
-              "missing"
-            ],
-            "additionalProperties": false
           },
           "model": {
             "type": "string"
@@ -60589,11 +60154,8 @@
         "required": [
           "on",
           "keySource",
-          "viaGateway",
-          "route",
           "hosted",
           "problem",
-          "keyStore",
           "model",
           "pricePerMillionInputTokensUsd",
           "spendDays",

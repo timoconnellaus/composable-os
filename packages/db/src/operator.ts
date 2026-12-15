@@ -65,7 +65,6 @@ export interface OperatorEnv extends HostKeys {
   BLOBS: Bucket;
   /** Where exports are kept (a removed client's for 90 days, by the bucket's lifecycle rule). */
   EXPORTS: Bucket;
-  VECTORIZE?: Vectorize;
   COS_HOST_ENVIRONMENT?: string;
   COS_OPERATOR_TOKEN?: string;
 }
@@ -367,20 +366,6 @@ async function act(env: OperatorEnv, body: Body, deps: OperatorDeps): Promise<un
       const keys = listed.objects.map((o) => o.key);
       if (keys.length) await env.BLOBS.delete(keys);
       return { deleted: keys.length, more: listed.truncated };
-    }
-    case "vectors-delete-page": {
-      const client = await clientOf(env, body.client);
-      if (!env.VECTORIZE) return { deleted: 0, more: false };
-      const { dimensions } = await env.VECTORIZE.describe();
-      const found = await env.VECTORIZE.query(new Array(dimensions).fill(1), {
-        namespace: client.id,
-        topK: 100,
-        returnValues: false,
-        returnMetadata: "none",
-      });
-      const ids = found.matches.map((m) => m.id);
-      if (ids.length) await env.VECTORIZE.deleteByIds(ids);
-      return { deleted: ids.length, more: ids.length > 0 };
     }
     default:
       throw new OperatorError("no such action", 404);

@@ -1,27 +1,14 @@
 // Settings → AI (admins, ADRs 0150-0155): each model role's provider, model, capabilities,
 // fallback and where the setting comes from, with Edit (capability-checked by ai.updateRole) and
-// Test and a review-independence warning; provider keys stored in AI Gateway (BYOK, the default
-// with a gateway) or as Workers secrets (never shown); usage and spend
-// per role from AI Gateway; and the semantic search index. On a hosted workspace (ADR 0213
-// amendment) the built-in models are Platform AI, the customer's own keys are workspace secrets
-// called directly, an own AI Gateway can be connected, and
-// usage is the workspace's own count, split into billed (Platform AI) and own-key usage. The
-// Judge section (components/settings/judge-section.tsx, ADR 0234) holds Jev's key, Test, the
+// Test and a review-independence warning; where a Bedrock model is called (its profile); which
+// providers are ready (keys are the operator's secrets, never set or shown here); usage and spend
+// per role from the host's own count, priced from the catalogue (stage 71); and search by meaning.
+// The Judge section (components/settings/judge-section.tsx, ADR 0234) holds Jev's Test, the
 // adjudicator's reviewer, each placement's switch and its spend.
 
-import { formatDayTime, formatMajor } from "@composable-os/client";
+import { formatMajor } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { host } from "@composable-os/hosts/active";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@composable-os/ui/components/alert-dialog";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -140,6 +127,13 @@ function perMillion(n: number): string {
   return formatMajor(n, "USD", { code: true, digits: { min: 0, max: 3 } });
 }
 
+/** Where a Bedrock model is called: its inference profile, or the model in Sydney. */
+const ROUTE_LABELS: Record<NonNullable<Role["route"]>["profile"], string> = {
+  Australian: "Australian profile",
+  Sydney: "Sydney",
+  US: "US profile",
+};
+
 const SOURCE_LABELS: Record<Role["source"], string> = {
   shipped: "Default",
   deploy: "Deploy config",
@@ -147,7 +141,7 @@ const SOURCE_LABELS: Record<Role["source"], string> = {
 };
 
 /** Providers whose models are not in the catalogue: the model is typed with its capabilities. */
-const FREE_TEXT_PROVIDERS = new Set<ProviderId>(["openai-compatible", "custom"]);
+const FREE_TEXT_PROVIDERS = new Set<ProviderId>(["openai-compatible"]);
 const OTHER_MODEL = "__other__";
 const NO_FALLBACK = "__none__";
 
@@ -168,7 +162,7 @@ function AiSettingsPage() {
       title="AI"
       width="md"
       back={{ to: "/settings", label: "Settings" }}
-      description="Which model each AI feature uses, provider keys, usage and semantic search."
+      description="Which model each AI feature uses, providers, usage and search by meaning."
     >
       {isAdmin ? (
         <AiSettings />
@@ -201,14 +195,12 @@ function AiSettings() {
         >
           <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
-            AI is not configured for this deployment: add the Workers AI binding or a provider key.{" "}
-            <DocsLink />
+            AI is not configured for this deployment: Amazon Bedrock is not on. <DocsLink />
           </span>
         </p>
       )}
       <RolesSection settings={data} />
       <ProvidersSection settings={data} />
-      {data.admin.hosted && <OwnGatewayCard settings={data} />}
       <JudgeSection />
       <CacheSection />
       <UsageCard />
@@ -375,6 +367,11 @@ function RoleCard({
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2" data-testid="role-model">
           <span className="font-medium">{role.label}</span>
           <span className="text-muted-foreground">{providerLabel(role.provider)}</span>
+          {role.route && (
+            <Badge variant="outline" className="font-normal" data-testid="role-route">
+              {ROUTE_LABELS[role.route.profile]}
+            </Badge>
+          )}
           {role.label !== role.model && (
             <code className="min-w-0 truncate text-xs text-muted-foreground">{role.model}</code>
           )}
@@ -661,15 +658,9 @@ function EditRoleDialog({
                   id="ai-custom-model"
                   value={customModel}
                   onChange={(e) => setCustomModel(e.target.value)}
-                  placeholder={provider === "custom" ? "custom-<slug>/<model>" : "e.g. my-model-v2"}
+                  placeholder="e.g. my-model-v2"
                   autoComplete="off"
                 />
-                {provider === "custom" && (
-                  <p className="text-xs text-muted-foreground">
-                    The AI Gateway custom provider and model, as the gateway names them, e.g.{" "}
-                    <code>custom-together/deepseek-ai/DeepSeek-V4.1-Flash-1017</code>.
-                  </p>
-                )}
               </Field>
               <div className="grid grid-cols-2 gap-2">
                 {(
@@ -818,74 +809,21 @@ function EditRoleDialog({
   );
 }
 
-// --- Provider keys -----------------------------------------------------------------------------
+// --- Providers -------------------------------------------------------------------------------
 
 function ProvidersSection({ settings }: { settings: Settings }) {
-  const [adding, setAdding] = useState<Provider | null>(null);
-  const [removing, setRemoving] = useState<Provider | null>(null);
-  const remove = useOpMutation("ai.deleteProviderKey", { invalidates: ["ai."] });
-  const hosted = Boolean(settings.admin.hosted);
-  // Hosted: an AI Gateway custom provider needs the customer's own gateway.
-  const keyed = settings.providers.filter(
-    (p) => p.needsKey && !(hosted && p.id === "custom" && !settings.admin.customerGateway),
-  );
-  const modes = settings.admin.keyModes;
-
-  async function onRemove() {
-    if (!removing || removing.id === "workers-ai") return;
-    try {
-      await remove.mutateAsync({ provider: removing.id });
-      toast.success(`Removed the ${removing.label} key`);
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setRemoving(null);
-    }
-  }
-
   return (
     <Card data-testid="ai-providers">
       <CardHeader>
-        <CardTitle>Provider keys</CardTitle>
+        <CardTitle>Providers</CardTitle>
         <CardDescription>
-          {hosted
-            ? "Platform AI is included with your plan and needs no key. To use another provider, add your own API key: it is stored as a secret on your workspace, never in its database, and calls with it go straight to the provider. Your own keys' usage is never billed by us."
-            : "Workers AI needs no key. Other providers need an API key, stored in AI Gateway (BYOK, the default when there is a gateway) or as a Workers secret. Keys go straight to Cloudflare and are never shown again."}
+          Amazon Bedrock needs no key. Another provider needs a key that the operator sets as a
+          secret. Keys are never set or shown here.
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4">
-        {modes.length === 0 && hosted && (
-          <p className="text-sm text-muted-foreground" role="note">
-            Keys can't be stored right now: {settings.admin.missing.join(", ")}.
-          </p>
-        )}
-        {modes.length === 0 && !hosted && (
-          <div
-            className="grid gap-2 rounded-md border bg-muted/50 px-3 py-2.5 text-sm"
-            role="note"
-            data-testid="ai-key-instructions"
-          >
-            <p className="font-medium">Adding keys here needs Cloudflare API access</p>
-            <ul className="grid list-disc gap-1 pl-5 text-muted-foreground">
-              <li>
-                Set the <code>CLOUDFLARE_ACCOUNT_ID</code> variable on cos-app.
-              </li>
-              <li>
-                Add the <code>CLOUDFLARE_API_TOKEN</code> secret: a token with Workers Scripts
-                Write; for BYOK also AI Gateway Edit and Secrets Store Write; for usage, AI Gateway
-                Read.
-              </li>
-            </ul>
-            {settings.admin.missing.length > 0 && (
-              <p className="text-muted-foreground">Missing: {settings.admin.missing.join(", ")}.</p>
-            )}
-            <p>
-              <DocsLink />
-            </p>
-          </div>
-        )}
+      <CardContent>
         <ul className="divide-y rounded-md border" aria-label="Providers">
-          {keyed.map((p) => (
+          {settings.providers.map((p) => (
             <li
               key={p.id}
               className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 text-sm"
@@ -894,18 +832,14 @@ function ProvidersSection({ settings }: { settings: Settings }) {
               <div className="grid min-w-0 flex-1 gap-0.5">
                 <span className="flex flex-wrap items-center gap-2 font-medium">
                   {p.label}
-                  {p.id === "custom" && p.ready ? (
-                    <Badge variant="outline" className="font-normal text-muted-foreground">
-                      Keys in AI Gateway, per provider
-                    </Badge>
-                  ) : p.ready ? (
+                  {p.ready ? (
                     <Badge variant="secondary" className="font-normal">
-                      <KeyRoundIcon aria-hidden />
-                      {p.keySource === "byok" ? "Key in AI Gateway" : "Key set"}
+                      {p.keySource === "secret" && <KeyRoundIcon aria-hidden />}
+                      {p.keySource === "secret" ? "Key set" : "Ready"}
                     </Badge>
                   ) : (
                     <Badge variant="outline" className="font-normal text-muted-foreground">
-                      No key
+                      {p.needsKey ? "No key" : "Off"}
                     </Badge>
                   )}
                 </span>
@@ -913,296 +847,9 @@ function ProvidersSection({ settings }: { settings: Settings }) {
                   <span className="text-xs text-muted-foreground">{p.reason}</span>
                 )}
               </div>
-              {modes.length > 0 && (p.id !== "custom" || modes.includes("byok")) && (
-                <div className="flex gap-2">
-                  {p.id !== "custom" &&
-                    p.ready &&
-                    (p.keySource === "secret" || p.keySource === "byok") && (
-                      <Button variant="ghost" size="sm" onClick={() => setRemoving(p)}>
-                        Remove
-                      </Button>
-                    )}
-                  <Button variant="outline" size="sm" onClick={() => setAdding(p)}>
-                    {p.ready && p.id !== "custom" ? "Replace key" : "Add key"}
-                  </Button>
-                </div>
-              )}
             </li>
           ))}
         </ul>
-      </CardContent>
-      {adding && (
-        <AddKeyDialog
-          key={adding.id}
-          provider={adding}
-          modes={modes}
-          gateway={settings.admin.gateway}
-          hosted={hosted}
-          onClose={() => setAdding(null)}
-        />
-      )}
-      <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove the {removing?.label} key?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Roles using {removing?.label} stop working (their fallback is used, if any).
-              {removing?.keySource === "byok" ? " Remove the key from AI Gateway as well." : ""}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void onRemove()}>Remove key</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </Card>
-  );
-}
-
-const MODE_LABELS = {
-  secret: "Workers secret",
-  byok: "AI Gateway (BYOK)",
-} as const;
-
-function AddKeyDialog({
-  provider,
-  modes,
-  gateway,
-  hosted,
-  onClose,
-}: {
-  provider: Provider;
-  modes: Settings["admin"]["keyModes"];
-  gateway: string | null;
-  hosted: boolean;
-  onClose: () => void;
-}) {
-  const store = useOpMutation("ai.setProviderKey", { invalidates: ["ai."] });
-  const custom = provider.id === "custom";
-  // BYOK in the deployment's AI Gateway when there is one (ADR 0203); a custom provider exists
-  // only in the gateway, so its key is BYOK only.
-  const available = custom
-    ? modes.filter((m) => m === "byok")
-    : provider.byokPossible
-      ? modes
-      : modes.filter((m) => m === "secret");
-  const [apiKey, setApiKey] = useState("");
-  const [slug, setSlug] = useState("");
-  const [mode, setMode] = useState<(typeof modes)[number]>(
-    available.includes("byok") ? "byok" : (available[0] ?? "secret"),
-  );
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (provider.id === "workers-ai") return;
-    setError(null);
-    try {
-      const out = await store.mutateAsync({
-        provider: provider.id,
-        apiKey,
-        mode,
-        ...(custom ? { customProvider: slug.trim() } : {}),
-      });
-      setApiKey("");
-      toast.success(
-        hosted
-          ? `${provider.label} key stored as a secret on your workspace`
-          : out.stored === "byok"
-            ? `${provider.label} key stored in AI Gateway`
-            : `${provider.label} key stored as a secret on ${out.targets.join(", ")}`,
-      );
-      onClose();
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  }
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={(e) => void submit(e)} className="grid gap-4">
-          <DialogHeader>
-            <DialogTitle>{provider.label} API key</DialogTitle>
-            <DialogDescription>
-              {hosted
-                ? "The key is stored as a secret on your workspace. It is never stored in the database or shown again, and calls with it go straight to the provider."
-                : "The key goes straight to Cloudflare. It is never stored in the database or shown again."}
-            </DialogDescription>
-          </DialogHeader>
-          {custom && (
-            <Field className="grid gap-2">
-              <FieldLabel htmlFor="ai-custom-slug">Custom provider</FieldLabel>
-              <Input
-                id="ai-custom-slug"
-                value={slug}
-                onChange={(e) => setSlug(e.target.value)}
-                placeholder="together"
-                autoComplete="off"
-                required
-              />
-              <p className="text-xs text-muted-foreground">
-                Its slug in AI Gateway. The key is stored under <code>custom-{"<slug>"}</code>.
-              </p>
-            </Field>
-          )}
-          <Field className="grid gap-2">
-            <FieldLabel htmlFor="ai-api-key">API key</FieldLabel>
-            <Input
-              id="ai-api-key"
-              type="password"
-              autoComplete="off"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              required
-              minLength={8}
-            />
-          </Field>
-          <div className={hosted ? "hidden" : "grid gap-2"}>
-            <FieldLabel htmlFor="ai-key-mode">Store it as</FieldLabel>
-            <Select value={mode} onValueChange={(v) => setMode(v as typeof mode)}>
-              <SelectTrigger id="ai-key-mode" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {available.map((m) => (
-                  <SelectItem key={m} value={m}>
-                    {MODE_LABELS[m]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {mode === "byok" && gateway && (
-              <p className="text-xs text-muted-foreground">In the AI Gateway “{gateway}”.</p>
-            )}
-          </div>
-          {error && <FieldError>{error}</FieldError>}
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={store.isPending || apiKey.trim().length < 8 || (custom && !slug.trim())}
-            >
-              {store.isPending ? "Storing…" : "Store key"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// --- Own AI Gateway (hosted) -------------------------------------------------------------------
-
-function OwnGatewayCard({ settings }: { settings: Settings }) {
-  const connect = useOpMutation("ai.connectGateway", { invalidates: ["ai."] });
-  const own = settings.admin.customerGateway ?? null;
-  const [accountId, setAccountId] = useState("");
-  const [gatewayId, setGatewayId] = useState("");
-  const [token, setToken] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    try {
-      await connect.mutateAsync({
-        accountId: accountId.trim(),
-        gatewayId: gatewayId.trim(),
-        ...(token.trim() ? { token: token.trim() } : {}),
-      });
-      setToken("");
-      toast.success(`Connected AI Gateway “${gatewayId.trim()}”`);
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  }
-
-  async function disconnect() {
-    try {
-      await connect.mutateAsync({ disconnect: true });
-      toast.success("Disconnected your AI Gateway");
-    } catch (e) {
-      toast.error(errorMessage(e));
-    }
-  }
-
-  return (
-    <Card data-testid="ai-own-gateway">
-      <CardHeader>
-        <CardTitle>Your own AI Gateway</CardTitle>
-        <CardDescription>
-          Optional. Connect an AI Gateway in your own Cloudflare account to get its logs and spend
-          tracking for calls made with your own keys. Platform AI never goes through it.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-3">
-        {own ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span>
-              Connected: <code>{own.gatewayId}</code>
-              {own.authenticated ? " (with a token)" : ""}
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => void disconnect()}
-              disabled={connect.isPending}
-            >
-              Disconnect
-            </Button>
-          </div>
-        ) : (
-          <form onSubmit={(e) => void submit(e)} className="grid gap-3">
-            <Field className="grid gap-2">
-              <FieldLabel htmlFor="ai-own-account">Cloudflare account id</FieldLabel>
-              <Input
-                id="ai-own-account"
-                value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                autoComplete="off"
-                required
-              />
-            </Field>
-            <Field className="grid gap-2">
-              <FieldLabel htmlFor="ai-own-gateway">Gateway id</FieldLabel>
-              <Input
-                id="ai-own-gateway"
-                value={gatewayId}
-                onChange={(e) => setGatewayId(e.target.value)}
-                autoComplete="off"
-                required
-              />
-            </Field>
-            <Field className="grid gap-2">
-              <FieldLabel htmlFor="ai-own-token">Token (for an authenticated gateway)</FieldLabel>
-              <Input
-                id="ai-own-token"
-                type="password"
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                autoComplete="off"
-              />
-              <p className="text-xs text-muted-foreground">
-                A token with AI Gateway Run. Stored as a secret on your workspace, never shown
-                again.
-              </p>
-            </Field>
-            {error && <FieldError>{error}</FieldError>}
-            <div>
-              <Button
-                type="submit"
-                variant="outline"
-                disabled={connect.isPending || !accountId.trim() || !gatewayId.trim()}
-              >
-                {connect.isPending ? "Connecting…" : "Connect gateway"}
-              </Button>
-            </div>
-          </form>
-        )}
       </CardContent>
     </Card>
   );
@@ -1210,7 +857,7 @@ function OwnGatewayCard({ settings }: { settings: Settings }) {
 
 // --- Usage and semantic search -----------------------------------------------------------------
 
-/** Voice's usage: counted by us, because its sockets do not go through AI Gateway (ADR 0349). */
+/** Voice's usage: counted by us (ADR 0349). */
 function SpeechUsageCard() {
   const usage = useOp("ai.usage", { days: 7 }, { staleTime: 5 * 60_000 });
   const speech = usage.data?.speech ?? [];
@@ -1230,10 +877,10 @@ function SpeechUsageCard() {
   );
 }
 
+/** Usage and spend per role, from the host's own count, priced from the model catalogue. */
 function UsageCard() {
   const usage = useOp("ai.usage", { days: 7 }, { staleTime: 5 * 60_000 });
   const data = usage.data;
-  if (data?.source === "workspace") return <WorkspaceUsageCard data={data} />;
   return (
     <Card data-testid="ai-usage">
       <CardHeader>
@@ -1245,10 +892,6 @@ function UsageCard() {
           <Skeleton className="h-24 w-full" />
         ) : usage.isError || !data ? (
           <FieldError>{errorMessage(usage.error)}</FieldError>
-        ) : !data.available ? (
-          <p className="text-sm text-muted-foreground" data-testid="ai-usage-unavailable">
-            Usage is not available: {data.reason ?? "AI Gateway is not configured"}.
-          </p>
         ) : data.roles.length === 0 ? (
           <p className="text-sm text-muted-foreground">No AI requests in the last 7 days.</p>
         ) : (
@@ -1261,8 +904,6 @@ function UsageCard() {
                   <TableHead className="text-right">Tokens in</TableHead>
                   <TableHead className="text-right">Tokens out</TableHead>
                   <TableHead className="text-right">Cost</TableHead>
-                  <TableHead className="text-right">Cached</TableHead>
-                  <TableHead className="text-right">Errors</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1278,76 +919,20 @@ function UsageCard() {
                     <TableCell className="text-right tabular-nums">
                       {r.tokensOut.toLocaleString()}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{money(r.cost)}</TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {r.cached.toLocaleString()}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {r.errors.toLocaleString()}
+                      {money(r.cost)}
+                      {r.unpriced ? " + unpriced" : ""}
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-            <p className="text-xs text-muted-foreground">
-              From AI Gateway's logs
-              {data.truncated ? ` (the latest ${data.sampled.toLocaleString()} requests)` : ""},
-              fetched {formatDayTime(data.fetchedAt)}.
-            </p>
+            {data.roles.some((r) => r.unpriced) && (
+              <p className="text-xs text-muted-foreground">
+                Unpriced: tokens of a model with no price in the catalogue yet.
+              </p>
+            )}
           </>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-/**
- * Hosted: the workspace's own counts, per provider, with what is billed (Platform AI, priced on
- * the account page) and what is the customer's own key (never billed).
- */
-function WorkspaceUsageCard({ data }: { data: CoreOutput<"ai.usage"> }) {
-  const providers = data.providers ?? [];
-  return (
-    <Card data-testid="ai-usage">
-      <CardHeader>
-        <CardTitle>Usage</CardTitle>
-        <CardDescription>
-          Requests and tokens over the last 7 days. Platform AI is billed to your plan (see your
-          account's billing page); calls with your own keys are never billed by us.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-2">
-        {providers.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No AI requests in the last 7 days.</p>
-        ) : (
-          <Table aria-label="Usage per provider">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Provider</TableHead>
-                <TableHead>Billing</TableHead>
-                <TableHead className="text-right">Requests</TableHead>
-                <TableHead className="text-right">Tokens in</TableHead>
-                <TableHead className="text-right">Tokens out</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {providers.map((p) => (
-                <TableRow key={`${p.provider}-${p.billed}`}>
-                  <TableCell>{p.label}</TableCell>
-                  <TableCell>{p.billed ? "Your plan" : "Your own key"}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {p.requests.toLocaleString()}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {p.tokensIn.toLocaleString()}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {p.tokensOut.toLocaleString()}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
         )}
       </CardContent>
     </Card>
@@ -1358,7 +943,7 @@ function SemanticSearchCard({ search }: { search: Settings["semanticSearch"] }) 
   return (
     <Card data-testid="ai-semantic-search">
       <CardHeader>
-        <CardTitle>Semantic search</CardTitle>
+        <CardTitle>Search by meaning</CardTitle>
         <CardDescription>
           Records are embedded after each change, so search and Similar records find them by
           meaning.
@@ -1376,8 +961,8 @@ function SemanticSearchCard({ search }: { search: Settings["semanticSearch"] }) 
           </dl>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Not configured: add a Vectorize index and the Embeddings role. Search uses words only
-            until then. <DocsLink />
+            Not configured: the Embeddings role has no model. Search uses words only until then.{" "}
+            <DocsLink />
           </p>
         )}
       </CardContent>

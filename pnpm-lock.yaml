@@ -1012,6 +1012,9 @@ importers:
       '@composable-os/agent-core':
         specifier: workspace:*
         version: link:../agent-core
+      '@composable-os/aws':
+        specifier: workspace:*
+        version: link:../aws
       '@composable-os/db':
         specifier: workspace:*
         version: link:../db
@@ -1045,9 +1048,6 @@ importers:
       kysely:
         specifier: 0.29.8
         version: 0.29.8
-      workers-ai-provider:
-        specifier: 4.0.0
-        version: 4.0.0(@ai-sdk/anthropic@4.0.83(zod@4.6.7))(@ai-sdk/openai@4.0.97(zod@4.6.7))(@ai-sdk/provider@4.0.30)(ai@7.0.145(zod@4.6.7))
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -9682,25 +9682,6 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
-  workers-ai-provider@4.0.0:
-    resolution: {integrity: sha512-FkhwMP1EP/MKXR8Jv1o7wLVKfTqu0h/PUaEmhZ7gyDiioib5Wsh3oPAKhG+7+SWfU3roTDHaEWlJpkJjpXu+fQ==}
-    deprecated: |-
-      Deprecated. Use createAI from agents/models/ai-sdk, or
-       ai-search-provider for AI Search: https://developers.cloudflare.com/agents/models/ai-sdk/
-    peerDependencies:
-      '@ai-sdk/anthropic': ^4.0.0
-      '@ai-sdk/google': ^4.0.0
-      '@ai-sdk/openai': ^4.0.0
-      '@ai-sdk/provider': ^4.0.0
-      ai: ^7.0.0
-    peerDependenciesMeta:
-      '@ai-sdk/anthropic':
-        optional: true
-      '@ai-sdk/google':
-        optional: true
-      '@ai-sdk/openai':
-        optional: true
-
   wrangler@4.157.0:
     resolution: {integrity: sha512-HUft0VZiUbt/oFZXQRDmJAGzPgfDYpdVmJwCGlGBcXrE5IP0yGcTwc1u/H3+bUYhaX2NHoL1sdQqn3zptxyFkA==}
     engines: {node: '>=22.0.0'}
@@ -17296,14 +17277,6 @@ snapshots:
       '@cloudflare/workerd-linux-64': 1.20261103.1
       '@cloudflare/workerd-linux-arm64': 1.20261103.1
       '@cloudflare/workerd-windows-64': 1.20261103.1
-
-  workers-ai-provider@4.0.0(@ai-sdk/anthropic@4.0.83(zod@4.6.7))(@ai-sdk/openai@4.0.97(zod@4.6.7))(@ai-sdk/provider@4.0.30)(ai@7.0.145(zod@4.6.7)):
-    dependencies:
-      '@ai-sdk/provider': 4.0.30
-      ai: 7.0.145(zod@4.6.7)
-    optionalDependencies:
-      '@ai-sdk/anthropic': 4.0.83(zod@4.6.7)
-      '@ai-sdk/openai': 4.0.97(zod@4.6.7)
 
   wrangler@4.157.0(@cloudflare/workers-types@5.20261104.1)(@types/node@24.19.2):
     dependencies:

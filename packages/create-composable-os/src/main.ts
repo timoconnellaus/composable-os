@@ -794,9 +794,13 @@ export function modelRolesChoice(flags: Flags): string | undefined {
   }
 }
 
-/** The registry provider a gateway provider slug stores a key for (`deepseek` → deepseek). */
+/**
+ * The registry provider a gateway provider slug stores a key for (`deepseek` → deepseek). The
+ * registry lost its gateway slugs in stage 71; this deploy engine (deleted in stage 97) matches
+ * the provider's id, which every keyed provider's slug was.
+ */
 function registryProvider(slug: string): string | undefined {
-  return Object.values(PROVIDER_INFO).find((p) => p.gatewaySlug === slug && p.needsKey)?.id;
+  return Object.values(PROVIDER_INFO).find((p) => p.id === slug && p.needsKey)?.id;
 }
 
 /** `--ai` / COS_AI: true, false, or undefined when neither says. */

@@ -5,6 +5,7 @@
 // tests) cos-app's queue path fills its in-memory store instead.
 import {
   type AutomationQueueMessage,
+  bedrockOn,
   embedRecordEvents,
   type ModelRunner,
   pgvectorStore,
@@ -14,14 +15,14 @@ import { runnerModels } from "./ai.ts";
 
 interface EmbedEnv {
   DB: CrmDb;
-  AI?: unknown;
+  AI_BEDROCK?: string;
   AI_FAKE_MODEL?: string;
 }
 
 /** The models to embed from events with, or null with the stand-ins or no embedding model. */
 function embedder(env: object): { models: ModelRunner } | null {
   const e = env as EmbedEnv;
-  if (e.AI_FAKE_MODEL === "true" && !e.AI) return null;
+  if (e.AI_FAKE_MODEL === "true" && !bedrockOn(e)) return null;
   const models = runnerModels(env);
   return models?.embed ? { models } : null;
 }

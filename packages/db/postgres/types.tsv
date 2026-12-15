@@ -357,6 +357,7 @@ core_ai_usage	billed	INTEGER	boolean	judgment	a flag: billed: boolean in ai/clie
 core_ai_usage	requests	INTEGER	bigint	kysely-number	
 core_ai_usage	tokens_in	INTEGER	bigint	kysely-number	
 core_ai_usage	tokens_out	INTEGER	bigint	kysely-number	
+core_ai_usage	model	-	text	judgment	migration 1761 (stage 71 step 2): no SQLite column
 core_allowance	object_type	TEXT	text	kysely-text	
 core_allowance	record_id	TEXT	text	kysely-text	
 core_allowance	person_id	TEXT	text	kysely-text	

@@ -35,8 +35,8 @@ src/
                        (x.<ext>.<tool> operations), host.ts (the ExtensionHost port the runner
                        implements), shipped.ts (boot install of shipped extensions),
                        proposal.ts (per-file diff and host-computed impact of a proposal)
-  models.ts            model roles → Workers AI defaults (ADR 0009, minimal: summarise,
-                       extract, classify and build)
+  models.ts            model roles → the registry's defaults (ADR 0009; ai/roles.ts holds
+                       the catalogue, Amazon Bedrock's models since stage 71)
   operation.ts         defineOperation, HandlerContext, RecordChange
   pipeline.ts          invokeOperation (the pipeline)
   invoke.ts            coreRegistry, invoke(name, input, ctx), CoreInput/CoreOutput types

@@ -1,5 +1,5 @@
-import { env } from "@composable-os/db/testing/env";
 import { getMigrationLevel } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import Runner from "../src/runner.ts";
 import { executionContext } from "./execution-context.ts";

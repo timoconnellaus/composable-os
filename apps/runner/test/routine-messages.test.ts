@@ -1,5 +1,5 @@
 // Routine messages on the shipped packs (stage 30 step 1, ADRs 0670 and 0676), through a real
-// email-send gatekeeper and the fake Email Service, under the default (Balanced) preset:
+// email-send gatekeeper and the fake SES, under the default (Balanced) preset:
 //   - with a kind's text and push switched on, each recipient gets a row per channel: the email
 //     as before, and a push and a text kept `no_channel` while nobody can be reached that way
 //     (the text and push steps are not built), the email unchanged;

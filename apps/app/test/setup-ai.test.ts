@@ -29,15 +29,15 @@ async function aiSettings(e: typeof env): Promise<CoreOutput<"ai.settings">> {
 const html = (settings: CoreOutput<"ai.settings">) =>
   renderToStaticMarkup(createElement(AiSetupSummaryView, { settings }));
 
-// The local stand-ins make Workers AI ready without a binding.
+// The local stand-ins make Amazon Bedrock ready without credentials.
 const shipped = { ...env, AI_FAKE_MODEL: "true", AI_MODEL_ROLES: "" };
 const deepseek = { ...shipped, AI_MODEL_ROLES: modelRolesVar("deepseek-flash") };
 
 describe("the setup wizard's AI step", () => {
-  it("states the shipped defaults: Workers AI on every role, ready", async () => {
+  it("states the shipped defaults: Amazon Bedrock on every role, ready", async () => {
     const summary = describeAiSetup(await aiSettings(shipped));
     expect(summary.sentences).toEqual([
-      "This deployment is set up for Workers AI in your Cloudflare account on every role, from the shipped defaults.",
+      "This deployment is set up for Amazon Bedrock on every role, from the shipped defaults.",
     ]);
     expect(summary.problems).toEqual([]);
     // Voice is optional (ADR 0351): off without its key, and never a readiness problem.
@@ -53,7 +53,7 @@ describe("the setup wizard's AI step", () => {
     const summary = describeAiSetup(settings);
     expect(summary.sentences).toEqual([
       "This deployment is set up for DeepSeek V4.1 Flash on every role except search, from its deploy configuration.",
-      "The search role uses Workers AI in your Cloudflare account, from the shipped defaults.",
+      "The search role uses Amazon Titan Text Embeddings V2 (512), from the shipped defaults.",
     ]);
     expect(summary.problems).toEqual([
       {
@@ -96,7 +96,7 @@ describe("the setup wizard's AI step", () => {
   it("says plainly when AI is not configured at all", async () => {
     const settings = await aiSettings({ ...env, AI_FAKE_MODEL: "", AI_MODEL_ROLES: "" });
     expect(settings.configured).toBe(false);
-    expect(describeAiSetup(settings).problems[0]).toMatchObject({ provider: "workers-ai" });
+    expect(describeAiSetup(settings).problems[0]).toMatchObject({ provider: "bedrock" });
     expect(html(settings)).toContain("AI is not configured for this deployment yet");
   });
 });

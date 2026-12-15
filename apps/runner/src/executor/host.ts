@@ -66,13 +66,6 @@ export interface HostEnv {
   DB: CrmDb;
   APPROVAL_FLOOR?: string;
   /**
-   * The automation events queue (ADR 0130): what a tool's own operation calls commit starts
-   * automations, as the same write made from the admin does (stage 42: a student's first
-   * progress row, written by the Courses `progress` tool, assigns their session programs).
-   */
-  AI?: unknown;
-  AI_GATEWAY_ID?: string;
-  /**
    * The public-write door's spam check (stage 29, ADR 0722): an optional secret, env-only. Unset,
    * forms take no answers from the public.
    */

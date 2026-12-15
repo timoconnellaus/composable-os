@@ -99,23 +99,13 @@
     // checks sandbox through CHECKS_SANDBOX, a service binding the deploy engine adds.
     "COS_CHECKS_URL": "",
     // codemode:ai and proposal summaries use the model role registry (ADR 0150), like cos-app:
-    // keep these in step with apps/app/wrangler.jsonc. Workers AI needs an `ai` binding, added
-    // by `pnpm run deploy` (COS_AI, docs/deploying.md).
-    "AI_GATEWAY_ID": "",
-    "CLOUDFLARE_ACCOUNT_ID": "",
+    // keep these in step with apps/app/wrangler.jsonc. The models are on Amazon Bedrock (stage 71).
+    "AI_BEDROCK": "",
     "AI_MODEL_ROLES": "",
     "AI_PROVIDERS": "",
-    "AI_GATEWAY_BYOK": "",
-    // Workers AI over REST through the gateway, payload logging off (ADR 0330); set by the installer.
-    "AI_GATEWAY_REST": "",
     // The judge (Jev, ADR 0230), as on cos-app: keep these in step with apps/app/wrangler.jsonc.
-    "JUDGE_BYOK": "",
+    "JUDGE_HOSTED": "",
     "JUDGE_PLACEMENTS": "",
-    // Hosted SaaS only (ADR 0213 amendment), set at provisioning: Platform AI through the shared
-    // gateway, tagged with the tenant. Keep in step with apps/app/wrangler.jsonc.
-    "AI_PLATFORM_GATEWAY_ID": "",
-    "AI_PLATFORM_ACCOUNT_ID": "",
-    "COS_TENANT_ID": "",
     // The CRM's public origin (https://crm.example.com), where connect popups are handed back.
     // cos-app passes the request's origin; this is the fallback.
     "APP_ORIGIN": "",

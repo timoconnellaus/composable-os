@@ -58,6 +58,7 @@
     "@ai-sdk/provider": "4.0.30",
     "@composable-os/agent-a2ui": "workspace:*",
     "@composable-os/agent-core": "workspace:*",
+    "@composable-os/aws": "workspace:*",
     "@composable-os/db": "workspace:*",
     "@composable-os/demo-data": "workspace:*",
     "@composable-os/gatekeeper-booking-system": "workspace:*",
@@ -69,7 +70,6 @@
     "@composable-os/sdk": "workspace:*",
     "ai": "7.0.145",
     "kysely": "0.29.8",
-    "workers-ai-provider": "4.0.0",
     "zod": "4.6.7"
   }
 }

@@ -1,28 +1,28 @@
-// Model usage counted in the workspace (migration 0260, ADR 0213 amendment). A hosted deployment
-// calls the customer's own keys directly at the provider, so no gateway we can read sees those
-// calls: the model client reports every call's tokens (ModelRunnerOptions.recordUsage) and this
-// adds them up per day, role and provider. Settings → AI shows it; nothing here is billed. Only
-// counts are kept, never a prompt, a reply or a key.
+// Model usage counted in the workspace (migration 0260, migration 1761, stage 71). There is no
+// gateway whose logs we read: the model client reports every call's tokens
+// (ModelRunnerOptions.recordUsage) and this adds them up per day, role, provider and model.
+// Settings → AI shows it, priced from the model catalogue. Only counts are kept, never a prompt, a
+// reply or a key.
 import { type CoreDatabase, flag } from "@composable-os/db";
 import type { Kysely } from "kysely";
-import { loadEntitlements } from "../entitlements.ts";
-import type { AiEnv, ModelRunnerOptions, ModelUsage } from "./client.ts";
-import { isHosted } from "./platform.ts";
-import { type ModelRole, normalizeRole, PROVIDER_INFO, type ProviderId } from "./roles.ts";
+import type { ModelRunnerOptions, ModelUsage } from "./client.ts";
+import {
+  catalogueModel,
+  type ModelRole,
+  normalizeRole,
+  PROVIDER_INFO,
+  type ProviderId,
+} from "./roles.ts";
 
 /**
- * The model runner options a hosted deployment adds (cos-app and cos-runner alike): the plan for
- * the tenant tag, from the entitlement row, and usage counting. Nothing on a self-hosted install.
- * `schedule` keeps the usage write alive after the response (the Worker's waitUntil).
+ * Usage counting for a model runner (cos-app and cos-runner alike): every call's tokens are added
+ * to the day's row. `schedule` keeps the write alive after the response.
  */
-export function hostedModelOptions(
-  env: AiEnv,
+export function usageModelOptions(
   db: Kysely<CoreDatabase>,
   schedule: (work: Promise<unknown>) => void = () => {},
-): Pick<ModelRunnerOptions, "plan" | "recordUsage"> {
-  if (!isHosted(env)) return {};
+): Pick<ModelRunnerOptions, "recordUsage"> {
   return {
-    plan: async () => (await loadEntitlements(db))?.plan ?? null,
     recordUsage: (usage) => {
       schedule(
         recordAiUsage(db, usage).catch((error: unknown) =>
@@ -33,7 +33,7 @@ export function hostedModelOptions(
   };
 }
 
-/** Adds one call to today's row for its role and provider. */
+/** Adds one call to today's row for its role, provider and model. */
 export async function recordAiUsage(
   db: Kysely<CoreDatabase>,
   usage: ModelUsage,
@@ -48,13 +48,14 @@ export async function recordAiUsage(
       day,
       role: usage.role,
       provider: usage.provider,
+      model: usage.model,
       billed: usage.billed ? 1 : 0,
       requests: 1,
       tokens_in: tokensIn,
       tokens_out: tokensOut,
     })
     .onConflict((oc) =>
-      oc.columns(["day", "role", "provider"]).doUpdateSet((eb) => ({
+      oc.columns(["day", "role", "provider", "model"]).doUpdateSet((eb) => ({
         requests: eb("core_ai_usage.requests", "+", 1),
         tokens_in: eb("core_ai_usage.tokens_in", "+", tokensIn),
         tokens_out: eb("core_ai_usage.tokens_out", "+", tokensOut),
@@ -74,7 +75,7 @@ export interface VoiceUsage {
   characters: number;
 }
 
-/** Adds speech usage to today's rows: the sockets do not pass through AI Gateway. */
+/** Adds speech usage to today's rows: the sockets do not pass through the model client. */
 export async function recordVoiceUsage(
   db: Kysely<CoreDatabase>,
   usage: VoiceUsage,
@@ -141,33 +142,64 @@ export async function voiceUsage(
 export interface ProviderUsage {
   provider: ProviderId | string;
   label: string;
-  /** Platform AI (billed to the plan) or the customer's own key (never billed). */
+  /** Paid for by the fleet (Bedrock), or by the operator's own key at another provider. */
   billed: boolean;
   requests: number;
   tokensIn: number;
   tokensOut: number;
+  /** USD from the catalogue's prices; tokens of a model with no known price count nothing. */
+  cost: number;
 }
 
-/** Usage over the last `days` days (today included), per role and per provider. */
+export interface RoleUsage {
+  role: ModelRole | "other";
+  requests: number;
+  tokensIn: number;
+  tokensOut: number;
+  /** USD from the catalogue's prices (see ProviderUsage.cost). */
+  cost: number;
+  /** Some of its tokens were of a model with no known price, so `cost` is less than the spend. */
+  unpriced: boolean;
+}
+
+/** The USD a row's tokens cost at the catalogue's price, or null when the model has none. */
+export function usageCost(
+  provider: string,
+  model: string,
+  tokensIn: number,
+  tokensOut: number,
+): number | null {
+  const price = catalogueModel(provider as ProviderId, model)?.price;
+  if (!price) return null;
+  return (tokensIn * price.input + tokensOut * price.output) / 1_000_000;
+}
+
+/** Usage over the last `days` days (today included), per role and per provider, with its cost. */
 export async function workspaceUsage(
   db: Kysely<CoreDatabase>,
   days: number,
   now: Date = new Date(),
-): Promise<{
-  roles: { role: ModelRole | "other"; requests: number; tokensIn: number; tokensOut: number }[];
-  providers: ProviderUsage[];
-}> {
+): Promise<{ roles: RoleUsage[]; providers: ProviderUsage[] }> {
   const since = new Date(now.getTime() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
   const rows = await db.selectFrom("core_ai_usage").selectAll().where("day", ">=", since).execute();
-  const roles = new Map<string, { requests: number; tokensIn: number; tokensOut: number }>();
+  const roles = new Map<string, Omit<RoleUsage, "role">>();
   const providers = new Map<string, ProviderUsage>();
   for (const row of rows) {
+    const cost = usageCost(row.provider, row.model, row.tokens_in, row.tokens_out);
     // Rows from before ADR 0351 carry the old `assistant` role.
     const role = normalizeRole(row.role) ?? "other";
-    const r = roles.get(role) ?? { requests: 0, tokensIn: 0, tokensOut: 0 };
+    const r = roles.get(role) ?? {
+      requests: 0,
+      tokensIn: 0,
+      tokensOut: 0,
+      cost: 0,
+      unpriced: false,
+    };
     r.requests += row.requests;
     r.tokensIn += row.tokens_in;
     r.tokensOut += row.tokens_out;
+    r.cost += cost ?? 0;
+    if (cost === null && row.tokens_in + row.tokens_out > 0) r.unpriced = true;
     roles.set(role, r);
     const key = `${row.provider}:${row.billed}`;
     const label = PROVIDER_INFO[row.provider as ProviderId]?.label ?? row.provider;
@@ -178,10 +210,12 @@ export async function workspaceUsage(
       requests: 0,
       tokensIn: 0,
       tokensOut: 0,
+      cost: 0,
     };
     p.requests += row.requests;
     p.tokensIn += row.tokens_in;
     p.tokensOut += row.tokens_out;
+    p.cost += cost ?? 0;
     providers.set(key, p);
   }
   return {
