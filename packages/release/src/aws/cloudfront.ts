@@ -20,12 +20,18 @@ export interface TenantState {
   domains: string[];
   /** Its fleet tag, when the answer carries one. */
   fleet: string | null;
+  distributionId: string;
+  connectionGroupId: string;
+  /** The certificate it serves (`Customizations`), null until one is attached. */
+  certificateArn: string | null;
   etag: string;
 }
 
 export interface CertificateState {
   /** pending-validation, issued, inactive, expired, validation-timed-out, revoked, failed. */
   status: string;
+  /** The ACM certificate's ARN, once requested. */
+  arn: string | null;
 }
 
 /** The tenant's name for a client's domain: `<fleet>-<domain>`, as CloudFront allows. */
@@ -45,6 +51,13 @@ function tenantOf(xml: string, etag: string): TenantState {
     status: xmlValues(xml, "Status").at(-1) ?? "",
     domains: xmlValues(xml, "Domain"),
     fleet: fleetTag ? (xmlValue(fleetTag, "Value") ?? null) : null,
+    distributionId: xmlValue(xml, "DistributionId") ?? "",
+    connectionGroupId: xmlValue(xml, "ConnectionGroupId") ?? "",
+    certificateArn: (() => {
+      const customizations = xmlValue(xml, "Customizations");
+      const certificate = customizations ? xmlValue(customizations, "Certificate") : null;
+      return certificate ? xmlValue(certificate, "Arn") : null;
+    })(),
     etag,
   };
 }
@@ -133,11 +146,39 @@ export class CloudFrontClient {
   async certificate(identifier: string): Promise<CertificateState | null> {
     try {
       const got = await this.#call("GET", `/managed-certificate/${encodeURIComponent(identifier)}`);
-      return { status: xmlValue(got.text, "CertificateStatus") ?? "unknown" };
+      return {
+        status: xmlValue(got.text, "CertificateStatus") ?? "unknown",
+        arn: xmlValue(got.text, "CertificateArn"),
+      };
     } catch (error) {
       if (error instanceof AwsApiError && error.status === 404) return null;
       throw error;
     }
+  }
+
+  /**
+   * Puts an issued managed certificate on its tenant. CloudFront issues it but serves the domain
+   * with it only once the tenant names it (staging, 2026-12-15: a handshake failure until then).
+   */
+  async attachCertificate(tenant: TenantState, arn: string): Promise<TenantState> {
+    const domains = tenant.domains
+      .map((d) => `<DomainItem><Domain>${xmlEscape(d)}</Domain></DomainItem>`)
+      .join("");
+    const body = `<?xml version="1.0" encoding="UTF-8"?>
+<UpdateDistributionTenantRequest xmlns="${XMLNS}">
+  <DistributionId>${xmlEscape(tenant.distributionId)}</DistributionId>
+  <Domains>${domains}</Domains>
+  <Customizations><Certificate><Arn>${xmlEscape(arn)}</Arn></Certificate></Customizations>
+  <ConnectionGroupId>${xmlEscape(tenant.connectionGroupId)}</ConnectionGroupId>
+  <Enabled>${tenant.enabled}</Enabled>
+</UpdateDistributionTenantRequest>`;
+    const put = await this.#call(
+      "PUT",
+      `/distribution-tenant/${encodeURIComponent(tenant.id)}`,
+      body,
+      { "if-match": tenant.etag },
+    );
+    return tenantOf(put.text, put.headers.get("etag") ?? "");
   }
 
   /**

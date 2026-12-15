@@ -354,6 +354,8 @@ describe("a client's own domain on CloudFront (stage 70 step 7)", () => {
     if (tenant) tenant.certificate = "issued";
     txt["_cos-client.www.gym.example.com"] = ["cos-client=staging:gym"];
     expect(await hostnameCommand(ctx, "verify", "gym", "www.gym.example.com")).toBe(0);
+    // The issued certificate is put on the tenant, or CloudFront serves the domain without one.
+    expect(tenant?.attached).toMatch(/^arn:aws:acm:us-east-1:.*:certificate\//);
     const verified = (await listHostnames(registry, gym)).find(
       (h) => h.hostname === "www.gym.example.com",
     );

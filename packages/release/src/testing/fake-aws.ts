@@ -51,6 +51,8 @@ export interface FakeAws {
       enabled: boolean;
       fleet: string;
       certificate: string;
+      /** The certificate the tenant names (`Customizations`), null until attached. */
+      attached?: string | null;
       etag: number;
       distributionId: string;
       connectionGroupId: string;
@@ -399,7 +401,7 @@ export function fakeAws(options: FakeAwsOptions = {}): FakeAws {
     const t = aws.tenants.get(id);
     if (!t) return cfError("EntityNotFound", 404);
     return xml(
-      `<DistributionTenant><Id>${id}</Id><Name>${t.name}</Name><DistributionId>${t.distributionId}</DistributionId><Domains><DomainResult><Domain>${t.domain}</Domain><Status>active</Status></DomainResult></Domains><Tags><Items><Tag><Key>cos-fleet</Key><Value>${t.fleet}</Value></Tag></Items></Tags><ConnectionGroupId>${t.connectionGroupId}</ConnectionGroupId><Enabled>${t.enabled}</Enabled><Status>Deployed</Status></DistributionTenant>`,
+      `<DistributionTenant><Id>${id}</Id><Name>${t.name}</Name><DistributionId>${t.distributionId}</DistributionId><Domains><DomainResult><Domain>${t.domain}</Domain><Status>active</Status></DomainResult></Domains><Tags><Items><Tag><Key>cos-fleet</Key><Value>${t.fleet}</Value></Tag></Items></Tags><ConnectionGroupId>${t.connectionGroupId}</ConnectionGroupId>${t.attached ? `<Customizations><Certificate><Arn>${t.attached}</Arn></Certificate></Customizations>` : ""}<Enabled>${t.enabled}</Enabled><Status>Deployed</Status></DistributionTenant>`,
       200,
       t.etag,
     );
@@ -464,7 +466,7 @@ export function fakeAws(options: FakeAwsOptions = {}): FakeAws {
       const t = id ? aws.tenants.get(id) : undefined;
       if (!t) return cfError("EntityNotFound", 404);
       return xml(
-        `<ManagedCertificateDetails><CertificateStatus>${t.certificate}</CertificateStatus><ValidationTokenHost>cloudfront</ValidationTokenHost></ManagedCertificateDetails>`,
+        `<ManagedCertificateDetails><CertificateArn>arn:aws:acm:us-east-1:111122223333:certificate/${id}</CertificateArn><CertificateStatus>${t.certificate}</CertificateStatus><ValidationTokenHost>cloudfront</ValidationTokenHost></ManagedCertificateDetails>`,
       );
     }
     const one = /^\/distribution-tenant\/(.+)$/.exec(path);
@@ -476,6 +478,8 @@ export function fakeAws(options: FakeAwsOptions = {}): FakeAws {
       if (headers.get("if-match") !== `E${t.etag}`) return cfError("PreconditionFailed", 412);
       if (method === "PUT") {
         t.enabled = /<Enabled>true<\/Enabled>/.test(body);
+        const arn = /<Certificate><Arn>([^<]*)<\/Arn><\/Certificate>/.exec(body)?.[1];
+        if (arn) t.attached = arn;
         t.etag += 1;
         return tenantXml(id);
       }

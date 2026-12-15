@@ -153,8 +153,16 @@ export function awsEdge(input: AwsEdgeInput): FleetEdge {
           `the tenant ${ours} serves ${tenant.domains.join(", ")}, not ${hostname}`,
         );
       }
-      const certificate = (await cloudfront.certificate(tenant.id))?.status ?? "none";
-      return stateOf(tenant, certificate);
+      const certificate = await cloudfront.certificate(tenant.id);
+      // Issued but not yet on the tenant: put on it, so CloudFront serves the domain with it.
+      if (
+        certificate?.status === "issued" &&
+        certificate.arn &&
+        tenant.certificateArn !== certificate.arn
+      ) {
+        return stateOf(await cloudfront.attachCertificate(tenant, certificate.arn), "issued");
+      }
+      return stateOf(tenant, certificate?.status ?? "none");
     },
     // No routes on AWS: the web process serves a verified hostname by its surface.
     async routeToFront() {},
