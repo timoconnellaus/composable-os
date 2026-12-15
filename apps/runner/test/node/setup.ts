@@ -4,9 +4,9 @@
 // the file's own), the local sandbox, a fake SES and the connections process in process (stage 73, with a key
 // of the file's own); then the runner is started with it, as the host starts it.
 import { processRateLimits } from "@composable-os/core/rate-limits";
-import { localSandbox } from "@composable-os/db/local-sandbox";
 import { env } from "@composable-os/db/testing/env";
 import { testBucket } from "@composable-os/db/testing/s3";
+import { localSandbox } from "@composable-os/sandbox";
 import { afterAll } from "vitest";
 import { connectionsProcess, inProcessConnections } from "../../src/connections/gatekeepers.ts";
 import { newConnectionsKey } from "../../src/connections/seal.ts";
@@ -18,7 +18,7 @@ const limits = processRateLimits({ processes: ["web", "worker"], maxKeys: 100_00
 Object.assign(bindings, limits.bindings);
 bindings.BLOBS = testBucket();
 const sandbox = localSandbox();
-bindings.LOADER = sandbox;
+bindings.SANDBOX = sandbox;
 // SES for the email-send module (stage 73 step 6): the fake, and the outbox tests read.
 bindings.SES_FETCHER = fakeSes;
 bindings.TEST_EMAIL_OUTBOX = outbox;

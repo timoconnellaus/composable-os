@@ -2,6 +2,7 @@
 // duration, outcome, logs and the operations it called. Written by trusted host code.
 import { newId, type ToolCaller } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
+import type { SandboxReport } from "@composable-os/db/sandbox";
 import type { RunResponse } from "@composable-os/sdk";
 
 export interface RunRecord {
@@ -16,6 +17,11 @@ export interface RunRecord {
   response: RunResponse;
   logs: unknown[];
   operations: unknown[];
+  /**
+   * The sandbox's numbers for the run (stage 69, the tail; migration 1765): cold or warm, a new
+   * environment's start, peak memory. Never the function's log text.
+   */
+  tail?: SandboxReport | null;
 }
 
 export async function recordRun(env: { DB: CrmDb }, run: RunRecord): Promise<string> {
@@ -41,6 +47,13 @@ export async function recordRun(env: { DB: CrmDb }, run: RunRecord): Promise<str
       error: run.response.ok ? null : JSON.stringify(run.response.error),
       logs: JSON.stringify(run.logs),
       operations: JSON.stringify(run.operations),
+      ...(run.tail
+        ? {
+            sandbox_cold: run.tail.cold,
+            sandbox_init_ms: run.tail.initMs === null ? null : Math.round(run.tail.initMs),
+            sandbox_memory_mb: run.tail.memoryMb === null ? null : Math.round(run.tail.memoryMb),
+          }
+        : {}),
     })
     .execute();
   return id;

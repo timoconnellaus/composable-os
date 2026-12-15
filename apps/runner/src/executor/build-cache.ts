@@ -53,7 +53,11 @@ export async function typecheck(
   loader: Sandbox,
   files: Record<string, string>,
 ): Promise<SourceIssue[]> {
-  const checker = checkerWorker(loader).getEntrypoint() as unknown as CheckerEntrypoint;
+  // The checker is the platform's own code: it reads the source and runs none of it, so it may
+  // stay loaded in the function between checks (stage 69).
+  const checker = checkerWorker(loader).getEntrypoint(undefined, {
+    ours: true,
+  }) as unknown as CheckerEntrypoint;
   return checker.check(files);
 }
 

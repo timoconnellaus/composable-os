@@ -137,4 +137,44 @@ describe("the settings", () => {
     expect(readSettings(base).sandbox).toBeNull();
     expect(() => readSettings({ ...base, COS_SANDBOX: "lambda" })).toThrow(/COS_SANDBOX/);
   });
+
+  it("reads the deployment's sandbox: each client's function and version, and this process's door", () => {
+    const fn = {
+      ...base,
+      COS_SANDBOX_FUNCTION_PREFIX: "composable-staging-sandbox",
+      COS_SANDBOX_VERSIONS: JSON.stringify({ acme: "7", globex: "3" }),
+      COS_SANDBOX_REGION: "ap-southeast-2",
+      COS_SANDBOX_DOOR_ADDRESS: "10.0.1.20",
+      COS_SANDBOX_DOOR_PORT: "8091",
+    };
+    const read = readSettings(fn);
+    expect(read.sandbox).toBe("function");
+    expect(read.sandboxFunction).toEqual({
+      functionPrefix: "composable-staging-sandbox",
+      versions: { acme: "7", globex: "3" },
+      region: "ap-southeast-2",
+      doorAddress: "10.0.1.20",
+      doorPort: 8091,
+    });
+    expect(read.vars.COS_SANDBOX_DOOR_PORT).toBeUndefined();
+    expect(read.vars.COS_SANDBOX_VERSIONS).toBeUndefined();
+    expect(readSettings({ ...fn, COS_SANDBOX_VERSIONS: "" }).sandboxFunction?.versions).toEqual({});
+    expect(() => readSettings({ ...fn, COS_SANDBOX_VERSIONS: "[1]" })).toThrow(
+      /COS_SANDBOX_VERSIONS/,
+    );
+    expect(() => readSettings({ ...fn, COS_SANDBOX_VERSIONS: '{"acme":"$LATEST"}' })).toThrow(
+      /published version/,
+    );
+    expect(() => readSettings({ ...fn, COS_SANDBOX_DOOR_PORT: "" })).toThrow(
+      /needs COS_SANDBOX_DOOR_PORT/,
+    );
+    expect(() => readSettings({ ...fn, COS_SANDBOX_FUNCTION_PREFIX: "a b" })).toThrow(
+      /COS_SANDBOX_FUNCTION_PREFIX/,
+    );
+    expect(() => readSettings({ ...fn, COS_SANDBOX: "local", NODE_ENV: "development" })).toThrow(
+      /not set together/,
+    );
+    expect(() => readSettings({ ...base, COS_SANDBOX: "function" })).toThrow(/COS_SANDBOX/);
+    expect(readSettings(base).sandboxFunction).toBeNull();
+  });
 });

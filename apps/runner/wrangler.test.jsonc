@@ -1,6 +1,6 @@
 // cos-runner's Workers test config (stage 68 step 11, ADR 1310): the runner runs in the Node host's
 // process (apps/app/src/node/host.ts) and is never deployed as a Worker. What is left here is what
-// the test files still on the Workers pool need (test/on-workers.ts): Worker Loader (stage 69),
+// the test files still on the Workers pool need (test/on-workers.ts): Worker Loader,
 // the integration host, the fake providers and the fake gatekeeper (stage 73), and the vars
 // `wrangler types` reads into `Env` (worker-configuration.d.ts) until stage 97 step 4 writes `Env`
 // by hand. The bucket is S3 and the rate limits are counted in the process (stage 68 step 9):
@@ -18,10 +18,11 @@
   "rules": [{ "type": "ESModule", "globs": ["*generated/sucrase.js"] }],
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "allow_irrevocable_stub_storage"],
-  // Worker Loader: the Dynamic Workers that run extension code (ADR 0006). Repeat code (tools,
-  // manifest evaluation, the type checker) uses LOADER.get with a stable id; only Code Mode
-  // scripts use LOADER.load (ADR 0043).
-  "worker_loaders": [{ "binding": "LOADER" }],
+  // Worker Loader as the Sandbox port (SANDBOX), for the Workers test pool only: the runner's
+  // products, two-client and accounting suites still run packs in workerd, where the sandbox
+  // function's local child processes cannot run, until stage 73 step 9 moves them to Node. Stage 69
+  // step 6 deleted it everywhere else; the host's sandbox is @composable-os/sandbox.
+  "worker_loaders": [{ "binding": "SANDBOX" }],
   // The extension workspace is rows in the client's schema since stage 68 step 3, and Code Mode's
   // one script per user a lease row since step 4; no migration deletes their classes, ADR 1310
   // decision 2: the Cloudflare fleet is frozen and not deployed from main again.

@@ -255,13 +255,31 @@ The script is data, as the 2026-11-26 design had it; only where it runs changes.
 - **The invocation** carries the script, already built by the host (sucrase and the import rules,
   as now), and the run's token. Host modules are `codemode:ops` and the caller's gatekeepers, as
   now, answered by a `RunHost` that acts as the caller.
-- **The key is client, user and runtime.** A script is new code every time, but `globalThis`
+- **The key is client, user and runtime** (2026-12-15: superseded, see the amendment below). A script is new code every time, but `globalThis`
   survives in a warm environment. Keyed per user, what a script leaves behind can only be read by
   that user's next script, which could have read the same records anyway. A person running
   several scripts in a row gets warm runs. A key per script (always cold, about 1.5 s) is the
   alternative.
 - **The entry imports each script as a module of its own** (a fresh file under `/tmp`), so one
   script's module scope is never another's.
+
+> **Amended 2026-12-15: every run starts clean.** With one function per client (decision 13), a
+> warm environment serves every user of the client, and a key per user can no longer choose the
+> environment: `globalThis`, module scope and `/tmp` would carry from one user's run to another's.
+> So each run of a client's code (a tool, an automation step, a manifest, a saved producer, a Code
+> Mode script) runs in a new Node process inside the function, started ahead while the run before
+> is answered and ended when its run is answered. The run's process has no `process` global, no
+> Node built-in modules (and so no filesystem), and the narrowed `fetch`; the run's code directory
+> is written by the function's own process, read-only, and a throwaway script's is deleted after
+> its run. The door's token is per run, and a finished run's token is refused. What carries over
+> in an environment is only the platform's: the code files of a key (no second fetch from the door)
+> and Node's compile cache. The type checker, the platform's own code that runs none of the
+> client's, stays loaded in the function's own process. A `node:vm` realm per run was weighed and
+> not chosen: tightening a realm so that nothing of the main one is reachable (the host proxies,
+> timers, `TextEncoder`, the promises they return) is harder to keep right than a process. The cost
+> is a process per run, hidden by starting it ahead; ADR 0043's warm module state across runs of
+> one key is given up. The conformance suite records the difference (its `AMENDED`), and
+> `apps/sandbox/test/clean-runs.test.ts` shows two users' runs in a row on one warm environment.
 - **One script per user at a time** is a lease in Postgres (a lease row in the client's schema, built by stage 68 step 4),
   named for the client and user as `CodeModeGate` was, with the same expiry: the script's timeout
   plus a margin, so a crashed caller cannot lock a user out. A second script while the lease is
@@ -532,22 +550,63 @@ above.
 
 ## Status
 
-Spec agreed (2026-12-14). No build step is built yet. Each build step changes its own
-line here (CONTRIBUTING.md, Working in parallel).
+Spec agreed (2026-12-14). Steps 2 to 6 are built on branch `aws/69-sandbox`, not yet merged,
+offline (no AWS call: the local sandbox and a fake Lambda), before step 1's rerun reported. Each
+build step changes its own line here (CONTRIBUTING.md, Working in parallel).
+
+Deviation for steps 2 to 6, the amendment of 2026-12-15 ("every run starts clean", under Code
+Mode above): each run of a client's code is a new process inside the function, so module state no
+longer carries from one run to the next, as it could on Worker Loader (ADR 0043's note).
 
 - **Step 1** — not built — needs: the AWS account — The spike: cold and warm latency, tenant isolation, the network checks, the checks function's start
 
   2026-12-15: the first run in the owner's account was refused tenant isolation mode for the account in ap-southeast-2; nothing measured, the resources destroyed. See [the spike's record](../research/lambda-sandbox-spike.md).
 
-- **Step 2** — not built — needs: step 1, stage 68 step 10 — The entry for Node and the conformance suite, recorded on Worker Loader
+- **Step 2** — built — commit 54946cc6e — The entry for Node and the conformance suite, recorded on Worker Loader
+  `@composable-os/sandbox` (`apps/sandbox`): the function's entry (`src/function`, bundled by
+  `pnpm --filter @composable-os/sandbox build` to `dist/function/index.mjs` and `run.mjs`, the
+  package stage 70 ships), and the local sandbox that runs it in child processes, replacing
+  `@composable-os/db/local-sandbox`. The conformance suite (`apps/runner/test/conformance`) was
+  recorded on Worker Loader in Miniflare (wrangler 4.157.0) and runs on the local sandbox in the
+  Node suite. Built before step 1's rerun reported. Deviations: the loop past its limit is not
+  recorded (Miniflare does not enforce `cpuMs`); module state is amended to start clean on every
+  run (below); values cross as JSON, so a `Date` arrives as its string.
 
-- **Step 3** — not built — needs: step 2, stage 68 step 7 — The door and the Lambda implementation of the port
+- **Step 3** — built — commit 54946cc6e; commit 4c6c98a36; commit c1644a3ce — The door and the Lambda implementation of the port
+  The door in each host process (`GET /code`, `POST /call`, a token per run that dies when the
+  call returns or at its deadline; only `call` is callable). `lambdaInvoker` signs Invoke with
+  `@composable-os/aws` (no SDK), reads the tail's REPORT as numbers only, migration 1765 keeps
+  them per tool and manifest run (not per automation step, which records no run). The host reads
+  the settings stage 70's engine writes: `COS_SANDBOX_FUNCTION_PREFIX` (function
+  `<prefix>-<client>`), `COS_SANDBOX_VERSIONS` (client to published version, the Qualifier),
+  `COS_SANDBOX_REGION`, `COS_SANDBOX_DOOR_ADDRESS`, `COS_SANDBOX_DOOR_PORT`; a client with no
+  version is refused plainly (`cos client add` creates its function). Credentials come from the
+  host's env (`COS_AWS_CREDENTIALS_FILE` once stage 70's `packages/aws` is merged). Deviations: a
+  key's code is fetched by the function from the door once per environment, not carried in each
+  invocation (the invocation stays small); the host has no function of its own, so code with no
+  client is refused on a deployment; the contract's `sandbox.functionPrefix` and the docs for the
+  settings are stage 70's (contract 2), not changed here; `COS_CHECKS_FUNCTION` and
+  `COS_CHECKS_VERSION` are left to step 8.
 
-- **Step 4** — not built — needs: step 3, stage 68 step 4 — Code Mode, throwaway code and the checker in the function
+- **Step 4** — built — commit 54946cc6e; commit c1644a3ce — Code Mode, throwaway code and the checker in the function
+  Code Mode's script is throwaway code (`load()`), written per run and deleted after it; the type
+  checker is the platform's own code (`ours: true`), kept loaded in the function's own process. A
+  throwaway key per user is superseded by the amendment: every run is a new process.
 
-- **Step 5** — not built — needs: step 3 — Limits and failure
+- **Step 5** — built — commit 54946cc6e; commit 4c6c98a36 — Limits and failure
+  The run's limit goes with the invocation; past it plus a second the run's process is killed and
+  the run fails as a timeout. A throttled invocation is retried at 100, 300 and 900 ms, then fails
+  `rate_limited`, which does not count towards quarantine; a function error is `crashed` and its
+  text is not kept. Criterion 6 (two users of one client see nothing of each other) is shown
+  locally by `apps/sandbox/test/clean-runs.test.ts`; step 7 shows it on the deployed function.
 
-- **Step 6** — not built — needs: step 4, step 5 — Worker Loader deleted
+- **Step 6** — built — commit c1644a3ce — Worker Loader deleted
+  The binding is `SANDBOX` everywhere; `keepLoaderApart` sends a client's calls to its own function (`forClient`). Deviation,
+  criterion 12 only in part: the runner's Workers suites (products, two-client, accounting) still
+  run packs in workerd, so `wrangler.test.jsonc` keeps a Worker Loader bound as `SANDBOX` and
+  `RunHost` stays an `RpcTarget` and the checker a `WorkerEntrypoint` (the function's entry shims
+  `cloudflare:workers`; Worker Loader refuses a plain class) until stage 73 step 9 moves those
+  suites to Node.
 
 - **Step 7** — not built — needs: step 4, step 5 — The boundary check and the suite against the deployed function
 

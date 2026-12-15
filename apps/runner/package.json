@@ -26,6 +26,7 @@
     "@composable-os/db": "workspace:*",
     "@composable-os/extension-check": "workspace:*",
     "@composable-os/product": "workspace:*",
+    "@composable-os/sandbox": "workspace:*",
     "@composable-os/hosts": "workspace:*",
     "@composable-os/pdf": "workspace:*",
     "@composable-os/sdk": "workspace:*",

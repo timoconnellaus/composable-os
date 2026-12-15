@@ -24,7 +24,6 @@
     "./bucket": "./src/bucket.ts",
     "./s3-bucket": "./src/s3-bucket.ts",
     "./sandbox": "./src/sandbox.ts",
-    "./local-sandbox": "./src/local-sandbox.ts",
     "./client-entries": "./src/client-entries.ts",
     "./client-proofs": "./src/client-proofs.ts",
     "./client-objects": "./src/client-objects.ts",

@@ -1,7 +1,11 @@
-// The host side of one run (ADR 0025, ADR 0043): a per-run RpcTarget the executor passes to the
-// Dynamic Worker as an argument. It holds everything about the run (who it acts as, the declared
-// modules and permissions, the deadline, the logs and operations it collects), so a reused worker
-// carries no run state of its own, and two concurrent runs on one worker cannot see each other's.
+// The host side of one run (ADR 0025, ADR 0043): a per-run object the executor passes to the
+// sandbox as an argument, which the run reaches through the door with its token (stage 69). It is
+// an RpcTarget only for the Workers test pool's Worker Loader, which the runner's products,
+// two-client and accounting suites still run packs on until they move to Node (stage 73 step 9);
+// on the Node host `cloudflare:workers` is a stand-in and RpcTarget a plain class.
+//
+// It holds everything about the run (who it acts as, the declared modules and permissions, the
+// deadline, the logs and operations it collects), so the sandbox carries no run state of its own.
 //
 // `call(module, method, args)` is the only way extension code reaches the CRM:
 // - only the declared modules answer (the entry module also only wires those);
@@ -264,9 +268,8 @@ export class RunHost extends RpcTarget {
   }
 
   /**
-   * A host module's call from the extension's worker. Worker Loader calls back with no client
-   * scope (the runtime does not carry the run's AsyncLocalStorage into an RpcTarget's callback), so
-   * each call enters its client's scope again (stage 66 step 5, ADR 0617).
+   * A host module's call from the run, through the door: a request of its own, with no client
+   * scope, so each call enters its client's scope again (stage 66 step 5, ADR 0617).
    */
   call(module: string, method: string, args: unknown[]): Promise<unknown> {
     return inClientScope(this.#env, () => this.#call(module, method, args));

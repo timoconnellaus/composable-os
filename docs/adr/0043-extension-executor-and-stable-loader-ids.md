@@ -232,3 +232,16 @@ deployment's is the Lambda function of stage 69, where ADR 1310 decision 18 sets
 The per-run host object's `call(module, method, args)` stays the code's only way out. The runner is no longer uploaded as a Worker, so its main-module budget and the startup check are
 deleted with `apps/runner/scripts/bundle-budget.mjs` (ADR 1230's note of the same day). The text
 modules (the SDK bundle, the checker, the shipped packs) are still bundled as text.
+
+## Amended 2026-12-15 (stage 69 steps 2 to 6): the sandbox function, and no state between runs
+
+The Sandbox port is bound as `SANDBOX` and implemented by `@composable-os/sandbox` (`apps/sandbox`):
+on a deployment each client's own Lambda function, invoked by name (stage 69 decision 13); in
+development and tests the same entry in local child processes (`localSandbox`, which replaces
+`@composable-os/db/local-sandbox`). The stable id still names the code, and the function keeps a
+key's code on disk once fetched, so a warm environment does not fetch it again. What a run leaves
+is no longer kept: every run of client code is a fresh process, killed after its run, so a module's
+state does not carry from one run to the next as it could in a warm Worker Loader isolate (the
+stage's amendment of 2026-12-15: one user's run must see nothing another left). Only the platform's
+own code (the type checker, `ours`) stays loaded between runs. The per-run host object is reached
+through the host process's door with a token for that run alone; values cross as JSON.

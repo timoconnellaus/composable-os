@@ -44,8 +44,8 @@ in [The platform: what stages 21 to 28 add](#the-platform-what-stages-21-to-28-a
                          │                                                                        │
                          │  the runner, in both, called as a function:                            │
                          │   • extension source: rows in the client's schema                      │
-                         │   • executor ─► the Sandbox port (local: child process; stage 69:      │
-                         │     a Lambda function)                                                 │
+                         │   • executor ─► the Sandbox port (local: child processes; deployed:   │
+                         │     each client's own Lambda function, stage 69)                       │
                          │   • connections: "not configured" until stage 73                       │
                          └──────────────┬─────────────────────────────────┬───────────────────────┘
                                         ▼ a pool per process               ▼
@@ -91,8 +91,9 @@ gatekeepers.
   which builds the `Env` the code reads, and to `startNodeHost` (`src/node/host.ts`).
 - **What the host binds.** One Postgres pool per process (`pooledDatabase`, still bound as
   `HYPERDRIVE` so stage 67's code is unchanged); the fleet's bucket on S3 as `BLOBS`; the rate
-  limits the role counts; the Sandbox port as `LOADER` (the local sandbox with `COS_SANDBOX=local`,
-  only in development and tests); the runner's entry as `RUNNER`. What stages 69 to 74 bring
+  limits the role counts; the Sandbox port as `SANDBOX` (each client's own Lambda function with
+  `COS_SANDBOX_FUNCTION_PREFIX`, its runs calling back on the process's door; the local sandbox
+  with `COS_SANDBOX=local`, only in development and tests); the runner's entry as `RUNNER`. What stages 69 to 74 bring
   (`ASSISTANT`, `AGENT_JOB`, `BUILDER`, `LIVE_ROOM`, `INTEGRATION_HOST`, the fakes) are stand-ins
   that throw, naming the stage (`src/node/pending.ts`). `cloudflare:workers` resolves to a small
   stand-in (`src/node/workers-shim.ts`) for the classes those parts still declare.
@@ -511,11 +512,16 @@ An **extension** is code against one contract (`packages/sdk`): `defineObject`, 
   git, [ADR 0006](adr/0006-dynamic-runtime-cloudflare-computer.md)), approved as a diff, and rolled
   back by reinstalling an earlier version.
 
-Extension code runs in the sandbox with **no network**: Worker Loader dynamic workers
-(`globalOutbound: null`) on Cloudflare; on the Node host the Sandbox port (`LOADER`,
-`@composable-os/db/sandbox`), whose implementation in development and tests is the local sandbox, a
-child process per key that is not a boundary, and from stage 69 a Lambda function. It can reach
-only the host modules it is given: CRM operations, the AI model roles, and enabled gatekeepers.
+Extension code runs in the sandbox with **no network**: the Sandbox port (`SANDBOX`,
+`@composable-os/db/sandbox`), implemented by `@composable-os/sandbox` (`apps/sandbox`, stage 69).
+A deployment invokes each client's own Lambda function (`<prefix>-<client>`, decision 13), with no
+route out; in development and tests the same entry runs in local child processes, which are not a
+boundary. Inside the function every run of client code is a fresh process, killed after its run,
+so nothing one run sets (globals, module state, files) is seen by the next (the 2026-12-15
+amendment); only the platform's own code (the type checker) stays warm. The run reaches only the
+host modules it is given (CRM operations, the AI model roles, enabled gatekeepers) through its
+host process's door, with a token for that run alone. The runner's Workers test suites still run
+packs under Worker Loader until stage 73 step 9.
 
 How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
 
@@ -535,13 +541,14 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
     step 3). A write moves the extension's revision, so writes to one extension run one at a time
     from any process. In a builder's draft scope it is live's rows. It runs no code.
   - **Builds.** A build is a transpile, an import check and a TypeScript type check against
-    `@composable-os/sdk`'s declarations. The type check runs in its own Dynamic Worker. Builds are cached by
+    `@composable-os/sdk`'s declarations. The type check runs in the sandbox as the platform's
+    own code (`ours`). Builds are cached by
     a content hash of the source.
   - **The executor.** It runs from cos-runner's stateless entrypoint, so runs execute in parallel.
-    Tool and manifest workers come from `LOADER.get(stableId)`: the id hashes the extension,
+    Tool and manifest workers come from `SANDBOX.get(stableId)`: the id hashes the extension,
     commit, host modules, SDK and runtime. Only Code Mode uses `load()`.
-  - **Per-run context.** Each call gets its context as RPC arguments, including a per-run host
-    `RpcTarget` serving the declared `codemode:ops`, `codemode:storage`, `codemode:log` and
+  - **Per-run context.** Each call gets its context as arguments, including a per-run host
+    object, reached over the door, serving the declared `codemode:ops`, `codemode:storage`, `codemode:log` and
     `codemode:ai` modules.
   - **Principal.** Code acts as `extension:<id>` (actor `extension`) within its declared
     permissions.
@@ -805,7 +812,7 @@ How stage 5 runs automations ([ADR 0130](adr/0130-automation-runtime.md), test m
                                 ADR 0573), integration events (unconsumed core_integration_event
                                 rows → webhook / syncEvent triggers, ADR 0173)
  AutomationWorkflow (workflow-slice jobs): start ─► advance:<n> (executor.runAutomation via
-        LOADER.get, the Sandbox port) ─► sleep / wait ─► review pause (waitForEvent
+        SANDBOX.get, the Sandbox port) ─► sleep / wait ─► review pause (waitForEvent
         approval-<actionId>) ─► finish (counters, history)
 ```
 
@@ -1460,7 +1467,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   (`apps/app/src/components/assistant/cards/`, charts through the dashboard widget renderers). A
   card is an `a2ui` message part stored with its text fallback, which is all the model reads. The
   model sends one with `show_card` (`a2ui.show`); a saved producer makes one with `a2ui.produce` and
-  no model, on a stable `LOADER.get` worker that can only read, as the viewer. Invalid cards show
+  no model, on a stable `SANDBOX.get` worker that can only read, as the viewer. Invalid cards show
   their fallback. A button on a host card calls its operation as the viewer; a button on a model's or
   producer's card calls `a2ui.act`, which runs it as actor `assistant` so the gate applies. The
   approval card (`cards/approval.tsx`) asks a second tap for high-risk items (ADR 0345).
