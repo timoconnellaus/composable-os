@@ -290,7 +290,22 @@ waits for stages 72 and 73.
 Spec agreed (2026-12-14). Each
 build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: stage 70 step 6, the owner's approval — The Cloudflare fleets shut down, with their Neon projects deleted and no copy
+- **Step 1** — built — no commit (operations) — The Cloudflare fleets shut down, with their Neon projects deleted and no copy
+  2026-12-16, with the owner's approval the same day: on the owner's Cloudflare account, the 13
+  `composable-*` Workers (app, runner, checks, front, operator, the email gatekeeper, the staging
+  client database; staging and live), their 24 queues (consumers removed first), 2 KV namespaces,
+  4 R2 buckets (the live blobs bucket held 11 of the gym's media files, deleted with it), 2
+  Hyperdrive configurations, 2 D1 databases, the Custom Domains `callback.composableos.app` and
+  `ghetto-preview.composableos.app`, the custom hostname `admin.ghettomovement.com` and the
+  fallback origin `clients.composableos.app`, and the records `clients.composableos.app` and
+  `clients.staging.composableos.app`. Neon: `cos-fleet-staging` and `cos-fleet-live` deleted, no
+  dump. No Containers were the fleets'. Checked before and after: the gym's TV (the Stair TV) and
+  its slides are the gym's own website on the gym's own Cloudflare account; the live website has no
+  platform address, the slides on the TV reach only the website and its booking links, and the TV
+  stayed online. Left on purpose: the marketing and docs sites, DNS, the AWS staging records, the
+  Cloudflare for SaaS add-on (empty), and three other Neon projects (`cos-install-test`,
+  `cos-fleet-staging-check`, `composable-os`) and the `cos-pg-proof` Hyperdrive configuration,
+  which were never a fleet. Whether the Workers Paid plan is still needed is the owner's call.
 
 - **Step 2** — not built — needs: step 1, stage 70, stage 71, stage 74, the owner's approval — The live fleet up on AWS
 
