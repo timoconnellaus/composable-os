@@ -104,7 +104,6 @@ export interface TopBarProps extends Omit<ComponentProps<"div">, "children"> {
   search?: ReactNode;
   build?: ReactNode;
   askAI?: ReactNode;
-  /** Review mode's toggle (stage 98): beside the bell, on a phone too. */
   review?: ReactNode;
   notificationBell?: ReactNode;
   userMenu?: ReactNode;
