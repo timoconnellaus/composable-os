@@ -1647,7 +1647,7 @@ test("model_roles: a preset's name only, for install and upgrade, with AI on; ma
   for (const choice of MODEL_ROLE_CHOICES.filter((c) => c !== "as-installed" && c !== "default")) {
     assert.ok(ROLE_PRESETS[choice], choice);
     for (const role of Object.values(ROLE_PRESETS[choice].roles)) {
-      assert.equal(role.provider, "workers-ai", choice);
+      assert.equal(role.provider, "bedrock", choice);
     }
   }
   const install = {
@@ -1661,8 +1661,8 @@ test("model_roles: a preset's name only, for install and upgrade, with AI on; ma
     { ...install, MODEL_ROLES: '{"summarise":{"provider":"openai","model":"gpt-4.1-mini"}}' },
     { ...install, MODEL_ROLES: "deepseek-flash" },
     { ...install, MODEL_ROLES: "./roles.json" },
-    { ...install, AI: "off", MODEL_ROLES: "workers-deepseek-flash" },
-    { ENV: "staging", COMMAND: "client-list", MODEL_ROLES: "workers-deepseek-flash" },
+    { ...install, MODEL_ROLES: "workers-deepseek-flash" },
+    { ENV: "staging", COMMAND: "client-list", MODEL_ROLES: "default" },
   ];
   for (const given of refused) {
     const h = harness();
@@ -1676,14 +1676,14 @@ test("model_roles: a preset's name only, for install and upgrade, with AI on; ma
     OP_DOMAIN: "staging.composableos.app",
     OP_CALLBACK_HOSTNAME: "callback.staging.composableos.app",
     OP_AI: "on",
-    OP_MODEL_ROLES: "workers-deepseek-flash",
+    OP_MODEL_ROLES: "default",
   });
   const argv = plan(on).argv;
   assert.deepEqual(argv.slice(argv.indexOf("--ai"), argv.indexOf("--ai") + 4), [
     "--ai",
     "on",
     "--model-roles",
-    "workers-deepseek-flash",
+    "default",
   ]);
   // Nothing given, nothing passed.
   assert.ok(
@@ -1708,19 +1708,19 @@ test("model_roles: a preset's name only, for install and upgrade, with AI on; ma
   });
   assert.equal(
     await there.run(
-      { ...install, AI: "on", MODEL_ROLES: "workers-deepseek-flash" },
+      { ...install, AI: "on", MODEL_ROLES: "default" },
       { FLEET_KEYS: keys64({ ...KEYS, environment: "staging" }) },
     ),
     0,
   );
   assert.match(there.written.summary, /AI is off\. This run turns it on\./);
-  assert.match(there.written.summary, /--model-roles workers-deepseek-flash/);
+  assert.match(there.written.summary, /--model-roles default/);
   // What a deployment's vars hold, named.
-  const presets = { "workers-deepseek-flash": modelRolesVar("workers-deepseek-flash") };
+  const presets = { "deepseek-flash": modelRolesVar("deepseek-flash") };
   assert.equal(recordedModelRoles({}, presets), "default");
   assert.equal(
-    recordedModelRoles({ app: { AI_MODEL_ROLES: presets["workers-deepseek-flash"] } }, presets),
-    "workers-deepseek-flash",
+    recordedModelRoles({ app: { AI_MODEL_ROLES: presets["deepseek-flash"] } }, presets),
+    "deepseek-flash",
   );
   assert.equal(recordedModelRoles({ app: { AI_MODEL_ROLES: "{}" } }, presets), "custom");
 });

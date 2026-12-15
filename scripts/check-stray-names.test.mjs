@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ALLOW, checkStrayNames, HOST_RENAME_ALLOW, RULES } from "./check-stray-names.mjs";
+import {
+  ALLOW,
+  CLOUDFLARE_AI_ALLOW,
+  checkStrayNames,
+  HOST_RENAME_ALLOW,
+  RULES,
+} from "./check-stray-names.mjs";
 
 /** The host rename's rules share one list (stage 81 step 1): its first entry marks them. */
 const SELF_FOR_HOST = HOST_RENAME_ALLOW[0];
@@ -69,7 +75,8 @@ test("the booking system's name is allowed in no file but this check, stage 65's
 });
 
 test("the supplier rules are allowed only in this check and its tests", () => {
-  for (const rule of RULES.filter((r) => r.allow && !r.allow.includes(SELF_FOR_HOST))) {
+  const shared = [SELF_FOR_HOST, CLOUDFLARE_AI_ALLOW[0]];
+  for (const rule of RULES.filter((r) => r.allow && !shared.some((s) => r.allow.includes(s)))) {
     assert.equal(rule.allow.length, 1, rule.name);
     assert.ok(rule.allow[0].test("scripts/check-stray-names.mjs"), rule.name);
     assert.ok(rule.allow[0].test("scripts/check-stray-names.test.mjs"), rule.name);
@@ -108,6 +115,34 @@ test("the host's old names are refused outside the records and the one-release a
   // The records of what was decided keep them.
   assert.deepEqual(
     checkStrayNames([["docs/adr/0400-x.md", "products/crm/product.ts --product"]], RULES, ALLOW),
+    [],
+  );
+});
+
+test("the Cloudflare AI, search and mail services are refused in host source, not in tests or docs (stage 71)", () => {
+  const lines = [
+    'const ref = { provider: "workers-ai", model: "@cf/x" };',
+    "// through AI Gateway",
+    "env.VECTORIZE.query(values)",
+    "a send_email binding",
+    'headers: { "cf-aig-authorization": token }',
+  ];
+  for (const line of lines) {
+    const problems = checkStrayNames([["packages/core/src/ai/client.ts", line]], RULES, ALLOW);
+    assert.equal(problems.length, 1, line);
+    // Tests, docs and the deploy engine keep them until stage 97.
+    for (const path of [
+      "packages/core/test/ai-bedrock.test.ts",
+      "apps/app/src/server/ai.test.ts",
+      "docs/architecture.md",
+      "packages/release/src/fleet.ts",
+      "packages/gatekeeper-google/src/drive-pdf.ts",
+    ]) {
+      assert.deepEqual(checkStrayNames([[path, line]], RULES, ALLOW), [], `${path}: ${line}`);
+    }
+  }
+  assert.deepEqual(
+    checkStrayNames([["apps/app/src/server/ai.ts", 'provider: "bedrock"']], RULES, ALLOW),
     [],
   );
 });

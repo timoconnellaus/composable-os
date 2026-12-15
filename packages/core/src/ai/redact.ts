@@ -7,8 +7,7 @@
 //
 // `credentialsOf(env)` finds the credentials: every env value whose name says it is one
 // (`AI_KEY_*`, `*_TOKEN`, `*_SECRET`, `*_KEY`, `*_PASSWORD`, `*_JWK`, `*_PRIVATE_KEY`, ...; never
-// `*_PUBLIC_KEY`, `*_SITE_KEY` or `*_KEY_ID`), every string inside a JSON credential value, and,
-// of `AI_CUSTOMER_GATEWAY`, only its `token` (its account and gateway ids are names, not secrets).
+// `*_PUBLIC_KEY`, `*_SITE_KEY` or `*_KEY_ID`) and every string inside a JSON credential value.
 //
 // `redactorFor(credentials)` makes the redactor. It cuts:
 // - each credential whole, in each of its forms (plain, URL-encoded, JSON-escaped, base64);
@@ -35,7 +34,7 @@ const MASK = "…";
 
 /** Env names whose values are credentials (or JSON holding them). */
 const CREDENTIAL_NAME =
-  /^(?:AI_KEY_[A-Z0-9_]+|AI_CUSTOMER_GATEWAY|[A-Z0-9_]*_(?:TOKEN|SECRET|SECRET_KEY|API_KEY|KEY|KEY_PREVIOUS|PASSWORD|PRIVATE_KEY|PRIVATE_KEY_PREVIOUS|JWK|CREDENTIALS?))$/;
+  /^(?:AI_KEY_[A-Z0-9_]+|[A-Z0-9_]*_(?:TOKEN|SECRET|SECRET_KEY|API_KEY|KEY|KEY_PREVIOUS|PASSWORD|PRIVATE_KEY|PRIVATE_KEY_PREVIOUS|JWK|CREDENTIALS?))$/;
 /** Names that match the credential shape but name public values. */
 const NOT_A_CREDENTIAL = /(?:^|_)(?:PUBLIC_KEY|SITE_KEY)(?:_PREVIOUS)?$/;
 
@@ -72,14 +71,8 @@ export function credentialsOf(env: object): string[] {
       continue;
     }
     const nested: string[] = [];
-    if (name === "AI_CUSTOMER_GATEWAY") {
-      // Only the token is a secret; the account and gateway ids are names that occur in text.
-      const token = (parsed as { token?: unknown } | null)?.token;
-      if (typeof token === "string") nested.push(token);
-    } else {
-      out.add(trimmed);
-      stringsIn(parsed, nested);
-    }
+    out.add(trimmed);
+    stringsIn(parsed, nested);
     for (const item of nested) if (item.length >= MIN_SECRET_CHARS) out.add(item);
   }
   return [...out];
@@ -262,7 +255,7 @@ export function redactorFor(credentials: readonly string[]): (text: string) => s
         isTokenShaped(value) ? `${scheme}${space}${MASK}` : all,
       )
       .replace(
-        /\b(x-api-key|x-goog-api-key|api[_-]?key|cf-aig-authorization)(["']?\s*[:=]\s*["']?)[A-Za-z0-9._~+/=-]{8,}/gi,
+        /\b(x-api-key|x-goog-api-key|api[_-]?key)(["']?\s*[:=]\s*["']?)[A-Za-z0-9._~+/=-]{8,}/gi,
         `$1$2${MASK}`,
       );
   };

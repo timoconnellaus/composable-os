@@ -25,6 +25,8 @@ const DATA_TYPE: Record<string, string> = {
   time: "time without time zone",
   bytea: "bytea",
   tsvector: "tsvector",
+  // pgvector's type (migration 1760).
+  vector: "USER-DEFINED",
 };
 
 interface MapRow {
@@ -33,7 +35,7 @@ interface MapRow {
   type: string;
 }
 
-const map: MapRow[] = [
+let map: MapRow[] = [
   ...read("types.tsv")
     .split("\n")
     .filter((line) => line && !line.startsWith("#") && !line.startsWith("table\t"))
@@ -63,6 +65,11 @@ beforeAll(async () => {
   for (const migration of migrationFiles()) {
     await db.batch(migration.queries.map((statement) => CompiledQuery.raw(statement)));
   }
+  // core_vectors is made only where the server has pgvector (migration 1760).
+  const { rows } = await sql<{
+    ok: boolean;
+  }>`SELECT to_regtype('vector') IS NOT NULL AS ok`.execute(q);
+  if (!rows[0]?.ok) map = map.filter((row) => row.table !== "core_vectors");
 });
 
 afterAll(async () => {

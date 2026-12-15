@@ -12,7 +12,6 @@ import { ruleCode } from "@composable-os/db/errors";
 import { checkGrant } from "@composable-os/sdk";
 import { type Compilable, type CompiledQuery, sql } from "kysely";
 import { ADJUDICATOR_PRINCIPAL } from "./adjudicator/review.ts";
-import type { AiAdmin } from "./ai/admin.ts";
 import type { AiEnv } from "./ai/client.ts";
 import { embeddingQueueStatement, SELF_ENQUEUEING } from "./ai/embedding.ts";
 import type { VectorStore } from "./ai/vectors.ts";
@@ -347,16 +346,14 @@ export interface InvocationContext {
    * evaluated and recorded, writes are dry-run, nothing is written and no events are sent.
    */
   simulate?: TestSimulation;
-  /** Record embeddings (Vectorize, ADR 0154); absent: semantic search is off. */
+  /** Record embeddings (`core_vectors`, ADR 0154, stage 71); absent: semantic search is off. */
   vectors?: VectorStore;
   /**
-   * Set where the automation events consumer embeds committed changes (a Vectorize binding on
-   * cos-runner, ADR 0154 amendment): with `events`, the pipeline then writes no embedding queue
+   * Set where the automation events consumer embeds committed changes (cos-runner with real
+   * models, ADR 0154 amendment): with `events`, the pipeline then writes no embedding queue
    * row, so every write is embedded exactly once, from its event.
    */
   embedViaEvents?: boolean;
-  /** Cloudflare API access for Settings → AI (keys, usage; ADR 0151, 0152). */
-  aiAdmin?: AiAdmin;
   /** The Worker's AI environment, for provider readiness in Settings → AI. */
   aiEnv?: AiEnv;
   /**
@@ -1226,7 +1223,6 @@ async function invokeOnce<O extends AnyOperation>(
     ...(ctx.widgetCache ? { widgetCache: ctx.widgetCache } : {}),
     ...(ctx.updater ? { updater: ctx.updater } : {}),
     ...(ctx.vectors ? { vectors: ctx.vectors } : {}),
-    ...(ctx.aiAdmin ? { aiAdmin: ctx.aiAdmin } : {}),
     ...(ctx.aiEnv ? { aiEnv: ctx.aiEnv } : {}),
     ...(ctx.events && !ctx.simulate ? { events: ctx.events } : {}),
     ...(ctx.automationHost ? { automationHost: ctx.automationHost } : {}),
@@ -1337,7 +1333,6 @@ async function invokeOnce<O extends AnyOperation>(
       ...(ctx.judge ? { judge: ctx.judge } : {}),
       ...(ctx.widgetCache ? { widgetCache: ctx.widgetCache } : {}),
       ...(ctx.vectors ? { vectors: ctx.vectors } : {}),
-      ...(ctx.aiAdmin ? { aiAdmin: ctx.aiAdmin } : {}),
       ...(ctx.aiEnv ? { aiEnv: ctx.aiEnv } : {}),
       ...(ctx.onCommitted ? { onCommitted: ctx.onCommitted } : {}),
       ...(ctx.onQueued ? { onQueued: ctx.onQueued } : {}),
@@ -1671,7 +1666,7 @@ async function invokeOnce<O extends AnyOperation>(
   statements.push(...activities);
   // Records whose text changed must be re-embedded exactly once (ADR 0154 amendment): where the
   // stage 5 events consumer embeds (`embedViaEvents`), it does so from the record events this call
-  // emits and no queue row is written; otherwise (no Vectorize, local dev, tests, scripts) they
+  // emits and no queue row is written; otherwise (no embed role, local dev, tests, scripts) they
   // are queued in this batch for the post-commit drain and the cron.
   // Operations that queue their own embeddings (erase, sync) decide exactly what to queue.
   const embedding =

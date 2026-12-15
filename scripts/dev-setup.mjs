@@ -154,13 +154,13 @@ execFileSync("node", [join(root, "scripts/gatekeeper-configurator-frames.mjs")],
   stdio: "inherit",
 });
 
-// Local dev has no Workers AI binding: answer the build model role ("Describe a widget") with
+// Local dev has no Amazon Bedrock: answer the build model role ("Describe a widget") with
 // the deterministic stand-in (stage 4a), in new and existing .dev.vars alike.
 const appVars = join(root, "apps/app/.dev.vars");
 if (existsSync(appVars) && !/^AI_FAKE_MODEL=/m.test(readFileSync(appVars, "utf8"))) {
   writeFileSync(
     appVars,
-    `${readFileSync(appVars, "utf8").trimEnd()}\n\n# Local only: stand-ins for every model role and in-memory vectors (no AI or Vectorize locally).\nAI_FAKE_MODEL=true\n`,
+    `${readFileSync(appVars, "utf8").trimEnd()}\n\n# Local only: stand-ins for every model role and in-memory vectors (no Bedrock locally).\nAI_FAKE_MODEL=true\n`,
   );
 }
 

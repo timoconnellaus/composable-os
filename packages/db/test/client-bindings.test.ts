@@ -1,7 +1,7 @@
 // The shared bindings kept apart (stage 66 step 4, ADR 0615): for each wrapper, code holding
 // client A's binding tries every way it has to reach client B's part, and fails. Files are
 // client-files.test.ts's, on S3 in Node (stage 68 step 9). Durable Objects on a real namespace (a probe class);
-// queues, Workflows, the search index and the runner on recording stand-ins that behave as the
+// queues, Workflows and the runner on recording stand-ins that behave as the
 // real ones do where it matters (one id space, namespaces, stamps).
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
@@ -9,13 +9,11 @@ import {
   ClientPartError,
   clientObjectName,
   clientObjectNamer,
-  clientVectorId,
   isObjectName,
   keepChecksApart,
   keepLoaderApart,
   keepObjectsApart,
   keepRunnerApart,
-  keepVectorsApart,
   objectNameParts,
   RUNNER_METHODS,
 } from "../src/client-bindings.ts";
@@ -96,128 +94,6 @@ describe("every kept-apart name", () => {
     // The rate limits are matched by their pattern.
     expect(ENV_NAME_PATTERNS.some(({ use }) => use.use === "kept-apart")).toBe(true);
     expect(hasBindingWrapper("PUBLIC_RATE_LIMIT")).toBe(true);
-  });
-});
-
-/** A Vectorize stand-in: one id space for the index, namespaces as Vectorize keeps them. */
-function fakeIndex() {
-  const vectors = new Map<string, VectorizeVector>();
-  const calls: { method: string; args: unknown[] }[] = [];
-  const index = {
-    calls,
-    vectors,
-    describe: async () => ({ vectorCount: vectors.size }),
-    upsert: async (list: VectorizeVector[]) => {
-      calls.push({ method: "upsert", args: [list] });
-      for (const v of list) vectors.set(v.id, v);
-      return { mutationId: "m" };
-    },
-    insert: async (list: VectorizeVector[]) => index.upsert(list),
-    deleteByIds: async (ids: string[]) => {
-      calls.push({ method: "deleteByIds", args: [ids] });
-      for (const id of ids) vectors.delete(id);
-      return { mutationId: "m" };
-    },
-    getByIds: async (ids: string[]) =>
-      ids.flatMap((id) => {
-        const found = vectors.get(id);
-        return found ? [found] : [];
-      }),
-    query: async (_vector: number[], options?: VectorizeQueryOptions) => {
-      calls.push({ method: "query", args: [options] });
-      const found = [...vectors.values()].filter(
-        (v) => options?.namespace === undefined || v.namespace === options.namespace,
-      );
-      return {
-        matches: found.map((v) => ({
-          id: v.id,
-          score: 1,
-          namespace: v.namespace,
-          metadata: v.metadata,
-        })),
-        count: found.length,
-      };
-    },
-    queryById: async (id: string, options?: VectorizeQueryOptions) => {
-      calls.push({ method: "queryById", args: [id, options] });
-      return index.query([], options);
-    },
-  };
-  return index;
-}
-
-describe("search (VECTORIZE): a namespace per client, ids no other client can name", () => {
-  it("writes and queries only in the client's namespace, whatever the caller asks", async () => {
-    const index = fakeIndex();
-    const a = keepVectorsApart(index as unknown as Vectorize, A);
-    const b = keepVectorsApart(index as unknown as Vectorize, B);
-    await a.upsert([
-      { id: "person:1", values: [1], metadata: { object: "person", id: "1" }, namespace: "gym-b" },
-    ]);
-    await b.upsert([{ id: "person:1", values: [2], metadata: { object: "person", id: "1" } }]);
-    // Two vectors: the same caller's id is two ids in the index.
-    expect(index.vectors.size).toBe(2);
-    for (const v of index.vectors.values()) expect(v.id.startsWith("c:")).toBe(true);
-    const fromA = await a.query([1], { topK: 10, namespace: "gym-b", returnMetadata: "all" });
-    expect(fromA.matches).toEqual([
-      { id: "person:1", score: 1, metadata: { object: "person", id: "1" } },
-    ]);
-    expect(
-      index.calls
-        .filter((c) => c.method === "query")
-        .map((c) => (c.args[0] as VectorizeQueryOptions).namespace),
-    ).toEqual(["gym-a"]);
-    const none = await a.query([1], { topK: 10 });
-    expect(none.matches[0]).toEqual({ id: "person:1", score: 1 });
-  });
-
-  it("insert, like upsert, writes only in the client's namespace and ids", async () => {
-    covers("vectors", "insert", "upsert", "query", "queryById", "getByIds", "deleteByIds");
-    covers("vectors", "describe");
-    const index = fakeIndex();
-    const a = keepVectorsApart(index as unknown as Vectorize, A);
-    await a.insert([{ id: "x:1", values: [1], namespace: "gym-b", metadata: { object: "x" } }]);
-    const [stored] = [...index.vectors.values()];
-    expect(stored?.namespace).toBe("gym-a");
-    expect(stored?.id).toBe(await clientVectorId(A, "x:1"));
-  });
-
-  it("cannot get, delete or query by an id of B's", async () => {
-    const index = fakeIndex();
-    const a = keepVectorsApart(index as unknown as Vectorize, A);
-    const b = keepVectorsApart(index as unknown as Vectorize, B);
-    await b.upsert([{ id: "deal:9", values: [3], metadata: { object: "deal", id: "9" } }]);
-    const bStored = await clientVectorId(B, "deal:9");
-    expect(await a.getByIds(["deal:9", bStored])).toEqual([]);
-    await a.deleteByIds(["deal:9", bStored]);
-    expect(index.vectors.size).toBe(1);
-    expect((await b.getByIds(["deal:9"]))[0]?.id).toBe("deal:9");
-    await a.queryById("deal:9");
-    const byId = index.calls.filter((c) => c.method === "queryById").at(-1);
-    expect(byId?.args[0]).toBe(await clientVectorId(A, "deal:9"));
-    expect((byId?.args[1] as VectorizeQueryOptions | undefined)?.namespace).toBe("gym-a");
-    await expect(a.describe()).rejects.toThrow(ClientPartError);
-  });
-
-  it("drops a match outside the client's namespace even if the index answered one", async () => {
-    const index = fakeIndex();
-    const a = keepVectorsApart(index as unknown as Vectorize, A);
-    index.vectors.set("stray", {
-      id: "stray",
-      values: [1],
-      namespace: "gym-b",
-      metadata: { cos_vector_id: "x", object: "o", id: "1" },
-    });
-    const leaky = {
-      ...index,
-      query: async () => ({
-        matches: [{ id: "stray", score: 1, namespace: "gym-b", metadata: { cos_vector_id: "x" } }],
-        count: 1,
-      }),
-    };
-    const wrapped = keepVectorsApart(leaky as unknown as Vectorize, A);
-    expect((await wrapped.query([1])).matches).toEqual([]);
-    expectNoWayBack(a, index);
   });
 });
 
@@ -423,7 +299,6 @@ describe("every method of every wrapper (review of #512, S2)", () => {
   it("has a cross-client test above: a method added to a wrapper with none fails here", () => {
     const fakeRunner = { callAs: () => undefined };
     const wrappers: Record<string, object> = {
-      vectors: keepVectorsApart(fakeIndex() as unknown as Vectorize, A),
       objects: keepObjectsApart(real.PROBE, A, clientObjectNamer(HOST, A, null)),
       runner: keepRunnerApart(fakeRunner, A) as object,
       loader: keepLoaderApart({ get: () => null, load: () => null } as unknown as WorkerLoader, A),

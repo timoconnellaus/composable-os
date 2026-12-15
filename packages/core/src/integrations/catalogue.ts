@@ -87,7 +87,7 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
   {
     vendor: "email-send",
     title: "Email sending",
-    description: "Send email from your own addresses (Cloudflare Email Service).",
+    description: "Send email from your own addresses.",
     connect: "auto",
     scopes: ["org"],
   },

@@ -1,6 +1,6 @@
 // Stage 31a step 9 (ADRs 0570 to 0572) on the shipped packs: Programs, Bookings and Memberships in
 // the real host and sandbox, the Bookings automations bound to a real email-send connection whose
-// Email Service is the fake outbox. Acceptance criterion 13: booking (with a valid calendar file),
+// SES is the fake outbox. Acceptance criterion 13: booking (with a valid calendar file),
 // promotion from the waiting list, a change and a cancellation by the gym, and the reminder before
 // a class (a class type's own setting honoured) are each sent once; a coach swap sends nothing; a
 // member cancelling sends nothing; a parent hears about their child's class; nothing is sent from

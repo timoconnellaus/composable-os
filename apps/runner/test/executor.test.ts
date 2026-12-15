@@ -13,7 +13,7 @@ import {
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
 import { env } from "@composable-os/db/testing/env";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Executor } from "../src/executor/executor.ts";
 import { checkerWorkerId, manifestWorkerId, toolWorkerId } from "../src/executor/worker-code.ts";
 import { extensionHost } from "../src/runner.ts";
@@ -380,15 +380,31 @@ describe("Code Mode limits", () => {
 });
 
 describe("proposal summaries", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("are cached by (extension, commit, base), and run outside the workspace DO", async () => {
+    // The build role on Bedrock (stage 71), answered at the fetch boundary.
     let calls = 0;
-    const ai = {
-      async run() {
-        calls += 1;
-        return { response: `summary ${calls}` };
-      },
-    };
-    const executor = new Executor({ ...env, AI: ai } as unknown as Env);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (
+        !/^https:\/\/bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com\/model\/[^/]+\/converse$/.test(url)
+      ) {
+        throw new Error(`unexpected fetch ${url}`);
+      }
+      calls += 1;
+      return Response.json({
+        output: { message: { role: "assistant", content: [{ text: `summary ${calls}` }] } },
+        stopReason: "end_turn",
+        usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+      });
+    });
+    const executor = new Executor({
+      ...env,
+      AI_BEDROCK: "true",
+      AWS_ACCESS_KEY_ID: "AKIDTEST",
+      AWS_SECRET_ACCESS_KEY: "test-secret",
+    } as unknown as Env);
     const id = newExtId("sum");
     const input = { id, commit: "c".repeat(40), base: null, prompt: "Describe it" };
     const first = await executor.describeChange(input);

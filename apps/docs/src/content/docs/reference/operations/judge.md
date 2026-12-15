@@ -8,7 +8,7 @@ editUrl: false
 
 ## judge.get
 
-The judge (Jev): whether it has a key, where the key is held and where calls go (never the key), the pinned model, each placement with its switch, fail mode, the data it sends and its spend over the last 30 days, and the policy adjudicator's reviewer. Admins only, people only. Read-only.
+The judge (Jev): whether it has a key (never the key), the pinned model, each placement with its switch, fail mode, the data it sends and its spend over the last 30 days, and the policy adjudicator's reviewer. Admins only, people only. Read-only.
 
 |  |  |
 | --- | --- |
@@ -27,15 +27,9 @@ No fields.
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `on` | boolean | yes |   |   |
-| `keySource` | `"byok"`, `"secret"` or null | yes |   |   |
-| `viaGateway` | boolean | yes |   |   |
-| `route` | `"gateway"`, `"direct"` or null | yes |   |   |
+| `keySource` | `"secret"` or null | yes |   |   |
 | `hosted` | boolean | yes |   |   |
 | `problem` | string or null | yes |   |   |
-| `keyStore` | object | yes |   |   |
-| `keyStore.available` | boolean | yes |   |   |
-| `keyStore.via` | `"cloudflare"` or null | yes |   |   |
-| `keyStore.missing` | array of string | yes |   |   |
 | `model` | string | yes |   |   |
 | `pricePerMillionInputTokensUsd` | number | yes |   |   |
 | `spendDays` | number | yes |   |   |
@@ -60,31 +54,6 @@ No fields.
 | `adjudicatorReviewerSetting` | `"llm"`, `"jev"` or null | yes |   |   |
 | `policyRules` | number or null | yes |   |   |
 | `maxPolicyRules` | number | yes |   |   |
-
-## judge.setKey
-
-Store or remove the judge's TypeSafe API key (admins): the Worker secret TYPESAFE_API_KEY on cos-app and cos-runner through the Cloudflare API. It takes effect within seconds. The key is never written to the database, the audit log or any response. Removing it turns the judge off, and the policy adjudicator falls back to the LLM reviewer unless it is set to Jev.
-
-|  |  |
-| --- | --- |
-| Permission | `policy:manage` |
-| Risk | `write` |
-| Audiences | `staff` |
-| Actors | `human` |
-| Also | not offered to MCP clients (`mcp.expose: false`) |
-
-### Input
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `apiKey` | string or null | yes |   | The TypeSafe API key, or null to remove it |
-
-### Output
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `stored` | boolean | yes |   |   |
-| `targets` | array of string | yes |   |   |
 
 ## judge.test
 
@@ -135,15 +104,9 @@ Switch judge placements on or off (null returns one to its default). Turning off
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `on` | boolean | yes |   |   |
-| `keySource` | `"byok"`, `"secret"` or null | yes |   |   |
-| `viaGateway` | boolean | yes |   |   |
-| `route` | `"gateway"`, `"direct"` or null | yes |   |   |
+| `keySource` | `"secret"` or null | yes |   |   |
 | `hosted` | boolean | yes |   |   |
 | `problem` | string or null | yes |   |   |
-| `keyStore` | object | yes |   |   |
-| `keyStore.available` | boolean | yes |   |   |
-| `keyStore.via` | `"cloudflare"` or null | yes |   |   |
-| `keyStore.missing` | array of string | yes |   |   |
 | `model` | string | yes |   |   |
 | `pricePerMillionInputTokensUsd` | number | yes |   |   |
 | `spendDays` | number | yes |   |   |

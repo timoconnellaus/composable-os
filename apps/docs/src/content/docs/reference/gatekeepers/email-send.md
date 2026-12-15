@@ -1,10 +1,10 @@
 ---
 title: "email-send"
-description: "Gatekeeper Worker that sends email through Cloudflare Email Service, each send an approval-queue action."
+description: "Gatekeeper Worker that sends email through Amazon SES, each send an approval-queue action."
 editUrl: false
 ---
 
-Gatekeeper Worker that sends email through Cloudflare Email Service, each send an approval-queue action.
+Gatekeeper Worker that sends email through Amazon SES, each send an approval-queue action.
 
 |  |  |
 | --- | --- |
@@ -104,7 +104,7 @@ export interface EmailSendRecord {
   subject: string;
   /** `"pending"` awaits approval; `"rejected"` was turned down and never sent. */
   status: "pending" | "sent" | "rejected";
-  /** ISO 8601 time the email was handed to Email Service. */
+  /** ISO 8601 time the email was handed to SES. */
   sentAt?: string;
 }
 

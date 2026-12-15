@@ -1,6 +1,6 @@
 // The test Worker: the real gatekeeper Worker plus a host-like harness standing in for the CRM's
-// integration host (the Workshop side), and a fake Email Service binding (vitest.config.ts binds
-// EMAIL to FakeEmail).
+// integration host (the Workshop side), and a fake SES (vitest.config.ts sends every outbound
+// fetch to FakeSes).
 
 import { DurableObject, RpcTarget, WorkerEntrypoint } from "cloudflare:workers";
 import type {
@@ -47,15 +47,70 @@ export class PerClientEmailSendAccount extends EmailSendAccount {
 export { default, EmailSendVerifier, GatekeeperVendor } from "../src/worker";
 export { EmailSendAccount, EmailSendGatekeeper };
 
-/** Stands in for Email Service's `send_email` binding. */
-export class FakeEmail extends WorkerEntrypoint {
-  async send(message: OutgoingEmail): Promise<{ messageId: string }> {
+/** The OutgoingEmail an SES v2 SendEmail body carries (transport.ts, sendEmailRequest). */
+function fromSendEmail(body: SesSendEmail): OutgoingEmail {
+  const simple = body.Content.Simple;
+  const decode = (type: string, raw: string): string | Uint8Array => {
+    const bytes = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0));
+    return type.startsWith("text/") ? new TextDecoder().decode(bytes) : bytes;
+  };
+  return {
+    from: body.FromEmailAddress,
+    to: body.Destination.ToAddresses,
+    ...(body.Destination.CcAddresses ? { cc: body.Destination.CcAddresses } : {}),
+    ...(body.Destination.BccAddresses ? { bcc: body.Destination.BccAddresses } : {}),
+    subject: simple.Subject.Data,
+    ...(simple.Body.Text ? { text: simple.Body.Text.Data } : {}),
+    ...(simple.Body.Html ? { html: simple.Body.Html.Data } : {}),
+    ...(body.ReplyToAddresses?.[0] ? { replyTo: body.ReplyToAddresses[0] } : {}),
+    ...(simple.Headers
+      ? { headers: Object.fromEntries(simple.Headers.map((h) => [h.Name, h.Value])) }
+      : {}),
+    ...(simple.Attachments
+      ? {
+          attachments: simple.Attachments.map((a) => ({
+            disposition: "attachment" as const,
+            filename: a.FileName,
+            type: a.ContentType,
+            content: decode(a.ContentType, a.RawContent),
+          })),
+        }
+      : {}),
+  };
+}
+
+interface SesSendEmail {
+  FromEmailAddress: string;
+  Destination: { ToAddresses: string[]; CcAddresses?: string[]; BccAddresses?: string[] };
+  ReplyToAddresses?: string[];
+  Content: {
+    Simple: {
+      Subject: { Data: string };
+      Body: { Text?: { Data: string }; Html?: { Data: string } };
+      Headers?: { Name: string; Value: string }[];
+      Attachments?: { FileName: string; ContentType: string; RawContent: string }[];
+    };
+  };
+}
+
+/** Stands in for SES v2 in Sydney: the gatekeeper's SES calls come here (SES_FETCHER). */
+export class FakeSes extends WorkerEntrypoint {
+  override async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (
+      request.method !== "POST" ||
+      url.origin !== "https://email.ap-southeast-2.amazonaws.com" ||
+      url.pathname !== "/v2/email/outbound-emails" ||
+      !request.headers.get("authorization")?.includes("/ap-southeast-2/ses/aws4_request")
+    ) {
+      return new Response("not SES", { status: 404 });
+    }
     if (fakeEmail.failNext) {
       fakeEmail.failNext = false;
-      throw new Error("connection reset while sending");
+      return new Response("internal failure", { status: 500 });
     }
-    sentEmails.push(message);
-    return { messageId: `msg-${sentEmails.length}` };
+    sentEmails.push(fromSendEmail((await request.json()) as SesSendEmail));
+    return Response.json({ MessageId: `msg-${sentEmails.length}` });
   }
 }
 

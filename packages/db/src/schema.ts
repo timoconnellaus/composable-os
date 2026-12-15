@@ -3605,6 +3605,18 @@ export interface CoreCodeModeLeaseTable {
 }
 
 /**
+ * Migration 1760 (stage 71 step 3): a record's embedding for search by meaning (core's
+ * pgvectorStore). `embedding` is pgvector's `vector(512)`, read and written
+ * as its text form (`[0.1,0.2,…]`). Made only where the server has pgvector.
+ */
+export interface CoreVectorsTable {
+  vector_id: string;
+  object_type: string;
+  record_id: string;
+  embedding: string;
+}
+
+/**
  * Migration 1756 (stage 68 step 4): the MCP OAuth provider's key-value store (in place of
  * OAUTH_KV): a key, its value, the metadata a listing returns and when it expires.
  */
@@ -4749,8 +4761,9 @@ export interface CoreSupportGrantsTable {
 }
 
 /**
- * Migration 0260 (ADR 0213 amendment): model usage counted in a hosted workspace, per day, role
- * and provider. `billed` is 1 for Platform AI, 0 for the customer's own key.
+ * Migration 0260 (ADR 0213 amendment): model usage counted per day, role and provider, and per
+ * model since migration 1761 (its price comes from the catalogue). `billed` is 1 for Amazon
+ * Bedrock (the fleet pays), 0 for a provider keyed by the operator.
  */
 /** Voice settings per person (ADR 0349). */
 export interface CoreVoicePrefsTable {
@@ -4791,6 +4804,8 @@ export interface CoreAiUsageTable {
   requests: number;
   tokens_in: number;
   tokens_out: number;
+  /** Migration 1761 (stage 71): the model that answered; '' on rows from before. */
+  model: string;
 }
 
 /** Migration 0358 (ADR 0341): one row per assistant model response, for review. Kept 180 days. */
@@ -5291,6 +5306,7 @@ export interface CoreDatabase {
   core_agent_job_work: CoreAgentJobWorkTable;
   core_agent_job_message: CoreAgentJobMessageTable;
   core_oauth_kv: CoreOAuthKvTable;
+  core_vectors: CoreVectorsTable;
   core_audit_read_counts: CoreAuditReadCountsTable;
   core_audit_purges: CoreAuditPurgesTable;
   core_storage_stats: CoreStorageStatsTable;

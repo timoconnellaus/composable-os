@@ -58,8 +58,9 @@ no live screens until stages 71 to 74 bring them to Node: those say they are not
 - Never commit secrets, account IDs or `.dev.vars`.
 - **Postgres locally** (ADR 1101): the database is Postgres, here as everywhere. You need Docker.
   `pnpm dev` starts the shared local container if it is not running (`node scripts/postgres.mjs`:
-  `postgres:17` on port 54329; `--url` prints its connection string, `--stop` stops it, its data
-  kept; nothing stops it for you), and builds this checkout's own schema from the baseline when it
+  `pgvector/pgvector:pg17`, Postgres 17 with pgvector, on port 54329; `--url` prints its connection
+  string, `--stop` stops it, its data kept; nothing stops it for you. A container made from plain
+  `postgres:17` before stage 71 still works, with no search by meaning: remove it to get pgvector), and builds this checkout's own schema from the baseline when it
   is absent (`cos_dev_<folder>_<hash>`, so worktrees never meet; `node scripts/dev-postgres.mjs
   --name` prints it, `--fresh` drops and rebuilds it, its data gone). The host reaches it through
   its own pool, with this checkout's schema. `docker compose up -d` starts the same container as

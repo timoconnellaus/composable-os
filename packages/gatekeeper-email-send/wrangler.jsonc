@@ -1,9 +1,10 @@
 // cos-gatekeeper-email-send: our own outbound gatekeeper (not vendored). Sends email through
-// Cloudflare Email Service's `send_email` binding; every send is an approval-queue action.
+// Amazon SES in Sydney (stage 71, src/transport.ts); every send is an approval-queue action.
 // Account-agnostic: no account or resource IDs are committed (ADR 0012).
 //
-// No secrets and no connect flow: the host mints its account with createAccount(). The sender
-// domains must be onboarded to Email Service in the deploying account. See README.md.
+// No connect flow: the host mints its account with createAccount(). The secrets
+// AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are the keys SES is called with; each sender domain
+// must be a verified SES identity (stage 71 step 5). See README.md.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cos-gatekeeper-email-send",
@@ -18,9 +19,9 @@
     "head_sampling_rate": 1,
     "logs": { "invocation_logs": false }
   },
-  // Cloudflare Email Service: env.EMAIL.send({ from, to, subject, text, html, ... }).
-  "send_email": [{ "name": "EMAIL" }],
   "vars": {
+    // SES's region; Sydney (ap-southeast-2) when empty.
+    "SES_REGION": "",
     // Comma-separated domains a sender address may use. Empty refuses every sender. Not read on a
     // host of many clients (below).
     "ALLOWED_SENDER_DOMAINS": "",

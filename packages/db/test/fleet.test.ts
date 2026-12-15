@@ -182,7 +182,7 @@ describe("the client's environment on Postgres", () => {
     expect(await copy.restore("any")).toBe(false);
     await copy.discard();
     expect(await schemaExists(draftSchema)).toBe(false);
-  });
+  }, 120_000); // a whole schema copied: ~45 s on a shared local Postgres
 
   it("keeps two clients apart under interleaved concurrent requests, by id and by hostname", async () => {
     const shared = directory();

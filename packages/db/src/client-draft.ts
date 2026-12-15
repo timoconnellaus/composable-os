@@ -8,7 +8,7 @@
 // the scope reaches given the draft's own part:
 // - files (BLOBS): written under `draft/`, read from there and then, where the draft has none,
 //   from live's;
-// - search (VECTORIZE): its own namespace, a query answered from it and from live's;
+// - search by meaning: the copy's own `core_vectors`, in its schema like every other table;
 // - jobs and workflow instances: rows in the copy's own schema, so the worker runs them on the
 //   copy (`@composable-os/db/job-scopes`, stage 68 step 8);
 // - live-update rooms: objects named under `draft/`;
@@ -25,7 +25,7 @@
 
 import { sql } from "kysely";
 import type { Bucket, BucketListOptions, BucketObject } from "./bucket.ts";
-import { keepVectorsApart, RUNNER_METHODS } from "./client-bindings.ts";
+import { RUNNER_METHODS } from "./client-bindings.ts";
 import { ENV_NAME_PATTERNS, ENV_NAMES } from "./client-env-names.ts";
 import type { CrmDb } from "./handle.ts";
 import { type ClientId, validateClientId } from "./registry.ts";
@@ -340,51 +340,6 @@ export function draftBucket(live: Bucket): Bucket {
   return Object.freeze(bucket);
 }
 
-type VectorIndex = VectorizeIndex | Vectorize;
-
-/**
- * Search in a draft scope: `own` is the draft's own namespace (`keepVectorsApart` over the raw
- * index with the draft's part), `live` the client's view. Writes go to the draft's; a query is
- * answered from both, the draft's own match winning for an id, highest score first.
- */
-export function draftVectors<V extends VectorIndex>(own: V, live: V, ownNamespace: string): V {
-  const merge = (mine: VectorizeMatches, theirs: VectorizeMatches, topK: number) => {
-    const ids = new Set(mine.matches.map((m) => m.id));
-    const others = theirs.matches.filter(
-      (m) => !ids.has(m.id) && m.namespace !== ownNamespace && !m.id.startsWith("c:"),
-    );
-    const matches = [...mine.matches, ...others].sort((a, b) => b.score - a.score).slice(0, topK);
-    return { matches, count: matches.length };
-  };
-  return Object.freeze({
-    describe: async () => {
-      throw new RangeError("describe() is not for one client's draft");
-    },
-    query: async (vector: VectorFloatArray | number[], options?: VectorizeQueryOptions) =>
-      merge(
-        await own.query(vector, options),
-        await live.query(vector, options),
-        options?.topK ?? 5,
-      ),
-    queryById: async (id: string, options?: VectorizeQueryOptions) => {
-      const byId = (index: V) => (index as Vectorize).queryById?.bind(index);
-      const mine = byId(own);
-      const theirs = byId(live);
-      if (!mine || !theirs) throw new RangeError("This index has no queryById");
-      return merge(await mine(id, options), await theirs(id, options), options?.topK ?? 5);
-    },
-    insert: (vectors: VectorizeVector[]) => own.insert(vectors),
-    upsert: (vectors: VectorizeVector[]) => own.upsert(vectors),
-    deleteByIds: (ids: string[]) => own.deleteByIds(ids),
-    getByIds: async (ids: string[]) => {
-      const mine = await own.getByIds(ids);
-      const found = new Set(mine.map((v) => v.id));
-      const missing = ids.filter((id) => !found.has(id));
-      return missing.length ? [...mine, ...(await live.getByIds(missing))] : mine;
-    },
-  }) as unknown as V;
-}
-
 /** Worker Loader in a draft: every id under `draft:`, so no warm isolate is live's. */
 function draftLoader(live: Sandbox): Sandbox {
   return Object.freeze({
@@ -426,8 +381,6 @@ export interface DraftParts {
   database: CrmDb;
   /** The client, on a host of many clients; null on a single-client deployment. */
   client: ClientId | null;
-  /** The raw search index (the draft's own namespace is made over it); live's when absent. */
-  vectors?: VectorIndex;
   /** The raw runner entry (`callAsDraft`); the live environment's `RUNNER` when absent. */
   runner?: DraftRunnerEntry;
 }
@@ -453,7 +406,6 @@ const LEFT_OUT = new Set([
 export function buildDraftEnvironment<E extends object>(live: E, parts: DraftParts): E {
   const source = live as Record<string, unknown>;
   const out: Record<string, unknown> = {};
-  const namespace = parts.client ? `${parts.client}~draft` : "draft";
   const record: Recorder = (refused) => recordWouldHaveSent(parts.database, refused);
   for (const name of Object.keys(source)) {
     const value = source[name];
@@ -467,15 +419,6 @@ export function buildDraftEnvironment<E extends object>(live: E, parts: DraftPar
       case "BLOBS":
         out[name] = draftBucket(value as Bucket);
         continue;
-      case "VECTORIZE": {
-        const raw = (parts.vectors ?? value) as VectorIndex;
-        out[name] = draftVectors(
-          keepVectorsApart(raw, namespace as ClientId),
-          value as VectorIndex,
-          namespace,
-        );
-        continue;
-      }
       // The client's live sockets (stage 74): a draft's socket is held under its own scope.
       case "LIVE_SOCKETS":
         out[name] = value;

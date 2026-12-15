@@ -35,11 +35,13 @@ describe("without AI", () => {
     await ensureAdmin(admin);
     const settings = await op<{
       configured: boolean;
-      admin: { keyModes: string[]; missing: string[] };
+      providers: { id: string; ready: boolean; reason: string | null }[];
     }>("ai.settings", {});
     expect(settings.configured).toBe(false);
-    expect(settings.admin.keyModes).toEqual([]);
-    expect(settings.admin.missing.join()).toMatch(/CLOUDFLARE_API_TOKEN/);
+    expect(settings.providers.find((p) => p.id === "bedrock")).toMatchObject({
+      ready: false,
+      reason: expect.stringMatching(/AI_BEDROCK/),
+    });
     const test = await op<{ ok: boolean; error: string }>("ai.testRole", { role: "summarise" });
     expect(test).toMatchObject({ ok: false });
     expect(test.error).toMatch(/not configured/);
@@ -93,33 +95,27 @@ describe("with the local stand-ins", () => {
     expect(similar.hits[0]?.id).toBe(b.id);
   });
 
-  it("Settings → AI lists the custom provider as gateway-only and warns on a shared review model", async () => {
+  it("Settings → AI warns while review shares the build model, and not once it has its own", async () => {
     await ensureAdmin(admin);
-    type S = {
-      roles: { role: string; warnings: string[] }[];
-      providers: { id: string; ready: boolean; reason: string | null }[];
-    };
+    type S = { roles: { role: string; warnings: string[] }[] };
+    // The shipped defaults run review on Ergo, as build: not independent (stage 71).
     const plain = await op<S>("ai.settings", {}, fakeEnv);
-    expect(plain.roles.find((r) => r.role === "review")?.warnings).toEqual([]);
-    expect(plain.providers.find((p) => p.id === "custom")).toMatchObject({
-      ready: false,
-      reason: expect.stringMatching(/need AI Gateway/),
-    });
-    const shared = await op<S>(
+    expect(plain.roles.find((r) => r.role === "review")?.warnings[0]).toMatch(/not independent/);
+    const own = await op<S>(
       "ai.settings",
       {},
       {
         ...fakeEnv,
         AI_MODEL_ROLES: JSON.stringify({
-          review: { provider: "workers-ai", model: "@cf/moonshotai/kimi-k2.6" },
+          review: { provider: "bedrock", model: "amazon.nova-pro-v1:0" },
         }),
       },
     );
-    expect(shared.roles.find((r) => r.role === "review")?.warnings[0]).toMatch(/not independent/);
+    expect(own.roles.find((r) => r.role === "review")?.warnings).toEqual([]);
   });
 
   it("shows which provider keys exist without exposing their values", () => {
-    const view = aiEnvView({ AI_KEY_OPENAI: "sk-secret-value", AI_GATEWAY_ID: "gw" });
-    expect(view).toEqual({ AI_KEY_OPENAI: "set", AI_GATEWAY_ID: "gw" });
+    const view = aiEnvView({ AI_KEY_OPENAI: "sk-secret-value", AI_BEDROCK: "true" });
+    expect(view).toEqual({ AI_KEY_OPENAI: "set", AI_BEDROCK: "true" });
   });
 });

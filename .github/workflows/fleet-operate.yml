@@ -104,7 +104,7 @@ on:
         description: fleet install and upgrade only, every client's model roles (a preset; needs AI on); as-installed passes nothing
         type: choice
         default: as-installed
-        options: [as-installed, default, workers-deepseek-flash]
+        options: [as-installed, default]
       settings:
         description: client add only, client settings as NAME=VALUE separated by spaces; COS_PRODUCT is required (COS_PRODUCT=gym), COS_ADDITIONS=<pack,pack> for packs it adds
         default: ""

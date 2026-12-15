@@ -63,9 +63,10 @@ const LOCATIONS = ["oc", "apac", "wnam", "enam", "weur", "eeur"];
 /**
  * What `model_roles` may be (ADR 1003): nothing given, the shipped defaults, or a preset of the
  * registry (packages/core/src/ai/roles.ts, ROLE_PRESETS) that needs no provider key, since a run
- * cannot store one. Never JSON or a file. The test checks each is a preset.
+ * cannot store one. Never JSON or a file. The test checks each is a preset. Since stage 71 the
+ * shipped defaults are Amazon Bedrock's, and no other preset needs no key.
  */
-export const MODEL_ROLE_CHOICES = ["as-installed", "default", "workers-deepseek-flash"];
+export const MODEL_ROLE_CHOICES = ["as-installed", "default"];
 const HOSTNAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-beta\.\d{1,4})?$/;
 const CLIENT = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;

@@ -205,6 +205,10 @@ export const MODULE_STATE = {
   "packages/auth/src/index.ts#practitionerIdentityCache": ["client", BY_ENV],
 
   // --- packages/core -------------------------------------------------------------------------
+  "packages/core/src/ai/client.ts#instanceRole": [
+    "independent",
+    "the box's own role credentials (IMDS), the same for every client",
+  ],
   "packages/core/src/ai/roles.ts#warnedLegacy": ["independent", LOG],
   "packages/core/src/allowance/records.ts#recordUpdate": ["independent", CODE],
   "packages/core/src/allowance/records.ts#zones": ["client", PER_CALL],

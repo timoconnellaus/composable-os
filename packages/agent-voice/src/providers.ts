@@ -1,7 +1,7 @@
 // The speech provider seams (ADR 0349). Speech-to-text is the Agents SDK's `Transcriber` with one
 // addition (ending a turn on demand, for push-to-talk); text-to-speech is a long-lived session a
-// call's sentences go through. A provider counts its own usage, because the sockets may not run
-// through AI Gateway (ADR 0349's amendment): the host logs it beside other AI usage.
+// call's sentences go through. A provider counts its own usage (ADR 0349's amendment): the host
+// logs it beside other AI usage.
 import type {
   Transcriber,
   TranscriberSession,

@@ -21,13 +21,14 @@ CF_ACCESS_AUD=
 COS_UPDATE_TOKEN=
 
 # Local only, never in production: "true" answers every model role with deterministic stand-ins
-# and keeps vectors in memory when there is no `ai` binding (ADR 0156). `pnpm dev` adds it.
+# and keeps vectors in memory when Bedrock is off (ADR 0156). `pnpm dev` adds it.
 # AI_FAKE_MODEL=
 
-# Settings → AI (optional, docs/deploying.md "In-app AI"): a Cloudflare API token for provider
-# keys and usage, an authenticated AI Gateway token, and provider keys (never stored in the database).
-# CLOUDFLARE_API_TOKEN=
-# AI_GATEWAY_TOKEN=
+# In-app AI (optional, docs/deploying.md "In-app AI"): Amazon Bedrock with AWS keys of your own
+# (AI_BEDROCK=true and the keys), and other providers' keys (never stored in the database).
+# AI_BEDROCK=
+# AWS_ACCESS_KEY_ID=
+# AWS_SECRET_ACCESS_KEY=
 # AI_KEY_OPENAI=
 # Voice (speech roles transcribe and speak, ADR 0351): off until set.
 # AI_KEY_ASSEMBLYAI=

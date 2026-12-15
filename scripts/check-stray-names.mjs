@@ -45,9 +45,27 @@ export const HOST_RENAME_ALLOW = [
 const HOST = "what is deployed is the host (stage 81 step 1, ADR 1002)";
 
 /**
+ * Where the Cloudflare AI, search and mail services stage 71 deleted may still be named in source
+ * (steps 2 to 4): the deploy engine (deleted in stage 97) and the gatekeepers that still call
+ * Workers AI for documents and search (moved in stage 73), with the env names the engine sets.
+ */
+export const CLOUDFLARE_AI_ALLOW = [
+  /^packages\/release\//,
+  /^packages\/create-composable-os\//,
+  /^packages\/product\/src\/index\.ts$/,
+  /^packages\/gatekeeper-(?:google|microsoft|websearch)\//,
+  /^packages\/db\/src\/client-env-names\.ts$/,
+];
+
+const STAGE_71 =
+  "the host runs on AWS (stage 71): models are Amazon Bedrock's (a `bedrock` role), vectors are " +
+  "core_vectors (pgvector) and mail goes through sesTransport";
+
+/**
  * A rule with its own `allow` uses it in place of ALLOW: a client's suppliers are kept out of
  * every file, old ADRs and specs included.
- * @type {{ name: string, pattern: RegExp, instead: string, allow?: RegExp[] }[]}
+ * A rule with `only` reads only the files it names.
+ * @type {{ name: string, pattern: RegExp, instead: string, allow?: RegExp[], only?: RegExp[] }[]}
  */
 export const RULES = [
   {
@@ -118,6 +136,15 @@ export const RULES = [
     allow: [...HOST_RENAME_ALLOW, SELF],
   },
   {
+    name: "a Cloudflare AI, search or mail service stage 71 deleted",
+    pattern:
+      /Workers AI|workers-ai|Platform AI|AI Gateway|Vectorize|VECTORIZE|send_email|cf-aig-|gateway\.ai\.cloudflare\.com/,
+    instead: STAGE_71,
+    // Source only, not its tests: docs, ADRs and specs keep the history.
+    only: [/^(?:apps|packages)\/[^/]+\/src\/(?!.*\.test\.[jt]sx?$).*\.(?:[cm]?[jt]sx?|astro)$/],
+    allow: [...CLOUDFLARE_AI_ALLOW, SELF],
+  },
+  {
     name: "a client's booking system",
     pattern: /mind\s?body/i,
     instead: `${SUPPLIER}: say "its current booking system"`,
@@ -175,6 +202,7 @@ export function checkStrayNames(files, rules = RULES, allow = ALLOW) {
     if (SKIP.some((re) => re.test(path))) continue;
     const lines = text.split("\n");
     for (const rule of rules) {
+      if (rule.only && !rule.only.some((re) => re.test(path))) continue;
       if ((rule.allow ?? allow).some((re) => re.test(path))) continue;
       const pattern = new RegExp(rule.pattern.source, rule.pattern.flags.replace("g", ""));
       lines.forEach((line, index) => {

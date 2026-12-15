@@ -102,7 +102,7 @@ describe("record summaries", () => {
     const admin = await createUser("admin");
     await invoke(
       "ai.updateRole",
-      { role: "summarise", provider: "workers-ai", model: "@cf/openai/gpt-oss-20b" },
+      { role: "summarise", provider: "bedrock", model: "amazon.nova-lite-v1:0" },
       context(admin),
     );
     const fresh = testRunner();

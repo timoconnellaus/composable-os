@@ -139,7 +139,7 @@ export const FLEET_USAGE = `cos fleet: a host of many clients (stage 66, docs/de
                  [--location <hint>] (at the first install only) [--ai on|off]
                  (--ai on also on a re-run, to turn AI on; never off once on)
                  [--model-roles <preset|file|default>]   every client's model roles (AI_MODEL_ROLES),
-                 e.g. workers-deepseek-flash; kept by upgrades
+                 e.g. deepseek-flash; kept by upgrades
                  [--zone <zone>] [--attach custom-domains|wildcard]
                  the zone is the account's zone that holds --domain (learnt when not named);
                  wildcard: one route for the whole domain, only when it is the zone's apex and

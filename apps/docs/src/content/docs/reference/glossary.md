@@ -1372,15 +1372,22 @@ provider + model in the model registry. Code asks for a role, never a model.
 
 The core table (`packages/core/src/ai/roles.ts`) that resolves each model role to
 `{ provider, model, params, fallback }` through three layers: shipped defaults (every text role on
-Workers AI, the speech roles on AssemblyAI), deploy config (`AI_MODEL_ROLES`) and admin overrides (Settings → Platform → AI, stored in
+Amazon Bedrock, the speech roles on AssemblyAI), deploy config (`AI_MODEL_ROLES`) and admin overrides (Settings → Platform → AI, stored in
 `core_settings`, settings only). Each role declares the capabilities it needs (tool use, JSON
 output, context size, vision, embeddings); the registry rejects a model that lacks one. "JSON
 output" is met by JSON mode (`json_object`) or a JSON schema; no role sends a schema yet
-(ADR 0192). Calls run through the AI SDK and AI Gateway: Workers AI over the binding, other
-providers through the unified endpoint as `provider/model`, custom providers as
-`custom-<slug>/<model>` (ADR 0150, ADR 0203). Provider keys are AI Gateway BYOK or Workers
-secrets, never the database (ADR 0151). On a hosted deployment Workers AI roles run as **Platform AI**.
+(ADR 0192). Calls run through the AI SDK: Bedrock with the box's role, through a model's
+**inference profile** (Australian first, else Sydney on demand, else the US profile), other
+providers at their own URL (ADR 0150, stage 71). Provider keys are the operator's secrets, never
+the database and never set from Settings (ADR 0151).
 _Avoid_: model config, LLM settings
+
+### Inference profile
+
+How a Bedrock model is called: the Australian profile (`au.` ids, kept in Australia), the model
+on demand in Sydney, or the US profile (`us.` ids, us-east-1). A catalogue entry names the ones its
+model has and `bedrockRoute` picks in that order; Settings → AI shows each role's (stage 71).
+_Avoid_: region (a profile may span several)
 
 ### Judge
 
@@ -1405,9 +1412,8 @@ _Avoid_: judge (that is the Jev seam)
 ### Jev
 
 TypeSafe AI's decision model, the judge's provider, pinned to one version in code
-(`JEV_MODEL`). It never writes text or acts. Reached through AI Gateway's custom provider
-`custom-typesafe`; its key is BYOK or the Worker secret `TYPESAFE_API_KEY`, which an admin can
-store from Settings → Platform → AI (ADR 0234). See
+(`JEV_MODEL`). It never writes text or acts. Called directly with the operator's secret
+`TYPESAFE_API_KEY` (ADR 0234; set from Settings no longer, stage 71). See
 `docs/jev.md`.
 
 ### Placement
@@ -1435,10 +1441,9 @@ _Avoid_: test set, golden set
 A named, ready deploy-config layer (`ROLE_PRESETS` in `roles.ts`) that one deployment chooses
 with `create-composable-os --model-roles <name>`. It
 becomes that deployment's `AI_MODEL_ROLES` and never changes the shipped defaults. The first is
-`deepseek-flash`: every role but `embed` on DeepSeek V4.1 Flash with Workers AI fallbacks
-(ADR 0192). `workers-deepseek-flash` is the same model hosted by Workers AI, with no third-party
-key, for every text role but `review` (ADR 1003). A host of many clients chooses one for every
-client with `cos fleet install --model-roles`.
+`deepseek-flash`: every role but `embed` on DeepSeek V4.1 Flash with Bedrock fallbacks
+(ADR 0192). A host of many clients chooses one for every client with
+`cos fleet install --model-roles`.
 _Avoid_: profile, model pack
 
 ### AI summary
@@ -1450,10 +1455,11 @@ generated on request (ADR 0153).
 
 ### Semantic search
 
-Search by meaning: records' text embedded by the `embed` role into Vectorize, re-embedded only
+Search by meaning: records' text embedded by the `embed` role into `core_vectors` (pgvector, in
+the client's own schema, stage 71), re-embedded only
 when the text's hash changes, merged with full-text results by rank (hybrid search). Powers Cmd-K's
 "Related by meaning", Similar records and the assistant's retrieval (ADR 0154, ADR 0155).
-_Avoid_: vector search (for the feature; Vectorize is the store)
+_Avoid_: vector search (for the feature; `core_vectors` is the store)
 
 ### View spec
 
@@ -1559,9 +1565,7 @@ separate build session.
 
 ### Hosted deployment
 
-A deployment we run for a customer in our Cloudflare account, with Platform AI: its **tenant id**
-(`t…`) never appears in the deployment's data, which sees it only as a deploy var
-(`COS_TENANT_ID`), for the **tenant tag** on Platform AI calls. Stage 10's control plane, which
+A deployment we run for a customer, with **Platform AI**. Stage 10's control plane, which
 was to make one in a Workers for Platforms dispatch namespace (ADR 0210), was deleted by stage 92
 step 8; a client is hosted on a fleet (**Client**).
 
@@ -1807,26 +1811,16 @@ Free, Team, Business or Enterprise (ADR 0211). Said alone, "plan" means this hos
 company's customers subscribe to is a **subscription plan** (or, in the Memberships pack, a
 membership plan). Its limits reach a hosted deployment as
 **entitlements**: one `core_entitlements` row the deployment enforces
-(users, records, **Platform AI**: models we pay for, as opposed to the customer's own keys or MCP).
+(users, records, **Platform AI**: models we pay for, as opposed to the operator's keys or MCP).
 A self-hosted deployment has no entitlements and no limits.
 
 ### Platform AI
 
-The AI a hosted deployment's plan pays for and we bill (ADR 0213 and its amendment): Workers AI's
-models, as the registry provider `platform`, called through the **one shared platform gateway** in
-our account. On a hosted deployment every Workers AI role is Platform AI. Each call carries the
-**tenant tag** (`cf-aig-metadata`: role, tenant, plan), set only by host code in the model client,
-never by extension code; the gateway keeps metadata, tokens and cost, never prompts or replies,
-and caches nothing. Metering filters the gateway's logs by the tag. Self-hosted installs have no
-Platform AI: Workers AI runs through their own gateway (ADR 0180).
+The AI a hosted deployment's plan pays for (ADR 0213 and its amendment): since stage 71, the
+Amazon Bedrock calls the fleet makes for a client, counted in its `core_ai_usage` (`billed`) and
+gated by its `platformAi` entitlement. A provider the operator keyed is never blocked by it. The
+shared Cloudflare gateway it once ran through is gone.
 _Avoid_: built-in AI, credits
-
-### Own key (hosted BYOK)
-
-On a hosted deployment, a provider key the customer adds in Settings → Platform → AI, stored as a
-secret on the deployment's Workers; calls with it go directly to the provider (or through the customer's own AI Gateway, if connected),
-never through the platform gateway. Shown in the workspace's usage, never billed, never in the database.
-On a self-hosted install "BYOK" means keys stored in its own AI Gateway (ADR 0151, ADR 0180).
 
 ### Paused / suspended
 

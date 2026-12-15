@@ -72,7 +72,6 @@ class FakeOperator implements Operator {
   dbs = new Map<string, { applied: string[]; rows: Record<string, number>; erased?: boolean }>();
   files = new Map<string, Uint8Array>();
   exports = new Map<string, Uint8Array>();
-  vectors = new Set<string>();
   calls: string[] = [];
   /** A client whose next migration of this name fails. */
   failOn: { client: string; migration: string } | null = null;
@@ -224,16 +223,6 @@ class FakeOperator implements Operator {
         for (const key of [...this.files.keys()]) {
           if (key.startsWith(`${client}/`)) {
             this.files.delete(key);
-            deleted += 1;
-          }
-        }
-        return r({ deleted, more: false });
-      }
-      case "vectors-delete-page": {
-        let deleted = 0;
-        for (const key of [...this.vectors]) {
-          if (key.startsWith(`${client}/`)) {
-            this.vectors.delete(key);
             deleted += 1;
           }
         }
@@ -1024,7 +1013,6 @@ describe("export, import and remove (criterion 13)", () => {
     await addClient(ctx(), { id: "gym-b" });
     operator.files.set("gym-a/x", new Uint8Array([1]));
     operator.files.set("gym-b/x", new Uint8Array([2]));
-    operator.vectors.add("gym-a/v1");
     // Not confirmed: nothing changes.
     await expect(removeClient(ctx(), "gym-a")).rejects.toThrow(/pass --yes/);
     await expect(removeClient(ctx({ io: testIo(["gym-b"], true).io }), "gym-a")).rejects.toThrow(
@@ -1042,7 +1030,6 @@ describe("export, import and remove (criterion 13)", () => {
     expect(operator.db("gym-a").erased).toBe(true);
     expect(operator.files.has("gym-a/x")).toBe(false);
     expect(operator.files.has("gym-b/x")).toBe(true);
-    expect(operator.vectors.size).toBe(0);
     expect(await readClient(registry, id("gym-a"))).toBeNull();
     expect(await wasRemoved(registry, "gym-a")).toBe(true);
     expect(await readClient(registry, id("gym-b"))).toMatchObject({ status: "active" });
@@ -2547,7 +2534,7 @@ describe("cos fleet install for the staging check (fleet-staging-check.yml)", ()
       const first = await runIn(world, ...args, "--ai", "off");
       expect(first.code, first.output).toBe(0);
       // Model roles need AI on, and a bad preset is refused before anything changes.
-      const without = await runIn(world, ...args, "--model-roles", "workers-deepseek-flash");
+      const without = await runIn(world, ...args, "--model-roles", "deepseek-flash");
       expect(without.code).toBe(1);
       expect(without.output).toContain("needs AI on");
       const typo = await runIn(world, ...args, "--ai", "on", "--model-roles", "workers-deepseek");
@@ -2556,29 +2543,22 @@ describe("cos fleet install for the staging check (fleet-staging-check.yml)", ()
       expect(world.cf.vectorize.size).toBe(0);
       // A re-run with --ai on: the index and the bindings, and the preset on every Worker that
       // reads AI_MODEL_ROLES.
-      const on = await runIn(
-        world,
-        ...args,
-        "--ai",
-        "on",
-        "--model-roles",
-        "workers-deepseek-flash",
-      );
+      const on = await runIn(world, ...args, "--ai", "on", "--model-roles", "deepseek-flash");
       expect(on.code, on.output).toBe(0);
       expect(on.output).toContain("AI: turned on");
-      expect(on.output).toContain("model roles: workers-deepseek-flash");
+      expect(on.output).toContain("model roles: deepseek-flash");
       expect(world.cf.vectorize.size).toBe(1);
       expect(world.cf.liveBinding("demo-runner-staging", "AI")).toEqual({ type: "ai", name: "AI" });
       expect(world.cf.liveBinding("demo-app-staging", "AI_MODEL_ROLES")?.text).toBe(
-        modelRolesVar("workers-deepseek-flash"),
+        modelRolesVar("deepseek-flash"),
       );
       expect(world.cf.liveBinding("demo-runner-staging", "AI_MODEL_ROLES")?.text).toBe(
-        modelRolesVar("workers-deepseek-flash"),
+        modelRolesVar("deepseek-flash"),
       );
       // A plain re-run keeps it.
       expect((await runIn(world, ...args)).code).toBe(0);
       expect(world.cf.liveBinding("demo-app-staging", "AI_MODEL_ROLES")?.text).toBe(
-        modelRolesVar("workers-deepseek-flash"),
+        modelRolesVar("deepseek-flash"),
       );
       // Never off this way.
       const off = await runIn(world, ...args, "--ai", "off");

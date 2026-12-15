@@ -161,110 +161,6 @@ export function keepBucketApart(bucket: Bucket, client: ClientId): Bucket {
   };
 }
 
-// --- Search (VECTORIZE): a namespace per client, and ids no other client can name ------------
-
-/** The metadata field that carries a vector's own id inside the client's part. */
-export const VECTOR_ID_FIELD = "cos_vector_id";
-
-const vectorEncoder = new TextEncoder();
-
-/**
- * The stored id of a client's vector: a hash of the client and its id, so no id a client can
- * write is another's (Vectorize ids are one space for the whole index, whatever the namespace,
- * and 64 bytes at most, so a plain prefix would not fit beside the 64-byte ids already used).
- */
-export async function clientVectorId(client: ClientId, id: unknown): Promise<string> {
-  if (typeof id !== "string" || id.length === 0) refuse("A vector id is a non-empty string");
-  const digest = await crypto.subtle.digest("SHA-256", vectorEncoder.encode(`${client}\n${id}`));
-  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return `c:${hex.slice(0, 56)}`;
-}
-
-type VectorIndex = VectorizeIndex | Vectorize;
-
-/**
- * Search (VECTORIZE), kept apart: each client's vectors in the namespace named by its id, set by
- * the wrapper on every write and every query whatever the caller asks; ids hashed with the
- * client, so `getByIds` and `deleteByIds` never name another's vector; a match or vector the
- * index answers outside the client's namespace is dropped. The caller's own id travels in the
- * vector's metadata (`cos_vector_id`) and is what it gets back. `describe` (the whole index's
- * count) is refused.
- */
-export function keepVectorsApart<V extends VectorIndex>(index: V, client: ClientId): V {
-  const namespace: string = client;
-  const toStored = async (vectors: VectorizeVector[]): Promise<VectorizeVector[]> =>
-    Promise.all(
-      vectors.map(async (vector) => {
-        if (vectorEncoder.encode(vector.id ?? "").length > 64)
-          refuse("A vector id is 64 bytes at most");
-        return {
-          ...vector,
-          id: await clientVectorId(client, vector.id),
-          namespace,
-          metadata: { ...vector.metadata, [VECTOR_ID_FIELD]: vector.id },
-        };
-      }),
-    );
-  /** The caller's view of a vector or match: its own id, its own metadata. */
-  const toOwn = <T extends { id: string; namespace?: string; metadata?: Record<string, unknown> }>(
-    found: T,
-    wantMetadata: boolean,
-  ): T | null => {
-    if (found.namespace !== undefined && found.namespace !== namespace) return null;
-    const own = found.metadata?.[VECTOR_ID_FIELD];
-    if (typeof own !== "string") return null;
-    const { [VECTOR_ID_FIELD]: _own, ...metadata } = found.metadata ?? {};
-    const { metadata: _all, namespace: _ns, ...rest } = found;
-    return {
-      ...rest,
-      id: own,
-      ...(wantMetadata ? { metadata } : {}),
-    } as unknown as T;
-  };
-  const queryOptions = (options?: VectorizeQueryOptions): VectorizeQueryOptions => ({
-    ...options,
-    // The caller's own id is in the metadata: always read it, and give back only what was asked.
-    returnMetadata: "all",
-    namespace,
-  });
-  const wantsMetadata = (options?: VectorizeQueryOptions) =>
-    Boolean(options?.returnMetadata) && options?.returnMetadata !== "none";
-  const matches = (answer: VectorizeMatches, options?: VectorizeQueryOptions): VectorizeMatches => {
-    const own = answer.matches.flatMap((match) => {
-      const mine = toOwn(match, wantsMetadata(options));
-      return mine ? [mine] : [];
-    });
-    return { matches: own, count: own.length };
-  };
-  const wrapped = {
-    describe: async () => refuse("describe() counts every client's vectors: not for one client"),
-    query: async (vector: VectorFloatArray | number[], options?: VectorizeQueryOptions) =>
-      matches(await index.query(vector, queryOptions(options)), options),
-    queryById: async (vectorId: string, options?: VectorizeQueryOptions) => {
-      const byId = (index as Vectorize).queryById;
-      if (typeof byId !== "function") refuse("This index has no queryById");
-      return matches(
-        await byId.call(index, await clientVectorId(client, vectorId), queryOptions(options)),
-        options,
-      );
-    },
-    insert: async (vectors: VectorizeVector[]) => index.insert(await toStored(vectors)),
-    upsert: async (vectors: VectorizeVector[]) => index.upsert(await toStored(vectors)),
-    deleteByIds: async (ids: string[]) =>
-      index.deleteByIds(await Promise.all(ids.map((id) => clientVectorId(client, id)))),
-    getByIds: async (ids: string[]) => {
-      const found = await index.getByIds(
-        await Promise.all(ids.map((id) => clientVectorId(client, id))),
-      );
-      return found.flatMap((vector) => {
-        const mine = toOwn(vector, true);
-        return mine ? [mine] : [];
-      });
-    },
-  };
-  return wrapped as unknown as V;
-}
-
 // --- Durable Object namespaces: the client in every object's name ----------------------------
 
 /** What separates the client, the proof and the caller's name in a Durable Object's name. */
@@ -308,7 +204,7 @@ export function clientObjectName(
   if (!key) refuse(`${BINDING_KEY} is not bound: no client's object can be named`);
   const proof = bindingProof(key, PROOF.object, client, generation, name);
   const stored = `${client}${OBJECT_NAME_SEPARATOR}${proof}${OBJECT_NAME_SEPARATOR}${name}`;
-  if (vectorEncoder.encode(stored).length > OBJECT_NAME_MAX_BYTES) {
+  if (new TextEncoder().encode(stored).length > OBJECT_NAME_MAX_BYTES) {
     refuse("A Durable Object name is too long for the object to know its client");
   }
   return stored;

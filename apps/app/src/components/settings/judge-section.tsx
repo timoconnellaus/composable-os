@@ -1,9 +1,8 @@
-// Settings → AI's Judge section (stage 11 step 10, ADR 0230, ADR 0234): Jev's key status and
-// route, a Test button that makes one live call, the key itself (a Workers secret), the policy
-// adjudicator's reviewer,
-// and each placement with its switch, what it sends, what happens when the judge cannot answer,
-// and its spend from the judge's own count. Admins only; every change is an audited, human-only
-// operation (judge.update, judge.setKey, adjudicator.update).
+// Settings → AI's Judge section (stage 11 step 10, ADR 0230, ADR 0234): whether Jev has its key (a
+// secret the operator sets, never set or shown here), a Test button that makes one live call, the
+// policy adjudicator's reviewer, and each placement with its switch, what it sends, what happens
+// when the judge cannot answer, and its spend from the judge's own count. Admins only; every change
+// is an audited, human-only operation (judge.update, adjudicator.update).
 import { formatMajor } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
@@ -26,16 +25,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
-import { Input } from "@composable-os/ui/components/input";
+import { FieldError } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -47,7 +37,7 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangleIcon, KeyRoundIcon, PlayIcon } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
@@ -87,12 +77,7 @@ function usd(n: number): string {
 function routeWords(view: JudgeView): string {
   if (!view.on)
     return view.problem ?? "No TypeSafe key: every placement does what it did before the judge.";
-  if (view.hosted) return "A secret on your workspace; calls go straight to TypeSafe.";
-  if (view.keySource === "byok")
-    return "Held by your AI Gateway (BYOK); calls go through the gateway.";
-  return view.route === "gateway"
-    ? "A Workers secret; calls go through your AI Gateway."
-    : "A Workers secret; calls go straight to TypeSafe.";
+  return "A secret the operator set; calls go straight to TypeSafe.";
 }
 
 export function JudgeSection() {
@@ -129,9 +114,6 @@ export function JudgeSection() {
 function KeyRow({ view }: { view: JudgeView }) {
   const test = useOpMutation("judge.test");
   const [result, setResult] = useState<TestResult | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [removing, setRemoving] = useState(false);
-  const setKey = useOpMutation("judge.setKey", { invalidates: ["judge.", "adjudicator."] });
 
   async function runTest() {
     setResult(null);
@@ -139,17 +121,6 @@ function KeyRow({ view }: { view: JudgeView }) {
       setResult(await test.mutateAsync({}));
     } catch (error) {
       toast.error(errorMessage(error));
-    }
-  }
-
-  async function remove() {
-    try {
-      await setKey.mutateAsync({ apiKey: null });
-      toast.success("Removed the TypeSafe key");
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setRemoving(false);
     }
   }
 
@@ -162,7 +133,7 @@ function KeyRow({ view }: { view: JudgeView }) {
             {view.on ? (
               <Badge variant="secondary" className="font-normal" data-testid="judge-key-status">
                 <KeyRoundIcon aria-hidden />
-                {view.keySource === "byok" ? "Key in AI Gateway" : "Key set"}
+                Key set
               </Badge>
             ) : (
               <Badge
@@ -171,11 +142,6 @@ function KeyRow({ view }: { view: JudgeView }) {
                 data-testid="judge-key-status"
               >
                 No key
-              </Badge>
-            )}
-            {view.on && (
-              <Badge variant="outline" className="font-normal text-muted-foreground">
-                {view.route === "gateway" ? "Via AI Gateway" : "Direct"}
               </Badge>
             )}
           </h3>
@@ -195,16 +161,6 @@ function KeyRow({ view }: { view: JudgeView }) {
               {test.isPending ? "Testing…" : "Test"}
             </Button>
           )}
-          {view.keyStore.available && view.on && view.keySource === "secret" && (
-            <Button variant="ghost" size="sm" onClick={() => setRemoving(true)}>
-              Remove
-            </Button>
-          )}
-          {view.keyStore.available && view.keySource !== "byok" && (
-            <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-              {view.on ? "Replace key" : "Add key"}
-            </Button>
-          )}
         </div>
       </div>
       {result && (
@@ -222,92 +178,12 @@ function KeyRow({ view }: { view: JudgeView }) {
             : `Could not answer: ${FAILURE_WORDS[result.reason ?? ""] ?? result.reason}${result.detail ? ` (${result.detail})` : ""}.`}
         </p>
       )}
-      {!view.on && !view.keyStore.available && (
+      {!view.on && (
         <p className="text-xs text-muted-foreground" role="note" data-testid="judge-key-howto">
-          {view.hosted
-            ? `Keys can't be stored right now: ${view.keyStore.missing.join(", ")}.`
-            : "Set the TYPESAFE_API_KEY secret on cos-app and cos-runner (wrangler secret put TYPESAFE_API_KEY), or give Settings → AI Cloudflare API access to store it here."}
+          The operator sets the TYPESAFE_API_KEY secret for this deployment.
         </p>
       )}
-      {adding && <JudgeKeyDialog hosted={view.hosted} onClose={() => setAdding(false)} />}
-      <AlertDialog open={removing} onOpenChange={(open) => !open && setRemoving(false)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove the TypeSafe key?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The judge turns off: every placement does what it did before the judge, and the policy
-              adjudicator reviews with the LLM unless it is set to Jev, in which case it hands every
-              change to a person.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void remove()}>Remove key</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </section>
-  );
-}
-
-function JudgeKeyDialog({ hosted, onClose }: { hosted: boolean; onClose: () => void }) {
-  const setKey = useOpMutation("judge.setKey", { invalidates: ["judge.", "adjudicator."] });
-  const [apiKey, setApiKey] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    try {
-      await setKey.mutateAsync({ apiKey });
-      setApiKey("");
-      toast.success(
-        hosted
-          ? "TypeSafe key stored as a secret on your workspace"
-          : "TypeSafe key stored as a Workers secret",
-      );
-      onClose();
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  }
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={(e) => void submit(e)} className="grid gap-4">
-          <DialogHeader>
-            <DialogTitle>TypeSafe API key</DialogTitle>
-            <DialogDescription>
-              {hosted
-                ? "Stored as a secret on your workspace. It is never stored in the database or shown again, and calls with it go straight to TypeSafe."
-                : "Stored as the TYPESAFE_API_KEY secret on cos-app and cos-runner. It is never stored in the database or shown again."}
-            </DialogDescription>
-          </DialogHeader>
-          <Field className="grid gap-2">
-            <FieldLabel htmlFor="judge-api-key">API key</FieldLabel>
-            <Input
-              id="judge-api-key"
-              type="password"
-              autoComplete="off"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              required
-              minLength={8}
-            />
-          </Field>
-          {error && <FieldError>{error}</FieldError>}
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={setKey.isPending || apiKey.trim().length < 8}>
-              {setKey.isPending ? "Storing…" : "Store key"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }
 

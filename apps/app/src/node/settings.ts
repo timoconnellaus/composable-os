@@ -26,8 +26,6 @@ export const DEFAULT_VARS: Readonly<Record<string, string>> = Object.freeze({
   AUTH_ALLOW_SIGNUP: "false",
   APPROVAL_EXPIRY_DAYS: "7",
   MCP_ACCESS_TOKEN_TTL: "3600",
-  VECTORIZE_DIMENSIONS: "384",
-  AI_SECRET_SCRIPTS: "cos-app,cos-runner",
   COS_PACKS: "*",
   INTEGRATIONS_FAKE_PROVIDER: "false",
   COS_DATABASE: "postgres",

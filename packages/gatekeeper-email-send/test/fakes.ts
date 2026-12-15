@@ -7,7 +7,7 @@ import type {
 } from "@composable-os/gatekeeper-interface/gatekeeper";
 import type { OutgoingEmail } from "../src/transport";
 
-/** Every email the fake Email Service binding received, in order. */
+/** Every email the fake SES received, in order. */
 export const sentEmails: OutgoingEmail[] = [];
 
 /** Every action the fake approval queue received, as `[id, description]`. */
@@ -16,7 +16,7 @@ export const submissions: [number, ActionDescription][] = [];
 /** Every observation the fake approval queue authorized. */
 export const observations: ObservationDescription[] = [];
 
-/** Knobs for the fake Email Service binding. */
+/** Knobs for the fake SES: `failNext` answers the next send with a 500 (outcome unknown). */
 export const fakeEmail = { failNext: false };
 
 export function resetFakes(): void {

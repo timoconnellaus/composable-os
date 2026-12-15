@@ -297,16 +297,58 @@ gets the best model available.
 
 ## Status
 
-Spec agreed (2026-12-14). No build step is built yet. Each build step changes its own
-line here (CONTRIBUTING.md, Working in parallel).
+Spec agreed (2026-12-14). Each build step changes its own line here (CONTRIBUTING.md, Working in
+parallel).
+
+Step 1's findings are written (`docs/research/models-vectors-mail-spike.md`), but its live run in
+the owner's AWS account is still pending: no model was probed, no eval run on Bedrock and no SES
+call made. Steps 2 to 4 were built offline from those findings (SigV4 against AWS's published
+vectors, Bedrock and SES faked at the fetch boundary) and are to be checked against the live run.
+All three are on branch `aws/71-steps-2-4`, not yet merged.
 
 - **Step 1** — in progress — branch `aws/COS-120` — Spike: what Bedrock and SES offer, the embed model, pgvector on the box
 
-- **Step 2** — not built — needs: step 1, stage 68 step 7 — Bedrock: the provider, the profiles, the defaults, usage; Workers AI and AI Gateway deleted
+- **Step 2** — built — commit b2092f6a1 — Bedrock: the provider, the profiles, the defaults, usage; Workers AI and AI Gateway deleted.
+  `@ai-sdk/amazon-bedrock` signed by `@composable-os/aws` (the box's role through IMDSv2, or
+  `AWS_*` keys); `bedrock` needs no key and is on with `AI_BEDROCK=true` (a new var for stage 70
+  to set; on the box Docker needs the IMDS hop limit at 2). `bedrockRoute`: Australian profile,
+  else Sydney on demand, else the US profile; never APAC or Global (`ai-bedrock.test.ts` reads
+  each catalogue entry's). Defaults, at the owner's word (no Anthropic models, Amazon's own, Ergo
+  first): Amazon Ergo 1.0 on every text role but vision (fallback Nova Pro, or Nova Lite for the
+  light roles), Nova Pro for vision, Titan Text Embeddings V2 at 512 for embed; speech stays
+  AssemblyAI. Migration 1761 counts usage per model too, priced from the catalogue; Settings, AI
+  shows each role's profile and its usage and cost. Deleted: the `workers-ai`, `platform` and
+  `custom` providers, `workers-ai-rest.ts`, `platform.ts`, `admin.ts`, the gateway paths,
+  `ai.setProviderKey`, `ai.deleteProviderKey`, `ai.connectGateway`, `judge.setKey` (keys are the
+  operator's secrets), the `workers-deepseek-flash` preset and the `AI` binding; the judge is
+  called directly (`JUDGE_HOSTED` replaces the platform gateway's signal). `pnpm lint` refuses the
+  deleted services' names in host source (`check-stray-names.mjs`). Deviations: Ergo is the
+  default with no price and no probe yet (its catalogue entry is marked unprobed; Nova's prices
+  are used for the builder's limit meanwhile); review shares Ergo with build, so Settings warns
+  that review is not independent until step 1's evals pick another; the Cloudflare deploy engine
+  (`packages/release`, `create-composable-os`, `scripts/deploy.mjs`, `deploy-inputs.json`) still
+  names Workers AI, AI Gateway and Vectorize and is left to stage 97, and the Google, Microsoft and
+  web search gatekeepers' Workers AI calls to stage 73 (both allowed by the lint); the Settings
+  screen lost its key and gateway dialogs with no new frame (only shared parts, removed or
+  reworded).
 
-- **Step 3** — not built — needs: step 1, stage 68 step 7 — `pgvectorStore` and its migration; Vectorize deleted
+- **Step 3** — built — commit 00d7710f6 — `pgvectorStore` and its migration; Vectorize deleted.
+  Migration 1760: `core_vectors` (vector(512), cosine HNSW) in each client's schema, created only
+  where the `vector` extension exists (the box's Postgres must create it as a superuser; the
+  shared test Postgres has none, so those tests skip there and ran on a pgvector image). One
+  contract suite runs against `memoryVectorStore` and `pgvectorStore`; two clients' schemas never
+  answer each other; erase deletes a vector in the record's own unit of work; the backfill embeds
+  an installed client with no command. Deleted: `vectorizeStore`, the per-client `VECTORIZE`
+  wrapper, its draft part and the operator's `vectors-delete-page` (a client's vectors go with its
+  schema).
 
-- **Step 4** — not built — needs: step 1 — `sesTransport`, the error map and the contract test; the `send_email` transport deleted
+- **Step 4** — built — commit 237f2d199 — `sesTransport`, the error map and the contract test; the `send_email` transport deleted.
+  SES v2 `SendEmail` in Sydney, signed by `@composable-os/aws`; the error table maps each SES
+  refusal to refused before sending or unknown (a 4xx with no known code counts as refused). The
+  suppression list is the account's (SES keeps it; the spec's "addresses at rest" holds).
+  `SES_FETCHER` is a test seam only (a service binding the tests use in place of a socket).
+
+
 
 - **Step 5** — not built — needs: step 4, stage 70 step 5, stage 70 step 6 — Sender domains on SES: the fleet's domain, a client's own domain, the checks
 

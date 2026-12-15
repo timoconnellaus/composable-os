@@ -341,7 +341,7 @@ describe("embedding from stage 5 record events (ADR 0154 amendment)", () => {
     expect(await queued()).toEqual([]);
   });
 
-  it("still queues when events are sent but nothing embeds from them (no Vectorize)", async () => {
+  it("still queues when events are sent but nothing embeds from them (no embed role)", async () => {
     const { events } = sink();
     const person = await invoke(
       "person.create",

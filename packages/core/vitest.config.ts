@@ -11,11 +11,12 @@ import type { Plugin } from "vitest/config";
 
 const realRelevance =
   process.env.RELEVANCE_REAL === "1" &&
-  process.env.CLOUDFLARE_ACCOUNT_ID &&
-  process.env.CLOUDFLARE_API_TOKEN
+  process.env.AWS_ACCESS_KEY_ID &&
+  process.env.AWS_SECRET_ACCESS_KEY
     ? {
-        RELEVANCE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID,
-        RELEVANCE_API_TOKEN: process.env.CLOUDFLARE_API_TOKEN,
+        RELEVANCE_AWS_ACCESS_KEY_ID: process.env.AWS_ACCESS_KEY_ID,
+        RELEVANCE_AWS_SECRET_ACCESS_KEY: process.env.AWS_SECRET_ACCESS_KEY,
+        RELEVANCE_AWS_SESSION_TOKEN: process.env.AWS_SESSION_TOKEN ?? "",
       }
     : {};
 
@@ -80,7 +81,7 @@ export default defineNodeTestConfig({
     // whole baseline left on the server.
     COS_POSTGRES_KEEP_SCHEMAS: process.env.COS_POSTGRES_KEEP_SCHEMAS ?? "",
     // `pnpm relevance:real` (RELEVANCE_REAL=1) runs the semantic search relevance set against
-    // the real Workers AI embedding model with the caller's Cloudflare credentials (ADR 0155).
+    // the real embed role on Amazon Bedrock with the caller's AWS credentials (ADR 0155).
     // Never in CI.
     ...realRelevance,
   },

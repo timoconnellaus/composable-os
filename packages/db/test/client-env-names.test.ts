@@ -67,6 +67,12 @@ describe("the names of the host's environment", () => {
       // process, and its key (the connections process's alone).
       "CONNECTIONS",
       "CONNECTIONS_KEY",
+      // Set by the Cloudflare deploy engine (packages/release) until stage 97 retires it; no host
+      // code reads them since stage 71, and no Worker config declares them since stage 68.
+      "AI_GATEWAY_ID",
+      "AI_GATEWAY_REST",
+      "AI_GATEWAY_BYOK",
+      "CLOUDFLARE_ACCOUNT_ID",
     ]);
     const stale = [...Object.keys(ENV_NAMES), ...Object.keys(CLIENT_SETTINGS)].filter(
       (name) => !declared.has(name) && !toCome.has(name),

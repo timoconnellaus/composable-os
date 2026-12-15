@@ -52,7 +52,7 @@ export interface VoiceHost {
   stopSpokenTurn(turn: number): void;
   /** What was heard of a turn's reply. */
   recordPlayout(turn: number, playout: Playout): void | Promise<void>;
-  /** Logs usage (ADR 0349): the sockets do not go through AI Gateway. */
+  /** Logs usage (ADR 0349): the host counts the sockets' use itself. */
   recordVoiceUsage(connection: Connection, usage: SpeechUsage): void | Promise<void>;
 }
 

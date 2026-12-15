@@ -3,7 +3,7 @@
 // agent's reason never in `state`; approve only where no rule stops it and a rule allows it; deny
 // escalates with the rule named; every unavailable reason escalates (judge_unavailable); the
 // eligibility limits of ADR 0204 unchanged; shadow mode records Jev verdicts; spend counted in the
-// verdict's batch; judge.test and judge.setKey for human admins only, the key never stored.
+// verdict's batch; judge.test for human admins only.
 import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -416,9 +416,7 @@ describe("the reviewer setting", () => {
   });
 });
 
-describe("judge.test and judge.setKey", () => {
-  const KEY = "ts-live-key-never-stored-123";
-
+describe("judge.test", () => {
   it("judge.test makes one call with a fixed sentence and reports model and latency", async () => {
     const judge = fakeJudge(
       { "judge.test": { greeting: { type: "noul", noul: 0.98 } } },
@@ -440,7 +438,7 @@ describe("judge.test and judge.setKey", () => {
       ok: false,
       reason: "off",
     });
-    for (const name of ["judge.test", "judge.setKey"]) {
+    for (const name of ["judge.test"]) {
       expect(coreRegistry.get(name)?.mcp?.expose).toBe(false);
       expect(coreRegistry.get(name)?.actors).toEqual(["human"]);
     }
@@ -452,60 +450,12 @@ describe("judge.test and judge.setKey", () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it("judge.setKey stores the key through the AI admin, never in the database, the audit log or a response", async () => {
-    const stored: (string | null)[] = [];
-    const aiAdmin = {
-      status: () => ({
-        api: true,
-        gateway: null,
-        keyModes: ["secret" as const],
-        scripts: ["cos-app", "cos-runner"],
-        missing: [],
-      }),
-      setProviderKey: async () => ({ stored: "secret" as const, targets: [] }),
-      deleteProviderKey: async () => {},
-      usage: async () => ({
-        available: false,
-        days: 7,
-        roles: [],
-        truncated: false,
-        sampled: 0,
-        fetchedAt: "",
-      }),
-      async setJudgeKey(key: string | null) {
-        stored.push(key);
-        return { targets: ["cos-app", "cos-runner"] };
-      },
-    };
-    const out = await invoke("judge.setKey", { apiKey: KEY }, context(admin, { aiAdmin }));
-    expect(out).toEqual({ stored: true, targets: ["cos-app", "cos-runner"] });
-    expect(stored).toEqual([KEY]);
-    expect(JSON.stringify(out)).not.toContain(KEY);
-    const removed = await invoke("judge.setKey", { apiKey: null }, context(admin, { aiAdmin }));
-    expect(removed.stored).toBe(false);
-    expect(stored).toEqual([KEY, null]);
-    // Nowhere in the database: settings, audit rows or their changes.
-    for (const table of ["core_settings", "core_audit", "core_audit_changes"]) {
-      const results = await rawSql.all(`SELECT * FROM ${table}`);
-      expect(JSON.stringify(results), table).not.toContain(KEY);
-    }
-    // People only, admins only, never on MCP.
-    await expect(
-      invoke("judge.setKey", { apiKey: KEY }, mcp(admin, { aiAdmin })),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(
-      invoke("judge.setKey", { apiKey: KEY }, context(member, { aiAdmin })),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-  });
-
-  it("on a hosted workspace the judge is called straight at TypeSafe, never through a gateway", async () => {
+  it("on a hosted workspace says so, with the key as a secret", async () => {
     const keyed = await invoke(
       "judge.get",
       {},
-      context(admin, { aiEnv: { AI_PLATFORM_GATEWAY_ID: "platform", TYPESAFE_API_KEY: "set" } }),
+      context(admin, { aiEnv: { JUDGE_HOSTED: "true", TYPESAFE_API_KEY: "set" } }),
     );
-    expect(keyed).toMatchObject({ hosted: true });
-    // Hosted: never through a gateway, always straight to TypeSafe.
-    expect(keyed).toMatchObject({ on: true, route: "direct", keySource: "secret" });
+    expect(keyed).toMatchObject({ hosted: true, on: true, keySource: "secret" });
   });
 });

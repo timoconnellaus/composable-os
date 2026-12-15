@@ -1,6 +1,6 @@
 // Notification delivery end to end (stage 6 AC6, ADR 0172) through the real integration host and
 // approval gate: email through our own email-send gatekeeper (bundled next to the runner, with a
-// fake Email Service), Slack DMs and channel posts through the fake provider's Slack workspace,
+// fake SES), Slack DMs and channel posts through the fake provider's Slack workspace,
 // sends waiting in the approvals inbox until approved or until an admin enables auto-approval of
 // the internal kind, the org route "deal won → #sales" fired by the automation consumer exactly
 // once, and the minute cron's tick.
