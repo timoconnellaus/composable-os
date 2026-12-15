@@ -3879,3 +3879,22 @@ The three checks that the code draws what the library draws (stage 95, ADR 1210)
 (`design/tools/parts-links.mjs`, in `pnpm lint`), **styles** (`parts-styles.mjs`) and
 **pictures** (`parts-pictures.mjs`). Each fails on anything it finds; a difference that is meant
 is recorded with its reason in `design/parts-checks.json` (a part's `intended`).
+
+**Review comment**
+What someone reviewing the running app said is wrong with one element of a screen (stage 98, the
+Feedback pack's `feedback.comment`): the words, the element's chain of names from the screen down
+(ADR 1320), the screen's address, width, theme and platform, who made it and the role they were
+signed in with, the console errors and failed requests just before, and a picture of the screen.
+It is open, seen, working on it, fixed (saying what changed) or done; only a person marks it done,
+and reopening sends it back to open. Its **replies** are its thread. Made and read only on a test
+environment (local development, a staging client; ADR 1325), by staff holding `feedback:review`.
+_Avoid_: feedback (Forms' answers after a class), review (the adjudicator's), issue, ticket, pin
+(the mark review mode draws for it)
+
+**Waiting for** (a comment **waits for** the reviewer)
+A review comment whose latest reply asks the reviewer a question, and is not done, waits for them
+until a person replies; that reply **answers** it. Derived from the replies, never set by hand:
+the reply's `asks`, kept on the comment as `lastReplyAsks` with the `waiting` formula. Review mode
+shows it as a dot on the pin, the first group of the side panel and the count on the Review
+button, as "Waiting for you".
+_Avoid_: blocked, pending, needs input, unanswered

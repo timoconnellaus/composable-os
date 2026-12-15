@@ -1,0 +1,68 @@
+---
+title: Feedback
+summary: Review comments on the running app, pinned to what is wrong on a screen, with the element's names, the screen's details, recent errors and a picture; replies, questions that wait for the reviewer, and states from open to done. On local development and staging only.
+stage: 98
+spec: docs/stages/98-review-on-the-real-screen.md
+adrs: [0402, 0425, 0437, 0512, 0513, 0625, 0834, 1320, 1325]
+---
+
+## What it is for
+
+Feedback keeps the comments someone makes while reviewing a running app. They point at what is
+wrong on a screen and say so; the comment keeps which element it is (its names, from the screen
+down), the screen's address, width, theme and platform, who made it and the role they were signed
+in with, the console errors and failed requests just before, and a picture of the screen. An agent
+building the app reads each comment, replies, asks when something is unclear, and moves it on; the
+reviewer marks it done or reopens it.
+
+It is for building a product, not for running a business: every tool runs only on a test
+environment (local development, a staging client), and the host refuses each on a live one. It
+requires no other pack and knows nothing of what the screens are about.
+
+## Concepts
+
+- **Review comment** (`feedback.comment`): what is wrong (its words and a title from the first
+  line), the **element's chain** of names from the screen down (ADR 1320:
+  `screen:classes/weekly-classes`, `dialog:bookings.series.new`,
+  `field:bookings.series.staffMember`), the screen's name and the pinned element's, where on the
+  element the pin is, the address, width, theme (light or dark), platform (web or phone), the role
+  the reviewer was signed in with, who made it, the last 20 console errors and failed requests,
+  and the picture (a record file's id).
+- **States of a comment**: open, seen, working on it, fixed (with what changed) and done. Reopening
+  sends any comment back to open.
+- **Reply** (`feedback.reply`): one message in a comment's thread: what was said, by whom, whether
+  it came from an agent, whether it **asks** the reviewer a question, whether it **answers** one,
+  and the state it moved the comment to.
+- **Waiting for you**: a comment whose latest reply asks, and is not done, waits for the reviewer
+  until a person replies.
+
+## How the pieces fit
+
+The rules are the host's. The states are declared moves (ADR 0425): fixed requires what changed,
+and done is made only by `commentDone`, a person's own tool (`humanOnly`, ADR 0512), so the
+assistant and MCP clients are refused and no record write makes the move (ADR 0513). What a comment
+and a reply say is written by the tools only (`readOnly`). Every tool needs `feedback:review`, a
+restricted permission (ADR 0625): admins hold it, and staff an admin grants it to. Every tool is
+`testOnly` (ADR 1325). `commentWait` is a read the host waits on (ADR 1325): the host runs it again
+every two seconds until something has changed or 60 seconds pass.
+
+Each comment records its last change (added, moved, replied to, answered), when, and whether an
+agent made it, so whoever waits hears of a person's changes and not their own.
+
+## Main flows
+
+- **Comment.** Review mode calls `commentAdd` with the words, the element's chain, the pin, the
+  screen's details, the recent errors and the picture's record file. It starts open.
+- **Work on it.** An agent waits with `commentWait`, reads a comment with `commentGet`, moves it to
+  seen and working on it with `commentMove`, and to fixed with words saying what changed, which
+  also reply in the thread.
+- **Ask.** The agent calls `replyAdd` with `asks: true`; the comment waits for the reviewer. The
+  reviewer's reply answers it, and `commentWait` hands the answer to the agent.
+- **Finish.** The reviewer marks it done with `commentDone`, or reopens it with `commentMove` to
+  open.
+
+## What is built
+
+Stage 98 step 2: the two objects, the seven tools, the permission, the test-environment rule and
+the wait. Review mode on the web (step 3) and `cos review` with its hooks (step 4) call these
+tools. The picture is kept as the id of the record file the reviewer's screen uploaded.
