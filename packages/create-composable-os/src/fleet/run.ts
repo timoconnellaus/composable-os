@@ -270,7 +270,8 @@ function afterAdd(ctx: FleetContext, id: string | undefined, plan: FirstAdminPla
 }
 
 /** One `cos client` command, on its fleet's context. */
-async function clientCommand(
+/** One `cos client` command on an opened fleet (exported for its tests). */
+export async function clientCommand(
   ctx: FleetContext,
   command: string | undefined,
   positional: string[],
@@ -407,31 +408,41 @@ async function clientCommand(
   }
 }
 
-/** `cos client <command>`. */
-export async function runClientCommand(argv: string[], deps: Deps): Promise<number> {
+/** `cos client <command> <positional…> --flags`: --setting and --add may be given more than once. */
+export function clientArgs(argv: string[]): {
+  command: string | undefined;
+  positional: string[];
+  flags: Flags;
+} {
   const [command, ...rest] = argv;
   const positional: string[] = [];
   while (rest[0] && !rest[0].startsWith("-")) positional.push(rest.shift() as string);
-  let flags: Flags;
+  const settings: string[] = [];
+  const adds: string[] = [];
+  const others: string[] = [];
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--setting") settings.push(rest[++i] ?? "");
+    else if (rest[i]?.startsWith("--setting=")) settings.push((rest[i] as string).slice(10));
+    else if (rest[i] === "--add") adds.push(rest[++i] ?? "");
+    else if (rest[i]?.startsWith("--add=")) adds.push((rest[i] as string).slice(6));
+    else others.push(rest[i] as string);
+  }
+  const { flags } = parseArgs(["client", ...others]);
+  if (settings.length) flags.setting = settings;
+  if (adds.length) flags.add = adds;
+  return { command, positional, flags };
+}
+
+/** `cos client <command>`. */
+export async function runClientCommand(argv: string[], deps: Deps): Promise<number> {
+  let parsed: ReturnType<typeof clientArgs>;
   try {
-    // --setting and --add may be given more than once.
-    const settings: string[] = [];
-    const adds: string[] = [];
-    const others: string[] = [];
-    for (let i = 0; i < rest.length; i++) {
-      if (rest[i] === "--setting") settings.push(rest[++i] ?? "");
-      else if (rest[i]?.startsWith("--setting=")) settings.push((rest[i] as string).slice(10));
-      else if (rest[i] === "--add") adds.push(rest[++i] ?? "");
-      else if (rest[i]?.startsWith("--add=")) adds.push((rest[i] as string).slice(6));
-      else others.push(rest[i] as string);
-    }
-    ({ flags } = parseArgs(["client", ...others]));
-    if (settings.length) flags.setting = settings;
-    if (adds.length) flags.add = adds;
+    parsed = clientArgs(argv);
   } catch (error) {
     deps.io.err((error as Error).message);
     return 2;
   }
+  const { command, positional, flags } = parsed;
   if (flags.help) {
     deps.io.out(FLEET_USAGE);
     return 0;

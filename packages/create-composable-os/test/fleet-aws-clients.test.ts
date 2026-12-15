@@ -41,8 +41,10 @@ import {
   hostnameCommand,
   removeClient,
 } from "../src/fleet/clients.ts";
+import { clientArgs, clientCommand } from "../src/fleet/run.ts";
 import { lazyOperator } from "../src/fleet/session.ts";
 import type { Io } from "../src/io.ts";
+import type { Deps } from "../src/main.ts";
 import { testRegistry } from "./registry.ts";
 
 const name = "composable-staging";
@@ -440,5 +442,73 @@ describe("cos client remove on AWS", () => {
     expect(await readClient(registry, gym)).toBeNull();
     expect(aws.functions.has("composable-staging-sandbox-gym")).toBe(false);
     expect(aws.identities.size).toBe(0);
+  });
+});
+
+describe("cos client's checks on AWS (stage 66 step 9, moved from the Cloudflare fleet's test)", () => {
+  it("checks add's name, admin and settings before anything is written, and routes setting and first-admin", async () => {
+    const { ctx, awsFleet, aws } = await world();
+    const deps = {
+      io: ctx.io,
+      env: {},
+      redactor: { add: () => {} },
+    } as unknown as Deps;
+    const client = async (...argv: string[]) => {
+      const { command, positional, flags } = clientArgs(argv);
+      try {
+        return { code: await clientCommand(ctx, command, positional, flags, deps, awsFleet) };
+      } catch (error) {
+        return { code: 1, output: (error as Error).message };
+      }
+    };
+    const hash = "b".repeat(64);
+    for (const [args, said] of [
+      [["add", "gym-a", "--product", "crm", "--name", " Gym A"], /--name: no space/],
+      [["add", "gym-a", "--product", "fixture-b", "--admin", "not an address"], /--admin/],
+      [
+        ["add", "gym-a", "--product", "crm", "--setting", "COS_PACKS=*"],
+        /COS_PACKS is not set this way/,
+      ],
+      [["add", "gym-a"], /--product <id> is required/],
+      [["add", "gym-a", "--product", "crm", "--setting", "COS_FIRST_ADMIN={}"], /--admin <email>/],
+      [
+        ["add", "gym-a", "--product", "crm", "--setting", "AUTH_ALLOW_SIGNUP=true"],
+        /never on a fleet/,
+      ],
+      [["add", "gym-a", "--product", "salon"], /COS_PRODUCT: one of the release's/],
+      [["add", "gym-a", "--product", "fixture-b", "--add", "ofers"], /does not carry/],
+      [["setting", "set", "gym-a", "COS_PRESET", "gym"], /COS_PRESET is not set this way/],
+      [
+        ["add", "gym-a", "--product", "fixture-b", "--admin", "owner@gym-a.example"],
+        /--admin-token-sha256 <sha256>/,
+      ],
+      [
+        [
+          "add",
+          "gym-a",
+          "--product",
+          "fixture-b",
+          "--admin",
+          "owner@gym-a.example",
+          "--admin-token-sha256",
+          "abc",
+        ],
+        /not a SHA-256/,
+      ],
+      [["setting", "set", "gym-a", "COS_CLIENT_NAME", "Gym A"], /No client gym-a/],
+      [["setting", "set", "gym-a", "AUTH_ALLOW_SIGNUP", "true"], /never on a fleet/],
+      [["first-admin", "gym-a", "--email", "owner@gym-a.example"], /--token-sha256 <sha256>/],
+      [
+        ["first-admin", "gym-a", "--email", "owner@gym-a.example", "--token-sha256", hash],
+        /No client gym-a/,
+      ],
+    ] as const) {
+      const { code, output } = await client(...args);
+      expect(code, args.join(" ")).toBe(1);
+      expect(output, args.join(" ")).toMatch(said);
+    }
+    // Refused before anything: no client written, no sandbox function made.
+    expect(await readClient(registry, "gym-a" as ClientId)).toBeNull();
+    expect(aws.functions.size).toBe(0);
   });
 });

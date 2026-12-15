@@ -103,6 +103,9 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   // (stage 71): one account's credential, no client's.
   AWS_ACCESS_KEY_ID: HOST("the fleet's AWS key: Bedrock for every client, no client's own"),
   AWS_SECRET_ACCESS_KEY: HOST("the fleet's AWS key: Bedrock for every client, no client's own"),
+  COS_AWS_CREDENTIALS_FILE: HOST(
+    "the fleet's host-role credentials file on the box (stage 70): the fleet's, no client's own",
+  ),
   COS_UPDATE_TOKEN: HOST(
     "the operator's update of the deployment; per client it runs through the registry (step 7)",
   ),
