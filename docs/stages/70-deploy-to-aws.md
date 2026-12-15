@@ -596,4 +596,27 @@ line here (CONTRIBUTING.md, Working in parallel).
   and rounded up past the last commit to keep (a target cut to the whole second stopped before a
   commit 0.29 s into it), so "a named minute" is "a named second".
 
-- **Step 10** — not built — needs: step 5, step 7, step 9 — Docs, the skill and the site
+- **Step 10** — built — commit 330c41bf4 — Docs, the skill and the site
+  `docs/deploying-to-aws.md` is now the fleet's page, not only the contract: "A fleet on AWS" (the
+  box: one t4g.small for both fleets, about 780 MiB a fleet idle, 2 GiB of swap; CloudFront in
+  front; the sandbox; the commands `cos fleet install|upgrade|rollback|status|check` and `cos client
+  add|remove|hostname|sender|export`), "Client domains" (the CNAME first, then `verify` makes the
+  CloudFront tenant and puts the issued certificate on it) and "Backups and restore" (wal-g, base
+  backups and WAL 14 days, dumps 30 days; the private repository's runbook; about 2¼ minutes onto a
+  fresh box, 16 s on the box). `docs/deploying.md`: the banner says the fleet runs on AWS and the
+  single-client Cloudflare install and `cos deploy` are going (stage 97 step 4); its many-clients
+  section is rewritten for AWS, keeping what still holds (products and packs, settings, the first
+  day without the workflow, mail on SES) and dropping the keys file, the operator's Worker,
+  Cloudflare for SaaS, cos-front, Stream and `--backup-taken`. `docs/architecture.md` (On AWS: the
+  box, the deploy, clients, the boundary, backups; the operator's commands; hostnames and the
+  front rules; the Cloudflare engine marked going) and `CONTEXT.md` (Target, Box, Fleet deployment,
+  Fleet backups, Fleet's domain, Client's own domain, Front rules; the Operator's Worker marked
+  deleted) say the same; the docs site's glossary is regenerated. The `start-client-app` skill
+  opens with the two paths: a client on the fleet (`cos client add`, `hostname add` and `verify`)
+  and the Cloudflare `cos deploy`, going. The site's developer section no longer offers `cos
+  deploy` or names Cloudflare (SITE.md row 9 says why); the site builds and its three checks pass
+  on both pages. Deviations: (1) the AI section's claim that `cos fleet install --model-roles` sets
+  every client's roles was not true on AWS and now says `cos fleet` sets none; (2) the Cloudflare
+  single-client sections of `docs/deploying.md` (installing, updates, where data is stored) stay as
+  written under the banner, for stage 97 step 4 to delete with the code; (3) the glossary
+  regenerated here also carries stage 69 step 9's new terms.
