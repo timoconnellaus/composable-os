@@ -181,21 +181,19 @@ describe("the hosted product's release manifest", () => {
       expect(name === "composable" || name.startsWith("composable-"), name).toBe(true);
       expect(ACCOUNT_HOLDS).not.toContain(name);
     }
-    // The checks sandbox is the one fleet Worker left. The operator is a process of the host
-    // image since stage 70; the app and the runner are not Workers since stage 68 (ADR 1310), nor
-    // the email-send gatekeeper since stage 73 step 6: they run on Node, and stage 70 deploys them
-    // on AWS.
-    expect(workers).toContain("composable-checks");
+    // No fleet Worker is left: the checks are a Lambda function since stage 69 step 8, the
+    // operator is a process of the host image since stage 70; the app and the runner are not
+    // Workers since stage 68 (ADR 1310), nor the email-send gatekeeper since stage 73 step 6: they
+    // run on Node, and stage 70 deploys them on AWS.
     for (const name of [
+      "composable-checks",
       "composable-app",
       "composable-runner",
       "composable-gatekeeper-email-send",
     ]) {
       expect(workers).not.toContain(name);
     }
-    const fleet = manifest.workers.filter(isFleetWorker).map((w) => w.name);
-    expect(fleet.length).toBeGreaterThanOrEqual(1);
-    for (const name of fleet) expect(name.startsWith("composable-")).toBe(true);
+    expect(manifest.workers.filter(isFleetWorker)).toEqual([]);
     // No name of the CRM's, nor a package's own cos-* name, is left anywhere in it.
     const text = stableStringify(manifest);
     for (const prefix of [CRM.names.resourcePrefix, "cos-app", "cos-runner", "cos-operator"]) {
