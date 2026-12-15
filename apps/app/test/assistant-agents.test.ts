@@ -410,7 +410,8 @@ describe("what an agent is told and may do", () => {
     fakeStandIn.holdAgent = null;
     const job = await finished(m, start.jobId);
     expect(job.state).toBe("done");
-    expect(job.fieldsFilled).toBe(1);
+    // The second slice did the work from the stored brief; the cut-off one did nothing more.
+    expect(await stored(start.jobId)).toMatchObject({ messages: 0 });
   });
 
   it("an awaited agent answers inside the reply, with no card", async () => {
