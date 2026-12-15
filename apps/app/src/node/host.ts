@@ -9,6 +9,8 @@
 //   client's own Lambda function at the version the release published for it, whose runs call back
 //   on this process's door (reached on the box's private address); with COS_SANDBOX=local, the same entry in child processes, which settings.ts allows
 //   only in development and tests; the connections process runs no code and has neither;
+// - beside it, the fleet's checks function as CHECKS (stage 69 step 8), with COS_CHECKS_FUNCTION
+//   and the version the release published: a check run reads and answers through the same door;
 // - it builds `Env` from the settings, binds what later steps bring as stand-ins (pending.ts), and
 //   constructs the runner's entry in process as RUNNER: `web` and `worker` both hold the runner and
 //   call it as a function;
@@ -52,9 +54,12 @@ import Runner, {
   startRunner,
 } from "@composable-os/runner/runner";
 import {
+  type ChecksPort,
+  checksFunction,
   createDoor,
   functionSandbox,
   type Invoker,
+  lambdaChecksInvoker,
   lambdaInvoker,
   localSandbox,
 } from "@composable-os/sandbox";
@@ -155,11 +160,13 @@ function bindConnections(settings: HostSettings, env: Env): StartedConnections |
  * COS_SANDBOX is unset. A deployment is a host of many clients: each run is a client's, invoked on
  * that client's own function (`forClient`), and the host has no function of its own.
  */
-function startSandbox(settings: HostSettings): { sandbox: Sandbox; close(): void } | null {
+function startSandbox(
+  settings: HostSettings,
+): { sandbox: Sandbox; checks: ChecksPort | null; close(): void } | null {
   if (settings.role === "connections") return null;
   if (settings.sandbox === "local") {
     const local = localSandbox({ mode: "development" });
-    return { sandbox: local, close: () => local.close() };
+    return { sandbox: local, checks: null, close: () => local.close() };
   }
   const fn = settings.sandboxFunction;
   if (settings.sandbox !== "function" || !fn) return null;
@@ -184,7 +191,20 @@ function startSandbox(settings: HostSettings): { sandbox: Sandbox; close(): void
       });
     },
   });
-  return { sandbox, close: () => void door.close() };
+  // The fleet's checks function: a check run reads its files and posts its answer on this door.
+  const checksFn = settings.checksFunction;
+  const checks = checksFn
+    ? checksFunction({
+        door,
+        invoker: lambdaChecksInvoker({
+          region: fn.region,
+          functionName: checksFn.functionName,
+          qualifier: checksFn.version,
+          credentials,
+        }),
+      })
+    : null;
+  return { sandbox, checks, close: () => void door.close() };
 }
 
 /** A client with no sandbox function yet: each run is refused, saying so. */
@@ -225,6 +245,7 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
     ...limits.bindings,
     ...(settings.bucket ? { BLOBS: s3Bucket(settings.bucket) } : {}),
     ...(sandbox ? { SANDBOX: sandbox.sandbox } : {}),
+    ...(sandbox?.checks ? { CHECKS: sandbox.checks } : {}),
     ...(sockets ? { LIVE_SOCKETS: sockets } : {}),
     ASSISTANT: threads,
     BUILDER: createBuilderHub(),

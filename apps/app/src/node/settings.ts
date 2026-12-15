@@ -45,6 +45,8 @@ const HOST_SETTINGS = [
   "COS_SANDBOX_REGION",
   "COS_SANDBOX_DOOR_ADDRESS",
   "COS_SANDBOX_DOOR_PORT",
+  "COS_CHECKS_FUNCTION",
+  "COS_CHECKS_VERSION",
   "NODE_ENV",
   "COS_BUCKET",
   "COS_BUCKET_REGION",
@@ -94,6 +96,14 @@ export interface HostSettings {
     doorAddress: string;
     doorPort: number;
   } | null;
+  /**
+   * The fleet's checks function (stage 69 step 8; stage 70's engine writes these): its name
+   * (`COS_CHECKS_FUNCTION`, the contract's `checks.functionName`) and the version the release
+   * published (`COS_CHECKS_VERSION`), invoked in the sandbox's region, its runs reading and
+   * answering through this process's door. Null without a deployed sandbox, and when the release
+   * had no checks image (no version): then the builder's tests do not run, and say so.
+   */
+  checksFunction: { functionName: string; version: string } | null;
   /**
    * The fleet's bucket (`COS_BUCKET`, stage 68 step 9): its region, and for another S3 than AWS's
    * (MinIO locally) its endpoint and keys. Without keys the SDK's chain finds the box's role. Null
@@ -240,6 +250,27 @@ function readSandboxFunction(
   };
 }
 
+/** The checks function's settings, when the deployment has a sandbox and the release published one. */
+function readChecksFunction(
+  source: Readonly<Record<string, string | undefined>>,
+  deployed: boolean,
+): HostSettings["checksFunction"] {
+  const functionName = source.COS_CHECKS_FUNCTION?.trim();
+  const version = source.COS_CHECKS_VERSION?.trim();
+  if (!deployed || !functionName || !version) return null;
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(functionName)) {
+    throw new Error(
+      `COS_CHECKS_FUNCTION must be a Lambda function's name (got ${JSON.stringify(functionName)})`,
+    );
+  }
+  if (!/^[1-9][0-9]*$/.test(version)) {
+    throw new Error(
+      `COS_CHECKS_VERSION must be a published version number (got ${JSON.stringify(version)})`,
+    );
+  }
+  return { functionName, version };
+}
+
 /**
  * The host's settings from the process environment `source` (the entry's `process.env`): its
  * role, where it listens, its database and pool, and the `Env` vars. Refuses to start without a
@@ -272,6 +303,7 @@ export function readSettings(source: Readonly<Record<string, string | undefined>
   }
   const sandbox = local ? "local" : deployed ? "function" : null;
   const sandboxFunction = deployed ? readSandboxFunction(source) : null;
+  const checksFunction = readChecksFunction(source, deployed);
   if (sandbox === "local" && !development) {
     throw new Error(
       "COS_SANDBOX=local runs code in a child process with no boundary: only with NODE_ENV=development or test",
@@ -288,6 +320,7 @@ export function readSettings(source: Readonly<Record<string, string | undefined>
     development,
     sandbox,
     sandboxFunction,
+    checksFunction,
     bucket,
     rateLimitKeys: positiveInteger("COS_RATE_LIMIT_KEYS", source.COS_RATE_LIMIT_KEYS, 100_000),
     connections,

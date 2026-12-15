@@ -4,9 +4,11 @@
 // may reach (`ports.doors` in the deployment contract); locally, to 127.0.0.1 on a port of the
 // system's choosing.
 //
-// It answers two requests, each with `authorization: Bearer <token>`:
-//   GET  /code   the run's code (only for a run of code by key that the function does not have)
-//   POST /call   { target, method, args }: `call` on one of the run's host objects
+// It answers these requests, each with `authorization: Bearer <token>`:
+//   GET  /code     the run's code (only for a run of code by key that the function does not have)
+//   POST /call     { target, method, args }: `call` on one of the run's host objects
+//   GET  /checks   a check run's extensions, for the checks function (stage 69 step 8)
+//   POST /checks   a check run's answer
 // and nothing else. A token is random, made for one run, held only in this process's memory, and
 // dead when the run ends or passes its deadline; a request with no token, an unknown one or a dead
 // one is refused. The code a run reads holds its own token, which allows exactly what that run may
@@ -17,6 +19,7 @@ import type { AddressInfo } from "node:net";
 import {
   type CallAnswer,
   DOOR_CALL_PATH,
+  DOOR_CHECKS_PATH,
   DOOR_CODE_PATH,
   type FunctionCode,
   wireError,
@@ -35,6 +38,11 @@ export interface DoorRun {
   code?: () => Promise<FunctionCode>;
   /** When the token dies, whatever happens (epoch ms). */
   deadline: number;
+  /**
+   * A check run (the checks function's, stage 69 step 8): what it reads, asked for at most once,
+   * and where its answer goes, taken at most once. A run without it answers 404 on /checks.
+   */
+  checks?: { input: () => Promise<unknown>; answer: (value: unknown) => void };
 }
 
 export interface OpenRun {
@@ -67,6 +75,8 @@ export interface DoorOptions {
 interface Held extends DoorRun {
   token: Buffer;
   codeAsked: boolean;
+  checksAsked: boolean;
+  checksAnswered: boolean;
 }
 
 function send(response: ServerResponse, status: number, body: unknown): void {
@@ -114,9 +124,40 @@ export function createDoor(options: DoorOptions): Door {
     return run;
   }
 
+  /** A check run's read (GET) and its answer (POST), each once. */
+  async function checks(
+    run: Held,
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<void> {
+    if (!run.checks) return refuse(response, 404, "This run is not a check run");
+    if (request.method === "GET") {
+      if (run.checksAsked) return refuse(response, 404, "This run has been read");
+      run.checksAsked = true;
+      try {
+        return send(response, 200, await run.checks.input());
+      } catch (error) {
+        return refuse(response, 500, wireError(error).message);
+      }
+    }
+    if (request.method !== "POST") return refuse(response, 405, "GET or POST only");
+    if (run.checksAnswered) return refuse(response, 409, "This run has answered");
+    const text = await readBody(request);
+    if (text === null) return refuse(response, 413, "The answer is too large");
+    let value: unknown;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      return refuse(response, 400, "The answer is not JSON");
+    }
+    run.checksAnswered = true;
+    run.checks.answer(value);
+    return send(response, 200, { ok: true });
+  }
+
   async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const path = (request.url ?? "").split("?")[0];
-    if (path !== DOOR_CODE_PATH && path !== DOOR_CALL_PATH) {
+    if (path !== DOOR_CODE_PATH && path !== DOOR_CALL_PATH && path !== DOOR_CHECKS_PATH) {
       return refuse(response, 404, "Not found");
     }
     const run = runOf(request);
@@ -131,6 +172,7 @@ export function createDoor(options: DoorOptions): Door {
         return refuse(response, 500, wireError(error).message);
       }
     }
+    if (path === DOOR_CHECKS_PATH) return checks(run, request, response);
     if (request.method !== "POST") return refuse(response, 405, "POST only");
     const text = await readBody(request);
     if (text === null) return refuse(response, 413, "The call is too large");
@@ -191,7 +233,13 @@ export function createDoor(options: DoorOptions): Door {
     ready: () => listening,
     open(run) {
       const token = randomBytes(32).toString("base64url");
-      runs.set(token, { ...run, token: Buffer.from(token), codeAsked: false });
+      runs.set(token, {
+        ...run,
+        token: Buffer.from(token),
+        codeAsked: false,
+        checksAsked: false,
+        checksAnswered: false,
+      });
       return {
         token,
         close: () => {

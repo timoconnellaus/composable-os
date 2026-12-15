@@ -186,4 +186,32 @@ describe("the settings", () => {
     expect(() => readSettings({ ...base, COS_SANDBOX: "function" })).toThrow(/COS_SANDBOX/);
     expect(readSettings(base).sandboxFunction).toBeNull();
   });
+
+  it("reads the fleet's checks function and its published version, beside the sandbox (stage 69 step 8)", () => {
+    const fn = {
+      ...base,
+      COS_SANDBOX_FUNCTION_PREFIX: "composable-staging-sandbox",
+      COS_SANDBOX_REGION: "ap-southeast-2",
+      COS_SANDBOX_DOOR_ADDRESS: "10.0.1.20",
+      COS_SANDBOX_DOOR_PORT: "8091",
+      COS_CHECKS_FUNCTION: "composable-staging-checks",
+      COS_CHECKS_VERSION: "4",
+    };
+    const read = readSettings(fn);
+    expect(read.checksFunction).toEqual({ functionName: "composable-staging-checks", version: "4" });
+    expect(read.vars.COS_CHECKS_FUNCTION).toBeUndefined();
+    expect(read.vars.COS_CHECKS_VERSION).toBeUndefined();
+    // A release with no checks image publishes no version: no checks function, and the tests say so.
+    expect(readSettings({ ...fn, COS_CHECKS_VERSION: "" }).checksFunction).toBeNull();
+    // Without a deployed sandbox there is no door for a check run to use.
+    expect(
+      readSettings({ ...base, COS_CHECKS_FUNCTION: "c", COS_CHECKS_VERSION: "4" }).checksFunction,
+    ).toBeNull();
+    expect(() => readSettings({ ...fn, COS_CHECKS_VERSION: "$LATEST" })).toThrow(
+      /COS_CHECKS_VERSION/,
+    );
+    expect(() => readSettings({ ...fn, COS_CHECKS_FUNCTION: "a b" })).toThrow(
+      /COS_CHECKS_FUNCTION/,
+    );
+  });
 });

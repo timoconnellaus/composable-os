@@ -6,7 +6,6 @@ import {
   type ClientObjectNamer,
   clientObjectNamer,
   keepBucketApart,
-  keepChecksApart,
   keepLiveSocketsApart,
   keepLoaderApart,
   keepObjectsApart,
@@ -155,8 +154,6 @@ export const BINDING_WRAPPERS: ReadonlyArray<{
     { applies: named("ASSISTANT", "BUILDER"), wrap: keepScopedApart as BindingWrapper },
     // Stage 74: a socket under its own client's scope only.
     { applies: named("LIVE_SOCKETS"), wrap: keepLiveSocketsApart as BindingWrapper },
-    // Stage 87 step 4 (ADR 1092): the client names its own checks container.
-    { applies: named("CHECKS_SANDBOX"), wrap: keepChecksApart as BindingWrapper },
   ].map((entry) => Object.freeze(entry)),
 );
 

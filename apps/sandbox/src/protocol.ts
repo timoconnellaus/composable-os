@@ -107,3 +107,43 @@ export function rebuiltError(error: WireError): Error {
   if (error.code) (out as { code?: string }).code = error.code;
   return out;
 }
+
+// ---- The checks function (stage 69 step 8, ADR 1310 decision 26) --------------------------------
+//
+// The builder's checks run in a function of their own, built from the checks image (apps/checks),
+// one invocation per check run. The host invokes it with the run's door and token and nothing
+// else; the function reads the run through the door and posts its answer there:
+//   GET  <door>/checks   the run: the extensions to check (their files and what they declare)
+//   POST <door>/checks   the answer (the tests', the screens', the time)
+// each with `authorization: Bearer <token>`, each at most once a run. The token dies when the
+// answer is in, or at the run's deadline: past it the run can post nothing.
+
+/** The checks protocol's version; the checks function refuses an invocation of another. */
+export const CHECKS_PROTOCOL_VERSION = 1;
+
+export interface ChecksInvocation {
+  v: typeof CHECKS_PROTOCOL_VERSION;
+  checks: true;
+  /** Where the run is read and answered, and the run's token. */
+  door: { url: string; token: string };
+  /** How long the checks may take in the function: past it the job is killed and says so. */
+  deadlineMs: number;
+}
+
+/** The door's path for a check run. */
+export const DOOR_CHECKS_PATH = "/checks";
+
+/** Whether `value` is a checks invocation of this protocol. */
+export function isChecksInvocation(value: unknown): value is ChecksInvocation {
+  const v = value as Partial<ChecksInvocation> | null;
+  return (
+    typeof v === "object" &&
+    v !== null &&
+    v.v === CHECKS_PROTOCOL_VERSION &&
+    v.checks === true &&
+    typeof v.door?.url === "string" &&
+    typeof v.door?.token === "string" &&
+    typeof v.deadlineMs === "number" &&
+    v.deadlineMs > 0
+  );
+}
