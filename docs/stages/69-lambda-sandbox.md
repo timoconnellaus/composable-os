@@ -558,9 +558,10 @@ Deviation for steps 2 to 6, the amendment of 2026-12-15 ("every run starts clean
 Mode above): each run of a client's code is a new process inside the function, so module state no
 longer carries from one run to the next, as it could on Worker Loader (ADR 0043's note).
 
-- **Step 1** — not built — needs: the AWS account — The spike: cold and warm latency, tenant isolation, the network checks, the checks function's start
+- **Step 1** — built — commit COMMIT — The spike: cold and warm latency, tenant isolation, the network checks, the checks function's start
 
   2026-12-15: the first run in the owner's account was refused tenant isolation mode for the account in ap-southeast-2; nothing measured, the resources destroyed. See [the spike's record](../research/lambda-sandbox-spike.md).
+  2026-12-15, with a function per client (decision 13): passes decision 7 (a warm tool call adds 24 ms at p95, a cold one 768 ms, a record-change automation's first step 755 ms cold); no run crossed clients in 1,100; criterion 3 holds from inside the sandbox and checks functions, and criterion 10 for the box's role; a check run of a pack takes 2.4 s at p95. Deviation: the type checker is 6.8 s cold at p95, over the 3 s that would move it to a worker thread on the box, but it peaks at 400 to 600 MB and the box has about 400 MB left with two fleets, so it stays in the function. The throwaway configuration is destroyed.
 
 - **Step 2** — built — commit 54946cc6e — The entry for Node and the conformance suite, recorded on Worker Loader
   `@composable-os/sandbox` (`apps/sandbox`): the function's entry (`src/function`, bundled by
