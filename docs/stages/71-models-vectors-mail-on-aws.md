@@ -350,6 +350,7 @@ All three are on branch `aws/71-steps-2-4`, not yet merged.
 
 
 
-- **Step 5** — not built — needs: step 4, stage 70 step 5, stage 70 step 6 — Sender domains on SES: the fleet's domain, a client's own domain, the checks
+- **Step 5** — built — commit fe08f6b40; commit e66c5e2a3 — Sender domains on SES: the fleet's domain, a client's own domain, the checks
+  `cos client add` on a fleet whose deployment names its mail domain (contract 3, `mail.domain`) puts `<client>.<mail domain>` in the client's sender domains, verified, with no identity of its own. `cos client sender add <client> <domain>` makes an SES identity in the fleet's region tagged with the fleet (Easy DKIM, MAIL FROM `mail.<domain>`) and prints its three DKIM CNAMEs and the MAIL FROM MX and TXT; the domain is added unverified. `verify` asks SES and marks it verified only once its DKIM is verified; `remove` deletes the identity. An identity of another fleet is refused. A fleet deploy says what stops its mail: SES's sandbox (production access not granted) and the mail domain's identity not verified. Deviations: (1) on a contract 2 fleet (no `mail`) `client add` makes no sender and says so; the private module writes contract 3 to turn it on; (2) built against the fake only: acceptance 10 to 12 wait for a client on staging; (3) the host's choice of the From domain (own when verified) is step 4's transport, not built here.
 
 - **Step 6** — not built — needs: step 2, step 3, step 5 — The other Cloudflare services and the docs

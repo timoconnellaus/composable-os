@@ -922,7 +922,7 @@ export const REACHABLE_WAIT_MS = 15 * 60 * 1000;
 
 /**
  * The line, one per hostname, a command prints when a hostname it waited for still does not
- * answer: for a program reading cos's output (the operator's workflow, scripts/fleet-operate.mjs),
+ * answer: for a program reading cos's output (a script or workflow driving cos),
  * which then says so first, never "succeeded" alone. Its shape is fixed: `<marker> <hostname>`.
  */
 export const NOT_ANSWERING_MARKER = "cos-status: hostname-not-answering";

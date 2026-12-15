@@ -29,6 +29,10 @@ the engine (step 4) and the module were aligned (2026-12-15). `cos` reads contra
 | --- | --- |
 | 1 | The parameter, every field; the box, the roles and the fixed places below |
 | 2 | `sandbox.functionName` becomes `sandbox.functionPrefix` (one function per client, [stage 69](stages/69-lambda-sandbox.md) decision 13) and gains `subnetIds` and `roleArn`; `cloudfront` splits into `fleet` and `clients`; `image` names the fleet's ECR repository, with no token. The containers run as uid and gid 1000, so the credentials file is group 1000's |
+| 3 | `mail`: the fleet's mail domain (`{ "domain": … }`), or `null` for a fleet with no mail. With it, `cos client add` gives each client the sender `<client>.<mail domain>` ([stage 71](stages/71-models-vectors-mail-on-aws.md)) |
+
+A release asks for contract 2 (`RELEASE_CONTRACT` in `deployment-contract.ts`), so a fleet whose
+module still writes contract 2 deploys; on it `cos client add` makes no sender and says so.
 
 ## The parameter
 
@@ -59,6 +63,7 @@ the engine (step 4) and the module were aligned (2026-12-15). `cos` reads contra
 | `secrets.path` | Where the fleet's secrets live as SecureString parameters, under `/<name>/` (`/<name>/secret/`) |
 | `image.repository` | The fleet's private ECR repository, by name: the deploy copies the release's host image into it by digest, and the box pulls it with its own role. No token is kept |
 | `logGroup` | The fleet's CloudWatch log group |
+| `mail` | Contract 3: `{ "domain": "<mail domain>" }`, the domain of the fleet's SES identity (staging `staging.composableos.dev`, live `composableos.dev`), or `null` |
 
 Beyond the schema, `cos` checks that the four ports are four different ports, that the two
 buckets are two buckets, that the two repositories are two repositories and that the sandbox
@@ -68,7 +73,7 @@ An example (every id made up):
 
 ```json
 {
-  "contract": 2,
+  "contract": 3,
   "region": "ap-southeast-2",
   "box": { "instanceId": "i-0123456789abcdef0", "privateAddress": "10.40.1.23" },
   "ports": { "web": 8081, "doors": { "web": 9081, "worker": 9082 }, "postgres": 5433 },
@@ -86,7 +91,8 @@ An example (every id made up):
   },
   "secrets": { "path": "/composable-staging/secret/" },
   "image": { "repository": "composable-staging/host" },
-  "logGroup": "/composable-staging"
+  "logGroup": "/composable-staging",
+  "mail": { "domain": "staging.composableos.dev" }
 }
 ```
 
@@ -99,7 +105,8 @@ Not in the parameter, because they do not vary:
 | `/<name>/secret/postgres` | The password of the fleet's Postgres administrative role (SecureString), under `secrets.path` |
 | `/<name>/secret/<NAME>` | The fleet's own secrets (`COS_ROOT_KEY`, `COS_SECRETS_PRIVATE_KEY`, `COS_BINDING_KEY`, `COS_PROPS_KEY`, `BETTER_AUTH_SECRET`, `CONNECTIONS_KEY`), made once by `cos fleet install` and never replaced. No payments setting: a fleet without Stripe keys installs and runs, and payments are not offered |
 | `/<name>/settings` | Written by `cos fleet install`: the environment, the fleet's domain, the callback hostname and the public half of the secrets key. Not secret |
-| `/<name>/release` | Written by `cos` after each deploy: the release on the box (its image, each client's sandbox version, the checks version) and the one before. The module does not manage it |
+| `/<name>/release` | Written by `cos` after each deploy and each `cos client add` or `remove`: the release on the box (its image, each client's sandbox version, the checks version, the breaking migrations it applied) and the one before. The module does not manage it |
+| `exports/` in `buckets.files` | Where `cos client export` writes a client's export. A lifecycle rule on that prefix (90 days) is the module's |
 | `cos-<name>` | On the box: the fleet's Docker network. The module's Postgres is on it as `postgres`, on `ports.postgres`, published nowhere; the fleet's containers join it |
 | `/srv/cos/<name>/` | On the box, owned by root: where `cos` writes the fleet's unit files and environment |
 | `/srv/cos/<name>/aws/credentials.json` | On the box: the fleet's host-role credentials in `credential_process` form, kept fresh by the module's credentials unit and replaced by rename. The directory is 0750 and the file 0440, both root's and group 1000's: the containers run as uid and gid 1000 (the image's `node`), and `cos` mounts the directory read-only, never the file |
@@ -131,9 +138,15 @@ Per fleet, and nothing else:
   output.
 - Reading and writing the parameters under `/<name>/`.
 - Lambda `GetFunction`, `UpdateFunctionCode` and `PublishVersion` on each client's sandbox
-  function (`<functionPrefix>-*`) and the checks function; `UpdateFunctionConfiguration` on a
-  sandbox function only with the fleet's sandbox subnets and group.
-- CloudFront distribution tenants under the fleet's prefix.
+  function (`<functionPrefix>-*`) and the checks function; `CreateFunction` and
+  `UpdateFunctionConfiguration` on a sandbox function only with the fleet's sandbox subnets and
+  group, passing only `sandbox.roleArn`; `DeleteFunction` on a sandbox function.
+- The log group `/aws/lambda/<functionPrefix>-*`: create, set its retention, tag, delete.
+- CloudFront distribution tenants on `cloudfront.clients`, tagged with the fleet: create, read,
+  update, delete; reading the connection group and a tenant's managed certificate.
+- SES identities tagged with the fleet: create, read, set MAIL FROM, delete; reading the account
+  (production access).
+- Listing the backup bucket (`cos fleet status` names the newest backup).
 - `ecr:GetAuthorizationToken`, and pushing to the fleet's image and checks repositories.
 
 ## What the host's processes may do
@@ -176,6 +189,39 @@ The deployer's keys come from the environment (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_
 --format env` on a person's machine), the region from `--region`, `AWS_REGION` or
 `ap-southeast-2`. A private image is read with `GITHUB_TOKEN` (or `COS_IMAGE_TOKEN`).
 
+## Clients, rollback and status
+
+The database listens only on the box's container network, so `cos client` never reaches it. Each
+command opens the fleet (the parameter, `/<name>/release`, `/<name>/settings`), checks the
+release it names, and sends the registry's statements through SSM to the operator process in the
+host image, in a session container (`<name>-operator-session`, ended after a minute idle). A
+client's migrations are the release's own files on the box.
+
+- `cos client add <id> --env <e> --product <p> …`: the registry's rows, the client's schema,
+  its sandbox function `<functionPrefix>-<id>` made from the release's `sandbox/sandbox.zip`
+  (nodejs24.x, arm64, `sandbox.roleArn`, the sandbox subnets and group, its log group kept 30
+  days), a version published and written into the processes' `COS_SANDBOX_VERSIONS` (worker and
+  web restart), and with contract 3 the sender `<id>.<mail domain>`, verified.
+- `cos client remove`: the function, its log group and the client's own SES identities deleted
+  with the rest.
+- `cos client sender add <id> <domain>`: an SES identity tagged with the fleet, its DKIM and MAIL
+  FROM records printed; `verify` marks it verified once SES has seen them.
+- `cos client hostname add <id> <domain>`: a tenant on `cloudfront.clients` with a
+  CloudFront-managed certificate; the CNAME to the connection group and the `_cos-client` TXT
+  printed; `verify` marks it active once the certificate is issued.
+- `cos client export --out` and `cos client import` are refused: their files would sit on the
+  box. `cos client export` writes to `exports/` in the files bucket.
+- `cos fleet rollback --env <e>`: the release before restarted with its sandbox versions; the
+  database is not rewound. Refused after a breaking migration.
+- `cos fleet status --env <e>`: the release, the units, each client's sandbox version, whether a
+  rollback is possible and the newest backup.
+
+**Breaking migrations.** A migration that drops, renames or tightens carries the line
+`-- cos: breaking` (`pnpm lint` refuses one without it, from migration 1791). A deploy that
+applies one stops the processes before it migrates, so the old release never runs on the new
+schema, and records it, so a rollback across it is refused. An additive migration runs while the
+old release serves.
+
 ## What `cos` says when the parameter is wrong
 
 `cos` reads the parameter before it changes anything and stops on the first parameter that does
@@ -193,5 +239,5 @@ too low lists the change for each number between the parameter's and the release
 ## Switches
 
 The module's switches (`rds`, `multi_az`, `load_balancer`, `nat`, `fargate_host`) are off, and
-contract 2 describes that shape only. A switch that changes what `cos` must do (Postgres off the
+contracts 2 and 3 describe that shape only. A switch that changes what `cos` must do (Postgres off the
 box, for one) adds its fields under a later contract number.

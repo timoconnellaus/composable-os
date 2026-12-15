@@ -3,7 +3,9 @@
 // Postgres database, stage 67) and the client's part of the shared stores, for the operator's
 // commands only: `cos client add`, the update, `export`, `import` and `remove`.
 //
-// apps/operator is this handler and nothing else, deployed on a fleet deployment only. It binds the
+// On AWS (stage 70) the operator process in the host image runs this handler
+// (apps/app/src/node/operator.ts); the Cloudflare Worker that ran it, apps/operator, is deleted.
+// It was this handler and nothing else, deployed on a fleet deployment only. It bound the
 // fleet's database (HYPERDRIVE: the registry's schema and every client's), the files bucket, the
 // exports bucket, OAuth's key-value and the search index, and holds the host's keys so that a
 // leaving client's secrets can be opened for it (`exportClientSecrets`). No Worker of the host binds
@@ -303,7 +305,7 @@ async function actOnDatabase(env: OperatorEnv, body: Body, deps: OperatorDeps): 
 export interface OperatorDeps {
   /**
    * The baseline a client's schema is made from and the registry's `registry.sql`, bundled into
-   * the operator's Worker (apps/operator `postgres-files.ts`) because a Worker reads no file.
+   * the operator's Worker (a Worker reads no file); the operator process reads them from disk.
    */
   postgres?: { baseline: PostgresBaseline; registrySql: string };
 }

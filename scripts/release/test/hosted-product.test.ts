@@ -29,7 +29,7 @@ const CRM = hosts[DEFAULT_HOST] as HostDefinition;
 
 /** Worker names the fleet's account is known to hold, outside any deployment of ours. */
 const ACCOUNT_HOLDS = ["cos-docs", "cos-site", "crm-client-db-proof", "crm-client-db-proof-db"];
-/** The staging check's throwaway products' prefix (scripts/fleet-staging-check.mjs). */
+/** The deleted fleet staging check's throwaway products' prefix (its leftovers are not ours). */
 const THROWAWAY = "cosstg-";
 
 /** A release manifest for `product` from the repository's real configs, with fixture modules. */

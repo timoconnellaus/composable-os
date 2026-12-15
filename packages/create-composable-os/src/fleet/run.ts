@@ -85,40 +85,42 @@ export const FLEET_USAGE = `cos fleet: a host of many clients on AWS (stage 70, 
                  a release with a breaking migration stops the processes before it migrates
   cos fleet rollback --env <e> [--yes]   the release before restarted (the database not rewound;
                  refused across a breaking migration)
-  cos fleet status --env <e>     the release, the box's processes, the last backups, the health
-cos client on AWS: the commands below reach the registry and the operator through SSM, with the
-  same release flags as the deploy (the release the fleet runs). add makes
-  the client's sandbox function and its sender <id>.<mail domain>; remove deletes them; hostname
-  add makes a CloudFront tenant for a client's own domain; sender add makes an SES identity for
-  it, verified once SES has seen its DKIM records. Not on AWS yet: export --out, import.
-cos client: the clients of a host of many clients (each takes --env <live|staging>, default live)
+  cos fleet status --env <e>     the release, the box's processes, each client's sandbox
+                 version, whether a rollback is possible, the newest backup
+cos client: the clients of a fleet (each takes --env <live|staging>, default live). Each reaches
+  the registry and the operator process through SSM on the box, with the same release flags as
+  the deploy (the release the fleet runs). Not on AWS: export --out, import.
   cos client add <id> --product <gym|crm> [--add <pack>]… [--name <name>]
                  [--tier standard|bespoke] [--repository o/r] [--location oc] [--staff-hostname h]
                  [--desk | --desk-hostname h] [--web-hostname h] [--preview-hostname h]
                  [--setting NAME=VALUE]… [--dry-run]
-                 the client runs the product and what it adds; its packs are derived from both.
+                 the client runs the product and what it adds; its packs are derived from both;
+                 its sandbox function <prefix>-<id> made and published, and its sender
+                 <id>.<mail domain> added verified (a fleet whose deployment names its mail).
                  --staff-hostname on the client's own domain (admin.<its domain>): added
                  unverified, its DNS records printed, <id>-admin.<domain> its address until it
                  is verified; --desk then gives desk.<its domain>; no first admin until then
   cos client hostname add|verify|remove <id> <hostname> [--surface web|staff|desk] | hostname list <id>
-                 a hostname on the client's own domain: its web hostname (served by cos-front),
-                 or a staff or desk hostname (served by cos-app, its address once verified):
-                 added unverified (the DNS records it needs are printed), verified once
-                 Cloudflare reports it active and its TXT names the client
+                 a hostname on the client's own domain: its web hostname (the front rules in
+                 the web process), or a staff or desk hostname (its address once verified): a
+                 CloudFront tenant made, added unverified (its CNAME and TXT printed), verified
+                 once its certificate is issued and its TXT names the client
   cos client preview <id> [--preview-hostname h]
                  a client added before stage 87 gets its builder's preview hostname,
                  <id>-preview.<domain>, which add gives every new client
   cos client pause <id> | resume <id> | list
   cos client secret set <id> <NAME> [--value-file <f>] | secret remove <id> <NAME>
-  cos client export <id> [--out <dir>] [--leaving]
+  cos client export <id> [--leaving]  to the files bucket, under exports/
   cos client import <id> --from <dir> [--without-secrets] [--staff-hostname h] [--web-hostname h]
                  (no video is re-stamped: one that is not already the client's refuses it)
                  [--product <id>] (needed for an export made before one carried its product: the
                  packs it had beyond the product's become its additions)
-  cos client remove <id>
+  cos client remove <id>          exported, then erased, with its sandbox function and its SES
+                 identities
   cos client sender add|verify|unverify|remove <id> <domain>
-                 a client's sender domains; verify is your confirmation that the domain is
-                 onboarded to Email Sending in this account with valid records
+                 a client's own sender domain: add makes an SES identity tagged with the fleet
+                 and prints its DKIM and MAIL FROM records; verify marks it verified once SES
+                 has seen them; remove deletes the identity
   cos client setting list <id> | setting set <id> <NAME> <value> | setting unset <id> <NAME>
                  a running client's settings: COS_ADDITIONS (only wider), API_ALLOWED_ORIGINS,
                  NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME,
@@ -137,7 +139,7 @@ cos client: the clients of a host of many clients (each takes --env <live|stagin
                  --admin-token-sha256 <sha256> and --name <name> too
 Every command takes --host <id>: a fleet is installed as the hosted product, --host composable.
 Every command that removes or overwrites asks for the client's id (or --yes); --dry-run changes nothing.
-One command at a time uses the operator's Worker; --take-over takes it from one that was killed.`;
+One cos client command at a time holds the fleet; --take-over takes it from one that was killed.`;
 
 /**
  * A release's Postgres migrations after its baseline (stage 67 step 12: `postgres/migrations/`),

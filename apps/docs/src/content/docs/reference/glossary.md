@@ -162,9 +162,10 @@ _Avoid_: server, instance (in prose), VM
 
 (stage 70 step 4)
 
-The host image run once on the box (`operator prepare|preflight|migrate|clients|op`), the only
+The host image run on the box (`operator prepare|preflight|migrate|clients|op`), the only
 process that writes the registry and makes or changes a client's schema: on AWS, what the
-operator's Worker was.
+operator's Worker was. For `cos client` it runs in a session container that takes one statement
+per SSM command and ends after a minute idle.
 _Avoid_: migration job, operator Worker (the Cloudflare one)
 
 ### Host
@@ -1732,7 +1733,9 @@ record, verified in the registry only once both hold, and then served by cos-fro
 never a bare domain. One client's alone, and never under the fleet's registrable domain. Since
 stage 67 step 13 a client's staff and desk hostnames may be on its own domain too
 (`admin.gym-a.example`, `desk.gym-a.example`), the same way, served by cos-app once verified;
-the staff one is then the client's staff address.
+the staff one is then the client's staff address. On AWS (stage 70 step 7) it is a CloudFront
+distribution tenant on the fleet's clients distribution, its certificate CloudFront's, proved by
+the same CNAME and TXT, and served by the front rules in the web process.
 _Avoid_: vanity domain, custom domain (that is a Workers Custom Domain)
 
 ### cos-front
