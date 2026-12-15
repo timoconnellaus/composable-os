@@ -1,14 +1,18 @@
 // Stage 32a, build step 1 (ADR 0485, 0486): the gatekeeper's subscription checkout, events,
 // cancel, resume and portal, through the fake provider end to end, and the Stripe provider's
 // requests and reads against recorded shapes (no real Stripe).
-import { env, exports } from "cloudflare:workers";
-import type { ActionDescription } from "@composable-os/gatekeeper-interface/gatekeeper";
-import { ActionApplyError, ActionOutcomeUnknownError } from "@composable-os/gatekeeper-kit/actions";
+
 import { describe, expect, it, vi } from "vitest";
-import { type FakeLedgerState, fakeLedger } from "../src/fake.js";
-import { fakeEnabled, unavailableReason } from "../src/provider.js";
-import { advanceFakeSubscription } from "../src/routes.js";
-import { signatureHeader } from "../src/signature.js";
+import {
+  ActionApplyError,
+  ActionOutcomeUnknownError,
+} from "../../../packages/gatekeeper-payments/src/errors.ts";
+import type { FakeLedgerState } from "../../../packages/gatekeeper-payments/src/fake.ts";
+import {
+  fakeEnabled,
+  unavailableReason,
+} from "../../../packages/gatekeeper-payments/src/provider.ts";
+import { signatureHeader } from "../../../packages/gatekeeper-payments/src/signature.ts";
 import {
   mapStripeEvent,
   STRIPE_BILLING_VERSION,
@@ -17,7 +21,7 @@ import {
   stripeReadFor,
   stripeSubscriptionRead,
   verifyStripeWebhook,
-} from "../src/stripe.js";
+} from "../../../packages/gatekeeper-payments/src/stripe.ts";
 import type {
   PaymentsCheckout,
   PaymentsEvent,
@@ -25,19 +29,25 @@ import type {
   PaymentsRefundReceipt,
   PaymentsSubscription,
   PaymentsSubscriptionChangeReceipt,
-} from "../src/types.js";
-import { parseSubscriptionCheckoutInput, validInstant } from "../src/validate.js";
+} from "../../../packages/gatekeeper-payments/src/types.ts";
+import {
+  parseSubscriptionCheckoutInput,
+  validInstant,
+} from "../../../packages/gatekeeper-payments/src/validate.ts";
+import type { ActionDescription } from "../src/connections/gatekeeper.ts";
+import {
+  advanceFake,
+  fakeLedger,
+  host as openHost,
+  paymentsFetch,
+  providerStats,
+  unique,
+} from "./payments-module.ts";
 
 const RETURN_URL = "https://shop.example.com/account/billing";
 
-let counter = 0;
-function unique(prefix: string): string {
-  return `${prefix}_${Date.now().toString(36)}${(counter++).toString(36)}`;
-}
-
 async function host(asHost = false) {
-  const stub = env.TEST_HOST.getByName(unique("host"));
-  await stub.open("fake", asHost);
+  const stub = await openHost("fake", asHost);
   await stub.bindAndEnable();
   return stub;
 }
@@ -59,7 +69,7 @@ function subscriptionInput(subscriptionId: string, overrides: Record<string, unk
 }
 
 function submitPage(checkout: PaymentsCheckout, fields: Record<string, string>) {
-  return exports.default.fetch(
+  return paymentsFetch(
     new Request(checkout.url, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -77,7 +87,7 @@ async function eventsFor(h: Host, subscriptionId: string): Promise<SubscriptionE
 }
 
 async function ledgerSubscription(subscriptionId: string) {
-  const state = (await fakeLedger(env as never).state()) as FakeLedgerState;
+  const state = (await fakeLedger().state()) as FakeLedgerState;
   const sub = state.subscriptions.find((s) => s.subscriptionId === subscriptionId);
   if (!sub) throw new Error("no fake subscription");
   return sub;
@@ -99,15 +109,15 @@ describe("the fake provider's switch", () => {
     const on = { PAYMENTS_FAKE_PROVIDER: "true" } as const;
     const staging = { ...on, BASE_URL: "https://staging.example.com/gatekeeper/payments" };
     expect(fakeEnabled(staging as never)).toBe(false);
-    expect(unavailableReason(staging as never, "fake")).toMatch(/FAKE_WEBHOOK_SECRET/);
-    expect(fakeEnabled({ ...staging, FAKE_WEBHOOK_SECRET: "s3cret" } as never)).toBe(true);
+    expect(unavailableReason(staging as never, "fake")).toMatch(/PAYMENTS_FAKE_WEBHOOK_SECRET/);
+    expect(fakeEnabled({ ...staging, PAYMENTS_FAKE_WEBHOOK_SECRET: "s3cret" } as never)).toBe(true);
     // The CRM's dev server and e2e: localhost, no secret needed.
     expect(
       fakeEnabled({ ...on, BASE_URL: "http://localhost:5173/gatekeeper/payments" } as never),
     ).toBe(true);
     expect(fakeEnabled(on as never)).toBe(true);
     expect(
-      fakeEnabled({ PAYMENTS_FAKE_PROVIDER: "false", FAKE_WEBHOOK_SECRET: "s" } as never),
+      fakeEnabled({ PAYMENTS_FAKE_PROVIDER: "false", PAYMENTS_FAKE_WEBHOOK_SECRET: "s" } as never),
     ).toBe(false);
   });
 });
@@ -125,7 +135,7 @@ describe("the fake provider's subscriptions", () => {
     expect(observed?.description).toContain("29.00 AUD every month");
     expect(observed?.description).toContain("The first period is free");
 
-    const page = await exports.default.fetch(new Request(checkout.url));
+    const page = await paymentsFetch(new Request(checkout.url));
     const html = await page.text();
     expect(html).toContain("every month");
     expect(html).toContain("Nothing is charged until 7 days from now");
@@ -192,7 +202,7 @@ describe("the fake provider's subscriptions", () => {
     });
     expect(events[1]?.invoice?.paymentRef).toMatch(/^fpi_/);
 
-    await advanceFakeSubscription(env as never, sub.ref, "renew");
+    await advanceFake(sub.ref, "renew");
     await vi.waitFor(async () => expect(await eventsFor(h, id)).toHaveLength(4));
     events = await eventsFor(h, id);
     const renewal = events[3];
@@ -209,9 +219,9 @@ describe("the fake provider's subscriptions", () => {
     const h = await host();
     const id = unique("sbs");
     const sub = await started(h, id);
-    await advanceFakeSubscription(env as never, sub.ref, "fail");
-    await advanceFakeSubscription(env as never, sub.ref, "retry_fail");
-    await advanceFakeSubscription(env as never, sub.ref, "give_up");
+    await advanceFake(sub.ref, "fail");
+    await advanceFake(sub.ref, "retry_fail");
+    await advanceFake(sub.ref, "give_up");
     await vi.waitFor(async () => expect(await eventsFor(h, id)).toHaveLength(6));
     const events = (await eventsFor(h, id)).slice(2);
     expect(events.map((e) => e.trigger)).toEqual([
@@ -232,7 +242,7 @@ describe("the fake provider's subscriptions", () => {
     const h = await host();
     const id = unique("sbs");
     const sub = await started(h, id);
-    await advanceFakeSubscription(env as never, sub.ref, "action_required");
+    await advanceFake(sub.ref, "action_required");
     await vi.waitFor(async () => expect(await eventsFor(h, id)).toHaveLength(4));
     const event = (await eventsFor(h, id))[3];
     expect(event?.trigger).toBe("invoice_action_required");
@@ -322,7 +332,7 @@ describe("the fake provider's subscriptions", () => {
       { customerRef: "fcus_abc", returnUrl: RETURN_URL },
     ])) as PaymentsPortal;
     expect(portal.url).toMatch(/\/fake\/portal\/fcus_abc$/);
-    const page = await exports.default.fetch(new Request(portal.url));
+    const page = await paymentsFetch(new Request(portal.url));
     expect(page.headers.get("x-frame-options")).toBe("DENY");
     expect(await page.text()).toContain("Nothing can be cancelled or changed");
     const { observations } = await h.recorded();
@@ -338,7 +348,7 @@ describe("the fake provider's subscriptions", () => {
     const checkout = (await h.call("createSubscriptionCheckout", [
       subscriptionInput(id),
     ])) as PaymentsCheckout;
-    await exports.default.fetch(
+    await paymentsFetch(
       new Request(checkout.url, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -346,7 +356,7 @@ describe("the fake provider's subscriptions", () => {
         redirect: "manual",
       }),
     );
-    const state = async () => (await fakeLedger(env as never).state()) as FakeLedgerState;
+    const state = async () => (await fakeLedger().state()) as FakeLedgerState;
     const sub = (await state()).subscriptions.find((s) => s.subscriptionId === id);
     if (!sub) throw new Error("no fake subscription");
     const receipt = (await h.call("updateCustomerEmail", [
@@ -863,7 +873,7 @@ describe("the Stripe provider's subscriptions", () => {
           body,
           Math.floor(Date.now() / 1000),
         );
-        return exports.default.fetch(
+        return paymentsFetch(
           new Request("https://crm.example.com/gatekeeper/payments/in/stripe", {
             method: "POST",
             headers: { "content-type": "application/json", "stripe-signature": header },
@@ -878,9 +888,7 @@ describe("the Stripe provider's subscriptions", () => {
       expect(await ignored.json()).toMatchObject({ ok: true, ignored: true });
       fetchSpy.mockRejectedValueOnce(new Error("network"));
       expect((await deliver(unique("evt_down"))).status).toBe(500);
-      const status = await env.PAYMENTS_EVENTS.get(
-        env.PAYMENTS_EVENTS.idFromName("stripe"),
-      ).status();
+      const status = await providerStats("stripe");
       expect(status.ignored?.foreign).toBeGreaterThanOrEqual(1);
     } finally {
       fetchSpy.mockRestore();

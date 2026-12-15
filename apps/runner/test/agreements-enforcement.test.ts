@@ -17,7 +17,6 @@
 // The generic rules (the race, every bump, HTTP, the assistant and MCP) are in
 // packages/core/test/agreement-enforcement.test.ts. All text is fixture text.
 
-import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -29,11 +28,15 @@ import {
   runWaitlistDue,
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { env } from "@composable-os/db/testing/env";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
+import { waitDelivered } from "./jobs.ts";
 
 const packFiles = (glob: Record<string, string>) =>
   Object.fromEntries(
@@ -104,9 +107,7 @@ const shippedHost: ExtensionHost = {
 };
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 const RETURN = "https://gym.test/classes";
 const HOUR = 3_600_000;
 const CLASS = "bookings.class";
@@ -583,7 +584,7 @@ describe("a visitor's drop-in (criterion 6)", () => {
       guest,
     );
     await payUrl(checkout.url);
-    await vi.waitFor(
+    await waitDelivered(
       async () => {
         const o = await rawSql.first<{ state: string; person_id: string | null }>(
           "SELECT state, person_id FROM core_order WHERE id = ?",
@@ -614,7 +615,7 @@ describe("the review of PR #280 on the shipped packs", () => {
       guest,
     );
     await payUrl(checkout.url);
-    await vi.waitFor(
+    await waitDelivered(
       async () =>
         expect((await get(BOOKING, bought.bookingId)).person).toBe(kid.principal.personId),
       { timeout: 15_000 },
@@ -665,7 +666,7 @@ describe("the review of PR #280 on the shipped packs", () => {
     }
     expect((await get(BOOKING, bought.bookingId)).state).toBe("expired");
     await payUrl(checkout.url);
-    await vi.waitFor(
+    await waitDelivered(
       async () => {
         const late = await run<{ items: { orderId: string }[] }>("order.paidLate", {}, staff());
         expect(late.items.map((i) => i.orderId)).toContain(bought.orderId);

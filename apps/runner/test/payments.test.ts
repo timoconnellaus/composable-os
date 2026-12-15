@@ -7,7 +7,6 @@
 // 0435), so the paid order grants a ticket per place, and the refund voids them. As a runtime
 // extension it is refused; it is reconciled as a shipped one would be.
 
-import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
   applyPlan,
@@ -16,13 +15,17 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { manifestSchema, toManifest } from "@composable-os/sdk";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import boxOfficeExtension from "../../../packages/core/test/fixtures/boxoffice/index.ts";
 import courseExtension from "../../../packages/core/test/fixtures/onlinecourse/index.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, install, unique } from "./helpers.ts";
+import { waitDelivered } from "./jobs.ts";
 
 const boxOffice = Object.values(
   import.meta.glob<string>("../../../packages/core/test/fixtures/boxoffice/index.ts", {
@@ -33,9 +36,7 @@ const boxOffice = Object.values(
 )[0] as string;
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 const RETURN = "https://shop.test/thanks";
 
 let admin: ActingUser;
@@ -186,9 +187,12 @@ describe("paid only by the provider's verified webhook (criterion 4)", () => {
     const paid = await pay(checkout.url);
     expect(paid.status).toBe(303);
     expect(paid.headers.get("location")).toBe(RETURN);
-    await vi.waitFor(async () => expect((await view(order.id, order.token)).state).toBe("paid"), {
-      timeout: 15_000,
-    });
+    await waitDelivered(
+      async () => expect((await view(order.id, order.token)).state).toBe("paid"),
+      {
+        timeout: 15_000,
+      },
+    );
 
     // Paying again (a replayed delivery) is acknowledged and changes nothing.
     await pay(checkout.url);
@@ -237,9 +241,12 @@ describe("refunds (criterion 8)", () => {
   it("waits for a person, is sent on approval, and refunds only when the provider confirms", async () => {
     const { order, checkout } = await startAndOpen();
     await pay(checkout.url);
-    await vi.waitFor(async () => expect((await view(order.id, order.token)).state).toBe("paid"), {
-      timeout: 15_000,
-    });
+    await waitDelivered(
+      async () => expect((await view(order.id, order.token)).state).toBe("paid"),
+      {
+        timeout: 15_000,
+      },
+    );
 
     const asked = (await invokeByName(
       "order.refund",
@@ -253,7 +260,7 @@ describe("refunds (criterion 8)", () => {
     expect((await view(order.id, order.token)).state).toBe("paid");
 
     await invokeByName("approval.approve", { actionIds: [actionId] }, staff(admin));
-    await vi.waitFor(
+    await waitDelivered(
       async () => expect((await view(order.id, order.token)).state).toBe("refunded"),
       { timeout: 15_000 },
     );
@@ -339,9 +346,12 @@ describe("tax at checkout through the fake provider (stage 42 criteria 11 and 12
     const page = await (await runner.gatekeeperFetch("payments", new Request(checkout.url))).text();
     expect(page).not.toContain('name="country"');
     expect((await payFrom(checkout.url)).status).toBe(303);
-    await vi.waitFor(async () => expect((await view(order.id, order.token)).state).toBe("paid"), {
-      timeout: 15_000,
-    });
+    await waitDelivered(
+      async () => expect((await view(order.id, order.token)).state).toBe("paid"),
+      {
+        timeout: 15_000,
+      },
+    );
     const row = await rawSql.first(
       "SELECT tax_amount, tax_country FROM core_order_payment WHERE order_id = ?",
       order.id,
@@ -366,9 +376,12 @@ describe("tax at checkout through the fake provider (stage 42 criteria 11 and 12
     expect((await payFrom(checkout.url)).status).toBe(400);
     // From Australia, where the fake provider is registered at 10%: 9900 - round(9900 / 1.1).
     expect((await payFrom(checkout.url, "AU")).status).toBe(303);
-    await vi.waitFor(async () => expect((await view(order.id, order.token)).state).toBe("paid"), {
-      timeout: 15_000,
-    });
+    await waitDelivered(
+      async () => expect((await view(order.id, order.token)).state).toBe("paid"),
+      {
+        timeout: 15_000,
+      },
+    );
     const paid = (await invokeByName("order.get", { id: order.id }, staff(admin))) as {
       total: number;
       paid: number;
@@ -382,7 +395,7 @@ describe("tax at checkout through the fake provider (stage 42 criteria 11 and 12
     // From the United States, where it is not registered: no tax, and the order says zero.
     const elsewhere = await buyCourse();
     await payFrom(elsewhere.checkout.url, "US");
-    await vi.waitFor(
+    await waitDelivered(
       async () =>
         expect((await view(elsewhere.order.id, elsewhere.order.token)).state).toBe("paid"),
       { timeout: 15_000 },
@@ -403,7 +416,7 @@ describe("tax at checkout through the fake provider (stage 42 criteria 11 and 12
       { actionIds: [asked.refunds[0]?.pendingActionId] },
       staff(admin),
     );
-    await vi.waitFor(
+    await waitDelivered(
       async () => expect((await view(order.id, order.token)).state).toBe("refunded"),
       { timeout: 15_000 },
     );

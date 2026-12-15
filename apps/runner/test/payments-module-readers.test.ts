@@ -2,11 +2,9 @@
 // action a person approves, presenting a payment on it, and the fake reader's page delivering
 // signed events, all through the real facet, routes and event Durable Object.
 
-import { env, exports } from "cloudflare:workers";
-import type { ActionDescription } from "@composable-os/gatekeeper-interface/gatekeeper";
 import { describe, expect, it, vi } from "vitest";
-import { type FakeLedgerState, fakeLedger } from "../src/fake.js";
-import { signatureHeader } from "../src/signature.js";
+import type { FakeLedgerState } from "../../../packages/gatekeeper-payments/src/fake.ts";
+import { signatureHeader } from "../../../packages/gatekeeper-payments/src/signature.ts";
 import type {
   PaymentsEvent,
   PaymentsPayment,
@@ -14,20 +12,16 @@ import type {
   PaymentsReader,
   PaymentsReaderChangeReceipt,
   PaymentsRefundReceipt,
-} from "../src/types.js";
+} from "../../../packages/gatekeeper-payments/src/types.ts";
+import type { ActionDescription } from "../src/connections/gatekeeper.ts";
+import { fakeLedger, host as openHost, paymentsFetch, unique } from "./payments-module.ts";
 
 const BASE = "https://crm.example.com/gatekeeper/payments";
 const FAKE_SECRET = "fake-payments-test-secret";
 
-let counter = 0;
-function unique(prefix: string): string {
-  return `${prefix}_${Date.now().toString(36)}${(counter++).toString(36)}`;
-}
-
 /** A session with the hook bound; the host's own orders call unless `asHost` is false. */
 async function host(asHost = true) {
-  const stub = env.TEST_HOST.getByName(unique("host"));
-  await stub.open("fake", asHost);
+  const stub = await openHost("fake", asHost);
   await stub.bindAndEnable();
   return stub;
 }
@@ -75,7 +69,7 @@ function readerUrl(readerRef: string): string {
 }
 
 function atReader(readerRef: string, outcome: string): Promise<Response> {
-  return exports.default.fetch(
+  return paymentsFetch(
     new Request(readerUrl(readerRef), {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -101,7 +95,7 @@ async function readerEventsFor(h: Host, readerRef: string): Promise<ReaderEvent[
 }
 
 async function ledger(): Promise<FakeLedgerState> {
-  return (await fakeLedger(env as never).state()) as FakeLedgerState;
+  return (await fakeLedger().state()) as FakeLedgerState;
 }
 
 describe("registering a card reader", () => {
@@ -220,7 +214,7 @@ describe("a payment on a fake reader", () => {
     expect(await paymentsFor(h, orderId)).toEqual([]);
     expect(((await h.call("getPayment", [presented.ref])) as PaymentsPayment).status).toBe("open");
 
-    const page = await exports.default.fetch(new Request(readerUrl(reader.ref)));
+    const page = await paymentsFetch(new Request(readerUrl(reader.ref)));
     expect(page.status).toBe(200);
     expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     const html = await page.text();
@@ -247,9 +241,9 @@ describe("a payment on a fake reader", () => {
       paymentRef: presented.ref,
       occurredAt: expect.stringMatching(/^\d{4}-/),
     });
-    expect(
-      await (await exports.default.fetch(new Request(readerUrl(reader.ref)))).text(),
-    ).toContain("Waiting for a payment");
+    expect(await (await paymentsFetch(new Request(readerUrl(reader.ref)))).text()).toContain(
+      "Waiting for a payment",
+    );
   });
 
   it("a decline leaves it unpaid with a reader event, and the same presentation may try again", async () => {
@@ -365,7 +359,7 @@ describe("a payment on a fake reader", () => {
     const reader = await registered(h);
     const orderId = unique("ord");
     await h.call("presentPayment", [presentInput(orderId, reader.ref)]);
-    const odd = await exports.default.fetch(
+    const odd = await paymentsFetch(
       new Request(readerUrl(reader.ref), {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -377,7 +371,7 @@ describe("a payment on a fake reader", () => {
     await vi.waitFor(async () => expect(await paymentsFor(h, orderId)).toHaveLength(1));
     expect((await paymentsFor(h, orderId))[0]?.amount).toBe(450);
     expect((await atReader(reader.ref, "steal")).status).toBe(400);
-    const crossSite = await exports.default.fetch(
+    const crossSite = await paymentsFetch(
       new Request(readerUrl(reader.ref), {
         method: "POST",
         headers: {
@@ -388,9 +382,7 @@ describe("a payment on a fake reader", () => {
       }),
     );
     expect(crossSite.status).toBe(403);
-    expect((await exports.default.fetch(new Request(`${BASE}/fake/reader/frd_nope`))).status).toBe(
-      404,
-    );
+    expect((await paymentsFetch(new Request(`${BASE}/fake/reader/frd_nope`))).status).toBe(404);
   });
 
   it("a card-present payment is refunded through the existing refund", async () => {
@@ -424,7 +416,7 @@ describe("the fake reader webhook", () => {
     const body = (data: Record<string, unknown>) =>
       JSON.stringify({ id: unique("fevt"), type: "reader.action_failed", created: 1, data });
     const post = async (text: string, secret = FAKE_SECRET) =>
-      exports.default.fetch(
+      paymentsFetch(
         new Request(`${BASE}/in/fake`, {
           method: "POST",
           headers: {

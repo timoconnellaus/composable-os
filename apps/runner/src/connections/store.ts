@@ -4,7 +4,7 @@
 import { newId } from "@composable-os/core";
 import { JOBS_CHANNEL } from "@composable-os/core/queue";
 import type { CrmDb } from "@composable-os/db";
-import { jsonColumn } from "@composable-os/db";
+import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { notifyStatement } from "@composable-os/db/notify";
 import { sql } from "kysely";
 import type { ActionStatus, InboundEvent, Journal, Secrets, Store } from "./gatekeeper.ts";
@@ -26,7 +26,8 @@ export function stateStore(db: CrmDb, connectionId: string, part: string): Store
         .where("part", "=", part)
         .where("key", "=", key)
         .executeTakeFirst();
-      return row ? (jsonColumn(row.value) as T) : null;
+      // A bare string is a value too (an id the fake provider keeps): never parsed again.
+      return row ? jsonColumnOf<T>(db, row.value) : null;
     },
     async put(key, value) {
       const at = now();
@@ -62,7 +63,7 @@ export function stateStore(db: CrmDb, connectionId: string, part: string): Store
         .where("part", "=", part);
       if (prefix) query = query.where(sql<boolean>`starts_with(key, ${prefix})`);
       const rows = await query.orderBy("key").execute();
-      return rows.map((r) => [r.key, jsonColumn(r.value) as T] as [string, T]);
+      return rows.map((r) => [r.key, jsonColumnOf<T>(db, r.value)] as [string, T]);
     },
   };
 }

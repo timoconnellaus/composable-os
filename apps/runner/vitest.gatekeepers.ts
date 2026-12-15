@@ -12,12 +12,7 @@ import { build } from "esbuild";
  * system's (stage 65, packages/gatekeeper-booking-system/src/fake-worker.ts), bound only here and
  * in local development.
  */
-export type GatekeeperName =
-  | "email-send"
-  | "payments"
-  | "text"
-  | "accounting-fake"
-  | "booking-system-fake";
+export type GatekeeperName = "email-send" | "text" | "accounting-fake" | "booking-system-fake";
 
 const FAKE_ENTRIES: Partial<Record<GatekeeperName, string>> = {
   "accounting-fake": "../../packages/gatekeeper-accounting/src/fake-worker.ts",

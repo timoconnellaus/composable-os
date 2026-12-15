@@ -150,6 +150,10 @@ export const MODULE_STATE = {
     "independent",
     "the fake provider's mailboxes by address: development and tests only, never on a host of many clients (ADR 0616)",
   ],
+  "apps/runner/src/connections/modules/payments.ts#sending": [
+    "independent",
+    "the fake payments provider's deliveries on their way, so a test can wait for them: development and tests only, never on a host of many clients (ADR 0616); holds no record",
+  ],
   "apps/runner/src/automations/engine.ts#engines": [
     "client",
     "each scope's workflow engine, by the scope's database handle (stage 68 step 8)",
@@ -413,6 +417,11 @@ export const MODULE_STATE = {
   "packages/sdk/src/testing.ts#sequence": [
     "independent",
     "the SDK's test harness's id counter; never in a Worker",
+  ],
+
+  "packages/gatekeeper-payments/src/kv.ts#lanes": [
+    "independent",
+    "the last call waiting on each fake payments ledger, so its calls run one at a time: a promise's tail, no record; the fake is never on a host of many clients (ADR 0616)",
   ],
 
   // --- gatekeepers: their Workers serve every client's connections --------------------------

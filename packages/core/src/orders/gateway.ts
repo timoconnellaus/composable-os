@@ -17,7 +17,7 @@ import type {
 } from "../integrations/runtime.ts";
 import type { CheckoutTax } from "./tax.ts";
 
-/** The vendor of the payments gatekeeper (`GATEKEEPER_PAYMENTS`, `/gatekeeper/payments/*`). */
+/** The vendor of the payments gatekeeper (a connections process module, `/gatekeeper/payments/*`). */
 export const PAYMENTS_VENDOR = "payments";
 export const PAYMENTS_RESOURCE_PATTERN = "payments://merchant/:provider";
 /** The outbound action kind of a refund. Never auto-applied; approved only by a person. */
