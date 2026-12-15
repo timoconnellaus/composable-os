@@ -8,7 +8,6 @@ import {
   keepBucketApart,
   keepLiveSocketsApart,
   keepLoaderApart,
-  keepObjectsApart,
   keepRunnerApart,
   keepScopedApart,
 } from "./client-bindings.ts";
@@ -142,11 +141,6 @@ export const BINDING_WRAPPERS: ReadonlyArray<{
     },
     // Stage 66 step 4 (client-bindings.ts, ADR 0615).
     { applies: named("BLOBS"), wrap: keepBucketApart as BindingWrapper },
-    {
-      applies: named("INTEGRATION_HOST", "FAKE_ACCOUNT", "FAKE_PROVIDER"),
-      wrap: ((namespace: DurableObjectNamespace, client: ClientId, context: WrapperContext) =>
-        keepObjectsApart(namespace, client, context.objectNamer)) as BindingWrapper,
-    },
     { applies: named("RUNNER"), wrap: keepRunnerApart as BindingWrapper },
     // Review of #520, M3, and stage 69 decision 13: the client's own sandbox function.
     { applies: named("SANDBOX"), wrap: keepLoaderApart as BindingWrapper },

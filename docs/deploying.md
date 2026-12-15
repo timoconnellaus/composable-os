@@ -695,12 +695,12 @@ secrets. Non-interactive use (CI):
 
 ```sh
 npx @composable-os/cli install --yes --token "$CF_TOKEN" --account "$CF_ACCOUNT_ID" \
-  --hostname crm.example.com --gatekeepers slack \
-  --secret crm-gatekeeper-slack:CLIENT_ID=… --secret crm-gatekeeper-slack:CLIENT_SECRET=…
+  --hostname crm.example.com
 ```
 
-Gatekeepers (integrations, ADR 0169) are optional: add them with `--gatekeepers` (now or on a later
-re-run) and enable them in Settings → Platform → Integrations.
+Gatekeepers (integrations, ADR 0169) were optional Workers added with `--gatekeepers`. Since stage
+73 every gatekeeper is a module of the connections process in the host image (ADR 1314), so a
+release has none to add; enable them in Settings → Platform → Integrations.
 
 `--location oc` asks Cloudflare to create the buckets in Oceania where it can: a preference, not a
 guarantee, set at the first install only. Where the database is, is the provider's (choose its

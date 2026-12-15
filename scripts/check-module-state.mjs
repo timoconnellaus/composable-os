@@ -37,7 +37,6 @@ const BUNDLED_PACKAGES = [
   "client",
   "core",
   "db",
-  "mcp-shared",
   "pdf",
   "product",
   "sdk",

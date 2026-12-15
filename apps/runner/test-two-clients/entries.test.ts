@@ -2,14 +2,8 @@
 // client and runs on that client's environment; the methods on the runner itself refuse; its
 // background work (jobs, stage 68 step 8) is each client's own and runs only for clients served;
 // the extension workspace, and the Worker Loader's tool isolates, are each client's own.
-import { createExecutionContext, env, runInDurableObject } from "cloudflare:test";
-import {
-  type ActingUser,
-  AUTOMATION_EVENT_KIND,
-  invokeByName,
-  newId,
-  vendorBinding,
-} from "@composable-os/core";
+import { createExecutionContext, env } from "cloudflare:test";
+import { type ActingUser, AUTOMATION_EVENT_KIND, invokeByName, newId } from "@composable-os/core";
 import { enqueue, runDue } from "@composable-os/core/queue";
 import {
   clientObjectName,
@@ -17,14 +11,12 @@ import {
   RUNNER_METHODS,
 } from "@composable-os/db/client-bindings";
 import {
-  gatekeeperOffered,
   isRunnerCaller,
-  perClientMissing,
   propsClientEnvironment,
   RUNNER_CALLER,
   runnerCallerProps,
 } from "@composable-os/db/client-entries";
-import { clientOf, environmentFor } from "@composable-os/db/client-environment";
+import { environmentFor } from "@composable-os/db/client-environment";
 import {
   CLIENT_OBJECT,
   ClientDurableObject,
@@ -40,7 +32,6 @@ import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runnerJobKinds } from "../src/automations/engine.ts";
 import { inClientScope } from "../src/client-scope.ts";
-import { availableVendors, hostFor, integrationRuntime } from "../src/integrations/runtime.ts";
 import Runner, { ClientRunner, extensionHost } from "../src/runner.ts";
 
 const { a, b, paused, behind } = TWO_CLIENTS;
@@ -343,231 +334,10 @@ describe("the runner's way to the clients' databases", () => {
   });
 });
 
-describe("gatekeepers on a many-client host (B1)", () => {
-  /** A gatekeeper binding the suite can see the use of: every method records and answers. */
-  const fakeGatekeeper = (name: string) => ({ fetch: async () => new Response(name) });
-  const every = [
-    "google",
-    "microsoft",
-    "slack",
-    "slack-post",
-    "mcp",
-    "email",
-    "email-send",
-    "zoominfo",
-    "websearch",
-    "webhook",
-    "payments",
-    "text",
-  ];
-  const withGatekeepers = () =>
-    ({
-      ...(env as unknown as Env),
-      ...Object.fromEntries(every.map((v) => [vendorBinding(v), fakeGatekeeper(v)])),
-    }) as unknown as Env;
-
-  it("offers no gatekeeper that holds one account for every client, and every other one", async () => {
-    const host = withGatekeepers();
-    for (const id of [a.id, b.id]) {
-      const admitted = await environmentFor(host, id);
-      if (!admitted.served) throw new Error("served");
-      const offered = availableVendors(admitted.env).sort();
-      // Email sending takes each client's own verified sender domains (ADR 0616, "Email sending
-      // per client"); both suite clients have one.
-      expect(offered).toEqual(
-        [
-          "email-send",
-          "google",
-          "mcp",
-          "microsoft",
-          "slack",
-          "slack-post",
-          "websearch",
-          "zoominfo",
-        ].sort(),
-      );
-      for (const vendor of ["payments", "text", "webhook", "email"]) {
-        // Not in the client's environment at all, and the reason says why.
-        expect(vendorBinding(vendor) in admitted.env, vendor).toBe(false);
-        const why = gatekeeperOffered(admitted.env, vendorBinding(vendor));
-        expect(why).toEqual({
-          offered: false,
-          why: expect.stringMatching(/not available on this host yet/),
-        });
-      }
-    }
-    // A single-client deployment offers every bound gatekeeper, as before.
-    const single = Object.fromEntries(
-      every.map((v) => [vendorBinding(v), fakeGatekeeper(v)]),
-    ) as unknown as Env;
-    expect(availableVendors(single).sort()).toEqual([...every].sort());
-  });
-
-  it("the callback door reaches only a shared gatekeeper's own fetch, from the app's binding", async () => {
-    const host = withGatekeepers();
-    const door = new Runner(fromApp(), host) as unknown as {
-      gatekeeperCallback(vendor: string, request: Request): Promise<Response>;
-    };
-    const at = (vendor: string) =>
-      door.gatekeeperCallback(vendor, new Request(`https://callbacks.test/gatekeeper/${vendor}/x`));
-    expect(await (await at("google")).text()).toBe("google");
-    expect(await (await at("email-send")).text()).toBe("email-send");
-    for (const vendor of ["payments", "text", "webhook", "email", "nobody"]) {
-      expect((await at(vendor)).status, vendor).toBe(404);
-    }
-    const stranger = new Runner(createExecutionContext(), host) as unknown as typeof door;
-    await expect(
-      stranger.gatekeeperCallback(
-        "google",
-        new Request("https://callbacks.test/gatekeeper/google/x"),
-      ),
-    ).rejects.toThrow(/only to the host's own app/);
-  });
-
-  it("a connection of gym-a's is not one of gym-b's: B cannot use, enable or replace it", async () => {
-    const host = withGatekeepers();
-    const admittedA = await environmentFor(host, a.id);
-    const admittedB = await environmentFor(host, b.id);
-    if (!admittedA.served || !admittedB.served) throw new Error("served");
-    const connectionId = `conn_${crypto.randomUUID().replace(/-/g, "")}`;
-    const admin = await adminIn(admittedA.env);
-    const now = new Date().toISOString();
-    await asD1(admittedA.env.DB)
-      .prepare(
-        "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, created_at, updated_at) VALUES (?, 'google', 'org', ?, 'A mail', 'connecting', ?, ?)",
-      )
-      .bind(connectionId, admin.id, now, now)
-      .run();
-    // B's runtime reaches B's object of that name, which has no such connection: every way in
-    // (its resources, a call, a hook's start, a sync) is refused, and A's object is untouched.
-    const runtimeB = integrationRuntime(admittedB.env);
-    await expect(
-      (async () => await hostFor(admittedB.env, connectionId).supportedResources())(),
-    ).rejects.toThrow(/No connection/);
-    await expect(
-      (async () => await hostFor(admittedB.env, connectionId).startHook("hook-1"))(),
-    ).rejects.toThrow();
-    await expect(
-      (async () => await hostFor(admittedB.env, connectionId).setSync({} as never))(),
-    ).rejects.toThrow();
-    expect(typeof runtimeB.startConnect).toBe("function");
-    // A's own object knows it.
-    const meta = await asD1(admittedA.env.DB)
-      .prepare("SELECT id FROM core_integration_connection WHERE id = ?")
-      .bind(connectionId)
-      .first<{ id: string }>();
-    expect(meta?.id).toBe(connectionId);
-  });
-});
-
-/** What a client object's call ends in: its error's message, or "answered". */
-async function outcome(namespace: DurableObjectNamespace, name: string): Promise<string> {
-  try {
-    await (
-      namespace.getByName(name) as unknown as { supportedResources(): Promise<unknown> }
-    ).supportedResources();
-    return "answered";
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-}
-
+// The runner binds no Durable Object since stage 73 step 9 (the integration host was the last):
+// the client-object checks that used it went with it, and what is left is the minted props and a
+// client object's class (Probe, below).
 describe("Durable Objects, Workflows and minted entrypoints decide their client themselves", () => {
-  it("an object refuses a name with no client, or a client the registry does not have", async () => {
-    // A call the object takes answers that there is no such connection; a refused one never
-    // reaches it. (The integration host stands for every client object here: Code Mode's gate,
-    // which did, is a lease row since stage 68 step 4.)
-    const raw = (env as unknown as Env).INTEGRATION_HOST;
-    const reached = /No connection/;
-    // Refused before the object is reached (`named <client>:<name>`, or not decided), never answered.
-    await expect(outcome(raw, "user-1")).resolves.toMatch(/: refused$/);
-    await expect(outcome(raw, "gym-nobody:user-1")).resolves.not.toMatch(reached);
-    // With the raw namespace, code without the host's key cannot name a client's object: the
-    // plain `<client>:<name>`, a made-up proof and another name's proof are refused (S1).
-    await expect(outcome(raw, `${b.id}:user-1`)).resolves.toMatch(/: refused$/);
-    await expect(outcome(raw, `${b.id}:${"0".repeat(32)}:user-1`)).resolves.not.toMatch(reached);
-    const otherProof = clientObjectName(b.id as ClientId, b.generation, "user-9", KEY).split(
-      ":",
-    )[1];
-    await expect(outcome(raw, `${b.id}:${otherProof}:user-1`)).resolves.not.toMatch(reached);
-    await expect(
-      outcome(raw, clientObjectName(a.id as ClientId, a.generation, "user-1", KEY)),
-    ).resolves.toMatch(reached);
-    // Through each client's environment the same caller's name is two objects.
-    const viaA = (await clientEnv(a.id)).INTEGRATION_HOST;
-    const viaB = (await clientEnv(b.id)).INTEGRATION_HOST;
-    await expect(outcome(viaA, "user-2")).resolves.toMatch(reached);
-    await expect(outcome(viaB, "user-2")).resolves.toMatch(reached);
-    expect(viaA.idFromName("user-2").equals(viaB.idFromName("user-2"))).toBe(false);
-  });
-
-  it("an object named for an earlier client of the same id is refused (#515, S3)", async () => {
-    // What gym-a's objects were called before it was removed and added again: another generation.
-    const earlier = clientObjectName(a.id as ClientId, "f6".repeat(16), "user-3", KEY);
-    await expect(outcome((env as unknown as Env).INTEGRATION_HOST, earlier)).resolves.toMatch(
-      /not the host's for its client/,
-    );
-  });
-
-  it("an object's code holds its client's environment only, and signs for its own client only (#515, S2)", async () => {
-    const stub = (await clientEnv(a.id)).INTEGRATION_HOST.getByName("conn-s2");
-    await runInDurableObject(stub as never, async (instance: object) => {
-      // The object reads its client's admission first (the runner's lazy main module is gone,
-      // stage 68 step 7: the runtime holds the object itself).
-      await (instance as Record<symbol, ClientObject<Env>>)[CLIENT_OBJECT]?.refresh();
-      const objectEnv = (instance as { env: Record<string, unknown> }).env;
-      // The host's keys, the registry, every client's databases and the raw namespaces: absent.
-      for (const name of ["COS_BINDING_KEY", "COS_PROPS_KEY", "COS_ROOT_KEY", "REGISTRY"]) {
-        expect(objectEnv[name], name).toBeUndefined();
-        expect(name in objectEnv, name).toBe(false);
-      }
-      expect(Object.keys(objectEnv)).toEqual(Object.keys(await clientEnv(a.id)));
-      expect(objectEnv.COS_CLIENT_ID).toBe(a.id);
-      // It answers as gym-a's environment to the checks that tell one (review of #520, M1).
-      expect(clientOf(objectEnv)).toBe(a.id);
-      expect(perClientMissing(objectEnv, "MCP_RESOURCE_NOT_A_NAME")).toMatch(/each client's own/);
-      // Its namespaces are gym-a's wrappers: the same name through them is gym-a's object.
-      const viaObject = (objectEnv.INTEGRATION_HOST as DurableObjectNamespace).idFromName(
-        "user-s2",
-      );
-      const viaA = (await clientEnv(a.id)).INTEGRATION_HOST.idFromName("user-s2");
-      expect(viaObject.equals(viaA)).toBe(true);
-      // Nothing is written through it.
-      expect(Reflect.set(objectEnv, "REGISTRY", {})).toBe(false);
-      // Its proof is of gym-a, its generation and the parts: there is no client to pass.
-      const owner = (instance as Record<symbol, ClientObject<Env>>)[CLIENT_OBJECT];
-      expect(owner?.proof(PROOF.callback, "conn-s2")).toBe(
-        bindingProof(TEST_PROPS_KEY, PROOF.callback, "live", a.id, a.generation, "conn-s2"),
-      );
-      expect(owner?.proof(PROOF.callback, b.id, "conn-s2")).not.toBe(
-        bindingProof(TEST_PROPS_KEY, PROOF.callback, "live", b.id, b.generation, "conn-s2"),
-      );
-    });
-  });
-
-  it("an object reaches no fake gatekeeper through ctx.exports (review of #520, S3)", async () => {
-    const stub = (await clientEnv(a.id)).INTEGRATION_HOST.getByName("conn-s3");
-    await runInDurableObject(stub as never, async (instance: object) => {
-      const { exports } = (instance as { ctx: { exports: Record<string, DurableObjectNamespace> } })
-        .ctx;
-      // The fake gatekeeper's classes refuse to be built on a host of many clients.
-      // Each through a method it has, so only the refusal can fail the call.
-      for (const [name, method] of [
-        ["FakeAccount", "describe"],
-        ["FakeProvider", "messages"],
-      ] as const) {
-        const namespace = exports[name] as unknown as DurableObjectNamespace;
-        const fake = namespace.get(namespace.idFromName("x")) as unknown as Record<
-          string,
-          () => Promise<unknown>
-        >;
-        await expect((async () => await fake[method]?.())(), name).rejects.toThrow(
-          /never on a host of many clients/,
-        );
-      }
-    });
-  });
-
   it("a gatekeeper's callback reaches only the client its props were minted with, with the host's proof", async () => {
     const host = env as unknown as Env;
     const generation = (client: string) =>
@@ -659,13 +429,6 @@ refreshOnEachCall(Probe);
 describe("a warm object of a client that stops being served (review of #512, M2; #515)", () => {
   it("refuses its next call once the registry pauses the client, and serves again on resume", async () => {
     const registry = twoClientRegistryDb(env);
-    // A warm integration host of gym-b: a call it takes answers that there is no such connection.
-    const host = (await clientEnv(b.id)).INTEGRATION_HOST;
-    const stub = host.getByName("warm-user") as unknown as {
-      supportedResources(): Promise<unknown>;
-    };
-    const call = async () => await stub.supportedResources();
-    await expect(call()).rejects.toThrow(/No connection/);
     // An object of each kind of method, warm: a sync one, an inherited one, one that answers a
     // promise without being an async function (#515: no method is skipped for how it is written).
     const ctx = {
@@ -685,7 +448,6 @@ describe("a warm object of a client that stops being served (review of #512, M2;
     try {
       // The object's isolate reads the registry's stamp at most every 10 seconds.
       await new Promise((resolve) => setTimeout(resolve, 10_500));
-      await expect(call()).rejects.toThrow(/not served now|paused/);
       for (const call of [
         () => probe.sync(),
         () => probe.inheritedSync(),
@@ -701,10 +463,6 @@ describe("a warm object of a client that stops being served (review of #512, M2;
         .run();
     }
     await new Promise((resolve) => setTimeout(resolve, 10_500));
-    // A stub of a reset object stays broken: a new one reaches the object again.
-    await expect(outcome((await clientEnv(b.id)).INTEGRATION_HOST, "warm-user")).resolves.toMatch(
-      /No connection/,
-    );
     expect(await probe.sync()).toBe(1);
   }, 40_000);
 });

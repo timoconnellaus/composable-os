@@ -104,7 +104,7 @@ function IntegrationsPage() {
       <Section
         id="org-connections"
         title="Org connections"
-        description="Shared by everyone, set up by admins: a shared inbox, the company Slack, ZoomInfo."
+        description="Shared by everyone, set up by admins: a shared inbox, payments, a webhook."
       >
         <HostMailNotice />
         {list(

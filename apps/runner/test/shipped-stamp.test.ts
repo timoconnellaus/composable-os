@@ -50,7 +50,7 @@ beforeAll(async () => {
 
 describe("installShipped's record of the last install", () => {
   it("installs a single-client deployment's packs on first use, and records it", async () => {
-    const results = await new ClientRunner(env, env).installShipped();
+    const results = await new ClientRunner(env).installShipped();
     expect(results.length).toBeGreaterThan(0);
     expect(results.some((r) => r.outcome === "installed")).toBe(true);
     expect(results.some((r) => r.outcome === "failed")).toBe(false);
@@ -58,11 +58,11 @@ describe("installShipped's record of the last install", () => {
   });
 
   it("answers from one read once they are installed: no workspace commit, no install", async () => {
-    const before = outcomes(await new ClientRunner(env, env).installShipped());
+    const before = outcomes(await new ClientRunner(env).installShipped());
     let after: { id: string; outcome: string }[] = [];
     expect(
       await committed(async () => {
-        after = await new ClientRunner(withoutLoader(), env).installShipped();
+        after = await new ClientRunner(withoutLoader()).installShipped();
       }),
     ).toBe(false);
     expect(outcomes(after)).toEqual(before);
@@ -76,16 +76,14 @@ describe("installShipped's record of the last install", () => {
     const id = results[0]?.id as string;
     await rawSql.run("UPDATE core_extensions SET commit_oid = 'rolled-back' WHERE id = ?", id);
     // The record no longer matches: the full path runs, and commits to the workspace.
-    expect(await committed(() => new ClientRunner(withoutLoader(), env).installShipped())).toBe(
-      true,
-    );
-    const reinstalled = await new ClientRunner(env, env).installShipped();
+    expect(await committed(() => new ClientRunner(withoutLoader()).installShipped())).toBe(true);
+    const reinstalled = await new ClientRunner(env).installShipped();
     expect(outcomes(reinstalled)[id]).toBe("installed");
     // And recorded again.
     let again: { id: string; outcome: string }[] = [];
     expect(
       await committed(async () => {
-        again = await new ClientRunner(withoutLoader(), env).installShipped();
+        again = await new ClientRunner(withoutLoader()).installShipped();
       }),
     ).toBe(false);
     expect(outcomes(again)[id]).toBe("unchanged");
@@ -93,7 +91,7 @@ describe("installShipped's record of the last install", () => {
 
   it("installs again when the list changed (another COS_PACKS)", async () => {
     const other = { ...withoutLoader(), COS_PACKS: "ticketing" };
-    expect(await committed(() => new ClientRunner(other, env).installShipped())).toBe(true);
+    expect(await committed(() => new ClientRunner(other).installShipped())).toBe(true);
   });
 
   it("records nothing when an install failed, so the next one tries again", async () => {
@@ -103,21 +101,19 @@ describe("installShipped's record of the last install", () => {
     const id = results[0]?.id as string;
     await rawSql.run("UPDATE core_extensions SET commit_oid = 'rolled-back' WHERE id = ?", id);
     // The pack's own install fails (no Worker Loader to check it with): no record is written.
-    const failed = await new ClientRunner(withoutLoader(), env).installShipped();
+    const failed = await new ClientRunner(withoutLoader()).installShipped();
     expect(outcomes(failed)[id]).toBe("failed");
-    expect(await committed(() => new ClientRunner(withoutLoader(), env).installShipped())).toBe(
-      true,
-    );
-    expect(outcomes(await new ClientRunner(env, env).installShipped())[id]).toBe("installed");
+    expect(await committed(() => new ClientRunner(withoutLoader()).installShipped())).toBe(true);
+    expect(outcomes(await new ClientRunner(env).installShipped())[id]).toBe("installed");
   });
 
   it("installs again where the workspace does not hold the recorded commits (review of #559 M1)", async () => {
-    await new ClientRunner(env, env).installShipped();
+    await new ClientRunner(env).installShipped();
     expect(await stamp()).not.toBeNull();
     // The workspace is the client's schema now, so a copied database carries its source; a
     // workspace whose shipped record is gone is one that does not hold it.
     await rawSql.run("UPDATE core_extension_source SET shipped_commit = NULL");
-    expect(await committed(() => new ClientRunner(env, env).installShipped())).toBe(true);
+    expect(await committed(() => new ClientRunner(env).installShipped())).toBe(true);
     // Every shipped pack's code is there at its installed commit.
     const rows = await rawSql.all<{ id: string; commit_oid: string }>(
       "SELECT id, commit_oid FROM core_extensions WHERE source = 'shipped'",

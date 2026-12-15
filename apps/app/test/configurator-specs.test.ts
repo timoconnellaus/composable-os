@@ -43,34 +43,10 @@ function fixture(entry: ConfiguratorEntry): Fixture {
       values: { calendarId: "AAMkAD-calendar" },
       expect: ["Calendar", 'role="combobox"'],
     },
-    "slack/workspace": {
-      ui: { listWorkspaces: () => [{ value: "T123", title: "Acme" }] },
-      values: { teamId: "T123" },
-      expect: ["Workspace", 'role="combobox"'],
-    },
-    "slack/conversation": {
-      values: { teamId: "T123", conversationId: "C123" },
-      expect: ["Workspace", "Conversation", 'role="combobox"'],
-    },
-    "slack/thread": {
-      values: { permalink: "https://acme.slack.com/archives/C123/p123456" },
-      expect: ["Thread permalink", "<input"],
-    },
-    "mcp/server": {
-      ui: {
-        getEndpoint: () => `${entry.resourceUrlPattern.replace("*", "mcp.example.com")}/mcp`,
-        listToolOptions: () => [{ value: "search", title: "search" }],
-      },
-      expect: ["Tools", "All tools", "Choose tools", "Allowed tools"],
-    },
     "email/email": {
       ui: { resourceUrl: (name) => entry.resourceUrlPattern.replace(":user", String(name)) },
       values: { emailName: "alerts" },
       expect: ["Email name", "<input", 'placeholder="alerts"'],
-    },
-    "zoominfo/account": {
-      ui: { resourceUrl: () => "https://api.zoominfo.com/" },
-      expect: ["Whole-account access"],
     },
     "webhook/endpoint": {
       ui: { resourceUrl: (id) => `webhook://endpoint/${String(id)}` },
@@ -110,7 +86,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("every configurator spec", () => {
   it("covers every spec the registry knows", () => {
-    expect(new Set(CONFIGURATORS.map((entry) => entry.spec)).size).toBe(10);
+    expect(new Set(CONFIGURATORS.map((entry) => entry.spec)).size).toBe(5);
   });
 
   for (const entry of CONFIGURATORS) {
@@ -137,21 +113,20 @@ describe("every configurator spec", () => {
 });
 
 describe("the registry", () => {
-  it("maps deployment-specific and catch-all patterns", () => {
+  it("maps deployment-specific and exact patterns", () => {
     expect(
       configuratorEntryFor("email", "https://crm.example.com/gatekeeper/email/mailbox/:user")?.spec,
     ).toBe("email/email");
-    expect(configuratorEntryFor("mcp", "https://*")?.spec).toBe("mcp/server");
-    expect(configuratorEntryFor("mcp", "https://example.com/anything")?.spec).toBe("mcp/server");
-    expect(configuratorEntryFor("slack", "https://*")?.spec).toBe("slack/workspace");
-    expect(configuratorEntryFor("zoominfo", "https://*")?.spec).toBe("zoominfo/account");
     expect(
       configuratorEntryFor("google", "https://calendar.google.com/calendar/:calendarId")?.spec,
     ).toBe("google/calendar");
   });
 
   it("has nothing for unknown vendors or resource types", async () => {
-    expect(configuratorEntryFor("websearch", "https://*")).toBeNull();
+    // Slack, MCP and ZoomInfo went with their gatekeepers (stage 73 step 9).
+    for (const vendor of ["slack", "mcp", "zoominfo", "websearch"]) {
+      expect(configuratorEntryFor(vendor, "https://*"), vendor).toBeNull();
+    }
     expect(configuratorEntryFor("google", "https://example.com/*")).toBeNull();
     expect(await configuratorSpecFor("nobody", "https://*")).toBeNull();
   });
@@ -183,13 +158,13 @@ describe("the rendered form", () => {
   });
 
   it("shows a loading state while it derives values from a resource URL", async () => {
-    const spec = await loadConfiguratorSpec("slack/workspace");
+    const spec = await loadConfiguratorSpec("google/calendar");
     const html = renderToString(
       createElement(ConfiguratorForm, {
         spec,
         ui: fakeUi(),
-        resourceUrlPattern: "https://*",
-        initialResourceUrl: "https://app.slack.com/client/T123",
+        resourceUrlPattern: "https://calendar.google.com/calendar/:calendarId",
+        initialResourceUrl: "https://calendar.google.com/calendar/team@example.com",
         ensureResources: async () => true,
       }),
     );

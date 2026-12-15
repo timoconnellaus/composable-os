@@ -1,7 +1,7 @@
 // A setup file of the runner's Workers suites (stage 68 step 11): the bindings the Node host gives
 // the runner (apps/app/src/node/host.ts) that the Workers test config no longer declares: the rate
 // limits counted in the process (BLOBS is Miniflare's R2 there; vitest.shared.ts says why). For
-// the test files still on the Workers pool (test/on-workers.ts), the products and two-client suites.
+// the products and two-client suites, still on the Workers pool.
 import { env } from "cloudflare:workers";
 import { processRateLimits } from "@composable-os/core/rate-limits";
 

@@ -1,7 +1,8 @@
 // Accounting sync's settings and mapping (stage 61 step 2). Core speaks one accounting contract
-// (`packages/gatekeeper-accounting`, ADR 0880) and never names a system: the books are an org
-// connection of a gatekeeper the catalogue marks `implements: "accounting"`, and a resource bound
-// on it. One settings row (`core_accounting_settings`, id 1); the mapping is per connection, since
+// (ADR 0880) and never names a system: the books are an org connection of a gatekeeper the
+// catalogue marks `implements: "accounting"`, and a resource bound on it. None ships since stage 73
+// step 9 (the accounting gatekeeper and its fake were deleted, ADR 1310 decision 29), so no books
+// can be chosen until one is ported onto the connections process. One settings row (`core_accounting_settings`, id 1); the mapping is per connection, since
 // its refs are the books' own.
 import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";

@@ -9,7 +9,6 @@ import {
   type AutomationTestInput,
   type AutomationTestReport,
   beginProductSetup,
-  CATALOGUE,
   type CodeResult,
   currentProduct,
   type EvaluateResult,
@@ -49,7 +48,6 @@ import {
   sendReadyTexts,
   setDeployedProduct,
   setDeployedTestEnvironment,
-  vendorBinding,
   type WorkingCopy,
   type WorkingCopyOptions,
   type WorkspaceEntry,
@@ -64,11 +62,7 @@ import {
   NoClientError,
   servesManyClients,
 } from "@composable-os/db/client-entries";
-import {
-  envNameUse,
-  refuseFakeGatekeeper,
-  singleClientEnv,
-} from "@composable-os/db/client-environment";
+import { refuseFakeGatekeeper, singleClientEnv } from "@composable-os/db/client-environment";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { clientNameOf, setProductLabel } from "@composable-os/product";
 import { runDeferredDue } from "./automations/dispatch.ts";
@@ -84,9 +78,9 @@ import { Executor, type ExecutorOptions } from "./executor/executor.ts";
 import { packsProblem } from "./extensions/shipped-list.ts";
 import { recordInstall, stampedInstall } from "./extensions/shipped-stamp.ts";
 import { extensionWorkspace } from "./extensions/workspace.ts";
-import { fakeProviderFetch, seedInboxMessage } from "./integrations/fake.ts";
+import { seedInboxMessage } from "./integrations/fake-inbox.ts";
 import { runOrdersTick } from "./integrations/payments.ts";
-import { availableVendors, integrationRuntime } from "./integrations/runtime.ts";
+import { integrationRuntime } from "./integrations/runtime.ts";
 import { runNotificationCron } from "./notifications/deliver.ts";
 import type { PingResult, RunnerRpc } from "./rpc.ts";
 
@@ -133,17 +127,6 @@ export {
   type StartResult,
   startRuns,
 } from "./automations/dispatch.ts";
-export { ConnectCallback, HostHookInitiator } from "./integrations/entrypoints.ts";
-export {
-  FakeAccount,
-  FakeGatekeeper,
-  FakeGatekeeperVendor,
-  FakeHookController,
-  FakeProvider,
-  FakeUser,
-  FakeVerifier,
-} from "./integrations/fake.ts";
-export { IntegrationHost, PaymentSink } from "./integrations/host.ts";
 export type { PingResult, RunnerRpc } from "./rpc.ts";
 /** The client's extension workspace: versions, working copies, the build cache (rows). */
 export {
@@ -193,12 +176,9 @@ export function extensionHost(env: Env, options: ExecutorOptions = {}): Extensio
  */
 export class ClientRunner implements RunnerRpc {
   readonly #env: Env;
-  /** The runner's own `env`: only for the fake gatekeeper, which is a gatekeeper, not a client. */
-  readonly #host: Env;
 
-  constructor(env: Env, host: Env) {
+  constructor(env: Env) {
     this.#env = env;
-    this.#host = host;
   }
 
   async ping(): Promise<PingResult> {
@@ -321,19 +301,12 @@ export class ClientRunner implements RunnerRpc {
       if (new URL(request.url).pathname === "/gatekeeper/fake/inbox" && request.method === "POST") {
         return seedInboxMessage(this.#env, request);
       }
-      // The fake provider's own pages are a gatekeeper's: the connections process's on Node.
-      const connections = connectionsOf(this.#env);
-      if (connections) return passInbound(this.#env, connections, vendor, request);
-      return fakeProviderFetch(this.#host, request);
     }
-    // On Node every gatekeeper's path goes to the connections process unchanged (stage 73).
+    // Every gatekeeper's path, the fake provider's own pages included, goes to the connections
+    // process unchanged (stage 73), so a provider's signature is checked where the secret is.
     const connections = connectionsOf(this.#env);
     if (connections) return passInbound(this.#env, connections, vendor, request);
-    if (!availableVendors(this.#env).includes(vendor)) {
-      return new Response("Not found", { status: 404 });
-    }
-    const binding = (this.#env as unknown as Record<string, Fetcher>)[vendorBinding(vendor)];
-    return binding ? binding.fetch(request) : new Response("Not found", { status: 404 });
+    return new Response("Not found", { status: 404 });
   }
 
   // AutomationHost (ADR 0130): automation.test, run, retry, replay and cancel from cos-app.
@@ -432,7 +405,7 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
 
   /** `method` of the runner's RPC on `env` (a client's, or a draft scope's), in its scope. */
   #runAs(env: Env, method: string, args: unknown[]): unknown {
-    const target = new ClientRunner(env, this.env);
+    const target = new ClientRunner(env);
     const run = (target as unknown as Record<string, (...a: unknown[]) => unknown>)[method];
     if (typeof run !== "function") throw new NoClientError(`${method} is not offered`);
     const result = inClientScope(env, () => run.apply(target, Array.isArray(args) ? args : []));
@@ -442,29 +415,18 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
 
   /**
    * A gatekeeper's request at the deployment's callback address (a many-client host's only, from
-   * the app's binding): its own `fetch`, whose state says whose connection it is for. Never one of
-   * the gatekeepers that hold one account for every client (`ENV_NAMES`), which are offered to no
-   * client; the fake one only when it is on.
+   * the app's binding). The gatekeepers are modules of the connections process (stage 73), whose
+   * state is in each client's schema: a callback here would need the client its state names, and
+   * that routing is not built (stage 73 step 8's deviation 5). Until it is, none answers here.
    */
-  async gatekeeperCallback(vendor: string, request: Request): Promise<Response> {
+  async gatekeeperCallback(_vendor: string, _request: Request): Promise<Response> {
     if (
       !servesManyClients(this.env) ||
       !isRunnerCaller((this.ctx as { props?: unknown }).props, this.env)
     ) {
       throw new NoClientError("gatekeeperCallback is offered only to the host's own app");
     }
-    const notFound = () => new Response("Not found", { status: 404 });
-    if (!CATALOGUE.some((entry) => entry.vendor === vendor)) return notFound();
-    const binding = vendorBinding(vendor);
-    const use = envNameUse(binding);
-    if (use?.use !== "shared") return notFound();
-    if (vendor === "fake") {
-      return this.env.INTEGRATIONS_FAKE_PROVIDER === "true"
-        ? fakeProviderFetch(this.env, request)
-        : notFound();
-    }
-    const gatekeeper = (this.env as unknown as Record<string, Fetcher | undefined>)[binding];
-    return gatekeeper ? gatekeeper.fetch(request) : notFound();
+    return new Response("Not found", { status: 404 });
   }
 
   /**
@@ -476,7 +438,7 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
     if (servesManyClients(this.env)) {
       throw new NoClientError("A many-client host's runner is called as a client: callAs(<id>, …)");
     }
-    return new ClientRunner(singleClientEnv(this.env), this.env);
+    return new ClientRunner(singleClientEnv(this.env));
   }
   ping() {
     return this.#self().ping();

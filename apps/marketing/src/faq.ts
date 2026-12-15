@@ -20,6 +20,6 @@ export const QUESTIONS = [
   },
   {
     q: "Can it connect to the systems we already use?",
-    a: "Yes: email, calendars, Slack, payments and webhooks today, each through a connection you control.",
+    a: "Yes: email, calendars, payments and webhooks today, each through a connection you control.",
   },
 ] as const;

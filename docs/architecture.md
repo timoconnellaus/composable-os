@@ -93,9 +93,9 @@ gatekeepers.
   `HYPERDRIVE` so stage 67's code is unchanged); the fleet's bucket on S3 as `BLOBS`; the rate
   limits the role counts; the Sandbox port as `SANDBOX` (each client's own Lambda function with
   `COS_SANDBOX_FUNCTION_PREFIX`, its runs calling back on the process's door; the local sandbox
-  with `COS_SANDBOX=local`, only in development and tests); the runner's entry as `RUNNER`. What stages 69 to 74 bring
-  (`ASSISTANT`, `AGENT_JOB`, `BUILDER`, `LIVE_ROOM`, `INTEGRATION_HOST`, the fakes) are stand-ins
-  that throw, naming the stage (`src/node/pending.ts`). `cloudflare:workers` resolves to a small
+  with `COS_SANDBOX=local`, only in development and tests); the runner's entry as `RUNNER`. What stages 69 to 74 brought
+  were stand-ins that threw, naming the stage (`src/node/pending.ts`); the list is empty since stage
+  73 step 9 deleted the integration host, the last of them. `cloudflare:workers` resolves to a small
   stand-in (`src/node/workers-shim.ts`) for the classes those parts still declare.
 - **The web process** turns Node's requests into `Request`s and writes the `Response`s back
   (`src/node/http.ts`, `serve.ts`), serves the built client files, and answers a client's own web
@@ -870,16 +870,19 @@ How stage 5 runs automations ([ADR 0130](adr/0130-automation-runtime.md), test m
 
 ### 5. Integrations
 
-All external access goes through **gatekeepers**: reviewed Workers in the repo that own OAuth, expose
-a capability API per resource, journal actions and simulate pending ones. We adopt Cloudflare OS's
-gatekeeper interface and `gatekeeper-kit` rather than inventing our own. Extension code never reaches
-the network directly. `gatekeeper-mcp` lets an admin connect any MCP server at runtime.
+All external access goes through **gatekeepers**: reviewed code in the repo that owns OAuth, exposes
+a capability API per resource and journals actions. We first adopted Cloudflare OS's gatekeeper
+interface and `gatekeeper-kit`, with gatekeepers as Workers; since stage 73 each is a module of the
+connections process on our own interface ([ADR 1314](adr/1314-connections-on-aws-as-built.md)),
+and the vendored interface, kit and the gatekeepers no product used (Slack, Slack posting, MCP,
+ZoomInfo, web search, accounting, the booking system) are deleted (ADR 1310 decision 29). Extension
+code never reaches the network directly.
 
 Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
 [ADR 0114](adr/0114-own-gatekeepers-pickers-and-host-modules.md)):
 
 - **The connections process** (stage 73, [ADR 1310](adr/1310-one-target-aws.md) decision 17): on the
-  Node host the integration host below is replaced, gatekeeper by gatekeeper, by one process per
+  Node host the integration host below was replaced, gatekeeper by gatekeeper, by one process per
   fleet (`COS_ROLE=connections`; `all` runs it inside itself in development) that alone holds
   `CONNECTIONS_KEY`. Web and worker bind `CONNECTIONS`, a local call over the Unix socket
   `COS_CONNECTIONS_SOCKET` (`apps/runner/src/connections/`), and `integrationRuntime` answers core's
@@ -888,8 +891,8 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   are the client's `core_connection_*` tables (migration 1790); its wake-ups are `connection-wake`
   jobs on the queue of our own. Gatekeepers are modules of our own interface
   (`connections/gatekeeper.ts`): the fake provider, the inbound webhooks, payments, texts, email
-  sending, inbound mail and the Google and Outlook calendars so far, the rest still their Workers
-  through the old host until their steps. Inbound mail arrives through Amazon SES receiving in
+  sending, inbound mail and the Google and Outlook calendars; step 9 deleted the old host and the
+  gatekeepers no product used. Inbound mail arrives through Amazon SES receiving in
   Sydney: SES stores the raw message in the deployment's bucket (`inbound-mail/`) and notifies an
   SNS topic, whose signed post the process checks and stores as one event per bound mailbox; the
   event's job parses the message, hands it to `sync.ingest` as a synced mailbox's mail and keeps
@@ -902,23 +905,27 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   (decision 29). An inbound request passes through web
   unchanged; a verified event is stored with its id in one transaction with the `connection-event`
   job that delivers it (at least once, applied once by its id).
-- **Integration host** (the Workers host): one Durable Object per **connection** in `cos-runner`
-  (`INTEGRATION_HOST.getByName(connectionId)`). It holds the gatekeeper account, one facet per bound
-  resource (recreated from its stored class stub after a restart), hook controllers and sync state.
-  The database (`core_integration_connection`) mirrors connections for the UI. Operations reach it through the
-  `IntegrationRuntime` port (`packages/core/src/integrations/runtime.ts`), over RPC from `cos-app`.
-- **Connect flow**: `connection.create` → provider popup → `/gatekeeper/<vendor>/*` (proxied by
-  `cos-app` to the gatekeeper through `cos-runner`) → `/connect/handoff#ticket` →
+- **Integration host** (the Workers host, deleted in stage 73 step 9): one Durable Object per
+  **connection** in `cos-runner` that held the gatekeeper account, one facet per bound resource,
+  hook controllers and sync state. The connections process's `ConnectionHost` does the same over
+  rows. The database (`core_integration_connection`) mirrors connections for the UI. Operations
+  reach the connections process through the `IntegrationRuntime` port
+  (`packages/core/src/integrations/runtime.ts`); a host with none answers that it has no
+  connections process.
+- **Connect flow**: `connection.create` → provider popup → `/gatekeeper/<vendor>/*` (passed by
+  web to the connections process) → `/connect/handoff#ticket` →
   `connection.completeConnect`, which activates the account only for the user who started the flow
   and the popup's nonce.
 - **Outbound actions**: a gatekeeper's `submitAction` is gated as risk `outbound` by action kind and
-  mirrored into the approval queue; approval calls `applyAction` on the facet, in order per facet.
+  mirrored into the approval queue; approval applies it through the gatekeeper, in order per
+  resource.
 - **Sync**: hook-driven, alarm-chunked mail and calendar sync per connection (90 days by default;
   the fake provider has both, Google and Outlook calendars only since stage 73 step 8),
-  written by `sync.ingest` with an indexed external key, bodies in R2 (`cos-blobs`), sharing level per
+  written by `sync.ingest` with an indexed external key, bodies in the client's part of the bucket
+  (`email-bodies/`), sharing level per
   connection, private activities, suggested contacts and job-change suggestions. A 15-minute
   catch-up alarm backs up the hooks; it stops while the connection's credentials are expired and
-  starts again on a reconnect (what each Durable Object costs: [`docs/cloudflare-costs.md`](cloudflare-costs.md)).
+  starts again on a reconnect.
 - **Code**: `integration.call` (MCP), and `codemode:<gatekeeper>` host modules for extension tools and
   Code Mode. From the sandbox a module's call comes back through the door to the host process,
   which calls the connections process as the caller (stage 73 step 7). Only a gatekeeper the host
@@ -933,7 +940,7 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   chooses the recipients from the record (its customer Person, their live guardians, a paid
   order's own address), fills and checks every value, holds anything unusual for a person (a link
   in a name, over 20 a day to one address, an AI's unapproved change, a replay), and
-  writes one `core_routine_mail` row per recipient; the integration host's `sendRoutineMail` sends
+  writes one `core_routine_mail` row per recipient; the connections process's `sendRoutineMessage` sends
   a row's own words through the automation's bound email-send connection, whose `email.routine`
   kind the gate applies without review under Balanced and Autonomous (Cautious and the deploy floor
   still hold it). Off for each pack until a human admin turns it on (until then its emails are
@@ -999,13 +1006,11 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   their choices in My account's Contact preferences (`me.contact.*`); staff record a member's on
   request or from paper (`person.contact.record`, a person only), never lifting a stop.
   **Every other message to people asks too** ([ADR 0678](adr/0678-every-sender-asks-the-consent-register.md)),
-  at the integration host's approval queue, whatever the preset. Which actions send to people,
+  at the connections process's approval queue, whatever the preset. Which actions send to people,
   and to whom, the host decides by vendor and kind from the description the approver sees
-  (`peopleSendOf` in `integrations/sends.ts`): email-send's and the fake outbox's sends, Gmail's
-  and Outlook's sends, Google's and Outlook's calendar invitations (none since stage 73 step 8,
-  whose calendar gatekeepers only read; the cases stay until step 9), and every email address and
-  international number in a connected MCP server's tool call; a machine's send whose recipients
-  the host cannot all see is refused. email-send asks first (`contactCheck`), every send is
+  (`peopleSendOf` in `integrations/sends.ts`): email-send's and the fake outbox's sends (stage 73
+  step 9 dropped the Gmail, Outlook, calendar-invitation and MCP cases with their gatekeepers); a
+  machine's send whose recipients the host cannot all see is refused. email-send asks first (`contactCheck`), every send is
   checked as it is submitted (`contactAtSubmit`), and approving one that waited asks again
   (`contactBlockedMany`, the inbox's page at once). A person's own message asks only the
   suppression list (and reaches a child's own address one to one only); anyone else's declares
@@ -1017,39 +1022,24 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   said); nobody left is the one plain refusal `recipient_stopped`; each refusal is audited
   (`contact.refused`, for people only). The host's own essential mail (sign-in codes, an
   agreement's copy, an order's confirmation, the cooling-off summary, a phone check, staff notices)
-  is exempt. A connected server that addresses people by its own ids cannot be checked.
+  is exempt.
 - **Gatekeepers we wrote**: `gatekeeper-email-send` (its transport is Amazon SES v2 in Sydney,
-  `sesTransport`, signed with the box's role, since stage 71), `gatekeeper-slack-post`,
+  `sesTransport`, signed with the box's role, since stage 71),
   `gatekeeper-webhook`, `gatekeeper-payments`, `gatekeeper-text` (texts, above) and
   `gatekeeper-email-send` (modules of the connections process since stage 73 steps 3 to 6, no
   longer Workers), `gatekeeper-google` and `gatekeeper-microsoft` (the calendars, ours since stage
   73 step 8, in place of the vendored Workers). The vendored inbound `gatekeeper-email` is a module
   too (step 6), on SES receiving.
-  `gatekeeper-accounting` (stage 61, ADR 0880) is the **accounting contract** every accounting
-  gatekeeper serves, not a gatekeeper of its own: the session's types and input checks, the shared
-  facet (`AccountingGatekeeper`, which applies each write once by the host's reference, refuses
-  another currency and a locked day, and voids only the host's own documents), the fake books and
-  the conformance suite. The fake books run as `cos-gatekeeper-accounting-fake` in development and
-  cos-runner's tests only (`wrangler.fake.jsonc`, never released); the catalogue marks an
-  accounting gatekeeper `implements: "accounting"`. **The books are the host's alone**
-  ([ADR 0881](adr/0881-the-accounting-connection-is-the-hosts-alone.md)): the integration host
-  opens a session on such a connection only for `callAsHost` with purpose `accounting` (the
-  system user; its entries apply at once unless the deploy-time floor denies them, as an order's
-  confirmation does), and that purpose opens nothing else. `integration.call`, the host's `call`
-  (which Code Mode and an extension's `codemode:<gatekeeper>` go through) and a code session are
-  refused for every caller (`accounting_host_only`); no `codemode:` module is an accounting
-  gatekeeper. A void (`accounting.void`) is in `ALWAYS_REVIEWED_KINDS` and only a human admin
-  approves it.
-  `gatekeeper-booking-system` (stage 65, ADR 0920) is the **booking-system contract** in the same
-  shape, and read only: the session's types and input checks, the shared facet
-  (`BookingSystemGatekeeper`, which records each read as an observation, copies every answer into
-  the contract's shape and declares no action), the fake booking system and the conformance suite.
-  The fake runs as `cos-gatekeeper-booking-system-fake` in development and cos-runner's tests only;
-  the catalogue marks a booking-system gatekeeper `implements: "booking-system"`. Beside the fake,
-  the **file source** (`file-source.ts`) serves the same contract from files a business exported
-  (people with their memberships and passes; optionally the timetable), with column mapping and a
-  dry run, and `match.ts` holds the matching-by-address rules. No named connector is planned (the
-  owner's decision of 2026-11-24, ADR 0920).
+  The **accounting contract** (stage 61, ADR 0880) and its fake books went with
+  `gatekeeper-accounting` in stage 73 step 9 (decision 29): core's accounting sync (its settings,
+  mapping and outbox, ADRs 0881 and 0882) stays, dormant, since no gatekeeper implements
+  `accounting` and so no books can be chosen. The **booking-system contract** (stage 65, ADR 0920)
+  stays as `packages/booking-system`, a library and no longer a gatekeeper: the session's types and
+  input checks, the **file source** (`file-source.ts`), which serves the contract from files a
+  business exported (people with their memberships and passes; optionally the timetable) with
+  column mapping and a dry run, `match.ts`'s matching-by-address rules and the conformance suite.
+  Core's `outside.*` operations read through it. Its gatekeeper and fake went in step 9. No named
+  connector is planned (the owner's decision of 2026-11-24, ADR 0920).
   The host's **copy** of a business's booking system is core's (`packages/core/src/outside/`,
   migration 1410, ADR 0922), never a pack's: settings (one row, a human admin's), each loaded
   `members` or `timetable` list with its export date and counts, and the outside people (kept only
@@ -1092,13 +1082,13 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   into `webhook` and `syncEvent` automation triggers (ADR 0173), dropping private activities.
 - **Notification delivery** ([ADR 0172](adr/0172-notification-delivery.md)): cos-runner's minute
   cron reads new `core_notifications` rows behind a 30 s lag through a keyset cursor and sends each
-  to the email/Slack channels its recipient chose, escalates unread approval notices and sends the
+  to the email channel (and Slack, dormant since stage 73 step 9) its recipient chose, escalates unread approval notices and sends the
   daily digest ([ADR 0206](adr/0206-daily-digest.md)): changes others made to my records (read once
   a tick through `core_audit_at_idx`), tasks due, approvals waiting and unread notices, as an
   in-app `digest` notification (on by default) and by email when asked for. Every send is claimed in `core_notification_delivery` first and goes through the
-  integration host as a system outbound action on the admin-chosen org email-send / Slack
-  connection, gated like any outbound action. The automation consumer also posts admin channel
-  routes for record events, once per event, route and record.
+  connections process as a system outbound action on the admin-chosen org email-send
+  connection, gated like any outbound action. Admin channel routes (Slack) are dormant: with no
+  Slack gatekeeper there is nothing to post through.
 
 ### 6. Approval pipeline
 
@@ -1639,15 +1629,12 @@ packages/
   create-composable-os/ `cos` (published as @composable-os/cli): the client-repo commands (create, init,
                        deploy, upgrade, add, diff) and the installer: cos install, upgrade / rollback / status,
                        and cos ext check / test in a checkout
-  gatekeeper-interface/ the gatekeeper RPC interface (vendored from cloudflare-os, see UPSTREAMS.md)
-  gatekeeper-kit/      gatekeeper building blocks (vendored)
-  gatekeeper-observability/, gatekeeper-configurator-ui/, mcp-shared/
-                       what the vendored gatekeepers depend on (vendored subsets)
-  gatekeeper-<name>/   gatekeepers: vendored (slack, mcp, email, zoominfo, websearch) and ours
-                       (email-send, slack-post, webhook, payments, text, google and microsoft
-                       calendars). Those moved by stage 73 are modules of the connections process;
-                       the rest are still Workers `cos-gatekeeper-<name>` bound to cos-runner as
-                       GATEKEEPER_<NAME> (docs/integrations.md)
+  gatekeeper-configurator-ui/ the configurator authoring API (vendored from cloudflare-os, see
+                       UPSTREAMS.md)
+  gatekeeper-<name>/   gatekeepers' provider code, each a module of the connections process
+                       (docs/integrations.md): email (vendored types and configurator), email-send,
+                       webhook, payments, text, google and microsoft calendars
+  booking-system/      the booking-system contract, its file source and conformance suite
 hosts/                 what is deployed (stage 81, ADR 1002): @composable-os/hosts, active.ts (COS_HOST)
   fixture/             the platform's own host (stage 92 Part D): active.ts's default, the build's
                        (BUILD_HOST), local dev's and the e2e suite's; never deployed
@@ -1703,8 +1690,9 @@ UPSTREAMS.md           vendored upstream code and the commit each copy tracks
 
 ## Prior art
 
-- [`cloudflare/cloudflare-os`](https://github.com/cloudflare/cloudflare-os): gatekeepers,
-  `gatekeeper-kit`, approval queue with simulation, release bundles and deploy page.
+- [`cloudflare/cloudflare-os`](https://github.com/cloudflare/cloudflare-os): gatekeepers and
+  `gatekeeper-kit` (vendored until stage 73), approval queue with simulation, release bundles and
+  deploy page.
 - [`cloudflare/computer`](https://github.com/cloudflare/computer): the Workspace filesystem and
   git. Its `worker-javascript` backend ran extension code until ADR 0043.
 

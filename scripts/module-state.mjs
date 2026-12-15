@@ -423,14 +423,4 @@ export const MODULE_STATE = {
     "independent",
     "the last call waiting on each fake payments ledger, so its calls run one at a time: a promise's tail, no record; the fake is never on a host of many clients (ADR 0616)",
   ],
-
-  // --- gatekeepers: their Workers serve every client's connections --------------------------
-  "packages/gatekeeper-kit/src/actions.ts#submissions": [
-    "client",
-    "keyed by one connection's journal object",
-  ],
-  "packages/gatekeeper-slack/src/slack-configurators.ts#apiByTarget": [
-    "client",
-    "keyed by the configurator object, one per connection's session",
-  ],
 };

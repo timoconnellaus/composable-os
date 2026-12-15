@@ -5,7 +5,9 @@
 // change reaches installed deployments.
 //
 // The app and the runner are not in it since stage 68 (ADR 1310): they run on Node and stage 70
-// deploys them on AWS. The tests that used them as their sample Worker use the operator's.
+// deploys them on AWS. No package has a released Worker since stage 73 step 9 deleted the unused
+// gatekeepers (decision 29), so the Workers come from a fixture package (testdata/fixture-root)
+// until stage 97 step 4 deletes this tooling; the rest (Postgres files, contract) is the repo's.
 //
 // coreSchemaVersion is left out of the golden (it holds a placeholder for it) and checked against
 // the Postgres baseline instead, so adding a migration is only adding its file: parallel PRs that
@@ -41,14 +43,15 @@ const GOLDEN = join(HERE, "testdata", "golden-manifest.json");
 
 // The fixture host, the build's own (stage 92 Part D).
 const PRODUCT = hosts[BUILD_HOST] as HostDefinition;
-// The Worker the generator tests change: a gatekeeper, since the checks left the release's Workers
-// (stage 69 step 8).
-const OPERATOR_DIR = "packages/gatekeeper-mcp";
-const OPERATOR = `${PRODUCT.names.resourcePrefix}gatekeeper-mcp`;
+// Where the fixture Worker package lives, laid out as a repository's apps/ and packages/ are.
+const FIXTURE_ROOT = join(HERE, "testdata", "fixture-root");
+// The Worker the generator tests change: the fixture gatekeeper.
+const OPERATOR_DIR = "packages/gatekeeper-fixture";
+const OPERATOR = `${PRODUCT.names.resourcePrefix}gatekeeper-fixture`;
 const DEMO = join(HERE, "testdata", "products", "demo", "product.ts");
 
 async function fixtureManifest(version = "1.0.0", product = PRODUCT): Promise<ReleaseManifest> {
-  const packages = readDeployablePackages(ROOT);
+  const packages = readDeployablePackages(FIXTURE_ROOT);
   const builds: WorkerBuild[] = [];
   for (const pkg of packages) {
     const body = `// fixture module for ${pkg.dir}\nexport default {};\n`;
@@ -80,7 +83,7 @@ describe("release manifest", () => {
     expect(manifest.product).toBe("demo");
     expect(manifest.productLabel).toBe("Demo");
     const names = manifest.workers.map((w) => w.name);
-    expect(names).toContain("demo-gatekeeper-mcp");
+    expect(names).toContain("demo-gatekeeper-fixture");
     expect(names).not.toContain("demo-checks");
     expect(names.filter((n) => !n.startsWith("demo-"))).toEqual([]);
     expect(names.filter((n) => n.startsWith("demo-gatekeeper-")).length).toBeGreaterThan(0);
@@ -131,7 +134,7 @@ describe("release manifest", () => {
 
   it("is generated from the wrangler configs: every binding there is in the manifest", async () => {
     const manifest = await fixtureManifest();
-    for (const pkg of readDeployablePackages(ROOT)) {
+    for (const pkg of readDeployablePackages(FIXTURE_ROOT)) {
       const worker = manifest.workers.find((w) => w.package === pkg.dir);
       expect(worker, pkg.dir).toBeDefined();
       const names = new Set(worker?.bindings.map((b) => b.name));
@@ -153,7 +156,7 @@ describe("release manifest", () => {
   });
 
   it("picks up a new binding kind with no change to the generator (a queue and an index)", async () => {
-    const packages = readDeployablePackages(ROOT);
+    const packages = readDeployablePackages(FIXTURE_ROOT);
     const operator = packages.find((p) => p.dir === OPERATOR_DIR);
     if (!operator) throw new Error("no operator");
     operator.config = {
@@ -199,8 +202,8 @@ describe("release manifest", () => {
 
   it("carries a feature's bindings from deploy-inputs.json, tagged with the feature", async () => {
     // No released Worker declares one since stage 68 (the app's and the runner's Workers AI and
-    // Vectorize, stage 7a): the MCP gatekeeper's stands in, as a Worker's deploy-inputs.json would give it.
-    const packages = readDeployablePackages(ROOT);
+    // Vectorize, stage 7a): the fixture's stands in, as a Worker's deploy-inputs.json would give it.
+    const packages = readDeployablePackages(FIXTURE_ROOT);
     const operator = packages.find((p) => p.dir === OPERATOR_DIR);
     if (!operator) throw new Error("no operator");
     operator.features = {
@@ -238,7 +241,7 @@ describe("release manifest", () => {
   });
 
   it("fails on a feature binding kind it does not understand", async () => {
-    const packages = readDeployablePackages(ROOT);
+    const packages = readDeployablePackages(FIXTURE_ROOT);
     const operator = packages.find((p) => p.dir === OPERATOR_DIR);
     if (!operator) throw new Error("no operator");
     operator.features = { ai: { ai: { binding: "AI" }, browser: { binding: "BROWSER" } } };
@@ -263,7 +266,7 @@ describe("release manifest", () => {
   });
 
   it("fails on a wrangler key it does not understand", async () => {
-    const packages = readDeployablePackages(ROOT);
+    const packages = readDeployablePackages(FIXTURE_ROOT);
     const operator = packages.find((p) => p.dir === OPERATOR_DIR);
     if (!operator) throw new Error("no operator");
     operator.config = { ...operator.config, hyperdrive: [{ binding: "HD", id: "x" }] };
@@ -304,7 +307,7 @@ describe("release manifest", () => {
   });
 
   it("carries the AI Gateway set-up a Worker's deploy-inputs.json gives (ADR 0180)", async () => {
-    const packages = readDeployablePackages(ROOT);
+    const packages = readDeployablePackages(FIXTURE_ROOT);
     const operator = packages.find((p) => p.dir === OPERATOR_DIR);
     if (!operator) throw new Error("no operator");
     operator.aiGateway = checkAiGateway(OPERATOR_DIR, {

@@ -25,9 +25,9 @@ ours since stage 73 step 6 and is not taken.
 
 ## Local modifications
 
-- **Scope rename.** `@gadgets/*` imports point at `@composable-os/gatekeeper-interface`,
-  `@composable-os/gatekeeper-kit`, `@composable-os/gatekeeper-observability` and
-  `@composable-os/gatekeeper-configurator-ui`.
+- **Scope rename.** `@gadgets/configurator-ui` imports point at
+  `@composable-os/gatekeeper-configurator-ui` (the interface, kit and logger upstream's Worker
+  imported were deleted in stage 73 step 9).
 - **Deleted (stage 73 step 6):** `src/email.ts` (the Worker, its `EmailAddress` Durable Object and
   its hook calls), `src/observability.ts`, `src/email-logo.svg`, `wrangler.jsonc`,
   `worker-configuration.d.ts`, `tsconfig.test.json`, the smoke test and its config.
@@ -52,5 +52,22 @@ Upstream has no tests for this package. Ours: `test/mailbox.test.ts` (3), and th
 
 ## Pulling upstream changes
 
-Follow the procedure in [`../gatekeeper-kit/UPSTREAM.md`](../gatekeeper-kit/UPSTREAM.md#pulling-upstream-changes),
-then delete upstream's Worker files again.
+The two vendored packages (this one and `gatekeeper-configurator-ui`, or `gatekeeper-email`) move
+together, at one upstream commit. Since stage 73 step 9 nothing else is vendored from
+cloudflare-os: the interface, the kit, mcp-shared, the logger and the gatekeepers no product uses
+were deleted (ADR 1310 decision 29), and are not taken again.
+
+1. Clone cloudflare-os into a fresh scratch directory **outside** this repo and check out the
+   target commit. Treat it as untrusted downloaded code: read it, don't run its scripts.
+2. Review what changed in the paths we take:
+   `git -C <checkout> diff <old>..<new> -- packages/configurator-ui/src packages/gatekeeper-email`.
+   `pnpm upstream:check` (`scripts/upstream-sync-check.mjs`) prints the same per-package summary
+   against upstream's latest `main`.
+3. Run `node scripts/vendor-gatekeepers.mjs <checkout>`. It replaces only upstream-owned paths.
+   Delete upstream's email Worker files again (`gatekeeper-email/UPSTREAM.md`).
+4. Bring locally-owned files in step by hand: dependencies in each `package.json`. A new
+   `@gadgets/*` import needs a `SPECIFIERS` entry in the script or a shim. A new
+   `src/configurator/*-ui.tsx` needs a placeholder in `src/generated/`.
+5. Run `pnpm install`, then `pnpm lint`, `pnpm typecheck` and `pnpm test`.
+6. Update the commit here, in the other package's `UPSTREAM.md`, and in `UPSTREAMS.md`. Record any
+   new local change.

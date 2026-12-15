@@ -1,7 +1,7 @@
 // The upstream sync (scripts/vendor-gatekeepers.mjs) replaces each vendored package's `dirs`
 // wholesale, sparing only the paths on its `keep` list. Files of ours inside those dirs must be
-// kept, or the next sync deletes them (issue #517 follow-up: the kit's upstream-error helper and the
-// gatekeepers' upstream-echo tests).
+// kept, or the next sync deletes them (issue #517 follow-up; since stage 73, inbound mail's own
+// mailbox rules and parser).
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -13,9 +13,6 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 
 /** Files of ours inside a synced dir, by package. */
 const OURS = {
-  "packages/gatekeeper-kit": ["src/upstream-error.ts", "__tests__/upstream-error.test.ts"],
-  "packages/gatekeeper-slack": ["src/upstream-echo.test.ts"],
-  "packages/gatekeeper-websearch": ["__tests__/upstream-echo.test.ts"],
   "packages/gatekeeper-email": ["src/mailbox.ts", "src/parse.ts"],
 };
 

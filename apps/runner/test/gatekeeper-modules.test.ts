@@ -110,8 +110,10 @@ describe("a tool in the sandbox", () => {
   it("is refused a gatekeeper the host does not offer, with the reason", async () => {
     // Installed before what is offered changed (here: installed without a host to ask).
     const id = unique("gkno");
-    await install(admin, id, probe(id, ["fake", "websearch", "google"]));
-    for (const gatekeeper of ["websearch", "google"]) {
+    // Microsoft and Google are modules of the process, offered only with their provider's app
+    // (none here). The deleted gatekeepers are no host module at all (stage 73 step 9).
+    await install(admin, id, probe(id, ["fake", "microsoft", "google"]));
+    for (const gatekeeper of ["microsoft", "google"]) {
       const blind = await op<{ code: string; message: string }>(`x.${id}.callBlind`, {
         gatekeeper,
       });
@@ -132,7 +134,7 @@ describe("a tool in the sandbox", () => {
 describe("a runtime extension that declares a gatekeeper not offered", () => {
   it("fails its check and its install, naming the module", async () => {
     const id = unique("gkdecl");
-    const files = probe(id, ["fake", "websearch"]);
+    const files = probe(id, ["fake", "google"]);
     const checked = await op<{
       ok: boolean;
       issues: { code: string; path: string; message: string }[];
@@ -142,11 +144,13 @@ describe("a runtime extension that declares a gatekeeper not offered", () => {
       expect.objectContaining({
         code: "not_offered",
         path: "permissions.modules.1",
-        message: expect.stringContaining("the Web search gatekeeper is not offered on this host"),
+        message: expect.stringContaining(
+          "the Google Calendar gatekeeper is not offered on this host",
+        ),
       }),
     ]);
     const refused = await refusal(op("extension.install", { id, files }));
-    expect(refused.message).toMatch(/permissions\.modules\.1: codemode:websearch is not available/);
+    expect(refused.message).toMatch(/permissions\.modules\.1: codemode:google is not available/);
     // One that declares only what is offered installs.
     const ok = unique("gkfine");
     await expect(

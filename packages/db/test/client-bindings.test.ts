@@ -83,7 +83,7 @@ describe("every kept-apart name", () => {
     const keptApart = Object.entries(ENV_NAMES)
       .filter(([, use]) => use.use === "kept-apart")
       .map(([name]) => name);
-    expect(keptApart.length).toBeGreaterThan(10);
+    expect(keptApart.length).toBeGreaterThan(5);
     // Stream's token and signing key are strings, kept apart by a host that stamps each upload
     // with its client and refuses another creator (stage 66 step 5, with the Stream host): until
     // then they have no wrapper, so they are absent from every client's environment.

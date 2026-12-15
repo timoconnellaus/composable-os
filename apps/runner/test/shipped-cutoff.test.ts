@@ -47,7 +47,7 @@ describe("an install cut off part way", () => {
     expect(packs.length).toBeGreaterThanOrEqual(2);
     const [first, second] = packs.map((p) => p.id) as [string, string];
     // The first try installs the first pack, then never comes back from the second.
-    void new ClientRunner(cutOffAt(second), env).installShipped();
+    void new ClientRunner(cutOffAt(second)).installShipped();
     for (let i = 0; i < 200 && !(await installed()).includes(first); i += 1) {
       await new Promise((r) => setTimeout(r, 25));
     }
@@ -57,7 +57,7 @@ describe("an install cut off part way", () => {
     ).toBeNull();
     // The next try: the first is left as it is, the rest installed, and the install recorded.
     const results = Object.fromEntries(
-      (await new ClientRunner(env, env).installShipped()).map((r) => [r.id, r.outcome]),
+      (await new ClientRunner(env).installShipped()).map((r) => [r.id, r.outcome]),
     );
     expect(results[first]).toBe("unchanged");
     for (const id of packs.slice(1).map((p) => p.id)) expect(results[id]).toBe("installed");

@@ -1,13 +1,19 @@
 // Stage 61 step 2: accounting sync's records, settings and mapping, and `accounting:manage`.
-// The books are an org connection of a gatekeeper the catalogue marks `implements: "accounting"`
-// (the fake books here); nothing is sent in this step, so the tests read the settings, the mapping,
-// who may change them, and the outbox's own guards in the database.
+// The books are an org connection of a gatekeeper the catalogue marks `implements: "accounting"`;
+// nothing is sent in this step, so the tests read the settings, the mapping, who may change them,
+// and the outbox's own guards in the database.
+//
+// No gatekeeper implements accounting since stage 73 step 9 deleted the accounting gatekeeper and
+// its fake books (decision 29): the sync is dormant, and these tests add a stand-in catalogue entry
+// for the fake books while they run, so what is kept stays tested.
 import { jsonColumn } from "@composable-os/db";
 import { databaseFailure } from "@composable-os/db/errors";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
   type Actor,
+  CATALOGUE,
+  type CatalogueEntry,
   type InvocationContext,
   invoke,
   PERMISSIONS,
@@ -95,7 +101,24 @@ async function resetSettings() {
   await rawSql.run("DELETE FROM core_accounting_post WHERE state != 'sent'");
 }
 
+/** The fake books' catalogue entry, as it was before stage 73 step 9. */
+const FAKE_BOOKS: CatalogueEntry = {
+  vendor: "accounting-fake",
+  title: "Fake books (development)",
+  description: "Fake accounting books, for tests.",
+  connect: "auto",
+  scopes: ["org"],
+  devOnly: true,
+  implements: "accounting",
+};
+
+afterAll(() => {
+  const entries = CATALOGUE as CatalogueEntry[];
+  entries.splice(entries.indexOf(FAKE_BOOKS), 1);
+});
+
 beforeAll(async () => {
+  (CATALOGUE as CatalogueEntry[]).push(FAKE_BOOKS);
   admin = await createUser("admin");
   member = await createUser("member");
   viewer = await createUser("viewer");

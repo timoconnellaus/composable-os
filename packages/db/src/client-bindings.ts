@@ -250,7 +250,7 @@ export function isObjectName(
 const objectIdClient = new WeakMap<DurableObjectId, ClientId>();
 
 /**
- * A Durable Object namespace (INTEGRATION_HOST, FAKE_ACCOUNT, FAKE_PROVIDER), kept apart: every object is named by the
+ * A Durable Object namespace, kept apart: every object is named by the
  * client's namer (`idFromName`, `getByName`), and `get` opens only an id made by a wrapper for the
  * same client. `idFromString` (a hex id says nothing of whose it is) and `newUniqueId` (an object
  * with no name cannot know its client) are refused. The object reads its client from its own name

@@ -7,7 +7,7 @@
 | Licence | Apache-2.0 (`LICENSE`, `NOTICE`) |
 
 The authoring API that gatekeeper resource-configurator modules (`src/configurator/*-ui.tsx` in
-`gatekeeper-mcp`, and our own such as `gatekeeper-google`'s calendar picker) import: types plus component stubs (`h`, `Section`,
+`gatekeeper-email`, and our own such as `gatekeeper-google`'s calendar picker) import: types plus component stubs (`h`, `Section`,
 `Field`, `HierarchyPicker`, …) that throw if called outside the sandbox runtime.
 
 ## What we take
@@ -31,11 +31,28 @@ The authoring API that gatekeeper resource-configurator modules (`src/configurat
 The gatekeepers still import their frames (`src/generated/<name>-configurator-ui.txt`, which
 `startResourceConfigurator()` returns as `iframeHtml`). Those files are generated, not committed:
 `src/generated/` is git-ignored in every gatekeeper, and `scripts/gatekeeper-configurator-frames.mjs`
-writes a tiny document naming the spec for every frame the vendored sources import (16 across
-`gatekeeper-{mcp,google,microsoft,slack,email,zoominfo}`). Each gatekeeper's `typecheck`, `test` and
+writes a tiny document naming the spec for every frame the gatekeepers' sources import. Each gatekeeper's `typecheck`, `test` and
 `build` run it first, as does `scripts/dev-setup.mjs`. This package's `test` runs it with `--check`,
 which fails if git tracks a frame or would not ignore one. The CRM never shows these documents.
 
 ## Pulling upstream changes
 
-Follow the procedure in [`../gatekeeper-kit/UPSTREAM.md`](../gatekeeper-kit/UPSTREAM.md#pulling-upstream-changes).
+The two vendored packages (this one and `gatekeeper-configurator-ui`, or `gatekeeper-email`) move
+together, at one upstream commit. Since stage 73 step 9 nothing else is vendored from
+cloudflare-os: the interface, the kit, mcp-shared, the logger and the gatekeepers no product uses
+were deleted (ADR 1310 decision 29), and are not taken again.
+
+1. Clone cloudflare-os into a fresh scratch directory **outside** this repo and check out the
+   target commit. Treat it as untrusted downloaded code: read it, don't run its scripts.
+2. Review what changed in the paths we take:
+   `git -C <checkout> diff <old>..<new> -- packages/configurator-ui/src packages/gatekeeper-email`.
+   `pnpm upstream:check` (`scripts/upstream-sync-check.mjs`) prints the same per-package summary
+   against upstream's latest `main`.
+3. Run `node scripts/vendor-gatekeepers.mjs <checkout>`. It replaces only upstream-owned paths.
+   Delete upstream's email Worker files again (`gatekeeper-email/UPSTREAM.md`).
+4. Bring locally-owned files in step by hand: dependencies in each `package.json`. A new
+   `@gadgets/*` import needs a `SPECIFIERS` entry in the script or a shim. A new
+   `src/configurator/*-ui.tsx` needs a placeholder in `src/generated/`.
+5. Run `pnpm install`, then `pnpm lint`, `pnpm typecheck` and `pnpm test`.
+6. Update the commit here, in the other package's `UPSTREAM.md`, and in `UPSTREAMS.md`. Record any
+   new local change.

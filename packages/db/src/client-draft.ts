@@ -17,7 +17,7 @@
 //   too.
 // Durable Objects that hold a client's work (the Assistant, agent jobs, the builder) and the video
 // host are not in a draft scope at all. **Nothing sends from a draft**: every gatekeeper, and the
-// integration host that holds each connection's account, is replaced by one that refuses every
+// connections process that holds each connection's account, is replaced by one that refuses every
 // call and records it in the copy (`core_build_would_send`), so the preview can say "would have
 // sent: …" where it happened.
 //
@@ -139,7 +139,7 @@ export interface WouldHaveSent {
 /** The words for a refused call: `would have sent: send to sam@example.com`. */
 export function wouldHaveSentWords(method: string, args: readonly unknown[]): string {
   const first = (args[0] ?? null) as Record<string, unknown> | null;
-  // An integration host's `call` names the gatekeeper's own method and its arguments.
+  // A connection's `call` names the gatekeeper's own method and its arguments.
   const inner = typeof first?.method === "string" ? first.method : null;
   const innerArgs = Array.isArray(first?.args) ? (first?.args as unknown[]) : [];
   const detail = (innerArgs[0] ?? first ?? null) as Record<string, unknown> | null;
@@ -203,31 +203,9 @@ function refusingStub(target: string, record: Recorder): object {
   });
 }
 
-/** A Durable Object namespace whose every object refuses (the integration host in a draft). */
-function refusingNamespace(target: string, record: Recorder): DurableObjectNamespace {
-  const ids = new WeakMap<object, string>();
-  const id = (name: unknown) => {
-    const token = Object.freeze({ toString: () => `draft:${String(name)}` });
-    ids.set(token, String(name));
-    return token as unknown as DurableObjectId;
-  };
-  return Object.freeze({
-    idFromName: (name: string) => id(name),
-    idFromString: () => {
-      throw new WouldHaveSentError("would have sent: nothing is reached from a draft");
-    },
-    newUniqueId: () => {
-      throw new WouldHaveSentError("would have sent: nothing is reached from a draft");
-    },
-    get: (object: DurableObjectId) =>
-      refusingStub(`${target}:${ids.get(object as unknown as object) ?? "?"}`, record),
-    getByName: (name: string) => refusingStub(`${target}:${name}`, record),
-  }) as unknown as DurableObjectNamespace;
-}
-
 /**
  * The connections process from a draft (stage 73): which gatekeepers are offered is read from the
- * live one; every other call is refused and recorded, as the integration host's were.
+ * live one; every other call is refused and recorded.
  */
 function draftConnections(live: object, record: Recorder): object {
   const refusing = refusingStub("CONNECTIONS", record) as Record<string, unknown>;
@@ -389,8 +367,6 @@ export interface DraftParts {
 const LEFT_OUT = new Set([
   "ASSISTANT",
   "BUILDER",
-  "FAKE_ACCOUNT",
-  "FAKE_PROVIDER",
   "STREAM_API_TOKEN",
   "STREAM_SIGNING_JWK",
   "STREAM_SIGNING_KEY_ID",
@@ -422,9 +398,6 @@ export function buildDraftEnvironment<E extends object>(live: E, parts: DraftPar
       // The client's live sockets (stage 74): a draft's socket is held under its own scope.
       case "LIVE_SOCKETS":
         out[name] = value;
-        continue;
-      case "INTEGRATION_HOST":
-        out[name] = refusingNamespace(name, record);
         continue;
       case "CONNECTIONS":
         out[name] = draftConnections(value as object, record);

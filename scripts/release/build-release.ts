@@ -304,9 +304,10 @@ async function buildOne(
     })();
   const commit =
     typeof args.commit === "string" ? args.commit : (process.env.GITHUB_SHA ?? platformCommit);
-  // The pinned wrangler, as a released Worker (a gatekeeper) has it.
+  // The pinned wrangler, as the runner has it: no package has a released Worker since stage 73
+  // step 9 (decision 29), and stage 97 step 4 deletes this tooling.
   const wranglerVersion = JSON.parse(
-    readFileSync(join(ROOT, "packages/gatekeeper-mcp/node_modules/wrangler/package.json"), "utf8"),
+    readFileSync(join(ROOT, "apps/runner/node_modules/wrangler/package.json"), "utf8"),
   ).version as string;
 
   // 1. Build every package (turbo): each released Worker writes its dry-run bundle to dist/.

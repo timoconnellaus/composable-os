@@ -1,11 +1,10 @@
 // cos-runner's suite in Node (stage 68 step 11, ADR 1310 decision 25): its test files against the
 // local Postgres and S3, with the bindings the Node host gives the runner (test/node/setup.ts).
-// The files still on the Workers pool, until the stage that replaces what they reach, are listed
-// in test/on-workers.ts with that stage, and run by vitest.config.ts.
+// Every file of test/ runs here: the last ones on the Workers pool reached the accounting and
+// booking-system fake gatekeepers, deleted with them in stage 73 step 9.
 import { fileURLToPath } from "node:url";
 import { textModules } from "@composable-os/config/text-modules";
 import { defineNodeTestConfig, TEST_CATALOGUE } from "@composable-os/config/vitest";
-import { ON_WORKERS } from "./test/on-workers.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -42,7 +41,6 @@ export default defineNodeTestConfig({
     INTERNAL_DOMAINS: "example.com",
   },
   test: {
-    exclude: Object.keys(ON_WORKERS),
     alias: { "cloudflare:workers": here("./test/node/workers-shim.ts") },
     maxWorkers: Number(process.env.COS_POSTGRES_WORKERS) || 4,
     hookTimeout: 120_000,

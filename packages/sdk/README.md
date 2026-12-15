@@ -299,7 +299,7 @@ nothing from a formula reaches SQL verbatim.
 | `storage.get/set/delete/list` | `storage` | Per-extension key-value storage (JSON values ≤ 128 KB). |
 | `log.info/warn/error(message, data?)` | `log` | Shown in the extension's run history. |
 | `ai.summarise/extract/classify` | `ai` | Model roles (ADR 0009); Workers AI by default, through AI Gateway when configured. Fails with a clear error when the deployment has no AI binding. |
-| `gatekeeper(name).connections/call/types` | a gatekeeper (`GATEKEEPER_MODULES`: `google`, `microsoft`, `slack`, `slack-post`, `mcp`, `email`, `email-send`, `zoominfo`, `websearch`, `webhook`) | The only way out to an external service (ADR 0050). `call(connectionId, resource, method, ...args)` goes through the integration host as the connection's owner; reads are observations, and side effects come back in `pending` as outbound actions until a person approves them. Declare the gatekeeper's name in `permissions.modules`. |
+| `gatekeeper(name).connections/call/types` | a gatekeeper (`GATEKEEPER_MODULES`: `google`, `microsoft`, `email`, `email-send`, `webhook`) | The only way out to an external service (ADR 0050), where the host offers it. `call(connectionId, resource, method, ...args)` goes through the connections process as the connection's owner; reads are observations, and side effects come back in `pending` as outbound actions until a person approves them. Declare the gatekeeper's name in `permissions.modules`. |
 
 There is no network: `fetch` fails (`globalOutbound: null`). An external service is reached only
 through a gatekeeper. A module the extension did not declare is absent from `ctx`, and

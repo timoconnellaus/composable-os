@@ -29,22 +29,8 @@
       "!blocks/ui-*",
       "!evals/*/recordings",
       "!packages/agent-voice/src/vendor",
-      "!packages/gatekeeper-interface/src",
-      "!packages/gatekeeper-interface/testing",
-      "!packages/gatekeeper-observability/src",
-      "!packages/gatekeeper-observability/__tests__",
       "!packages/gatekeeper-configurator-ui/src",
-      "!packages/gatekeeper-kit/src",
-      "!packages/gatekeeper-kit/__tests__",
-      "!packages/mcp-shared/src",
-      "!packages/mcp-shared/__tests__",
-      "!packages/gatekeeper-mcp/src",
-      "!packages/gatekeeper-mcp/__tests__",
-      "!packages/gatekeeper-slack/src",
-      "!packages/gatekeeper-email/src",
-      "!packages/gatekeeper-zoominfo/src",
-      "!packages/gatekeeper-websearch/src",
-      "!packages/gatekeeper-websearch/__tests__"
+      "!packages/gatekeeper-email/src"
     ]
   },
   "overrides": [

@@ -35,7 +35,7 @@ Call a method on a connected gatekeeper's session, e.g. a calendar's `listEvents
 
 ## integration.catalogue
 
-The gatekeepers this CRM ships (Google, Microsoft, Slack, MCP, email, ZoomInfo, web search, inbound webhooks, …): what each does, whether an admin enabled it for this deployment, whether it is deployed, and whether it syncs mail or calendars. Read-only.
+The gatekeepers this CRM ships (Google Calendar, Outlook calendar, inbound and outbound email, inbound webhooks, payments, text messages): what each does, whether an admin enabled it for this deployment, whether this host offers it, and whether it syncs calendars. Read-only.
 
 |  |  |
 | --- | --- |
