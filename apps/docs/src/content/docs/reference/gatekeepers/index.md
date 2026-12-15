@@ -21,7 +21,7 @@ Extension code runs with no network of its own. External access goes only throug
 | [mcp](/reference/gatekeepers/mcp/) | `mcp` | yes | Gatekeeper Worker that connects any MCP server an admin supplies. Vendored from cloudflare-os. |
 | [microsoft](/reference/gatekeepers/microsoft/) | `microsoft` | yes | Gatekeeper Worker for Microsoft 365 (SharePoint and OneDrive, Outlook mail, Outlook Calendar). Vendored from cloudflare-os. |
 | [observability](/reference/gatekeepers/observability/) |   |   | The structured Worker logger the vendored gatekeepers log through (a subset of cloudflare-os packages/observability). |
-| [payments](/reference/gatekeepers/payments/) |   | yes | Gatekeeper Worker for payments: opens the provider's hosted checkout, submits refunds as approval-queue actions and delivers verified payment events to a bound hook. |
+| [payments](/reference/gatekeepers/payments/) |   |   | Payments through a provider's hosted page: the provider code (Stripe and the fake provider), its routes and guards, run as a module of the connections process. |
 | [slack](/reference/gatekeepers/slack/) | `slack` | yes | Gatekeeper Worker for Slack (workspaces, conversations and threads). Vendored from cloudflare-os. |
 | [slack-post](/reference/gatekeepers/slack-post/) | `slack-post` | yes | Gatekeeper Worker that posts Slack messages and DMs with a bot token, each post an approval-queue action. Shares the Slack app with the vendored read-only Slack gatekeeper. |
 | [text](/reference/gatekeepers/text/) |   | yes | Gatekeeper Worker for text messages: sends the host's routine texts and checking codes through the business's own text provider account, and delivers verified receipts and STOP, START and HELP replies to the host. |

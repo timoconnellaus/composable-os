@@ -1,16 +1,16 @@
 ---
 title: "payments"
-description: "Gatekeeper Worker for payments: opens the provider's hosted checkout, submits refunds as approval-queue actions and delivers verified payment events to a bound hook."
+description: "Payments through a provider's hosted page: the provider code (Stripe and the fake provider), its routes and guards, run as a module of the connections process."
 editUrl: false
 ---
 
-Gatekeeper Worker for payments: opens the provider's hosted checkout, submits refunds as approval-queue actions and delivers verified payment events to a bound hook.
+Payments through a provider's hosted page: the provider code (Stripe and the fake provider), its routes and guards, run as a module of the connections process.
 
 |  |  |
 | --- | --- |
 | Package | `@composable-os/gatekeeper-payments` |
 | Host module | none: a library or contract other gatekeepers use |
-| Deployed as a Worker | yes |
+| Deployed as a Worker | no |
 | Source | [packages/gatekeeper-payments](https://github.com/timoconnellaus/composable-os/tree/main/packages/gatekeeper-payments) |
 
 ## The contract

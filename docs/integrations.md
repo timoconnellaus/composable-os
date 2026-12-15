@@ -45,10 +45,13 @@ Email sending: verify the sending domain in Cloudflare Email Service, set
 Sync needs no extra setup: choose a mailbox and calendar on the connection. Email bodies go to the
 R2 bucket `cos-blobs`, which `wrangler deploy` creates by name.
 
-Payments (stage 25, ADR 0429): deploy `cos-gatekeeper-payments`, set `STRIPE_SECRET_KEY` and
-`STRIPE_WEBHOOK_SECRET` (and `STRIPE_ACCOUNT` for a connected account), register
-`https://<crm-origin>/gatekeeper/payments/in/stripe` as a Stripe webhook endpoint, bind
-`GATEKEEPER_PAYMENTS`, then enable Payments and bind the Stripe payment account. The test-mode run
+Payments (stage 25, ADR 0429): a module of the connections process since stage 73 step 4, so
+there is no Worker to deploy. Enable Payments and create the org connection, set the business's
+Stripe keys on it through its configurator (`connection.configure`, method `setStripeKeys`, with
+`secretKey`, `webhookSecret` and, for a connected account, `account`: sealed, never shown again),
+register `https://<crm-origin>/gatekeeper/payments/in/stripe` as a Stripe webhook endpoint, then
+bind the Stripe payment account. On a host of one business the connections process's own
+`STRIPE_*` settings stand in until the connection has keys. The test-mode run
 by hand is [`payments-stripe-runbook.md`](payments-stripe-runbook.md). Local dev and e2e run the
 gatekeeper with its fake provider (a hosted page at `/gatekeeper/payments/fake/pay/<ref>`).
 
