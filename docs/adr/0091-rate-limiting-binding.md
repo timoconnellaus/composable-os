@@ -60,3 +60,19 @@ Where this ADR says D1, read the client's Postgres schema, which the host reache
 Hyperdrive; the decision stands. Writes of one client still run one at a time: every write batch
 takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, guards and the
 lock").
+
+## Amended 2026-12-15 (stage 68, ADR 1311): counted in the process
+
+The Workers Rate Limiting binding is gone with the Workers. The limits are declared once, in
+`RATE_LIMITS` (`@composable-os/core/rate-limits`), with the numbers this ADR and Code Mode set, and
+counted in a map in the process that takes the calls they limit: the request limits in `web`,
+`AUTOMATION_RATE_LIMIT` in `worker`. The binding's shape (`limit({ key })` returning `{ success }`)
+and the helper `rateLimit(binding, key)` are unchanged, so no caller changed. To change a limit,
+edit that list and release; the `ratelimits` lists in `wrangler.jsonc` and the advice above to edit
+them are gone.
+
+The consequences above change in two ways. With one `web` process per fleet, a count is the
+fleet's and exact, where Cloudflare's was per location and approximate. A restart forgets the
+counts, which costs nothing that matters since these limits stop floods and runaway agents and are
+not quotas. If a fleet ever runs several `web` processes, each counts its own share, and a limit
+that must be shared moves to a table.

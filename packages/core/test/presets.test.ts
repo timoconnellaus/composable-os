@@ -2,7 +2,6 @@
 // importing core (core reads presets, so the package cannot depend on it). This keeps its copy
 // true: a core screen or role added or renamed fails here until the package says so.
 
-import { env } from "cloudflare:workers";
 import { hosts } from "@composable-os/hosts";
 import { host } from "@composable-os/hosts/active";
 import { CORE_ROLE_KEYS, CORE_SCREEN_KEYS, CORE_SCREEN_PACK } from "@composable-os/products";
@@ -19,6 +18,7 @@ import {
   productDefinitionKey,
   setDeployedProduct,
 } from "../src/product.ts";
+import { localBucket } from "./bucket.ts";
 
 describe("the presets' view of core", () => {
   it("names core's screens and roles as core declares them", () => {
@@ -64,7 +64,7 @@ describe("the preset a single-client deployment runs under", () => {
 // Stage 81 step 6 (ADR 1002): a client repository's bespoke product, pinned by hash in BLOBS by
 // `cos deploy` (COS_PRODUCT_DEFINITION), is what the deployment's menus are built from.
 describe("a bespoke product pinned by hash", () => {
-  const bucket = (env as unknown as { MEDIA_TEST: R2Bucket }).MEDIA_TEST;
+  const bucket = localBucket();
   afterEach(() => setDeployedProduct(null));
   const studio = {
     id: "studio",

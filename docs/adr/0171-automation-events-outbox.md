@@ -39,3 +39,15 @@ missing was at-least-once delivery from the producer.
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-15 (stage 68, ADR 1311): the outbox is the jobs table
+
+There is no queue to send to after commit, so nothing is re-sent. An operation's events are
+`automation-event` jobs inserted in the same batch as its change, which is the guarantee this ADR
+gave the outbox row: a job exists exactly when the change committed. The worker claims and runs
+them, retrying by the kind's rules. Events decided outside a change's batch (`approval.approve`
+and the expiry sweep) are enqueued right after, in a batch of their own (`emitEvents`); a failure
+there is logged and does not fail the caller, which has committed. `deliverOutbox`, `retryOutbox`
+and `emitDurably` are deleted, and migration 1758 turned any row left in `core_automation_outbox`
+into a waiting job per message and dropped the table. Delivery is still at least once, and the
+run's id from the event still makes a second delivery start nothing.

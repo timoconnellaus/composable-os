@@ -1,7 +1,7 @@
 // Saved A2UI producers on their stable worker (ADR 0043, ADR 0346): one id per version, reused for
 // every viewer; no model and no network; read operations only; and two people's concurrent runs
 // on one warm worker never mix.
-import { env } from "cloudflare:workers";
+
 import { prepareCard, producerRef } from "@composable-os/agent-a2ui";
 import {
   type ActingUser,
@@ -10,6 +10,8 @@ import {
   invokeByName,
   type ProducerRun,
 } from "@composable-os/core";
+import type { Sandbox, SandboxCode } from "@composable-os/db/sandbox";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildProducer, producerWorkerId } from "../src/extensions/producers.ts";
 import { extensionHost } from "../src/runner.ts";
@@ -21,23 +23,23 @@ function countingLoader() {
   let loads = 0;
   let built = 0;
   const loader = {
-    get(id: string | null, code: () => WorkerLoaderWorkerCode | Promise<WorkerLoaderWorkerCode>) {
+    get(id: string | null, code: () => SandboxCode | Promise<SandboxCode>) {
       gets.push(String(id));
-      return env.LOADER.get(id, () => {
+      return (env.SANDBOX as unknown as Sandbox).get(id, () => {
         built += 1;
         return code();
       });
     },
-    load(code: WorkerLoaderWorkerCode) {
+    load(code: SandboxCode) {
       loads += 1;
-      return env.LOADER.load(code);
+      return (env.SANDBOX as unknown as Sandbox).load(code);
     },
   };
   return {
     gets,
     loads: () => loads,
     built: () => built,
-    loader: loader as unknown as WorkerLoader,
+    loader: loader as unknown as Sandbox,
   };
 }
 
@@ -72,7 +74,7 @@ beforeAll(async () => {
 });
 
 describe("a producer's worker", () => {
-  it("has one stable id per version and runs on LOADER.get, never load()", async () => {
+  it("has one stable id per version and runs on the Sandbox port's get, never load()", async () => {
     const counting = countingLoader();
     const host = extensionHost(env, { loader: counting.loader });
     const input = run("export default async () => ({ a2ui: 1, root: { type: 'divider' } });");

@@ -39,6 +39,35 @@ export interface BuildPreview {
   ticket(viewer: PreviewViewer, subject: string): Promise<{ ticket: string; expiresAt: string }>;
   /** The preview's origin (`https://<id>-preview.<domain>`), or null when it has none. */
   readonly origin: string | null;
+  /**
+   * Which copy this is (the client's), so rebuilds of one copy run one at a time in a process
+   * (`rebuildCopy`). Without it, each call is its own.
+   */
+  readonly key?: string;
+}
+
+/**
+ * The rebuilds under way in this process, by copy: each waits for the one before it. Two fills of
+ * one copy with their replays interleaved lose a change (the second fill empties a copy the first
+ * replayed onto) or replay one twice (stage 68 step 12, seen on the Node host: the preview opened
+ * twice while its first fill ran, then Publish beside a refresh).
+ */
+const rebuilding = new Map<string, Promise<void>>();
+
+/** Runs `run` once the rebuilds of `preview`'s copy before it in this process have ended. */
+export function oneRebuildAtATime<T>(preview: BuildPreview, run: () => Promise<T>): Promise<T> {
+  const { key } = preview;
+  if (key === undefined) return run();
+  const mine = (rebuilding.get(key) ?? Promise.resolve()).then(run);
+  const settled = mine.then(
+    () => {},
+    () => {},
+  );
+  rebuilding.set(key, settled);
+  void settled.then(() => {
+    if (rebuilding.get(key) === settled) rebuilding.delete(key);
+  });
+  return mine;
 }
 
 /** A sample row the builder made on the copy: replayed on every new copy, never on live. */
@@ -120,30 +149,51 @@ export async function applyExtensionToCopy(
 }
 
 /**
- * Fills a new copy (or, given a bookmark, puts the copy back to it) and replays `changes`, then
- * the sample rows, then makes the copy's viewers. Answers what it filled, the copy's id map, and
- * the changes that no longer apply (the caller marks them failed).
+ * Fills a new copy (or, given a bookmark, puts the copy back to it) and replays `changes` (a list,
+ * or a read of the draft's changes made once the copy is filled), then the sample rows, then makes
+ * the copy's viewers, one rebuild of a copy at a time in this process. Answers what it filled, the
+ * copy's id map, and the changes that no longer apply (the caller marks them failed).
  */
-export async function rebuildCopy(
+export function rebuildCopy(
   ctx: HandlerContext,
   preview: BuildPreview,
   draftId: string,
-  changes: readonly BuildChangeRow[],
+  changes: readonly BuildChangeRow[] | (() => Promise<readonly BuildChangeRow[]>),
   samples: readonly BuildSample[],
   bookmark?: string | null,
-): Promise<{
+): Promise<RebuiltCopy> {
+  return oneRebuildAtATime(preview, () =>
+    rebuildCopyHeld(ctx, preview, draftId, changes, samples, bookmark),
+  );
+}
+
+/** What `rebuildCopy` answers. */
+interface RebuiltCopy {
   filledAt: string;
   bookmark: string | null;
   ids: Map<string, string>;
   failed: CopyFailure[];
-}> {
+}
+
+/** `rebuildCopy` inside `oneRebuildAtATime`, which the caller already holds for the copy. */
+export async function rebuildCopyHeld(
+  ctx: HandlerContext,
+  preview: BuildPreview,
+  draftId: string,
+  changes: readonly BuildChangeRow[] | (() => Promise<readonly BuildChangeRow[]>),
+  samples: readonly BuildSample[],
+  bookmark?: string | null,
+): Promise<RebuiltCopy> {
   const restored = bookmark ? await preview.restore(bookmark) : false;
   const filled = restored
     ? { filledAt: ctx.now, bookmark: bookmark as string }
     : await preview.fill();
   const ids = new Map<string, string>();
   const failed: CopyFailure[] = [];
-  for (const row of changes) {
+  // A list given as a read is read once the copy is filled: a change made while the fill ran is
+  // replayed, not lost with the copy the fill emptied.
+  const replayed = typeof changes === "function" ? await changes() : changes;
+  for (const row of replayed) {
     if (row.kind === "extension") {
       const applied = await applyExtensionToCopy(ctx, preview, draftId, row.input);
       if (!applied.ok) failed.push({ id: row.id, words: row.words, message: applied.message });

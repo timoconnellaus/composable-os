@@ -1,7 +1,6 @@
 // Proofs the host puts on what it hands a client by a name or by props (stage 66 step 4, review of
 // PR #512, S1; hardening, #515; ADR 0615): a Durable Object's name, a web app's binding to
-// ClientApp, an entrypoint minted for a gatekeeper, the app's binding to the runner and the
-// operator's binding to the runner's workspace transfer. Each is an HMAC under one of the
+// ClientApp, an entrypoint minted for a gatekeeper and the app's binding to the runner. Each is an HMAC under one of the
 // host's keys (never in a client's environment), so code that can reach a raw namespace or mint an
 // entrypoint (`exports`, `ctx.exports`) still cannot make one that names another client: it does
 // not hold the key, and the receiving side checks the proof before it decides the client.
@@ -232,20 +231,6 @@ export function clientAppProps(
   };
 }
 
-/** What the operator's Worker's binding to cos-runner's `WorkspaceTransfer` says it is. */
-export const OPERATOR_CALLER = Object.freeze({ caller: "cos-operator" });
-
-/**
- * The props of the operator's Worker's binding to cos-runner's `WorkspaceTransfer` (stage 87
- * step 11), as the deploy engine writes them.
- */
-export function operatorCallerProps(
-  propsKey: string,
-  environment: ProofEnvironment,
-): { caller: string; proof: string } {
-  return { ...OPERATOR_CALLER, proof: bindingProof(propsKey, PROOF.operatorCaller, environment) };
-}
-
 /** What each proof is for: one purpose a kind of thing, so a proof of one is never another's. */
 export const PROOF = Object.freeze({
   /** A Durable Object's name: `<client>:<proof>:<name>`, of the client, its generation, the name. */
@@ -256,15 +241,4 @@ export const PROOF = Object.freeze({
   callback: "callback",
   /** The app's binding to the runner: `props: { caller: "cos-app", proof }`. */
   runnerCaller: "runner-caller",
-  /**
-   * The operator's Worker's binding to the runner's `WorkspaceTransfer` (stage 87 step 11):
-   * `props: { caller: "cos-operator", proof }`.
-   */
-  operatorCaller: "operator-caller",
-  /**
-   * One transfer call on a client's extension workspace, minted by `WorkspaceTransfer` for the
-   * client, its generation and the direction (`export` or `import`): what admits the call while
-   * the client is held still (ADR 0615, amended 2026-12-03).
-   */
-  workspaceTransfer: "workspace-transfer",
 });

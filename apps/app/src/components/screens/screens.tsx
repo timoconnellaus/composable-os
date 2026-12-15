@@ -5,7 +5,8 @@
 //
 // A screen's code is built into the admin (screens-plugin.ts) as one chunk each, loaded when it
 // is opened. It is given its pack's hooks over the staff client (#/lib/staff-client: the host's
-// HTTP surface on this origin, with the staff session) and nothing from the shell but its record's
+// HTTP surface on this origin, with the staff session; a live read's screen is read again when what
+// it read changes, stage 74) and nothing from the shell but its record's
 // id and its links (where its pack's screens and a record's page are, stage 96 step 7). Each screen is wrapped in an error boundary, so one that throws leaves the shell standing.
 // When a screen closes, everything its client read or sent is forgotten (`forgetScreen`).
 
@@ -35,6 +36,7 @@ import { EmptyState } from "#/components/empty-state";
 export { NotFoundPage } from "#/components/not-found";
 
 import type { CoreOutput } from "@composable-os/core";
+import { useLiveRefresh } from "#/lib/live";
 import { callOp } from "#/lib/operations";
 import { pointAt } from "#/lib/point";
 import { readCached } from "#/lib/query";
@@ -65,6 +67,16 @@ export function readMyScreens(client: QueryClient, userId: string) {
 export function useMyScreens() {
   const { user } = useRouteContext({ from: "/_app" });
   return useQuery(myScreensQuery(user.id));
+}
+
+/**
+ * A screen's `useQuery`: TanStack Query's, and read again when what it read changes, for a read
+ * that answers with a ticket (a pack's live read, stage 74; lib/live.ts).
+ */
+function useScreenQuery(options: Parameters<typeof useQuery>[0]) {
+  const result = useQuery(options);
+  useLiveRefresh(options.queryKey, result.refetch);
+  return result;
 }
 
 /** Every account's `screens.mine` (the key's prefix). */
@@ -323,7 +335,7 @@ function PackScreenView({
     () =>
       loaded
         ? loaded.createHooks(
-            { useQuery, useMutation, useState, useEffect },
+            { useQuery: useScreenQuery, useMutation, useState, useEffect },
             staffClient(loaded.calls as Record<string, HookCalls>, scope, () => {
               // A refusal can mean a right was taken away: ask the host again at once, so a
               // screen that is no longer theirs goes now, not when the cached list goes stale.

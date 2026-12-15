@@ -204,9 +204,7 @@ function SignInPage() {
                 ? methods.firstAdminByLink
                   ? "Create the first account with the address the setup link was made for. It is the admin."
                   : "This deployment has no users yet. The first account is its admin."
-                : methods.kind === "better-auth"
-                  ? "Use your email and password."
-                  : "This deployment signs you in with Cloudflare Access."}
+                : "Use your email and password."}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">

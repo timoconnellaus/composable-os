@@ -1,6 +1,7 @@
 // Settings → Integrations' "Available integrations": the gatekeepers this release ships
 // (integration.catalogue). Members connect enabled ones; admins enable them per deployment
-// (integration.setVendor) and set web search's mode (off / optional per user / on for everyone).
+// (integration.setVendor) and set an auto-provisioned singleton's mode (off / optional per user /
+// on for everyone; none ships since web search went in stage 73 step 9).
 import type { CoreOutput } from "@composable-os/core";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -90,7 +91,7 @@ function CatalogueCard({
     }
   }
 
-  // Web search (a singleton) connects per its mode: personal when optional, one org connection
+  // A singleton (none ships now) connects per its mode: personal when optional, one org connection
   // when on. Everything else offers the scopes it supports.
   const scopes: ("personal" | "org")[] = item.singleton
     ? item.mode === "on"

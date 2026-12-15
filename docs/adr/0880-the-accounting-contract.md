@@ -117,3 +117,10 @@ reads; only the CRM's dev server and cos-runner's tests run it, bound as
   characters) and the outbound audit (cut likewise for the accounting call). A gatekeeper never puts
   a request's or response's headers, body or any credential in them; step 8's Xero gatekeeper
   writes its own words, with the books' error code at most.
+
+## Amended 2026-12-15 (stage 73 step 9, ADR 1314)
+
+`packages/gatekeeper-accounting`, the contract, its fake books and the conformance suite are
+deleted: no product used them (ADR 1310 decision 29). Core's accounting sync (ADRs 0881 and 0882)
+stays, dormant, since no gatekeeper implements `accounting`; a later product ports the contract
+onto the connections process's interface from git history ([ADR 1314](1314-connections-on-aws-as-built.md)).

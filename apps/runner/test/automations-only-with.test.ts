@@ -4,7 +4,7 @@
 // a queued run), and it runs once the other extension is installed and on, and waits again while
 // that one is disabled. Real Postgres, Workflows (introspected) and Worker Loader, through
 // extension.install.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type AutomationDefinition,
@@ -12,6 +12,7 @@ import {
   loadEnabledAutomations,
   memoryRateLimit,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runDeferredDue, startRuns } from "../src/automations/dispatch.ts";
 import { automationHost } from "../src/automations/host.ts";

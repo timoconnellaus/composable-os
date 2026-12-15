@@ -176,3 +176,24 @@ the fake API.
   extension change and once per Publish.
 - One container a client, so a fleet of many clients may have as many containers as businesses
   building at once (`max_instances`, 20).
+
+## Amended 2026-12-15 (stage 69 step 9, [ADR 1315](1315-pack-and-extension-code-in-lambda-as-built.md)): the checks function
+The checks run in the fleet's checks function, a Lambda function built from the checks image, in
+the sandbox subnets with no route out; `cos-checks`, its container, the push to Cloudflare's
+registry, `ensureContainers`, `containersUnavailable`, the manifest's `containers` and
+`CHECKS_SANDBOX` are deleted. What stands: the job process in its own group, killed at five
+minutes with the same issue; the file rules; a read-only toolchain; the image built from tracked
+files and proved by the release (now as Lambda runs it, with `/tmp` the only place it may write).
+What changed:
+
+- **An extension's code now runs in Node,** in vitest with the SDK's fake host modules
+  (`defineExtensionTestConfig`), not in workerd. The rule becomes: an extension's code never runs in
+  a host process, or in any process that holds a credential, a client's data or the host's network.
+- **One invocation per run.** The image's own runtime interface client takes one invocation and
+  exits, emptying `/tmp` before and after. The host invokes it as an event with the run's door and
+  token; the function reads the files from the door (`GET /checks`) and posts the answer there
+  (`POST /checks`).
+- **The image** goes to GHCR and is named in the manifest (`checks`); `cos fleet install` and
+  `upgrade` copy it into the fleet's ECR repository and publish the function.
+- **A business's tests could forge their own report** now that they run in Node beside vitest: the
+  checks are a gate for the builder, and the function is the boundary.

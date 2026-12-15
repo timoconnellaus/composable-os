@@ -1,4 +1,3 @@
-import { jsonColumn, tableColumns } from "@composable-os/db";
 // Stage 65 step 3 (ADR 0922): the booking system's copy in core. Lists read through the contract
 // (the fake booking system, and the file source) and planned into one batch that replaces the copy
 // of their kind; matching by address, never merged; links by hand kept across loads; erased
@@ -10,7 +9,8 @@ import {
   FileBookingSystem,
   fakeBookingSystemState,
   loadFiles,
-} from "@composable-os/gatekeeper-booking-system";
+} from "@composable-os/booking-system";
+import { jsonColumn, tableColumns } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type Actor, invokeByName } from "../src/index.ts";
 import {

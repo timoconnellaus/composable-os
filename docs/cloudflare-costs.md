@@ -8,6 +8,10 @@ billed by its provider (Neon for the fleet), not Cloudflare.* The D1 lines below
 cost before the move; the Durable Objects' own SQLite storage is unchanged. The database's cost
 and the number of queries a page makes are not yet measured on Postgres.
 
+*Since 2026-12-15 (stage 73 step 8) the Google and Microsoft gatekeepers are modules of the
+connections process on the box, not Workers:* their Durable Objects (`GmailHookDriver`,
+`ChatHookDriver`, `OutlookHookDriver` and the facets) and leaks L8 to L11 below are history.
+
 ## What the Durable Objects cost
 
 **Date:** 2026-11-24. **Code:** `main` at `2f8f07ee` plus the fixes below. **Scope:** every Durable
@@ -81,9 +85,9 @@ rows and statements from each statement's cursor (`cursor.rowsRead`, `cursor.row
 | `GmailHookDriver`, `ChatHookDriver`, `OutlookHookDriver` | gatekeeper-google, gatekeeper-microsoft | mailbox or space | yes |
 | `EmailAddress` | gatekeeper-email | address | yes |
 | `WebhookEndpoint` | gatekeeper-webhook (`WEBHOOK_ENDPOINT`) | endpoint | yes |
-| `PaymentsEvents` | gatekeeper-payments (`PAYMENTS_EVENTS`) | provider (`"stripe"`) | yes |
+| `PaymentsEvents` | gatekeeper-payments (`PAYMENTS_EVENTS`), deleted in stage 73 step 4 | provider (`"stripe"`) | yes |
 | `FakeAccount`, `FakeProvider`, `FakeGatekeeper` | cos-runner | address, account | development and tests only (`GATEKEEPER_FAKE` is never deployed) |
-| `FakePaymentsLedger` | gatekeeper-payments (`FAKE_PAYMENTS`) | deployment | only with `PAYMENTS_FAKE_PROVIDER=true` |
+| `FakePaymentsLedger` | gatekeeper-payments (`FAKE_PAYMENTS`), deleted in stage 73 step 4 | deployment | only with `PAYMENTS_FAKE_PROVIDER=true` |
 | `FakeAccountingBooks` | gatekeeper-accounting `wrangler.fake.jsonc` | deployment | development and tests only |
 | `TestHost`, `TestHooks`, `TrackerHost`, `Sent`, `Conformance*` | test workers | test | never deployed |
 

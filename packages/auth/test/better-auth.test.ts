@@ -128,21 +128,11 @@ describe("adapter selection", () => {
     );
   });
 
-  it("selects cloudflare-access", () => {
-    const provider = createIdentityProvider(
-      authEnv({
-        IDENTITY_PROVIDER: "cloudflare-access",
-        CF_ACCESS_TEAM_DOMAIN: "t",
-        CF_ACCESS_AUD: "a",
-      }),
-    );
-    expect(provider.kind).toBe("cloudflare-access");
-  });
-
   it("fails closed on unknown or incomplete configuration", () => {
     expect(() => createIdentityProvider(authEnv({ IDENTITY_PROVIDER: "none" }))).toThrow(
       IdentityConfigError,
     );
+    // The Cloudflare Access adapter is deleted (stage 71): its name is an unknown one now.
     expect(() =>
       createIdentityProvider(authEnv({ IDENTITY_PROVIDER: "cloudflare-access" })),
     ).toThrow(IdentityConfigError);

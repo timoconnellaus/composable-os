@@ -4,15 +4,15 @@
 // settings), and never exposed to MCP: switching off a fail-closed placement, or removing the key
 // the adjudicator's reviewer depends on, loosens approval, which only a human admin may do
 // (AGENTS.md). Changes are audited like any write. Keys are never read, stored or returned here:
-// the view says only where the key is (BYOK, a Worker secret, or none).
+// the key is a secret the operator sets, and the view says only whether it is there.
 import { z } from "zod";
 import {
   adjudicatorReviewer,
   loadAdjudicatorSettings,
   loadWrittenPolicy,
 } from "../adjudicator/run.ts";
-import { JUDGE_KEY_SECRET } from "../ai/admin.ts";
-import { ConfigError, OperationError, ValidationError } from "../errors.ts";
+import { ValidationError } from "../errors.ts";
+import { isHostedJudge } from "../judge/index.ts";
 import { JEV_MODEL, JEV_PRICE, judgeKeyStatus } from "../judge/jev.ts";
 import { loadJudgeSettings } from "../judge/load.ts";
 import {
@@ -54,21 +54,12 @@ const placementView = z.object({
 const judgeView = z.object({
   /** The judge has a reachable key: every switched-on placement asks it. */
   on: z.boolean(),
-  /** Where the key is, never the key. */
-  keySource: z.enum(["byok", "secret"]).nullable(),
-  viaGateway: z.boolean(),
-  /** Where calls go when there is a key: the deployment's AI Gateway, or straight to TypeSafe. */
-  route: z.enum(["gateway", "direct"]).nullable(),
-  /** A hosted workspace: the key is a workspace secret and calls go straight to TypeSafe. */
+  /** Where the key is (a secret the operator set), never the key. */
+  keySource: z.enum(["secret"]).nullable(),
+  /** A hosted (SaaS) deployment: placements that send record content stay off (ADR 0232). */
   hosted: z.boolean(),
-  /** A configuration problem (BYOK claimed without a gateway), when there is one. */
+  /** A configuration problem, when there is one. */
   problem: z.string().nullable(),
-  /** Whether Settings → AI can store the key here, and if not, what is missing. */
-  keyStore: z.object({
-    available: z.boolean(),
-    via: z.enum(["cloudflare"]).nullable(),
-    missing: z.array(z.string()),
-  }),
   model: z.string(),
   pricePerMillionInputTokensUsd: z.number(),
   spendDays: z.number(),
@@ -85,30 +76,18 @@ const judgeView = z.object({
 async function view(ctx: HandlerContext, settings: JudgeSettings) {
   const env = ctx.aiEnv ?? {};
   const key = judgeKeyStatus(env);
-  const resolved = resolvePlacements(env.JUDGE_PLACEMENTS, settings, {
-    hosted: Boolean(env.AI_PLATFORM_GATEWAY_ID?.trim()),
-  });
+  const hosted = isHostedJudge(env);
+  const resolved = resolvePlacements(env.JUDGE_PLACEMENTS, settings, { hosted });
   const adjudicator = await loadAdjudicatorSettings(ctx.db);
   const policy = await loadWrittenPolicy(ctx.db);
   const spend = new Map(
     (await judgeSpend(ctx.db, JUDGE_SPEND_DAYS, ctx.now)).map((s) => [s.placement, s]),
   );
-  const status = ctx.aiAdmin?.status();
-  const hosted = Boolean(env.AI_PLATFORM_GATEWAY_ID?.trim()) || Boolean(status?.hosted);
-  const canStore = Boolean(ctx.aiAdmin?.setJudgeKey) && Boolean(status?.api);
   return {
     on: key.keySource !== null,
     keySource: key.keySource,
-    viaGateway: key.viaGateway,
-    route:
-      key.keySource === null ? null : key.viaGateway ? ("gateway" as const) : ("direct" as const),
     hosted,
     problem: key.problem,
-    keyStore: {
-      available: canStore,
-      via: canStore ? ("cloudflare" as const) : null,
-      missing: canStore ? [] : (status?.missing ?? ["Settings → AI cannot reach Cloudflare"]),
-    },
     model: JEV_MODEL,
     pricePerMillionInputTokensUsd: JEV_PRICE.inputPerMillionUsd,
     spendDays: JUDGE_SPEND_DAYS,
@@ -143,8 +122,7 @@ async function view(ctx: HandlerContext, settings: JudgeSettings) {
 export const judgeGet = defineOperation({
   name: "judge.get",
   description:
-    "The judge (Jev): whether it has a key, where the key is held and where calls go (never the " +
-    "key), the pinned model, each placement with its switch, fail mode, the data it sends and its " +
+    "The judge (Jev): whether it has a key (never the key), the pinned model, each placement with its switch, fail mode, the data it sends and its " +
     "spend over the last 30 days, and the policy adjudicator's reviewer. Admins only, people " +
     "only. Read-only.",
   input: z.object({}),
@@ -261,56 +239,4 @@ export const judgeTest = defineOperation({
   },
 });
 
-export const judgeSetKey = defineOperation({
-  name: "judge.setKey",
-  description:
-    "Store or remove the judge's TypeSafe API key (admins): the Worker secret TYPESAFE_API_KEY on " +
-    "cos-app and cos-runner through the Cloudflare API. It takes effect within seconds. The key is never " +
-    "written to the database, the audit log or any response. Removing it turns the judge off, " +
-    "and the policy adjudicator falls back to the LLM reviewer unless it is set to Jev.",
-  input: z.object({
-    apiKey: z
-      .string()
-      .trim()
-      .min(8)
-      .max(4096)
-      .nullable()
-      .describe("The TypeSafe API key, or null to remove it"),
-  }),
-  output: z.object({ stored: z.boolean(), targets: z.array(z.string()) }),
-  permission: "policy:manage",
-  risk: "write",
-  actors: ["human"],
-  // `apiKey` already matches the pipeline's secret-name redaction; listed to be explicit.
-  redact: ["apiKey"],
-  mcp: { expose: false },
-  auditSummary: (output) => output,
-  async handler(input, ctx) {
-    const admin = ctx.aiAdmin;
-    if (!admin?.setJudgeKey || !admin.status().api) {
-      throw new ConfigError(
-        "Storing the key needs CLOUDFLARE_ACCOUNT_ID and the CLOUDFLARE_API_TOKEN secret (docs/deploying.md), or set the TYPESAFE_API_KEY secret with wrangler",
-      );
-    }
-    let targets: string[];
-    try {
-      ({ targets } = await admin.setJudgeKey(input.apiKey));
-    } catch (error) {
-      throw new OperationError(
-        "config",
-        `Could not ${input.apiKey === null ? "remove" : "store"} the key: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-    ctx.recordChange({
-      object: "ai_settings",
-      id: `key:${JUDGE_KEY_SECRET}`,
-      action: "update",
-      // Whether a key is held, never the key.
-      before: { keyStore: ctx.aiEnv?.TYPESAFE_API_KEY ? "secret" : null },
-      after: { keyStore: input.apiKey === null ? null : "secret" },
-    });
-    return { stored: input.apiKey !== null, targets };
-  },
-});
-
-export const judgeOperations = [judgeGet, judgeUpdate, judgeTest, judgeSetKey] as const;
+export const judgeOperations = [judgeGet, judgeUpdate, judgeTest] as const;

@@ -21,11 +21,12 @@ import {
   runNotificationDelivery,
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
+import { connectionsOf } from "../connections/client.ts";
 import { runnerModels } from "../extensions/ai.ts";
 import { integrationRuntime } from "../integrations/runtime.ts";
 
 /** What delivery needs from the runner's env. */
-export type NotificationEnv = Pick<Env, "DB" | "INTEGRATION_HOST"> & { APP_ORIGIN?: string };
+export type NotificationEnv = Pick<Env, "DB"> & { APP_ORIGIN?: string };
 
 /** Origin of every notification send (its pending actions group in one change set per owner). */
 export const NOTIFICATION_ORIGIN = {
@@ -106,14 +107,16 @@ export async function runNotificationCron(
  * throws: a failed post is recorded in the ledger and the batch's runs go on.
  */
 export async function deliverNotificationRoutes(
-  env: { DB: CrmDb } & Partial<Pick<Env, "INTEGRATION_HOST" | "APP_ORIGIN">>,
+  env: { DB: CrmDb } & Partial<Pick<Env, "APP_ORIGIN">>,
   messages: readonly AutomationQueueMessage[],
   options: { now?: Date; callIntegration?: CallIntegration } = {},
 ): Promise<DeliveryResult[]> {
   try {
     const records = messages.filter((m) => m.kind === "record");
     if (!records.length) return [];
-    if (!env.INTEGRATION_HOST && !options.callIntegration) return [];
+    // Routes post to Slack, whose gatekeeper stage 73 step 9 deleted (decision 29): with no
+    // connections process (or no Slack connection) there is nothing to post through.
+    if (!connectionsOf(env) && !options.callIntegration) return [];
     const db = env.DB.query;
     const routes = (await loadRoutes(db)).filter((r) => r.enabled);
     if (!routes.length) return [];

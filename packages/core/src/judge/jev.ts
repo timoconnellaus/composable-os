@@ -1,16 +1,9 @@
 // Jev, TypeSafe AI's decision model, as the judge (ADR 0230): a small `fetch` client for
 // `POST /v1/systemone`, not the SDK (which needs Node and node:zlib). One request, one response.
 //
-// Routing (AI Gateway first, ADR 0180): with AI_GATEWAY_ID and CLOUDFLARE_ACCOUNT_ID set, the call
-// goes to the gateway's custom provider `custom-typesafe` (shipped in deploy-inputs.json
-// `aiGateway.customProviders` as `typesafe` → https://api.typesafe.ai), with `cf-aig-metadata`
-// naming the placement and the gateway token as `cf-aig-authorization`. Gateway caching is skipped:
-// replay is ours (ADR 0231). Without a gateway it calls https://api.typesafe.ai directly.
-//
-// Keys, never in the database, never logged or returned (ADR 0151): BYOK in the gateway under
-// `custom-typesafe` (JUDGE_BYOK=true, set by `create-composable-os --provider-key typesafe=…`),
-// so no key reaches the Worker; otherwise the Worker secret TYPESAFE_API_KEY, sent as
-// `Authorization: Bearer`. With neither, the judge is off.
+// It calls https://api.typesafe.ai directly (stage 71: there is no AI gateway). The key is the
+// secret TYPESAFE_API_KEY, which the operator sets; it is never in the database, never logged or
+// returned (ADR 0151), and is sent as `Authorization: Bearer`. With no key, the judge is off.
 //
 // Free of Worker-only imports and erasable TypeScript: the eval runners import it in plain Node.
 import { redactorFor } from "../ai/redact.ts";
@@ -43,110 +36,57 @@ export const jevCost = (inputTokens: number): number =>
 
 export const TYPESAFE_URL = "https://api.typesafe.ai";
 export const SYSTEMONE_PATH = "/v1/systemone";
-/** The AI Gateway custom provider's slug in deploy-inputs.json, and as the gateway names it. */
-export const TYPESAFE_PROVIDER_SLUG = "typesafe";
-export const TYPESAFE_GATEWAY_PROVIDER = `custom-${TYPESAFE_PROVIDER_SLUG}`;
-const AI_GATEWAY_URL = "https://gateway.ai.cloudflare.com/v1";
 
-/** The part of a Worker's environment the judge reads. Keys are secrets, never vars. */
+/** The part of the environment the judge reads. Keys are secrets, never vars. */
 export interface JudgeEnv {
-  /** Secret: TypeSafe's API key, when the gateway does not hold it. */
+  /** Secret: TypeSafe's API key. */
   TYPESAFE_API_KEY?: string | undefined;
-  /** "true": AI Gateway holds the key as BYOK under `custom-typesafe`. */
-  JUDGE_BYOK?: string | undefined;
-  AI_GATEWAY_ID?: string | undefined;
-  CLOUDFLARE_ACCOUNT_ID?: string | undefined;
-  /** Secret: the gateway's `cf-aig-authorization` token. */
-  AI_GATEWAY_TOKEN?: string | undefined;
   /** Deploy config: JSON `{ "<placement>": true | false }` over the shipped defaults. */
   JUDGE_PLACEMENTS?: string | undefined;
   /**
-   * Set on hosted deployments (ADR 0213 amendment). There the judge never goes through a gateway:
-   * not the shared platform gateway (it carries Platform AI only, which the plan pays for, and
-   * Jev is not Platform AI), and the tenant has no gateway of its own. The customer's TypeSafe key
-   * is a tenant Worker secret, called directly, as their other own keys are (ADR 0232).
+   * Deploy config: "true" on a hosted (SaaS) deployment, where placements that send record content
+   * stay off (ADR 0232). It was read from the platform gateway's id until stage 71 deleted it.
    */
-  AI_PLATFORM_GATEWAY_ID?: string | undefined;
+  JUDGE_HOSTED?: string | undefined;
 }
 
-export type JudgeKeySource = "byok" | "secret";
+/** Where the judge's key is: only ever a secret the operator set. */
+export type JudgeKeySource = "secret";
 
 /** Where judge calls go and how they authenticate, or why they cannot. */
 export type JudgeRoute =
   | {
       ready: true;
       url: string;
-      viaGateway: boolean;
       keySource: JudgeKeySource;
-      /** Headers for one call (never logged: they may hold a key). */
+      /** Headers for one call (never logged: they hold the key). */
       headers(placement: JudgePlacementId): Record<string, string>;
     }
   | { ready: false; reason: "off" | "no-key"; why: string };
 
-function gatewayBase(env: JudgeEnv): string | null {
-  const account = env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  const gateway = env.AI_GATEWAY_ID?.trim();
-  return account && gateway ? `${AI_GATEWAY_URL}/${account}/${gateway}` : null;
-}
-
 /** Where the judge's key is, for Settings → AI (never the key). */
 export function judgeKeyStatus(env: JudgeEnv): {
   keySource: JudgeKeySource | null;
-  viaGateway: boolean;
   problem: string | null;
 } {
   const route = judgeRoute(env);
-  if (route.ready)
-    return { keySource: route.keySource, viaGateway: route.viaGateway, problem: null };
-  return {
-    keySource: null,
-    viaGateway: !env.AI_PLATFORM_GATEWAY_ID?.trim() && Boolean(gatewayBase(env)),
-    problem: route.reason === "no-key" ? route.why : null,
-  };
+  if (route.ready) return { keySource: route.keySource, problem: null };
+  return { keySource: null, problem: route.reason === "no-key" ? route.why : null };
 }
 
 /**
- * Where the judge calls, from the environment. Off (no network call ever) when no key is
- * reachable: no BYOK through a gateway and no TYPESAFE_API_KEY.
+ * Where the judge calls, from the environment. Off (no network call ever) when there is no
+ * TYPESAFE_API_KEY.
  */
 export function judgeRoute(env: JudgeEnv): JudgeRoute {
-  const hosted = Boolean(env.AI_PLATFORM_GATEWAY_ID?.trim());
-  const base = hosted ? null : gatewayBase(env);
-  const byok = !hosted && env.JUDGE_BYOK?.trim().toLowerCase() === "true";
   const secret = env.TYPESAFE_API_KEY?.trim() || undefined;
-  if (!secret && !byok) {
-    return { ready: false, reason: "off", why: "No Jev key: TYPESAFE_API_KEY or BYOK" };
-  }
-  if (byok && !base && !secret) {
-    return {
-      ready: false,
-      reason: "no-key",
-      why: "JUDGE_BYOK is set but there is no AI Gateway (AI_GATEWAY_ID and CLOUDFLARE_ACCOUNT_ID)",
-    };
-  }
-  const keySource: JudgeKeySource = byok && base ? "byok" : "secret";
-  const url = base
-    ? `${base}/${TYPESAFE_GATEWAY_PROVIDER}${SYSTEMONE_PATH}`
-    : `${TYPESAFE_URL}${SYSTEMONE_PATH}`;
+  if (!secret) return { ready: false, reason: "off", why: "No Jev key: TYPESAFE_API_KEY" };
   return {
     ready: true,
-    url,
-    viaGateway: Boolean(base),
-    keySource,
-    headers(placement) {
-      return {
-        "content-type": "application/json",
-        ...(keySource === "secret" && secret ? { authorization: `Bearer ${secret}` } : {}),
-        ...(base
-          ? {
-              "cf-aig-metadata": JSON.stringify({ judge: placement }),
-              "cf-aig-skip-cache": "true",
-              ...(env.AI_GATEWAY_TOKEN
-                ? { "cf-aig-authorization": `Bearer ${env.AI_GATEWAY_TOKEN}` }
-                : {}),
-            }
-          : {}),
-      };
+    url: `${TYPESAFE_URL}${SYSTEMONE_PATH}`,
+    keySource: "secret",
+    headers() {
+      return { "content-type": "application/json", authorization: `Bearer ${secret}` };
     },
   };
 }
@@ -166,7 +106,6 @@ export interface JudgeCallLog {
   latencyMs: number;
   attempts: number;
   httpStatus: number | null;
-  viaGateway: boolean;
   /** Each answer's raw numbers: a Noul's probability, a Choice's or Score's distribution. */
   probabilities: Record<string, unknown> | null;
 }
@@ -351,7 +290,6 @@ export function jevJudge(options: JevJudgeOptions): Judge {
         latencyMs: now() - started,
         attempts,
         httpStatus,
-        viaGateway: route.viaGateway,
         probabilities: raw,
       };
       if (final.status === "fault") {

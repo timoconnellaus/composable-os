@@ -1,12 +1,13 @@
-// Worker-side helpers for the Postgres suites: a pool over the Hyperdrive binding's local
-// connection string, and a fresh schema per test file, dropped after it.
-import { env } from "cloudflare:workers";
+// Helpers for the Postgres suites: a pool over the test environment's database (env.ts), and a
+// fresh schema per test file, dropped after it.
+
 import type { Pool } from "pg";
 import { createPostgresPool, createSchema, dropSchema } from "../src/postgres.ts";
+import { env } from "./env.ts";
 
 export { splitPostgresStatements } from "../src/postgres-files.ts";
 
-/** A pool of `max` pipelined connections through the test Worker's Hyperdrive binding. */
+/** A pool of `max` pipelined connections to the test environment's database. */
 export function testPool(max = 4): Pool {
   return createPostgresPool(env.HYPERDRIVE.connectionString, { max });
 }

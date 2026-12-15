@@ -2,7 +2,7 @@
 import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import type { AiAdminSettings } from "./ai/client.ts";
-import { PROVIDERS, type ProviderId, parseRoleLayer } from "./ai/roles.ts";
+import { parseRoleLayer } from "./ai/roles.ts";
 import { isCountryCode } from "./fields/places.ts";
 import {
   APPROVAL_POLICY_SETTING,
@@ -117,7 +117,7 @@ export async function loadGeneralSettings(db: Kysely<CoreDatabase>): Promise<Gen
   };
 }
 
-/** Settings → AI (ADR 0150): role overrides and BYOK flags. Settings only, never keys. */
+/** Settings → AI (ADR 0150): role overrides. Settings only, never keys. */
 export const AI_SETTINGS = "ai_settings";
 
 /** The admin layer of the model registry. A missing or unreadable setting means no overrides. */
@@ -127,16 +127,13 @@ export async function loadAiSettings(db: Kysely<CoreDatabase>): Promise<AiAdminS
     .select("value")
     .where("key", "=", AI_SETTINGS)
     .executeTakeFirst();
-  if (!row) return { roles: {}, byok: [] };
+  if (!row) return { roles: {} };
   try {
-    const value = jsonColumnOf<{ roles?: unknown; byok?: unknown }>(db, row.value);
+    const value = jsonColumnOf<{ roles?: unknown }>(db, row.value);
     return {
       roles: parseRoleLayer(JSON.stringify(value.roles ?? {}), "Settings → AI (ai_settings)"),
-      byok: Array.isArray(value.byok)
-        ? (value.byok.filter((p) => (PROVIDERS as readonly unknown[]).includes(p)) as ProviderId[])
-        : [],
     };
   } catch {
-    return { roles: {}, byok: [] };
+    return { roles: {} };
   }
 }

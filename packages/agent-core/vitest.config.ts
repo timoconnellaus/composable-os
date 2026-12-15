@@ -1,7 +1,5 @@
-import { defineWorkersTestConfig } from "@composable-os/config/vitest";
+// agent-core's tests, in Node (stage 72 step 2, ADR 1310 decision 25). It touches no database:
+// the message store's cases run here on the in-memory store and in packages/core on Postgres.
+import { defineConfig } from "vitest/config";
 
-export default defineWorkersTestConfig({
-  workers: {
-    miniflare: { compatibilityDate: "2026-10-01", compatibilityFlags: ["nodejs_compat"] },
-  },
-});
+export default defineConfig({ test: { include: ["test/**/*.test.ts"] } });

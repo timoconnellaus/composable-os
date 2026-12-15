@@ -1,6 +1,6 @@
 // The judge seam (ADR 0230, stage 11 AC 1, 3 and 12 for the off path): builders and answer
-// validation, every JudgeUnavailable reason and JudgeFault from a stubbed fetch, routing through
-// AI Gateway's custom provider or directly, keys never logged or returned, the off path making no
+// validation, every JudgeUnavailable reason and JudgeFault from a stubbed fetch, called directly,
+// keys never logged or returned, the off path making no
 // network call, per-placement switches read lazily, and judge.get / judge.update for human admins
 // only. Nothing here reaches the network.
 import { jsonColumn } from "@composable-os/db";
@@ -31,7 +31,6 @@ import {
 import { context, createUser, db } from "./helpers.ts";
 
 const KEY = "ts-secret-key-do-not-leak";
-const GATEWAY_TOKEN = "gw-token-do-not-leak";
 const QUESTIONS = {
   greeting: noul("Is `word` a greeting?"),
   language: choice("Which language is `word`?", {
@@ -238,9 +237,9 @@ describe("jevJudge", () => {
 });
 
 describe("routing and keys", () => {
-  it("goes direct with the secret when there is no gateway", () => {
+  it("goes straight to TypeSafe with the secret", () => {
     const route = judgeRoute({ TYPESAFE_API_KEY: KEY });
-    expect(route).toMatchObject({ ready: true, viaGateway: false, keySource: "secret" });
+    expect(route).toMatchObject({ ready: true, keySource: "secret" });
     if (!route.ready) return;
     expect(route.url).toBe("https://api.typesafe.ai/v1/systemone");
     expect(route.headers("authoring.intent")).toEqual({
@@ -249,65 +248,11 @@ describe("routing and keys", () => {
     });
   });
 
-  it("goes through AI Gateway's custom-typesafe provider when the gateway is configured", () => {
-    const gateway = {
-      AI_GATEWAY_ID: "cos",
-      CLOUDFLARE_ACCOUNT_ID: "acct",
-      AI_GATEWAY_TOKEN: GATEWAY_TOKEN,
-    };
-    const withSecret = judgeRoute({ ...gateway, TYPESAFE_API_KEY: KEY });
-    if (!withSecret.ready) throw new Error("not ready");
-    expect(withSecret.url).toBe(
-      "https://gateway.ai.cloudflare.com/v1/acct/cos/custom-typesafe/v1/systemone",
-    );
-    expect(withSecret.headers("authoring.intent")).toEqual({
-      "content-type": "application/json",
-      authorization: `Bearer ${KEY}`,
-      "cf-aig-metadata": JSON.stringify({ judge: "authoring.intent" }),
-      "cf-aig-skip-cache": "true",
-      "cf-aig-authorization": `Bearer ${GATEWAY_TOKEN}`,
-    });
-    // BYOK: the gateway holds the key, so no Authorization header is sent at all.
-    const byok = judgeRoute({ ...gateway, JUDGE_BYOK: "true" });
-    if (!byok.ready) throw new Error("not ready");
-    expect(byok.keySource).toBe("byok");
-    expect(byok.headers("summary.statements")).not.toHaveProperty("authorization");
-    // BYOK claimed with no gateway and no secret: no key.
-    expect(judgeRoute({ JUDGE_BYOK: "true" })).toMatchObject({ ready: false, reason: "no-key" });
-  });
-
-  it("on a hosted deployment, calls TypeSafe directly with the tenant's own key, never a gateway", () => {
-    const hosted = {
-      AI_PLATFORM_GATEWAY_ID: "crm-platform",
-      AI_GATEWAY_ID: "cos",
-      CLOUDFLARE_ACCOUNT_ID: "acct",
-      AI_GATEWAY_TOKEN: GATEWAY_TOKEN,
-    };
-    const route = judgeRoute({ ...hosted, TYPESAFE_API_KEY: KEY });
-    if (!route.ready) throw new Error("not ready");
-    expect(route).toMatchObject({ viaGateway: false, keySource: "secret" });
-    expect(route.url).toBe("https://api.typesafe.ai/v1/systemone");
-    expect(Object.keys(route.headers("authoring.intent")).sort()).toEqual([
-      "authorization",
-      "content-type",
-    ]);
-    // BYOK needs a gateway of the deployment's own, which a hosted tenant does not have.
-    expect(judgeRoute({ ...hosted, JUDGE_BYOK: "true" })).toMatchObject({
-      ready: false,
-      reason: "off",
-    });
-  });
-
-  it("never logs the key or the gateway token, on any outcome", async () => {
+  it("never logs the key, on any outcome", async () => {
     const lines: string[] = [];
     vi.spyOn(console, "log").mockImplementation((...a) => lines.push(a.join(" ")));
     vi.spyOn(console, "error").mockImplementation((...a) => lines.push(a.join(" ")));
-    const env = {
-      TYPESAFE_API_KEY: KEY,
-      AI_GATEWAY_ID: "cos",
-      CLOUDFLARE_ACCOUNT_ID: "acct",
-      AI_GATEWAY_TOKEN: GATEWAY_TOKEN,
-    };
+    const env = { TYPESAFE_API_KEY: KEY };
     for (const status of [200, 401, 422, 500]) {
       const echo = stub((s) =>
         json(status === 200 ? OK_BODY : { detail: `echo ${JSON.stringify(s.headers)}` }, status),
@@ -317,7 +262,6 @@ describe("routing and keys", () => {
     }
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.join("\n")).not.toContain(KEY);
-    expect(lines.join("\n")).not.toContain(GATEWAY_TOKEN);
   });
 });
 
@@ -397,7 +341,7 @@ describe("the off path", () => {
     // And the judge for a hosted deployment answers `off` for them without a network call.
     const fetch = vi.fn<typeof globalThis.fetch>();
     const judge = judgeFor(
-      { TYPESAFE_API_KEY: KEY, AI_PLATFORM_GATEWAY_ID: "platform", JUDGE_PLACEMENTS: deploy },
+      { TYPESAFE_API_KEY: KEY, JUDGE_HOSTED: "true", JUDGE_PLACEMENTS: deploy },
       { fetch, loadSettings: async () => admin, log: () => {} },
     );
     expect(

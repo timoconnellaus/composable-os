@@ -137,12 +137,6 @@ describe("cos create", () => {
     expect(read(dir, "AGENTS.md")).toContain("Never open a database");
   });
 
-  it("says the edge rule is a step to do before opening to the public", async () => {
-    await publish("1.0.0");
-    const made = await runIn(world, "create", join(scratch(), "two"));
-    expect(made.output).toContain("rate limiting rule");
-  });
-
   it("adds the Expo app with --with-mobile, on the same typed client (criterion 5's template)", async () => {
     await publish("1.0.0");
     const plain = join(scratch(), "plain");
@@ -2221,7 +2215,7 @@ describe("cos init in a repo shaped like the first client's (criterion 2)", () =
     expect(deployed.output).toContain("HOST's target is movement-app, entrypoint ClientApp");
   });
 
-  it("shows the tsconfig change an Expo app needs for the host module's .ts imports, and scopes the edge rule", async () => {
+  it("shows the tsconfig change an Expo app needs for the host module's .ts imports", async () => {
     await publish("1.0.0");
     const dir = fixture();
     writeFileSync(
@@ -2229,25 +2223,12 @@ describe("cos init in a repo shaped like the first client's (criterion 2)", () =
       `${JSON.stringify({ extends: "expo/tsconfig.base", compilerOptions: { strict: true } }, null, 2)}\n`,
     );
     cwd = dir;
-    const init = await cos(
-      "init",
-      "--web",
-      ".",
-      "--mobile",
-      "mobile",
-      "--operation-route",
-      "/composable/op/",
-    );
+    const init = await cos("init", "--web", ".", "--mobile", "mobile");
     expect(init.code, init.output).toBe(0);
     expect(init.output).toContain("--- mobile/tsconfig.json");
     expect(init.output).toContain('+     "allowImportingTsExtensions": true,');
     expect(init.output).toContain('+     "noEmit": true');
     expect(read(dir, "mobile/tsconfig.json")).not.toContain("allowImportingTsExtensions");
-    // The rule names only the routes that reach the host, not the site's own /api/.
-    expect(init.output).toContain(
-      '(starts_with(http.request.uri.path, "/auth/") or starts_with(http.request.uri.path, "/composable/op/"))',
-    );
-    expect(init.output).not.toContain('"/api/")');
     expect(existsSync(join(dir, "mobile", "src", "composable-os", "secure-random.ts"))).toBe(true);
   });
 
@@ -2361,16 +2342,6 @@ describe("cos init in a repo shaped like the first client's (criterion 2)", () =
       url: "https://admin.movement.example/api/v1/op/me.get",
       headers: { authorization: "Bearer cos_at_token" },
     });
-  });
-});
-
-describe("the edge rule step", () => {
-  it("names the form page's two paths when Forms is on (stage 29, ADR 0728)", async () => {
-    const { edgeRuleStep } = await import("../src/client-repo.ts");
-    expect(edgeRuleStep({ packs: [] })).not.toContain('"/f/"');
-    expect(edgeRuleStep({ packs: ["forms"] })).toContain(
-      '(starts_with(http.request.uri.path, "/auth/") or starts_with(http.request.uri.path, "/api/v1/op/") or starts_with(http.request.uri.path, "/f/") or http.request.uri.path eq "/form")',
-    );
   });
 });
 

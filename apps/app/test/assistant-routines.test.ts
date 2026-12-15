@@ -1,9 +1,7 @@
-// A routine's message in the person's thread (ADR 0343), end to end in workerd through their
-// AssistantAgent: "send me a morning briefing" gives a read-back with a backtest, a delivery holds
+// A routine's message in the person's thread (ADR 0343), end to end through their thread (rows,
+// stage 72 step 3): "send me a morning briefing" gives a read-back with a backtest, a delivery holds
 // the thing itself with buttons and the why facts, counts as unread, posts once per run, stays
 // quiet when there is nothing to send, and a failure shows on the routine, not in the chat.
-import { createMessageBatch, runInDurableObject } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import type { A2uiPart } from "@composable-os/agent-a2ui";
 import type { Principal } from "@composable-os/auth";
 import {
@@ -15,10 +13,12 @@ import {
   routineDefinitionSchema,
   type TranscriptItem,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { type AssistantHttpEnv, handleState, handleTurn } from "../src/server/assistant/http.ts";
-import { handleRoutineDeliveries } from "../src/server/assistant/routines.ts";
+import { routineDeliveryKind } from "../src/server/assistant/routines.ts";
 import { assistantThreadsFor, runOperation } from "../src/server/operations.ts";
+import { rawSql } from "./database.ts";
 
 const ORIGIN = "https://crm.test";
 const appEnv = env as unknown as AssistantHttpEnv;
@@ -128,15 +128,12 @@ describe("asking for one in the chat", () => {
     const person = await member();
     await turn(person, "hello");
     await turn(person, "hello again");
-    const stub = appEnv.ASSISTANT?.getByName(`user:${await userIdOf(person)}`);
-    const sent = await runInDurableObject(stub as never, async (_agent, state) =>
-      state.storage.sql
-        .exec<{ parts: string }>(
-          "SELECT parts FROM thread_messages WHERE role = 'user' ORDER BY seq",
-        )
-        .toArray()
-        .map((r) => r.parts),
-    );
+    const sent = (
+      await rawSql.all<{ parts: string }>(
+        "SELECT parts::text AS parts FROM core_assistant_message WHERE user_id = ? AND role = 'user' ORDER BY seq",
+        await userIdOf(person),
+      )
+    ).map((r) => r.parts);
     expect(sent).toHaveLength(2);
     expect(sent[0]).toContain("offer_morning_briefing");
     expect(sent[1]).not.toContain("offer_morning_briefing");
@@ -187,18 +184,33 @@ describe("delivery", () => {
     expect(second.items).toHaveLength(first.items.length);
   });
 
-  it("delivers from the queue, and acks", async () => {
+  it("delivers a routine-delivery job, and acks it", async () => {
     const person = await member();
     const routineId = await create(person, turnDefinition);
-    const batch = createMessageBatch<RoutineDeliveryMessage>("cos-routine-delivery", [
-      {
-        id: "m1",
-        timestamp: new Date(),
-        attempts: 1,
-        body: { v: 1, routineId, runId: "arn_delivery_3", userId: await userIdOf(person) },
-      },
-    ]);
-    await handleRoutineDeliveries(batch, appEnv);
+    const acked: string[] = [];
+    const payload: RoutineDeliveryMessage = {
+      v: 1,
+      routineId,
+      runId: "arn_delivery_3",
+      userId: await userIdOf(person),
+    };
+    await routineDeliveryKind(appEnv).handle({
+      kind: "routine-delivery",
+      jobs: [
+        {
+          id: "job_1",
+          kind: "routine-delivery",
+          key: null,
+          payload,
+          attempts: 1,
+          ack: () => acked.push("job_1"),
+          retry: () => {},
+        },
+      ],
+      ackAll: () => {},
+      retryAll: () => {},
+    });
+    expect(acked).toEqual(["job_1"]);
     const state = await thread(person);
     expect(state.items.some((i) => whyOf(i)?.runId === "arn_delivery_3")).toBe(true);
   });

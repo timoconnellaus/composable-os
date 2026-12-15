@@ -351,6 +351,9 @@ export default defineExtension({
         "One dated duty shift: made by a duty series, or a one-off. Its person works it; nobody " +
         "is ever on two shifts at once.",
       place: { key: "team", order: 95 },
+      // Live (stage 74, ADR 1030): a change to a duty's shifts tells whoever reads the roster that
+      // it changed, never what.
+      live: ["duty"],
       fields: {
         title: { type: "text", label: "Title" },
         // Which duty, and so which checklist, a shift is: a person's to change (ADR 0650).

@@ -22,7 +22,7 @@ import {
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Markdown } from "#/components/markdown";
 import type { Pointed } from "#/lib/point";
-import type { BuildChatItem, BuildChatState, ChecklistLine } from "#/server/build/agent";
+import type { BuildChatItem, BuildChatState, ChecklistLine } from "#/server/build/chat";
 import type { LiveTurn } from "./use-build-chat.ts";
 
 /** What became of a change since its turn recorded it. */

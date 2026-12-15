@@ -6,10 +6,11 @@
 // Also: `meterDatabase()`, a handle that counts the statements and round trips a call costs
 // (./database-meter.ts), and `secondDatabase(name)`, a second client's database
 // (./second-database.ts), a second schema beside the file's own.
-import { env } from "cloudflare:workers";
+
 import { CORE_SCHEMA_VERSION, type CrmDb, databaseOf, numberPlaceholders } from "@composable-os/db";
 import { createPostgresCrmDb } from "@composable-os/db/postgres";
 import { copySchema, dropSchemaCopy } from "@composable-os/db/postgres-draft";
+import { env } from "@composable-os/db/testing/env";
 import { buildSchema, createEmptySchema } from "@composable-os/db/testing/postgres-baseline";
 import { CompiledQuery } from "kysely";
 import { type DatabaseMeter, meterPostgres } from "./database-meter.ts";

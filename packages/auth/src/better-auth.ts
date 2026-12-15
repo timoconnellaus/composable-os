@@ -8,6 +8,7 @@
 import {
   acceptInvite,
   assertUserCapacity,
+  callerAddress,
   checkCodeRequestLimit,
   inviteColumns,
   newId,
@@ -345,7 +346,7 @@ export async function beforeCodeRequest(
       code: "SIGN_IN_NOT_SET_UP",
     });
   }
-  const address = ctx.headers?.get("cf-connecting-ip");
+  const address = ctx.headers ? callerAddress({ headers: ctx.headers }) : null;
   if (address && options.codeAddressRateLimit) {
     const limited = await rateLimit(
       options.codeAddressRateLimit,

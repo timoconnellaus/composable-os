@@ -174,6 +174,68 @@ describe("cos release build and cos product test", () => {
     await expect(releaseBuild(flags, d, differs)).rejects.toThrow(/not reproducible/);
   });
 
+  it("builds the host image once before the two builds, names it in both, and pushes only when asked (stage 70 step 2)", async () => {
+    const repo = productRepository();
+    const record = {
+      registry: "ghcr.io",
+      repository: "example/shop-host",
+      digest: `sha256:${"a".repeat(64)}`,
+      platforms: { "linux/arm64": `sha256:${"b".repeat(64)}` },
+    };
+    const run = async (extra: Record<string, string | boolean>) => {
+      const calls: string[][] = [];
+      // A fake registry: the image's build writes its record where it is asked to.
+      const exec: Exec = (_command, args) => {
+        calls.push(args);
+        if (args[0] === "scripts/release/build-image.ts") {
+          writeFileSync(args[args.indexOf("--record") + 1] as string, JSON.stringify(record));
+          return;
+        }
+        const out = args[args.indexOf("--out") + 1] as string;
+        mkdirSync(out, { recursive: true });
+        writeFileSync(join(out, "SHA256SUMS"), "abc  composable-os-shop-2.0.0.tar.gz\n");
+      };
+      const { deps: d, lines } = deps();
+      const flags = {
+        dir: repo,
+        version: "2.0.0",
+        "platform-source": PLATFORM,
+        commit: "c0ffee",
+        image: "ghcr.io/example/shop-host",
+        ...extra,
+      };
+      expect(await releaseBuild(flags, d, exec)).toBe(0);
+      return { calls, lines };
+    };
+    const pushed = await run({ "push-image": true });
+    expect(pushed.calls.map((c) => c[0])).toEqual([
+      "scripts/release/build-image.ts",
+      "scripts/release/build-release.ts",
+      "scripts/release/build-release.ts",
+    ]);
+    const [imageCall, ...bundles] = pushed.calls as [string[], ...string[][]];
+    expect(imageCall).toEqual(
+      expect.arrayContaining(["--image", "ghcr.io/example/shop-host", "--push"]),
+    );
+    const file = imageCall[imageCall.indexOf("--record") + 1];
+    for (const call of bundles)
+      expect(call).toEqual(expect.arrayContaining(["--image-file", file]));
+    expect(pushed.lines.join("\n")).toContain(`ghcr.io/example/shop-host@${record.digest}`);
+
+    const local = await run({});
+    expect(local.calls[0]).not.toContain("--push");
+    expect(local.lines.join("\n")).toContain("(built, not pushed)");
+
+    const { deps: d } = deps();
+    await expect(
+      releaseBuild(
+        { dir: repo, version: "2.0.0", "platform-source": PLATFORM, "push-image": true },
+        d,
+        () => {},
+      ),
+    ).rejects.toThrow(/--push-image needs --image/);
+  });
+
   it("runs the runner's products suite on the repository's products", async () => {
     const repo = productRepository();
     const calls: { args: string[]; env: Record<string, string> | undefined }[] = [];

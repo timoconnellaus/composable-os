@@ -1,9 +1,10 @@
 // Stage 6b queries keep to their indexes (ADR 0170, 0171, 0173; cost audit): the integration
 // events poll (the unconsumed partial index), run-as binding lookups (primary key and the live
-// connection index), revocation, and the outbox retry (one primary-key page), on tables seeded
+// connection index), and revocation, on tables seeded
 // so an unindexed read would show.
-import { env } from "cloudflare:workers";
-import { liveBinding, loadBindings, retryOutbox, revokeBindingsPlan } from "@composable-os/core";
+
+import { liveBinding, loadBindings, revokeBindingsPlan } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { pollIntegrationEvents } from "../src/automations/integration-events.ts";
 import { type RawStatement, rawSql } from "./database.ts";
@@ -110,10 +111,5 @@ describe("stage 6b rows read and query plans", () => {
     expect(results.filter((r) => r.paused_reason.startsWith("Connection revoked"))).toHaveLength(
       result.automationIds.length,
     );
-  });
-
-  it("the outbox retry reads one page in key order and nothing when empty", async () => {
-    const result = await measure(() => retryOutbox(meteredDb, async () => {}));
-    expect(result.read).toBe(0);
   });
 });

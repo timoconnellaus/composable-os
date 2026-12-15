@@ -9,9 +9,10 @@
 //
 // A write carries an idempotency key, the same one across TanStack Query's retries of one call.
 // Query and mutation keys start `["screen", scope]`, so the admin forgets a screen's data when it
-// closes (`forgetScreen`).
-import { type HookCalls, hooksOperations } from "@composable-os/client";
+// closes (`forgetScreen`). A live read's ticket goes to the tab's live hub (lib/live.ts, stage 74).
+import { type HookCalls, hooksOperations, type LiveAnswer } from "@composable-os/client";
 import type { QueryClient } from "@tanstack/react-query";
+import { liveTicket } from "./live.ts";
 
 /** An error as the HTTP surface sends it, with the host's details. */
 export class SurfaceError extends Error {
@@ -29,7 +30,13 @@ class NetworkError extends Error {
   override name = "NetworkError";
 }
 
-async function call(name: string, input: unknown, key: string | null): Promise<unknown> {
+/** A call's data and, for a live read, its ticket (stage 74). */
+interface Answer {
+  data: unknown;
+  live?: LiveAnswer;
+}
+
+async function call(name: string, input: unknown, key: string | null): Promise<Answer> {
   let response: Response;
   try {
     response = await fetch(`/api/v1/op/${encodeURIComponent(name)}`, {
@@ -44,7 +51,11 @@ async function call(name: string, input: unknown, key: string | null): Promise<u
   } catch {
     throw new NetworkError(`Could not reach the host for ${name}`);
   }
-  let body: { data?: unknown; error?: { code?: string; message?: string; details?: unknown } };
+  let body: {
+    data?: unknown;
+    live?: { ticket?: unknown; expiresAt?: unknown };
+    error?: { code?: string; message?: string; details?: unknown };
+  };
   try {
     body = (await response.json()) as typeof body;
   } catch {
@@ -59,7 +70,10 @@ async function call(name: string, input: unknown, key: string | null): Promise<u
       inner ?? body.error?.details,
     );
   }
-  return body.data;
+  const live = body.live;
+  return typeof live?.ticket === "string" && typeof live.expiresAt === "string"
+    ? { data: body.data, live: { ticket: live.ticket, expiresAt: live.expiresAt } }
+    : { data: body.data };
 }
 
 /** The query and mutation key prefix of one screen's client. */
@@ -92,10 +106,18 @@ export function staffClient<C>(
     get baseUrl() {
       return window.location.origin;
     },
-    query: (name: string, input: unknown) => ({
-      queryKey: [...screenKey(scope), name, input],
-      queryFn: () => send(name, input, null),
-    }),
+    query: (name: string, input: unknown) => {
+      const queryKey = [...screenKey(scope), name, input];
+      return {
+        queryKey,
+        queryFn: async () => {
+          const answer = await send(name, input, null);
+          // A live read's ticket: the screen is read again when what it read changes (stage 74).
+          if (answer.live) liveTicket(queryKey, answer.live);
+          return answer.data;
+        },
+      };
+    },
     mutation: (name: string) => ({
       mutationKey: [...screenKey(scope), name],
       mutationFn: (input: unknown) => {
@@ -105,7 +127,7 @@ export function staffClient<C>(
           key = crypto.randomUUID();
           if (holder) keys.set(holder, key);
         }
-        return send(name, input, key);
+        return send(name, input, key).then((answer) => answer.data);
       },
     }),
   } as C;

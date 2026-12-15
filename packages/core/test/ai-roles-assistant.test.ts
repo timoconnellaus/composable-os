@@ -84,10 +84,10 @@ describe("the old `assistant` role", () => {
     const own = resolveRoles({
       deploy: {
         "assistant.core": DEEPSEEK,
-        "assistant.subagent": { provider: "workers-ai", model: "@cf/openai/gpt-oss-120b" },
+        "assistant.subagent": { provider: "bedrock", model: "amazon.nova-pro-v1:0" },
       },
     });
-    expect(own["assistant.subagent"].model).toBe("@cf/openai/gpt-oss-120b");
+    expect(own["assistant.subagent"].model).toBe("amazon.nova-pro-v1:0");
   });
 
   it("counts old usage rows under assistant.core", async () => {
@@ -95,7 +95,7 @@ describe("the old `assistant` role", () => {
     const day = new Date().toISOString().slice(0, 10);
     await rawSql.run("DELETE FROM core_ai_usage");
     await rawSql.run(
-      "INSERT INTO core_ai_usage (day, role, provider, billed, requests, tokens_in, tokens_out) VALUES (?, 'assistant', 'workers-ai', false, 2, 10, 5)",
+      "INSERT INTO core_ai_usage (day, role, provider, billed, requests, tokens_in, tokens_out) VALUES (?, 'assistant', 'bedrock', true, 2, 10, 5)",
       day,
     );
     const usage = await workspaceUsage(db.query, 7);
@@ -121,7 +121,7 @@ describe("per-role settings", () => {
     });
     // No switch to send: the provider's default stands.
     expect(providerBody("openai", { thinking: true })).toBeUndefined();
-    expect(providerBody("workers-ai", { thinking: "high" })).toBeUndefined();
+    expect(providerBody("bedrock", { thinking: "high" })).toBeUndefined();
     expect(providerBody("deepseek", {})).toBeUndefined();
   });
 
@@ -164,12 +164,12 @@ describe("per-role settings", () => {
 
 describe("prices for the compaction planner", () => {
   it("fill unknown cache prices with the uncached price", () => {
-    // Workers AI publishes input and output prices, no cache prices.
-    expect(modelPricing({ provider: "workers-ai", model: "@cf/openai/gpt-oss-120b" })).toEqual({
-      input: 0.35,
-      cacheWrite: 0.35,
-      cachedInput: 0.35,
-      output: 0.75,
+    // Bedrock's Nova has input and output prices in the catalogue, no cache prices.
+    expect(modelPricing({ provider: "bedrock", model: "amazon.nova-pro-v1:0" })).toEqual({
+      input: 0.8,
+      cacheWrite: 0.8,
+      cachedInput: 0.8,
+      output: 3.2,
       cacheKnown: false,
       cacheLifetimeSeconds: null,
     });
@@ -199,19 +199,19 @@ describe("prices for the compaction planner", () => {
       cacheKnown: true,
       cacheLifetimeSeconds: 300,
     });
+    // Ergo's price is not read yet (stage 71 step 1).
     expect(resolveRoles()["assistant.core"].pricing).toBeNull();
-    expect(resolveRoles().review.pricing).toMatchObject({ input: 0.35, cacheKnown: false });
+    expect(resolveRoles().vision.pricing).toMatchObject({ input: 0.8, cacheKnown: false });
   });
 });
 
 describe("speech roles on AssemblyAI", () => {
   it("are configured only when AI_KEY_ASSEMBLYAI is set", () => {
-    const settings = { roles: {}, byok: [] };
-    expect(providerStatus({}, settings, "assemblyai")).toMatchObject({
+    expect(providerStatus({}, "assemblyai")).toMatchObject({
       ready: false,
       reason: expect.stringMatching(/AI_KEY_ASSEMBLYAI/),
     });
-    expect(providerStatus({ AI_KEY_ASSEMBLYAI: "aai-test" }, settings, "assemblyai")).toEqual({
+    expect(providerStatus({ AI_KEY_ASSEMBLYAI: "aai-test" }, "assemblyai")).toEqual({
       ready: true,
       keySource: "secret",
     });

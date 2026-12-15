@@ -154,13 +154,13 @@ execFileSync("node", [join(root, "scripts/gatekeeper-configurator-frames.mjs")],
   stdio: "inherit",
 });
 
-// Local dev has no Workers AI binding: answer the build model role ("Describe a widget") with
+// Local dev has no Amazon Bedrock: answer the build model role ("Describe a widget") with
 // the deterministic stand-in (stage 4a), in new and existing .dev.vars alike.
 const appVars = join(root, "apps/app/.dev.vars");
 if (existsSync(appVars) && !/^AI_FAKE_MODEL=/m.test(readFileSync(appVars, "utf8"))) {
   writeFileSync(
     appVars,
-    `${readFileSync(appVars, "utf8").trimEnd()}\n\n# Local only: stand-ins for every model role and in-memory vectors (no AI or Vectorize locally).\nAI_FAKE_MODEL=true\n`,
+    `${readFileSync(appVars, "utf8").trimEnd()}\n\n# Local only: stand-ins for every model role and in-memory vectors (no Bedrock locally).\nAI_FAKE_MODEL=true\n`,
   );
 }
 
@@ -212,7 +212,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
 
 // Stage 27: something to sell locally. The box office fixture extension
 // (packages/core/test/fixtures/boxoffice) is the org's own extension here, delivered the way
-// `cos deploy` delivers one (ADR 0422): its files in BLOBS under their sha256, pinned by the
+// `cos deploy` delivers one (ADR 0422): its files in BLOBS (the local S3) under their sha256, pinned by the
 // runner's COS_ORG_EXTENSIONS. It is optional, so nothing installs it until an admin does
 // (extension.install { id: "boxoffice", shipped: true }); the orders e2e spec does. A runtime
 // extension cannot declare `sellable` (ADR 0435).
@@ -398,22 +398,10 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   const blob = join(root, "apps/app/.wrangler/org-extensions.json");
   mkdirSync(dirname(blob), { recursive: true });
   writeFileSync(blob, text);
-  execFileSync(
-    "pnpm",
-    [
-      "exec",
-      "wrangler",
-      "r2",
-      "object",
-      "put",
-      `cos-blobs/org-extensions/${hash}.json`,
-      "--file",
-      blob,
-      "--local",
-    ],
-    { cwd: join(root, "apps/app"), stdio: "inherit", env: { ...process.env, CI: "true" } },
-  );
-  // apps/app/vite.config.ts pins it on the local runner (not .dev.vars, which `wrangler types`
-  // reads).
+  // Into the local S3's bucket (scripts/s3.mjs), where the Node host's BLOBS is under `pnpm dev`.
+  const { startLocalS3, localS3Bucket } = await import("./s3.mjs");
+  await startLocalS3();
+  await localS3Bucket().put(`org-extensions/${hash}.json`, text);
+  // node/dev.mjs pins it on the local runner (COS_ORG_EXTENSIONS).
   writeFileSync(join(root, "apps/app/.wrangler/org-extensions.sha256"), hash);
 }

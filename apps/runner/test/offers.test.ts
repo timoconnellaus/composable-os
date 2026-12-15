@@ -11,7 +11,6 @@
 // not live, and its "make live" and its writes of codes wait for a person (its "make codes" is
 // refused: codes are shown once, to a person); a discount for drop-ins does not apply to a ticket.
 
-import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -22,12 +21,16 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { codeHash } from "@composable-os/sdk";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, host, refusal, run, unique } from "./helpers.ts";
+import { waitDelivered } from "./jobs.ts";
 import { packFiles } from "./pack-files.ts";
 
 const PACKS: Record<string, Record<string, string>> = {
@@ -57,9 +60,7 @@ const shippedHost: ExtensionHost = {
 };
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 const RETURN = "https://gym.test/thanks";
 const HOUR = 3_600_000;
 const DISCOUNT = "offers.discount";
@@ -184,7 +185,7 @@ async function pay(order: { id: string; token: string | null }, ctx: OutsideInvo
     }),
   );
   expect(paid.status).toBe(303);
-  await vi.waitFor(
+  await waitDelivered(
     async () =>
       expect((await run<{ state: string }>("order.get", { id: order.id }, staff())).state).toBe(
         "paid",
@@ -309,7 +310,7 @@ describe("a member's price (criterion 7, through the pack)", () => {
       }),
     );
     expect(paid.status).toBe(303);
-    await vi.waitFor(
+    await waitDelivered(
       async () => {
         const row = await rawSql.first<{ state: string }>(
           "SELECT state FROM core_subscription WHERE holder_person_id = ?",

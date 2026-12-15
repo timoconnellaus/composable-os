@@ -1,6 +1,6 @@
 // The model role registry (ADR 0009, ADR 0150): capability checks reject unsuitable models at
-// every layer, config layers resolve shipped → deploy → admin, every shipped default is Workers
-// AI, and swapping `summarise` to an OpenAI-compatible fake keeps everything working (stage 7
+// every layer, config layers resolve shipped → deploy → admin, every shipped text default is on
+// Amazon Bedrock (stage 71), and swapping `summarise` to an OpenAI-compatible fake keeps everything working (stage 7
 // AC 1).
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -18,7 +18,7 @@ import {
   SHIPPED_ROLES,
   ValidationError,
 } from "../src/index.ts";
-import { fakeAiBinding, fakeOpenAiServer, testRunner } from "./ai-helpers.ts";
+import { fakeBedrock, fakeOpenAiServer, TEST_AWS_CREDENTIALS, testRunner } from "./ai-helpers.ts";
 import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -36,12 +36,12 @@ beforeEach(async () => {
 });
 
 describe("shipped defaults", () => {
-  it("map every text role to Workers AI, never Anthropic, and pass their own checks", () => {
+  it("map every text role to Bedrock, never Anthropic, and pass their own checks", () => {
     for (const role of MODEL_ROLES) {
       // Voice is AssemblyAI only (ADR 0349, ADR 0351).
-      expect(SHIPPED_ROLES[role].provider).toBe(isSpeechRole(role) ? "assemblyai" : "workers-ai");
+      expect(SHIPPED_ROLES[role].provider).toBe(isSpeechRole(role) ? "assemblyai" : "bedrock");
       expect(JSON.stringify(SHIPPED_ROLES[role]).toLowerCase()).not.toMatch(/anthropic|claude/);
-      expect(capabilityProblems(role, SHIPPED_ROLES[role], { vectorDimensions: 384 })).toEqual([]);
+      expect(capabilityProblems(role, SHIPPED_ROLES[role])).toEqual([]);
       const fallback = SHIPPED_ROLES[role].fallback;
       if (fallback) expect(capabilityProblems(role, fallback)).toEqual([]);
     }
@@ -50,28 +50,36 @@ describe("shipped defaults", () => {
 
 describe("capability checks", () => {
   it("reject models that lack what the role needs", () => {
-    const embedding = { provider: "workers-ai" as const, model: "@cf/baai/bge-small-en-v1.5" };
+    const embedding = { provider: "bedrock" as const, model: "amazon.titan-embed-text-v2:0" };
     expect(capabilityProblems("summarise", embedding).join()).toMatch(/embedding model/);
-    const noTools = {
-      provider: "workers-ai" as const,
-      model: "@cf/qwen/qwen2.5-coder-32b-instruct",
-    };
-    expect(capabilityProblems("assistant.core", noTools).join()).toMatch(/tool use/);
-    const small = {
-      provider: "workers-ai" as const,
-      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-    };
-    expect(capabilityProblems("assistant.core", small).join()).toMatch(/24,000-token context/);
-    const noVision = { provider: "workers-ai" as const, model: "@cf/openai/gpt-oss-20b" };
+    const declared = (caps: Partial<typeof FAKE_CAPS> & { dimensions?: number }) => ({
+      provider: "openai-compatible" as const,
+      model: "declared",
+      capabilities: { ...FAKE_CAPS, ...caps },
+    });
+    expect(
+      capabilityProblems("assistant.core", declared({ contextTokens: 128_000 })).join(),
+    ).toMatch(/tool use/);
+    expect(
+      capabilityProblems(
+        "assistant.core",
+        declared({ toolUse: true, contextTokens: 8_000 }),
+      ).join(),
+    ).toMatch(/-token context/);
+    const noVision = { provider: "bedrock" as const, model: "amazon.ergo-1.0" };
     expect(capabilityProblems("vision", noVision).join()).toMatch(/cannot read images/);
-    const chat = { provider: "workers-ai" as const, model: "@cf/openai/gpt-oss-20b" };
+    const chat = { provider: "bedrock" as const, model: "amazon.nova-lite-v1:0" };
     expect(capabilityProblems("embed", chat).join()).toMatch(/not an embedding model/);
-    const wrongDims = { provider: "workers-ai" as const, model: "@cf/baai/bge-base-en-v1.5" };
-    expect(capabilityProblems("embed", wrongDims, { vectorDimensions: 384 }).join()).toMatch(
-      /768-dimension vectors but the search index has 384/,
+    const wrongDims = declared({ chat: false, embedding: true, dimensions: 768 });
+    expect(capabilityProblems("embed", wrongDims).join()).toMatch(
+      /768-dimension vectors but stored vectors have 512/,
     );
     const unknown = { provider: "openai-compatible" as const, model: "mystery" };
     expect(capabilityProblems("summarise", unknown).join()).toMatch(/declare its capabilities/);
+    const nowhere = { provider: "bedrock" as const, model: "apac.amazon.nova-lite-v1:0" };
+    expect(capabilityProblems("summarise", nowhere).join()).toMatch(
+      /neither an Australian nor a US/,
+    );
     expect(() => assertCapable("summarise", embedding)).toThrow(ModelCapabilityError);
   });
 
@@ -88,7 +96,7 @@ describe("capability checks", () => {
 
   it("ignore a deploy or admin layer that names an unsuitable model", () => {
     const roles = resolveRoles({
-      deploy: { summarise: { provider: "workers-ai", model: "@cf/baai/bge-small-en-v1.5" } },
+      deploy: { summarise: { provider: "bedrock", model: "amazon.titan-embed-text-v2:0" } },
       admin: { classify: { provider: "openai", model: "gpt-4.1-mini" } },
     });
     expect(roles.summarise.model).toBe(SHIPPED_ROLES.summarise.model);
@@ -106,7 +114,7 @@ describe("capability checks", () => {
     await expect(
       invoke(
         "ai.updateRole",
-        { role: "summarise", provider: "workers-ai", model: "@cf/baai/bge-small-en-v1.5" },
+        { role: "summarise", provider: "bedrock", model: "amazon.titan-embed-text-v2:0" },
         context(admin),
       ),
     ).rejects.toThrow(ValidationError);
@@ -115,9 +123,13 @@ describe("capability checks", () => {
         "ai.updateRole",
         {
           role: "assistant.core",
-          provider: "workers-ai",
-          model: "@cf/openai/gpt-oss-120b",
-          fallback: { provider: "workers-ai", model: "@cf/qwen/qwen2.5-coder-32b-instruct" },
+          provider: "bedrock",
+          model: "amazon.nova-pro-v1:0",
+          fallback: {
+            provider: "openai-compatible",
+            model: "no-tools",
+            capabilities: { ...FAKE_CAPS, contextTokens: 128_000 },
+          },
         },
         context(admin),
       ),
@@ -135,65 +147,68 @@ describe("capability checks", () => {
       "ai.updateRole",
       {
         role: "summarise",
-        provider: "workers-ai",
-        model: "@cf/openai/gpt-oss-20b",
+        provider: "bedrock",
+        model: "amazon.nova-lite-v1:0",
         params: { maxTokens: 300 },
       },
       context(admin),
     );
-    expect(out).toMatchObject({ model: "@cf/openai/gpt-oss-20b", source: "admin" });
+    expect(out).toMatchObject({ model: "amazon.nova-lite-v1:0", source: "admin" });
     const { models, binding } = testRunner();
     await models.run("summarise", [{ role: "user", content: "hi" }]);
-    expect(binding.calls.at(-1)?.model).toBe("@cf/openai/gpt-oss-20b");
+    expect(binding.calls.at(-1)?.model).toBe("us.amazon.nova-lite-v1:0");
+    expect(binding.calls.at(-1)?.input.inferenceConfig).toMatchObject({ maxTokens: 300 });
     await invoke("ai.updateRole", { role: "summarise", reset: true }, context(admin));
     expect((await loadAiSettings(db.query)).roles.summarise).toBeUndefined();
   });
 });
 
 describe("running roles", () => {
-  it("calls Workers AI through the binding and AI Gateway with the role as metadata", async () => {
-    const { models, binding } = testRunner({ env: { AI_GATEWAY_ID: "cos-gw" } });
+  it("calls Bedrock for the shipped roles and embeds at the stored size", async () => {
+    const { models, binding } = testRunner();
     const answer = await models.run("summarise", [{ role: "user", content: "Summarise this" }]);
     expect(answer).toMatchObject({
-      text: `OK from ${SHIPPED_ROLES.summarise.model}`,
-      provider: "workers-ai",
+      text: `OK from us.${SHIPPED_ROLES.summarise.model}`,
+      provider: "bedrock",
     });
-    expect(binding.calls[0]?.options).toMatchObject({
-      gateway: { id: "cos-gw", metadata: { role: "summarise" } },
-    });
+    expect(binding.calls[0]?.input.messages).toEqual([{ role: "user", content: "Summarise this" }]);
     const embedded = await models.embed?.(["hello world", "another"]);
     expect(embedded?.vectors).toHaveLength(2);
-    expect(embedded?.dimensions).toBe(384);
+    expect(embedded?.dimensions).toBe(512);
   });
 
   it("falls back once when the primary model fails", async () => {
     const { models, binding } = testRunner({
       answer: (model) => {
-        if (model === SHIPPED_ROLES.summarise.model) throw new Error("model overloaded");
+        if (model === `us.${SHIPPED_ROLES.summarise.model}`) throw new Error("model overloaded");
         return "from the fallback";
       },
     });
     const answer = await models.run("summarise", [{ role: "user", content: "x" }]);
     expect(answer).toMatchObject({ text: "from the fallback", fellBack: true });
-    expect(binding.calls.map((c) => c.model)).toContain(SHIPPED_ROLES.summarise.fallback?.model);
+    expect(binding.calls.map((c) => c.model)).toContain(
+      `us.${SHIPPED_ROLES.summarise.fallback?.model}`,
+    );
   });
 
-  it("says AI is not configured without a binding or provider", async () => {
+  it("says AI is not configured without Bedrock or a provider", async () => {
     const models = createModelRunner({ env: {} });
     await expect(models.run("summarise", [{ role: "user", content: "x" }])).rejects.toThrow(
       /not configured/,
     );
   });
 
-  it("uses the deterministic stand-ins only when AI_FAKE_MODEL is set and there is no binding", async () => {
+  it("uses the deterministic stand-ins only when AI_FAKE_MODEL is set and Bedrock is off", async () => {
     const models = createModelRunner({ env: { AI_FAKE_MODEL: "true" }, fakes: fakeModels() });
     expect(
       (await models.run("summarise", [{ role: "user", content: "Facts:\n- One.\n- Two." }])).model,
     ).toBe("fake");
-    const real = fakeAiBinding();
+    const real = fakeBedrock();
     const withBinding = createModelRunner({
-      env: { AI_FAKE_MODEL: "true", AI: real.binding },
+      env: { AI_FAKE_MODEL: "true", AI_BEDROCK: "true" },
       fakes: fakeModels(),
+      awsCredentials: TEST_AWS_CREDENTIALS,
+      fetch: real.fetch,
     });
     await withBinding.run("summarise", [{ role: "user", content: "x" }]);
     expect(real.calls).toHaveLength(1);
@@ -252,10 +267,10 @@ describe("model-role swap (stage 7 AC 1)", () => {
     expect(server.calls[0]?.url).toBe("https://llm.example/v1/chat/completions");
     expect(server.calls[0]?.headers.authorization).toBe("Bearer sk-test-custom");
     expect(server.calls[0]?.body.model).toBe("fake-summariser");
-    // Other roles still run on Workers AI.
+    // Other roles still run on Bedrock.
     const build = await models.run("build", [{ role: "user", content: "x" }]);
-    expect(build.provider).toBe("workers-ai");
-    expect(binding.calls.some((c) => c.model === SHIPPED_ROLES.build.model)).toBe(true);
+    expect(build.provider).toBe("bedrock");
+    expect(binding.calls.some((c) => c.model === `us.${SHIPPED_ROLES.build.model}`)).toBe(true);
     // And through the admin layer too, without a deploy change.
     const admin = await createUser("admin");
     await invoke(
@@ -286,26 +301,21 @@ describe("model-role swap (stage 7 AC 1)", () => {
     expect(again).toMatchObject({ status: "fresh", model: "admin-fake" });
   });
 
-  it("routes a third-party provider through AI Gateway when configured", async () => {
+  it("calls a third-party provider at its own URL with the operator's key", async () => {
     const server = fakeOpenAiServer();
     const { models } = testRunner({
       env: {
         AI_MODEL_ROLES: JSON.stringify({
           summarise: { provider: "openai", model: "gpt-4.1-mini" },
         }),
-        AI_GATEWAY_ID: "gw",
-        CLOUDFLARE_ACCOUNT_ID: "acct",
-        AI_GATEWAY_TOKEN: "aig-token",
         AI_KEY_OPENAI: "sk-openai",
       },
       fetch: server.fetch,
     });
     await models.run("summarise", [{ role: "user", content: "x" }]);
     const call = server.calls[0];
-    expect(call?.url).toBe("https://gateway.ai.cloudflare.com/v1/acct/gw/compat/chat/completions");
-    expect(call?.body.model).toBe("openai/gpt-4.1-mini");
-    expect(call?.headers["cf-aig-authorization"]).toBe("Bearer aig-token");
-    expect(JSON.parse(call?.headers["cf-aig-metadata"] ?? "{}")).toEqual({ role: "summarise" });
+    expect(call?.url).toBe("https://api.openai.com/v1/chat/completions");
+    expect(call?.body.model).toBe("gpt-4.1-mini");
     expect(call?.headers.authorization).toBe("Bearer sk-openai");
   });
 });

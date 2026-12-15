@@ -2,7 +2,7 @@
 // install that outlives its request (waitUntil's 30 s), so a client with many packs may need more
 // than one try. Each extension's install commits on its own, so the next try leaves the ones
 // already done as they are and installs the rest; no record is written until one finishes.
-import { env } from "cloudflare:workers";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { shippedExtensions } from "../src/extensions/shipped-list.ts";
 import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
@@ -10,24 +10,24 @@ import { ClientRunner } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin } from "./helpers.ts";
 
-/** This deployment, with the workspace object's commit of `id` never answering: a cut-off. */
+/**
+ * This deployment, with the workspace's commit of `id` never answering: a cut-off. The workspace is
+ * rows of the client's schema (stage 68 step 3); a commit starts with the batch that claims its
+ * extension (`core_extension_source`), which here never returns for `id`.
+ */
 function cutOffAt(id: string): Env {
-  const namespace = env.EXTENSION_WORKSPACE;
-  const getByName = (name: string) => {
-    const stub = namespace.getByName(name);
-    return new Proxy(stub, {
-      get(target, property) {
-        if (property === "commitShipped") {
-          return (shippedId: string) =>
-            shippedId === id ? new Promise(() => {}) : target.commitShipped(shippedId);
-        }
-        // Every other method as the real object answers it (an RPC stub's methods are not bound).
-        const methods = target as unknown as Record<PropertyKey, (...args: unknown[]) => unknown>;
-        return (...args: unknown[]) => methods[property]?.(...args);
-      },
-    });
+  const db = env.DB;
+  const batch: typeof db.batch = (statements) => {
+    const first = statements[0] as { sql?: string; parameters?: readonly unknown[] } | undefined;
+    if (first?.sql?.includes("core_extension_source") && first.parameters?.[0] === id) {
+      return new Promise(() => {});
+    }
+    return db.batch(statements);
   };
-  return { ...env, EXTENSION_WORKSPACE: { ...namespace, getByName } as never };
+  return {
+    ...env,
+    DB: new Proxy(db, { get: (t, p) => (p === "batch" ? batch : Reflect.get(t, p)) }),
+  };
 }
 
 const installed = async () =>
@@ -47,7 +47,7 @@ describe("an install cut off part way", () => {
     expect(packs.length).toBeGreaterThanOrEqual(2);
     const [first, second] = packs.map((p) => p.id) as [string, string];
     // The first try installs the first pack, then never comes back from the second.
-    void new ClientRunner(cutOffAt(second), env).installShipped();
+    void new ClientRunner(cutOffAt(second)).installShipped();
     for (let i = 0; i < 200 && !(await installed()).includes(first); i += 1) {
       await new Promise((r) => setTimeout(r, 25));
     }
@@ -57,7 +57,7 @@ describe("an install cut off part way", () => {
     ).toBeNull();
     // The next try: the first is left as it is, the rest installed, and the install recorded.
     const results = Object.fromEntries(
-      (await new ClientRunner(env, env).installShipped()).map((r) => [r.id, r.outcome]),
+      (await new ClientRunner(env).installShipped()).map((r) => [r.id, r.outcome]),
     );
     expect(results[first]).toBe("unchanged");
     for (const id of packs.slice(1).map((p) => p.id)) expect(results[id]).toBe("installed");

@@ -136,13 +136,13 @@ function parseJsonc(text: string): Record<string, unknown> {
 }
 
 /**
- * A Worker's committed wrangler.jsonc as a many-client deployment has it, for the two-client
+ * A Worker's Workers test config (wrangler.test.jsonc) as a many-client deployment had it, for the two-client
  * suites: without what is for local development only (the fake gatekeeper's loopback binding,
  * `GATEKEEPER_FAKE`, which a many-client host refuses, ADR 0616), written next to the original
  * (so its relative paths hold) as `wrangler.two-client.jsonc`, which git ignores. Its path.
  */
 export function manyClientWranglerConfig(appDir: string): string {
-  const config = parseJsonc(readFileSync(join(appDir, "wrangler.jsonc"), "utf8"));
+  const config = parseJsonc(readFileSync(join(appDir, "wrangler.test.jsonc"), "utf8"));
   const services = config.services as { binding: string }[] | undefined;
   if (services) config.services = services.filter((s) => s.binding !== "GATEKEEPER_FAKE");
   const vars = (config.vars ?? {}) as Record<string, string>;

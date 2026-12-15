@@ -1,4 +1,4 @@
-// The fake provider's pages (src/integrations/pages.ts), as gatekeeper-kit's connect pages behave.
+// The fake provider's pages (src/integrations/pages.ts), as the vendored kit's connect pages behaved.
 import { describe, expect, it } from "vitest";
 import { connectHandoffPageHtml, escapeHtml } from "../src/integrations/pages.ts";
 

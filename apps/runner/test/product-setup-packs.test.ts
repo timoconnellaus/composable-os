@@ -4,7 +4,7 @@
 // gets the entries it cannot run skipped, `pack-missing`, never failed: the install is recorded,
 // and each such entry runs once its pack is installed. A setup entry that does fail is recorded
 // with a time to try again, backing off, so it is not run on every request.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   beginProductSetup,
@@ -12,6 +12,7 @@ import {
   refreshSchemaRegistry,
   runProductSetup,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { SetupEntry } from "../../../products/src/index.ts";
 import {

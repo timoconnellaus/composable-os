@@ -1,7 +1,3 @@
-import { defineWorkersTestConfig } from "@composable-os/config/vitest";
+import { defineExtensionTestConfig } from "@composable-os/config/extension-test";
 
-export default defineWorkersTestConfig({
-  workers: {
-    miniflare: { compatibilityDate: "2026-10-01", compatibilityFlags: ["nodejs_compat"] },
-  },
-});
+export default defineExtensionTestConfig();

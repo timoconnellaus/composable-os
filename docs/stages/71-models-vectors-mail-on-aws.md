@@ -297,17 +297,90 @@ gets the best model available.
 
 ## Status
 
-Spec agreed (2026-12-14). No build step is built yet. Each build step changes its own
-line here (CONTRIBUTING.md, Working in parallel).
+Spec agreed (2026-12-14). Each build step changes its own line here (CONTRIBUTING.md, Working in
+parallel).
 
-- **Step 1** — not built — needs: the owner's AWS account with model access — Spike: what Bedrock and SES offer, the embed model, pgvector on the box
+Step 1's live run in the owner's account (2026-12-15) is in
+`docs/research/models-vectors-mail-spike.md`, with what is still open. Steps 2 to 4 were built
+offline from the findings (SigV4 against AWS's published vectors, Bedrock and SES faked at the
+fetch boundary); the live run agreed with their defaults.
 
-- **Step 2** — not built — needs: step 1, stage 68 step 7 — Bedrock: the provider, the profiles, the defaults, usage; Workers AI and AI Gateway deleted
+- **Step 1** — built — commit f7cd7d6e6; commit f90286345; commit df41f0d0f — Spike: what Bedrock and SES offer, the embed model, pgvector on the box
+  `docs/research/models-vectors-mail-spike.md` holds the record for criterion 1: every text role
+  passes on Amazon Ergo 1.0 through the US profile (the probe's checks; the adjudicator eval at
+  precision 1.000), vision on Nova Pro with Nova Lite behind it, embed on Titan Text Embeddings V2
+  at 512 in Sydney (6 of 6 at every size). SES production access is granted for the account. The
+  box runs Postgres 17 with pgvector 0.8.0, whose iterative scans are off by default (checked
+  against its image). The spike's tools (the probe, the bridge, the pgvector experiment) are in
+  `scripts/spikes/`, from branch `aws/COS-120-spike`. Deviations: the write-up was finished after
+  steps 2 to 5 were built, from the live run; still open, as the write-up lists: Ergo's price, the
+  MCP and dashboards evals, Nova Pro or Nova Lite for vision, the catalogue's Nova Lite route
+  (the probe found it in Sydney; the catalogue says US), and a filtered HNSW query on pgvector
+  0.8.0 (`pgvectorStore` sets no `hnsw.iterative_scan`).
 
-- **Step 3** — not built — needs: step 1, stage 68 step 7 — `pgvectorStore` and its migration; Vectorize deleted
+- **Step 2** — built — commit b2092f6a1 — Bedrock: the provider, the profiles, the defaults, usage; Workers AI and AI Gateway deleted.
+  `@ai-sdk/amazon-bedrock` signed by `@composable-os/aws` (the box's role through IMDSv2, or
+  `AWS_*` keys); `bedrock` needs no key and is on with `AI_BEDROCK=true` (a new var for stage 70
+  to set; on the box Docker needs the IMDS hop limit at 2). `bedrockRoute`: Australian profile,
+  else Sydney on demand, else the US profile; never APAC or Global (`ai-bedrock.test.ts` reads
+  each catalogue entry's). Defaults, at the owner's word (no Anthropic models, Amazon's own, Ergo
+  first): Amazon Ergo 1.0 on every text role but vision (fallback Nova Pro, or Nova Lite for the
+  light roles), Nova Pro for vision, Titan Text Embeddings V2 at 512 for embed; speech stays
+  AssemblyAI. Migration 1761 counts usage per model too, priced from the catalogue; Settings, AI
+  shows each role's profile and its usage and cost. Deleted: the `workers-ai`, `platform` and
+  `custom` providers, `workers-ai-rest.ts`, `platform.ts`, `admin.ts`, the gateway paths,
+  `ai.setProviderKey`, `ai.deleteProviderKey`, `ai.connectGateway`, `judge.setKey` (keys are the
+  operator's secrets), the `workers-deepseek-flash` preset and the `AI` binding; the judge is
+  called directly (`JUDGE_HOSTED` replaces the platform gateway's signal). `pnpm lint` refuses the
+  deleted services' names in host source (`check-stray-names.mjs`). Deviations: Ergo is the
+  default with no price and no probe yet (its catalogue entry is marked unprobed; Nova's prices
+  are used for the builder's limit meanwhile); review shares Ergo with build, so Settings warns
+  that review is not independent until step 1's evals pick another; the Cloudflare deploy engine
+  (`packages/release`, `create-composable-os`, `scripts/deploy.mjs`, `deploy-inputs.json`) still
+  names Workers AI, AI Gateway and Vectorize and is left to stage 97, and the Google, Microsoft and
+  web search gatekeepers' Workers AI calls to stage 73 (both allowed by the lint); the Settings
+  screen lost its key and gateway dialogs with no new frame (only shared parts, removed or
+  reworded).
 
-- **Step 4** — not built — needs: step 1 — `sesTransport`, the error map and the contract test; the `send_email` transport deleted
+- **Step 3** — built — commit 00d7710f6 — `pgvectorStore` and its migration; Vectorize deleted.
+  Migration 1760: `core_vectors` (vector(512), cosine HNSW) in each client's schema, created only
+  where the `vector` extension exists (the box's Postgres must create it as a superuser; the
+  shared test Postgres has none, so those tests skip there and ran on a pgvector image). One
+  contract suite runs against `memoryVectorStore` and `pgvectorStore`; two clients' schemas never
+  answer each other; erase deletes a vector in the record's own unit of work; the backfill embeds
+  an installed client with no command. Deleted: `vectorizeStore`, the per-client `VECTORIZE`
+  wrapper, its draft part and the operator's `vectors-delete-page` (a client's vectors go with its
+  schema).
 
-- **Step 5** — not built — needs: step 4, stage 70 step 5, stage 70 step 6 — Sender domains on SES: the fleet's domain, a client's own domain, the checks
+- **Step 4** — built — commit 237f2d199 — `sesTransport`, the error map and the contract test; the `send_email` transport deleted.
+  SES v2 `SendEmail` in Sydney, signed by `@composable-os/aws`; the error table maps each SES
+  refusal to refused before sending or unknown (a 4xx with no known code counts as refused). The
+  suppression list is the account's (SES keeps it; the spec's "addresses at rest" holds).
+  `SES_FETCHER` is a test seam only (a service binding the tests use in place of a socket).
 
-- **Step 6** — not built — needs: step 2, step 3, step 5 — The other Cloudflare services and the docs
+
+
+- **Step 5** — built — commit fe08f6b40; commit e66c5e2a3 — Sender domains on SES: the fleet's domain, a client's own domain, the checks
+  `cos client add` on a fleet whose deployment names its mail domain (contract 3, `mail.domain`) puts `<client>.<mail domain>` in the client's sender domains, verified, with no identity of its own. `cos client sender add <client> <domain>` makes an SES identity in the fleet's region tagged with the fleet (Easy DKIM, MAIL FROM `mail.<domain>`) and prints its three DKIM CNAMEs and the MAIL FROM MX and TXT; the domain is added unverified. `verify` asks SES and marks it verified only once its DKIM is verified; `remove` deletes the identity. An identity of another fleet is refused. A fleet deploy says what stops its mail: SES's sandbox (production access not granted) and the mail domain's identity not verified. Deviations: (1) on a contract 2 fleet (no `mail`) `client add` makes no sender and says so; the private module writes contract 3 to turn it on; (2) built against the fake only: acceptance 10 to 12 wait for a client on staging; (3) the host's choice of the From domain (own when verified) is step 4's transport, not built here.
+
+- **Step 6** — built — commit a7a7aa328; commit acb0a8fa1; commit ef4ebde49 — The other Cloudflare services and the docs
+  Cloudflare Access deleted: the `cloudflare-access` adapter (stage 97 listed it too; done here),
+  `CF_ACCESS_*`, the Access layout, the invite's `access` sign-in (`user.invite` no longer returns
+  `signIn`), `cos install --identity`, and the screens' Access branches (wording removed, no new
+  frame). Cloudflare Images: the media route's resizer seam deleted; the original is served. The
+  edge rule: `edgeRuleStep` and `web.routes` deleted from `cos`; `docs/deploying-to-aws.md` names
+  the rate-based rule on CloudFront's web ACL as the module's. The residency statement:
+  `residency.get` (admins, not on MCP) and `outsideServices` in `packages/core/src/residency.ts`
+  name every outside service that is on for a client (Bedrock's US profile with its roles, each
+  provider with a key, AssemblyAI, the judge, Turnstile, Stream); the fleet's statement is in
+  `docs/deploying-to-aws.md`, "Where data is". `docs/deploying.md`'s In-app AI is Bedrock's (its
+  AI Gateway, DeepSeek-on-Workers-AI and Access sections deleted) and the AI guide
+  (`docs/guides/approvals-and-ai.md`) describes Bedrock, pgvector and the statement. `pnpm lint`
+  refuses the adapter's names in host source. Deviations: (1) the statement has no screen yet (an
+  operation only; Settings → AI already shows each role's route); (2) the Cloudflare deploy
+  engine (`packages/release`) still types `cloudflare-access` in its saved state and fixtures,
+  left to stage 97 with the rest of it; (3) `packages/client/src/session.ts` keeps a comment
+  naming Access, since changing it makes 96 block pictures stale; it goes when they are next
+  drawn; (4) the edge rule on CloudFront is the private module's, not checked from here; (5) the
+  redactor test now lists `COS_AWS_CREDENTIALS_FILE` (stage 70's path) as not a secret, which
+  failed on the trunk.

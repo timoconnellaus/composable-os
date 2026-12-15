@@ -13,7 +13,7 @@
 //   - cancelled in time, or by the gym, a paid drop-in's refund is asked for by the host and waits
 //     for a person with orders:refund (the assistant cannot approve it); a pending one's order is
 //     cancelled; cancelled late, the money is kept.
-import { env, exports } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -25,17 +25,19 @@ import {
   runUnsettledGuests,
   runWaitlistDue,
 } from "@composable-os/core";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { env } from "@composable-os/db/testing/env";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, newCustomer, refusal, run, unique } from "./helpers.ts";
+import { waitDelivered } from "./jobs.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 const RETURN = "https://gym.test/classes";
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -140,7 +142,7 @@ async function pay(bought: Bought, ctx: OutsideInvocationContext = guest, countr
   expect(paid.status).toBe(303);
 }
 const waitForBooked = (bookingId: string) =>
-  vi.waitFor(async () => expect((await get(BOOKING, bookingId)).state).toBe("booked"), {
+  waitDelivered(async () => expect((await get(BOOKING, bookingId)).state).toBe("booked"), {
     timeout: 15_000,
   });
 
@@ -333,7 +335,7 @@ describe("the place and the clock", () => {
       }),
     );
     expect(paid.status).toBe(303);
-    await vi.waitFor(
+    await waitDelivered(
       async () => {
         const late = await run<{ items: { orderId: string }[] }>("order.paidLate", {}, staff());
         expect(late.items.map((i) => i.orderId)).toContain(bought.orderId);
@@ -371,7 +373,7 @@ describe("the place and the clock", () => {
       }),
     );
     expect(paid.status).toBe(303);
-    await vi.waitFor(
+    await waitDelivered(
       async () => expect(await owed(bought.orderId)).toMatchObject({ entered: "late" }),
       {
         timeout: 15_000,
@@ -521,7 +523,7 @@ describe("the place and the clock", () => {
     // The stranger pays: matched to the member now, who already has a place, so it is not kept
     // as a second one: its place goes back, its refund is owed and staff are told.
     await pay(stranger);
-    await vi.waitFor(
+    await waitDelivered(
       async () => expect((await get(BOOKING, stranger.bookingId)).state).toBe("expired"),
       { timeout: 15_000 },
     );
@@ -547,7 +549,7 @@ describe("the place and the clock", () => {
     expect(twin.result).toBe("pending");
     await pay(twin);
     // Paid, still held, until staff say whose (as a guest order with several matches waits).
-    await vi.waitFor(async () => expect((await order(twin.orderId))?.state).toBe("paid"), {
+    await waitDelivered(async () => expect((await order(twin.orderId))?.state).toBe("paid"), {
       timeout: 15_000,
     });
     expect((await get(BOOKING, twin.bookingId)).state).toBe("pending");
@@ -623,7 +625,7 @@ describe("the place and the clock", () => {
           if (error.code !== "conflict") throw error;
         }),
       ]);
-      await vi.waitFor(
+      await waitDelivered(
         async () => {
           const state = (await get(BOOKING, bought.bookingId)).state;
           const o = await order(bought.orderId);
@@ -779,7 +781,7 @@ describe("refunds through approval (decision 15, criterion 6's drop-in part)", (
       "SELECT pending_action_id AS id FROM core_order_refund WHERE status = 'requested' AND pending_action_id IS NOT NULL ORDER BY pending_action_id",
     );
     await run("approval.approve", { actionIds: waiting.map((r) => r.id) }, staff());
-    await vi.waitFor(async () => expect((await order(bought.orderId))?.state).toBe("refunded"), {
+    await waitDelivered(async () => expect((await order(bought.orderId))?.state).toBe("refunded"), {
       timeout: 15_000,
     });
   });
@@ -1058,7 +1060,7 @@ describe("round two (review)", () => {
     await payPage(first.url);
     await waitForBooked(bought.bookingId);
     await payPage(second.url);
-    await vi.waitFor(async () => expect(await paymentsOf(bought.orderId)).toHaveLength(2), {
+    await waitDelivered(async () => expect(await paymentsOf(bought.orderId)).toHaveLength(2), {
       timeout: 15_000,
     });
     const payments = await paymentsOf(bought.orderId);
@@ -1080,7 +1082,7 @@ describe("round two (review)", () => {
     await expire(bought.orderId);
     await payPage(first.url);
     await payPage(second.url);
-    await vi.waitFor(async () => expect(await owedRows(bought.orderId)).toHaveLength(2), {
+    await waitDelivered(async () => expect(await owedRows(bought.orderId)).toHaveLength(2), {
       timeout: 15_000,
     });
     await sweep();
@@ -1119,7 +1121,7 @@ describe("round two (review)", () => {
       if (how === "erase") await run("person.erase", { id: p.id }, staff());
       else await run("person.delete", { id: p.id }, staff());
       await payPage(page.url);
-      await vi.waitFor(
+      await waitDelivered(
         async () => expect((await get(BOOKING, bought.bookingId)).state).toBe("expired"),
         { timeout: 15_000 },
       );
@@ -1128,7 +1130,7 @@ describe("round two (review)", () => {
         // after never makes it paid, and it is owed back automatically, asked for by the host for
         // a person with orders:refund to approve (ADR 0429), as any payment after a drop-in's
         // place went back.
-        await vi.waitFor(
+        await waitDelivered(
           async () =>
             expect((await paymentsOf(bought.orderId)).map((p) => p.outcome)).toEqual(["late"]),
           { timeout: 15_000 },
@@ -1173,7 +1175,7 @@ describe("round two (review)", () => {
         const id = await klass(yoga, 2 * HOUR);
         const bought = await buyAsGuest(id, shared);
         await pay(bought);
-        await vi.waitFor(async () => expect((await order(bought.orderId))?.state).toBe("paid"), {
+        await waitDelivered(async () => expect((await order(bought.orderId))?.state).toBe("paid"), {
           timeout: 15_000,
         });
         expect((await get(BOOKING, bought.bookingId)).state).toBe("pending");
@@ -1355,9 +1357,12 @@ describe("round three (review)", () => {
       const unsettled = await buyAsGuest(id, shared);
       target = unsettled.bookingId;
       await pay(unsettled);
-      await vi.waitFor(async () => expect((await order(unsettled.orderId))?.state).toBe("paid"), {
-        timeout: 15_000,
-      });
+      await waitDelivered(
+        async () => expect((await order(unsettled.orderId))?.state).toBe("paid"),
+        {
+          timeout: 15_000,
+        },
+      );
       // Another order due to expire on the same tick.
       const due = await buyAsGuest(await klass(yoga, 5 * HOUR));
       const later = () => new Date(Date.now() + 3 * HOUR);
@@ -1454,7 +1459,7 @@ describe("round three (review)", () => {
       expect(paid.status).toBe(303);
       if (page === first) await waitForBooked(bought.bookingId);
     }
-    await vi.waitFor(
+    await waitDelivered(
       async () =>
         expect(
           await rawSql
@@ -1509,11 +1514,11 @@ describe("round three (review)", () => {
     );
     expect(waiting.map((r) => r.id)).toContain(refund.refunds[0]?.pendingActionId);
     await run("approval.approve", { actionIds: waiting.map((r) => r.id) }, staff());
-    await vi.waitFor(async () => expect((await order(bought.orderId))?.state).toBe("refunded"), {
+    await waitDelivered(async () => expect((await order(bought.orderId))?.state).toBe("refunded"), {
       timeout: 15_000,
     });
     await payPage(second.url);
-    await vi.waitFor(
+    await waitDelivered(
       async () => {
         const row = await rawSql.first<{ reason: string }>(
           "SELECT reason FROM core_sellable_refund_due WHERE order_id = ? AND payment_ref IS NOT NULL",

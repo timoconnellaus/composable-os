@@ -6,7 +6,7 @@
 // nothing when they hold nothing else live). The end's own batch releases none (ADR 0647, rule F):
 // the minute cron's steps do, 15 at a time and one step a minute tick, every batch well under the
 // 1,000 statements. Every name and figure is invented.
-import { env, exports } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -17,19 +17,20 @@ import {
   runWaitlistDue,
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { env } from "@composable-os/db/testing/env";
+import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
-import { minuteTick } from "../src/runner.ts";
+import Runner, { minuteTick } from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
+import { waitDelivered } from "./jobs.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 import { meterStatements } from "./statement-meter.ts";
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 const RETURN = "https://gym.test/account";
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -141,7 +142,7 @@ async function subscribe(who: CustomerPrincipal, plan: string): Promise<string> 
     as(who),
   );
   await pay(started.url);
-  await vi.waitFor(
+  await waitDelivered(
     async () => expect((await holdings(who)).find((h) => h.kind === "membership")?.live).toBe(true),
     { timeout: 20_000 },
   );
@@ -263,10 +264,13 @@ async function coolOffWith(n: number, extras = false) {
   failures.length = 0;
   watching = true;
   await run("subscription.coolOff", { id: sub?.id }, as(who));
-  await vi.waitFor(async () => expect((await subscriptionOf(who.personId))?.state).toBe("ended"), {
-    timeout: 30_000,
-  });
-  await vi.waitFor(
+  await waitDelivered(
+    async () => expect((await subscriptionOf(who.personId))?.state).toBe("ended"),
+    {
+      timeout: 30_000,
+    },
+  );
+  await waitDelivered(
     async () =>
       expect(
         (
@@ -353,7 +357,7 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
     const namedPass = await waitOn(10, pass);
     const namedMembership = await waitOn(11, membership);
     await run("subscription.coolOff", { id: sub?.id }, as(who));
-    await vi.waitFor(
+    await waitDelivered(
       async () =>
         expect(
           (
@@ -395,7 +399,7 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
         `SELECT state, release_left, mail_state FROM core_subscription_cool_off WHERE subscription_id IN (${subs.map(() => "?").join(", ")})`,
         ...subs,
       );
-    await vi.waitFor(
+    await waitDelivered(
       async () => expect((await states()).every((r) => r.state === "ended")).toBe(true),
       { timeout: 60_000 },
     );

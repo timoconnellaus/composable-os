@@ -574,10 +574,10 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
 });
 
 // Stage 47 (second review of PR #303): the pack-role guard on server functions, through TanStack
-// Start's real path. An admin's browser calls two of `system.ts`'s server functions (the health
-// read and the hello workflow); the coach's own browser sends the same requests, from its own page,
-// and both are refused by the function middleware (`refusesFixedRole`, start.ts) before their
-// handlers run: the health read checks no role, so only the guard can refuse it.
+// Start's real path. An admin's browser calls `system.ts`'s health read; the coach's own browser
+// sends the same request, from its own page, and it is refused by the function middleware
+// (`refusesFixedRole`, start.ts) before its handler runs: the health read checks no role, so only
+// the guard can refuse it. (The hello workflow, its second, went with stage 68 step 8.)
 test("a coach's browser is refused a server function its role does not reach", async ({
   page,
   browser,
@@ -593,24 +593,12 @@ test("a coach's browser is refused a server function its role does not reach", a
     body: string | null;
   };
   const calls: Call[] = [];
-  // Each button's own call (Refresh also asks for the session, which a coach may, and reruns the
-  // shell's loaders, whose operations are POSTs too: the workflow's call is system.ts's own).
-  const fileOf = (r: Answer) => {
-    const id = new URL(r.url()).pathname.slice("/_serverFn/".length);
-    try {
-      return String(JSON.parse(Buffer.from(id, "base64url").toString("utf8")).file ?? "");
-    } catch {
-      return "";
-    }
-  };
+  // Refresh's own call (it also asks for the session, which a coach may, and reruns the shell's
+  // loaders, whose operations are POSTs too).
   const theirs: [string, (r: Answer) => Promise<boolean>][] = [
     [
       "Refresh",
       async (r) => r.request().method() === "GET" && /schemaVersion/.test(await r.text()),
-    ],
-    [
-      "Run workflow",
-      async (r) => r.request().method() === "POST" && fileOf(r).includes("/server/system.ts"),
     ],
   ];
   for (const [button, mine] of theirs) {
@@ -659,7 +647,6 @@ test("a coach's browser is refused a server function its role does not reach", a
       expect(answer.text, call.button).toContain("$TSR/Error");
       expect(answer.text, call.button).toContain("This account's role does not reach this");
       expect(answer.text, call.button).not.toContain("schemaVersion");
-      expect(answer.text, call.button).not.toContain("Only an admin starts the hello workflow");
     }
   } finally {
     await plain.context.close();

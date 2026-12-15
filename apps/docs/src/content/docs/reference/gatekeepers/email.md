@@ -1,16 +1,16 @@
 ---
 title: "email"
-description: "Gatekeeper Worker that receives inbound email (Cloudflare Email Routing) and delivers it to hooks. Vendored from cloudflare-os."
+description: "Inbound email: the mailbox rules, the parser and the agent-facing types, run as a module of the connections process (mail arrives through Amazon SES receiving). Vendored from cloudflare-os."
 editUrl: false
 ---
 
-Gatekeeper Worker that receives inbound email (Cloudflare Email Routing) and delivers it to hooks. Vendored from cloudflare-os.
+Inbound email: the mailbox rules, the parser and the agent-facing types, run as a module of the connections process (mail arrives through Amazon SES receiving). Vendored from cloudflare-os.
 
 |  |  |
 | --- | --- |
 | Package | `@composable-os/gatekeeper-email` |
 | Host module | `email` |
-| Deployed as a Worker | yes |
+| Deployed as a Worker | no |
 | Source | [packages/gatekeeper-email](https://github.com/timoconnellaus/composable-os/tree/main/packages/gatekeeper-email) |
 
 ## The contract

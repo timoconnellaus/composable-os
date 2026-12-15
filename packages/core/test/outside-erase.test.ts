@@ -6,12 +6,12 @@
 // hand brings them back, by ref or by address. Merge moves links without losing, doubling or
 // misattaching one; removal is a person's with bookingSystem:manage, never an AI's. Against real Postgres.
 
-import { catalogue, jsonColumn } from "@composable-os/db";
 import {
   directSession,
   FakeBookingSystem,
   fakeBookingSystemState,
-} from "@composable-os/gatekeeper-booking-system";
+} from "@composable-os/booking-system";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,

@@ -1,15 +1,18 @@
-// The extension executor (ADR 0043): runs extension code from the stateless runner entrypoint (and,
-// from stage 5, from Workflow steps), never inside the workspace DO, so runs execute in parallel.
+// The extension executor (ADR 0043): runs extension code through the Sandbox port (`SANDBOX`; stage
+// 69: the client's own sandbox function, or the local sandbox in development and tests).
 //
-// The rule: anything that runs more than once gets its Dynamic Worker from
-// `LOADER.get(stableId, …)`. Tool runs key on extension + commit + host modules + runtime; manifest
-// evaluation keys on extension + source hash + runtime; the checker keys on the compiler and its
-// declarations. Only Code Mode scripts, new code every time, use `LOADER.load()`.
+// The rule: anything that runs more than once is asked for by a stable key, `SANDBOX.get(key, …)`,
+// so its code is fetched once per environment. Tool runs key on extension + commit + host modules
+// + runtime; manifest evaluation keys on extension + source hash + runtime; the checker keys on the
+// compiler and its declarations. Only Code Mode scripts, new code every time, use `SANDBOX.load()`.
 //
-// Each call passes the run's context as RPC arguments: the request and a per-run host RpcTarget
-// (src/executor/host.ts) that carries the principal, the deadline and the run's logs. A reused
-// worker therefore holds no run state, and the entry module patches no globals.
+// Each call passes the run's context as arguments: the request and a per-run host object
+// (src/executor/host.ts) that carries the principal, the deadline and the run's logs, reached from
+// the sandbox through the process's door. Each run of a client's code starts in a new process
+// (stage 69, amendment of 2026-12-15), so no run sees another's state.
+
 import {
+  acquireCodeModeLease,
   type CodeCaller,
   type CodeResult,
   createTestSimulation,
@@ -20,10 +23,17 @@ import {
   type ProducerRun,
   type RunToolInput,
   type RunToolResult,
+  releaseCodeModeLease,
   type SourceIssue,
   toolRunStanding,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import {
+  SANDBOX_THROTTLED,
+  type Sandbox,
+  type SandboxReport,
+  type SandboxWorker,
+} from "@composable-os/db/sandbox";
 import {
   type AutomationRunRequest,
   type ExtensionManifest,
@@ -41,7 +51,6 @@ import {
 import { buildProducer, producerWorkerCode, producerWorkerId } from "../extensions/producers.ts";
 import { recordRun } from "../extensions/runs.ts";
 import { type BuildEnv, prepare, workspaceStub } from "./build-cache.ts";
-import type { CodeModeGate } from "./code-gate.ts";
 import {
   type AutomationRunContext,
   type HostEnv,
@@ -75,13 +84,12 @@ export const CALLER_ERRORS: ReadonlySet<string> = new Set([
 ]);
 
 export interface ExecutorEnv extends HostEnv, BuildEnv {
-  LOADER: WorkerLoader;
-  CODE_MODE_GATE: DurableObjectNamespace<CodeModeGate>;
+  SANDBOX: Sandbox;
 }
 
 export interface ExecutorOptions {
-  /** Worker Loader to use (tests wrap it to count loads). Defaults to env.LOADER. */
-  loader?: WorkerLoader;
+  /** The Sandbox port to use (tests wrap it to count loads). Defaults to env.SANDBOX. */
+  loader?: Sandbox;
   toolTimeoutMs?: number;
   manifestTimeoutMs?: number;
   codeTimeoutMs?: number;
@@ -109,7 +117,7 @@ export interface AutomationExecution {
   operations: RunOperation[];
   logs: RunLog[];
   ms: number;
-  /** The worker id it ran on (LOADER.get with the tool worker's stable id). */
+  /** The key it ran on (SANDBOX.get with the tool worker's stable key). */
   workerId: string | null;
 }
 
@@ -150,19 +158,6 @@ interface ProducerEntrypoint {
   ): Promise<RunResponse>;
 }
 
-/** Symbol.dispose (workerd has it; this lib target does not declare it). */
-const DISPOSE = (Symbol as unknown as { dispose?: symbol }).dispose;
-
-/** Releases an RPC stub now rather than at garbage collection. */
-function dispose(value: unknown): void {
-  if (!DISPOSE || !value) return;
-  try {
-    (value as Record<symbol, (() => void) | undefined>)[DISPOSE]?.();
-  } catch {
-    // Already gone.
-  }
-}
-
 function isResponse(value: unknown): value is RunResponse {
   return (
     Boolean(value) &&
@@ -177,18 +172,23 @@ function isResponse(value: unknown): value is RunResponse {
  * (module evaluation failed, the isolate died, the CPU limit) is `crashed`.
  */
 async function invoke<E, R>(
-  worker: WorkerStub,
+  worker: SandboxWorker,
   timeoutMs: number,
   fn: (entrypoint: E) => Promise<R>,
   host?: RunHost,
+  report?: (report: SandboxReport) => void,
 ): Promise<
-  { value: R; ms: number } | { error: { code: "timeout" | "crashed"; message: string }; ms: number }
+  | { value: R; ms: number }
+  | { error: { code: "timeout" | "crashed" | "rate_limited"; message: string }; ms: number }
 > {
   const started = Date.now();
   let entrypoint: unknown;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    entrypoint = worker.getEntrypoint(undefined, { limits: { cpuMs: timeoutMs } });
+    entrypoint = worker.getEntrypoint(undefined, {
+      limits: { cpuMs: timeoutMs },
+      ...(report ? { report } : {}),
+    });
     const timeout = new Promise<"timeout">((resolve) => {
       timer = setTimeout(() => resolve("timeout"), timeoutMs);
     });
@@ -204,6 +204,10 @@ async function invoke<E, R>(
     return { value: outcome.value, ms: Date.now() - started };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    // The sandbox at its limit of runs at once (stage 69): the caller's to retry, not the code's.
+    if ((error as { code?: unknown } | null)?.code === SANDBOX_THROTTLED) {
+      return { error: { code: "rate_limited", message }, ms: Date.now() - started };
+    }
     return {
       error: { code: "crashed", message: message || "The run crashed" },
       ms: Date.now() - started,
@@ -211,20 +215,19 @@ async function invoke<E, R>(
   } finally {
     if (timer !== undefined) clearTimeout(timer);
     host?.close();
-    dispose(entrypoint);
   }
 }
 
 export class Executor {
   readonly #env: ExecutorEnv;
-  readonly #loader: WorkerLoader;
+  readonly #loader: Sandbox;
   readonly #toolTimeoutMs: number;
   readonly #manifestTimeoutMs: number;
   readonly #codeTimeoutMs: number;
 
   constructor(env: ExecutorEnv, options: ExecutorOptions = {}) {
     this.#env = env;
-    this.#loader = options.loader ?? env.LOADER;
+    this.#loader = options.loader ?? env.SANDBOX;
     this.#toolTimeoutMs = options.toolTimeoutMs ?? TOOL_TIMEOUT_MS;
     this.#manifestTimeoutMs = options.manifestTimeoutMs ?? MANIFEST_TIMEOUT_MS;
     this.#codeTimeoutMs = options.codeTimeoutMs ?? CODE_TIMEOUT_MS;
@@ -232,7 +235,7 @@ export class Executor {
 
   /**
    * A Worker Loader id as this executor asks for it. On a many-client host the client's
-   * environment's LOADER puts the client in every id (`keepLoaderApart`, review of #520, M3), so
+   * environment's SANDBOX is the client's own function and puts the client in every key (`keepLoaderApart`, review of #520, M3), so
    * a pack's warm isolate is never shared between two clients whatever builds the executor; the
    * id here is the same on every host.
    */
@@ -265,10 +268,15 @@ export class Executor {
     const worker = this.#loader.get(this.#clientWorkerId(id), () =>
       extensionWorkerCode(build.modules, []),
     );
+    let tail: SandboxReport | null = null;
     const outcome = await invoke<ExtensionEntrypoint, RunResponse>(
       worker,
       this.#manifestTimeoutMs,
       (ep) => ep.evaluateManifest(),
+      undefined,
+      (report) => {
+        tail = report;
+      },
     );
     const response: RunResponse =
       "error" in outcome
@@ -287,6 +295,7 @@ export class Executor {
         response,
         logs: [],
         operations: [],
+        tail,
       });
     }
     if (!response.ok) {
@@ -425,6 +434,7 @@ export class Executor {
       ...(input.dryRun ? { simulate: { ...createTestSimulation(), dryRun: true } } : {}),
     };
     const host = new RunHost(this.#env, run);
+    let tail: SandboxReport | null = null;
     const outcome = await invoke<ExtensionEntrypoint, RunResponse>(
       worker,
       this.#toolTimeoutMs,
@@ -456,6 +466,9 @@ export class Executor {
           host,
         ),
       host,
+      (report) => {
+        tail = report;
+      },
     );
     let response: RunResponse;
     const issues = buildIssues as SourceIssue[] | null;
@@ -515,6 +528,7 @@ export class Executor {
       response,
       logs: run.logs,
       operations: run.operations,
+      tail,
     });
     // Most runs succeed on the last good commit with no failures behind them: nothing changes,
     // so skip the write (a database row plus its index entries on every tool and automation step).
@@ -542,24 +556,17 @@ export class Executor {
         .where("status", "=", "active")
         .execute();
     }
-    // Live topics (ADR 1030): what a live read watched, and what the run's calls committed,
-    // for the calling Worker to check and announce.
+    // Live topics (ADR 1030): what a live read watched, for the caller to check and grant. What
+    // the run's calls committed announced itself, a notice in each call's own batch (stage 74).
     const live =
-      (response.ok && response.watched?.length) || run.changed?.size
-        ? {
-            live: {
-              ...(response.ok && response.watched?.length ? { watched: response.watched } : {}),
-              ...(run.changed?.size ? { changed: [...run.changed] } : {}),
-            },
-          }
-        : {};
+      response.ok && response.watched?.length ? { live: { watched: response.watched } } : {};
     if (response.ok) return { ok: true, value: response.value, runId, ...live };
     return { ok: false, error: response.error, runId, quarantined, ...live };
   }
 
   /**
    * One advance of an automation run, or a whole test run (ADR 0130, ADR 0133), in the
-   * extension's tool worker: `LOADER.get` with the stable tool worker id, never `load()`. A
+   * extension's tool worker: `SANDBOX.get` with the stable tool worker key, never `load()`. A
    * failure counts towards quarantine like a tool failure.
    */
   async runAutomation(input: RunAutomationInput): Promise<AutomationExecution> {
@@ -671,7 +678,10 @@ export class Executor {
     // Quarantine (ADR 0025): consecutive failures of real runs count; test runs do not, nor a
     // send refused in a draft scope (stage 87 step 2), which is the draft's and not the extension's.
     const refusedInDraft = !response.ok && response.error.code === "would_have_sent";
-    if (!input.automation.simulate && !refusedInDraft) {
+    // Nor a sandbox at its limit of runs at once (stage 69): the step is tried again, and the
+    // code did nothing wrong.
+    const throttled = !response.ok && response.error.code === "rate_limited";
+    if (!input.automation.simulate && !refusedInDraft && !throttled) {
       const failures = response.ok ? 0 : row.failure_count + 1;
       if (failures !== row.failure_count) {
         const quarantined = failures >= QUARANTINE_AFTER;
@@ -699,7 +709,7 @@ export class Executor {
 
   /**
    * Runs a Code Mode script (ADR 0042) as `caller`: one at a time per user, in a throwaway worker
-   * (`LOADER.load()`: the code is new every time). The source goes straight into the worker.
+   * (`SANDBOX.load()`: the code is new every time). The source goes in the invocation.
    */
   async runCode(input: { code: string; caller: CodeCaller }): Promise<CodeResult> {
     const started = Date.now();
@@ -713,8 +723,9 @@ export class Executor {
         durationMs: Date.now() - started,
       };
     }
-    const gate = this.#env.CODE_MODE_GATE.getByName(input.caller.user.id);
-    const lease = await gate.acquire(this.#codeTimeoutMs + 5_000);
+    // One script per user at a time: a lease row in the client's schema (stage 68 step 4).
+    const userId = input.caller.user.id;
+    const lease = await acquireCodeModeLease(this.#env.DB, userId, this.#codeTimeoutMs + 5_000);
     if (!lease) {
       return {
         ok: false,
@@ -738,7 +749,7 @@ export class Executor {
       operations: [],
     };
     const host = new RunHost(this.#env, run);
-    let worker: WorkerStub | undefined;
+    let worker: SandboxWorker | undefined;
     let outcome: Awaited<
       ReturnType<typeof invoke<CodeEntrypoint, Awaited<ReturnType<CodeEntrypoint["run"]>>>>
     >;
@@ -751,8 +762,7 @@ export class Executor {
         host,
       );
     } finally {
-      dispose(worker);
-      await gate.release(lease);
+      await releaseCodeModeLease(this.#env.DB, userId, lease);
     }
     const response =
       "error" in outcome
@@ -800,7 +810,7 @@ export class Executor {
   }
 
   /**
-   * Runs a saved A2UI producer (ADR 0346) as `caller`, on its stable worker (`LOADER.get`): the
+   * Runs a saved A2UI producer (ADR 0346) as `caller`, on its stable key (`SANDBOX.get`): the
    * same version reuses the cached worker for every viewer. The worker keeps nothing between runs;
    * the viewer is in this run's host, which answers only read operations.
    */

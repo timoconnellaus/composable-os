@@ -7,10 +7,11 @@
 // - Acceptance criterion 3: a forged staff principal and a forged other-customer principal are
 //   both refused, however they are sent.
 // - Signing out and deleting the account end what the cookie can do.
-import { env } from "cloudflare:workers";
+
 import { createIdentityProvider, getCustomerIdentity } from "@composable-os/auth";
 import { keepCustomerSignedIn } from "@composable-os/client";
 import { inviteCustomer, issueDeviceSession } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ApiEnv, handleApi, handleCustomerAuth } from "../src/server/http/api.ts";
 import { handleBound } from "../src/server/http/bound.ts";
@@ -199,6 +200,7 @@ describe("a bound Worker can never act as staff (criterion 3)", () => {
       "x-cos-principal": JSON.stringify({ kind: "staff", userId: admin.id, roles: ["admin"] }),
       "x-cos-user": admin.id,
       "x-cos-audience": "staff",
+      // Headers Cloudflare Access once set in front of the host (deleted in stage 71).
       "cf-access-authenticated-user-email": admin.email,
       "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiJ9.eyJlbWFpbCI6ImFkbWluIn0.forged",
     };

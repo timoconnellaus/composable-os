@@ -13,7 +13,7 @@
 // write is set based, a list of rows as one `json_each(?)` parameter, at most 100 rows a statement,
 // and removing what a new list drops is one statement per table. The reads are a handful,
 // whatever the list holds.
-import type { CoreDatabase } from "@composable-os/db";
+
 import {
   type BookingSystemBooking,
   type BookingSystemClass,
@@ -29,7 +29,8 @@ import {
   MAX_PEOPLE,
   MAX_PEOPLE_ROWS,
   MAX_TEXT,
-} from "@composable-os/gatekeeper-booking-system";
+} from "@composable-os/booking-system";
+import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
 import { normaliseCustomerEmail } from "../customers/accounts.ts";
 import { ValidationError } from "../errors.ts";

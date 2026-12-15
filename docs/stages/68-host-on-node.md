@@ -688,26 +688,41 @@ Spec agreed (2026-12-14). Each build step changes its own line here (CONTRIBUTIN
 
 - **Step 1** — built — PR #918 — Prove the app on Node: TanStack Start serves the app from Node with no adapter; the stand-ins and every Workers-only API in `docs/research/host-on-node-spike.md` (the spike's code stays on the unmerged branch `aws/COS-86-spike`)
 
-- **Step 2** — not built — needs: step 1 — Tests on Node: the Node test setup and helper; `packages/core` and `packages/db` off the Workers pool
+- **Step 2** — built — commit eb5cfb88b — Tests on Node: `defineNodeTestConfig` and `@composable-os/db/testing/env`; `packages/core` and `packages/db` run in Node (only `packages/db/test/client-bindings.test.ts` stays on the Workers pool until steps 8 and 9); `scripts/check-workers-runtime.mjs` keeps them off it
 
-- **Step 3** — not built — needs: step 2 — Extension source as rows; `ExtensionWorkspace` deleted
+- **Step 3** — built — commit c4efd7c8a — Extension source as rows; `ExtensionWorkspace` deleted: `@composable-os/core/extension-source`, migration 1750 (`core_extension_*`), one writer per extension by a revision guard; `@cloudflare/computer` and the workspace transfer deleted; test and dev schemas get the migrations after the baseline
 
-- **Step 4** — not built — needs: step 2 — The Code Mode lease and the MCP OAuth store as rows; `CodeModeGate` and `OAUTH_KV` deleted
+- **Step 4** — built — commit e91580cd3 — The Code Mode lease and the MCP OAuth store as rows; `CodeModeGate` and `OAUTH_KV` deleted: `@composable-os/core` `code-mode-lease` and `mcp-oauth-store`, migration 1756 (`core_code_mode_lease`, `core_oauth_kv`); a second Code Mode script for a user is refused as rate_limited
 
-- **Step 5** — not built — needs: step 2 — The queue: jobs, schedules and firings, one-off wake-ups, the notices helper
+- **Step 5** — built — commit cb1af12f0 — The queue: jobs, schedules and firings, one-off wake-ups, the notices helper: `@composable-os/core/queue` and `@composable-os/db/notices`, migration 1755 (`core_jobs`, `core_schedule_firings`); not wired (step 8)
 
-- **Step 6** — not built — needs: step 5 — The workflow engine
+- **Step 6** — built — commit 38d79e64b — The workflow engine: `@composable-os/core/workflows` (the port, instances, steps, events and slices on the queue, a lease per instance), migration 1757 (`core_workflow_instances`, `core_workflow_steps`, `core_workflow_events`), with its Node suite; not wired (step 8)
 
-- **Step 7** — not built — needs: step 1, step 2 — The switch: the Node entries, roles, the runner in process, `pnpm dev` on Node
+- **Step 7** — built — commit ff4247999 — The switch: the Node entries, roles, the runner in process, `pnpm dev` on Node
 
-- **Step 8** — not built — needs: step 5, step 6, step 7 — The switch: background work wired; Queues, Workflows, crons, fan-out and parking deleted
+- **Step 8** — built — commit 8cf3a8fd3 — The switch: background work wired; Queues, Workflows, crons, fan-out and parking deleted. Deviations: the release's Workers build and the fleet's queue and parking provisioning went in step 11 (commit f27992f8e); the minute tick skips draft scopes; the bookings e2e lost its replay of the outbox
 
-- **Step 9** — not built — needs: step 7 — The switch: files on S3 and rate limits in the process
+- **Step 9** — built — commit 2c817d697 — The switch: files on S3 and rate limits in the process. Deviation: the local S3 is Versity Gateway (`node scripts/s3.mjs`), not MinIO
 
-- **Step 10** — not built — needs: step 7 — The switch: the Sandbox port and the local sandbox
+- **Step 10** — built — commit d978e6bdb — The switch: the Sandbox port and the local sandbox. Deviations: the local sandbox lives in `@composable-os/db/local-sandbox` (step 11 moved it there for the runner's suite); Worker Loader's deletion is stage 69 step 6
 
-- **Step 11** — not built — needs: step 3, step 4, step 8, step 9, step 10 — The switch: the app's and the runner's suites on Node; `wrangler.jsonc` deleted
+- **Step 11** — built — commit c07f3b08e — The switch: the app's and the runner's suites on Node; `wrangler.jsonc` deleted. The files left on the Workers pool are each app's `test/on-workers.ts`, with their stage, and the two-client suites; `scripts/check-workers-runtime.mjs` guards the app and the runner. Deviations: each app keeps a `wrangler.test.jsonc` for those files, from which `wrangler types` still makes `Env` until stage 97 step 4; BLOBS in those Workers suites is Miniflare's R2 (the S3 client needs DOMParser); a receipt's daily limit is counted again in one write after its row (the worker's jobs run at once)
 
-- **Step 12** — not built — needs: step 11 — End to end against the Node host, in the full suite
+- **Step 12** — built — commit 7503024da — End to end against the Node host, in the full suite: the
+  suite's web server is the Node host as `pnpm dev` runs it (`node/dev.mjs` through
+  `e2e/dev-server.mjs`, the default; the workerd crash watch deleted), given local development's
+  stand-ins the Workers had (the fake integration and payment providers, the Turnstile test secret,
+  a test environment). The full run locally: 282 passed, 9 skipped, 1 failed (i744's missing-field
+  dialog, a list that did not open to a click under load: fixed, then passed alone three times);
+  the 9 skipped are phone-only, desktop-only and walkthrough-mode tests, none waiting on a stage.
+  Stage-tagged skips: none (stages 71 to 74 as merged bring back what the spec expected to skip);
+  the convention for one is in CONTRIBUTING.md. MCP OAuth against the Node host:
+  `connected-apps.spec.ts` (registration, consent, the PKCE exchange, an MCP call, revocation).
+  Host fixes: a client that goes away mid-request is not logged (TanStack Start gets a 499 abort,
+  the Node server's requests carry the client's signal); the builder's preview copy is rebuilt one
+  at a time per client in a process, and a refresh replays the changes read once the copy is
+  filled. Deviations: run locally, not in CI's nightly (nothing is pushed from here); four spec
+  faults the full run found are fixed in the specs (places with Jobs installed, cooling-off's
+  refunds left waiting, inbox's caret, i744's list)
 
-- **Step 13** — not built — needs: step 12 — Docs and the ADR
+- **Step 13** — built — commit 9a8e459b2 — Docs and the ADR: ADR 1311 (the processes, the jobs and what wakes them, the workflow engine, extension source as rows, rate limits in the process); dated notes on ADRs 0004, 0043, 0091, 0130, 0171, 0615 and 1230; `docs/architecture.md`, `CONTEXT.md` and `CONTRIBUTING.md` brought up to the Node host

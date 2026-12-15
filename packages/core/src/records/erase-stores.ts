@@ -893,25 +893,20 @@ export async function queueEraseRuns(
     );
   }
 
-  // Automation events waiting in the outbox: drop the messages that mention them.
-  const outbox = await ctx.db
-    .selectFrom("core_automation_outbox")
-    .select(["id", "messages"])
-    .where(mentionsSql(termsJson, sql`messages`))
+  // Jobs (stage 68 step 8): an automation event, a routine's delivery or a wake-up that mentions
+  // them is dropped, waiting, done or dead (one event message per job).
+  const jobs = await ctx.db
+    .selectFrom("core_jobs")
+    .select(["id"])
+    .where(mentionsSql(termsJson, sql`CAST(payload AS text)`))
     .execute();
-  for (const row of outbox) {
-    let messages: unknown[] = [];
-    try {
-      messages = jsonColumn(row.messages) as unknown[];
-    } catch {}
-    const kept = messages.filter((msg) => !mentions(msg, termOnly));
+  if (jobs.length) {
     ctx.write(
-      kept.length
-        ? ctx.db
-            .updateTable("core_automation_outbox")
-            .set({ messages: JSON.stringify(kept) })
-            .where("id", "=", row.id)
-        : ctx.db.deleteFrom("core_automation_outbox").where("id", "=", row.id),
+      ctx.db.deleteFrom("core_jobs").where(
+        "id",
+        "in",
+        jobs.map((job) => job.id),
+      ),
     );
   }
   return { runs: runs.length, notifications: notifications.length };

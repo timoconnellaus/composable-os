@@ -5,18 +5,20 @@
 // with nothing new is one provider call; a quiet minute is one indexed read; a failing provider
 // is retried later while the cron's other steps run. Proof e of the step; the figures themselves
 // are worked out by hand in packages/core/test/finance-payouts.test.ts.
-import { env } from "cloudflare:workers";
+
 import { invokeByName, PAYOUT_CALLS_PER_RUN, runPayoutsDue } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { minuteTick } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
+import { fakePayments } from "./fake-payments.ts";
 import { createAdmin, db } from "./helpers.ts";
 import { meterStatements } from "./statement-meter.ts";
 
 const meter = meterStatements();
 const metered = { ...env, DB: meter.db } as typeof env;
-const fake = env.TEST_PAYMENTS;
+const fake = fakePayments();
 
 async function setSetting(key: string, value: unknown) {
   await rawSql.run(
@@ -49,7 +51,6 @@ beforeAll(async () => {
     firstPeriod: "2025-11",
     categoryLabels: {},
   });
-  await fake.configurePayoutReads({ auto: false, pageSize: 10, reads: "ok" });
   await invokeByName("integration.setVendor", { vendor: "payments", enabled: true }, staff);
   const connection = (await invokeByName(
     "connection.create",
@@ -61,6 +62,8 @@ beforeAll(async () => {
     { id: connection.connection.id, url: "payments://merchant/fake" },
     staff,
   );
+  // The fake provider's books are the bound resource's own (stage 73 step 4).
+  await fake.configurePayoutReads({ auto: false, pageSize: 10, reads: "ok" });
   // An order the host recorded a provider payment for, which the first payout settles.
   await rawSql.run(`INSERT INTO core_order (id, currency, total, paid, state, placed_as, created_at, updated_at)
      VALUES ('ord_payout_1', 'AUD', 4500, 4500, 'paid', 'public', '2025-11-01T00:00:00.000Z',
@@ -109,7 +112,9 @@ describe("the daily payout read in the minute cron", () => {
       "SELECT amount, lines_net FROM core_payout WHERE arrival_date = '2025-11-02'",
     );
     expect(first).toEqual({ amount: 4470, lines_net: 4470 });
-  });
+    // Over a hundred provider calls, each a local call to the connections process with its own
+    // lock, observation and ledger read (stage 73 step 4): longer than the default under load.
+  }, 90_000);
 
   it("a quiet minute reads the marker by its key and calls nothing", async () => {
     const before = await reads();

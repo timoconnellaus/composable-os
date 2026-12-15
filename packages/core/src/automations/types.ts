@@ -2,14 +2,17 @@
 // trigger sources, the automation host (cos-runner RPC), run statuses and step records.
 //
 // Data flow:
-//   pipeline commit ─► EventSink.send(batched AutomationQueueMessage[]) ─► Queue AUTOMATION_EVENTS
-//   ─► cos-runner consumer ─► TriggerSource.match(message) per kind ─► rails (depth, cycle,
-//   debounce, rate, kill switch, fan-out budget) ─► run row + Workflow AutomationWorkflow
-//   (id = workflowInstanceId(...)) ─► each step.do in a Dynamic Worker via the executor.
+//   the change's batch ─► EventSink.statements: one `automation-event` job per message, and the
+//   NOTIFY that wakes the worker (stage 68 step 8) ─► the worker's job kind ─►
+//   TriggerSource.match(message) per kind ─► rails (depth, cycle, debounce, rate, kill switch,
+//   fan-out budget) ─► run row + an AutomationWorkflow instance on the workflow engine
+//   (id = workflowInstanceId(...)) ─► each step.do in the sandbox via the executor.
 //
 // Stage 6b adds the `integration` message kind (webhooks, sync events) and its TriggerSource; the
 // consumer dispatches by `kind`, so nothing else changes.
+import type { CrmDb } from "@composable-os/db";
 import type { AutomationManifest, AutomationTestStep, RecordEventType } from "@composable-os/sdk";
+import type { Compilable, CompiledQuery } from "kysely";
 import type { FieldDiff } from "../diff.ts";
 import type { Actor, Origin, OutsideActor } from "../principals.ts";
 
@@ -17,12 +20,11 @@ import type { Actor, Origin, OutsideActor } from "../principals.ts";
 export const MAX_CASCADE_DEPTH = 3;
 /** At most this many runs start from one root event (an import, a cascade), cost audit U3. */
 export const FAN_OUT_BUDGET = 500;
-/** Record changes per queue message: one operation's changes are chunked, never one per record. */
+/** Record changes per event message: one operation's changes are chunked, never one per record. */
 export const EVENT_CHANGES_PER_MESSAGE = 100;
-/** Queue sendBatch takes at most 100 messages and 256 KB; a message at most 128 KB. */
-export const QUEUE_BATCH_MESSAGES = 100;
+/** One event message (one job's payload) is kept under this many bytes. */
 export const QUEUE_MESSAGE_MAX_BYTES = 120_000;
-/** Workflow createBatch takes at most 100 instances per call. */
+/** Instances created per createBatch call. */
 export const WORKFLOW_BATCH_MAX = 100;
 
 /** Settings keys (core_settings, JSON values), seeded by migration 0130. */
@@ -151,13 +153,25 @@ export type AutomationQueueMessage =
   | IntegrationEventMessage;
 
 /**
- * Where the pipeline sends post-commit events. cos-app and cos-runner pass a Queue producer
- * (`queueEventSink(env.AUTOMATION_EVENTS)`); absent, no events are emitted (tests, scripts).
- * Implementations batch: one `send` call per operation, at most QUEUE_BATCH_MESSAGES per
- * sendBatch. `delaySeconds` debounces `updated` events.
+ * Where a change's automation events go (stage 68 step 8): jobs of kind `automation-event` in the
+ * client's queue, inserted in the change's own batch, so an event exists if and only if its change
+ * committed. Absent, no events are emitted (tests and scripts that do not want them).
  */
 export interface EventSink {
-  send(messages: AutomationQueueMessage[], options?: { delaySeconds?: number }): Promise<void>;
+  /** The statements that enqueue `messages`, one job each, for the caller's own batch. */
+  statements(
+    db: CrmDb,
+    messages: readonly AutomationQueueMessage[],
+    now: string,
+  ): (Compilable | CompiledQuery)[];
+  /** Told once the batch holding those statements committed (a test's sink keeps them). */
+  committed?(messages: readonly AutomationQueueMessage[]): void;
+  /**
+   * The statements that tell the client's live sockets a commit changed `topics` (stage 74, ADR
+   * 1310 decision 37): a `NOTIFY` each, in the same batch, so nothing is heard of a write that
+   * rolled back. Absent, a commit announces nothing (tests and scripts).
+   */
+  announce?(topics: readonly string[]): (Compilable | CompiledQuery)[];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -379,19 +393,14 @@ export interface AutomationHost {
 }
 
 /**
- * What the runner queues for cos-app on cos-routine-delivery, the one way cos-runner reaches it:
- * a routine's message to deliver (ADR 0343; ids only, cos-app reads the rest), or the live topics
- * a commit made in cos-runner outside a tool's run changed, for cos-app's live room (ADR 1031).
+ * A `routine-delivery` job's payload (ADR 0343; stage 68 step 8): a routine's message to deliver
+ * into its owner's assistant thread, ids only (the handler reads the rest).
  */
-export type RoutineDeliveryMessage =
-  | { v: 1; kind?: undefined; routineId: string; runId: string; userId: string }
-  | LiveTopicsMessage;
-
-/** Live topics a commit in cos-runner changed, for the client's live room (ADR 1031). */
-export interface LiveTopicsMessage {
+export interface RoutineDeliveryMessage {
   v: 1;
-  kind: "live";
-  topics: string[];
+  routineId: string;
+  runId: string;
+  userId: string;
 }
 
 /** Workflow instance ids: at most 100 chars of [a-zA-Z0-9_-] (Workflows docs). */

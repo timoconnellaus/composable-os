@@ -2,17 +2,18 @@
 // deploy-inputs.json) or their code reads (`env.NAME`) says what it becomes in a client's
 // environment (src/client-env-names.ts, stage 66 step 3). A name with no line is left out of
 // every client's environment, so adding one to a Worker without deciding fails here first.
-import { env } from "cloudflare:workers";
+
 import { describe, expect, it } from "vitest";
 import { ENV_NAMES } from "../src/client-env-names.ts";
 import { envNameUse } from "../src/client-environment.ts";
 import { CLIENT_SETTINGS } from "../src/registry.ts";
+import { env } from "../testing/env.ts";
 
 const declared = new Set(env.WORKER_ENV_NAMES);
 
 describe("the names of the host's environment", () => {
   it("were found (the scan of the Workers' files works)", () => {
-    for (const name of ["DB", "BLOBS", "APPROVAL_FLOOR", "BETTER_AUTH_SECRET", "LOADER", "AI"]) {
+    for (const name of ["DB", "BLOBS", "APPROVAL_FLOOR", "BETTER_AUTH_SECRET", "SANDBOX", "AI"]) {
       expect(declared.has(name), name).toBe(true);
     }
     expect(declared.has("DEV")).toBe(true);
@@ -42,13 +43,10 @@ describe("the names of the host's environment", () => {
     const toCome = new Set([
       "REGISTRY",
       "COS_HOST_ENVIRONMENT",
-      "CLIENT_FANOUT",
       "COS_BINDING_KEY",
       // Stage 66 step 4's hardening (#515): set by the deploy engine on a many-client deployment.
       "COS_PROPS_KEY",
       "COS_PROPS_KEY_PREVIOUS",
-      "CLIENT_PARKING",
-      "CLIENT_PARKING_LEDGER",
       // Stage 66 step 6 (ADR 0616): set by the deploy engine on a many-client deployment (step 7).
       "COS_ROOT_KEY",
       "COS_SECRETS_PRIVATE_KEY",
@@ -65,6 +63,16 @@ describe("the names of the host's environment", () => {
       // Stage 67 step 12: a single-client deployment on Postgres, set by the deploy engine.
       "COS_DATABASE",
       "COS_SCHEMA",
+      // Stage 73 step 2: the Node host's, not a Worker's: the local call to the connections
+      // process, and its key (the connections process's alone).
+      "CONNECTIONS",
+      "CONNECTIONS_KEY",
+      // Set by the Cloudflare deploy engine (packages/release) until stage 97 retires it; no host
+      // code reads them since stage 71, and no Worker config declares them since stage 68.
+      "AI_GATEWAY_ID",
+      "AI_GATEWAY_REST",
+      "AI_GATEWAY_BYOK",
+      "CLOUDFLARE_ACCOUNT_ID",
     ]);
     const stale = [...Object.keys(ENV_NAMES), ...Object.keys(CLIENT_SETTINGS)].filter(
       (name) => !declared.has(name) && !toCome.has(name),

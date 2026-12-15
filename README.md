@@ -55,7 +55,7 @@ where demo data may be loaded.
 | `pnpm typecheck` | `wrangler types --check` + `tsc` in every package |
 | `pnpm test` | Vitest in workerd (`@cloudflare/vitest-plugin`) for every Worker and package |
 | `pnpm test:e2e` | Playwright smoke test against `vite dev` |
-| `pnpm run deploy` | A dry run of a deploy from a checkout; a real install is `cos install` ([`docs/deploying.md`](docs/deploying.md)) |
+| `pnpm run deploy` | Refuses since stage 68: the app and the runner run on Node, and stage 70 deploys them on AWS ([`docs/deploying.md`](docs/deploying.md)) |
 | `node scripts/release/build-release.ts --version X.Y.Z` | Build a release bundle locally ([`scripts/release`](scripts/release/README.md)) |
 
 ## Layout

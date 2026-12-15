@@ -1,8 +1,8 @@
-// The port between the operations registry and the integration host (ADRs 0050, 0110). cos-runner
-// implements it (one integration host Durable Object per connection, which owns the gatekeeper
-// accounts, facets and hooks); cos-app reaches the same implementation over the RUNNER service
-// binding. Integration operations receive it through the invocation context, so packages/core
-// never imports the runtime or the gatekeeper interface.
+// The port between the operations registry and the connections process (ADRs 0050, 0110, 1314).
+// cos-runner implements it as a local call to the connections process (stage 73), which owns the
+// gatekeeper accounts, resources and hooks, one connection at a time; cos-app reaches the same
+// implementation over the RUNNER binding. Integration operations receive it through the
+// invocation context, so packages/core never imports the runtime or a gatekeeper.
 import type { Stoppable } from "../contact/senders.ts";
 import type { HostMailSender } from "../customers/host-mail.ts";
 import type { PendingApproval } from "../errors.ts";
@@ -98,7 +98,7 @@ export interface SyncConfig {
 }
 
 export interface IntegrationRuntime {
-  /** Vendors whose gatekeeper Worker is bound in this deployment (`GATEKEEPER_<NAME>`). */
+  /** Vendors this host offers: a module of the connections process whose settings are set. */
   availableVendors(): Promise<string[]>;
   /** Starts an OAuth connect flow for a new connection (the database mirror row already exists). */
   startConnect(input: {

@@ -1,0 +1,177 @@
+{
+  "recordedOn": "Worker Loader, the local Workers runtime of wrangler 4.157.0 (Miniflare), 2026-12-15, by test/sandbox-conformance-workers.test.ts before stage 69 step 6 deleted it",
+  "notRecorded": {
+    "a loop past its limit": "Miniflare does not enforce the CPU limit, so the loop held the runtime: the expected result is Worker Loader deployed, which throws past cpuMs"
+  },
+  "results": {
+    "a manifest": {
+      "outcome": "value",
+      "value": {
+        "ok": true,
+        "value": {
+          "id": "conformance",
+          "version": "1.0.0",
+          "contractVersion": 1,
+          "permissions": {
+            "read": [],
+            "write": [],
+            "operations": [],
+            "modules": ["ops"]
+          },
+          "objects": {},
+          "fields": {},
+          "views": {},
+          "recordTabs": {},
+          "recordPanels": {},
+          "settings": {},
+          "dashboards": {},
+          "tools": {
+            "one": {
+              "description": "A conformance case of the sandbox's contract.",
+              "risk": "write",
+              "inputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              },
+              "outputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema"
+              }
+            }
+          },
+          "automations": {},
+          "roles": {}
+        }
+      }
+    },
+    "a host call": {
+      "outcome": "value",
+      "value": {
+        "result": {
+          "ok": true,
+          "value": {
+            "asked": [
+              "record.get",
+              {
+                "id": "r1"
+              }
+            ]
+          }
+        },
+        "calls": [
+          [
+            "ops",
+            "call",
+            [
+              "record.get",
+              {
+                "id": "r1"
+              }
+            ]
+          ]
+        ]
+      }
+    },
+    "an undeclared module": {
+      "outcome": "value",
+      "value": {
+        "ok": false,
+        "error": {
+          "code": "extension_error"
+        }
+      }
+    },
+    "a network attempt": {
+      "outcome": "value",
+      "value": {
+        "ok": true,
+        "value": "refused"
+      }
+    },
+    "a loop past its limit": {
+      "outcome": "threw"
+    },
+    "a module that throws as it loads": {
+      "outcome": "threw"
+    },
+    "a tool that throws": {
+      "outcome": "value",
+      "value": {
+        "ok": false,
+        "error": {
+          "code": "extension_error"
+        }
+      }
+    },
+    "a large result": {
+      "outcome": "value",
+      "value": {
+        "ok": true,
+        "length": 1000000
+      }
+    },
+    "module state": {
+      "outcome": "value",
+      "value": [
+        {
+          "outcome": "value",
+          "value": {
+            "ok": true,
+            "value": 1
+          }
+        },
+        {
+          "outcome": "value",
+          "value": {
+            "ok": true,
+            "value": 2
+          }
+        }
+      ]
+    },
+    "a Code Mode script": {
+      "outcome": "value",
+      "value": {
+        "result": {
+          "ok": true,
+          "value": {
+            "answer": {
+              "asked": [
+                "record.get",
+                {
+                  "id": "r1"
+                }
+              ]
+            },
+            "at": "number"
+          },
+          "logs": [],
+          "dropped": false
+        },
+        "calls": [
+          [
+            "ops",
+            "call",
+            [
+              "record.get",
+              {
+                "id": "r1"
+              }
+            ]
+          ]
+        ]
+      }
+    },
+    "the type checker": {
+      "outcome": "value",
+      "value": [
+        {
+          "code": "type",
+          "path": "index.ts",
+          "message": "2:7 Type 'string' is not assignable to type 'number'. (TS2322)"
+        }
+      ]
+    }
+  }
+}

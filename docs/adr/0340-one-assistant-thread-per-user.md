@@ -124,3 +124,9 @@ ros-app starts at one step that creates `AssistantAgent` (ADR 0352).
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-15 (stage 72 step 3, ADR 1313): rows, not an object
+
+The thread no longer lives in an `AssistantAgent` Durable Object: it is rows in the client's
+schema, with one writer at a time by a Postgres advisory lock, and the web process holds its
+sockets. One thread per person that never resets, shared by the sidebar and `/assistant`, stands.

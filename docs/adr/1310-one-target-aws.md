@@ -114,6 +114,9 @@ The owner's, in the interview of 2026-12-14. The numbers in brackets are the pla
     copy serves one client only: its key includes the client. The function's one network path is
     back to the host process that invoked it, carrying a token good for that run alone; every
     deploy checks this from inside the function. [15]
+    *Amended 2026-12-15:* the account was refused Lambda's tenant isolation mode, so "its key
+    includes the client" is met by one function per client, created and removed with the client
+    (stage 69 decision 13). Moving to tenant isolation as clients grow is issue #920.
 19. **The accepted wait:** about 100 ms more on a warm tool call, about 1.5 s on the first call
     after a quiet spell, 5 s for an automation's first step. No provisioned concurrency. Stage
     69's spike measures against these figures before anything is built on the function. [15]

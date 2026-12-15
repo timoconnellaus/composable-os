@@ -47,3 +47,10 @@ declare module "node:async_hooks" {
     run<R>(store: T, callback: () => R): R;
   }
 }
+
+// The runner, called in process (stage 68 step 7, src/server/runner.ts): the Node host binds the
+// runner's entry itself as RUNNER, in place of the service binding. On the generated base, so the
+// Workers test pool's `env` (Cloudflare.Env) has it too until the suites move (step 11).
+interface __BaseEnv_Env {
+  RUNNER: import("@composable-os/runner/rpc").RunnerRpc;
+}

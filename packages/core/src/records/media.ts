@@ -29,14 +29,6 @@ export interface MediaStore {
   delete(keys: string[]): Promise<void>;
 }
 
-/** Turns an original into a smaller one: Cloudflare Images, where the deployment binds it. */
-export interface MediaResizer {
-  resize(
-    body: ReadableStream,
-    options: { width: number; type: string },
-  ): Promise<{ body: ReadableStream; type: string }>;
-}
-
 const u16be = (b: Uint8Array, at: number) => ((b[at] ?? 0) << 8) | (b[at + 1] ?? 0);
 const u16le = (b: Uint8Array, at: number) => (b[at] ?? 0) | ((b[at + 1] ?? 0) << 8);
 const u24le = (b: Uint8Array, at: number) => u16le(b, at) | ((b[at + 2] ?? 0) << 16);

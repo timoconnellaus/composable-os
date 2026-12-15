@@ -1,5 +1,5 @@
-// cos-app's unit tests: the workerd suite (vitest.config.ts), then the Node-side tooling's
-// (vitest.node.config.ts), then the two-client suite (vitest.two-client.config.ts, stage 66 step
+// cos-app's unit tests: the Node suite (vitest.node.config.ts, stage 68 step 11), then the files
+// still on the Workers pool (vitest.config.ts, test/on-workers.ts), then the two-client suite (vitest.two-client.config.ts, stage 66 step
 // 4). Arguments go to the first two, so CI's `--shard=i/n` (scripts/ci-unit-shards.mjs) splits
 // each and every file still runs exactly once. The two-client suite is a few files, one at a time
 // in the run's own database, which a shard split could leave some shard without: it runs whole,
@@ -15,8 +15,8 @@ const named = unsharded.filter((arg) => !arg.startsWith("-"));
 const flags = unsharded.filter((arg) => arg.startsWith("-"));
 
 const runs = [
-  ["vitest.config.ts", args],
   ["vitest.node.config.ts", args],
+  ["vitest.config.ts", args],
   ...(named.length || (shard && shard[1] !== "1") ? [] : [["vitest.two-client.config.ts", flags]]),
 ];
 for (const [config, runArgs] of runs) {

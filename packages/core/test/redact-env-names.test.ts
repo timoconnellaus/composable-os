@@ -11,6 +11,12 @@ const sources = {
     import: "default",
     eager: true,
   }),
+  // The app's and the runner's test-only Workers config (stage 68: they run on Node).
+  ...import.meta.glob("../../../apps/*/wrangler.test.jsonc", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }),
   ...import.meta.glob("../../../packages/gatekeeper-*/wrangler.jsonc", {
     query: "?raw",
     import: "default",
@@ -46,6 +52,8 @@ const NOT_A_SECRET = new Set<string>([
   "MCP_ACCESS_TOKEN_TTL",
   // The names of the Workers Settings → AI writes secrets to, not a secret.
   "AI_SECRET_SCRIPTS",
+  // The path of the fleet's host-role credentials file on the box (stage 70), not its contents.
+  "COS_AWS_CREDENTIALS_FILE",
 ]);
 
 const LOOKS_SECRET = /(?:KEY|SECRET|TOKEN|PASSWORD|JWK|CREDENTIAL|PRIVATE)/;
@@ -71,8 +79,8 @@ function namesIn(path: string, source: string): string[] {
 describe("the redactor's credential names", () => {
   it("read the Workers' declarations", () => {
     const paths = Object.keys(sources);
-    expect(paths.some((p) => p.includes("apps/app/wrangler.jsonc"))).toBe(true);
-    expect(paths.some((p) => p.includes("gatekeeper-google/deploy-inputs.json"))).toBe(true);
+    expect(paths.some((p) => p.includes("apps/app/wrangler.test.jsonc"))).toBe(true);
+    expect(paths.some((p) => p.includes("apps/runner/deploy-inputs.json"))).toBe(true);
     expect(paths.some((p) => p.endsWith("client-env-names.ts"))).toBe(true);
   });
 

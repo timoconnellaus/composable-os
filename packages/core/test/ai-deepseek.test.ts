@@ -1,8 +1,8 @@
 // The DeepSeek provider and the `deepseek-flash` deploy preset (ADR 0192): the provider and its
 // catalogue entry, the JSON-output requirement that JSON mode satisfies, the preset resolved
-// through the deploy layer (Workers AI fallbacks, `embed` untouched), gateway routing with BYOK,
-// the thinking switch, and the strict parser for operator input. No network: a fake
-// OpenAI-compatible server and a fake Workers AI binding.
+// through the deploy layer (Bedrock fallbacks, `embed` untouched), the direct call with the
+// operator's key, the thinking switch, and the strict parser for operator input. No network: a fake
+// OpenAI-compatible server and fake Bedrock.
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   AI_SETTINGS,
@@ -43,14 +43,13 @@ describe("deepseek-flash prices", () => {
 });
 
 describe("the deepseek provider", () => {
-  it("is AI Gateway's built-in `deepseek` provider, OpenAI-compatible at api.deepseek.com", () => {
+  it("is OpenAI-compatible at api.deepseek.com, keyed by the operator's secret", () => {
     expect(PROVIDER_INFO.deepseek).toEqual({
       id: "deepseek",
       label: "DeepSeek",
       needsKey: true,
       secretName: "AI_KEY_DEEPSEEK",
       baseURL: "https://api.deepseek.com",
-      gatewaySlug: "deepseek",
     });
   });
 
@@ -68,7 +67,7 @@ describe("the deepseek provider", () => {
 
   it("serves every text role; JSON mode is enough for build, extract and review", () => {
     for (const role of MODEL_ROLES) {
-      const problems = capabilityProblems(role, FLASH, { vectorDimensions: 384 });
+      const problems = capabilityProblems(role, FLASH);
       if (role === "embed") expect(problems.join()).toMatch(/not an embedding model/);
       else if (isSpeechRole(role)) expect(problems.join()).toMatch(/cannot (transcribe|speak)/);
       else expect(problems).toEqual([]);
@@ -90,22 +89,22 @@ describe("the deepseek provider", () => {
 });
 
 describe("the deepseek-flash preset", () => {
-  it("does not change the shipped defaults: every text role stays on Workers AI", () => {
+  it("does not change the shipped defaults: every text role stays on Bedrock", () => {
     for (const role of MODEL_ROLES) {
       // Voice is AssemblyAI only (ADR 0349): off until its key is set.
-      expect(SHIPPED_ROLES[role].provider).toBe(isSpeechRole(role) ? "assemblyai" : "workers-ai");
+      expect(SHIPPED_ROLES[role].provider).toBe(isSpeechRole(role) ? "assemblyai" : "bedrock");
     }
-    expect(resolveRoles()["assistant.core"].provider).toBe("workers-ai");
+    expect(resolveRoles()["assistant.core"].provider).toBe("bedrock");
   });
 
-  it("puts every text role on deepseek-flash, each falling back to its Workers AI default", () => {
-    const roles = resolveRoles({ deploy: parseRoleLayer(PRESET()) }, { vectorDimensions: 384 });
+  it("puts every text role on deepseek-flash, each falling back to its Bedrock default", () => {
+    const roles = resolveRoles({ deploy: parseRoleLayer(PRESET()) });
     for (const role of MODEL_ROLES) {
       expect(roles[role].ignored).toEqual([]);
       if (role === "embed") {
         expect(roles.embed).toMatchObject({
-          provider: "workers-ai",
-          model: "@cf/baai/bge-small-en-v1.5",
+          provider: "bedrock",
+          model: "amazon.titan-embed-text-v2:0",
           source: "shipped",
           fallback: null,
         });
@@ -118,7 +117,7 @@ describe("the deepseek-flash preset", () => {
       }
       expect(roles[role]).toMatchObject({ ...FLASH, source: "deploy" });
       expect(roles[role].fallback).toMatchObject({
-        provider: "workers-ai",
+        provider: "bedrock",
         model: SHIPPED_ROLES[role].model,
       });
     }
@@ -132,9 +131,9 @@ describe("the deepseek-flash preset", () => {
   it("can still be overridden per role in Settings → AI (the admin layer wins)", () => {
     const roles = resolveRoles({
       deploy: parseRoleLayer(PRESET()),
-      admin: { review: { provider: "workers-ai", model: "@cf/openai/gpt-oss-120b" } },
+      admin: { review: { provider: "bedrock", model: "amazon.nova-pro-v1:0" } },
     });
-    expect(roles.review).toMatchObject({ provider: "workers-ai", source: "admin" });
+    expect(roles.review).toMatchObject({ provider: "bedrock", source: "admin" });
     expect(roles["assistant.core"]).toMatchObject({ ...FLASH, source: "deploy" });
   });
 });
@@ -163,35 +162,26 @@ describe("modelRolesVar (operator input for AI_MODEL_ROLES)", () => {
       /declare its capabilities/,
     );
     fails(
-      '{"summarise":{"provider":"deepseek","model":"deepseek-flash","fallback":{"provider":"workers-ai","model":"@cf/baai/bge-small-en-v1.5"}}}',
+      '{"summarise":{"provider":"deepseek","model":"deepseek-flash","fallback":{"provider":"bedrock","model":"amazon.titan-embed-text-v2:0"}}}',
       /summarise: .*embedding model/,
     );
   });
 });
 
 describe("running roles on DeepSeek", () => {
-  const gateway = {
-    AI_GATEWAY_ID: "gw",
-    CLOUDFLARE_ACCOUNT_ID: "acct",
-    AI_GATEWAY_TOKEN: "aig-token",
-  };
-
-  it("routes through AI Gateway's compat endpoint as deepseek/deepseek-flash with the BYOK key, thinking off where set", async () => {
+  it("calls api.deepseek.com with AI_KEY_DEEPSEEK, thinking off where set", async () => {
     const server = fakeOpenAiServer(() => "From DeepSeek.");
     const { models, binding } = testRunner({
-      env: { ...gateway, AI_MODEL_ROLES: PRESET(), AI_GATEWAY_BYOK: "deepseek" },
+      env: { AI_MODEL_ROLES: PRESET(), AI_KEY_DEEPSEEK: "sk-deepseek-test" },
       fetch: server.fetch,
     });
     const result = await models.run("classify", [{ role: "user", content: "x" }]);
     expect(result).toMatchObject({ text: "From DeepSeek.", ...FLASH });
     const call = server.calls[0];
-    expect(call?.url).toBe("https://gateway.ai.cloudflare.com/v1/acct/gw/compat/chat/completions");
-    // BYOK: no provider Authorization header, so the gateway adds the stored key.
-    expect(call?.headers.authorization).toBeUndefined();
-    expect(call?.headers["cf-aig-authorization"]).toBe("Bearer aig-token");
-    expect(JSON.parse(call?.headers["cf-aig-metadata"] ?? "{}")).toEqual({ role: "classify" });
+    expect(call?.url).toBe("https://api.deepseek.com/chat/completions");
+    expect(call?.headers.authorization).toBe("Bearer sk-deepseek-test");
     expect(call?.body).toMatchObject({
-      model: "deepseek/deepseek-flash",
+      model: "deepseek-flash",
       max_tokens: 64,
       thinking: { type: "disabled" },
     });
@@ -199,37 +189,26 @@ describe("running roles on DeepSeek", () => {
     await models.run("assistant.core", [{ role: "user", content: "hi" }]);
     expect(server.calls[1]?.body.thinking).toBeUndefined();
     expect(server.calls[1]?.body.max_tokens).toBe(8000);
-    // embed is untouched: Workers AI through the binding.
+    // embed is untouched: Titan on Bedrock.
     const embedded = await models.embed?.(["hello"]);
-    expect(embedded?.dimensions).toBe(384);
-    expect(binding.calls.map((c) => c.model)).toEqual(["@cf/baai/bge-small-en-v1.5"]);
+    expect(embedded?.dimensions).toBe(512);
+    expect(binding.calls.map((c) => c.model)).toEqual(["amazon.titan-embed-text-v2:0"]);
     expect(server.calls).toHaveLength(2);
   });
 
-  it("calls api.deepseek.com directly with AI_KEY_DEEPSEEK when there is no gateway", async () => {
-    const server = fakeOpenAiServer();
-    const { models } = testRunner({
-      env: { AI_MODEL_ROLES: PRESET(), AI_KEY_DEEPSEEK: "sk-deepseek-test" },
-      fetch: server.fetch,
-    });
-    await models.run("summarise", [{ role: "user", content: "x" }]);
-    expect(server.calls[0]?.url).toBe("https://api.deepseek.com/chat/completions");
-    expect(server.calls[0]?.headers.authorization).toBe("Bearer sk-deepseek-test");
-  });
-
-  it("falls back to the role's Workers AI model when DeepSeek fails", async () => {
+  it("falls back to the role's Bedrock model when DeepSeek fails", async () => {
     const down = (async () => new Response("upstream down", { status: 500 })) as typeof fetch;
     const { models, binding } = testRunner({
-      env: { ...gateway, AI_MODEL_ROLES: PRESET(), AI_GATEWAY_BYOK: "deepseek" },
+      env: { AI_MODEL_ROLES: PRESET(), AI_KEY_DEEPSEEK: "sk-deepseek-test" },
       fetch: down,
     });
     const result = await models.run("summarise", [{ role: "user", content: "x" }]);
-    expect(result).toMatchObject({ provider: "workers-ai", fellBack: true });
-    expect(binding.calls.map((c) => c.model)).toEqual([SHIPPED_ROLES.summarise.model]);
+    expect(result).toMatchObject({ provider: "bedrock", fellBack: true });
+    expect(binding.calls.map((c) => c.model)).toEqual([`us.${SHIPPED_ROLES.summarise.model}`]);
   });
 
-  it("says DeepSeek is not configured when it has neither a key nor BYOK", async () => {
-    const { models } = testRunner({ env: { ...gateway, AI_MODEL_ROLES: PRESET() } });
+  it("says DeepSeek is not configured when it has no key", async () => {
+    const { models } = testRunner({ env: { AI_MODEL_ROLES: PRESET() } });
     await expect(models.run("summarise", [{ role: "user", content: "x" }])).rejects.toThrow(
       AiNotConfiguredError,
     );

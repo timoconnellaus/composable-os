@@ -6,7 +6,7 @@
 // - A send from a sibling subdomain is refused before any call.
 // The page itself is tested in packs/forms (page.test.ts) and against the real host in
 // apps/runner (forms-page.test.ts); the template's route in company-web.test.ts.
-import { env } from "cloudflare:workers";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { handleBound, VISITOR_ADDRESS_HEADER } from "../src/server/http/bound.ts";
 import {

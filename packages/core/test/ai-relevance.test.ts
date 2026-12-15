@@ -1,13 +1,15 @@
 // Semantic search relevance (stage 7 AC 7, ADR 0155): 20 queries with an expected hit each; at
 // least 17 must be in the top 5 of search.hybrid. By default the embed role is the deterministic
 // fake embedder (word stems and trigrams). `pnpm --filter @composable-os/core relevance:real` runs the
-// same set with the real Workers AI embedding model (CLOUDFLARE_ACCOUNT_ID and
-// CLOUDFLARE_API_TOKEN must be set) and prints the report.
-import { env } from "cloudflare:workers";
+// same set with the real embed role on Amazon Bedrock (AWS_ACCESS_KEY_ID and
+// AWS_SECRET_ACCESS_KEY must be set, with AWS_SESSION_TOKEN for short-lived keys) and prints the
+// report.
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
   clearQueryEmbeddingCache,
+  createModelRunner,
   drainAllEmbeddings,
   invoke,
   type ModelRunner,
@@ -18,36 +20,27 @@ import { testRunner } from "./ai-helpers.ts";
 import { NOTES, ORGS, PEOPLE, QUERIES, TASKS } from "./fixtures/relevance.ts";
 import { context, createUser, db } from "./helpers.ts";
 
-const realEnv = env as unknown as { RELEVANCE_ACCOUNT_ID?: string; RELEVANCE_API_TOKEN?: string };
-const REAL = Boolean(realEnv.RELEVANCE_ACCOUNT_ID && realEnv.RELEVANCE_API_TOKEN);
+const realEnv = env as unknown as {
+  RELEVANCE_AWS_ACCESS_KEY_ID?: string;
+  RELEVANCE_AWS_SECRET_ACCESS_KEY?: string;
+  RELEVANCE_AWS_SESSION_TOKEN?: string;
+};
+const REAL = Boolean(
+  realEnv.RELEVANCE_AWS_ACCESS_KEY_ID && realEnv.RELEVANCE_AWS_SECRET_ACCESS_KEY,
+);
 
-/** The embed role over the Workers AI REST API (real-model runs only). */
+/** The shipped embed role on Amazon Bedrock (real-model runs only). */
 function realEmbedder(): ModelRunner {
-  const model = SHIPPED_ROLES.embed.model;
-  return {
-    async run() {
-      throw new Error("not used");
+  return createModelRunner({
+    env: {
+      AI_BEDROCK: "true",
+      AWS_ACCESS_KEY_ID: realEnv.RELEVANCE_AWS_ACCESS_KEY_ID,
+      AWS_SECRET_ACCESS_KEY: realEnv.RELEVANCE_AWS_SECRET_ACCESS_KEY,
+      ...(realEnv.RELEVANCE_AWS_SESSION_TOKEN
+        ? { AWS_SESSION_TOKEN: realEnv.RELEVANCE_AWS_SESSION_TOKEN }
+        : {}),
     },
-    async roles() {
-      return testRunner().models.roles?.() as never;
-    },
-    async embed(texts) {
-      const response = await fetch(
-        `https://api.cloudflare.com/client/v4/accounts/${realEnv.RELEVANCE_ACCOUNT_ID}/ai/run/${model}`,
-        {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${realEnv.RELEVANCE_API_TOKEN}`,
-            "content-type": "application/json",
-          },
-          body: JSON.stringify({ text: texts }),
-        },
-      );
-      const json = (await response.json()) as { result?: { data: number[][] }; errors?: unknown };
-      if (!json.result) throw new Error(`Workers AI: ${JSON.stringify(json.errors)}`);
-      return { vectors: json.result.data, model, dimensions: json.result.data[0]?.length ?? 0 };
-    },
-  };
+  });
 }
 
 const vectors = memoryVectorStore();

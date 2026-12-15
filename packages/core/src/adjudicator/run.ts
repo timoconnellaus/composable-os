@@ -20,8 +20,7 @@ import {
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import type { ModelRunner } from "../ai/client.ts";
-import { approvalDecidedMessages, eventOriginOf } from "../automations/events.ts";
-import { emitDurably } from "../automations/outbox.ts";
+import { approvalDecidedMessages, emitEvents, eventOriginOf } from "../automations/events.ts";
 import { toOperationError } from "../errors.ts";
 import { resolveExtensionOperation } from "../extensions/tools.ts";
 import { isProvisionalId, newId, replaceIds } from "../ids.ts";
@@ -617,7 +616,7 @@ async function applyApproved(
       auditId: newId("audit"),
       bulk: false,
     });
-    await emitDurably(
+    await emitEvents(
       deps.db,
       deps.events,
       approvalDecidedMessages(now, origin, [

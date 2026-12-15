@@ -3,8 +3,8 @@
 // request the support user, and revoking or expiry refuses the very next request. Plus the plan
 // limits as the UI adapter reports them (ADR 0211).
 
-import { env } from "cloudflare:workers";
 import { AiAllowanceError, clearEntitlementsCache, newId } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { host } from "@composable-os/hosts/active";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { modelsFor } from "../src/server/ai.ts";

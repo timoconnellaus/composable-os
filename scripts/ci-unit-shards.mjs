@@ -80,11 +80,9 @@ const NAMED = [
   {
     name: "gatekeepers",
     filter: ["./packages/gatekeeper-*"],
-    // The vendored gatekeepers' thousands of CPU-heavy tests flake when every package runs at
-    // once on a 4-vCPU runner.
+    // The gatekeepers' own packages (their provider code and rules, in Node since stage 73; the
+    // vendored suites went in step 9), a few at once.
     concurrency: 2,
-    // Wall-clock-sensitive vendored tests, run alone so CPU contention doesn't fail them.
-    after: ["--filter", "@composable-os/gatekeeper-microsoft", "test:timing"],
   },
 ];
 
