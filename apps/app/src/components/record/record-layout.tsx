@@ -16,6 +16,7 @@ import {
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Tabs, TabsContent, TabsList } from "@composable-os/ui/components/tabs";
 import { useIsMobile } from "@composable-os/ui/hooks/use-mobile";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { cn } from "@composable-os/ui/lib/utils";
 import { type LinkProps, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -121,7 +122,10 @@ export function RecordLayout({
       className="h-full min-h-0 gap-0 overflow-y-auto overscroll-y-contain md:overflow-hidden"
       data-testid="record-page"
       {...(record
-        ? pointAt({ kind: "record", object: record.object, record: record.id, label: title })
+        ? {
+            ...named("record", `${record.object}/${record.id}`),
+            ...pointAt({ kind: "record", object: record.object, record: record.id, label: title }),
+          }
         : {})}
     >
       {/* The page is packages/ui's RecordLayout, RecordHeader, RecordTabsBar and RecordTab (from

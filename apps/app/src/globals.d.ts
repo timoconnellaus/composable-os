@@ -17,6 +17,8 @@ declare module "virtual:cos-screens" {
   >;
   /** The screens that draw their own page header (`<pack>/<screen>`): the page draws none. */
   export const OWN_HEADER: readonly string[];
+  /** Each screen's block folder (`<pack>/<screen>` to `bookings-staff-timetable`). */
+  export const SCREEN_BLOCKS: Readonly<Record<string, string>>;
   /** Every pack's hooks factory by pack id, for the development page (`/blocks`). */
   export const PACK_HOOKS: Readonly<
     Record<

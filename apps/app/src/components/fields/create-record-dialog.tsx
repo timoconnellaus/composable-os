@@ -13,8 +13,9 @@ import {
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type Dispatch, type FormEvent, type SetStateAction, useState } from "react";
 import { toast } from "sonner";
 import { OperationCallError } from "#/lib/operations";
 import { invalidateOps, useOpMutation } from "#/lib/query";
@@ -29,6 +30,27 @@ function submitWords(label: string): string {
   return label.startsWith("New ") ? `Create ${label.slice(4)}` : label;
 }
 
+/** The fields the object's form asks, in its order. */
+function formFields(object: ObjectInfo) {
+  // Never the state, a field the host keeps or a move fills (`cos ext check` refuses them in the
+  // declaration).
+  return (object.byHand?.fields ?? []).flatMap((name) => {
+    const field = object.fields.find((f) => f.name === name);
+    return field ? [field] : [];
+  });
+}
+
+/** Declared defaults show in the form; a default an admin's setting chooses is left to the host. */
+function initialValues(object: ObjectInfo): Record<string, unknown> {
+  return Object.fromEntries(
+    formFields(object).flatMap((f) =>
+      f.options?.default !== undefined && !f.options.defaultSetting
+        ? [[f.name, f.options.default]]
+        : [],
+    ),
+  );
+}
+
 export function CreateRecordDialog({
   object,
   open,
@@ -40,24 +62,47 @@ export function CreateRecordDialog({
   onOpenChange: (open: boolean) => void;
   onCreated: (id: string) => void;
 }) {
-  // The fields the object's form names, in its order: never the state, a field the host keeps or
-  // a move fills (`cos ext check` refuses them in the declaration).
+  // Kept while the dialog is closed, so what was typed is there when it opens again.
+  const [values, setValues] = useState<Record<string, unknown>>(() => initialValues(object));
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto"
+        {...named("dialog", `${object.name}.new`)}
+      >
+        <NewRecordForm
+          object={object}
+          values={values}
+          setValues={setValues}
+          onCancel={() => onOpenChange(false)}
+          onCreated={onCreated}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * The dialog's form: its title, the fields it asks (each named from the object's field, ADR 1320)
+ * and the button that makes the record. Drawn inside a `Dialog`.
+ */
+export function NewRecordForm({
+  object,
+  values,
+  setValues,
+  onCancel,
+  onCreated,
+}: {
+  object: ObjectInfo;
+  values: Record<string, unknown>;
+  setValues: Dispatch<SetStateAction<Record<string, unknown>>>;
+  onCancel: () => void;
+  onCreated: (id: string) => void;
+}) {
   const form = object.byHand;
-  const fields = (form?.fields ?? []).flatMap((name) => {
-    const field = object.fields.find((f) => f.name === name);
-    return field ? [field] : [];
-  });
+  const fields = formFields(object);
   const narrow = form?.narrow ?? {};
-  // Declared defaults show in the form; a default an admin's setting chooses is left to the host.
-  const initial = () =>
-    Object.fromEntries(
-      fields.flatMap((f) =>
-        f.options?.default !== undefined && !f.options.defaultSetting
-          ? [[f.name, f.options.default]]
-          : [],
-      ),
-    );
-  const [values, setValues] = useState<Record<string, unknown>>(initial);
+  const initial = () => initialValues(object);
   // An object that names untitled records (a lead) lets the title be left blank.
   const namedFrom = object.titleDefaultFrom
     .map((name) => object.fields.find((f) => f.name === name)?.label.toLowerCase() ?? name)
@@ -130,75 +175,79 @@ export function CreateRecordDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <form onSubmit={submit} className="grid gap-4">
-          <DialogHeader>
-            <DialogTitle>{form?.label ?? `New ${object.label.toLowerCase()}`}</DialogTitle>
-            {form?.help && <DialogDescription>{form.help}</DialogDescription>}
-          </DialogHeader>
-          {fields.map((field) => (
-            <Field key={field.name} className="grid gap-1.5">
-              <FieldLabel htmlFor={`new-${field.name}`}>
-                {field.label}
-                {field.required && !(namedFrom && field.name === object.titleField) && (
-                  <FieldError> *</FieldError>
-                )}
-              </FieldLabel>
-              <FieldEditor
-                id={`new-${field.name}`}
-                object={object.name}
-                field={field}
-                value={values[field.name] ?? null}
-                values={values}
-                onChange={(value) =>
-                  setValues((v) => {
-                    // A choice another field narrowed is cleared when that field changes.
-                    const cleared = Object.entries(narrow)
-                      .filter(([, by]) => Object.values(by).includes(field.name))
-                      .map(([dependent]) => [dependent, null]);
-                    // A changed zone keeps the clock time of each time it governs (COS-59).
-                    const kept =
-                      field.fieldType === "timezone"
-                        ? keepClockTimes(object.fields, v, field.name, value, zones.fallback)
-                        : {};
-                    return {
-                      ...v,
-                      ...Object.fromEntries(cleared),
-                      ...kept,
-                      [field.name]: value,
-                    };
-                  })
-                }
-                where={
-                  narrow[field.name]
-                    ? Object.fromEntries(
-                        Object.entries(narrow[field.name] ?? {}).map(([theirs, ours]) => [
-                          theirs,
-                          values[ours] ?? null,
-                        ]),
-                      )
-                    : undefined
-                }
-                {...(field.type === "datetime" ? { zone: zones.zoneOf(field) } : {})}
-              />
-              {namedFrom && field.name === object.titleField && (
-                <p className="text-xs text-muted-foreground">
-                  Leave blank to name it after the {namedFrom}.
-                </p>
-              )}
-            </Field>
-          ))}
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={create.isPending || calling}>
-              {submitWords(form?.label ?? `New ${object.label.toLowerCase()}`)}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <form onSubmit={submit} className="grid gap-4">
+      <DialogHeader>
+        <DialogTitle>{form?.label ?? `New ${object.label.toLowerCase()}`}</DialogTitle>
+        {form?.help && <DialogDescription>{form.help}</DialogDescription>}
+      </DialogHeader>
+      {fields.map((field) => (
+        <Field
+          key={field.name}
+          className="grid gap-1.5"
+          {...named("field", `${object.name}.${field.name}`)}
+        >
+          <FieldLabel htmlFor={`new-${field.name}`}>
+            {field.label}
+            {field.required && !(namedFrom && field.name === object.titleField) && (
+              <FieldError> *</FieldError>
+            )}
+          </FieldLabel>
+          <FieldEditor
+            id={`new-${field.name}`}
+            object={object.name}
+            field={field}
+            value={values[field.name] ?? null}
+            values={values}
+            onChange={(value) =>
+              setValues((v) => {
+                // A choice another field narrowed is cleared when that field changes.
+                const cleared = Object.entries(narrow)
+                  .filter(([, by]) => Object.values(by).includes(field.name))
+                  .map(([dependent]) => [dependent, null]);
+                // A changed zone keeps the clock time of each time it governs (COS-59).
+                const kept =
+                  field.fieldType === "timezone"
+                    ? keepClockTimes(object.fields, v, field.name, value, zones.fallback)
+                    : {};
+                return {
+                  ...v,
+                  ...Object.fromEntries(cleared),
+                  ...kept,
+                  [field.name]: value,
+                };
+              })
+            }
+            where={
+              narrow[field.name]
+                ? Object.fromEntries(
+                    Object.entries(narrow[field.name] ?? {}).map(([theirs, ours]) => [
+                      theirs,
+                      values[ours] ?? null,
+                    ]),
+                  )
+                : undefined
+            }
+            {...(field.type === "datetime" ? { zone: zones.zoneOf(field) } : {})}
+          />
+          {namedFrom && field.name === object.titleField && (
+            <p className="text-xs text-muted-foreground">
+              Leave blank to name it after the {namedFrom}.
+            </p>
+          )}
+        </Field>
+      ))}
+      <DialogFooter>
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          disabled={create.isPending || calling}
+          {...named("action", form?.tool?.operation ?? "record.create")}
+        >
+          {submitWords(form?.label ?? `New ${object.label.toLowerCase()}`)}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }

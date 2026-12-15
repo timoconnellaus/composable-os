@@ -4,6 +4,7 @@
 // (what waits). Pure, so the rules are tested without a browser; the hooks below read the two
 // answers once, shared with the rest of the app.
 import type { MyPlaces } from "@composable-os/core";
+import { type CosName, cosName } from "@composable-os/ui/lib/cos-name";
 import { useRouterState } from "@tanstack/react-router";
 import { type Place, useMyPlaces, type Where, whereIs } from "./places.ts";
 import { useOp } from "./query.ts";
@@ -34,6 +35,18 @@ export function sliceAt(menu: SliceMenu, here: Where | null, pathname: string): 
   if (slice) return { kind: "slice", slice, place: here.place, at: "place" };
   if (menu.across.includes(key)) return { kind: "across", place: here.place };
   return null;
+}
+
+/**
+ * The page's element name (ADR 1320), from the menu place it is at: `screen:<slice>/<place>`, a
+ * slice's settings `screen:<slice>/settings`, Today `screen:landing/<place>` and a place across
+ * `screen:across/<place>`. Null on a page no place holds.
+ */
+export function screenNameOf(where: SliceWhere | null): CosName | null {
+  if (!where) return null;
+  if (where.kind === "landing") return cosName("screen", `landing/${where.place.key}`);
+  if (where.kind === "across") return cosName("screen", `across/${where.place.key}`);
+  return cosName("screen", `${where.slice.key}/${where.place?.key ?? "settings"}`);
 }
 
 /** One of `today.get`'s items, as much of it as the dots read. */
