@@ -6,7 +6,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createHeld } from "@composable-os/core/held";
 import { afterEach, describe, expect, it } from "vitest";
-import { toRequest, writeResponse } from "../src/node/http.ts";
+import { closedByClient, toRequest, writeResponse } from "../src/node/http.ts";
 
 let server: Server | null = null;
 afterEach(async () => {
@@ -20,7 +20,7 @@ async function serve(
   callerAddressHeader: string | null = null,
 ): Promise<string> {
   server = createServer(async (req, res) => {
-    const request = toRequest(req, { callerAddressHeader });
+    const request = toRequest(req, { callerAddressHeader, res });
     await writeResponse(res, await handle(request), req.method);
   });
   await new Promise<void>((resolve) => server?.listen(0, "127.0.0.1", resolve));
@@ -90,6 +90,39 @@ describe("a request through Node's server", () => {
     // The proxy named none: no address, not the one the caller sent.
     const none = await fetch(origin, { headers: { "cf-connecting-ip": "203.0.113.9" } });
     expect(await none.text()).toBe("none");
+  });
+
+  it("aborts the request's signal when the client goes away, and calls that closed by the client", async () => {
+    let seen: { aborted: boolean; quiet: boolean } | null = null;
+    let answered = () => {};
+    const done = new Promise<void>((resolve) => {
+      answered = resolve;
+    });
+    const origin = await serve(async (request) => {
+      const error = await new Promise<unknown>((resolve) =>
+        request.signal.addEventListener("abort", () => resolve(request.signal.reason)),
+      );
+      seen = { aborted: request.signal.aborted, quiet: closedByClient(request, error) };
+      answered();
+      return new Response("nobody reads this");
+    });
+    const leaving = new AbortController();
+    const call = fetch(origin, { signal: leaving.signal }).catch(() => null);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    leaving.abort();
+    await call;
+    await done;
+    expect(seen).toEqual({ aborted: true, quiet: true });
+  });
+
+  it("calls nothing closed by the client while the client is there", () => {
+    const request = new Request("http://x/");
+    expect(closedByClient(request, new DOMException("gone", "AbortError"))).toBe(false);
+    const aborted = new AbortController();
+    aborted.abort();
+    const left = new Request("http://x/", { signal: aborted.signal });
+    expect(closedByClient(left, new Error("relation does not exist"))).toBe(false);
+    expect(closedByClient(left, aborted.signal.reason)).toBe(true);
   });
 });
 

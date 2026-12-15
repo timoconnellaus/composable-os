@@ -93,7 +93,8 @@ first business's own account.
 
 ## Local development
 
-`pnpm dev` (and the e2e suite) sets `INTEGRATIONS_FAKE_PROVIDER=true` in `apps/runner/.dev.vars`,
+`pnpm dev` (and the e2e suite) sets `INTEGRATIONS_FAKE_PROVIDER=true` (`apps/app/node/dev.mjs`, with
+the fake payment provider and the Turnstile test secret; `apps/runner/.dev.vars` may override it),
 which offers **Fake provider (development)**: a fake OAuth consent page, a mailbox, a calendar and
 an outbox, all inside cos-runner. Seed its mailbox with
 `POST /gatekeeper/fake/seed/<address>` `{ "messages": [...], "events": [...] }` and see what its

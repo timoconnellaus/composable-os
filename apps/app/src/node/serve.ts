@@ -8,7 +8,7 @@ import { stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import type { NodeHost } from "./host.ts";
-import { toRequest, writeResponse } from "./http.ts";
+import { closedByClient, toRequest, writeResponse } from "./http.ts";
 
 const TYPES: Readonly<Record<string, string>> = {
   ".js": "text/javascript; charset=utf-8",
@@ -74,6 +74,7 @@ export async function serveHost(
 ): Promise<WebServer> {
   const { settings } = host;
   const server = createServer(async (req, res) => {
+    let request: Request | null = null;
     try {
       const method = req.method ?? "GET";
       if (options.clientDir && (method === "GET" || method === "HEAD")) {
@@ -84,9 +85,14 @@ export async function serveHost(
           return;
         }
       }
-      const request = toRequest(req, { callerAddressHeader: settings.callerAddressHeader });
+      request = toRequest(req, { callerAddressHeader: settings.callerAddressHeader, res });
       await writeResponse(res, await host.fetch(request), method);
     } catch (error) {
+      // A client that went away mid-request is not the host's failure (stage 68 step 12).
+      if (request && closedByClient(request, error)) {
+        res.destroy();
+        return;
+      }
       console.error("cos-host: a request failed:", error);
       if (!res.headersSent) res.writeHead(500, { "content-type": "text/plain" });
       res.end("Internal error");

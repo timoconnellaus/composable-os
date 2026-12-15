@@ -12,6 +12,7 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import handler from "@tanstack/react-start/server-entry";
 import { type NodeHost, startNodeHost } from "./node/host.ts";
+import { quietWhenClientCloses } from "./node/http.ts";
 import type { HostSettings } from "./node/settings.ts";
 import type { AppParts } from "./server/entry.ts";
 import { createAppHandler } from "./server/mcp/handler.ts";
@@ -19,9 +20,12 @@ import { createAppHandler } from "./server/mcp/handler.ts";
 export { serveHost, shutDownOnSignal } from "./node/serve.ts";
 export { readSettings, servesHttp } from "./node/settings.ts";
 
+/** TanStack Start, which logs nothing for a request whose client went away (node/http.ts). */
+const start = (request: Request) => handler.fetch(quietWhenClientCloses(request));
+
 const parts: AppParts = {
-  app: createAppHandler({ fetch: (request) => handler.fetch(request) }),
-  start: (request) => handler.fetch(request),
+  app: createAppHandler({ fetch: start }),
+  start,
 };
 
 let host: NodeHost | null = null;

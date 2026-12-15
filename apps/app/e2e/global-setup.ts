@@ -109,9 +109,8 @@ export default async function globalSetup(config: FullConfig) {
   writeFileSync(STORAGE_STATE, JSON.stringify({ cookies, origins: [] }, null, 2));
 
   // The packs the specs use, installed once here rather than first inside a test: installing a pack
-  // the first time builds and type-checks it, the heaviest call the suite makes, and the one during
-  // which the dev server's Workers runtime has crashed in CI. Here nothing else is running, and a
-  // crash is retried once the dev server is back. A spec installing a pack again changes nothing.
+  // the first time builds and type-checks it, the heaviest call the suite makes. Here nothing else
+  // is running. A spec installing a pack again changes nothing.
   const cookie = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
   for (const id of E2E_PACKS) await installPack(baseURL, cookie, id);
 

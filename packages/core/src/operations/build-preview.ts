@@ -5,7 +5,8 @@ import { z } from "zod";
 import {
   type BuildPreview,
   copyRecorded,
-  rebuildCopy,
+  oneRebuildAtATime,
+  rebuildCopyHeld,
   sampleCall,
   samplesOf,
 } from "../build/copy.ts";
@@ -52,11 +53,36 @@ async function draftFor(ctx: HandlerContext) {
 }
 
 /** A new copy of today's live data, with the draft replayed on it; the failures recorded. */
-async function refreshCopy(ctx: HandlerContext, preview: BuildPreview) {
+function refreshCopy(ctx: HandlerContext, preview: BuildPreview) {
+  return oneRebuildAtATime(preview, () => refreshCopyHeld(ctx, preview));
+}
+
+/**
+ * The draft with its copy filled: as it is when it has one, else filled now. Several asking at
+ * once (the preview opened twice while its first fill runs) fill it once: each waits for the fill
+ * before it and finds the copy filled.
+ */
+async function filledDraft(ctx: HandlerContext, preview: BuildPreview) {
+  const draft = await loadDraft(ctx.db);
+  if (draft?.copy_state === "filled") return draft;
+  return oneRebuildAtATime(preview, async () => {
+    const now = await loadDraft(ctx.db);
+    if (now?.copy_state === "filled") return now;
+    return (await refreshCopyHeld(ctx, preview)).draft;
+  });
+}
+
+/** `refreshCopy` inside `oneRebuildAtATime`. */
+async function refreshCopyHeld(ctx: HandlerContext, preview: BuildPreview) {
   const draft = await draftFor(ctx);
   if (draft.publish_lock) throw new ConflictError("The draft is being published.");
-  const rows = await loadDraftChanges(ctx.db, draft.id);
-  const copy = await rebuildCopy(ctx, preview, draft.id, rows, samplesOf(draft));
+  const copy = await rebuildCopyHeld(
+    ctx,
+    preview,
+    draft.id,
+    () => loadDraftChanges(ctx.db, draft.id),
+    samplesOf(draft),
+  );
   // Written now, not at the end of the call: the copy is already filled whatever happens next.
   await ctx.db.executeQuery(copyRecorded(ctx, draft.id, copy).compile());
   for (const statement of copyFailedStatements(ctx, copy.failed)) {
@@ -114,8 +140,7 @@ export const buildPreview = defineOperation({
     if (!preview.origin) {
       throw new ConflictError("This business has no preview hostname yet (cos client preview).");
     }
-    let draft = await loadDraft(ctx.db);
-    if (draft?.copy_state !== "filled") draft = (await refreshCopy(ctx, preview)).draft;
+    const draft = await filledDraft(ctx, preview);
     const viewers = await previewViewersOf(preview.database());
     const subject =
       input.viewer === "owner"
@@ -152,8 +177,7 @@ export const buildSample = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const preview = previewOf(ctx);
-    let draft = await loadDraft(ctx.db);
-    if (draft?.copy_state !== "filled") draft = (await refreshCopy(ctx, preview)).draft;
+    const draft = await filledDraft(ctx, preview);
     if (!draft) throw new ValidationError("There is no draft to make sample rows for.");
     const made: string[] = [];
     for (const values of input.rows) {

@@ -90,6 +90,11 @@ test("an admin's menu is the product's slices across the top and the open slice'
   // the places across.
   const bookings = mine.slices.find((s) => s.key === "bookings");
   if (!bookings) throw new Error("no Bookings slice");
+  // At a laptop's width a slice that does not fit is under More (Jobs, when a spec before this one
+  // installed it, takes Bookings' room).
+  if ((await sliceLink(page, "bookings").count()) === 0) {
+    await page.getByTestId("slice-links-more").click();
+  }
   await sliceLink(page, "bookings").click();
   await expect(sliceLink(page, "bookings")).toHaveAttribute("aria-current", "page");
   if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
@@ -144,9 +149,10 @@ test("search finds every place, tab and settings page, each by the name it had b
   // A tab by the names its parts had: "duplicates" finds To review, held in People.
   await search("duplicates");
   await expect(palette.getByRole("option", { name: /^To review/ })).toBeVisible();
-  // A set-up list in Settings → Your business, by its own name: Deals' pipelines.
+  // A set-up list in Settings → Your business, by its own name: Deals' pipelines (Jobs, when
+  // installed, has pipelines of its own).
   await search("pipelines");
-  await expect(palette.getByRole("option", { name: /Pipelines/ })).toBeVisible();
+  await expect(palette.getByRole("option", { name: /Pipelines.*Sales/ })).toBeVisible();
   // The machinery is in no menu, and still found (U14, U16).
   await search("system status");
   await expect(palette.getByRole("option", { name: /System status/ })).toBeVisible();

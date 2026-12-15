@@ -102,9 +102,14 @@ pnpm --filter @composable-os/app exec playwright test deals --project=desktop
 - **The run starts its own dev server** (`e2e/dev-server.mjs`, on `E2E_PORT`, 5179 by default) and
   refuses to start if that port is taken, so two checkouts never share a database. Set
   `E2E_REUSE_SERVER=1` to run against your own `pnpm dev` instead. The shipped packs the specs use
-  are installed once in global setup. The dev server is the host on Node, as `pnpm dev` runs it.
-  If it crashes under the run, the output says `THE DEV SERVER BROKE`, and a failure at that
-  moment is named as the dev server's, not the product's.
+  are installed once in global setup. The dev server is the host on Node, as `pnpm dev` runs it
+  (`node/dev.mjs`, with local development's stand-ins: the fake integration and payment
+  providers, the Turnstile test keys); everything it printed is in `e2e/.dev-server/server.log`.
+- **A test that needs what a later stage brings back on the Node host** (stage 68 step 12) is
+  tagged with that stage and skipped with it named, never deleted:
+  `test("…", { tag: "@stage-73" }, async () => { test.skip(true, "stage 73 step 6: outbound mail"); … })`.
+  The stage that brings the part back removes the tag and the skip; the spec's Status line lists
+  the tests still skipped.
 - **Desktop runs every spec; the phone project runs only tests tagged `@phone`**:
   `test("…", { tag: "@phone" }, async ({ page }) => …)`, on each test (Biome's Playwright rule
   refuses the option on a `test.describe`). Tag a test when its layout really differs at phone width: the nav drawer, a sheet in place of

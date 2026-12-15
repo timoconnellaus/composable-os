@@ -227,6 +227,10 @@ export const MODULE_STATE = {
     "Intl formatters by time zone",
   ],
   "packages/core/src/automations/sources.ts#sources": ["independent", CODE],
+  "packages/core/src/build/copy.ts#rebuilding": [
+    "client",
+    "the preview copy's rebuilds under way, keyed by its client (BuildPreview.key), each gone once they end",
+  ],
   "packages/core/src/capacity/records.ts#simulated": ["client", PER_CALL],
   "packages/core/src/client-scope.ts#store": [
     "independent",
