@@ -51,10 +51,15 @@ const titleOf = (words: string) => {
 };
 
 /** Who asked, from the host's caller (never the input): the account and whether an agent. */
-function whoOf(ctx: ExtensionContext): { userId: string | null; byAgent: boolean } {
+function whoOf(ctx: ExtensionContext): {
+  userId: string | null;
+  name: string | null;
+  byAgent: boolean;
+} {
   const caller = ctx.caller?.kind === "staff" ? ctx.caller : null;
   return {
     userId: caller?.userId ?? null,
+    name: caller?.name || null,
     byAgent: caller?.actor === "assistant" || caller?.actor === "mcp",
   };
 }
@@ -85,6 +90,7 @@ type Context = z.infer<typeof contextSchema>;
 
 const commentOut = z.object({
   id: z.string(),
+  number: z.number().nullable().describe("The comment's number, its pin's: 1 up as they are made"),
   title: z.string().nullable(),
   words: z.string().nullable(),
   state: z.enum(COMMENT_STATES),
@@ -143,6 +149,7 @@ function commentOf(record: HostRecord): CommentOut {
   const state = (text(v.state) ?? "open") as CommentState;
   return {
     id: record.id,
+    number: num(v.number),
     title: text(v.title) ?? record.title,
     words: text(v.words),
     state,
@@ -239,9 +246,17 @@ export const commentAdd = defineTool({
     const now = new Date().toISOString();
     const chain = input.chain;
     const screen = chain.find((name) => name.startsWith("screen:")) ?? null;
+    // The next number, after the highest made, done ones included (a number is never used again).
+    const last = await ctx.ops.call<{ items: HostRecord[] }>("record.list", {
+      object: COMMENT,
+      sort: { field: "number", direction: "desc" },
+      limit: 1,
+    });
+    const number = (num(last.items[0]?.values.number) ?? 0) + 1;
     const created = await ctx.ops.call<HostRecord>("record.create", {
       object: COMMENT,
       values: {
+        number,
         title: titleOf(input.words),
         words: input.words,
         screen,
@@ -266,6 +281,7 @@ export const commentAdd = defineTool({
         platform: input.platform,
         role: input.role ?? null,
         madeBy: who.userId,
+        madeByName: who.name,
         picture: input.picture ?? null,
         lastReplyAsks: false,
         ...touched("added", who.byAgent, now),
@@ -454,6 +470,7 @@ async function change(
       answers,
       byAgent: who.byAgent,
       author: who.userId,
+      authorName: who.name,
       moved: input.to ?? null,
       at: now,
     },

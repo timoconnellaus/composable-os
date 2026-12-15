@@ -148,6 +148,7 @@ describe("the Feedback pack (test host)", () => {
     const host = createTestHost(extension);
     const comment = await host.runTool<Comment>("commentAdd", pinned(), { caller: OWNER });
     expect(comment).toMatchObject({
+      number: 1,
       state: "open",
       title: "The coach list is empty",
       screen: "screen:classes/weekly-classes",
@@ -159,6 +160,7 @@ describe("the Feedback pack (test host)", () => {
       platform: "web",
       role: "admin",
       madeBy: "usr_owner",
+      madeByName: "Tim",
       picture: "fil_screen1",
       waiting: false,
       lastChange: "added",
@@ -171,6 +173,9 @@ describe("the Feedback pack (test host)", () => {
       consoleErrors: [{ message: "TypeError: x is undefined", at: "2026-12-16T01:00:00.000Z" }],
       failedRequests: [{ method: "POST", url: "/api/v1/ops", status: 500 }],
     });
+    // Numbered 1 up in the order they are made.
+    const second = await host.runTool<Comment>("commentAdd", pinned(), { caller: OWNER });
+    expect(second.number).toBe(2);
     // An element's name is kind:key (ADR 1320).
     await expect(host.runTool("commentAdd", pinned({ chain: ["not a name"] }))).rejects.toThrow();
     // At most 20 of each.

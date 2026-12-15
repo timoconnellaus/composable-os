@@ -89,6 +89,14 @@ export default defineExtension({
         "picture. Open, seen, working on it, fixed or done; replies thread under it.",
       // In no menu: review mode on the screen itself is where comments are made and read.
       fields: {
+        number: {
+          type: "number",
+          label: "Number",
+          readOnly: true,
+          description:
+            "The comment's number, 1 up in the order comments are made: its pin's, and how the " +
+            "reviewer and the agent name it.",
+        },
         title: {
           type: "text",
           label: "Comment",
@@ -272,7 +280,13 @@ export default defineExtension({
           description: "The last change was an agent's (the assistant or an MCP client).",
         },
       },
-      indexes: [["state", "changedAt"], ["screen", "state"], ["changedAt"], ["lastReplyAsks"]],
+      indexes: [
+        ["number"],
+        ["state", "changedAt"],
+        ["screen", "state"],
+        ["changedAt"],
+        ["lastReplyAsks"],
+      ],
       states: {
         field: "state",
         initial: "open",
