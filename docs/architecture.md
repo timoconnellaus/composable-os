@@ -920,7 +920,12 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   catch-up alarm backs up the hooks; it stops while the connection's credentials are expired and
   starts again on a reconnect (what each Durable Object costs: [`docs/cloudflare-costs.md`](cloudflare-costs.md)).
 - **Code**: `integration.call` (MCP), and `codemode:<gatekeeper>` host modules for extension tools and
-  Code Mode.
+  Code Mode. From the sandbox a module's call comes back through the door to the host process,
+  which calls the connections process as the caller (stage 73 step 7). Only a gatekeeper the host
+  offers the business (`availableVendors`) answers: another is refused at the call, and a runtime
+  extension that declares its module fails `extension.check` and `extension.install`
+  (`not_offered`). A shipped pack is not refused at install, since what is offered changes with a
+  business's settings.
 - **Routine mail** ([ADR 0590](adr/0590-routine-mail.md)): a shipped pack declares fixed member
   emails (`routineMail` in its manifest: kinds about its records, words with slots the host fills);
   its automations ask for one with `codemode:routine-mail` naming a kind and a record. The host

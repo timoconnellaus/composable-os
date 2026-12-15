@@ -22,6 +22,7 @@ import {
   type EventSink,
   type ExtensionHost,
   ForbiddenError,
+  gatekeeperNotOffered,
   type IntakeRuntime,
   intakeRuntime,
   invokeByName,
@@ -255,6 +256,8 @@ export class RunHost extends RpcTarget {
   readonly #env: HostEnv;
   readonly #run: RunState;
   #closed = false;
+  /** The gatekeepers offered to the run's business, read once a run (stage 73 step 7). */
+  #offered: Promise<ReadonlySet<string>> | undefined;
 
   constructor(env: HostEnv, run: RunState) {
     super();
@@ -770,6 +773,13 @@ export class RunHost extends RpcTarget {
   async #gatekeeper(vendor: string, method: string, args: unknown[]): Promise<unknown> {
     const run = this.#run;
     const code = run.code;
+    // Only a gatekeeper the host offers this business answers (stage 73 step 7): one it does not
+    // (none here, or its provider's settings not set) is refused before any connection is read.
+    if (!(await this.#offeredVendors()).has(vendor)) {
+      const message = gatekeeperNotOffered(vendor);
+      if (method === "call") return { ok: false, error: { code: "forbidden", message } };
+      throw new Error(message);
+    }
     if (run.automation) return this.#runAs(run.automation, vendor, method, args);
     const reply = json(
       await gatekeeperCall(this.#env as unknown as Env, {
@@ -786,6 +796,17 @@ export class RunHost extends RpcTarget {
     const refused = (reply as { error?: { code?: string; message?: string } } | null)?.error;
     if (refused?.code === WOULD_HAVE_SENT) run.wouldHaveSent ??= refused.message ?? WOULD_HAVE_SENT;
     return reply;
+  }
+
+  /** What `availableVendors` answers for the run's business; read again after a failure. */
+  #offeredVendors(): Promise<ReadonlySet<string>> {
+    this.#offered ??= integrationRuntime(this.#env as unknown as Env)
+      .availableVendors()
+      .then((vendors) => new Set(vendors));
+    return this.#offered.catch((error: unknown) => {
+      this.#offered = undefined;
+      throw error;
+    });
   }
 
   /**

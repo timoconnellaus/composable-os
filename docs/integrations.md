@@ -100,6 +100,10 @@ first business's own account.
   approval screen or the automation page; it then acts as that connection's owner, and its
   outbound actions are reviewed like any other. Disconnecting the connection, expired credentials
   or deactivating its owner pauses the automation and tells the admins (ADR 0170).
+- **Only what is offered.** `ctx.gatekeeper("<name>")` answers only for a gatekeeper the host
+  offers the business (Settings, Integrations shows which are available). Any other is refused at the
+  call with the reason, and an extension written in the workspace that declares its module fails
+  its check and install (`not_offered`).
 
 ## Local development
 

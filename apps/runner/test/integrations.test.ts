@@ -696,10 +696,17 @@ export default async function () {
     const unknown = await run(`import x from "codemode:nope"; export default x;`);
     expect(JSON.stringify(unknown)).toMatch(/may import only/);
     const other = await run(
-      `import { call } from "codemode:google"; export default () => call(${JSON.stringify(connection.id)}, "OUTBOX", "send", {});`,
+      `import { call } from "codemode:webhook"; export default () => call(${JSON.stringify(connection.id)}, "OUTBOX", "send", {});`,
     );
     expect(other.ok).toBe(false);
-    expect(JSON.stringify(other)).toMatch(/No usable google connection/);
+    expect(JSON.stringify(other)).toMatch(/No usable webhook connection/);
+    // A gatekeeper the host does not offer (no calendar settings here) is refused before any
+    // connection is read (stage 73 step 7).
+    const unoffered = await run(
+      `import { call } from "codemode:google"; export default () => call(${JSON.stringify(connection.id)}, "OUTBOX", "send", {});`,
+    );
+    expect(unoffered.ok).toBe(false);
+    expect(JSON.stringify(unoffered)).toMatch(/codemode:google is not available/);
     expect(PendingApprovalError).toBeDefined();
   });
 
