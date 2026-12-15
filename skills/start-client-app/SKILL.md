@@ -23,6 +23,24 @@ its names: nothing deployed is renamed. A product may declare **environments** (
 a live host side by side in one account, `environments` in `product.ts`): each is its own host,
 `<id>-staging-app` and so on, while `live` keeps `<id>-app`.
 
+## Where the product runs: two paths, one of them going
+
+- **On our fleet (the usual path).** We host a company's product as a **client** of the fleet on
+  AWS: `cos client add <id> --product <product> --env <staging|live> --host composable` gives it
+  its schema, its sandbox function, its sender and its `<id>-admin.<fleet domain>` address, and
+  `cos client hostname add` and `verify` put its own domain on it (the CNAME first, then `verify`
+  makes the CloudFront tenant and puts the issued certificate on it). Neither needs a client repo.
+  The commands and the order are in `docs/deploying-to-aws.md` and `docs/deploying.md` ("A host of
+  many clients"). A client repo's deploy onto a fleet (its own extensions and web app) is a later
+  stage.
+- **Into the company's own Cloudflare account** (`cos deploy`, step 8 below): what the rest of this
+  skill describes. It still works, but it is going: stage 97 step 4 deletes the Cloudflare deploy
+  engine, the single-client install and this `cos deploy`. Start a new company on the fleet unless
+  the owner says otherwise.
+
+The steps below are a client repo's: a company with a repository of its own (its apps, its own
+extensions, `product.ts`). Step 8 and "The check" are the Cloudflare path's.
+
 ## The steps
 
 1. **New or existing?**
@@ -164,7 +182,7 @@ a live host side by side in one account, `environments` in `product.ts`): each i
    (`host.ts`, `secure-store.ts`, `secure-random.ts`) to the new template: one nobody edited is
    replaced; an edited one is left and its diff shown, to merge by hand. Commit
    `composable-os.lock.json`: it records what cos wrote.
-8. **Deploy:** `CLOUDFLARE_API_TOKEN=... pnpm cos deploy`. The host needs a Postgres database
+8. **Deploy (the Cloudflare path, going in stage 97 step 4):** `CLOUDFLARE_API_TOKEN=... pnpm cos deploy`. The host needs a Postgres database
    (ADR 1101): `cos deploy` reads its connection string from `COS_DATABASE_URL` or asks for it,
    hidden; never pass it as a flag or write it in a file the repo tracks. Before anything in the account changes
    it runs `cos ext check` on every extension, type-checks every app that has a `tsconfig.json`

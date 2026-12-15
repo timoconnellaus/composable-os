@@ -112,23 +112,25 @@ _Avoid_: tenant, instance (except "Cloudflare OS instance" when quoting upstream
 
 **Target**
 Where a deployment runs. There is one: **AWS** (ADR 1310, 2026-12-14): a Node host on an EC2 box
-with Postgres beside it, S3 for files and a Lambda function as the sandbox. Until stage 97 is
-built, the fleet still runs on Cloudflare as built (Workers, Neon), frozen at its release. ADR 1100's
+with Postgres beside it, S3 for files and a Lambda function as the sandbox. The staging fleet runs
+there since stage 70; the Cloudflare fleets (Workers, Neon), frozen at their release, are shut
+down by stage 97, and the single-client install on Cloudflare goes with stage 97 step 4. ADR 1100's
 second target is reversed. Operations, packs and extensions never ask where they run.
 _Avoid_: platform (that is Composable OS), cloud, backend, provider (a provider is a model's or a
 payment's)
 
 **Box** (stage 70, ADR 1310)
-The one EC2 instance a fleet's processes run on, staging's and live's side by side, each fleet on
-its own Docker network `cos-<name>` with its own Postgres. `cos` reaches it only through SSM Run
-Command. Its infrastructure is the private repository's module, which tells `cos` what it made in
+The one EC2 instance a fleet's processes run on, a t4g.small in Sydney with 2 GiB of swap,
+staging's and live's side by side, each fleet on its own Docker network `cos-<name>` with its own
+Postgres. `cos` reaches it only through SSM Run Command; only CloudFront reaches each fleet's web
+port. Its infrastructure is the private repository's module, which tells `cos` what it made in
 the **deployment contract** (`/<name>/deployment`).
 _Avoid_: server, instance (in prose), VM
 
 **Operator process** (stage 70 step 4)
 The host image run on the box (`operator prepare|preflight|migrate|clients|op`), the only
-process that writes the registry and makes or changes a client's schema: on AWS, what the
-operator's Worker was. For `cos client` it runs in a session container that takes one statement
+process that writes the registry and makes or changes a client's schema, in place of the
+operator's Worker of the Cloudflare fleet. For `cos client` it runs in a session container that takes one statement
 per SSM command and ends after a minute idle.
 _Avoid_: migration job, operator Worker (the Cloudflare one)
 
@@ -1381,8 +1383,9 @@ _Avoid_: tenant, multi-tenant (in prose and UI copy)
 
 **Client's database** (stage 67; ADR 1101)
 A schema of its own in the fleet's Postgres database, `c_<client id>` (hyphens as underscores),
-made from the baseline when the client is added. The host reaches the database through one
-Hyperdrive binding and gives each client's environment a handle for its schema alone
+made from the baseline when the client is added. The host reaches the database through one pool
+per process (still bound as `HYPERDRIVE`) and gives each client's environment a handle for its
+schema alone
 (`clientDatabase`, `@composable-os/db/postgres-fleet`): every unit of work sets the schema path
 itself, and every write holds the client's lock. No table holds a client's id. A deployment with
 one client has one schema, `host`. The handle (`CrmDb`) is the same for both.
@@ -1410,20 +1413,26 @@ write moves. Built in steps 3 and 6; written by the operator's commands since st
 `@composable-os/db/registry-writes`), which also record their own progress there
 (`registry_operations`) so a re-run carries on. A client's environment never changes.
 
-**Operator's Worker** (stage 66 step 7; ADR 0618)
-`cos-operator`: the one Worker that reaches every client's schema and the registry's for writing, and a
-client's part of the shared stores, through which `cos` adds, updates, exports, imports and removes clients. It answers
-only the token `cos` sets on it for one command; no Worker of the host binds it.
+**Operator's Worker** (stage 66 step 7; ADR 0618; deleted in stage 70 step 4)
+`cos-operator`: on the Cloudflare fleet, the one Worker that reached every client's schema and the
+registry's for writing, through which `cos` added, updated, exported, imported and removed
+clients. On AWS the **operator process** does this.
 
-**Fleet deployment** (stage 66 step 7; ADR 0618)
-A deployment of the host for many clients: its state says so (`fleet`: its environment, callback
-hostname, domain, its zone and how its hostnames are attached, and public sealing key), and the deploy engine adds the bindings, keys, queues and
-Workers a host of many clients needs (ADR 0615's list), never to the committed configuration. Live
-and staging are two fleet deployments. It is installed as the **hosted product**
-(`cos fleet install --host composable`), from a published, attested release. Its keys live in the operator's keys file, never in the
-state. Its gatekeepers are a list fixed by the platform, not chosen by the operator: email sending
-alone, today.
+**Fleet deployment**, **fleet** (stage 66 step 7; ADR 0618; on AWS since stage 70)
+A deployment of the host for many clients. Live and staging are two fleets, side by side on one
+**box**, each with its own processes, Postgres, buckets, sandbox functions, roles and secrets
+(SecureString parameters under `/<name>/secret/`, made once by `cos fleet install`). It is
+installed as the **hosted product** (`--host composable`) and run with `cos fleet
+install|upgrade|rollback|status|check` and `cos client`, each through SSM on the box. Its name
+prefix is the host's id and the environment (`composable-staging`).
 _Avoid_: tenant (stage 10's hosted CRM), cluster
+
+**Fleet backups** (stage 70 step 9)
+A fleet's Postgres write-ahead log archived by wal-g to its backup bucket within a minute, a base
+backup nightly (both kept 14 days) and a nightly `pg_dump` (30 days), all in Sydney. A **restore**
+rewinds the whole fleet's database to a named second, by the private repository's runbook, and is
+the owner's decision: about 2¼ minutes onto a fresh box, 16 seconds on the box.
+_Avoid_: export (that is one client's, **Client export**), snapshot
 
 **Deployment contract** (stage 70; ADR 1310 decision 5)
 What a fleet's AWS infrastructure must give `cos`, written by the private repository's OpenTofu
@@ -1456,31 +1465,34 @@ gatekeeper against what that client's connection stored, so it can only reach th
 **Fleet's domain** (stage 66; ADRs 0618, 0619)
 The domain a fleet deployment's own hostnames are under (`composableos.app` for live): each
 client's staff hostname (`<id>-admin.<domain>`, unless it has one on its own domain), its desk
-hostname (`<id>-desk.<domain>`), the
-callback address, and `clients.<domain>`, where clients' own domains point. Only our code is
-served under its registrable domain: it is not on the Public Suffix List, so a client's web code
-never is (the owner's rule of 2026-11-27). `cos` attaches each hostname on the domain's **zone**
-(a Workers Custom Domain each, or one wildcard route).
+hostname (`<id>-desk.<domain>`), its preview hostname (`<id>-preview.<domain>`) and the callback
+address. Only our code is served under its registrable domain: it is not on the Public Suffix
+List, so a client's web code never is (the owner's rule of 2026-11-27). One wildcard DNS record
+(DNS only, on Cloudflare) and one wildcard certificate on the fleet's CloudFront distribution
+serve them all, so nothing is attached per client.
 
-**Client's own domain** (stage 66 step 8; ADR 0619)
+**Client's own domain** (stage 66 step 8; ADR 0619; on AWS, stage 70 step 7)
 A client's web hostname, on a domain whose DNS the client holds (`www.gym-a.example`): a
-Cloudflare for SaaS custom hostname on the fleet's zone, recorded unverified, proved by the
-client's CNAME to the fleet (Cloudflare's real-time validation) and named by its `_cos-client` TXT
-record, verified in the registry only once both hold, and then served by cos-front. A subdomain,
-never a bare domain. One client's alone, and never under the fleet's registrable domain. Since
-stage 67 step 13 a client's staff and desk hostnames may be on its own domain too
-(`admin.gym-a.example`, `desk.gym-a.example`), the same way, served by cos-app once verified;
-the staff one is then the client's staff address. On AWS (stage 70 step 7) it is a CloudFront
-distribution tenant on the fleet's clients distribution, its certificate CloudFront's, proved by
-the same CNAME and TXT, and served by the front rules in the web process.
+**tenant** of the fleet's multi-tenant CloudFront distribution, with a certificate CloudFront
+issues for that one name. `cos client hostname add` records it unverified and prints the client's
+two records: a CNAME to the connection group's routing endpoint and a `_cos-client` TXT naming the
+client. CloudFront makes the tenant only once the CNAME points at it, so `verify` makes it then,
+puts the issued certificate on it, and marks the hostname verified once the TXT names the client.
+The web process serves it with the front rules. A subdomain, never a bare domain. One client's
+alone, and never under the fleet's registrable domain. Since stage 67 step 13 a client's staff and
+desk hostnames may be on its own domain too (`admin.gym-a.example`, `desk.gym-a.example`), the
+same way; the staff one is then the client's staff address. On the Cloudflare fleet it was a
+Cloudflare for SaaS custom hostname served by cos-front.
 _Avoid_: vanity domain, custom domain (that is a Workers Custom Domain)
 
-**cos-front** (stage 66 step 8; ADR 0619)
-The Worker of a fleet that received every request for a client's own domain, looked the hostname
-up exactly in the registry, and handed the request to that client's **web target** with the client
-fixed by itself, never by the request. Since stage 68 the `web` process does this (`frontFetch`),
-and `apps/front` is deleted. Its one target today is a holding page; stage 75 step 5 adds the
-client's published version.
+**Front rules** (stage 66 step 8; ADR 0619)
+How the web process answers a request for a client's own domain (`frontFetch`): the hostname
+looked up exactly in the registry, every header that could name a client removed, and the request
+handed to that client's **web target** with the client fixed by the registry, never by the
+request. Its one target today is a holding page; stage 75 step 5 adds the client's published
+version. Before stage 68 this was **cos-front**, a Worker of the fleet; it and `apps/front` are
+deleted.
+_Avoid_: cos-front (for the web process's rules)
 
 **Same-origin write** (stage 66 step 8; ADR 0619)
 On a host of many clients, every state-changing request is refused unless it comes from the exact

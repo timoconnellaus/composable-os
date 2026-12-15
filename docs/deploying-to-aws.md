@@ -1,10 +1,50 @@
-# Deploying to AWS: the deployment contract
+# Deploying to AWS
 
-What a fleet's infrastructure must give `cos` before `cos fleet install` or `cos fleet upgrade`
-can put a release on it ([stage 70](stages/70-deploy-to-aws.md), [ADR 1310](adr/1310-one-target-aws.md)
-decision 5). The infrastructure itself is OpenTofu kept in the private product repository; this
-repository holds no module. This page and its schema are what that module is written and tested
-against.
+How a host of many clients (a **fleet**) runs on AWS, and what its infrastructure must give `cos`
+before `cos fleet install` or `cos fleet upgrade` can put a release on it
+([stage 70](stages/70-deploy-to-aws.md), [ADR 1310](adr/1310-one-target-aws.md)). The
+infrastructure itself is OpenTofu kept in the private product repository, with the fleet's
+runbooks; this repository holds no module. This page and its schema are what that module is written
+and tested against.
+
+## A fleet on AWS
+
+- **The box.** One EC2 t4g.small (Graviton, 2 GiB, about 1.8 GiB usable) in Sydney runs both
+  fleets, staging and live, side by side. Each fleet is a web, a worker and a connections
+  container of the host image and a Postgres 17 container of its own, on its own Docker network
+  `cos-<name>`. With one client idle a fleet takes about 780 MiB, so two take about 1.45 GiB; the
+  box has 2 GiB of swap (swappiness 10) for the peaks. It moves to the next size if the gym's real
+  use needs it. No SSH key and no open port: `cos` reaches it only through SSM Run Command, and
+  only CloudFront reaches each fleet's web port.
+- **In front:** a CloudFront distribution per fleet for the fleet's own hostnames (one wildcard
+  certificate), and a multi-tenant distribution whose tenants are clients' own domains (below).
+  DNS stays on Cloudflare, as DNS only.
+- **The sandbox:** each client's own Lambda function and the fleet's checks function, with no route
+  out ([stage 69](stages/69-lambda-sandbox.md), [ADR 1315](adr/1315-pack-and-extension-code-in-lambda-as-built.md)).
+- **Files and backups:** a files bucket and a backup bucket per fleet, in Sydney.
+- **The commands**, each from a machine with the deployer role's keys in the environment
+  (`eval "$(aws configure export-credentials --profile <profile> --format env)"`), or from the
+  private repository's workflows through GitHub's OIDC:
+
+  | Command | What it does |
+  | --- | --- |
+  | `cos fleet install --env <e> --domain <d> --callback-hostname <h>` | The fleet's first release on the box; its secrets made once |
+  | `cos fleet upgrade --env <e> [--version x.y.z] [--again]` | A newer release ([What a deploy does](#what-a-deploy-does)) |
+  | `cos fleet rollback --env <e>` | The release before restarted; the database is not rewound |
+  | `cos fleet status --env <e>` | The release, the processes, each client's sandbox version, the newest backup |
+  | `cos fleet check --env <e>` | The sandbox's boundary, proved from inside the functions ([below](#checking-the-sandboxs-boundary)) |
+  | `cos client add <id> --product <p> --env <e>` | A client: its registry rows, its schema, its sandbox function, its sender |
+  | `cos client remove <id> --env <e>` | Exported, then erased, with its sandbox function and its senders |
+  | `cos client hostname add\|verify\|remove <id> <hostname>` | A hostname on the client's own domain, as a CloudFront tenant ([Client domains](#client-domains)) |
+  | `cos client sender add\|verify\|remove <id> <domain>` | A sender domain of the client's own, as an SES identity |
+  | `cos client export <id>` | The client's export, to `exports/` in the files bucket |
+
+  `cos fleet --help` lists every flag. A fleet is installed as the hosted product: each command
+  takes `--host composable`.
+
+## The deployment contract
+
+What the private repository's module tells `cos` it made, and what it must make.
 
 - **The schema:** [`packages/release/deployment-contract.schema.json`](../packages/release/deployment-contract.schema.json)
   (JSON Schema 2020-12), published in every release as `deployment-contract.schema.json` and
@@ -213,7 +253,8 @@ it leaves the running release as it was.
 7. **Restart:** connections, worker and web restarted as systemd units (`cos-<name>-<process>`),
    each `docker run` of the image by digest on `cos-<name>`, its output to `logGroup` through
    `awslogs`; then the web process's health at this version, on the box.
-8. **Smoke:** `https://<callback hostname>/api/health` through the fleet distribution.
+8. **Smoke:** `https://<callback hostname>/api/health` through the fleet distribution. The deploy does not run
+   `cos fleet check` yet: run it after.
 9. **Record:** `/<name>/release`.
 
 The deployer's keys come from the environment (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
@@ -238,12 +279,7 @@ client's migrations are the release's own files on the box.
   with the rest.
 - `cos client sender add <id> <domain>`: an SES identity tagged with the fleet, its DKIM and MAIL
   FROM records printed; `verify` marks it verified once SES has seen them.
-- `cos client hostname add <id> <domain>`: a tenant on `cloudfront.clients` with a
-  CloudFront-managed certificate; the CNAME to the connection group and the `_cos-client` TXT
-  printed; `verify` marks it active once the certificate is issued. CloudFront makes the tenant
-  only once the domain's CNAME points at the routing endpoint, so for a domain not pointing yet
-  `add` records the hostname and prints the records, and `verify` makes the tenant when the CNAME
-  is in place (then once more after the certificate is issued).
+- `cos client hostname add|verify|remove`: a client's own domain, [below](#client-domains).
 - `cos client export --out` and `cos client import` are refused: their files would sit on the
   box. `cos client export` writes to `exports/` in the files bucket.
 - `cos fleet rollback --env <e>`: the release before restarted with its sandbox versions; the
@@ -291,6 +327,58 @@ the check. The worker holds a door the functions may call and the host role's cr
 The other fleet is the one of the other environment on the same box (`<host id>-live` for
 staging). When it is not installed its items are skipped and the check says so. The probe is an
 invocation only the host's role can make: no tenant's code invokes a function.
+
+## Client domains
+
+A client's staff, desk, preview and callback hostnames under the fleet's own domain need nothing
+per client: the fleet distribution's wildcard record and certificate serve them all. A hostname on
+the client's own domain (its web hostname, or `admin.` and `desk.` there) is a **tenant** of the
+fleet's multi-tenant distribution (`cloudfront.clients`), tagged with the fleet, with a certificate
+CloudFront issues for that one name. CloudFront makes such a tenant only for a domain that already
+points at it, so the order is:
+
+1. `cos client hostname add <id> <hostname> [--surface web|staff|desk] --env <e>` (or `cos client
+   add … --staff-hostname admin.<its domain>`) records the hostname unverified and prints two
+   records for the client's DNS: a CNAME from the hostname to the connection group's routing
+   endpoint, and a TXT `_cos-client.<hostname>` naming the client (`cos-client=<env>:<id>`). If
+   the CNAME is already in place it makes the tenant now; if not, it says the tenant waits for it.
+2. The client adds both records at its DNS provider. The hostname must be a subdomain: a bare
+   domain is refused, and the client redirects it in its own DNS.
+3. `cos client hostname verify <id> <hostname> --env <e>` makes the tenant once the CNAME is in
+   place. CloudFront validates and issues the certificate itself, usually within minutes. Run
+   `verify` again: it puts the issued certificate on the tenant (CloudFront serves the name only
+   then) and marks the hostname verified once the tenant is enabled, the certificate issued and the
+   TXT names the client. A staff hostname then becomes the client's staff address, and only then
+   can its first admin be named.
+4. `cos client hostname remove` disables and deletes the tenant.
+
+The web process answers a client's own domain with the front rules (`frontFetch`): the hostname
+looked up exactly in the registry, every header that could name a client removed, the client fixed
+from the registry. A tenant another fleet made, or one AWS will not show this fleet, is refused,
+never taken over.
+
+## Backups and restore
+
+The module's backup units on the box write each fleet's backups to that fleet's backup bucket in
+Sydney (versioned, encrypted):
+
+- **Continuously,** wal-g archives the fleet's Postgres write-ahead log, within a minute of a write
+  (`archive_timeout` 60 s), with a base backup nightly. Both are kept 14 days, so a restore can
+  name any second in the last 14 days.
+- **Nightly,** a `pg_dump` of the fleet's database, kept 30 days: readable without wal-g, and the
+  source for restoring one client's schema by hand.
+
+`cos fleet status` names the newest backup. A restore rewinds a whole fleet's database, every
+client of it, and is the owner's decision. It is run by a person following the runbook in the
+private repository (`RESTORE.md`, with its script): on the same box or a fresh one from the module,
+the newest base backup before the moment named is fetched, the write-ahead log replayed to that
+second, and the database promoted; then `cos fleet upgrade` to the release recorded (`--again`
+when the box already runs it), and the health check. The runbook also covers a box that is gone and one client's schema from a dump.
+
+**Measured** on staging (2026-12-15): onto a fresh t4g.small, about 2¼ minutes from launch to a
+restored database (most of it the box starting and installing Docker), every table's row count
+matching the source at the second named; on the box itself, 16 seconds. A nightly dump restores
+into an empty Postgres.
 
 ## Where data is
 
