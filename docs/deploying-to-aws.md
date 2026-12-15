@@ -130,6 +130,26 @@ Not in the parameter, because they do not vary:
 
 The containers are `cos`'s: the module installs none.
 
+## What the checks function must be
+
+The fleet's checks function ([stage 69](stages/69-lambda-sandbox.md) step 8) runs the builder's
+checks of a business's extension: the checks image, one invocation per check run. The host
+invokes it as an event (`InvocationType: Event`) with the run's door and token alone; the function
+reads the run's files from that door and posts its answer there, so it needs:
+
+- the fleet's sandbox subnets and sandbox security group (no route out; egress only to the fleet's
+  door ports on the box), as the sandbox functions have;
+- `arm64`, a package type of `Image`, the image from `checks.repository` (`cos` points it at the
+  release's image and publishes a version);
+- a timeout above the checks' five minutes and the run's reads and posts: 7 minutes or more;
+- memory of 3008 MB (the account's ceiling for a function; the tests run in Node vitest), and
+  `/tmp` (ephemeral storage) of at least 1024 MB;
+- no retry of a failed event (`MaximumRetryAttempts: 0`): a retried run would find its token
+  ended and do nothing, but only after a cold start;
+- a role that can write its log group and nothing else.
+
+The function exits after each invocation, so no environment serves a second run.
+
 ## What the deployer role may do
 
 Per fleet, and nothing else:

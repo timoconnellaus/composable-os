@@ -784,17 +784,24 @@ How stage 3b added authoring ([ADR 0041](adr/0041-extension-authoring-and-propos
   (the call from the Assistant or MCP still is); its reverse reinstalls the earlier commit or
   disables a new extension. A change that names an extension's objects is checked after it on the
   copy, not by the dry run on live.
-- **The checks sandbox** (stage 87 step 4, [ADR 1092](adr/1092-the-checks-sandbox.md)):
-  `cos ext test` and the screen lint need Node, so they run in a container (`apps/checks`,
-  cos-checks) built for each release from the checkout, with no network and one per client. The
-  runner's `runChecks` reads an extension's files at its commit, and the names of its tools and
-  automations from the manifest it evaluated, and sends them over `CHECKS_SANDBOX` (kept apart:
-  the client names its container); `build.extension` and Publish run it, and its issues join the
-  draft's checks. Extension code runs only in the sandbox, and in the container only
-  as its tests, each run a process group killed at its five-minute deadline. cos-checks is a
-  fleet Worker: the release pushes its image to the fleet account's registry, the deploy engine
-  makes its container application and gives the runner the binding (`ensureContainers`,
-  `fleetBindings`). A deployment without the binding says the tests did not run.
+- **The checks sandbox** (stage 87 step 4, [ADR 1092](adr/1092-the-checks-sandbox.md); stage 69
+  step 8, ADR 1310 decision 26): `cos ext test` and the screen lint run in the fleet's checks
+  function, a Lambda function built from the checks image (`apps/checks`, the platform's checkout
+  with the test toolchain), in the sandbox subnets with no route out, one invocation per check run
+  (the function exits after each, and empties `/tmp` before and after). The runner's `runChecks`
+  reads an extension's files at its commit, and the names of its tools and automations from the
+  manifest evaluated in the sandbox, and hands them to `CHECKS` (`checksFunction` in
+  `@composable-os/sandbox`): the host invokes the function as an event with this process's door
+  and a token for the run alone; the function reads the files from the door (`GET /checks`), runs
+  the checks in a job process group killed at its five-minute deadline, and posts the answer there
+  (`POST /checks`). The host gives up at the deadline and a minute's margin, ending the token.
+  The tests run in Node vitest under `defineExtensionTestConfig` (no workerd), with none of the
+  function's environment; an extension's code never runs in a host process. `build.extension` and
+  Publish run it, and its issues join the draft's checks. The release builds the image for
+  linux/arm64, proves it as Lambda runs it, pushes it to GHCR and names it in the manifest
+  (`checks`); the AWS engine copies it into the fleet's ECR repository and publishes the function
+  (`COS_CHECKS_FUNCTION`, `COS_CHECKS_VERSION`). Without it, or in development without the local
+  server (`COS_CHECKS_URL`), the tests did not run, and Build says so.
 - **Code Mode** ([ADR 0042](adr/0042-code-mode.md)): the MCP `code` tool (operation `code.run`)
   runs a client model's script as throwaway code in the sandbox (`load()` on the Sandbox port; a
   Dynamic Worker before stage 68) as the connected user's `mcp` actor.

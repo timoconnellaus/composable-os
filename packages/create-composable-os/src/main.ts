@@ -381,7 +381,6 @@ export function parseArgs(argv: string[]): { command: string; flags: Flags } {
       "show-email",
       "without-secrets",
       "skip-staging",
-      "images-pushed",
       "take-over",
       "backup-taken",
       "desk",
@@ -2100,7 +2099,7 @@ async function productCommand(argv: string[], deps: Deps): Promise<number> {
 /** `cos release build --version <v>` in a product repository (stage 92 Part C). */
 async function releaseCommand(argv: string[], deps: Deps): Promise<number> {
   const usage =
-    "Usage: cos release build --version <x.y.z> [--dir <repo>] [--out <dir>] [--host <id>]\n       [--platform-source <dir>] [--repository <owner/repo>] [--commit <sha>] [--images-pushed]\n       [--image ghcr.io/<owner>/<name> [--push-image]]";
+    "Usage: cos release build --version <x.y.z> [--dir <repo>] [--out <dir>] [--host <id>]\n       [--platform-source <dir>] [--repository <owner/repo>] [--commit <sha>]\n       [--image ghcr.io/<owner>/<name> [--push-image]]";
   if (argv[0] !== "build") {
     deps.io.err(usage);
     return 2;

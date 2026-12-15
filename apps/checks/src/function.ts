@@ -29,7 +29,8 @@ export interface HandleOptions {
   runOptions?: Omit<RunOptions, "deadlineMs">;
 }
 
-const doorUrl = (invocation: ChecksInvocation) => `${invocation.door.url.replace(/\/$/, "")}/checks`;
+const doorUrl = (invocation: ChecksInvocation) =>
+  `${invocation.door.url.replace(/\/$/, "")}/checks`;
 
 /** One invocation of the checks function: read the run, check it, post the answer. */
 export async function handleCheckRun(

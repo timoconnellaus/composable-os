@@ -110,9 +110,10 @@ describe("the checks function, from the host", () => {
     const { invoker } = fn(async () => {
       cancel.abort();
     });
-    expect(await checksFunction({ door, invoker }).run(INPUT, { signal: cancel.signal })).toEqual(
-      { state: "failed", reason: "The check run was cancelled" },
-    );
+    expect(await checksFunction({ door, invoker }).run(INPUT, { signal: cancel.signal })).toEqual({
+      state: "failed",
+      reason: "The check run was cancelled",
+    });
     expect(door.openRuns).toBe(0);
   });
 

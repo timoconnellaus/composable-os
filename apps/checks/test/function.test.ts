@@ -51,9 +51,7 @@ function inProcess(coldMs = 0): { invoker: ChecksInvoker; results: Promise<Check
     invoker: {
       async invoke(invocation) {
         const event = JSON.parse(JSON.stringify(invocation)) as unknown;
-        results.push(
-          new Promise((r) => setTimeout(r, coldMs)).then(() => handleCheckRun(event)),
-        );
+        results.push(new Promise((r) => setTimeout(r, coldMs)).then(() => handleCheckRun(event)));
       },
     },
   };
@@ -120,7 +118,9 @@ describe("the checks function", () => {
   });
 
   it("refuses an invocation that is not a check run's", async () => {
-    expect(await handleCheckRun({ v: 1, door: { url: "http://127.0.0.1:1", token: "t" } })).toMatchObject({
+    expect(
+      await handleCheckRun({ v: 1, door: { url: "http://127.0.0.1:1", token: "t" } }),
+    ).toMatchObject({
       ok: false,
       message: "Not a checks invocation of this version",
     });
@@ -148,7 +148,10 @@ async function runtimeApi(invocation: unknown) {
         res.end(JSON.stringify(invocation));
         return;
       }
-      posted.push({ path: req.url ?? "", body: JSON.parse(Buffer.concat(chunks).toString() || "null") });
+      posted.push({
+        path: req.url ?? "",
+        body: JSON.parse(Buffer.concat(chunks).toString() || "null"),
+      });
       res.writeHead(202);
       res.end("{}");
     });
@@ -180,7 +183,11 @@ describe("the image's command (bundle/lambda.mjs), as Lambda starts it", () => {
       const exit = await new Promise<number | null>((resolve, reject) => {
         const child = spawn(process.execPath, [join(PACKAGE_DIR, "bundle", "lambda.mjs")], {
           cwd: PACKAGE_DIR,
-          env: { PATH: process.env.PATH ?? "", AWS_LAMBDA_RUNTIME_API: api.address, TMPDIR: temporary },
+          env: {
+            PATH: process.env.PATH ?? "",
+            AWS_LAMBDA_RUNTIME_API: api.address,
+            TMPDIR: temporary,
+          },
           stdio: "inherit",
         });
         child.on("error", reject);

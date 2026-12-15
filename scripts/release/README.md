@@ -18,9 +18,10 @@ How releases are built (ADR 0053, ADR 0160, ADR 0161). Deploying them is `packag
   names the pinned platform version and this checkout's commit. Without them a release names
   itself: `platform: { version, commit }` is its own version and commit. The kit's `catalog.json`
   is read with the platform's own host and catalogue, whatever the build is for.
-- `--images-pushed` (release.yml passes it when its push job pushed this version's checks image,
-  `push-checks-image.ts`): the manifest names the container images. Without it, cos-checks'
-  entry names none and a fleet runs without the checks sandbox (ADR 1092).
+- `--checks-file <checks.json>` (release.yml passes it from its `checks-image` job, stage 69 step
+  8): the checks image's record (`apps/checks/scripts/build-image.mjs --push --record`), the
+  manifest's `checks`, which a fleet's deploy copies into its ECR repository for its checks
+  function. Without it the release names no checks image and the deploy leaves the function as it is.
 - **No app or runner Worker** since stage 68 (ADR 1310): cos-app and cos-runner run on Node and
   stage 70 builds and deploys them on AWS. Their `wrangler.test.jsonc` is a test-only config for the
   parts stages 69 to 97 replace, never read here; `manifest-lib.ts` lists `apps/app` and

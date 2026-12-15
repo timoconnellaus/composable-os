@@ -453,7 +453,6 @@ export async function releaseBuild(
           "--platform-version",
           pin.version,
           ...(repository ? ["--repository", repository] : []),
-          ...(flags["images-pushed"] ? ["--images-pushed"] : []),
           ...(image ? ["--image-file", imageFile] : []),
         ],
         // A build's cache knows COS_PRODUCTS's path, not what is in it: every build is a fresh one.

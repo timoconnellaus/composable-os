@@ -7,7 +7,8 @@
 // deploys them on AWS. So nothing here is theirs any more: the fan-out and parking queues, their
 // dead-letter queues, the parking ledger's class and the host's keys and props on the app and the
 // runner went with them (stage 68 step 11). What is left is for the fleet's other Workers: the
-// operator's, cos-front, cos-checks and the gatekeepers.
+// operator's, cos-front and the gatekeepers (the builder's checks are a Lambda function since
+// stage 69 step 8, deployed by the AWS engine).
 //
 // Live and staging are two deployments, each with every item here of its own: its own Workers
 // (staging's names end in `-staging`), registry schema and keys.
@@ -31,8 +32,6 @@ export const FLEET_PACKAGES = Object.freeze({
   operator: "apps/operator",
   /** cos-front: clients' own web hostnames (stage 66 step 8, ADR 0619). */
   front: "apps/front",
-  /** cos-checks: the checks sandbox's container (stage 87 step 4, ADR 1092). */
-  checks: "apps/checks",
 });
 
 /**
@@ -142,8 +141,7 @@ export function isFleetWorker(worker: Pick<WorkerEntry, "package" | "role">): bo
   return (
     worker.role === "fleet" ||
     worker.package === FLEET_PACKAGES.operator ||
-    worker.package === FLEET_PACKAGES.front ||
-    worker.package === FLEET_PACKAGES.checks
+    worker.package === FLEET_PACKAGES.front
   );
 }
 

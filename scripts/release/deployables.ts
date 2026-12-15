@@ -1,5 +1,6 @@
 // What a release carries for a fleet on AWS beside its bundle (stage 70 step 2): the host image's
-// record and the sandbox function's package.
+// record, the checks image's record (stage 69 step 8, `readChecksRecord`) and the sandbox
+// function's package.
 //
 // - **The image** is built and pushed before the bundle (build-image.ts, run by release.yml and by
 //   `cos release build`), which writes its record (registry, repository, the index's digest, each
@@ -31,6 +32,21 @@ export function readImageRecord(file: string): ManifestImage {
   const problems = deployableProblems({ image } as ReleaseManifest);
   if (problems.length) throw new Error(`${file}: ${problems.join("; ")}`);
   return image;
+}
+
+/**
+ * Reads and checks the checks image's record (stage 69 step 8), written by
+ * apps/checks/scripts/build-image.mjs after it pushed the image: the manifest's `checks`.
+ */
+export function readChecksRecord(file: string): NonNullable<ReleaseManifest["checks"]> {
+  const parsed = JSON.parse(readFileSync(file, "utf8")) as {
+    repository?: unknown;
+    digest?: unknown;
+  };
+  const checks = { repository: String(parsed.repository), digest: String(parsed.digest) };
+  const problems = deployableProblems({ checks } as ReleaseManifest);
+  if (problems.length) throw new Error(`${file}: ${problems.join("; ")}`);
+  return checks;
 }
 
 /** A sandbox package found: its file name in the release and its bytes. */

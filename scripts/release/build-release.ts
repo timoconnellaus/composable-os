@@ -21,13 +21,15 @@
 // building twice). Nothing about the output depends on time, the machine or build order.
 //
 // Usage: node scripts/release/build-release.ts --version 1.2.3 [--host crm] [--out release-out]
-//          [--repository owner/repo] [--skip-build] [--images-pushed]
+//          [--repository owner/repo] [--skip-build]
 //          [--image-file <image.json> [--image-host <id>]] [--sandbox-package <zip>]
+//          [--checks-file <checks.json>]
 //        node scripts/release/build-release.ts --version 1.2.3 --hosts all [--out release-out]
 //
-// --images-pushed: release.yml pushed this version's container images (the checks sandbox's) to
-// the fleet's registry, so the manifest names them; without it, it names none and a fleet runs
-// without the sandbox (ADR 1092).
+// --checks-file: the checks image's record (stage 69 step 8), which release.yml's checks-image job
+// wrote after it pushed the image (apps/checks/scripts/build-image.mjs --record): the manifest's
+// `checks`, which a fleet's deploy copies into its ECR repository and points its checks function at.
+// Without it the release names none, and a fleet's checks function is left as it is.
 //
 // --commit and --platform-version (stage 92 Part C, what `cos release build` gives in a product
 // repository): the commit the manifest names (the product repository's) and the platform version
@@ -88,7 +90,7 @@ import {
   writeTar,
 } from "@composable-os/release";
 import { collectClientKit } from "./client-kit.ts";
-import { findSandboxPackage, readImageRecord } from "./deployables.ts";
+import { findSandboxPackage, readChecksRecord, readImageRecord } from "./deployables.ts";
 import {
   generateManifest,
   readDeployablePackages,
@@ -302,9 +304,9 @@ async function buildOne(
     })();
   const commit =
     typeof args.commit === "string" ? args.commit : (process.env.GITHUB_SHA ?? platformCommit);
-  // The pinned wrangler, as a released Worker (the checks') has it.
+  // The pinned wrangler, as a released Worker (a gatekeeper) has it.
   const wranglerVersion = JSON.parse(
-    readFileSync(join(ROOT, "apps/checks/node_modules/wrangler/package.json"), "utf8"),
+    readFileSync(join(ROOT, "packages/gatekeeper-mcp/node_modules/wrangler/package.json"), "utf8"),
   ).version as string;
 
   // 1. Build every package (turbo): each released Worker writes its dry-run bundle to dist/.
@@ -333,8 +335,6 @@ async function buildOne(
       commit,
       repository,
       wranglerVersion,
-      // release.yml passes it only when its checks-image-push job pushed this version's image.
-      imagesPushed: args["images-pushed"] === true,
     },
     builds,
   );
@@ -368,6 +368,10 @@ async function buildOne(
   const imageHost = typeof args["image-host"] === "string" ? args["image-host"] : null;
   if (typeof args["image-file"] === "string" && (!imageHost || imageHost === product.id)) {
     manifest.image = readImageRecord(args["image-file"]);
+  }
+  // The checks image (stage 69 step 8): the platform's own, the same for every host's release.
+  if (typeof args["checks-file"] === "string") {
+    manifest.checks = readChecksRecord(args["checks-file"]);
   }
   const sandbox = findSandboxPackage(
     ROOT,

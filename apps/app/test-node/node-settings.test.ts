@@ -198,7 +198,10 @@ describe("the settings", () => {
       COS_CHECKS_VERSION: "4",
     };
     const read = readSettings(fn);
-    expect(read.checksFunction).toEqual({ functionName: "composable-staging-checks", version: "4" });
+    expect(read.checksFunction).toEqual({
+      functionName: "composable-staging-checks",
+      version: "4",
+    });
     expect(read.vars.COS_CHECKS_FUNCTION).toBeUndefined();
     expect(read.vars.COS_CHECKS_VERSION).toBeUndefined();
     // A release with no checks image publishes no version: no checks function, and the tests say so.

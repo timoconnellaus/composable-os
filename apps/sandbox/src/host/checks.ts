@@ -131,7 +131,9 @@ export function lambdaChecksInvoker(options: LambdaChecksInvokerOptions): Checks
       const type = response.headers.get("x-amzn-errortype") ?? "";
       let message = "";
       try {
-        message = String((JSON.parse(text) as { Message?: unknown; message?: unknown }).Message ?? "");
+        message = String(
+          (JSON.parse(text) as { Message?: unknown; message?: unknown }).Message ?? "",
+        );
       } catch {
         // Said by the status alone.
       }

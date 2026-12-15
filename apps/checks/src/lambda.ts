@@ -24,7 +24,11 @@ function runtime(
   path: string,
   body?: unknown,
   headers: Record<string, string> = {},
-): Promise<{ status: number; headers: Record<string, string | string[] | undefined>; text: string }> {
+): Promise<{
+  status: number;
+  headers: Record<string, string | string[] | undefined>;
+  text: string;
+}> {
   return new Promise((resolve, reject) => {
     const [host, port] = String(API).split(":");
     const sent = body === undefined ? undefined : JSON.stringify(body);
@@ -36,7 +40,9 @@ function runtime(
         path: `${BASE}${path}`,
         headers: {
           ...headers,
-          ...(sent ? { "content-type": "application/json", "content-length": Buffer.byteLength(sent) } : {}),
+          ...(sent
+            ? { "content-type": "application/json", "content-length": Buffer.byteLength(sent) }
+            : {}),
         },
       },
       (res) => {
@@ -64,7 +70,8 @@ function emptyTemporary(): void {
 }
 
 async function main(): Promise<void> {
-  if (!API) throw new Error("AWS_LAMBDA_RUNTIME_API is not set: this is the checks function's entry");
+  if (!API)
+    throw new Error("AWS_LAMBDA_RUNTIME_API is not set: this is the checks function's entry");
   const next = await runtime("GET", "/invocation/next");
   const id = String(next.headers["lambda-runtime-aws-request-id"] ?? "");
   if (!id) throw new Error(`The Runtime API gave no invocation (${next.status})`);
@@ -78,7 +85,9 @@ async function main(): Promise<void> {
     }
     const result = await handleCheckRun(event);
     // The log holds the outcome and the time, never a file's text or the token.
-    console.log(`checks: ${result.ok ? "answered" : `not answered: ${result.message}`} in ${result.ms} ms`);
+    console.log(
+      `checks: ${result.ok ? "answered" : `not answered: ${result.message}`} in ${result.ms} ms`,
+    );
     await runtime("POST", `/invocation/${encodeURIComponent(id)}/response`, result);
   } catch (error) {
     await runtime(

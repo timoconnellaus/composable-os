@@ -17,6 +17,9 @@
 //
 //   pnpm --filter @composable-os/checks image:test            build, then test
 //   pnpm --filter @composable-os/checks image:test --no-build  test the image already built
+//
+// CHECKS_IMAGE names the image (default cos-checks:test); CHECKS_PLATFORM builds and runs it for
+// another platform than the machine's (release.yml: linux/arm64, the function's, under emulation).
 import { execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,11 +34,12 @@ import { buildImage } from "./build-image.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const tag = process.env.CHECKS_IMAGE ?? "cos-checks:test";
+const platform = process.env.CHECKS_PLATFORM || undefined;
 
 const docker = (...args) => execFileSync("docker", args, { cwd: root, encoding: "utf8" }).trim();
 
 if (!process.argv.includes("--no-build")) {
-  const code = await buildImage(tag);
+  const code = await buildImage(tag, { platform });
   if (code !== 0) process.exit(code);
 }
 
@@ -147,6 +151,7 @@ const id = docker(
   "/tmp:rw,exec,size=1g,mode=1777",
   "--user",
   "993:993",
+  ...(platform ? ["--platform", platform] : []),
   "--entrypoint",
   "sleep",
   tag,
@@ -177,7 +182,16 @@ try {
 
   const out = spawnSync(
     "docker",
-    ["exec", "-i", "-e", `COS_RUNS=${JSON.stringify(runs)}`, id, "node", "--input-type=module", "-"],
+    [
+      "exec",
+      "-i",
+      "-e",
+      `COS_RUNS=${JSON.stringify(runs)}`,
+      id,
+      "node",
+      "--input-type=module",
+      "-",
+    ],
     { input: HARNESS, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
   );
   if (out.status !== 0) fail(`the runs failed: ${out.stderr}`);
