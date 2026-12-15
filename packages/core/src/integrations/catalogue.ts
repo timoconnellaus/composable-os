@@ -33,25 +33,19 @@ export interface CatalogueEntry {
 export const CATALOGUE: readonly CatalogueEntry[] = [
   {
     vendor: "google",
-    title: "Google Workspace",
-    description: "Gmail, Google Calendar and Drive. Syncs mail and meetings onto timelines.",
+    title: "Google Calendar",
+    description: "Your Google calendar, read only. Syncs meetings onto timelines.",
     connect: "oauth",
     scopes: ["personal", "org"],
-    sync: {
-      mail: ["https://mail.google.com/"],
-      calendar: ["https://calendar.google.com/"],
-    },
+    sync: { calendar: ["https://calendar.google.com/"] },
   },
   {
     vendor: "microsoft",
-    title: "Microsoft 365",
-    description: "Outlook mail, Outlook Calendar and SharePoint. Syncs mail and meetings.",
+    title: "Outlook calendar",
+    description: "Your Microsoft 365 calendar, read only. Syncs meetings onto timelines.",
     connect: "oauth",
     scopes: ["personal", "org"],
-    sync: {
-      mail: ["https://outlook.office.com/"],
-      calendar: ["https://outlook.office.com/calendar"],
-    },
+    sync: { calendar: ["https://outlook.office.com/calendar/"] },
   },
   {
     vendor: "slack",

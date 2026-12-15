@@ -855,8 +855,14 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   credentials (AES-GCM, bound to the client, connection and name), action journal and inbound events
   are the client's `core_connection_*` tables (migration 1790); its wake-ups are `connection-wake`
   jobs on the queue of our own. Gatekeepers are modules of our own interface
-  (`connections/gatekeeper.ts`): the fake provider, the inbound webhooks and payments so far, the rest still
-  their Workers through the old host until their steps. An inbound request passes through web
+  (`connections/gatekeeper.ts`): the fake provider, the inbound webhooks, payments and the Google and
+  Outlook calendars so far, the rest still their Workers through the old host until their steps.
+  The calendars (step 8, `connections/modules/calendar.ts`) are our own small read-only
+  gatekeepers: OAuth with PKCE, the tokens sealed under the account, a refused refresh marks the
+  connection expired until its person reconnects; each is offered only where the host has its
+  provider's app (`GOOGLE_CALENDAR_*`, `MICROSOFT_CALENDAR_*`). Gmail, Drive, Docs, Sheets,
+  Slides, Chat, BigQuery, Outlook mail, SharePoint and OneDrive went with the vendored Workers
+  (decision 29). An inbound request passes through web
   unchanged; a verified event is stored with its id in one transaction with the `connection-event`
   job that delivers it (at least once, applied once by its id).
 - **Integration host** (the Workers host): one Durable Object per **connection** in `cos-runner`
@@ -870,7 +876,8 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   and the popup's nonce.
 - **Outbound actions**: a gatekeeper's `submitAction` is gated as risk `outbound` by action kind and
   mirrored into the approval queue; approval calls `applyAction` on the facet, in order per facet.
-- **Sync**: hook-driven, alarm-chunked mail and calendar sync per connection (90 days by default),
+- **Sync**: hook-driven, alarm-chunked mail and calendar sync per connection (90 days by default;
+  the fake provider has both, Google and Outlook calendars only since stage 73 step 8),
   written by `sync.ingest` with an indexed external key, bodies in R2 (`cos-blobs`), sharing level per
   connection, private activities, suggested contacts and job-change suggestions. A 15-minute
   catch-up alarm backs up the hooks; it stops while the connection's credentials are expired and
@@ -952,7 +959,8 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   at the integration host's approval queue, whatever the preset. Which actions send to people,
   and to whom, the host decides by vendor and kind from the description the approver sees
   (`peopleSendOf` in `integrations/sends.ts`): email-send's and the fake outbox's sends, Gmail's
-  and Outlook's sends, Google's and Outlook's calendar invitations, and every email address and
+  and Outlook's sends, Google's and Outlook's calendar invitations (none since stage 73 step 8,
+  whose calendar gatekeepers only read; the cases stay until step 9), and every email address and
   international number in a connected MCP server's tool call; a machine's send whose recipients
   the host cannot all see is refused. email-send asks first (`contactCheck`), every send is
   checked as it is submitted (`contactAtSubmit`), and approving one that waited asks again
@@ -970,7 +978,8 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
 - **Gatekeepers we wrote**: `gatekeeper-email-send` (its transport is Amazon SES v2 in Sydney,
   `sesTransport`, signed with the box's role, since stage 71), `gatekeeper-slack-post`,
   `gatekeeper-webhook` and `gatekeeper-payments` (modules of the connections process since stage 73
-  steps 3 and 4, no longer Workers), `gatekeeper-text` (texts, above).
+  steps 3 and 4, no longer Workers), `gatekeeper-google` and `gatekeeper-microsoft` (the calendars,
+  ours since stage 73 step 8, in place of the vendored Workers), `gatekeeper-text` (texts, above).
   `gatekeeper-accounting` (stage 61, ADR 0880) is the **accounting contract** every accounting
   gatekeeper serves, not a gatekeeper of its own: the session's types and input checks, the shared
   facet (`AccountingGatekeeper`, which applies each write once by the host's reference, refuses
@@ -1584,9 +1593,11 @@ packages/
   gatekeeper-kit/      gatekeeper building blocks (vendored)
   gatekeeper-observability/, gatekeeper-configurator-ui/, mcp-shared/
                        what the vendored gatekeepers depend on (vendored subsets)
-  gatekeeper-<name>/   gatekeeper Workers `cos-gatekeeper-<name>`: vendored (google, microsoft, slack, mcp,
-                       email, zoominfo, websearch) and ours (email-send, slack-post, webhook); bound to
-                       cos-runner as GATEKEEPER_<NAME> per deployment (docs/integrations.md)
+  gatekeeper-<name>/   gatekeeper Workers `cos-gatekeeper-<name>`: vendored (slack, mcp, email, zoominfo,
+                       websearch) and ours (email-send, slack-post); bound to cos-runner as
+                       GATEKEEPER_<NAME> per deployment (docs/integrations.md). Modules of the
+                       connections process, no Worker (stage 73): webhook, payments, google and
+                       microsoft (calendars)
 hosts/                 what is deployed (stage 81, ADR 1002): @composable-os/hosts, active.ts (COS_HOST)
   fixture/             the platform's own host (stage 92 Part D): active.ts's default, the build's
                        (BUILD_HOST), local dev's and the e2e suite's; never deployed

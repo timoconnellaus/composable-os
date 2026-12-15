@@ -31,79 +31,17 @@ type Fixture = {
 };
 
 const OPTIONS = [{ value: "opt-1", title: "Option one", subtitle: "The first" }];
-const OUTLOOK_READY = {
-  state: "ready",
-  me: { address: "me@contoso.com", name: "Me" },
-  levels: ["read", "draft", "send"],
-  sharedLevels: ["read"],
-  limitedByDeployment: false,
-};
-const CALENDAR_READY = { ...OUTLOOK_READY, levels: ["read", "edit", "schedule"] };
-
-const DRIVE_TARGETS: Record<string, string> = {
-  "https://drive.google.com/drive/my-drive": "drive",
-  "https://drive.google.com/drive/folders/:folderId": "folder:F1",
-  "https://drive.google.com/file/d/:fileId/view": "file:X1",
-  "https://docs.google.com/document/d/:docId/*": "doc:A1",
-  "https://docs.google.com/spreadsheets/d/:spreadsheetId/*": "sheets:S1",
-  "https://docs.google.com/presentation/d/:presentationId/*": "slides:P1",
-};
-
 function fixture(entry: ConfiguratorEntry): Fixture {
   const fixtures: Record<ConfiguratorSpecName, Fixture> = {
-    "google/bigquery": {
-      values: { projectId: "my-project" },
-      expect: ["Project", "Dataset", "Table", 'role="combobox"'],
-    },
     "google/calendar": {
       ui: { listCalendars: () => OPTIONS },
       values: { calendarId: "team@example.com" },
-      expect: ["Calendar", "Availability lookup", 'role="combobox"', 'role="radiogroup"'],
-    },
-    "google/chat-account": {
-      expect: ["Google Chat account", "All my Google Chat conversations", 'role="radiogroup"'],
-    },
-    "google/chat-space": {
-      values: { spaceId: "AAAA" },
-      expect: ["Conversation", 'role="combobox"'],
-    },
-    "google/chat-thread": {
-      values: { link: "https://chat.google.com/room/AAAA/BBBB" },
-      expect: ["Thread link", "<input"],
-    },
-    "google/drive": {
-      ui: { listDriveNodes: () => ({ nodes: [], nextCursor: null }), getDriveNode: () => null },
-      values: { target: DRIVE_TARGETS[entry.resourceUrlPattern] ?? "drive" },
-      expect: ["What to connect", "All of Google Drive", "Search all of Drive"],
-    },
-    "google/gmail": { expect: ["Mailbox scope", "All Gmail", 'role="radiogroup"'] },
-    "microsoft/outlook": {
-      ui: {
-        getStatus: () => OUTLOOK_READY,
-        listFolders: () => ({ folders: [] }),
-        findConversations: () => ({ items: [] }),
-        resourceUrlFor: () => "https://outlook.office.com/mail/",
-      },
-      twoPass: true,
-      expect: ["What to connect"],
+      expect: ["Calendar", 'role="combobox"'],
     },
     "microsoft/calendar": {
-      ui: {
-        getStatus: () => CALENDAR_READY,
-        listCalendars: () => [],
-        resourceUrlFor: () => "https://outlook.office.com/calendar/view/month",
-      },
-      twoPass: true,
-      expect: ["What to connect"],
-    },
-    "microsoft/sharepoint": {
-      ui: {
-        getStatus: () => ({ state: "ready", access: "read", tenant: "contoso" }),
-        loadItems: () => ({ items: [] }),
-        resourceUrlFor: () => "https://contoso.sharepoint.com/",
-      },
-      twoPass: true,
-      expect: ["What to connect", "Sites", "OneDrive"],
+      ui: { listCalendars: () => OPTIONS },
+      values: { calendarId: "AAMkAD-calendar" },
+      expect: ["Calendar", 'role="combobox"'],
     },
     "slack/workspace": {
       ui: { listWorkspaces: () => [{ value: "T123", title: "Acme" }] },
@@ -172,7 +110,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("every configurator spec", () => {
   it("covers every spec the registry knows", () => {
-    expect(new Set(CONFIGURATORS.map((entry) => entry.spec)).size).toBe(18);
+    expect(new Set(CONFIGURATORS.map((entry) => entry.spec)).size).toBe(10);
   });
 
   for (const entry of CONFIGURATORS) {
@@ -208,9 +146,8 @@ describe("the registry", () => {
     expect(configuratorEntryFor("slack", "https://*")?.spec).toBe("slack/workspace");
     expect(configuratorEntryFor("zoominfo", "https://*")?.spec).toBe("zoominfo/account");
     expect(
-      configuratorEntryFor("google", "https://docs.google.com/spreadsheets/d/:spreadsheetId/*")
-        ?.spec,
-    ).toBe("google/drive");
+      configuratorEntryFor("google", "https://calendar.google.com/calendar/:calendarId")?.spec,
+    ).toBe("google/calendar");
   });
 
   it("has nothing for unknown vendors or resource types", async () => {
@@ -219,19 +156,12 @@ describe("the registry", () => {
     expect(await configuratorSpecFor("nobody", "https://*")).toBeNull();
   });
 
-  it("gives every form a fresh spec, its module state its own", async () => {
-    const first = await loadConfiguratorSpec("microsoft/sharepoint");
-    const second = await loadConfiguratorSpec("microsoft/sharepoint");
+  it("gives every form a fresh spec", async () => {
+    // A spec's module state is its own per form (the factory below); no spec shipped since the
+    // vendored pickers went (stage 73 step 8) keeps any, so only the fresh instance is checked.
+    const first = await loadConfiguratorSpec("google/calendar");
+    const second = await loadConfiguratorSpec("google/calendar");
     expect(first).not.toBe(second);
-    const calls: string[] = [];
-    const entry = CONFIGURATORS.find((candidate) => candidate.spec === "microsoft/sharepoint");
-    if (!entry) throw new Error("no SharePoint entry");
-    const ui = fakeUi(fixture(entry).ui, calls);
-    render(first, ui, "https://*.sharepoint.com/*");
-    render(first, ui, "https://*.sharepoint.com/*");
-    render(second, ui, "https://*.sharepoint.com/*");
-    // The status is read once per instance (it is module state, asked for once per frame).
-    expect(calls.filter((method) => method === "getStatus")).toHaveLength(2);
   });
 
   it("wraps every spec module in a factory", async () => {

@@ -83,8 +83,6 @@ const NAMED = [
     // The vendored gatekeepers' thousands of CPU-heavy tests flake when every package runs at
     // once on a 4-vCPU runner.
     concurrency: 2,
-    // Wall-clock-sensitive vendored tests, run alone so CPU contention doesn't fail them.
-    after: ["--filter", "@composable-os/gatekeeper-microsoft", "test:timing"],
   },
 ];
 

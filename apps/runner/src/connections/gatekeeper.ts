@@ -83,6 +83,12 @@ export interface AccountContext {
   readonly baseUrl: string;
   /** The deployment's settings a gatekeeper reads (its provider, a test secret). */
   readonly vars: Readonly<Record<string, string | undefined>>;
+  /**
+   * Tells the host the provider no longer accepts the account's credentials (a refused refresh
+   * token): the connection is marked expired until its person reconnects. Absent on a staged
+   * account (a connect flow), which has nothing to expire.
+   */
+  credentialsExpired?(): Promise<void>;
 }
 
 /** What a gatekeeper reaches about one bound resource. */
@@ -173,6 +179,11 @@ export interface InboundContext {
 export interface Gatekeeper {
   readonly vendor: string;
   describe(): VendorDescription;
+  /**
+   * Whether the deployment can offer it (its provider's settings are there); offered whenever
+   * left out.
+   */
+  offered?(vars: Readonly<Record<string, string | undefined>>): boolean;
   /** The TypeScript declarations agents code against. */
   types(): string;
   /**

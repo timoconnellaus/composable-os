@@ -8,9 +8,11 @@ whole thing by hand. Design: [ADR 0007](adr/0007-integrations-are-gatekeepers.md
 
 ## The pieces
 
-- **Gatekeepers** are Workers in `packages/gatekeeper-*`. Vendored from Cloudflare OS: `google`,
-  `microsoft`, `slack` (read-only), `mcp`, `email` (inbound), `zoominfo`, `websearch`. Ours:
-  `email-send`, `slack-post`, `webhook`, `payments`, `text`. Each has a README with its resources, session API, action
+- **Gatekeepers** are Workers in `packages/gatekeeper-*`, or, since stage 73, modules of the
+  connections process. Vendored from Cloudflare OS: `slack` (read-only), `mcp`, `email`
+  (inbound), `zoominfo`, `websearch`. Ours: `email-send`, `slack-post`, `webhook`, `payments`,
+  `text`, and the calendars `google` and `microsoft` (stage 73 step 8, in place of the vendored
+  Google Workspace and Microsoft 365 Workers). Each has a README with its resources, session API, action
   kinds, vars and secrets.
 - **cos-runner** binds each deployed gatekeeper as `GATEKEEPER_<NAME>` (to the Worker's
   `GatekeeperVendor` entrypoint) and runs one **integration host** Durable Object per connection.
@@ -25,7 +27,7 @@ whole thing by hand. Design: [ADR 0007](adr/0007-integrations-are-gatekeepers.md
    run their `build` first: `capnweb-validate` writes the validated entrypoint).
 2. Set its secrets (`wrangler secret put …`, listed in its `wrangler.jsonc` and README) and its
    `BASE_URL` var to `https://<crm-origin>/gatekeeper/<name>` (the OAuth redirect URI to register
-   with the provider is under it, e.g. `…/gatekeeper/google/oauth`).
+   with the provider is under it, e.g. `…/gatekeeper/slack/oauth`).
 3. Bind it to cos-runner (before stage 68; since then the runner runs on Node, its config is
    the test-only `wrangler.test.jsonc`, and stage 73 brings connections to AWS): add to `apps/runner/wrangler.jsonc` `services`
    `{ "binding": "GATEKEEPER_<NAME>", "service": "cos-gatekeeper-<name>", "entrypoint": "GatekeeperVendor" }`
@@ -41,6 +43,17 @@ Slack: the vendored `slack` gatekeeper and our `slack-post` share one Slack app 
 Email sending: verify the sending domain in Cloudflare Email Service, set
 `ALLOWED_SENDER_DOMAINS` (and `INTERNAL_DOMAINS` for the auto-approvable `email.internal` kind) on
 `cos-gatekeeper-email-send`.
+
+Calendars (stage 73 step 8): Google's and Microsoft's are modules of the connections process, read
+only, so there is no Worker to deploy. Register an OAuth client with each provider, its redirect
+address `https://<crm-origin>/gatekeeper/google/callback` (or `…/microsoft/callback`; under
+`COS_CALLBACK_HOSTNAME` on a host of many clients), and give the connections process its id and
+secret: `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET`, or
+`MICROSOFT_CALENDAR_CLIENT_ID`, `MICROSOFT_CALENDAR_CLIENT_SECRET` and, to limit who signs in,
+`MICROSOFT_CALENDAR_TENANT` (default `common`). Without them the vendor is not offered. A person
+connects their account, picks a calendar (`primary` or `default` is their own), and turns on
+calendar sync; when the provider stops accepting the account's tokens the connection shows
+expired until they reconnect. The packages' READMEs list the scopes.
 
 Sync needs no extra setup: choose a mailbox and calendar on the connection. Email bodies go to the
 R2 bucket `cos-blobs`, which `wrangler deploy` creates by name.
@@ -101,7 +114,11 @@ site. It is bound only in development and cos-runner's tests, never deployed.
 ## Manual end-to-end check (needs a human)
 
 Stage 6 acceptance criterion 8 needs real Google and Microsoft test accounts, which automated tests
-never use. **Status: not yet run; needs a human with test tenants.** Steps, with a screenshot of
+never use. **Status: not yet run; needs a human with test tenants.** Since stage 73 step 8 Google
+and Microsoft are calendars only (read only): steps 2 to 7 below shrink to connecting each, picking
+its calendar, turning on calendar sync, checking meetings with people in the CRM appear, and a
+reconnect after removing the app's access in the account's settings; Gmail, Outlook mail and the
+sends are gone. Steps, with a screenshot of
 each into `docs/stages/assets/stage-6-manual/`:
 
 1. Deploy `cos-gatekeeper-google` and `cos-gatekeeper-microsoft` with OAuth clients for test

@@ -256,8 +256,7 @@ jobs:
   # The unit tests, split across runners by measured time (scripts/ci-unit-shards.mjs says which
   # packages each shard runs, and `pnpm lint` checks that every package's tests run exactly once).
   # Each shard is `turbo run test` over its packages, so tests still get their `^typecheck` first;
-  # nothing is cached between runs. The gatekeepers and the rest keep `--concurrency=2`, and the
-  # gatekeepers' shard then runs gatekeeper-microsoft's timing tests alone. The shards marked
+  # nothing is cached between runs. The gatekeepers and the rest keep `--concurrency=2`. The shards marked
   # `critical` there run on the fast lane, the others on the standard one.
   unit:
     name: Unit ${{ matrix.shard }}

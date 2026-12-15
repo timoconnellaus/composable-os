@@ -70,24 +70,6 @@ export const PACKAGES = [
     keep: ["src/generated"],
   },
   {
-    target: "packages/gatekeeper-google",
-    upstream: "packages/gatekeeper-google",
-    dirs: ["src", "__tests__"],
-    files: [["packages/gatekeeper-google/README.md", "README.md"]],
-    keep: ["src/generated", "__tests__/upstream-echo.test.ts", "__tests__/local-workerd"],
-  },
-  {
-    target: "packages/gatekeeper-microsoft",
-    upstream: "packages/gatekeeper-microsoft",
-    dirs: ["src", "__tests__"],
-    files: [
-      ["packages/gatekeeper-microsoft/README.md", "README.md"],
-      ["packages/gatekeeper-microsoft/AGENTS.md", "AGENTS.md"],
-      ["packages/gatekeeper-microsoft/storage-schema.md", "storage-schema.md"],
-    ],
-    keep: ["src/generated", "__tests__/upstream-echo.test.ts"],
-  },
-  {
     target: "packages/gatekeeper-slack",
     upstream: "packages/gatekeeper-slack",
     // Upstream keeps Slack's tests next to the source, in src/.

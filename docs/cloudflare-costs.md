@@ -8,6 +8,10 @@ billed by its provider (Neon for the fleet), not Cloudflare.* The D1 lines below
 cost before the move; the Durable Objects' own SQLite storage is unchanged. The database's cost
 and the number of queries a page makes are not yet measured on Postgres.
 
+*Since 2026-12-15 (stage 73 step 8) the Google and Microsoft gatekeepers are modules of the
+connections process on the box, not Workers:* their Durable Objects (`GmailHookDriver`,
+`ChatHookDriver`, `OutlookHookDriver` and the facets) and leaks L8 to L11 below are history.
+
 ## What the Durable Objects cost
 
 **Date:** 2026-11-24. **Code:** `main` at `2f8f07ee` plus the fixes below. **Scope:** every Durable

@@ -7,7 +7,7 @@
 | Licence | Apache-2.0 (`LICENSE`, `NOTICE`) |
 
 The authoring API that gatekeeper resource-configurator modules (`src/configurator/*-ui.tsx` in
-`gatekeeper-mcp` and `gatekeeper-google`) import: types plus component stubs (`h`, `Section`,
+`gatekeeper-mcp`, and our own such as `gatekeeper-google`'s calendar picker) import: types plus component stubs (`h`, `Section`,
 `Field`, `HierarchyPicker`, …) that throw if called outside the sandbox runtime.
 
 ## What we take

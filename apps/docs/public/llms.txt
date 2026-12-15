@@ -450,12 +450,12 @@
 - [configurator-ui](https://docs.composableos.dev/reference/gatekeepers/configurator-ui/): The authoring API gatekeeper resource-configurator modules import (type-only stubs from cloudflare-os packages/configurator-ui). The upstream sandbox runtime and frame build are not vendored.
 - [email-send](https://docs.composableos.dev/reference/gatekeepers/email-send/): Gatekeeper Worker that sends email through Amazon SES, each send an approval-queue action.
 - [email](https://docs.composableos.dev/reference/gatekeepers/email/): Gatekeeper Worker that receives inbound email (Cloudflare Email Routing) and delivers it to hooks. Vendored from cloudflare-os.
-- [google](https://docs.composableos.dev/reference/gatekeepers/google/): Gatekeeper Worker for Google Workspace (Gmail, Calendar, Drive, Docs, Sheets, Slides, Chat, BigQuery). Vendored from cloudflare-os.
+- [google](https://docs.composableos.dev/reference/gatekeepers/google/): Google Calendar: Google's OAuth and the Calendar API's reads, run as a module of the connections process.
 - [Gatekeepers](https://docs.composableos.dev/reference/gatekeepers/)
 - [interface](https://docs.composableos.dev/reference/gatekeepers/interface/): The Cloudflare OS gatekeeper RPC interface (vendored from workshop-shared/src/gatekeeper.ts).
 - [kit](https://docs.composableos.dev/reference/gatekeepers/kit/): Building blocks for gatekeepers: connect-flow, credential, action, observation, and simulation primitives. Vendored from cloudflare-os. Not a deployable Worker.
 - [mcp](https://docs.composableos.dev/reference/gatekeepers/mcp/): Gatekeeper Worker that connects any MCP server an admin supplies. Vendored from cloudflare-os.
-- [microsoft](https://docs.composableos.dev/reference/gatekeepers/microsoft/): Gatekeeper Worker for Microsoft 365 (SharePoint and OneDrive, Outlook mail, Outlook Calendar). Vendored from cloudflare-os.
+- [microsoft](https://docs.composableos.dev/reference/gatekeepers/microsoft/): Outlook calendars: Microsoft's sign-in and Microsoft Graph's calendar reads, run as a module of the connections process.
 - [observability](https://docs.composableos.dev/reference/gatekeepers/observability/): The structured Worker logger the vendored gatekeepers log through (a subset of cloudflare-os packages/observability).
 - [payments](https://docs.composableos.dev/reference/gatekeepers/payments/): Payments through a provider's hosted page: the provider code (Stripe and the fake provider), its routes and guards, run as a module of the connections process.
 - [slack-post](https://docs.composableos.dev/reference/gatekeepers/slack-post/): Gatekeeper Worker that posts Slack messages and DMs with a bot token, each post an approval-queue action. Shares the Slack app with the vendored read-only Slack gatekeeper.
