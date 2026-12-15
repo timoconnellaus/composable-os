@@ -27,3 +27,11 @@ the same functions. The partial resources were destroyed.
 - If not, the spec's design needs another isolation boundary, for example a function per client
   or the shared function with the isolation checks inside it. That is a change to the spec, for the
   owner to agree before any build.
+
+## Decided (2026-12-15)
+
+The owner chose the simple path: one sandbox function per client, the function being the
+isolation key, created and removed by stage 70's client commands. No AWS Support case. Issue #920
+records moving to tenant isolation mode once the number of clients makes a function each costly
+to run (deploy fan-out, per-client settings, account limits). The spike reruns with one function
+per test client in place of `tenancy_config`.

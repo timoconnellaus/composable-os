@@ -465,6 +465,8 @@ here.
    Cloudflare engine, `apps/operator` and the Cloudflare install test deleted.
 5. **The client commands over SSM;** rollback, status; additive and breaking migrations and the
    lint.
+   (2026-12-15: `cos client add` and `remove` also create and delete the client's own sandbox
+   function, its role and log group; stage 69 decision 13, issue #920.)
 6. **The module, complete** (private): every part of the table above, its tests against the schema,
    the credentials unit, the backup units, alarms. Staging goes up: acceptance 3, 4, 5, 9, 10.
 7. **Client domains:** the tenant per domain, `cos client hostname add`, the front rules in the web

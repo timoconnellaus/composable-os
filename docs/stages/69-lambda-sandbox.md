@@ -125,6 +125,20 @@ On 2026-12-14, answering this spec's question:
     task with no route out needed private ECR endpoints, about US$20 to 30 a month whether or not
     a check ran; Lambda pulls its image outside the network, so the sandbox VPC has no endpoint.
 
+On 2026-12-15, after the spike was refused tenant isolation mode
+([`../research/lambda-sandbox-spike.md`](../research/lambda-sandbox-spike.md)):
+
+13. **One sandbox function per client, not one per fleet in tenant isolation mode.** The
+    isolation key is the function: a warm environment serves only the client whose function it
+    is, because no other client's runs are ever sent to it. Stage 70's client commands (`cos
+    client add` and `remove`, its step 5) create and delete the client's function, role and log
+    group with the client. No AWS Support case for tenant isolation; with a modest number of
+    clients the simple choice is enough. Revisiting it as clients grow is issue #920. Where this
+    spec below says tenant isolation, one function per fleet or the tenant id, read the client's
+    own function; within a client's function, a run still gets a fresh token and nothing a run
+    leaves behind is trusted by the next. The checks function is unchanged: it serves the
+    builder, not a client, and one run at a time is invoked with no reuse relied on.
+
 ## The design in one page
 
 ```
@@ -144,13 +158,13 @@ On 2026-12-14, answering this spec's question:
           └───────────────────────┘
 ```
 
-- **One function per fleet.** Its package is our entry and the SDK. Extension code is never
+- **One function per fleet** (2026-12-15: one function per client, decision 13). Its package is our entry and the SDK. Extension code is never
   deployed as a function: it arrives as data.
 - **The host process invokes it once per run** and waits. Host modules are HTTP calls from the
   function back to the process that invoked it, carrying a token that is that run and nothing
   else.
 - **A warm environment is reused only for the same key,** by Lambda's tenant isolation mode, and
-  every key includes the client.
+  every key includes the client. (2026-12-15: the key is the client's own function, decision 13.)
 - **The boundary is the function's microVM and its network rules.** Nothing inside the function
   is trusted to enforce anything.
 
@@ -210,6 +224,8 @@ subnets with no route out. The question was how host calls cross.
 | A function per extension version | Reuse is tied to the code by construction | The host, or the deploy, must be able to create functions, which is the power to create one with a network; seconds to create; no answer for Code Mode or unsaved source |
 
 **Chosen: one generic function, with reuse tied to a key by Lambda's tenant isolation mode.**
+(2026-12-15: the account was refused tenant isolation; the same generic function is deployed once
+per client instead, decision 13.)
 A function created in that mode takes a tenant id on each invocation and never reuses an
 execution environment across tenant ids. We pass the sandbox key as the tenant id.
 
