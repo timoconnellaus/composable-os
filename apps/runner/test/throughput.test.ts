@@ -67,7 +67,9 @@ describe("tool run throughput", () => {
     console.log(
       `throughput: ${N} concurrent tool runs in ${ms} ms (${perSecond.toFixed(1)}/s); one run ${singleMs} ms`,
     );
-    // Serialised, N runs take at least N × WAIT_MS.
-    expect(ms).toBeLessThan(N * WAIT_MS);
+    // Serialised, N runs take at least N × one run (and N × WAIT_MS). A run in the sandbox
+    // function starts a process of its own (stage 69), so one run is more than WAIT_MS and varies
+    // with the machine's load: overlapping runs take well under half the serial time.
+    expect(ms).toBeLessThan((N * Math.max(WAIT_MS, singleMs)) / 2);
   });
 });
