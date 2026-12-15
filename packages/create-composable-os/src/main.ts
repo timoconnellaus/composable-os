@@ -448,6 +448,8 @@ export function parseArgs(argv: string[]): { command: string; flags: Flags } {
       "postgres",
       "backup-taken",
       "database-restored",
+      "cloudflare",
+      "again",
     ].includes(key);
     let value: string | boolean = true;
     if (takesValue) {
@@ -463,6 +465,20 @@ export function parseArgs(argv: string[]): { command: string; flags: Flags } {
 }
 
 export interface Env {
+  /** The deployer's AWS keys and region (`cos fleet` on AWS, stage 70). */
+  AWS_ACCESS_KEY_ID?: string;
+  AWS_SECRET_ACCESS_KEY?: string;
+  AWS_SESSION_TOKEN?: string;
+  AWS_REGION?: string;
+  AWS_DEFAULT_REGION?: string;
+  /** Every AWS service at this address (tests and the install test on a box in CI). */
+  COS_AWS_ENDPOINT?: string;
+  /** "local": the box's containers log to Docker's files (the install test on a box in CI only). */
+  COS_BOX_LOGS?: string;
+  /** A token that may read the release's image (GHCR), when GITHUB_TOKEN may not. */
+  COS_IMAGE_TOKEN?: string;
+  /** The image registry's origin instead of https://<registry> (the install test on a box in CI). */
+  COS_IMAGE_REGISTRY_ORIGIN?: string;
   /** Cloudflare API base (tests: the fake). */
   COS_CLOUDFLARE_API?: string;
   /** GitHub API base and download origin (tests: the fake). */

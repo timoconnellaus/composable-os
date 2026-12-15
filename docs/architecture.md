@@ -125,6 +125,15 @@ gatekeepers.
   ([`deploying-to-aws.md`](deploying-to-aws.md)): the SSM parameter `/<name>/deployment`, a JSON
   object with a contract number, checked by `readDeployment` (`packages/release/src/deployment-contract.ts`)
   before any deploy, and published as `deployment-contract.schema.json` in each release.
+  `cos fleet install` and `upgrade` (`packages/release/src/aws/`, stage 70 step 4) put a release
+  on the fleet's box through SSM Run Command alone: the host image (`apps/app/Dockerfile`, one
+  arm64 image, its digest in the release's manifest) copied into the fleet's ECR repository and
+  pulled by digest; the processes' environment written on the box, its secrets read there; each
+  client's sandbox function (`<prefix>-<client>`) given the release's package and published as a
+  version; the **operator process** (the image run once, `operator migrate`, the operator's
+  Worker's code over a pool) migrating the database; connections, worker and web restarted as
+  systemd units on the Docker network `cos-<name>` beside the module's Postgres, logging through
+  `awslogs`; the smoke check through CloudFront; `/<name>/release` recorded.
 
 #### Distribution and updates (stage 8)
 

@@ -2076,6 +2076,7 @@ describe("cos fleet install", () => {
       const args = [
         "fleet",
         "install",
+        "--cloudflare",
         "--env",
         "live",
         "--keys-file",
@@ -2125,6 +2126,7 @@ describe("cos fleet install", () => {
       const args = [
         "fleet",
         "install",
+        "--cloudflare",
         "--env",
         "live",
         "--keys-file",
@@ -2215,6 +2217,7 @@ describe("cos fleet install", () => {
         world,
         "fleet",
         "upgrade",
+        "--cloudflare",
         "--env",
         "live",
         "--keys-file",
@@ -2249,7 +2252,17 @@ describe("cos fleet install", () => {
       const install = (version: string, domain: string, callback: string) =>
         runIn(
           world,
-          ...["fleet", "install", "--env", "live", "--keys-file", keysPath, "--version", version],
+          ...[
+            "fleet",
+            "install",
+            "--cloudflare",
+            "--env",
+            "live",
+            "--keys-file",
+            keysPath,
+            "--version",
+            version,
+          ],
           ...["--callback-hostname", callback, "--domain", domain],
         );
       const first = await install("1.0.0", "fleet.example", "callback.fleet.example");
@@ -2293,7 +2306,7 @@ describe("a fleet's gatekeepers (ADR 0618, issue #529)", () => {
     expect((await runIn(world, "fleet", "keys", "--env", "live", "--out", keysPath)).code).toBe(0);
     const installed = await runIn(
       world,
-      ...["fleet", "install", "--env", "live", "--keys-file", keysPath],
+      ...["fleet", "install", "--cloudflare", "--env", "live", "--keys-file", keysPath],
       ...["--callback-hostname", "callback.fleet.example", "--domain", "fleet.example"],
       ...["--version", "1.0.0"],
     );
@@ -2307,7 +2320,17 @@ describe("a fleet's gatekeepers (ADR 0618, issue #529)", () => {
     const { runIn } = await import("./world.ts");
     return runIn(
       world,
-      ...["fleet", "upgrade", "--env", "live", "--keys-file", keysPath, "--version", version],
+      ...[
+        "fleet",
+        "upgrade",
+        "--cloudflare",
+        "--env",
+        "live",
+        "--keys-file",
+        keysPath,
+        "--version",
+        version,
+      ],
       ...["--yes", "--backup-taken", "--skip-staging"],
     );
   };
@@ -2418,7 +2441,17 @@ describe("single-client commands on a fleet's deployment (review of #544, follow
       );
       const installed = await runIn(
         world,
-        ...["fleet", "install", "--env", "live", "--keys-file", keysPath, "--version", "1.0.0"],
+        ...[
+          "fleet",
+          "install",
+          "--cloudflare",
+          "--env",
+          "live",
+          "--keys-file",
+          keysPath,
+          "--version",
+          "1.0.0",
+        ],
         ...["--callback-hostname", "callback.fleet.example", "--domain", "fleet.example"],
       );
       expect(installed.code, installed.output).toBe(0);
@@ -2470,6 +2503,7 @@ describe("cos fleet install for the staging check (fleet-staging-check.yml)", ()
       const args = [
         "fleet",
         "install",
+        "--cloudflare",
         "--env",
         "staging",
         "--keys-file",
@@ -2522,6 +2556,7 @@ describe("cos fleet install for the staging check (fleet-staging-check.yml)", ()
       const args = [
         "fleet",
         "install",
+        "--cloudflare",
         "--env",
         "staging",
         "--keys-file",
@@ -2569,6 +2604,7 @@ describe("cos fleet install for the staging check (fleet-staging-check.yml)", ()
         world,
         "fleet",
         "upgrade",
+        "--cloudflare",
         "--env",
         "staging",
         "--keys-file",
@@ -2784,6 +2820,7 @@ describe("the staging check's forced failure (COS_FLEET_FORCE_FAILURE)", () => {
         world,
         "fleet",
         "upgrade",
+        "--cloudflare",
         "--env",
         "live",
         "--keys-file",

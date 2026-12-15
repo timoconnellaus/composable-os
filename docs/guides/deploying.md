@@ -49,10 +49,16 @@ the steps are in [docs/deploying.md](../deploying.md), "A host of many clients")
   not the CRM: every `cos fleet` and `cos client` command takes `--host composable`, and its
   Workers are `composable-app`, `composable-runner` and so on. A release carries its bundle beside
   the CRM's.
-- `cos fleet keys` makes the deployment's keys file once; `cos fleet install` installs the host,
-  its registry and the operator's Worker; `cos fleet upgrade` takes a release across every client,
-  staging first, after a backup of the database (`--backup-taken`), and creates any resource the
-  release adds before its upload. A client's builder preview copy is a second schema beside its
+- On AWS (stage 70, being built; [docs/deploying-to-aws.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/deploying-to-aws.md)):
+  `cos fleet install --env <e> --domain <d> --callback-hostname <h>` puts the release on the
+  fleet's box, making the fleet's keys and secrets once in SSM; `cos fleet upgrade --env <e>` takes
+  a newer release across every client: the image, each client's sandbox function, the migrations,
+  the restart, a smoke check through CloudFront. A fleet needs no payments setting.
+- On Cloudflare, until it is retired, the same commands take `--cloudflare`: `cos fleet keys`
+  makes the deployment's keys file once; `cos fleet install --cloudflare` installs the host, its
+  registry and the operator's Worker; `cos fleet upgrade --cloudflare` takes a release across
+  every client, staging first, after a backup of the database (`--backup-taken`), and creates any
+  resource the release adds before its upload. A client's builder preview copy is a second schema beside its
   own.
 - `cos client add` gives a client its schema and hostnames with no Worker upload, and the
   product its required `--product <id>` names (`gym`, `crm`), with any additions (`--add

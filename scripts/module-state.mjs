@@ -27,6 +27,11 @@ const ONCE = "worked out once from the code's own constants";
 const LOG = "only quiets a repeated log line; holds no record";
 
 export const MODULE_STATE = {
+  // --- apps/app: the operator process (stage 70 step 4), one command a run ---------------------
+  "apps/app/src/node/operator.ts#unavailableBucket": [
+    "independent",
+    "a proxy that refuses every use: holds nothing, of any client's or otherwise",
+  ],
   // --- apps/app: the browser's -------------------------------------------------------------
   "apps/app/src/components/filter-builder/model.ts#nextId": ["call", BROWSER],
   "apps/app/src/components/integrations/configurator/configurator-form.tsx#specIds": [

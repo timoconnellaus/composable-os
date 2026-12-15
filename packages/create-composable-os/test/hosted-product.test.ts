@@ -81,6 +81,7 @@ describe("cos fleet install --host composable", () => {
         world,
         "fleet",
         "install",
+        "--cloudflare",
         "--host",
         HOSTED.id,
         "--env",
@@ -291,6 +292,7 @@ describe("a command for another product than the deployment runs (review of #553
         world,
         "fleet",
         "install",
+        "--cloudflare",
         "--host",
         HOSTED.id,
         "--env",
@@ -343,7 +345,15 @@ describe("a command for another product than the deployment runs (review of #553
         "--domain",
         "fleet.example",
       ];
-      const install = await runIn(world, "fleet", "install", ...args, "--version", "1.0.0");
+      const install = await runIn(
+        world,
+        "fleet",
+        "install",
+        "--cloudflare",
+        ...args,
+        "--version",
+        "1.0.0",
+      );
       expect(install.code, install.output).toBe(0);
       expect((await stateOf(world, "composable")).product).toBe(HOSTED.id);
       await setState(
@@ -353,10 +363,11 @@ describe("a command for another product than the deployment runs (review of #553
       );
       const before = footprint(world);
       for (const argv of [
-        ["fleet", "install", ...args],
+        ["fleet", "install", "--cloudflare", ...args],
         [
           "fleet",
           "upgrade",
+          "--cloudflare",
           "--host",
           HOSTED.id,
           "--env",

@@ -42,7 +42,7 @@ async function install(world: World, ...extra: string[]) {
   expect((await runIn(world, "fleet", "keys", "--env", "live", "--out", keysPath)).code).toBe(0);
   const installed = await runIn(
     world,
-    ...["fleet", "install", "--env", "live", "--keys-file", keysPath],
+    ...["fleet", "install", "--cloudflare", "--env", "live", "--keys-file", keysPath],
     ...["--callback-hostname", "callback.fleet.example", "--domain", "fleet.example"],
     ...["--version", "1.0.0", ...extra],
   );
@@ -92,7 +92,17 @@ describe("the operator's Stream account on a fleet (G10)", () => {
       expect(JSON.stringify(world.cf.live("demo-app")?.metadata)).not.toContain(TOKEN);
       const upgraded = await runIn(
         world,
-        ...["fleet", "upgrade", "--env", "live", "--keys-file", keysPath, "--version", "1.1.0"],
+        ...[
+          "fleet",
+          "upgrade",
+          "--cloudflare",
+          "--env",
+          "live",
+          "--keys-file",
+          keysPath,
+          "--version",
+          "1.1.0",
+        ],
         ...["--yes", "--backup-taken", "--skip-staging"],
       );
       expect(upgraded.code, upgraded.output).toBe(0);

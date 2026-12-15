@@ -65,11 +65,27 @@ export function credentialsFromEnv(env: AwsCredentialsEnv): AwsCredentials | nul
 /** How often a credentials file with no expiry in it is read again. */
 const FILE_REREAD_MS = 60_000;
 
+/**
+ * Node's readFile, found only when a file is read (`process.getBuiltinModule`): the package also
+ * runs where there is no file system, and has no Node types.
+ */
+async function readNodeFile(path: string): Promise<string> {
+  const node = (
+    globalThis as {
+      process?: { getBuiltinModule?: (id: string) => unknown };
+    }
+  ).process;
+  const fs = node?.getBuiltinModule?.("node:fs") as
+    | { promises: { readFile(path: string, encoding: "utf8"): Promise<string> } }
+    | undefined;
+  if (!fs) throw new AwsCredentialsError(`${path}: no file system here to read it from`);
+  return fs.promises.readFile(path, "utf8");
+}
+
 /** Reads keys from a `credential_process` JSON file (Node only: the file is on the box). */
 export async function credentialsFromFile(
   path: string,
-  read: (path: string) => Promise<string> = async (p) =>
-    (await import("node:fs/promises")).readFile(p, "utf8"),
+  read: (path: string) => Promise<string> = readNodeFile,
 ): Promise<{ credentials: AwsCredentials; expiresAt: number | null }> {
   let parsed: {
     AccessKeyId?: unknown;

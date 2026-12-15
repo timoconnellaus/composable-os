@@ -3,7 +3,8 @@
 #   build      reproducible bundles, one per product (built twice, hashes compared), golden manifest test
 #   attest     GitHub build provenance for the bundle and the manifest
 #   draft      a draft GitHub Release with the assets, SHA256SUMS and the changelog
-#   smoke      install-test.yml against the built bundle (skips cleanly without the test account)
+#   smoke      box-install-test.yml: the fixture host's fleet installed and upgraded on a runner
+#              standing in for the box, AWS faked there (stage 70 step 4)
 #   checks     first: the checks sandbox's image built, tested with no network, and pushed to the
 #              fleet's account's registry (stage 87 step 4; skips the push cleanly until set up).
 #              build then writes into the manifest whether it was pushed (--images-pushed)
@@ -269,11 +270,13 @@ jobs:
   smoke:
     name: Smoke install (a box in CI)
     needs: build
-    uses: ./.github/workflows/install-test.yml
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/box-install-test.yml
     with:
       to_version: ${{ needs.build.outputs.version }}
       bundle_artifact: release-bundle
-    secrets: inherit
 
   # The full suite for the tagged commit (ADR 1170). A green nightly run for the same commit is
   # enough, so tagging last night's main releases without running it again; any other commit runs
