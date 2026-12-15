@@ -160,8 +160,8 @@ describe("the sandbox package", () => {
     expect(new TextDecoder().decode(found?.bytes)).toBe("PK placeholder");
   });
 
-  it("is in no package of this repository yet: the release carries none until stage 69 declares it", () => {
-    expect(declaredSandboxPackages(ROOT)).toEqual([]);
+  it("is apps/sandbox's zip in this repository: the release carries the stage 69 function", () => {
+    expect(declaredSandboxPackages(ROOT)).toEqual([["apps/sandbox", "dist/sandbox.zip"]]);
   });
 
   it("is carried in the bundle, verified against the manifest, and refused when changed", async () => {

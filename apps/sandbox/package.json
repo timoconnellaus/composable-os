@@ -9,6 +9,9 @@
     ".": "./src/host/index.ts",
     "./protocol": "./src/protocol.ts"
   },
+  "cos": {
+    "sandboxPackage": "dist/sandbox.zip"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsgo --noEmit",
