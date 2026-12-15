@@ -6462,7 +6462,7 @@
     },
     {
       "name": "agent.report",
-      "description": "Internal: the AgentJob object's bookkeeping, as its person. What it has used, and how it ended. Returns the job's state, which may be stopped. Refused for anything but that object.",
+      "description": "Internal: the agent's own bookkeeping, as its person. What it has used, and how it ended. Returns the job's state, which may be stopped. Refused for anything but the agent.",
       "risk": "write",
       "audiences": [
         "staff"

@@ -5,9 +5,10 @@
 //   and the daily maintenance, at the times their cron triggers had. Each minute, for each client
 //   served, the schedules due are fired once: a firing row keyed by schedule and minute is inserted
 //   before the handler runs, so a repeated tick or a second `worker` does not run it twice.
-// - **Jobs** (automation events, workflow slices; routine deliveries wait until stage 72) are run
-//   by `runDue` in the scope's schema, one run at a time per scope (the waker), handed to the
-//   runner's kinds.
+// - **Jobs** (automation events, workflow slices, agents' slices; routine deliveries wait until
+//   stage 72 step 3) are run by `runDue` in the scope's schema, one run at a time per scope (the
+//   waker), handed to the runner's kinds and the app's (`appJobKinds`: an agent's slice, stage 72
+//   step 4, which starts the slice and lets go of the queue at once).
 // - **What wakes them**: the notice a commit that enqueued jobs sends (`cos_jobs`, the scope as its
 //   payload) on the process's one listening connection; a timer for work due within the minute;
 //   and the minute tick, which visits every client served, so a notice missed while the worker was
@@ -35,6 +36,7 @@ import {
 } from "@composable-os/core/queue";
 import { type ServedScope, scopeEnvironment, servedScopes } from "@composable-os/db/job-scopes";
 import { createNotices, type Notices } from "@composable-os/db/notices";
+import { AGENT_SLICE } from "../server/assistant/job-kind.ts";
 import { EMBEDDING_CRON, MAINTENANCE_CRON } from "../server/cron-names.ts";
 import { runInClientEnv } from "../server/request-env.ts";
 
@@ -48,6 +50,19 @@ export interface WorkerRunner {
   runnerJobKinds(env: never): JobKind<never>[];
   /** The runner's minute schedule for one client. */
   minuteTick(env: never, at: Date): Promise<unknown>;
+}
+
+/** The app's own job kinds in one scope's environment, their code loaded when one first runs. */
+export function appJobKinds(env: Env): JobKind<never>[] {
+  return [
+    {
+      ...AGENT_SLICE,
+      handle: async (batch) =>
+        (await import("../server/assistant/job.ts"))
+          .agentSliceKind(env as never)
+          .handle(batch as never),
+    },
+  ];
 }
 
 /** How long one scope's run of due jobs goes on before it lets the others have a turn. */
@@ -147,6 +162,8 @@ export interface WorkerOptions {
   /** The deployment's environment. */
   env: Env;
   runner: WorkerRunner;
+  /** The app's own kinds in a scope (`appJobKinds`); none when left out (tests). */
+  appJobKinds?: (env: Env) => JobKind<never>[];
   /** The fleet database (the pool's connection string), for the listening connection. */
   connectionString: string;
   /** Holds each piece of work so shutdown waits for it. */
@@ -184,7 +201,10 @@ export async function startWorker(options: WorkerOptions): Promise<BackgroundWor
       return runInClientEnv(scoped, () =>
         deps.runDue({
           db: scoped.DB,
-          kinds: runner.runnerJobKinds(scoped as never),
+          kinds: [
+            ...runner.runnerJobKinds(scoped as never),
+            ...(options.appJobKinds?.(scoped) ?? []),
+          ],
           budget: { ms: RUN_BUDGET_MS },
         }),
       );

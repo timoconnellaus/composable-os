@@ -5,13 +5,12 @@
 //
 // - `refused(name, by)`: any call fails, saying which step or stage brings it.
 // Steps 3, 4 and 8 need none: extension source, Code Mode's lease, the MCP OAuth store, jobs and
-// workflow instances are rows.
+// workflow instances are rows; so are agents (stage 72 step 4, their slices on the queue).
 
 /** Which step of stage 68, or which stage, brings each binding to the Node host. */
 export const PENDING_BINDINGS: Readonly<Record<string, string>> = Object.freeze({
   LOADER: "stage 69 (the sandbox function); in development COS_SANDBOX=local",
   ASSISTANT: "stage 72 (the assistant)",
-  AGENT_JOB: "stage 72 (the assistant)",
   BUILDER: "stage 72 (the builder chat)",
   LIVE_ROOM: "stage 74 (live screens)",
   INTEGRATION_HOST: "stage 73 (connections)",

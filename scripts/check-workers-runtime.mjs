@@ -19,7 +19,13 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 /** The packages whose code and tests run in Node. */
-export const GUARDED = ["packages/core", "packages/db", "apps/app", "apps/runner"];
+export const GUARDED = [
+  "packages/core",
+  "packages/db",
+  "packages/agent-core",
+  "apps/app",
+  "apps/runner",
+];
 
 /** The Workers runtime's modules. */
 export const WORKERS_MODULES = ["cloudflare:workers", "cloudflare:workflows", "cloudflare:test"];
@@ -42,7 +48,6 @@ const S74 = "stage 74: the live room's Durable Object";
 const S97 = "stage 97 step 4: a client web app on Cloudflare, bound to ClientApp";
 
 Object.assign(KEPT, {
-  "apps/app/src/server/assistant/job.ts": S72,
   "apps/app/src/server/live/index.ts": S74,
   "apps/app/src/server/live/room.ts": S74,
   "apps/app/src/server/http/bound.ts": S97,

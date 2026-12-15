@@ -1,16 +1,26 @@
-// An agent (ADR 0344): one `AgentJob` Durable Object per job, named `job:<jobId>`, doing longer work
-// beside the chat. It gets a brief, records by id, the person's memory read at start and a grant,
-// never the thread. It works in slices of a few model steps, its messages kept in its own SQLite,
-// so an eviction costs at most the slice it was in: the next alarm carries on.
+// An agent (ADR 0344): longer work beside the chat, done a slice at a time by the worker process
+// (stage 72 step 4, ADR 1310), in place of the AgentJob Durable Object. It gets a brief, records by
+// id, the person's memory read at start and a grant, never the thread. What it carries between
+// slices is rows in the client's schema (core_agent_job_work, core_agent_job_message), so a slice
+// cut off (a crash, a deploy's restart) costs at most that slice: the next one carries on.
+//
+// A slice is a job on the queue (kind `agent-slice`, keyed by the job; job-host.ts sets it). The
+// handler starts each slice and lets go of the queue at once, so an agent's minutes of work never
+// hold up the client's other jobs. One slice at a time per agent: a slice takes the job's lease
+// for its length, and sets the job's wake-up past the lease as a watchdog, so a slice whose
+// process died is run again once its lease has expired. A slice runs up to 8 model steps, then
+// wakes the next; while changes wait for review only the reminder's wake-up stays. The 10-minute
+// sweep (`sweepAgentJobs`, core's) still starts queued jobs and nudges quiet ones.
 //
 // It never blocks. Every call goes through the pipeline with a grant guard (core's grants.ts):
 // filling an empty field or adding a note or task applies at once, anything else needing review
 // goes into the job's change set, and the work moves on. Something outside the grant comes back as
-// its own card. When it finishes it copies its results to the parent and to the database, then deletes its
-// storage; while changes still wait for the person, a small row and a reminder alarm stay.
+// its own card. When it finishes it copies its results to the parent and to the database, then
+// deletes its working rows; while changes still wait for the person, the work row and a reminder
+// stay.
 //
 // Writes to the database go only through operations: `agent.report`, as its person.
-import { DurableObject } from "cloudflare:workers";
+
 import { type A2uiPart, prepareCard } from "@composable-os/agent-a2ui";
 import {
   finishedJob,
@@ -30,7 +40,6 @@ import {
   agentProfiles,
   BASE_OPERATIONS,
   type ChatModel,
-  type ConversationScrub,
   conversationRefs,
   coreRegistry,
   EMPTY_GRANT_USAGE,
@@ -51,17 +60,11 @@ import {
   RateLimitedError,
   rateLimit,
   redactorForEnv,
-  scrubMessage,
-  scrubPattern,
-  scrubText,
 } from "@composable-os/core";
+import { processHeld } from "@composable-os/core/held";
+import { cancelWakeUpStatement, type JobBatch, type JobKind } from "@composable-os/core/queue";
 import { type CrmDb, flag, jsonColumn } from "@composable-os/db";
-import {
-  CLIENT_OBJECT,
-  ClientDurableObject,
-  type ClientObject,
-  refreshOnEachCall,
-} from "@composable-os/db/client-objects";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { activeUser } from "../acting-user.ts";
 import { aiContextFor } from "../ai.ts";
 import { approvalExpiryDays } from "../approval-expiry.ts";
@@ -76,19 +79,24 @@ import {
 import { runInClientEnv } from "../request-env.ts";
 import type { AssistantAgent } from "./agent.ts";
 import { threadStub } from "./http.ts";
+import { AGENT_SLICE, type SlicePayload, sliceKey, wakeSlice } from "./job-host.ts";
 import { type AssistantMcp, connectAssistantMcp } from "./mcp-client.ts";
 
 export interface AgentJobEnv extends OperationsEnv {
   MCP_WRITE_RATE_LIMIT?: RateLimitBinding;
 }
 
-/** The Durable Object name of a job. */
-export function jobName(jobId: string): string {
-  return `job:${jobId}`;
-}
-
-/** Model steps per alarm: budgets are checked after every step, the slice just bounds an alarm. */
+/** Model steps per slice: budgets are checked after every step, the slice just bounds a run. */
 const SLICE_STEPS = 8;
+
+/**
+ * How long a slice holds the job: longer than 8 model steps take. A slice whose process died is
+ * run again once this has passed (the watchdog wake-up).
+ */
+export const SLICE_LEASE_MS = 10 * 60_000;
+
+/** How often a running slice reads its row, to stop soon after `agent.stop` says so. */
+const STOP_POLL_MS = 1_000;
 
 /** The card's words stay fresh without a write per token. */
 const REPORT_EVERY_MS = 3_000;
@@ -109,137 +117,218 @@ interface JobSpec {
 
 type Phase = "running" | "reviewing" | "finished";
 
-export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>) {
-  #abort: AbortController | null = null;
-  #waiters = new Set<() => void>();
-  #ready = false;
-  /**
-   * Whose agent this is on a many-client host: its name is `<client>:<proof>:job:<id>`, and its
-   * base class holds the client's environment only (`ClientDurableObject`, ADR 0615).
-   */
-  get #client(): ClientObject<AgentJobEnv> {
-    return this[CLIENT_OBJECT] as unknown as ClientObject<AgentJobEnv>;
-  }
+type WorkChanges = Partial<{
+  phase: Phase;
+  spec: JobSpec;
+  usage: JobUsage;
+  grantUsage: GrantUsage;
+  filled: number;
+}>;
 
-  get #env(): AgentJobEnv {
-    return this.#client.env;
-  }
+interface WorkRow {
+  phase: Phase;
+  spec: JobSpec;
+  usage: JobUsage;
+  grantUsage: GrantUsage;
+  filled: number;
+  awaitedUntil: string | null;
+}
 
-  get #sql() {
-    if (!this.#ready) {
-      const sql = this.ctx.storage.sql;
-      sql.exec(
-        `CREATE TABLE IF NOT EXISTS job_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)`,
-      );
-      sql.exec(`CREATE TABLE IF NOT EXISTS job_messages (
-        seq INTEGER PRIMARY KEY AUTOINCREMENT,
-        message TEXT NOT NULL
-      )`);
-      this.#ready = true;
-    }
-    return this.ctx.storage.sql;
-  }
-
-  #meta<T>(key: string): T | null {
-    const row = this.#sql
-      .exec<{ value: string }>("SELECT value FROM job_meta WHERE key = ?", key)
-      .toArray()[0];
-    // postgres-forms: the Durable Object's own SQLite storage, not the database.
-    return row ? (JSON.parse(row.value) as T) : null;
-  }
-
-  #setMeta(key: string, value: unknown) {
-    this.#sql.exec(
-      "INSERT INTO job_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-      key,
-      JSON.stringify(value),
-    );
-  }
-
-  #messages(): JobMessage[] {
-    return this.#sql
-      .exec<{ message: string }>("SELECT message FROM job_messages ORDER BY seq")
-      .toArray()
-      .map((r) => JSON.parse(r.message) as JobMessage);
-  }
-
-  #append(messages: readonly JobMessage[]) {
-    for (const message of messages) {
-      this.#sql.exec("INSERT INTO job_messages (message) VALUES (?)", JSON.stringify(message));
-    }
-  }
-
-  // -------------------------------------------------------------------------------------------
-  // What operations call (AgentJobHost)
-
-  /** Starts or resumes the job. Idempotent: the alarm owns the work. */
-  async begin(jobId: string): Promise<void> {
-    const phase = this.#meta<Phase>("phase");
-    if (phase === "reviewing" || phase === "finished") return;
-    if (!this.#meta<JobSpec>("spec")) await this.#seed(jobId);
-    this.#setMeta("phase", "running" satisfies Phase);
-    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now());
-  }
-
-  /** Stops it after its current step. `agent.stop` has already said so in the database. */
-  async stop(_jobId: string): Promise<void> {
-    this.#abort?.abort();
-    if (this.#meta<Phase>("phase") === "running") {
-      await this.ctx.storage.setAlarm(Date.now());
-    }
-  }
-
-  /** Waits up to `ms` for the job to finish. True when it has. */
-  async wait(_jobId: string, ms: number): Promise<boolean> {
-    const phase = this.#meta<Phase>("phase");
-    if (phase !== "running" && phase !== null) return true;
-    return new Promise<boolean>((resolve) => {
-      const done = () => {
-        clearTimeout(timer);
-        this.#waiters.delete(done);
-        resolve(true);
-      };
-      const timer = setTimeout(() => {
-        this.#waiters.delete(done);
-        resolve(false);
-      }, ms);
-      this.#waiters.add(done);
-    });
-  }
-
-  /** Redacts an erased subject from what this object still holds. */
-  async scrub(_jobId: string, scrub: ConversationScrub): Promise<void> {
-    const pattern = scrubPattern(scrub);
-    if (!pattern) return;
-    const spec = this.#meta<JobSpec>("spec");
-    if (spec) {
-      this.#setMeta("spec", {
-        ...spec,
-        title: scrubText(spec.title, pattern),
-        brief: scrubText(spec.brief, pattern),
-        records: spec.records.filter((r) => !scrub.terms.includes(r.id)),
-      });
-    }
-    const rows = this.#sql
-      .exec<{ seq: number; message: string }>("SELECT seq, message FROM job_messages")
-      .toArray();
-    for (const row of rows) {
-      const message = JSON.parse(row.message) as JobMessage;
-      const scrubbed = JSON.stringify(scrubMessage(message, pattern));
-      if (scrubbed !== row.message) {
-        this.#sql.exec("UPDATE job_messages SET message = ? WHERE seq = ?", scrubbed, row.seq);
+/** The queue's kind for agents' slices in `env`'s scope: each slice starts, and the job is let go. */
+export function agentSliceKind(env: AgentJobEnv): JobKind<SlicePayload> {
+  return {
+    ...AGENT_SLICE,
+    async handle(batch: JobBatch<SlicePayload>) {
+      for (const job of batch.jobs) {
+        const { jobId, reason } = job.payload;
+        processHeld().waitUntil(
+          runAgentSlice(env, jobId, reason).catch((error: unknown) =>
+            console.error("agent slice failed to start", errorForLog(error)),
+          ),
+        );
+        job.ack();
       }
+    },
+  };
+}
+
+/** Runs one slice of `jobId` (or its reminder) now, in `env`'s client. Resolves when it is done. */
+export async function runAgentSlice(
+  env: AgentJobEnv,
+  jobId: string,
+  reason: SlicePayload["reason"] = "work",
+): Promise<void> {
+  await runInClientEnv(env as unknown as Env, () => new AgentSlice(env, jobId).run(reason));
+}
+
+/** One slice of one agent: its rows, its lease, the work. */
+class AgentSlice {
+  readonly #env: AgentJobEnv;
+  readonly #jobId: string;
+  readonly #lease = crypto.randomUUID();
+
+  constructor(env: AgentJobEnv, jobId: string) {
+    this.#env = env;
+    this.#jobId = jobId;
+  }
+
+  get #db(): CrmDb {
+    return this.#env.DB;
+  }
+
+  get #scope(): string {
+    return jobScopeOf(this.#env);
+  }
+
+  async #work(): Promise<WorkRow | null> {
+    const row = await this.#db.query
+      .selectFrom("core_agent_job_work")
+      .select(["phase", "spec", "usage", "grant_usage", "filled", "awaited_until"])
+      .where("job_id", "=", this.#jobId)
+      .executeTakeFirst();
+    if (!row) return null;
+    return {
+      phase: row.phase as Phase,
+      spec: jsonColumn<JobSpec>(row.spec),
+      usage: jsonColumn<JobUsage>(row.usage),
+      grantUsage: jsonColumn<GrantUsage>(row.grant_usage),
+      filled: Number(row.filled),
+      awaitedUntil: row.awaited_until,
+    };
+  }
+
+  async #save(changes: WorkChanges): Promise<void> {
+    await this.#db.query
+      .updateTable("core_agent_job_work")
+      .set({
+        ...(changes.phase ? { phase: changes.phase } : {}),
+        ...(changes.spec ? { spec: JSON.stringify(changes.spec) } : {}),
+        ...(changes.usage ? { usage: JSON.stringify(changes.usage) } : {}),
+        ...(changes.grantUsage ? { grant_usage: JSON.stringify(changes.grantUsage) } : {}),
+        ...(changes.filled !== undefined ? { filled: changes.filled } : {}),
+        updated_at: new Date().toISOString(),
+      })
+      .where("job_id", "=", this.#jobId)
+      .execute();
+  }
+
+  async #messages(): Promise<JobMessage[]> {
+    const rows = await this.#db.query
+      .selectFrom("core_agent_job_message")
+      .select("message")
+      .where("job_id", "=", this.#jobId)
+      .orderBy("seq", "asc")
+      .execute();
+    return rows.map((r) => jsonColumn<JobMessage>(r.message));
+  }
+
+  async #append(messages: readonly JobMessage[]): Promise<void> {
+    if (!messages.length) return;
+    const last = await this.#db.query
+      .selectFrom("core_agent_job_message")
+      .select((eb) => eb.fn.max("seq").as("seq"))
+      .where("job_id", "=", this.#jobId)
+      .executeTakeFirst();
+    const from = Number(last?.seq ?? 0);
+    await this.#db.query
+      .insertInto("core_agent_job_message")
+      .values(
+        messages.map((message, i) => ({
+          job_id: this.#jobId,
+          seq: from + i + 1,
+          message: JSON.stringify(message),
+        })),
+      )
+      .execute();
+  }
+
+  /** Takes the job for this slice, or null while another slice holds it. */
+  async #take(): Promise<{ ok: true } | { ok: false; until: string | null }> {
+    const now = new Date();
+    const at = now.toISOString();
+    const until = new Date(now.getTime() + SLICE_LEASE_MS).toISOString();
+    const taken = await this.#db.query
+      .updateTable("core_agent_job_work")
+      .set({ lease: this.#lease, lease_expires_at: until })
+      .where("job_id", "=", this.#jobId)
+      .where((eb) => eb.or([eb("lease", "is", null), eb("lease_expires_at", "<=", at)]))
+      .returning("job_id")
+      .executeTakeFirst();
+    if (taken) return { ok: true };
+    const held = await this.#db.query
+      .selectFrom("core_agent_job_work")
+      .select("lease_expires_at")
+      .where("job_id", "=", this.#jobId)
+      .executeTakeFirst();
+    return { ok: false, until: held?.lease_expires_at ?? null };
+  }
+
+  async #release(): Promise<void> {
+    await this.#db.query
+      .updateTable("core_agent_job_work")
+      .set({ lease: null, lease_expires_at: null })
+      .where("job_id", "=", this.#jobId)
+      .where("lease", "=", this.#lease)
+      .execute();
+  }
+
+  /** What the wake-up asked for: a slice of work, or the reminder while changes wait. */
+  async run(reason: SlicePayload["reason"]): Promise<void> {
+    const job = await this.#db.query
+      .selectFrom("core_agent_job")
+      .select("state")
+      .where("id", "=", this.#jobId)
+      .executeTakeFirst();
+    if (!job) return;
+    let work = await this.#work();
+    if (!work) {
+      // Started (or nudged) for the first time; a job that is no longer running has nothing left.
+      if (job.state !== "running") return;
+      await this.#seed();
+      work = await this.#work();
+      if (!work) return;
+    }
+    if (work.phase === "finished") return;
+    if (work.phase === "reviewing" && reason !== "remind") return;
+    if (work.phase === "running" && reason === "remind") return;
+    const taken = await this.#take();
+    if (!taken.ok) {
+      // Another slice is working: it wakes the next. Should its process have died, this one runs
+      // again once its lease has passed.
+      if (work.phase === "running" && taken.until) {
+        await wakeSlice(this.#db, this.#scope, this.#jobId, { at: new Date(taken.until) });
+      }
+      return;
+    }
+    try {
+      if (work.phase === "reviewing") return await this.#remind();
+      // The watchdog: should this process die mid-slice, the job runs again after the lease.
+      await wakeSlice(this.#db, this.#scope, this.#jobId, {
+        at: new Date(Date.now() + SLICE_LEASE_MS),
+      });
+      try {
+        await this.#slice();
+      } catch (error) {
+        // Provider text may carry a key: redacted before it is logged or stored (redact.ts).
+        const redact = redactorForEnv(this.#env);
+        console.error("agent slice failed", redact(errorForLog(error)));
+        await this.#finish("failed", {
+          error: error instanceof Error ? redact(error.message).slice(0, 500) : "The agent failed",
+        });
+      }
+    } finally {
+      await this.#release();
     }
   }
 
   /** Reads the job's row, once, and writes what the agent is told. Never the thread. */
-  async #seed(jobId: string): Promise<void> {
+  async #seed(): Promise<void> {
     const env = this.#env;
     const db = env.DB;
     const row = await db.query
       .selectFrom("core_agent_job")
       .selectAll()
-      .where("id", "=", jobId)
+      .where("id", "=", this.#jobId)
       .executeTakeFirstOrThrow();
     const records = jsonColumn<JobSpec["records"]>(row.records);
     const spec: JobSpec = {
@@ -265,32 +354,26 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
         : "",
       memory ? `What the person has asked their assistant to remember:\n${memory}` : "",
     ].filter(Boolean);
-    this.#setMeta("spec", spec);
-    this.#setMeta("usage", { steps: 0, runningMs: 0, spentMicrousd: 0 } satisfies JobUsage);
-    this.#setMeta("grantUsage", EMPTY_GRANT_USAGE);
-    this.#setMeta("filled", 0);
-    this.#append([{ role: "user", content: lines.join("\n\n") }]);
+    // A second slice that raced this one seeded it first: theirs stands.
+    const seeded = await db.query
+      .insertInto("core_agent_job_work")
+      .values({
+        job_id: this.#jobId,
+        phase: "running" satisfies Phase,
+        spec: JSON.stringify(spec),
+        usage: JSON.stringify({ steps: 0, runningMs: 0, spentMicrousd: 0 } satisfies JobUsage),
+        grant_usage: JSON.stringify(EMPTY_GRANT_USAGE),
+        filled: 0,
+        updated_at: new Date().toISOString(),
+      })
+      .onConflict((oc) => oc.column("job_id").doNothing())
+      .returning("job_id")
+      .executeTakeFirst();
+    if (seeded) await this.#append([{ role: "user", content: lines.join("\n\n") }]);
   }
 
   // -------------------------------------------------------------------------------------------
   // The work
-
-  override async alarm(): Promise<void> {
-    const phase = this.#meta<Phase>("phase");
-    if (phase === "reviewing") return this.#remind();
-    if (phase !== "running") return;
-    try {
-      // In its client's scope (stage 66 step 5, ADR 0617): what core keeps is its own.
-      await runInClientEnv(this.#env as unknown as Env, () => this.#slice());
-    } catch (error) {
-      // Provider text may carry a key: redacted before it is logged or stored (redact.ts).
-      const redact = redactorForEnv(this.#env);
-      console.error("agent slice failed", redact(errorForLog(error)));
-      await this.#finish("failed", {
-        error: error instanceof Error ? redact(error.message).slice(0, 500) : "The agent failed",
-      });
-    }
-  }
 
   async #user(userId: string): Promise<ActingUser> {
     const user = await activeUser(this.#env.DB, userId);
@@ -360,10 +443,32 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
     }));
   }
 
+  /**
+   * The person's thread, to tell of cards and changes. Still the AssistantAgent object until the
+   * thread is rows (stage 72 step 3); where it is not bound (the Node host until then) nothing is
+   * told, and the person sees the job's card when they look.
+   */
   async #parent(userId: string): Promise<DurableObjectStub<AssistantAgent> | null> {
     const namespace = this.#env.ASSISTANT;
     if (!namespace) return null;
-    return threadStub(namespace, userId);
+    try {
+      return await threadStub(namespace, userId);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Calls the thread, never failing the agent's work for it. */
+  async #tellParent(
+    userId: string,
+    call: (parent: DurableObjectStub<AssistantAgent>) => Promise<unknown>,
+  ): Promise<void> {
+    try {
+      const parent = await this.#parent(userId);
+      if (parent) await call(parent);
+    } catch (error) {
+      console.warn("agent: could not reach the thread", errorForLog(error));
+    }
   }
 
   async #outsideCard(spec: JobSpec, changeSetId: string, actionId: string) {
@@ -380,10 +485,8 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
       { source: "host", text: `${spec.title} wants to do something outside what you allowed.` },
     );
     // Not awaited inline: the parent may be in a turn, and the work must not wait for it.
-    this.ctx.waitUntil(
-      this.#parent(spec.userId)
-        .then((parent) => parent?.postCard(spec.userId, part, "agent"))
-        .catch((error) => console.warn("agent: could not post a card", error)),
+    processHeld().waitUntil(
+      this.#tellParent(spec.userId, (parent) => parent.postCard(spec.userId, part, "agent")),
     );
   }
 
@@ -396,7 +499,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
       this.#context(user, spec),
     )) as { changeSetId: string };
     const next = { ...spec, changeSetId: out.changeSetId };
-    this.#setMeta("spec", next);
+    await this.#save({ spec: next });
     return next;
   }
 
@@ -409,7 +512,8 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
       remind?: string;
     } = {},
   ): Promise<string> {
-    const usage = this.#meta<JobUsage>("usage") as JobUsage;
+    const work = (await this.#work()) as WorkRow;
+    const usage = work.usage;
     const env = this.#env;
     const agentJobs = agentJobsFor(env);
     const out = (await invokeByName(
@@ -418,7 +522,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
         jobId: spec.id,
         steps: usage.steps,
         spentMicrousd: usage.spentMicrousd,
-        fieldsFilled: this.#meta<number>("filled") ?? 0,
+        fieldsFilled: work.filled,
         ...extra,
       },
       {
@@ -435,7 +539,8 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
   async #slice(): Promise<void> {
     const env = this.#env;
     const db = env.DB;
-    let spec = this.#meta<JobSpec>("spec") as JobSpec;
+    const work = (await this.#work()) as WorkRow;
+    let spec = work.spec;
     const row = await db.query
       .selectFrom("core_agent_job")
       .select(["state", "budget"])
@@ -455,15 +560,21 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
       : [];
     if (!models.length) throw new Error("AI is not configured for this deployment");
 
-    const usage = this.#meta<JobUsage>("usage") as JobUsage;
+    const usage = work.usage;
+    let filledSoFar = work.filled;
+    // Each step's bookkeeping, written in order: a later write never lands before an earlier one.
+    let saving: Promise<void> = Promise.resolve();
+    const save = (changes: WorkChanges) => {
+      saving = saving.then(() => this.#save(changes)).catch(() => {});
+    };
     const guard = grantGuard({
       jobId: spec.id,
       grant: spec.grant,
       reviewEverything: spec.reviewEverything,
-      used: this.#meta<GrantUsage>("grantUsage") ?? EMPTY_GRANT_USAGE,
+      used: work.grantUsage ?? EMPTY_GRANT_USAGE,
       onApplied: (used, filled) => {
-        this.#setMeta("grantUsage", used);
-        this.#setMeta("filled", (this.#meta<number>("filled") ?? 0) + filled);
+        filledSoFar += filled;
+        save({ grantUsage: used, filled: filledSoFar });
       },
     });
     const caller: McpCaller = {
@@ -481,7 +592,18 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
     const mcp = await connectAssistantMcp(caller);
     const started = Date.now();
     const abort = new AbortController();
-    this.#abort = abort;
+    // `agent.stop` says so in the row; the slice stops after its current step.
+    const stopWatch = setInterval(() => {
+      db.query
+        .selectFrom("core_agent_job")
+        .select("state")
+        .where("id", "=", spec.id)
+        .executeTakeFirst()
+        .then((now) => {
+          if (now?.state === "stopped" || now?.state === "cancelled") abort.abort();
+        })
+        .catch(() => {});
+    }, STOP_POLL_MS);
     const running = () => ({ ...usage, runningMs: usage.runningMs + Date.now() - started });
     let lastReport = Date.now();
     let result: Awaited<ReturnType<typeof runTurn>>;
@@ -500,7 +622,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
           reviewEverything: spec.reviewEverything,
           serverInstructions: mcp.instructions,
         }),
-        messages: trimJobMessages(this.#messages()),
+        messages: trimJobMessages(await this.#messages()),
         tools: this.#tools(mcp, spec),
         emit: () => {},
         maxSteps: SLICE_STEPS,
@@ -509,26 +631,27 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
           usage.steps += 1;
           const model = models.find((m: ChatModel) => m.modelId === step.modelId);
           usage.spentMicrousd += stepCostMicrousd(step, model?.pricing);
-          this.#setMeta("usage", running());
+          save({ usage: running() });
           if (Date.now() - lastReport >= REPORT_EVERY_MS) {
             lastReport = Date.now();
-            this.ctx.waitUntil(this.#tell(spec).catch(() => {}));
+            processHeld().waitUntil(this.#tell(spec));
           }
         },
         stopAfterStep: () => reachedLimit(budget, running()) !== null,
       });
     } finally {
-      this.#abort = null;
+      clearInterval(stopWatch);
       await mcp.close();
+      await saving;
     }
     usage.runningMs += Date.now() - started;
-    this.#setMeta("usage", usage);
-    this.#append(result.response);
+    await this.#save({ usage });
+    await this.#append(result.response);
 
     if (result.status === "error") {
       return this.#finish("failed", { error: (result.error ?? "The model failed").slice(0, 500) });
     }
-    const messages = this.#messages();
+    const messages = await this.#messages();
     if (result.status === "stopped") return this.#finish("stopped", {});
     if (finishedJob(messages)) return this.#finish("done", { result: jobResult(messages) });
     const limit = reachedLimit(budget, usage);
@@ -544,35 +667,37 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
     const state = await this.#report(spec, user, { refs: await this.#refs() });
     await this.#tell(spec);
     if (state === "stopped" || state === "cancelled") return this.#finish("stopped", {});
-    await this.ctx.storage.setAlarm(Date.now());
+    // The next slice, at once (it replaces this slice's watchdog).
+    await wakeSlice(db, this.#scope, this.#jobId);
   }
 
   /** The records and emails it has seen, for erase (ADR 0320). */
   async #refs(): Promise<string[]> {
-    return (await conversationRefs(this.#messages())).slice(0, 100);
+    return (await conversationRefs(await this.#messages())).slice(0, 100);
   }
 
   /** Tells the open chats to read the job again. */
   async #tell(spec: JobSpec): Promise<void> {
-    const parent = await this.#parent(spec.userId);
-    await parent?.jobChanged(spec.userId, spec.id);
+    await this.#tellParent(spec.userId, (parent) => parent.jobChanged(spec.userId, spec.id));
   }
 
   async #pause(spec: JobSpec, user: ActingUser): Promise<void> {
     await this.#report(spec, user, { end: { state: "paused" }, refs: await this.#refs() });
     await this.#tell(spec);
     // Nothing runs until "Allow $X more" puts it back in line and `begin` is called.
+    await this.#cancelWakeUp("work");
   }
 
   async #finish(
     state: "done" | "failed" | "stopped",
     outcome: { result?: string; error?: string },
   ): Promise<void> {
-    const spec = this.#meta<JobSpec>("spec") as JobSpec;
+    const work = (await this.#work()) as WorkRow;
+    const spec = work.spec;
     const env = this.#env;
     const db = env.DB;
     const user = await this.#user(spec.userId);
-    const result = outcome.result ?? (jobResult(this.#messages()) || undefined);
+    const result = outcome.result ?? (jobResult(await this.#messages()) || undefined);
     await this.#report(spec, user, {
       end: {
         state,
@@ -587,29 +712,40 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
       .where("id", "=", spec.id)
       .executeTakeFirst();
     const toReview = await this.#pendingCount(spec);
-    this.#setMeta("phase", (toReview ? "reviewing" : "finished") satisfies Phase);
-    // An awaited job's words go back through the tool call that waits for it. Telling the parent
-    // now would wait for that same turn.
-    const waited = this.#waiters.size > 0;
+    await this.#save({ phase: toReview ? "reviewing" : "finished" });
+    // An awaited job's words go back through the tool call that waits for it (`wait`, which reads
+    // the row). Telling the parent now would wait for that same turn.
+    const waited = work.awaitedUntil !== null && Date.parse(work.awaitedUntil) > Date.now();
     if (row?.mode === "background" && !waited) {
-      const parent = await this.#parent(spec.userId);
-      await parent?.jobFinished(spec.userId, {
-        jobId: spec.id,
-        title: spec.title,
-        state: row.state,
-        text: result ?? outcome.error ?? `${spec.title} has finished.`,
-        changeSetId: toReview ? spec.changeSetId : null,
-        toReview,
-      });
+      await this.#tellParent(spec.userId, (parent) =>
+        parent.jobFinished(spec.userId, {
+          jobId: spec.id,
+          title: spec.title,
+          state: row.state,
+          text: result ?? outcome.error ?? `${spec.title} has finished.`,
+          changeSetId: toReview ? spec.changeSetId : null,
+          toReview,
+        }),
+      );
     }
-    for (const done of [...this.#waiters]) done();
+    await this.#cancelWakeUp("work");
     if (toReview) {
       // Only the reminder stays: what the agent read and said is gone.
-      this.#sql.exec("DELETE FROM job_messages");
+      await db.query
+        .deleteFrom("core_agent_job_message")
+        .where("job_id", "=", this.#jobId)
+        .execute();
       await this.#scheduleReminder();
       return;
     }
     await this.#cleanUp();
+  }
+
+  /** Cancels the job's waiting wake-up of `reason` (a slice's watchdog, or the reminder). */
+  async #cancelWakeUp(reason: SlicePayload["reason"]): Promise<void> {
+    await this.#db.batch([
+      cancelWakeUpStatement(this.#db, AGENT_SLICE.name, sliceKey(this.#jobId, reason)),
+    ]);
   }
 
   async #pendingCount(spec: Pick<JobSpec, "id">): Promise<number> {
@@ -628,24 +764,29 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
 
   async #scheduleReminder(): Promise<void> {
     const settings = await loadAgentSettings(this.#env.DB.query);
-    await this.ctx.storage.setAlarm(Date.now() + settings.reminderHours * 3_600_000);
+    await wakeSlice(this.#db, this.#scope, this.#jobId, {
+      reason: "remind",
+      at: new Date(Date.now() + settings.reminderHours * 3_600_000),
+    });
   }
 
   /** Changes still waiting: say so, and come back. None: nothing is left to keep. */
   async #remind(): Promise<void> {
-    const spec = this.#meta<JobSpec>("spec") as JobSpec;
+    const { spec } = (await this.#work()) as WorkRow;
     if (!(await this.#pendingCount(spec))) return this.#cleanUp();
     const user = await this.#user(spec.userId);
     await this.#report(spec, user, spec.changeSetId ? { remind: spec.changeSetId } : {});
     await this.#scheduleReminder();
   }
 
+  /** Nothing is left to keep: the working rows and any waiting wake-up go. */
   async #cleanUp(): Promise<void> {
-    await this.ctx.storage.deleteAlarm();
-    await this.ctx.storage.deleteAll();
-    this.#ready = false;
+    const db = this.#db;
+    await db.batch([
+      cancelWakeUpStatement(db, AGENT_SLICE.name, sliceKey(this.#jobId, "work")),
+      cancelWakeUpStatement(db, AGENT_SLICE.name, sliceKey(this.#jobId, "remind")),
+      db.query.deleteFrom("core_agent_job_message").where("job_id", "=", this.#jobId),
+      db.query.deleteFrom("core_agent_job_work").where("job_id", "=", this.#jobId),
+    ]);
   }
 }
-
-// Every async method re-reads the client's admission first (stage 66, review of #512, M2).
-refreshOnEachCall(AgentJob);

@@ -3510,6 +3510,48 @@ export interface CorePendingActionRecordsTable {
 
 /** An OAuth authorization a user gave an MCP client (migration 0011). */
 /**
+ * Migration 1780 (stage 72 step 2): the assistant thread's messages, one thread per person, in
+ * place of the AssistantAgent Durable Object's SQLite (`PostgresMessageStore` in core).
+ */
+export interface CoreAssistantMessageTable {
+  user_id: string;
+  seq: number;
+  turn: number;
+  role: string;
+  via: string;
+  parts: ColumnType<unknown, string, string>;
+  playout: ColumnType<unknown, string | null | undefined, string | null>;
+  search_text: string | null;
+  words: ColumnType<string, never, never>;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+/**
+ * Migration 1781 (stage 72 step 4): an agent's working state between slices, in place of the
+ * AgentJob Durable Object's SQLite.
+ */
+export interface CoreAgentJobWorkTable {
+  job_id: string;
+  phase: string;
+  spec: ColumnType<unknown, string, string>;
+  usage: ColumnType<unknown, string, string>;
+  grant_usage: ColumnType<unknown, string, string>;
+  filled: ColumnType<number, number | undefined, number>;
+  lease: string | null;
+  lease_expires_at: string | null;
+  awaited_until: string | null;
+  updated_at: string;
+}
+
+/** Migration 1781 (stage 72 step 4): an agent's conversation, in order. */
+export interface CoreAgentJobMessageTable {
+  job_id: string;
+  seq: number;
+  message: ColumnType<unknown, string, string>;
+}
+
+/**
  * Migration 1756 (stage 68 step 4): Code Mode's lease, one per user at a time (in place of the
  * CodeModeGate Durable Object).
  */
@@ -5202,6 +5244,9 @@ export interface CoreDatabase {
   core_pending_action_records: CorePendingActionRecordsTable;
   core_connected_app: CoreConnectedAppTable;
   core_code_mode_lease: CoreCodeModeLeaseTable;
+  core_assistant_message: CoreAssistantMessageTable;
+  core_agent_job_work: CoreAgentJobWorkTable;
+  core_agent_job_message: CoreAgentJobMessageTable;
   core_oauth_kv: CoreOAuthKvTable;
   core_audit_read_counts: CoreAuditReadCountsTable;
   core_audit_purges: CoreAuditPurgesTable;

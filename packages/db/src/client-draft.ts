@@ -438,7 +438,6 @@ export interface DraftParts {
 /** Names left out of a draft scope: what holds the client's work, and the video host. */
 const LEFT_OUT = new Set([
   "ASSISTANT",
-  "AGENT_JOB",
   "BUILDER",
   "FAKE_ACCOUNT",
   "FAKE_PROVIDER",

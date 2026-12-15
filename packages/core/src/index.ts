@@ -89,6 +89,7 @@ export * from "./assistant/grants.ts";
 export * from "./assistant/history.ts";
 export * from "./assistant/loop.ts";
 export * from "./assistant/memory.ts";
+export * from "./assistant/message-store.ts";
 export * from "./assistant/orchestrator.ts";
 export * from "./assistant/producers.ts";
 export * from "./assistant/prompt.ts";

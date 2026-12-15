@@ -1095,8 +1095,9 @@ library is handed an object with a key-value namespace's methods over that table
 maintenance sweeps its expired keys. `/oauth/consent` signs the user in through
 the identity adapter and grants scopes `read`, `write` and (admins only) `admin`; effective
 permission is role ∩ scopes. Each authorization is a **connected app** (`core_connected_app`),
-which is also the MCP session; revoking it stops its tokens at once. `/mcp` is the Agents SDK's
-stateless Streamable HTTP handler with an MCP SDK v2 server per request
+which is also the MCP session; revoking it stops its tokens at once. `/mcp` is the MCP SDK's own
+stateless Streamable HTTP handler (`createMcpHandler` from `@modelcontextprotocol/server`, stage 72
+step 5; `mcp/transport.ts`) with an MCP SDK v2 server per request
 (`apps/app/src/server/mcp/`): curated tools (operations flagged `mcp: { curated: true }`),
 `describe_operations` / `call_operation` for every other MCP-exposed operation, the
 `crm://schema` resource and server instructions. Calls run as actor `mcp` with origin
@@ -1317,7 +1318,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
    ├─ compaction planner (pure cost model, alarm before cache expiry)
    ├─ memory writer (inline, Jev-gated) ──► core_memory
    ├─ voice (agent-voice: withVoice, own socket per call) ─ AssemblyAI STT + TTS, direct
-   └─ spawns ──► AgentJob DO  name job:<jobId>   (assistant.subagent; brief, grant, budget)
+   └─ spawns ──► agent job: rows + slices on the queue (worker process)   (assistant.subagent)
                     └─ stages change sets; reports progress to the parent; never chats
  cos-runner: AutomationWorkflow ─ personal routine ─ gates (plain, Jev) ─ step "message me"
    ─► routine-delivery job (Queue cos-routine-delivery before stage 68) ─► AssistantAgent (stage 72)
@@ -1351,15 +1352,19 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   Workflow runs plain then Jev gates and queues ids on `cos-routine-delivery`, which cos-app consumes
   to post the message, since cos-runner cannot bind back to cos-app (ADR 0343). Since stage 68 the
   ids are a `routine-delivery` job in the client's schema; no process handles that kind until
-  stage 72 brings the assistant to Node, so routine messages wait. Longer work runs as **agents**, child `AgentJob` objects
-  (`job:<id>`, `apps/app/src/server/assistant/job.ts`) that stage changes for review and never block
+  stage 72 step 3 brings the thread to Node, so routine messages wait. Longer work runs as **agents**: a job's
+  row, its working rows (`core_agent_job_work`, `core_agent_job_message`) and its slices on the
+  client's queue, run by the worker process (`apps/app/src/server/assistant/job.ts`, stage 72 step
+  4; the `AgentJob` Durable Object is gone), that stage changes for review and never block
   (ADR 0344). `agent.start` checks a **grant** in code against what its starter may do, the judge's
   `grant.leastPrivilege` checks it against the brief (off: the person confirms it first), and a job
-  queues behind the limits in `core_agent_job`. It works in slices on its alarm, as actor `assistant`
+  queues behind the limits in `core_agent_job`. It works in slices of 8 model steps, one at a time
+  (a slice holds the job's lease; a watchdog wake-up past the lease runs it again if its process
+  died), as actor `assistant`
   with session `job:<id>`, and a guard in the pipeline routes every write: an empty field, a note or
   a task applies at once, anything else goes into the job's change set, and something outside the
-  grant comes back as its own card. Its report joins the thread, and it deletes its storage, keeping
-  only a reminder alarm while changes wait. Approvals can be tapped, typed or spoken
+  grant comes back as its own card. Its report joins the thread, and it deletes its working rows,
+  keeping only its work row and a reminder wake-up while changes wait. Approvals can be tapped, typed or spoken
   (`approval.decide`), with a Jev intent check on the person's own words and a second step for high
   risk that the server enforces, the two-step button or the exact phrase (ADR 0345). Rich messages are
   **A2UI** from a versioned catalogue (ADR 0346); plugins (ADR 0347) were withdrawn by ADR 1090;
@@ -1371,8 +1376,10 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   `packages/core/src/assistant/` and `apps/app/src/server/assistant/` (ADR 0350).
 
   As built in wave 1 (W1, W10): `agent-core` holds the thread model (`ThreadMessage` with `seq`,
-  `turn`, `role`, `via`, `parts`, `playout`, `deletedAt`), the SQLite message store with an FTS5
-  index, context assembly (`assembleContext`, `prefixHash`), pending-line slots, the unread count,
+  `turn`, `role`, `via`, `parts`, `playout`, `deletedAt`), the asynchronous message store interface
+  (stage 72 step 2; `PostgresMessageStore` in core keeps a thread as rows of `core_assistant_message`
+  with Postgres search, and the Durable Objects' synchronous SQLite store with an FTS5 index stays
+  until step 3 moves the thread onto those rows), context assembly (`assembleContext`, `prefixHash`), pending-line slots, the unread count,
   the turn loop (`runTurn`) and the channel seam. `AssistantAgent`
   (`apps/app/src/server/assistant/agent.ts`) keeps the thread in its SQLite, stores each user
   message with its tail block so history replays byte for byte, and streams a turn's events to

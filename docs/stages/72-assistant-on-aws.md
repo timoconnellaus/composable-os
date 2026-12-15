@@ -259,18 +259,19 @@ Steps 4 and 5 can run beside step 3 once step 2 is in.
 
 ## Status
 
-Spec agreed (2026-12-14). No build step is built yet. Each build step changes its own
-line here (CONTRIBUTING.md, Working in parallel).
+Spec agreed (2026-12-14). Each build step changes its own line here (CONTRIBUTING.md, Working in
+parallel). Steps 1, 2, 4 and 5 were built on the branch `aws/72-assistant`, from stage 68's branch
+`aws/COS-92` (the Node host, the queue and the worker are there, not yet on `main`).
 
-- **Step 1** — not built — needs: stage 68 step 5, stage 68 step 7 — Spike: one thread on Node with two web processes, timed
+- **Step 1** — built — commit 860456792 — Spike: one thread on Node with two web processes, timed: `apps/pg-proof/scripts/turn-stream.mjs`, results in `docs/research/assistant-on-node-spike.md` (the other process has a batch 5 ms after its commit; flush every 50 ms, a median of about 45 ms and about 20 commits a second per streaming turn; a killed writer's lock free again in 135 ms). Streaming is acceptable: nothing goes back to the owner
 
-- **Step 2** — not built — needs: step 1 — The asynchronous message store and `PostgresMessageStore` with search
+- **Step 2** — built — commit cd8a329ec; commit cc58883ba — The asynchronous message store and `PostgresMessageStore` with search: agent-core's `MessageStore` returns promises, `PostgresMessageStore` in `@composable-os/core` over `core_assistant_message` (migration 1780; search with search.sql's `core_search_words` and `core_search_query`, every word a prefix), the cases every store passes in `@composable-os/agent-core/testing` run on the memory store and on Postgres; agent-core's tests on Node. Deviation: `SqliteMessageStore` stays, synchronous and outside the interface, for the two Durable Objects that still use it (`AssistantAgent`, and `BuilderAgent`, which no step of this spec names); step 3 deletes it with them, so they were not made asynchronous only to be deleted
 
-- **Step 3** — not built — needs: step 2, stage 71 — The thread on Node; `AssistantAgent` deleted
+- **Step 3** — not built — needs: step 2, stage 71 — The thread on Node; `AssistantAgent` deleted. Not started with steps 1, 2, 4 and 5: the existing model port would do (nothing in the thread names a model), but the Node host does not take a WebSocket yet, and stage 74 (live screens) adds that to `apps/app/src/node/` on its own branch now; the thread's sockets go on it
 
-- **Step 4** — not built — needs: step 2, stage 68 step 8 — Agents on Node: job rows, slices on the queue, the reminder; `AgentJob` deleted
+- **Step 4** — built — commit 7f0cce89e — Agents on Node: job rows, slices on the queue, the reminder; `AgentJob` deleted: `core_agent_job_work` and `core_agent_job_message` (migration 1781); `AgentJobHost` over the queue (`assistant/job-host.ts`, kind `agent-slice` keyed by the job); the worker's `appJobKinds` start each slice and let go of the queue at once, so an agent never holds up the client's other jobs; one slice at a time by a lease on the work row, with a watchdog wake-up past the lease that runs a slice cut off again; `agent.stop` read by the running slice each second; the reminder a wake-up of its own. Until step 3 the slice tells the thread through the `AssistantAgent` binding where there is one (none on the Node host: the person sees the job's card when they look). The app's agents tests (Workers pool, a queue pump in the test) pass, a crashed slice's case added
 
-- **Step 5** — not built — needs: step 1, stage 68 step 4 — The MCP server on Node
+- **Step 5** — built — commit 829e8bfb3 — The MCP server on Node: `/mcp` on the MCP SDK's own stateless handler (`createMcpHandler` from `@modelcontextprotocol/server`, `mcp/transport.ts`), with what the Agents SDK's wrapper added kept (the route, the Host and Origin checks, CORS); `agents/mcp/server` no longer imported; `test-node/mcp-transport.test.ts` drives it over Node's HTTP server with the SDK's client. OAuth through the Node host end to end (criterion 9) waits for the app's suite on Node (stage 68 step 11)
 
 - **Step 6** — not built — needs: step 3 — Voice on Node; the Agents SDK deleted
 

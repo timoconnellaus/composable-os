@@ -20,8 +20,6 @@
   "durable_objects": {
     "bindings": [
       { "name": "ASSISTANT", "class_name": "AssistantAgent" },
-      // One object per agent (ADR 0344), named `job:<id>`: it deletes its storage when done.
-      { "name": "AGENT_JOB", "class_name": "AgentJob" },
       // One live room per client (stage 83, ADR 1030), named `live`: hibernatable sockets that
       // hear "changed" after a commit, never data.
       { "name": "LIVE_ROOM", "class_name": "LiveRoom" },
@@ -36,7 +34,9 @@
     { "tag": "v2", "new_sqlite_classes": ["AssistantAgent"] },
     { "tag": "v3", "new_sqlite_classes": ["AgentJob"] },
     { "tag": "v4", "new_sqlite_classes": ["LiveRoom"] },
-    { "tag": "v5", "new_sqlite_classes": ["BuilderAgent"] }
+    { "tag": "v5", "new_sqlite_classes": ["BuilderAgent"] },
+    // Agents run a slice at a time on the queue in the worker process (stage 72 step 4).
+    { "tag": "v6", "deleted_classes": ["AgentJob"] }
   ],
   "vars": {
     // "true" in .dev.vars only (local development, `pnpm dev` adds it): a test environment, where

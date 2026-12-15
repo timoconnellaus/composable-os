@@ -87,7 +87,7 @@ For an agent at work: say how far along you are, for the person's progress card.
 
 ## agent.report
 
-Internal: the AgentJob object's bookkeeping, as its person. What it has used, and how it ended. Returns the job's state, which may be stopped. Refused for anything but that object.
+Internal: the agent's own bookkeeping, as its person. What it has used, and how it ended. Returns the job's state, which may be stopped. Refused for anything but the agent.
 
 |  |  |
 | --- | --- |

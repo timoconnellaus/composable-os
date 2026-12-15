@@ -5,9 +5,11 @@
 // The library's store is `core_oauth_kv` in the client's own schema (stage 68 step 4): it is handed
 // an environment whose OAUTH_KV is `oauthStore(env.DB)` (`withStore`), not a KV namespace.
 //
-// /mcp uses the Agents SDK's stateless Streamable HTTP handler with an MCP SDK v2 server built
-// per request. The protocol has no sessions, so the MCP session is the connected app: one
-// row in core_connected_app per authorization, whose id is in the token's props.
+// /mcp is the MCP SDK's own stateless Streamable HTTP handler (`createMcpHandler` from
+// `@modelcontextprotocol/server`; stage 72 step 5, in place of the Agents SDK's wrapper of it),
+// with an MCP SDK v2 server built per request. It runs the same on Node as on Workers. The
+// protocol has no sessions, so the MCP session is the connected app: one row in
+// core_connected_app per authorization, whose id is in the token's props.
 
 import {
   getOAuthApi,
@@ -35,7 +37,6 @@ import { perClientMissing } from "@composable-os/db/client-entries";
 import { clientOf, withOAuthHelpers, withOAuthStore } from "@composable-os/db/client-environment";
 import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import { createMcpHandler } from "agents/mcp/server";
 import { actingUserOf } from "../acting-user.ts";
 import { aiContextFor } from "../ai.ts";
 import { approvalExpiryDays } from "../approval-expiry.ts";
@@ -48,8 +49,9 @@ import {
 } from "../operations.ts";
 import { CONSENT_PATH, handleConsent, type McpProps } from "./consent.ts";
 import { createCrmMcpServer, type McpCaller } from "./tools.ts";
+import { MCP_PATH, serveMcpTransport } from "./transport.ts";
 
-export const MCP_PATH = "/mcp";
+export { MCP_PATH };
 
 export interface McpEnv extends IdentityEnv, OperationsEnv {
   APPROVAL_EXPIRY_DAYS?: string;
@@ -162,10 +164,7 @@ export async function serveMcp(
       }
     },
   };
-  const handler = createMcpHandler(() => createCrmMcpServer(caller, APP_VERSION), {
-    route: MCP_PATH,
-  });
-  return handler(request, env, ctx);
+  return serveMcpTransport(request, () => createCrmMcpServer(caller, APP_VERSION));
 }
 
 interface Fallback {
