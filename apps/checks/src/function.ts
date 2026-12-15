@@ -6,7 +6,13 @@
 // that has ended (the host gave up) is refused there, and the run's answer goes nowhere.
 //
 // The function's own process never runs an extension's code: it reads the request and the answer.
-import { type ChecksInvocation, isChecksInvocation } from "@composable-os/sandbox/protocol";
+import type { AwsCredentials } from "@composable-os/aws";
+import { doorControl, runProbe } from "@composable-os/sandbox/probe";
+import {
+  type ChecksInvocation,
+  isChecksInvocation,
+  isProbeTargets,
+} from "@composable-os/sandbox/protocol";
 import { badRequest, type ChecksAnswer, type SandboxExtension } from "./run.ts";
 import { type RunOptions, runChecks } from "./supervise.ts";
 
@@ -27,6 +33,8 @@ export interface HandleOptions {
   run?: (extensions: readonly SandboxExtension[], options: RunOptions) => Promise<ChecksAnswer>;
   /** Passed on to the job (where runs write, the job's command). */
   runOptions?: Omit<RunOptions, "deadlineMs">;
+  /** The function role's credentials, for the boundary probe's signed call alone. */
+  probeCredentials?: AwsCredentials | null;
 }
 
 const doorUrl = (invocation: ChecksInvocation) =>
@@ -45,6 +53,7 @@ export async function handleCheckRun(
   });
   if (!isChecksInvocation(event)) return done(false, "Not a checks invocation of this version");
   const doFetch = options.fetch ?? fetch;
+  if (event.probe === true) return handleProbe(event, doFetch, options, done);
   const headers = { authorization: `Bearer ${event.door.token}` };
   let input: unknown;
   try {
@@ -76,4 +85,45 @@ export async function handleCheckRun(
     return done(false, `The door did not take the answer: ${(error as Error).message}`);
   }
   return bad ? done(false, `Not a checks request: ${bad}`) : done(true);
+}
+
+/**
+ * The boundary probe in place of a check run (stage 69 step 7): the run's read is the probe's
+ * targets and the control (the own door with the run's token), the probe runs in this process with
+ * its real network, and its report is the run's answer. No extension's code is read or run.
+ */
+async function handleProbe(
+  event: ChecksInvocation,
+  doFetch: typeof fetch,
+  options: HandleOptions,
+  done: (ok: boolean, message?: string) => CheckRunResult,
+): Promise<CheckRunResult> {
+  const door = { url: event.door.url.replace(/\/$/, ""), token: event.door.token, path: "/checks" };
+  let targets: unknown = null;
+  const control = await doorControl(doFetch, door, (status, body) => {
+    targets = body;
+    return status === 200;
+  });
+  if (!control.ok) return done(false, `The door refused the probe's read (${control.detail})`);
+  if (!isProbeTargets(targets)) return done(false, "The door gave no probe targets");
+  const report = await runProbe({
+    targets,
+    door,
+    control,
+    credentials: options.probeCredentials ?? null,
+    fetch: doFetch,
+  });
+  try {
+    const response = await doFetch(doorUrl(event), {
+      method: "POST",
+      headers: { authorization: `Bearer ${event.door.token}`, "content-type": "application/json" },
+      body: JSON.stringify(report),
+      signal: AbortSignal.timeout(DOOR_TIMEOUT_MS),
+    });
+    if (!response.ok)
+      return done(false, `The door refused the probe's report (${response.status})`);
+  } catch (error) {
+    return done(false, `The door did not take the probe's report: ${(error as Error).message}`);
+  }
+  return done(true);
 }

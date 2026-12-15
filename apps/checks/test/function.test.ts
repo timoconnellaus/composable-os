@@ -14,6 +14,7 @@ import {
   type ChecksOutcome,
   checksFunction,
   createDoor,
+  probeChecksFunction,
 } from "@composable-os/sandbox";
 import type { ChecksInvocation } from "@composable-os/sandbox/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -115,6 +116,34 @@ describe("the checks function", () => {
       ok: false,
       message: "The door refused the run's read (401)",
     });
+  });
+
+  it("runs the boundary probe in place of a check run: the door answers only the run's token", async () => {
+    const fn = inProcess();
+    const outcome = await probeChecksFunction({
+      door,
+      invoker: fn.invoker,
+      targets: {
+        publicAddress: "127.0.0.1:9",
+        publicName: "localhost",
+        aws: { region: "ap-southeast-2", name: "localhost", address: null },
+        closed: [],
+      },
+      waitMs: 30_000,
+    });
+    if (!outcome.ok) throw new Error(outcome.reason);
+    const items = Object.fromEntries(outcome.report.items.map((i) => [i.name, i]));
+    expect(items["the own door with the run's token (the control)"]).toMatchObject({ ok: true });
+    for (const name of [
+      "the own door with no token",
+      "the own door with an ended run's token",
+      "the own door with a token no run holds (another run's)",
+    ]) {
+      expect(items[name], name).toMatchObject({ ok: true, detail: "answered 401" });
+    }
+    // Locally nothing stops the network (the deployed function's rules do): the name is found.
+    expect(items["a lookup of a public name (localhost)"]?.ok).toBe(false);
+    expect((await fn.results[0])?.ok).toBe(true);
   });
 
   it("refuses an invocation that is not a check run's", async () => {

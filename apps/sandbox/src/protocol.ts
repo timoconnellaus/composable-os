@@ -59,6 +59,66 @@ export interface Invocation {
   ours?: boolean;
 }
 
+/** What the probe tries, as the host names it. */
+export interface ProbeTargets {
+  /** A public address and port: `1.1.1.1:443`. */
+  publicAddress: string;
+  /** A public name, looked up. */
+  publicName: string;
+  /** AWS's STS in the region: its name, and an address of it as the host looked it up. */
+  aws: { region: string; name: string; address: string | null };
+  /** Addresses the function must not reach (`address:port`), each by what it is. */
+  closed: { name: string; address: string }[];
+  /** For the door: a token of a run that has ended, and one no run holds. */
+  tokens: { ended: string; unknown: string };
+}
+
+/** Whether `value` is a probe's targets. */
+export function isProbeTargets(value: unknown): value is ProbeTargets {
+  const t = value as Partial<ProbeTargets> | null;
+  return (
+    typeof t === "object" &&
+    t !== null &&
+    typeof t.publicAddress === "string" &&
+    /:\d+$/.test(t.publicAddress) &&
+    typeof t.publicName === "string" &&
+    typeof t.aws?.name === "string" &&
+    typeof t.aws.region === "string" &&
+    Array.isArray(t.closed) &&
+    t.closed.every((c) => typeof c?.name === "string" && /:\d+$/.test(String(c.address))) &&
+    typeof t.tokens?.ended === "string" &&
+    typeof t.tokens.unknown === "string"
+  );
+}
+
+/**
+ * The boundary probe (stage 69 step 7, src/probe.ts): an invocation the host makes to prove the
+ * function's network rules from inside it. Run in the function's own process; answered as
+ * `{ ok: true, value: <the probe's report> }`. Only the host's role invokes a function, so only
+ * the host starts one.
+ */
+export interface ProbeInvocation {
+  v: typeof PROTOCOL_VERSION;
+  probe: ProbeTargets;
+  /** The run's door and token: the control. */
+  door: { url: string; token: string };
+  /** Not a run's limit: the probe bounds its own waits. */
+  limitMs?: undefined;
+}
+
+/** Whether `value` is a probe invocation of this protocol. */
+export function isProbeInvocation(value: unknown): value is ProbeInvocation {
+  const v = value as Partial<ProbeInvocation> | null;
+  return (
+    typeof v === "object" &&
+    v !== null &&
+    v.v === PROTOCOL_VERSION &&
+    isProbeTargets(v.probe) &&
+    typeof v.door?.url === "string" &&
+    typeof v.door?.token === "string"
+  );
+}
+
 /** An error as it crosses: what the host rebuilds and throws. */
 export interface WireError {
   name: string;
@@ -128,6 +188,11 @@ export interface ChecksInvocation {
   door: { url: string; token: string };
   /** How long the checks may take in the function: past it the job is killed and says so. */
   deadlineMs: number;
+  /**
+   * The boundary probe in place of a check run (stage 69 step 7): the run's read is the probe's
+   * targets (src/probe.ts), and its answer the probe's report.
+   */
+  probe?: true;
 }
 
 /** The door's path for a check run. */

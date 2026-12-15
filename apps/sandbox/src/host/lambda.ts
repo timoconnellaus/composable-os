@@ -4,7 +4,7 @@
 // quote record content (ADR 0320), so the text is never stored.
 import { type AwsCredentialProvider, awsFetch } from "@composable-os/aws";
 import type { SandboxReport } from "@composable-os/db/sandbox";
-import type { Answer, Invocation } from "../protocol.ts";
+import type { Answer, Invocation, ProbeInvocation } from "../protocol.ts";
 import type { InvokeResult, Invoker } from "./invoker.ts";
 
 export interface LambdaInvokerOptions {
@@ -42,7 +42,7 @@ export function lambdaInvoker(options: LambdaInvokerOptions): Invoker {
   const qualifier = options.qualifier ? `?Qualifier=${encodeURIComponent(options.qualifier)}` : "";
   const url = `https://lambda.${options.region}.amazonaws.com/2015-03-31/functions/${encodeURIComponent(options.functionName)}/invocations${qualifier}`;
   return {
-    async invoke(invocation: Invocation): Promise<InvokeResult> {
+    async invoke(invocation: Invocation | ProbeInvocation): Promise<InvokeResult> {
       let response: Response;
       try {
         response = await awsFetch(

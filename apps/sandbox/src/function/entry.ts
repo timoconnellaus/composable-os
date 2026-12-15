@@ -22,12 +22,17 @@
 import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
+import type { AwsCredentials } from "@composable-os/aws";
+import { doorControl, runProbe } from "../probe.ts";
 import {
   type Answer,
+  DOOR_CALL_PATH,
   DOOR_CODE_PATH,
   type FunctionCode,
   type Invocation,
+  isProbeInvocation,
   PROTOCOL_VERSION,
+  type ProbeInvocation,
   wireError,
 } from "../protocol.ts";
 import { askDoor, callEntrypoint, checkCode, importCode, type Module, writeCode } from "./call.ts";
@@ -42,6 +47,11 @@ export interface EntryOptions {
   runs: RunProcesses;
   /** The entry's own log lines: the key, cold or warm, the time taken. Never the code's. */
   log?: (line: Record<string, unknown>) => void;
+  /**
+   * The function role's credentials, for the boundary probe's signed call alone (stage 69 step 7):
+   * this process runs none of a client's code. Null when there are none (the local sandbox).
+   */
+  probeCredentials?: AwsCredentials | null;
 }
 
 export interface Entry {
@@ -162,10 +172,42 @@ export function createEntry(options: EntryOptions): Entry {
     }
   }
 
+  /**
+   * The boundary probe (stage 69 step 7), in this process with its real network: the control is a
+   * host call on the run's one host object.
+   */
+  async function probe(invocation: ProbeInvocation): Promise<Answer> {
+    const door = {
+      ...invocation.door,
+      path: DOOR_CALL_PATH,
+      body: { target: 0, method: "call", args: ["probe", "ping", []] },
+    };
+    const control = await doorControl(
+      options.fetch,
+      door,
+      (status, body) => status === 200 && (body as { ok?: unknown } | null)?.ok === true,
+    );
+    const report = await runProbe({
+      targets: invocation.probe,
+      door,
+      control,
+      credentials: options.probeCredentials ?? null,
+      fetch: options.fetch,
+    });
+    return { ok: true, value: report, cold: loads === 0 };
+  }
+
   return {
     async handle(value) {
       const started = Date.now();
       let key: string | null = null;
+      if (isProbeInvocation(value)) {
+        const answer = await probe(value).catch(
+          (error: unknown): Answer => ({ ok: false, error: wireError(error), cold: true }),
+        );
+        options.log?.({ probe: true, ms: Date.now() - started, ok: answer.ok });
+        return answer;
+      }
       try {
         const invocation = checkInvocation(value);
         key = invocation.key;

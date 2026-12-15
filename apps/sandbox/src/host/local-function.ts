@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Answer, Invocation } from "../protocol.ts";
+import type { Answer, Invocation, ProbeInvocation } from "../protocol.ts";
 import type { InvokeResult, Invoker } from "./invoker.ts";
 
 /** How long an idle environment is kept. */
@@ -95,7 +95,7 @@ export function localFunction(options: LocalFunctionOptions = {}): LocalFunction
   }
 
   return {
-    async invoke(invocation: Invocation): Promise<InvokeResult> {
+    async invoke(invocation: Invocation | ProbeInvocation): Promise<InvokeResult> {
       const started = Date.now();
       let environment = idle.pop();
       const cold = !environment;

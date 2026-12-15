@@ -7,6 +7,7 @@ import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { credentialsFromEnv } from "@composable-os/aws";
 import { createEntry } from "./entry.ts";
 import { resolveHooks } from "./narrow.ts";
 import { runProcesses } from "./run-processes.ts";
@@ -16,7 +17,10 @@ if (!process.env.AWS_LAMBDA_FUNCTION_NAME) {
     "The sandbox function's handler runs only in Lambda; development and tests run local-child.ts",
   );
 }
-// The role's keys: nothing here needs them (the role can only write the function's log).
+// The role's keys: nothing here needs them (the role can only write the function's log) but the
+// boundary probe, which tries them against AWS from this process (stage 69 step 7) and must fail.
+// They are taken out of the environment, so no process this one starts is given them.
+const roleKeys = credentialsFromEnv(process.env);
 for (const name of ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]) {
   delete process.env[name];
 }
@@ -35,6 +39,7 @@ const entry = createEntry({
     stderr: "ignore",
   }),
   log: (line) => process.stdout.write(`${JSON.stringify({ cos: "sandbox", ...line })}\n`),
+  probeCredentials: roleKeys,
 });
 
 export async function handler(event: unknown): Promise<unknown> {
