@@ -5,6 +5,7 @@ export * from "./app-builds.ts";
 export * from "./archive.ts";
 export * from "./attestation.ts";
 export * from "./aws/api.ts";
+export * from "./aws/boundary.ts";
 export * from "./aws/box.ts";
 export * from "./aws/cloudfront.ts";
 export * from "./aws/engine.ts";

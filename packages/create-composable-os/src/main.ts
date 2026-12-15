@@ -220,6 +220,7 @@ A host of many clients on AWS (stage 70; docs/deploying-to-aws.md, cos fleet --h
   cos fleet install --env <live|staging> --domain <d> --callback-hostname <h> [--version x.y.z]
   cos fleet upgrade --env <e> [--version x.y.z] [--again]
   cos fleet rollback --env <e> [--yes], cos fleet status --env <e>
+  cos fleet check --env <e> [--client <id>] [--no-conformance]
                                          a release on the fleet's box through SSM, from the
                                          module's /<name>/deployment; AWS keys from the
                                          environment
@@ -390,6 +391,7 @@ export function parseArgs(argv: string[]): { command: string; flags: Flags } {
       "database-restored",
       "cloudflare",
       "again",
+      "no-conformance",
     ].includes(key);
     let value: string | boolean = true;
     if (takesValue) {
