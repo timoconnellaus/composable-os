@@ -66,6 +66,10 @@ describe("the names of the host's environment", () => {
       // Stage 67 step 12: a single-client deployment on Postgres, set by the deploy engine.
       "COS_DATABASE",
       "COS_SCHEMA",
+      // Stage 73 step 2: the Node host's, not a Worker's: the local call to the connections
+      // process, and its key (the connections process's alone).
+      "CONNECTIONS",
+      "CONNECTIONS_KEY",
     ]);
     const stale = [...Object.keys(ENV_NAMES), ...Object.keys(CLIENT_SETTINGS)].filter(
       (name) => !declared.has(name) && !toCome.has(name),

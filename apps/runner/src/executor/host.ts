@@ -47,6 +47,7 @@ import { type CrmDb, jsonColumnOf } from "@composable-os/db";
 import { jobScopeOf } from "@composable-os/db/job-scopes";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { inClientScope } from "../client-scope.ts";
+import { connectionsOf, connectionsRuntime } from "../connections/client.ts";
 import { runModelRole } from "../extensions/ai.ts";
 import { CODE_MAX_CALLS } from "../extensions/code-mode.ts";
 import { embedsFromEvents } from "../extensions/embeddings.ts";
@@ -57,7 +58,7 @@ import {
   routineMailConnection,
   WOULD_HAVE_SENT,
 } from "../integrations/code.ts";
-import { integrationRuntime } from "../integrations/runtime.ts";
+import { hostFor, integrationRuntime } from "../integrations/runtime.ts";
 import { HOST_METHODS, type HostModule, isGatekeeperModule, isHostModule } from "./worker-code.ts";
 
 export const MAX_LOGS = 200;
@@ -756,13 +757,15 @@ export class RunHost extends RpcTarget {
       }
       let off = prepared.off;
       for (const row of prepared.toSend) {
-        const send = integrationRuntime(env).sendRoutineMessage;
-        if (!send) throw new Error("This host sends no routine mail");
-        const outcome = await send({
-          connectionId: connection.connectionId,
-          id: row.id,
-          resource: connection.resource,
-        });
+        // On Node through the connections process (stage 73); on Workers its integration host.
+        const connections = connectionsOf(env);
+        const input = { id: row.id, resource: connection.resource };
+        const outcome = connections
+          ? await connectionsRuntime(env, connections).sendRoutineMessage({
+              connectionId: connection.connectionId,
+              ...input,
+            })
+          : await hostFor(env, connection.connectionId).sendRoutineMail(input);
         if (outcome.status === "sent") sent += 1;
         else if (outcome.status === "waiting") held += 1;
         else if (outcome.status === "off") off = true;

@@ -18,6 +18,7 @@ export function connectionsOf(env: object): ConnectionsBinding | null {
 export interface ConnectionsRuntime extends IntegrationRuntime {
   /** A connection's wake-up (deliver.ts): a staged connect's expiry, a sync pass. */
   wake(input: { connectionId: string }): Promise<void>;
+  sendRoutineMessage: NonNullable<IntegrationRuntime["sendRoutineMessage"]>;
 }
 
 /** Core's port over the connections process, for the client of `env`. */
