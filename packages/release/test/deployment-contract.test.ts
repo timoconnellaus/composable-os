@@ -9,28 +9,35 @@ import {
   deploymentParameterName,
   fleetCredentialsFile,
   fleetDirectory,
+  fleetNetwork,
   parseDeployment,
   postgresPasswordParameter,
   readDeployment,
   releaseParameterName,
+  sandboxFunctionName,
   ssmParameterSource,
 } from "../src/index.ts";
 
 // Every id here is made up: no account's.
 const staging: Deployment = {
-  contract: 1,
+  contract: 2,
   region: "ap-southeast-2",
   box: { instanceId: "i-0123456789abcdef0", privateAddress: "10.40.1.23" },
   ports: { web: 8081, doors: { web: 9081, worker: 9082 }, postgres: 5433 },
   buckets: { files: "composable-staging-files", backups: "composable-staging-backups" },
-  sandbox: { functionName: "composable-staging-sandbox", securityGroupId: "sg-0abc1234def567890" },
-  checks: { functionName: "composable-staging-checks", repository: "composable-staging/checks" },
-  cloudfront: { distributionId: "E2EXAMPLE1ABCD", domain: "d1example.cloudfront.net" },
-  secrets: { path: "/composable-staging/secret/" },
-  image: {
-    repository: "ghcr.io/composable-os/products-host",
-    tokenParameter: "/composable-staging/secret/ghcr-token",
+  sandbox: {
+    functionPrefix: "composable-staging-sandbox",
+    securityGroupId: "sg-0abc1234def567890",
+    subnetIds: ["subnet-0abc1234def567890", "subnet-0abc1234def567891"],
+    roleArn: "arn:aws:iam::111122223333:role/composable-staging-sandbox",
   },
+  checks: { functionName: "composable-staging-checks", repository: "composable-staging/checks" },
+  cloudfront: {
+    fleet: { distributionId: "E2EXAMPLE1ABCD", domain: "d1example.cloudfront.net" },
+    clients: { distributionId: "E3EXAMPLE2ABCD", connectionGroupId: "cg_2exampleabcd" },
+  },
+  secrets: { path: "/composable-staging/secret/" },
+  image: { repository: "composable-staging/host" },
   logGroup: "/composable-staging/host",
 };
 
@@ -62,15 +69,18 @@ describe("the deployment contract", () => {
   it("reads a parameter that meets it", () => {
     expect(parseDeployment(JSON.stringify(staging), { name })).toEqual(staging);
     expect(
-      parseDeployment(JSON.stringify(staging), { name, lowest: 1, region: "ap-southeast-2" }),
+      parseDeployment(JSON.stringify(staging), { name, lowest: 2, region: "ap-southeast-2" }),
     ).toEqual(staging);
+    const noClients = { ...staging, cloudfront: { ...staging.cloudfront, clients: null } };
+    expect(parseDeployment(JSON.stringify(noClients), { name })).toEqual(noClients);
   });
 
   it("names every missing field", () => {
     expect(problemsOf(without("box.instanceId"))).toEqual(["box.instanceId is missing"]);
     expect(problemsOf(without("ports.doors"))).toEqual(["ports.doors is missing"]);
     expect(problemsOf(without("logGroup"))).toEqual(["logGroup is missing"]);
-    expect(problemsOf({ contract: 1 })).toHaveLength(10);
+    expect(problemsOf({ contract: 2 })).toHaveLength(10);
+    expect(problemsOf(without("sandbox.subnetIds"))).toEqual(["sandbox.subnetIds is missing"]);
   });
 
   it("names a malformed field and what it must be", () => {
@@ -117,20 +127,20 @@ describe("the deployment contract", () => {
   });
 
   it("names each change between the parameter's number and the release's", async () => {
-    // Contract 1 is the only one so far; a parameter at 0 is refused with contract 1's change
-    // when the number check is reached before the shape's.
+    // A contract 1 parameter (the module's first) is refused with contract 2's change, even for
+    // a release that asks only for 1: this code reads contract 2 or later.
     const error = (() => {
       try {
-        parseDeployment(JSON.stringify({ ...staging, contract: 0 }), { name, lowest: 1 });
+        parseDeployment(JSON.stringify({ ...staging, contract: 1 }), { name, lowest: 1 });
       } catch (e) {
         return e as DeploymentContractError;
       }
       return null;
     })();
     expect(error?.problems[0]).toBe(
-      "it meets contract 0; this release runs on contract 1 or later. Change the module:",
+      "it meets contract 1; this release runs on contract 2 or later. Change the module:",
     );
-    expect(error?.problems[1]).toMatch(/^contract 1: Write \/<name>\/deployment/);
+    expect(error?.problems[1]).toMatch(/^contract 2: Contract 2 .*sandbox.functionPrefix/);
   });
 
   it("checks what the schema cannot say", () => {
@@ -138,8 +148,13 @@ describe("the deployment contract", () => {
       "secrets.path must be under /composable-staging/ (got /composable-live/secret/)",
     ]);
     expect(
-      problemsOf({ ...staging, image: { ...staging.image, tokenParameter: "/other/token" } }),
-    ).toEqual(["image.tokenParameter must be under /composable-staging/ (got /other/token)"]);
+      problemsOf({ ...staging, sandbox: { ...staging.sandbox, functionPrefix: "other-sandbox" } }),
+    ).toEqual([
+      "sandbox.functionPrefix must start with the fleet's name composable-staging (got other-sandbox)",
+    ]);
+    expect(problemsOf({ ...staging, image: { repository: staging.checks.repository } })).toEqual([
+      "image.repository and checks.repository must be two repositories",
+    ]);
     expect(problemsOf({ ...staging, ports: { ...staging.ports, postgres: 8081 } })).toEqual([
       "ports.web and ports.postgres are both 8081: each needs a port of its own",
     ]);
@@ -163,6 +178,8 @@ describe("the deployment contract", () => {
     expect(fleetDirectory(name)).toBe("/srv/cos/composable-staging/");
     expect(fleetCredentialsFile(name)).toBe("/srv/cos/composable-staging/aws/credentials.json");
     expect(postgresPasswordParameter(staging)).toBe("/composable-staging/secret/postgres");
+    expect(fleetNetwork(name)).toBe("cos-composable-staging");
+    expect(sandboxFunctionName(staging, "acme")).toBe("composable-staging-sandbox-acme");
   });
 
   it("is the committed JSON Schema (pnpm --filter @composable-os/release contract-schema)", () => {

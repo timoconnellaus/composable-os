@@ -7,12 +7,17 @@
 //
 // The contract has a number. A release's manifest names the lowest number it runs on, and the
 // reader refuses a parameter whose number is lower, naming each change the module must make. A
-// number only ever adds: a module that meets contract N meets every lower one.
+// number only ever adds: a module that meets contract N meets every lower one. The one exception is
+// contract 2, which changed fields of contract 1 before any fleet ran on it (the module and the
+// engine were aligned, 2026-12-15): this code reads contract 2 or later only.
 import { type AwsCredentialProvider, awsFetch } from "@composable-os/aws";
 import { z } from "zod";
 
 /** The newest contract this code knows. */
-export const DEPLOYMENT_CONTRACT = 1;
+export const DEPLOYMENT_CONTRACT = 2;
+
+/** The oldest contract this code reads (contract 2 changed contract 1's fields; see above). */
+export const OLDEST_CONTRACT = 2;
 
 /**
  * What each contract number asks of the module beyond the one before it, said as the change to
@@ -20,6 +25,7 @@ export const DEPLOYMENT_CONTRACT = 1;
  */
 export const CONTRACT_CHANGES: Readonly<Record<number, string>> = Object.freeze({
   1: "Write /<name>/deployment with every field of contract 1 (docs/deploying-to-aws.md)",
+  2: "Contract 2 (docs/deploying-to-aws.md, Contract changes): sandbox.functionName becomes sandbox.functionPrefix and gains subnetIds and roleArn; cloudfront becomes cloudfront.fleet { distributionId, domain } and cloudfront.clients { distributionId, connectionGroupId } or null; image becomes { repository }, the host image's ECR repository in the account (no token)",
 });
 
 /** The schema file's name, in this package and among a release's files. */
@@ -51,6 +57,19 @@ export function fleetCredentialsFile(name: string): string {
   return `/srv/cos/${name}/aws/credentials.json`;
 }
 
+/** The fleet's Docker network on the box (the module's), where its Postgres answers as `postgres`. */
+export function fleetNetwork(name: string): string {
+  return `cos-${name}`;
+}
+
+/** A client's sandbox function (stage 69 decision 13): `<prefix>-<client>`. */
+export function sandboxFunctionName(
+  deployment: Pick<Deployment, "sandbox">,
+  client: string,
+): string {
+  return `${deployment.sandbox.functionPrefix}-${client}`;
+}
+
 /** The parameter holding the password of the fleet's Postgres administrative role. */
 export function postgresPasswordParameter(deployment: Pick<Deployment, "secrets">): string {
   return `${deployment.secrets.path}postgres`;
@@ -63,8 +82,6 @@ const port = z
 
 const text = (pattern: RegExp, error: string, description: string) =>
   z.string().regex(pattern, { error }).meta({ description });
-
-const parameterPath = /^(\/[A-Za-z0-9_.-]+)+$/;
 
 function deploymentSchema(strict: boolean) {
   const object = strict ? z.strictObject : z.object;
@@ -116,15 +133,29 @@ function deploymentSchema(strict: boolean) {
       ),
     }),
     sandbox: object({
-      functionName: text(
-        /^[A-Za-z0-9_-]{1,64}$/,
-        "must be a Lambda function name",
-        "The fleet's sandbox function (stage 69).",
+      functionPrefix: text(
+        /^[A-Za-z0-9_-]{1,40}$/,
+        "must be the start of a Lambda function name (40 characters at most)",
+        "What each client's sandbox function is named under: <functionPrefix>-<client> (stage 69 decision 13).",
       ),
       securityGroupId: text(
         /^sg-[0-9a-f]{8,17}$/,
         "must be a security group id (sg-…)",
-        "The security group the sandbox function's runs use.",
+        "The security group every sandbox function's runs use.",
+      ),
+      subnetIds: z
+        .array(
+          text(/^subnet-[0-9a-f]{8,17}$/, "must be a subnet id (subnet-…)", "A sandbox subnet."),
+        )
+        .min(1, { error: "must name at least one subnet" })
+        .meta({
+          description:
+            "The sandbox subnets every sandbox function runs in; sent with every change of a function's configuration.",
+        }),
+      roleArn: text(
+        /^arn:aws:iam::\d{12}:role\/[A-Za-z0-9+=,.@_/-]+$/,
+        "must be an IAM role ARN",
+        "The role every sandbox function runs as.",
       ),
     }),
     checks: object({
@@ -140,16 +171,32 @@ function deploymentSchema(strict: boolean) {
       ),
     }),
     cloudfront: object({
-      distributionId: text(
-        /^E[A-Z0-9]{5,20}$/,
-        "must be a CloudFront distribution id (E…)",
-        "The fleet's multi-tenant distribution, which client domains are tenants of.",
-      ),
-      domain: text(
-        /^[a-z0-9]+\.cloudfront\.net$/,
-        "must be the distribution's domain (….cloudfront.net)",
-        "The distribution's own domain.",
-      ),
+      fleet: object({
+        distributionId: text(
+          /^E[A-Z0-9]{5,20}$/,
+          "must be a CloudFront distribution id (E…)",
+          "The fleet distribution: the fleet's domain and every hostname under it.",
+        ),
+        domain: text(
+          /^[a-z0-9]+\.cloudfront\.net$/,
+          "must be the distribution's domain (….cloudfront.net)",
+          "The fleet distribution's own domain, which the deploy's smoke check goes through.",
+        ),
+      }),
+      clients: object({
+        distributionId: text(
+          /^E[A-Z0-9]{5,20}$/,
+          "must be a CloudFront distribution id (E…)",
+          "The multi-tenant distribution client domains are tenants of.",
+        ),
+        connectionGroupId: text(
+          /^[A-Za-z0-9_-]{1,128}$/,
+          "must be a CloudFront connection group id",
+          "The connection group a client domain's CNAME points at.",
+        ),
+      })
+        .nullable()
+        .meta({ description: "Client domains' distribution; null when the fleet has none." }),
     }),
     secrets: object({
       path: text(
@@ -160,14 +207,9 @@ function deploymentSchema(strict: boolean) {
     }),
     image: object({
       repository: text(
-        /^ghcr\.io\/[a-z0-9-]+(\/[a-z0-9._-]+)+$/,
-        "must be a GHCR repository (ghcr.io/<owner>/<name>)",
-        "Where the box pulls the host image from, by digest.",
-      ),
-      tokenParameter: text(
-        parameterPath,
-        "must be a parameter name",
-        "The SecureString parameter holding the read-only token for the image's repository.",
+        /^(?!.*\.dkr\.ecr\.)[a-z0-9]+([._-][a-z0-9]+)*(\/[a-z0-9]+([._-][a-z0-9]+)*)*$/,
+        "must be an ECR repository name, without the registry",
+        "The fleet's ECR repository the deploy copies the host image into, by digest, and the box pulls it from with its own role.",
       ),
     }),
     logGroup: text(
@@ -213,7 +255,7 @@ export class DeploymentContractError extends Error {
 export interface ReadDeploymentOptions {
   /** The fleet's name prefix (`composable-staging`). */
   name: string;
-  /** The lowest contract the release runs on (its manifest's `contract`). Default 1. */
+  /** The lowest contract the release runs on (its manifest's `contract`); never below OLDEST_CONTRACT. */
   lowest?: number;
   /** The region `cos` reads the parameter in; when given, the parameter must name the same. */
   region?: string;
@@ -240,7 +282,7 @@ export function parseDeployment(value: string, options: ReadDeploymentOptions): 
   if (!FLEET_NAME.test(options.name)) {
     throw new Error(`${JSON.stringify(options.name)} is not a fleet name (composable-staging)`);
   }
-  const lowest = options.lowest ?? 1;
+  const lowest = Math.max(options.lowest ?? OLDEST_CONTRACT, OLDEST_CONTRACT);
   if (lowest > DEPLOYMENT_CONTRACT) {
     throw new DeploymentContractError(parameter, [
       `this release runs on contract ${lowest}, which this cos does not know (it knows up to ${DEPLOYMENT_CONTRACT}): use the cos of the release`,
@@ -295,10 +337,13 @@ export function parseDeployment(value: string, options: ReadDeploymentOptions): 
   if (!deployment.secrets.path.startsWith(own)) {
     problems.push(`secrets.path must be under ${own} (got ${deployment.secrets.path})`);
   }
-  if (!deployment.image.tokenParameter.startsWith(own)) {
+  if (!deployment.sandbox.functionPrefix.startsWith(options.name)) {
     problems.push(
-      `image.tokenParameter must be under ${own} (got ${deployment.image.tokenParameter})`,
+      `sandbox.functionPrefix must start with the fleet's name ${options.name} (got ${deployment.sandbox.functionPrefix})`,
     );
+  }
+  if (deployment.image.repository === deployment.checks.repository) {
+    problems.push("image.repository and checks.repository must be two repositories");
   }
   const ports = [
     ["ports.web", deployment.ports.web],
