@@ -178,6 +178,16 @@ A client repo (stage 24)
                                          shifts at once and names it; a dry run unless --apply;
                                          staff are invited first, never made (docs/importing.md)
 
+Reviewing the running app (stage 98; local development and staging only)
+  cos review start|stop [--host <url>]   open or close a review in this checkout; the host is the
+                                         local dev server unless --host names a staging client
+  cos review wait|list|show|move|reply|ask
+                                         the reviewer's comments, as an agent: wait for what is
+                                         new, read one with its thread, move it to seen, working
+                                         or fixed, reply, or ask the reviewer (cos review --help)
+  cos review hooks install|uninstall     Claude Code hooks: new comments after each tool call, and
+                                         a Stop hook that waits for the next one
+
 Installing a product with no client repo
   cos install [options]                  install, or repair an existing install (idempotent);
                                          on Postgres, its connection string from ${DATABASE_URL_ENV}
@@ -2179,6 +2189,15 @@ async function runCommand(argv: string[], deps: Deps): Promise<number> {
   if (argv[0] === "subscriptions") return subscriptions(argv.slice(1), deps);
   if (argv[0] === "rostering") return rostering(argv.slice(1), deps);
   if (argv[0] === "ext") return ext(argv.slice(1), deps);
+  if (argv[0] === "review") {
+    const { runReview } = await import("./review/run.ts");
+    return runReview(argv.slice(1), {
+      io: deps.io,
+      env: deps.env as Record<string, string | undefined>,
+      ...(deps.fetch ? { fetch: deps.fetch } : {}),
+      ...(process.argv[1] ? { script: process.argv[1] } : {}),
+    });
+  }
   if (argv[0] === "fleet")
     return (await import("./fleet/run.ts")).runFleetCommand(argv.slice(1), deps);
   if (argv[0] === "client") {
