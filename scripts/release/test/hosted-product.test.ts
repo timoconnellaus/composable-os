@@ -8,6 +8,7 @@ import { DEFAULT_HOST, FLEET_HOST, HOSTED_PACKS_LEFT_OUT, hosts } from "@composa
 import { defineHost, type HostDefinition } from "@composable-os/product";
 import { repositoryPackIds } from "@composable-os/product/packs";
 import {
+  DEPLOYMENT_CONTRACT_SCHEMA_FILE,
   formatSums,
   isFleetWorker,
   parseSums,
@@ -227,7 +228,13 @@ describe("a release of every product (build-release.ts --hosts all)", () => {
   });
 
   /** A folder as build-release.ts writes it for one product. */
-  async function part(root: string, product: string, version: string, tag = "") {
+  async function part(
+    root: string,
+    product: string,
+    version: string,
+    tag = "",
+    schema = '{"title":"the contract"}',
+  ) {
     const dir = join(root, product);
     mkdirSync(dir, { recursive: true });
     const names = releaseAssetNames(product, version);
@@ -235,12 +242,14 @@ describe("a release of every product (build-release.ts --hosts all)", () => {
     const manifest = `{"product":"${product}"}`;
     writeFileSync(join(dir, names.bundle), bundle);
     writeFileSync(join(dir, names.manifest), manifest);
+    writeFileSync(join(dir, DEPLOYMENT_CONTRACT_SCHEMA_FILE), schema);
     writeFileSync(
       join(dir, names.sums),
       formatSums(
         new Map([
           [names.bundle, await sha256Hex(bundle)],
           [names.manifest, await sha256Hex(manifest)],
+          [DEPLOYMENT_CONTRACT_SCHEMA_FILE, await sha256Hex(schema)],
         ]),
       ),
     );
@@ -258,10 +267,12 @@ describe("a release of every product (build-release.ts --hosts all)", () => {
       "composable-os-composable-1.2.0.tar.gz",
       "composable-os-crm-1.2.0.manifest.json",
       "composable-os-crm-1.2.0.tar.gz",
+      "deployment-contract.schema.json",
     ]);
     const listed = parseSums(readFileSync(join(out, "SHA256SUMS"), "utf8"));
     expect(readFileSync(join(out, "SHA256SUMS"), "utf8")).toBe(sums);
-    expect(listed.size).toBe(4);
+    // The contract's schema, which every part carries alike, is listed once.
+    expect(listed.size).toBe(5);
     for (const [name, digest] of listed) {
       expect(await sha256Hex(new Uint8Array(readFileSync(join(out, name))))).toBe(digest);
     }
@@ -284,5 +295,15 @@ describe("a release of every product (build-release.ts --hosts all)", () => {
     await expect(mergeReleaseParts([crm, other], "1.2.0", out)).rejects.toThrow(/holds/);
     await expect(mergeReleaseParts([crm], "1.3.0", out)).rejects.toThrow(/holds/);
     await expect(mergeReleaseParts([crm, crm], "1.2.0", out)).rejects.toThrow(/twice/);
+    const unlike = await part(
+      mkdtempSync(join(tmpdir(), "cos-merge-")),
+      "composable",
+      "1.2.0",
+      "",
+      '{"title":"another"}',
+    );
+    await expect(mergeReleaseParts([crm, unlike], "1.2.0", out)).rejects.toThrow(
+      /deployment-contract.schema.json differs between the parts/,
+    );
   });
 });

@@ -8,6 +8,7 @@ export * from "./bundle.ts";
 export * from "./cloudflare.ts";
 export * from "./database.ts";
 export * from "./deploy.ts";
+export * from "./deployment-contract.ts";
 export * from "./fleet.ts";
 export * from "./gateway.ts";
 export * from "./github.ts";
