@@ -130,8 +130,11 @@ export function toRequest(req: IncomingMessage, options: RequestOptions): Reques
     else headers.set(name, value);
   }
   stampCallerAddress(headers, callerAddressOf(req, options.callerAddressHeader));
+  // Behind the trusted proxy only: CloudFront reaches the box over plain HTTP and says the
+  // viewer's scheme in its own header; without it the request's origin would be http:// and every
+  // write from the site's own https:// pages would fail the same-origin rule.
   const forwarded = options.callerAddressHeader
-    ? firstAddress(req.headers["x-forwarded-proto"])
+    ? firstAddress(req.headers["cloudfront-forwarded-proto"] ?? req.headers["x-forwarded-proto"])
     : null;
   const protocol = forwarded === "https" || forwarded === "http" ? forwarded : options.protocol;
   const url = new URL(req.url ?? "/", `${protocol ?? "http"}://${req.headers.host ?? "localhost"}`);
