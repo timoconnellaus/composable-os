@@ -41,8 +41,8 @@ const GOLDEN = join(HERE, "testdata", "golden-manifest.json");
 
 // The fixture host, the build's own (stage 92 Part D).
 const PRODUCT = hosts[BUILD_HOST] as HostDefinition;
-const OPERATOR_DIR = "apps/operator";
-const OPERATOR = `${PRODUCT.names.resourcePrefix}operator`;
+const OPERATOR_DIR = "apps/checks";
+const OPERATOR = `${PRODUCT.names.resourcePrefix}checks`;
 const DEMO = join(HERE, "testdata", "products", "demo", "product.ts");
 
 async function fixtureManifest(version = "1.0.0", product = PRODUCT): Promise<ReleaseManifest> {
@@ -78,7 +78,6 @@ describe("release manifest", () => {
     expect(manifest.product).toBe("demo");
     expect(manifest.productLabel).toBe("Demo");
     const names = manifest.workers.map((w) => w.name);
-    expect(names).toContain("demo-operator");
     expect(names).toContain("demo-checks");
     expect(names.filter((n) => !n.startsWith("demo-"))).toEqual([]);
     expect(names.filter((n) => n.startsWith("demo-gatekeeper-")).length).toBeGreaterThan(0);

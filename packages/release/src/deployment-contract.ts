@@ -14,7 +14,14 @@ import { type AwsCredentialProvider, awsFetch } from "@composable-os/aws";
 import { z } from "zod";
 
 /** The newest contract this code knows. */
-export const DEPLOYMENT_CONTRACT = 2;
+export const DEPLOYMENT_CONTRACT = 3;
+
+/**
+ * The lowest contract a release built by this code runs on: its manifest's `contract`. Contract
+ * 3's `mail` is read when the parameter has it; on contract 2 `cos client add` gives a client no
+ * sender on the fleet's mail domain, and says so.
+ */
+export const RELEASE_CONTRACT = 2;
 
 /** The oldest contract this code reads (contract 2 changed contract 1's fields; see above). */
 export const OLDEST_CONTRACT = 2;
@@ -26,6 +33,7 @@ export const OLDEST_CONTRACT = 2;
 export const CONTRACT_CHANGES: Readonly<Record<number, string>> = Object.freeze({
   1: "Write /<name>/deployment with every field of contract 1 (docs/deploying-to-aws.md)",
   2: "Contract 2 (docs/deploying-to-aws.md, Contract changes): sandbox.functionName becomes sandbox.functionPrefix and gains subnetIds and roleArn; cloudfront becomes cloudfront.fleet { distributionId, domain } and cloudfront.clients { distributionId, connectionGroupId } or null; image becomes { repository }, the host image's ECR repository in the account (no token)",
+  3: "Contract 3 (docs/deploying-to-aws.md, Contract changes): mail { domain }, the fleet's mail domain (its SES identity's, var.mail_domain), or null when the fleet sends no mail",
 });
 
 /** The schema file's name, in this package and among a release's files. */
@@ -217,6 +225,19 @@ function deploymentSchema(strict: boolean) {
       "must be a CloudWatch log group name",
       "The fleet's log group.",
     ),
+    mail: object({
+      domain: text(
+        /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/,
+        "must be a lowercase domain",
+        "The fleet's mail domain: its SES identity's (Easy DKIM, MAIL FROM mail.<domain>); each client sends from <client>.<domain> (stage 71).",
+      ),
+    })
+      .nullable()
+      .optional()
+      .meta({
+        description:
+          "Contract 3: the fleet's mail; null when it sends none. Required from contract 3, absent on contract 2.",
+      }),
   }).meta({
     title: "Composable OS deployment contract",
     description:
@@ -333,6 +354,9 @@ export function parseDeployment(value: string, options: ReadDeploymentOptions): 
   }
   const deployment = result.data as Deployment;
   const problems: string[] = [];
+  if (deployment.contract >= 3 && deployment.mail === undefined) {
+    problems.push("mail is missing (contract 3: { domain } or null)");
+  }
   const own = `/${options.name}/`;
   if (!deployment.secrets.path.startsWith(own)) {
     problems.push(`secrets.path must be under ${own} (got ${deployment.secrets.path})`);

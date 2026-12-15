@@ -83,14 +83,12 @@ import {
   BACKUP_QUESTION,
   closeDatabases,
   databaseUrl,
-  FLEET_DATABASE_URL_ENV,
   findDeployment,
   openDeploymentDatabase,
   originOf,
   postgresMigrationPlan,
   RESTORED_QUESTION,
   refuseConnectionStringArgs,
-  STAGING_DATABASE_URL_ENV,
   untouchedDatabaseNote,
 } from "./postgres-deployment.ts";
 
@@ -218,76 +216,20 @@ A product repository (stage 92; a group of products deployed together, built lik
                                          the platform version and commit (--platform-source: an
                                          unreleased platform's checkout, as the platform's CI runs)
 
-A host of many clients (stage 66; docs/deploying.md "A host of many clients")
-  cos fleet keys --env <live|staging> --out <file>
-                                         the deployment's keys, written only to <file> (mode
-                                         0600, refused inside a git working tree), never printed
-  cos fleet install --env <e> --keys-file <f> --callback-hostname <h> --domain <d>
-                    [--location <hint>] [--ai on|off] [--zone z] [--attach custom-domains|wildcard]
-                                         the host, its registry, the operator's Worker and
-                                         cos-front, with every binding a fleet needs
-                                         (--location and --ai at the first install only); learns
-                                         the domain's zone and attaches the callback hostname
-                                         and the CNAME target of clients' own domains
-  cos fleet upgrade --env <e> --keys-file <f> [--version x.y.z] [--dry-run] [--yes]
-                    [--backup-taken]
-                                         after the provider's backup (--backup-taken), every
-                                         client paused and migrated in one transaction each (a
-                                         failed one left as it was, paused), the Workers uploaded
-                                         once, smoke checked, resumed; live only after staging
-                                         (--skip-staging, deliberately); staging's state is read
-                                         with ${STAGING_DATABASE_URL_ENV}
-  Both fleet commands and cos client read the fleet's connection string from
-  ${FLEET_DATABASE_URL_ENV} (one client's is ${DATABASE_URL_ENV}).
-  cos client add <id> --product <id> [--add <pack>]… [--name n] [--env e] [--tier t]
-                    [--location oc] [--setting NAME=VALUE]… [--dry-run]
-                                         a client running a product, with what it adds: its
-                                         registry rows, its database made and
-                                         migrated, its staff and builder preview hostnames
-                                         attached (a desk one with --desk; a web one, on its own
-                                         domain and unverified, with --web-hostname); no upload.
-                                         --staff-hostname on its own domain: unverified, with
-                                         <id>-admin.<domain> its address until verified (and
-                                         --desk then beside it); no first admin until then
-  cos client preview <id>                a client added before stage 87 gets its builder's
-                                         preview hostname, <id>-preview.<domain>
-  cos client hostname add|verify|remove <id> <hostname> [--surface web|staff|desk],
-  cos client hostname list <id>
-                                         a hostname on a client's own domain: its web hostname
-                                         (cos-front), or a staff or desk one (cos-app, its
-                                         address once verified): added unverified with the DNS
-                                         records it needs, verified once Cloudflare reports it
-                                         active and its TXT names the client
-  cos client pause|resume <id>, cos client list
-  cos client secret set|remove <id> <NAME> [--value-file f]
-                                         a client's given secret, sealed (this command cannot
-                                         read one back)
-  cos client export <id> [--out <dir>] [--leaving]
-                                         its database, files and extension workspace (and with
-                                         --out its secrets) for a move or a leaving client; kept
-                                         90 days in the host
-  cos client import <id> --from <dir>    an export brought in as a new, imported client, its
-                                         extension workspace with it
-  cos client remove <id>                 exported (kept 90 days), then erased; its id is never
-                                         used again
-  cos client sender add|verify|unverify|remove <id> <domain>
-                                         a client's sender domains (added unverified; verify is
-                                         your confirmation it is onboarded to Email Sending)
-  cos client setting list|set|unset <id> [NAME] [value]
-                                         a running client's settings: COS_ADDITIONS (only
-                                         wider), API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS,
-                                         APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME,
-                                         COS_BUILD_MONTHLY_USD (the builder's
-                                         monthly allowance, US dollars)
-  cos client first-admin-token --staff-hostname <host>
-                                         on your own machine, never in CI (refused there): a first
-                                         admin's setup token, its link to send and its SHA-256
-  cos client first-admin <id> --email <address> --token-sha256 <sha256>
-                                         who may make its first account: only the token's hash is
-                                         kept, and nothing of it or the address is printed (add
-                                         takes --admin <email> --admin-token-sha256 <sha256> and
-                                         --label <name>); --print-link makes a token and prints
-                                         the link instead, at a terminal only (refused in CI)
+A host of many clients on AWS (stage 70; docs/deploying-to-aws.md, cos fleet --help)
+  cos fleet install --env <live|staging> --domain <d> --callback-hostname <h> [--version x.y.z]
+  cos fleet upgrade --env <e> [--version x.y.z] [--again]
+  cos fleet rollback --env <e> [--yes], cos fleet status --env <e>
+                                         a release on the fleet's box through SSM, from the
+                                         module's /<name>/deployment; AWS keys from the
+                                         environment
+  cos client add <id> --product <id> [--add <pack>]… [--name n] [--env e]
+                                         a client running a product: its registry rows, its
+                                         schema, its sandbox function and its sender
+  cos client hostname add|verify|remove|list, sender add|verify|unverify|remove,
+  cos client pause|resume|list|remove, secret set|remove, setting list|set|unset,
+  cos client export, product set, preview, first-admin, first-admin-token
+                                         each over SSM; cos fleet --help gives every flag
   Each asks for the client's id before removing or overwriting (or --yes); a re-run after a
   failure carries on where it stopped.
 
@@ -575,7 +517,7 @@ export interface Session extends ReleaseSource {
   accountId: string;
 }
 
-/** The staging check's throwaway products' ids start with this (scripts/fleet-staging-check.mjs). */
+/** Throwaway products' ids start with this (the Cloudflare fleet staging check, deleted in stage 70). */
 export const THROWAWAY_PRODUCT_PREFIX = "cosstg-";
 
 /**
@@ -597,8 +539,8 @@ export function throwawayProblem(product: HostDefinition): string | null {
 /** `--host`, or the default product. */
 export function productOf(flags: Flags, deps: Deps): HostDefinition {
   warnRenamedFlags(flags, deps.io);
-  // A host this cos does not carry, by its names in a file: the staging check's throwaway one
-  // (.github/workflows/fleet-staging-check.yml), whose release is built for it. Names only.
+  // A host this cos does not carry, by its names in a file (a throwaway host whose release is
+  // built for it). Names only.
   const file = str(flags, "host-file");
   if (file) {
     if (str(flags, "host")) throw new CliError("--host and --host-file: give one");

@@ -16,15 +16,37 @@
 //                others go on); its version recorded in the registry
 //   clients      the clients of this environment, by id and status
 //   op           one operator action as the operator's Worker took it (`{ "action": … }` on stdin),
-//                for the client commands over SSM (stage 70 step 5)
+//                for the client commands over SSM (stage 70 step 5); `"migrations": "release"`
+//                names this release's own migrations, which `cos` never sends (they are too big
+//                for a command's text)
+//   registry     the client commands' registry statements over SSM (stage 70 step 5): one
+//                statement, or several as one transaction (`{ statements, batch }` on stdin,
+//                operator-wire.ts); only this process writes the registry
+//   release      what this release's Postgres files are: its migrations' names, the breaking ones
+//                (BREAKING_MARK) and the baseline's version
+//   serve        (cos.mjs) the same commands as requests on a Unix socket, for one client command
+//                of `cos`'s many calls: started by the first call, gone after a quiet minute
 //
 // Each prints one line `COS-RESULT <json>` on stdout, which `cos` reads back from the command's
 // output; everything else it prints is for the person. It exits 1 when what it was asked failed
 // (a client's migration among them), 2 when it was asked wrongly.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { createServer } from "node:http";
 import { join, relative, sep } from "node:path";
+import type { Bucket } from "@composable-os/db/bucket";
+import {
+  fromWire,
+  RELEASE_MIGRATIONS,
+  type RegistryAnswer,
+  type RegistryRequest,
+  toWire,
+} from "@composable-os/db/operator-wire";
 import { createPostgresPool } from "@composable-os/db/postgres";
-import { baselineFrom, splitPostgresStatements } from "@composable-os/db/postgres-files";
+import {
+  baselineFrom,
+  isBreakingMigration,
+  splitPostgresStatements,
+} from "@composable-os/db/postgres-files";
 import {
   clientDatabase,
   clientSchemaName,
@@ -42,11 +64,20 @@ import {
   registryStatements,
 } from "@composable-os/db/postgres-operator";
 import { listClients, recordSchemaVersion } from "@composable-os/db/registry-writes";
+import type { S3BucketSettings } from "@composable-os/db/s3-bucket";
 
 /** The line `cos` reads an operator command's answer from. */
 export const RESULT_PREFIX = "COS-RESULT ";
 
-export const OPERATOR_COMMANDS = ["prepare", "preflight", "migrate", "clients", "op"] as const;
+export const OPERATOR_COMMANDS = [
+  "prepare",
+  "preflight",
+  "migrate",
+  "clients",
+  "op",
+  "registry",
+  "release",
+] as const;
 export type OperatorCommand = (typeof OPERATOR_COMMANDS)[number];
 
 export interface OperatorSettings {
@@ -56,6 +87,34 @@ export interface OperatorSettings {
   environment: string;
   /** Where the image keeps packages/db/postgres (COS_POSTGRES_DIR). */
   postgresDir: string;
+  /**
+   * The fleet's bucket (COS_BUCKET and the rest, as the host reads them): a client's files, and
+   * under `exports/` its exports (`cos client export`, and `remove`'s export kept 90 days). Absent:
+   * the `op` actions on files and exports are refused.
+   */
+  bucket?: S3BucketSettings | null;
+}
+
+/** Where a fleet's exports are in its bucket (the module's lifecycle rule keeps them 90 days). */
+export const EXPORTS_PREFIX = "exports/";
+
+/** A bucket seen under a key prefix: keys in and out are without it. */
+export function prefixedBucket(bucket: Bucket, prefix: string): Bucket {
+  return {
+    head: (key) => bucket.head(`${prefix}${key}`).then((o) => o && { ...o, key }),
+    get: (key) => bucket.get(`${prefix}${key}`).then((o) => o && Object.assign(o, { key })),
+    put: (key, value, options) =>
+      bucket.put(`${prefix}${key}`, value, options).then((o) => o && { ...o, key }),
+    delete: (keys) =>
+      bucket.delete((Array.isArray(keys) ? keys : [keys]).map((k) => `${prefix}${k}`)),
+    async list(options = {}) {
+      const listed = await bucket.list({ ...options, prefix: `${prefix}${options.prefix ?? ""}` });
+      return {
+        ...listed,
+        objects: listed.objects.map((o) => ({ ...o, key: o.key.slice(prefix.length) })),
+      };
+    },
+  };
 }
 
 /** The Postgres files of the release, by their path under packages/db/postgres. */
@@ -71,6 +130,15 @@ export function readPostgresDir(dir: string): Record<string, string> {
   };
   walk(dir);
   return out;
+}
+
+/** The names of the release's breaking migrations (BREAKING_MARK), in name order. */
+export function breakingMigrations(files: Readonly<Record<string, string>>): string[] {
+  return Object.keys(files)
+    .filter((name) => /^migrations\/\d{4}_[\w.-]+\.sql$/.test(name))
+    .filter((name) => isBreakingMigration(files[name] as string))
+    .sort()
+    .map((name) => name.slice("migrations/".length));
 }
 
 /** The migrations after the baseline, in name order, each split into its statements. */
@@ -146,6 +214,16 @@ export async function runOperator(
   const files = readPostgresDir(settings.postgresDir);
   const registrySql = files["registry.sql"];
   if (!registrySql) throw new OperatorUsage(`${settings.postgresDir} holds no registry.sql`);
+  if (command === "release") {
+    return {
+      ok: true,
+      result: {
+        migrations: releaseMigrations(files).map((m) => m.name),
+        breaking: breakingMigrations(files),
+        baseline: baselineFrom(files).version,
+      },
+    };
+  }
   const database =
     command === "prepare" || command === "migrate"
       ? await ensureDatabase(settings.databaseUrl)
@@ -154,6 +232,7 @@ export async function runOperator(
   const connection = hyperdriveConnection(binding);
   try {
     if (command === "op") return await operatorAction(settings, binding, files, input);
+    if (command === "registry") return await registryCommand(connection, input);
     const prepared =
       command === "prepare" || command === "migrate"
         ? await prepareFleetDatabase(connection, registrySql)
@@ -177,6 +256,7 @@ export async function runOperator(
     if (command === "preflight") {
       const supported = supportedContracts(args);
       const known = new Set(migrations.map((m) => m.name));
+      const breaking = new Set(breakingMigrations(files));
       const out = [];
       for (const client of clients) {
         const db = clientDatabase(connection, client.id);
@@ -192,12 +272,15 @@ export async function runOperator(
           schema: level.schemaVersion !== null,
           unknownMigrations: unknown,
           pending: migrations.map((m) => m.name).filter((n) => !applied.includes(n)),
+          breaking: migrations
+            .map((m) => m.name)
+            .filter((n) => !applied.includes(n) && breaking.has(n)),
           incompatible: extensions
             .filter((e) => supported !== null && !supported.includes(e.contractVersion))
             .map((e) => ({ id: e.id, contractVersion: e.contractVersion, status: e.status })),
         });
       }
-      return { ok: true, result: { clients: out } };
+      return { ok: true, result: { clients: out, breaking: [...breaking] } };
     }
     // migrate: every client, each all or nothing; one failing does not stop the others.
     const outcomes: ClientOutcome[] = [];
@@ -298,6 +381,14 @@ async function operatorAction(
   } catch {
     throw new OperatorUsage("op takes one JSON action on stdin");
   }
+  // `cos` names this release's own migrations rather than sending every file's text.
+  if (
+    body &&
+    typeof body === "object" &&
+    (body as { migrations?: unknown }).migrations === RELEASE_MIGRATIONS
+  ) {
+    body = { ...(body as object), migrations: releaseMigrations(files) };
+  }
   // A token of this process's own: the handler's check is for a caller over the network, and
   // here the caller is the process itself.
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
@@ -306,9 +397,8 @@ async function operatorAction(
     HYPERDRIVE: binding,
     COS_HOST_ENVIRONMENT: settings.environment,
     COS_OPERATOR_TOKEN: token,
-    // Files and exports are the client commands' (step 5), with the fleet's bucket.
-    BLOBS: unavailableBucket,
-    EXPORTS: unavailableBucket,
+    // Files and exports: the fleet's bucket, exports under their prefix.
+    ...(await fleetBuckets(settings)),
   };
   const response = await operatorFetch(
     new Request("http://operator/op", {
@@ -323,14 +413,130 @@ async function operatorAction(
   return { ok: response.ok, result };
 }
 
-/** The buckets the `op` actions on files need: stage 70 step 5 gives them the fleet's bucket. */
+/** No bucket named (a test, a box before COS_BUCKET): the `op` actions on files refused. */
 const unavailableBucket = new Proxy(
   {},
   {
     get() {
-      throw new Error(
-        "files and exports go through the client commands over SSM (stage 70 step 5)",
-      );
+      throw new Error("this operator has no bucket (COS_BUCKET is not set)");
     },
   },
 );
+
+async function fleetBuckets(
+  settings: OperatorSettings,
+): Promise<{ BLOBS: Bucket; EXPORTS: Bucket }> {
+  if (!settings.bucket) {
+    return { BLOBS: unavailableBucket as Bucket, EXPORTS: unavailableBucket as Bucket };
+  }
+  const { s3Bucket } = await import("@composable-os/db/s3-bucket");
+  const blobs = s3Bucket(settings.bucket);
+  return { BLOBS: blobs, EXPORTS: prefixedBucket(blobs, EXPORTS_PREFIX) };
+}
+
+/**
+ * `registry`: the client commands' statements on the registry (stage 70 step 5), run by this
+ * process, the only one that writes it. One statement answers its rows; several are one
+ * transaction holding the registry's lock (`registryStatements`' batch), all or none.
+ */
+async function registryCommand(
+  connection: Parameters<typeof registryDb>[0],
+  input: string,
+): Promise<{ ok: boolean; result: unknown }> {
+  let request: RegistryRequest;
+  try {
+    request = fromWire(JSON.parse(input)) as RegistryRequest;
+  } catch {
+    throw new OperatorUsage("registry takes { statements, batch } on stdin");
+  }
+  const statements = Array.isArray(request?.statements) ? request.statements : [];
+  if (
+    !statements.length ||
+    statements.some((s) => typeof s?.sql !== "string" || !Array.isArray(s.values))
+  ) {
+    throw new OperatorUsage("registry takes { statements: [{ sql, values }], batch }");
+  }
+  const registry = registryStatements(registryDb(connection));
+  const prepared = statements.map((s) => registry.prepare(s.sql).bind(...s.values));
+  if (request.batch) {
+    await registry.batch(prepared);
+    const answers: RegistryAnswer[] = prepared.map(() => ({ results: [], changes: 0 }));
+    return { ok: true, result: { answers } };
+  }
+  if (prepared.length !== 1) throw new OperatorUsage("one statement, or a batch");
+  const ran = await (prepared[0] as (typeof prepared)[number]).all();
+  const answers: RegistryAnswer[] = [
+    { results: toWire(ran.results) as unknown[], changes: ran.meta.changes },
+  ];
+  return { ok: true, result: { answers } };
+}
+
+/** How long `serve` waits for another request before it ends (a client command's calls are close). */
+export const SERVE_IDLE_MS = 60_000;
+
+/**
+ * `serve`: the operator's commands as requests on a Unix socket (`POST /` of `{ command, args,
+ * input }`, answered `{ ok, result }` or `{ ok: false, error }`), one at a time, for the many calls
+ * of one client command: each is then one SSM command and no process start. It ends after
+ * `idleMs` with no request, or on SIGTERM. Only root on the box reaches the socket (its directory
+ * is the containers' user's, mode 0700).
+ */
+export function serveOperator(
+  settings: OperatorSettings,
+  socket: string,
+  idleMs = SERVE_IDLE_MS,
+): Promise<void> {
+  rmSync(socket, { force: true });
+  let queue: Promise<unknown> = Promise.resolve();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  return new Promise((resolve, reject) => {
+    const server = createServer((request, response) => {
+      const chunks: Buffer[] = [];
+      request.on("data", (c: Buffer) => chunks.push(c));
+      request.on("end", () => {
+        queue = queue.then(async () => {
+          let answer: { ok: boolean; result?: unknown; error?: string; usage?: boolean };
+          try {
+            const call = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+              command?: unknown;
+              args?: unknown;
+              input?: unknown;
+            };
+            const args = Array.isArray(call.args) ? call.args.map(String) : [];
+            answer = await runOperator(
+              settings,
+              String(call.command ?? ""),
+              args,
+              typeof call.input === "string" ? call.input : "",
+            );
+          } catch (error) {
+            answer = {
+              ok: false,
+              error: (error as Error).message,
+              usage: error instanceof OperatorUsage,
+            };
+          }
+          response.writeHead(200, { "content-type": "application/json" });
+          response.end(JSON.stringify(answer));
+          idle();
+        });
+      });
+    });
+    const stop = () => {
+      server.close(() => {
+        rmSync(socket, { force: true });
+        resolve();
+      });
+    };
+    const idle = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(stop, idleMs);
+    };
+    process.once("SIGTERM", stop);
+    server.on("error", reject);
+    server.listen(socket, () => {
+      console.log(`cos operator: serving on ${socket}`);
+      idle();
+    });
+  });
+}

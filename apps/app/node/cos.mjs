@@ -5,7 +5,10 @@
 //
 //   cos web | worker | connections | all     the host in that role (node/main.mjs with COS_ROLE)
 //   cos operator <command> [args]            the operator process, once (src/node/operator.ts):
-//                                            prepare, preflight, migrate, clients, op (stdin)
+//                                            prepare, preflight, migrate, clients, release, op and
+//                                            registry (stdin)
+//   cos operator serve <socket>              the same commands on a Unix socket, for the many
+//                                            calls of one client command (stage 70 step 5)
 //
 // The operator reads DATABASE_URL (the fleet's administrative role), COS_HOST_ENVIRONMENT and
 // COS_POSTGRES_DIR (where the image keeps packages/db/postgres), prints its answer as one line
@@ -27,12 +30,22 @@ if (ROLES.includes(what ?? "")) {
     environment: process.env.COS_HOST_ENVIRONMENT ?? "",
     postgresDir:
       process.env.COS_POSTGRES_DIR ?? fileURLToPath(new URL("../../../postgres", import.meta.url)),
+    // The fleet's bucket, read as the host reads it (settings.ts): files and exports.
+    bucket: server.bucketSettings(process.env),
   };
   if (!settings.databaseUrl) {
     console.error("cos operator: DATABASE_URL is not set");
     process.exit(2);
   }
-  const input = command === "op" ? readFileSync(0, "utf8") : "";
+  if (command === "serve") {
+    if (!args[0]) {
+      console.error("usage: cos operator serve <socket>");
+      process.exit(2);
+    }
+    await server.serveOperator(settings, args[0]);
+    process.exit(0);
+  }
+  const input = command === "op" || command === "registry" ? readFileSync(0, "utf8") : "";
   try {
     const { ok, result } = await server.runOperator(settings, command, args, input);
     console.log(`${server.OPERATOR_RESULT_PREFIX}${JSON.stringify({ ok, result })}`);

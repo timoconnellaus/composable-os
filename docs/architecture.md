@@ -134,7 +134,15 @@ gatekeepers.
   version; the **operator process** (the image run once, `operator migrate`, the operator's
   Worker's code over a pool) migrating the database; connections, worker and web restarted as
   systemd units on the Docker network `cos-<name>` beside the module's Postgres, logging through
-  `awslogs`; the smoke check through CloudFront; `/<name>/release` recorded.
+  `awslogs`; the smoke check through CloudFront; `/<name>/release` recorded. `cos client`
+  (stage 70 step 5) reaches the registry and the clients' schemas only through SSM, each
+  statement to the operator process in a session container on the box
+  (`packages/release/src/aws/operator.ts`); `client add` makes the client's sandbox function and
+  its sender `<client>.<mail domain>` (contract 3), `sender add` an SES identity tagged with the
+  fleet, `hostname add` a CloudFront distribution tenant on the clients distribution
+  (`create-composable-os/src/fleet/aws-edge.ts`); `cos fleet rollback` and `status`. A migration
+  marked `-- cos: breaking` stops the processes before it runs and bars a rollback across it
+  (`scripts/check-migrations.mjs` in `pnpm lint`).
 
 #### Distribution and updates (stage 8)
 
@@ -256,8 +264,9 @@ client's id.
   (`packages/release/src/fleet.ts`: the database through `HYPERDRIVE` with `COS_REGISTRY`, the fan-out and parking queues with their consumers and DLQs, the parking ledger's class, the
   host's keys from the operator's keys file); staging is a second fleet deployment named
   `-staging`. `cos` writes the registry with the fleet's connection string (`COS_FLEET_DATABASE_URL`,
-  `@composable-os/db/registry-writes`) and reaches clients' schemas through the operator's Worker
-  (`apps/operator`, answering a token set per command): `cos client add`, `cos fleet upgrade`
+  `@composable-os/db/registry-writes`) and reached clients' schemas through the operator's Worker
+  (`apps/operator`, deleted in stage 70 step 4: on AWS the operator process in the host image, sent
+  each statement through SSM, `packages/release/src/aws/operator.ts`): `cos client add`, `cos fleet upgrade`
   (after `--backup-taken`: pause, migrate each client in a transaction of its own, create what the
   release declares that the fleet lacks, upload once, smoke, resume; a client whose migration fails
   is left as it was, paused), `cos client export`/`import`/`remove` (the client's extension source is rows of its schema, so it moves with them: stage 68 step 3), (`@composable-os/db/postgres-transfer`: a schema's rows in parts, imported only as a new client). Each records its progress in `registry_operations`.

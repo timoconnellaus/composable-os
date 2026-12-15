@@ -34,13 +34,7 @@ import {
   writeClientSecret,
   writeImportedSecret,
 } from "@composable-os/db/registry-sealing";
-import {
-  addSenderDomain,
-  listSenderDomains,
-  removeSenderDomain,
-  unverifySenderDomain,
-  verifySenderDomain,
-} from "@composable-os/db/registry-senders";
+import { addSenderDomain, listSenderDomains } from "@composable-os/db/registry-senders";
 import {
   addClientRows,
   addHostname,
@@ -64,7 +58,7 @@ import {
   wasRemoved,
 } from "@composable-os/db/registry-writes";
 import { type KitProduct, kitProductLookup } from "@composable-os/products";
-import { type FleetState, fleetClientTarget, isSaasNotEnabled } from "@composable-os/release";
+import { type FleetState, fleetClientTarget } from "@composable-os/release";
 import type { Io } from "../io.ts";
 import {
   clientTxtName,
@@ -73,7 +67,6 @@ import {
   NotOursError,
   ownDomainWorker,
   recordsFor,
-  saasStep,
   type TxtLookup,
 } from "./hostnames.ts";
 import type { Operator } from "./operator-client.ts";
@@ -291,9 +284,8 @@ export function hostnameProblem(
     if (isUnder(hostname, registrable)) {
       return `${hostname}: a client's web hostname is never on the fleet's domain (${registrable}), where its code could set the staff hostnames' cookies; use the client's own domain`;
     }
-    // A custom hostname at a domain's apex needs a CNAME at the apex to validate and route, which
-    // Cloudflare for SaaS supports only with apex proxying, "only certain customers have access to
-    // this feature" (ADR 0619): a subdomain, and the bare domain redirected to it by the client.
+    // A client's own domain is reached by a CNAME to the edge (ADR 0619), which a domain's apex
+    // cannot hold at most DNS hosts: a subdomain, and the bare domain redirected to it by the client.
     return registrableDomain(hostname) === hostname
       ? `${hostname} is a bare domain: use a subdomain (www.${hostname}), and redirect the bare domain to it in the client's own DNS`
       : null;
@@ -726,7 +718,8 @@ export function dnsInstructions(
   hostname: string,
   surface: string = "web",
 ): string[] {
-  const target = fleetClientTarget(canonicalDomain(ctx.fleet.domain) ?? ctx.fleet.domain);
+  const target =
+    ctx.edge?.target ?? fleetClientTarget(canonicalDomain(ctx.fleet.domain) ?? ctx.fleet.domain);
   return [
     `  ${hostname}: unverified, served nowhere yet. The client adds, at its DNS provider:`,
     ...recordsFor(hostname, target, ctx.fleet.environment, id).map(
@@ -753,7 +746,7 @@ export function ownDomainsProblem(ctx: FleetContext): string | null {
     return "this fleet's zone is not known: run cos fleet install again to learn it";
   }
   if (!ctx.edge.clientDomains) {
-    return `this fleet's zone cannot serve clients' own domains yet: ${saasStep(ctx.fleet.zone?.name ?? ctx.fleet.domain)}`;
+    return ctx.edge.noClientDomains ?? "this fleet offers no client domains";
   }
   return null;
 }
@@ -769,17 +762,8 @@ export function ownDomainsProblem(ctx: FleetContext): string | null {
  * back to `clients.<domain>` by the next `hostname add` or `verify`, and said (review of #543, F1).
  */
 async function repairFallback(ctx: FleetContext): Promise<void> {
-  try {
-    const done = await (ctx.edge as FleetEdge).repairFallbackOrigin();
-    if (done) ctx.io.out(`  ${done}`);
-  } catch (error) {
-    if (isSaasNotEnabled(error)) {
-      throw new FleetError(
-        `Cloudflare for SaaS is not enabled on ${ctx.fleet.zone?.name ?? "the fleet's zone"}: ${saasStep(ctx.fleet.zone?.name ?? ctx.fleet.domain)}`,
-      );
-    }
-    throw error;
-  }
+  const done = await (ctx.edge as FleetEdge).repairFallbackOrigin();
+  if (done) ctx.io.out(`  ${done}`);
 }
 
 async function ownCustomHostname(
@@ -797,11 +781,6 @@ async function ownCustomHostname(
     }
   } catch (error) {
     if (error instanceof NotOursError) throw new FleetError(error.message);
-    if (isSaasNotEnabled(error)) {
-      throw new FleetError(
-        `Cloudflare for SaaS is not enabled on ${ctx.fleet.zone?.name ?? "the fleet's zone"}: ${saasStep(ctx.fleet.zone?.name ?? ctx.fleet.domain)}`,
-      );
-    }
     throw error;
   }
 }
@@ -943,7 +922,7 @@ export const REACHABLE_WAIT_MS = 15 * 60 * 1000;
 
 /**
  * The line, one per hostname, a command prints when a hostname it waited for still does not
- * answer: for a program reading cos's output (the operator's workflow, scripts/fleet-operate.mjs),
+ * answer: for a program reading cos's output (a script or workflow driving cos),
  * which then says so first, never "succeeded" alone. Its shape is fixed: `<marker> <hostname>`.
  */
 export const NOT_ANSWERING_MARKER = "cos-status: hostname-not-answering";
@@ -1211,7 +1190,7 @@ export async function hostnameCommand(
       ...(state.active
         ? []
         : [
-            `Cloudflare has not proved it (hostname ${state.status}, certificate ${state.certificate})`,
+            `its certificate is not issued yet (tenant ${state.status}, certificate ${state.certificate})`,
           ]),
       ...(named.includes(mine) ? [] : [`its TXT ${clientTxtName(hostname)} does not say ${mine}`]),
     ];
@@ -1237,7 +1216,9 @@ export async function hostnameCommand(
     }
     if (worker === "front") {
       await verifyHostname(ctx.registry, id, hostname);
-      ctx.io.out(`Verified ${hostname} for ${id}: cos-front serves it. ${REFRESH_NOTE}`);
+      ctx.io.out(
+        `Verified ${hostname} for ${id}: the web process serves it by the front rules. ${REFRESH_NOTE}`,
+      );
       await awaitReachable(ctx, [hostname]);
       return 0;
     }
@@ -1246,7 +1227,7 @@ export async function hostnameCommand(
     // replaces goes: detached first, then its row, so a re-run after a crash finishes it.
     await promoteHostname(ctx.registry, id, hostname);
     ctx.io.out(
-      `Verified ${hostname} for ${id}: cos-app serves it as its ${row.surface} hostname, its address. ${REFRESH_NOTE}`,
+      `Verified ${hostname} for ${id}: it is its ${row.surface} hostname, its address. ${REFRESH_NOTE}`,
     );
     for (const old of rows) {
       if (old.surface !== row.surface || old.hostname === hostname) continue;
@@ -1439,54 +1420,6 @@ export async function removeSecret(ctx: FleetContext, raw: string, name: string)
 /** The fleet's own registrable domain, which no client sends as. */
 function fleetRegistrable(ctx: FleetContext): string {
   return registrableDomain(canonicalDomain(ctx.fleet.domain) ?? ctx.fleet.domain);
-}
-
-/**
- * `cos client sender add|verify|unverify|remove <id> <domain>`: a client's sender domains
- * (`@composable-os/db/registry-senders`). Added unverified. Verifying is the operator's own
- * confirmation that the domain is onboarded to Email Sending in this deployment's Cloudflare
- * account with its sending records valid (nothing checks it automatically), so it is asked for by
- * the client's id; removing asks too.
- */
-export async function senderCommand(
-  ctx: FleetContext,
-  verb: string,
-  raw: string,
-  domain: string,
-): Promise<number> {
-  const id = idOf(raw);
-  if (!(await readClient(ctx.registry, id))) throw new FleetError(`No client ${id}`);
-  if (!["add", "verify", "unverify", "remove"].includes(verb)) {
-    throw new FleetError("cos client sender add|verify|unverify|remove <id> <domain>");
-  }
-  if (ctx.dryRun) {
-    ctx.io.out(
-      `Would ${verb} the sender domain ${domain} of ${id}. Nothing was changed (--dry-run).`,
-    );
-    return 0;
-  }
-  if (verb === "add") {
-    await addSenderDomain(ctx.registry, id, domain, { fleetDomain: fleetRegistrable(ctx) });
-    ctx.io.out(
-      `Added ${domain} to ${id}'s sender domains, unverified: it sends nothing from it yet.`,
-    );
-  } else if (verb === "verify") {
-    await confirmFor(
-      ctx,
-      id,
-      `This confirms that ${domain} is onboarded to Email Sending in this deployment's Cloudflare account, with its sending records valid, and lets ${id} send as it`,
-    );
-    await verifySenderDomain(ctx.registry, id, domain);
-    ctx.io.out(`Verified ${domain} for ${id}. ${REFRESH_NOTE}`);
-  } else if (verb === "unverify") {
-    await unverifySenderDomain(ctx.registry, id, domain);
-    ctx.io.out(`${id} no longer sends from ${domain}. ${REFRESH_NOTE}`);
-  } else {
-    await confirmFor(ctx, id, `This removes ${domain} from ${id}'s sender domains`);
-    await removeSenderDomain(ctx.registry, id, domain);
-    ctx.io.out(`Removed ${domain} from ${id}'s sender domains. ${REFRESH_NOTE}`);
-  }
-  return 0;
 }
 
 // --- export ----------------------------------------------------------------------------------------

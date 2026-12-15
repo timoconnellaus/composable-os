@@ -21,9 +21,10 @@ export {
   OperatorUsage,
   RESULT_PREFIX as OPERATOR_RESULT_PREFIX,
   runOperator,
+  serveOperator,
 } from "./node/operator.ts";
 export { serveHost, shutDownOnSignal } from "./node/serve.ts";
-export { readSettings, servesHttp } from "./node/settings.ts";
+export { bucketSettings, readSettings, servesHttp } from "./node/settings.ts";
 
 /** TanStack Start, which logs nothing for a request whose client went away (node/http.ts). */
 const start = (request: Request) => handler.fetch(quietWhenClientCloses(request));

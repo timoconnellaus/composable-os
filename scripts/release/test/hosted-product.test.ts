@@ -29,7 +29,7 @@ const CRM = hosts[DEFAULT_HOST] as HostDefinition;
 
 /** Worker names the fleet's account is known to hold, outside any deployment of ours. */
 const ACCOUNT_HOLDS = ["cos-docs", "cos-site", "crm-client-db-proof", "crm-client-db-proof-db"];
-/** The staging check's throwaway products' prefix (scripts/fleet-staging-check.mjs). */
+/** The deleted fleet staging check's throwaway products' prefix (its leftovers are not ours). */
 const THROWAWAY = "cosstg-";
 
 /** A release manifest for `product` from the repository's real configs, with fixture modules. */
@@ -181,12 +181,11 @@ describe("the hosted product's release manifest", () => {
       expect(name === "composable" || name.startsWith("composable-"), name).toBe(true);
       expect(ACCOUNT_HOLDS).not.toContain(name);
     }
-    // A fleet installs every fleet Worker (the operator and the checks sandbox). The app and the
-    // runner are not Workers since stage 68 (ADR 1310), nor the email-send gatekeeper since
-    // stage 73 step 6: they run on Node, and stage 70 deploys them on AWS.
-    for (const name of ["composable-operator", "composable-checks"]) {
-      expect(workers).toContain(name);
-    }
+    // The checks sandbox is the one fleet Worker left. The operator is a process of the host
+    // image since stage 70; the app and the runner are not Workers since stage 68 (ADR 1310), nor
+    // the email-send gatekeeper since stage 73 step 6: they run on Node, and stage 70 deploys them
+    // on AWS.
+    expect(workers).toContain("composable-checks");
     for (const name of [
       "composable-app",
       "composable-runner",
@@ -195,7 +194,7 @@ describe("the hosted product's release manifest", () => {
       expect(workers).not.toContain(name);
     }
     const fleet = manifest.workers.filter(isFleetWorker).map((w) => w.name);
-    expect(fleet.length).toBeGreaterThanOrEqual(2);
+    expect(fleet.length).toBeGreaterThanOrEqual(1);
     for (const name of fleet) expect(name.startsWith("composable-")).toBe(true);
     // No name of the CRM's, nor a package's own cos-* name, is left anywhere in it.
     const text = stableStringify(manifest);

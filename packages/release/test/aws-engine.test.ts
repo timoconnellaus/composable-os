@@ -65,6 +65,8 @@ interface BoxState {
   problems: string[];
   failMigrationOf: string | null;
   failRestart: boolean;
+  /** Each client's pending breaking migrations, as the operator's preflight names them. */
+  breaking?: string[];
 }
 
 /** The box as the tests see it: each step answers from `state`. */
@@ -73,6 +75,7 @@ function box(aws: () => FakeAws, state: BoxState) {
     if (step === "preflight")
       return result({ ok: !state.problems.length, problems: state.problems });
     if (step === "pull") return result({ ok: true });
+    if (step === "stop") return result({ ok: true });
     if (step === "settings") {
       const literal = /config = json\.loads\((.*)\)\n/.exec(script)?.[1] ?? "";
       const config = JSON.parse(JSON.parse(literal)) as {
@@ -95,7 +98,8 @@ function box(aws: () => FakeAws, state: BoxState) {
             client,
             schema: true,
             unknownMigrations: [],
-            pending: [],
+            pending: state.breaking ?? [],
+            breaking: state.breaking ?? [],
             incompatible: [],
           })),
         },
@@ -418,6 +422,49 @@ describe("cos fleet upgrade on AWS", () => {
     const record = JSON.parse(aws.parameters.get(`/${name}/release`)?.value ?? "");
     expect(record.previous).toMatchObject({ version: "1.0.0" });
     expect(record.history).toEqual([{ version: "1.0.0", at: "2026-12-15T00:00:00.000Z" }]);
+  });
+
+  it("stops the processes before a breaking migration and records it", async () => {
+    const { aws, state, context } = await installed(["acme"]);
+    state.breaking = ["1800_drop_old.sql"];
+    const done = await upgradeFleet(context, { name, bundle: await release(aws, "1.1.0") });
+    expect(done.breaking).toEqual(["1800_drop_old.sql"]);
+    const steps = aws.commands.map((c) => c.step);
+    expect(steps.indexOf("stop")).toBeGreaterThan(-1);
+    expect(steps.indexOf("stop")).toBeLessThan(steps.indexOf("operator migrate"));
+    const record = JSON.parse(aws.parameters.get(`/${name}/release`)?.value ?? "");
+    expect(record.breaking).toEqual(["1800_drop_old.sql"]);
+  });
+
+  it("says what stops the fleet's mail, without refusing the deploy (stage 71 step 5)", async () => {
+    const { aws, context } = await installed(["acme"]);
+    aws.parameters.set(`/${name}/deployment`, {
+      value: JSON.stringify({
+        ...deployment,
+        contract: 3,
+        mail: { domain: "staging.example.dev" },
+      }),
+      secure: false,
+    });
+    aws.sesProduction = false;
+    const done = await upgradeFleet(context, { name, bundle: await release(aws, "1.1.0") });
+    expect(done.mail).toEqual([
+      expect.stringMatching(/sandbox in ap-southeast-2/),
+      expect.stringMatching(/no identity for the fleet's mail domain staging\.example\.dev/),
+    ]);
+    aws.sesProduction = true;
+    aws.identities.set("staging.example.dev", {
+      tags: { "cos-fleet": name },
+      verified: true,
+      tokens: ["a"],
+      mailFrom: "mail.staging.example.dev",
+    });
+    const again = await upgradeFleet(context, {
+      name,
+      bundle: await release(aws, "1.1.0"),
+      again: true,
+    });
+    expect(again.mail).toEqual([]);
   });
 
   it("goes on past one client's failed migration, naming it", async () => {

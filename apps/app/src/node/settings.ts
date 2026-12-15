@@ -169,6 +169,29 @@ function positiveInteger(name: string, value: string | undefined, fallback: numb
   return parsed;
 }
 
+/** The fleet's bucket from COS_BUCKET and the rest (the host's, and the operator's, step 5). */
+export function bucketSettings(
+  source: Readonly<Record<string, string | undefined>>,
+): HostSettings["bucket"] {
+  const bucketName = source.COS_BUCKET?.trim();
+  const endpoint = source.COS_BUCKET_ENDPOINT?.trim();
+  const accessKeyId = source.COS_BUCKET_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = source.COS_BUCKET_SECRET_ACCESS_KEY?.trim();
+  if (Boolean(accessKeyId) !== Boolean(secretAccessKey)) {
+    throw new Error("COS_BUCKET_ACCESS_KEY_ID and COS_BUCKET_SECRET_ACCESS_KEY are set together");
+  }
+  return bucketName
+    ? {
+        bucket: bucketName,
+        region: source.COS_BUCKET_REGION?.trim() || "us-east-1",
+        ...(endpoint ? { endpoint } : {}),
+        ...(accessKeyId && secretAccessKey
+          ? { credentials: { accessKeyId, secretAccessKey } }
+          : {}),
+      }
+    : null;
+}
+
 /** COS_SANDBOX_VERSIONS: a JSON object of client id to the published version to invoke. */
 function readVersions(value: string | undefined): Record<string, string> {
   if (!value?.trim()) return {};
@@ -252,23 +275,7 @@ export function readSettings(source: Readonly<Record<string, string | undefined>
       "COS_SANDBOX=local runs code in a child process with no boundary: only with NODE_ENV=development or test",
     );
   }
-  const bucketName = source.COS_BUCKET?.trim();
-  const endpoint = source.COS_BUCKET_ENDPOINT?.trim();
-  const accessKeyId = source.COS_BUCKET_ACCESS_KEY_ID?.trim();
-  const secretAccessKey = source.COS_BUCKET_SECRET_ACCESS_KEY?.trim();
-  if (Boolean(accessKeyId) !== Boolean(secretAccessKey)) {
-    throw new Error("COS_BUCKET_ACCESS_KEY_ID and COS_BUCKET_SECRET_ACCESS_KEY are set together");
-  }
-  const bucket = bucketName
-    ? {
-        bucket: bucketName,
-        region: source.COS_BUCKET_REGION?.trim() || "us-east-1",
-        ...(endpoint ? { endpoint } : {}),
-        ...(accessKeyId && secretAccessKey
-          ? { credentials: { accessKeyId, secretAccessKey } }
-          : {}),
-      }
-    : null;
+  const bucket = bucketSettings(source);
   return {
     role,
     port: positiveInteger("PORT", source.PORT, 8080),

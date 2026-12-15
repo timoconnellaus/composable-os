@@ -153,4 +153,71 @@ export class LambdaClient {
     if (!answer.Version) throw new Error(`Lambda gave ${name} no version`);
     return answer.Version;
   }
+
+  /**
+   * Makes a client's sandbox function (stage 69 decision 13): the release's package, in the fleet's
+   * sandbox subnets with its group, running as the fleet's sandbox role, logging to its own group,
+   * tagged with the fleet. Answers with its state once Lambda has it ready.
+   */
+  async createFunction(
+    name: string,
+    input: {
+      zip: Uint8Array;
+      role: string;
+      vpc: FunctionVpc;
+      logGroup: string;
+      tags: Record<string, string>;
+      description: string;
+    },
+  ): Promise<FunctionState> {
+    await awsRest(this.options, "lambda", "POST", "/2015-03-31/functions", {
+      FunctionName: name,
+      Description: input.description,
+      Runtime: SANDBOX_RUNTIME.runtime,
+      Handler: SANDBOX_RUNTIME.handler,
+      Architectures: [SANDBOX_RUNTIME.architecture],
+      MemorySize: SANDBOX_RUNTIME.memoryMb,
+      Timeout: SANDBOX_RUNTIME.timeoutSeconds,
+      Role: input.role,
+      Code: { ZipFile: base64(input.zip) },
+      PackageType: "Zip",
+      Publish: false,
+      VpcConfig: {
+        SubnetIds: input.vpc.subnetIds,
+        SecurityGroupIds: input.vpc.securityGroupIds,
+      },
+      LoggingConfig: { LogFormat: "Text", LogGroup: input.logGroup },
+      Tags: input.tags,
+    });
+    return this.waitUpdated(name);
+  }
+
+  /** Deletes a function and every version of it; true when there was one. */
+  async deleteFunction(name: string): Promise<boolean> {
+    try {
+      await awsRest(this.options, "lambda", "DELETE", path(name));
+      return true;
+    } catch (error) {
+      if (error instanceof AwsApiError && error.status === 404) return false;
+      throw error;
+    }
+  }
+}
+
+/**
+ * How a client's sandbox function runs (stage 69: the package's handler `index.handler`, Node 24
+ * like the host, arm64 like the box). Memory and the timeout are stage 69's spike's to choose; until
+ * it does, these, the timeout above the longest run's limit.
+ */
+export const SANDBOX_RUNTIME = {
+  runtime: "nodejs24.x",
+  handler: "index.handler",
+  architecture: "arm64",
+  memoryMb: 1024,
+  timeoutSeconds: 300,
+} as const;
+
+/** A client's sandbox function's log group: Lambda's own name for it. */
+export function functionLogGroup(functionName: string): string {
+  return `/aws/lambda/${functionName}`;
 }

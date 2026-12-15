@@ -321,25 +321,6 @@ importers:
         specifier: 4.157.0
         version: 4.157.0(@cloudflare/workers-types@5.20261104.1)(@types/node@24.19.2)
 
-  apps/operator:
-    dependencies:
-      '@composable-os/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@composable-os/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-    devDependencies:
-      '@composable-os/config':
-        specifier: workspace:*
-        version: link:../../packages/config
-      typescript:
-        specifier: 6.0.3
-        version: 6.0.3
-      wrangler:
-        specifier: 4.157.0
-        version: 4.157.0(@cloudflare/workers-types@5.20261104.1)(@types/node@24.19.2)
-
   apps/pg-proof:
     dependencies:
       '@composable-os/db':
@@ -2706,6 +2687,9 @@ importers:
         specifier: 3.0.4
         version: 3.0.4
     devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20261104.1
+        version: 5.20261104.1
       '@composable-os/config':
         specifier: workspace:*
         version: link:../../packages/config

@@ -41,7 +41,7 @@ function randomSecret(): string {
 }
 
 /** The engine's context from the CLI's environment: credentials, region, registries. */
-function contextOf(flags: Flags, deps: Deps) {
+export function awsContextOf(flags: Flags, deps: Deps) {
   const { env } = deps;
   const region = str(flags, "region") ?? env.AWS_REGION ?? env.AWS_DEFAULT_REGION ?? DEFAULT_REGION;
   for (const key of ["AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"] as const) {
@@ -120,7 +120,7 @@ export async function fleetInstallAws(flags: Flags, deps: Deps): Promise<number>
   const { product, bundle } = await bundleFor(flags, deps);
   const name = `${product.id}-${environment}`;
   try {
-    const done = await installFleet(contextOf(flags, deps), {
+    const done = await installFleet(awsContextOf(flags, deps), {
       name,
       bundle,
       settings: { environment, domain, callbackHostname },
@@ -153,7 +153,7 @@ export async function fleetUpgradeAws(flags: Flags, deps: Deps): Promise<number>
   const { product, bundle } = await bundleFor(flags, deps);
   const name = `${product.id}-${environment}`;
   try {
-    const done = await upgradeFleet(contextOf(flags, deps), {
+    const done = await upgradeFleet(awsContextOf(flags, deps), {
       name,
       bundle,
       again: Boolean(flags.again),

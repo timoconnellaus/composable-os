@@ -1130,8 +1130,7 @@ preset from `deepseek-flash` (DeepSeek's own platform), which is unchanged.
 On one deployment: `npx @composable-os/cli install --model-roles workers-deepseek-flash` (a re-run).
 On a host of many clients:
 `cos fleet install --model-roles workers-deepseek-flash` ([A host of many
-clients](#a-host-of-many-clients-stage-66-steps-7-and-8)), from GitHub the `model_roles` input of
-[Fleet operate](#operating-a-host-of-many-clients-from-github-stage-66).
+clients](#a-host-of-many-clients-stage-66-steps-7-and-8)), on AWS through [cos fleet](#a-host-of-many-clients-on-aws-stage-70).
 
 **Real-model checks.** The semantic search relevance set runs against the real embedding model
 with `CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… pnpm --filter @composable-os/core relevance:real`
@@ -1235,17 +1234,16 @@ bundle and manifest for every product in `hosts/index.ts` and one `SHA256SUMS`; 
 
 ## A host of many clients (stage 66 steps 7 and 8)
 
-> **On AWS (stage 70 step 4).** `cos fleet install` and `cos fleet upgrade` now put a fleet on its
-> AWS box ([deploying-to-aws.md](deploying-to-aws.md), "What a deploy does"). The Cloudflare
-> commands this section describes take `--cloudflare` until stage 70 retires them:
-> `cos fleet install --cloudflare …`, `cos fleet upgrade --cloudflare …`.
+> **On AWS (stage 70).** `cos fleet` and `cos client` now run a fleet on its AWS box
+> ([deploying-to-aws.md](deploying-to-aws.md)). The Cloudflare fleet commands this section
+> describes (`cos fleet keys`, `--cloudflare`, the operator's Worker) were deleted in stage 70
+> step 4; the section stays as the record of the Cloudflare fleet until step 10 rewrites it.
 
 One deployment of the host serving many clients, each with a schema of its own in the fleet's
 Postgres database (stage 66, ADRs 0613 to 0619; stage 67, ADR 1101). Live and staging are two
 deployments, each with its own Workers, database, registry, queues and keys. Nothing here changes a single-client install. Not yet run on Cloudflare:
-every command below is proved locally and against the fake API only, until the staging check
-([Proving a host of many clients on Cloudflare](#proving-a-host-of-many-clients-on-cloudflare-stage-66))
-is run.
+every command below is proved locally and against the fake API only, and the fleets moved to AWS before one ran
+([A host of many clients on AWS](#a-host-of-many-clients-on-aws-stage-70)).
 
 A fleet is installed as **the hosted product** (`hosts/composable/host.ts`, "Composable OS"),
 not the CRM: every `cos fleet` and `cos client` command below takes `--host composable`. It
@@ -1479,10 +1477,10 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   send queued before may still be approved once it is resumed), and nothing ever after it is
   removed.
 - **A client's first day, in order** (stage 66 step 9; ADR 0618, "The first client's day one").
-  The fleet's commands run in the operator's workflow (*Fleet operate*, [Operating a host of many
-  clients from GitHub](#operating-a-host-of-many-clients-from-github-stage-66)), in a public
-  repository whose logs anyone can read, so nothing that could make a client's first account is
-  ever in it: only a hash. Each step names the workflow's inputs; each runs first as a dry run
+  Written for the Cloudflare fleet's workflow, deleted in stage 70 step 4; on AWS the same
+  steps are `cos client` commands run from the owner's machine ([A host of many clients on
+  AWS](#a-host-of-many-clients-on-aws-stage-70)), and this list's rewrite is stage 70 step 10.
+  Nothing that could make a client's first account is ever in a command's text: only a hash. Each step names the workflow's inputs; each runs first as a dry run
   (`dry_run` true, the default), then with `dry_run` false and the `confirm` it names.
   1. **The owner makes the setup token, on his own machine** (no Cloudflare token needed; refused
      in CI, and never offered by the workflow):
@@ -1669,449 +1667,15 @@ binding.
   # Press it again at once for the warm time.
   ```
 
-## Proving a host of many clients on Cloudflare (stage 66)
+## A host of many clients on AWS (stage 70)
 
-`.github/workflows/fleet-staging-check.yml` (*Fleet staging check*) makes a **throwaway staging
-fleet** on the fleet's account, runs every operator command of
-[A host of many clients](#a-host-of-many-clients-stage-66-step-7) on it, and deletes it. It is
-never live and never a real client. It is run by hand only (Actions, *Run workflow*); with
-`FLEET_CLOUDFLARE_API_TOKEN`, `FLEET_CLOUDFLARE_ACCOUNT_ID` or `FLEET_DATABASE_URL` missing it
-passes with a notice and makes nothing. Its logic is `scripts/fleet-staging-check.mjs`, tested against the fake Cloudflare
-API (`scripts/fleet-staging-check.test.mjs`, run by `pnpm lint`).
-
-```sh
-# A check, with the fleet's hostnames under a spare zone of the account (see "The zone" below):
-gh workflow run fleet-staging-check.yml -f mode=check -f location=oc -f zone=<spare zone>
-# What a failed run left (its run id, from the run's page or `gh run list`):
-gh workflow run fleet-staging-check.yml -f mode=remove -f target=<run id>
-```
-
-**Names.** Everything is named from one prefix, `cosstg-<run id>`. The two releases are built
-from the commit for a throwaway product whose id is that prefix, so every Worker, database,
-bucket, queue, namespace and Workflow is `cosstg-<run id>-…` (staging's names end in `-staging`),
-and the hostnames are under `cosstg-<run id>.<zone>`. Nothing that exists can share the prefix,
-and teardown deletes nothing else (see step 9).
-
-**On Postgres** (stage 67 step 13). The fleet's database is the check's own: an empty Neon
-database (never staging's, whose `registry` schema is the real fleet's), its direct connection
-string the `fleet-check` secret `FLEET_DATABASE_URL`. The script takes it out of its environment
-before anything else, masks it and its parts (password, host), cuts them out of everything written,
-and gives it to `cos` alone as `COS_FLEET_DATABASE_URL`. The jobs that hold it install with
-`--ignore-scripts` (the schema version generated by hand) and empty `NODE_OPTIONS` on every step
-given a secret, as `fleet-operate` does.
-
-**The check's database is left as it was found.**
-- Step 0 claims it before anything is made: a schema `cos_staging_check` with one row naming the
-  run, written in one transaction. It refuses a database that holds another run's claim (naming
-  that run) or any fleet's schema without a claim, and then makes nothing.
-- The teardown (step 9) drops, only under the run's own claim: every fleet schema
-  (`registry`, `deployment`, `extensions`, `cos_empty`, each `c_*` and `d_*`), each client's query
-  reader role (by the name the platform computes for it, so a removed client's left-behind reader
-  goes too), and only then, when nothing failed, the claim itself. It reads the database again and
-  fails unless nothing of a fleet's is left.
-- So a run that fails or is cancelled half-way is cleaned by its own teardown (`always()`); one
-  whose teardown is stopped or fails leaves the claim, and the next run refuses at step 0, naming
-  it: `-f mode=remove -f target=<run id>` finishes the job (the Cloudflare side and the database).
-  Another run's claim is never touched. The role's `search_path` setting that `cos` sets is left.
-
-**The two releases.** `0.1.0` is the commit as it is. `0.1.1` is the same commit with one more
-Postgres migration, `packages/db/postgres/migrations/9000_staging_check_marker.sql` (a table
-`core_staging_check` and one row), written into the runner's checkout for its build and removed
-after. So the upgrade really migrates each client's schema.
-
-**What runs**, in order. Each step's result and time go in the job summary, and a failed step
-does not stop the steps that do not need it. A step is `pass`, `fail`, `skipped` (what it needs
-failed), `partial` (it ran and proved less than its name says, for want of a zone, say) or `not
-checked` (something this check cannot check at all). **The summary opens with the verdict, and the
-step fails unless every step passed**: a partial one fails it as a failure does, and a run with
-no zone says first which steps are not proved.
-
-0. The account: a `workers.dev` subdomain (the operator's Worker is reached there), the zone if
-   one was given, every kind of resource listable, and nothing with the run's prefix there yet;
-   then the check's database claimed (above).
-1. `cos fleet keys` (the keys file in the runner's temp folder, mode 0600, never printed), then
-   `cos fleet install --env staging` of `0.1.0` with `--location <location>` and `--ai off`. The app
-   Worker's deployed bindings must name `0.1.0`, and the runner's two Workflows must be listed in the account;
-   the database must hold the `registry` and `deployment` schemas, and the account exactly one
-   Hyperdrive configuration of the run's. With `--zone`, `cos` attaches the callback
-   hostname to the app Worker as a Workers Custom Domain (the check confirms it), and the host's
-   health is awaited there.
-2. `cos client add alpha`, then `cos client add bravo`: both listed active, each its own schema
-   (`c_alpha`, `c_bravo`), each staff hostname a
-   Custom Domain `cos` attached, and the time each add takes, as `cos` reports it and for the whole
-   command.
-3b. cos-front: `https://clients.<fleet domain>/` (no client's) answers 404 with cos-front's policy;
-   a POST to alpha's staff hostname from bravo's origin is refused, 403. With `client_zone` (a
-   second spare zone), `cos client hostname add alpha www.cosstg-<run id>.<client zone>`, the TXT
-   and CNAME records it prints written into that zone, `cos client hostname verify` until
-   Cloudflare proves it, the holding page served there, and `cos client hostname remove`. Without
-   one, 3b is partial.
-3. Requests: the app's `workers.dev` address (it answers the unknown hostname's 404: a client is
-   decided only by its hostname); each client's staff sign-in page, and its own server functions
-   (`session.public.ts`, their ids read from the page's script) called with no cookie, as a
-   signed-out browser calls them: each must answer 200 (release beta.16 refused them 401, and the
-   first admin's setup link showed "Something went wrong!"); a staff account signed up at
-   each, whose session works at its own address and is answered at the other's as no session is
-   (the same status and error code), and whose password at the other's is the wrong-password
-   answer, 401; the host's health on the callback hostname; a picture uploaded at alpha, which must
-   succeed, for the export to carry.
-3c. Automations (criterion 12): Deals' "Won deal → onboarding" is listed active at alpha; a deal
-   made at alpha and moved to the won stage must, within 3 minutes, have the automation's three
-   tasks and a run of it by that record. At bravo there must be no run of that automation, no such
-   task and not the deal. Without a zone, 3c is partial.
-4. `cos client sender add`, `verify` and `unverify` for a made-up domain. Then (4a) the fleet's
-   email-send gatekeeper, read from the account: `cosstg-<run id>-gatekeeper-email-send-staging` is
-   deployed with `SENDER_DOMAINS_PER_CLIENT=true`, and the runner binds it as
-   `GATEKEEPER_EMAIL_SEND`; checked again after the successful upgrade of step 5. **A send is not
-   checked** (4b, see below).
-5. `cos fleet upgrade --backup-taken` to `0.1.1`, as an upgrade goes on Postgres (each client
-   migrated in its own transaction; a failed one left as it was and paused while the others go
-   on; a failed smoke check re-uploads the old Workers and leaves the schemas migrated):
-   - bravo's migration and the smoke check made to fail at once
-     (`COS_FLEET_FORCE_FAILURE=migration:bravo,smoke`): the run must fail, name bravo left as it
-     was and paused, and roll back. Alpha must be active at schema 9000 with the migration's row;
-     bravo paused at its old schema without the migration's table (read in the database, not from
-     `cos`'s words); the app Worker on `0.1.0` (read from its bindings), its health `0.1.0`, and
-     alpha still served on it;
-   - a real one: it must bring bravo across ("bravo: 1 migrations, schema 9000") and leave it
-     paused, then `cos client resume bravo`; both clients at schema 9000 with the row and served,
-     the app Worker and the host's health on `0.1.1`.
-   Without a zone the real one is not run (bravo is resumed as it is) and 5 is partial, and step 6
-   then fails: alpha's schema is ahead of the release charlie is imported into.
-6. `cos client export alpha --out`, `cos client import charlie` from it, and an export of charlie.
-   Each export's part and file hashes are recomputed from its bytes on disk. Every table must
-   be in the second export exactly as in the first, row for row, nothing more and nothing fewer
-   (an AUTOINCREMENT table's next id never lower), except what the host writes to a live client
-   by itself, each allowed in its narrowest way (`HOST_WRITTEN` in the script, with the code that
-   writes each): the runner's every-minute scan markers in `core_automation_counters` (`~…`, added
-   or, by retention, deleted); the `core_settings` keys its crons write (`embedding_backfill`,
-   `customer_signup_subscribers_state`, `duplicate_scan`: added or changed); `core_audit` rows of
-   customer sign-up's watch (`customer.signupOpened`) and of the duplicate scan (`duplicate.scan`,
-   the runner's minute tick, on any tick while its work is pending and nightly from 02:00: a
-   client's first scan is a full one); the scan's open pairs in `core_duplicate_pair` (added,
-   refreshed or dropped; a dismissed or merged pair never) and its backfill's `name_key` on people
-   and organisations (filled from NULL only); `core_meta`'s `shipped_install` stamp; and a shipped pack of
-   the client's packs installed again on this host (`REINSTALL`: on an imported client's
-   first operation its workspace is new, so the unchanged pack gets a new commit), with exactly
-   what that install writes: its `core_extensions` row and its automations' rows changed in
-   `commit_oid` and `updated_at` only, one `core_extension_versions` row for the new commit and
-   one `extension.install` audit row naming the pack. A changed row that is not allowed is named
-   by its key (the rule's, the table's primary key, or its id) and the columns that differ, and
-   a failure lists what was allowed besides, so one run shows the whole difference. Each
-   record of the export's `core_embedding` must be in the re-export's `core_embedding` or its
-   queue (an import queues them again). The step's note names each allowed difference by table,
-   count and key, operation or marker, never a value; anything else fails, named the same way
-   (staging run 46034389470 added 2 settings, 2 markers and 3 audit rows after the app's 16:50
-   tick fell between the import and the re-export: the next run names them). The file hashes must
-   be alike, the export must carry alpha's product and packs and the import charlie the same (`COS_PRODUCT`,
-   `COS_PACKS` derived),
-   the export must count rows, carry the picture of step 3 and, after a successful upgrade, the
-   migration's row.
-7. `cos client add delta`, and `cos client export bravo` started while the add holds the
-   operator's Worker: the second is refused ("Another operator's command"), the first finishes. If
-   the add finished before the export began, the two did not overlap and the step is partial.
-8. `cos client remove alpha`: alpha's address stops answering for it, within five minutes:
-   the host's 404 for a hostname it no longer serves, or, since the remove detaches the staff
-   hostname's Custom Domain and with it its DNS record (PR #561), the name no longer resolving
-   (`ENOTFOUND`, twice running). A 2xx, its sign-in page or any other answer fails. Bravo answers
-   and its staff stay signed in.
-9. **Teardown, always** (its own step, run after a failure, a timeout or a cancel too):
-   - it lists the account under the prefix, every kind, the Durable Object namespaces of the
-     run's Workers among them, and deletes what it finds by exact name (an id only as that listing
-     gave it): first each of the run's queues' consumers (Cloudflare deletes neither a Worker that
-     consumes a queue, 10064, nor a queue that is a consumer's dead-letter queue or that a Worker
-     binds, 11005, even with `force`: the first real run, 45966813610, left 24 things so), then the
-     Custom Domains, the Workers (their namespaces, every client's database and their secrets go
-     with them), the queues, the Workflows, the buckets (each emptied first), the run's schemas in
-     the check's database, the Hyperdrive configuration, KV, Vectorize and
-     AI Gateways, each tried twice; a delete
-     answered "not found" counts as gone only if the listing after agrees;
-   - of a kind the account cannot list, it deletes the names the run recorded as it went (a
-     ledger in the runner's temp folder), only of the kinds deleted by name (Workers, Workflows,
-     buckets, indexes, gateways), never by a recorded id it cannot check against its name;
-   - then it lists the prefix again. **It fails if anything is left, if anything could not be
-     deleted, or if any kind could not be listed** (said first: the account may still hold some);
-     the summary lists what was deleted and what was not, with the account cut out of every error.
-   - then the check's database, under the run's claim (above); it fails too if anything of a
-     fleet's is left there, or the database could not be reached;
-   - Then the runner's folder (the keys file, the exports with their `secrets.json`, the releases)
-     is deleted.
-
-**The switch that makes an upgrade fail** (step 5) is `COS_FLEET_FORCE_FAILURE`:
-`migration:<client>` adds, to that client's migrate call only, a migration that fails inside its
-database; `smoke` fails the smoke check after the real one has passed; `migration:<client>,smoke`
-does both in one run (step 5 on Postgres). `cos` refuses it, with
-nothing done, unless the fleet is staging, the product is a throwaway one (its id starts with
-`cosstg-` and every name with its id), and it runs in GitHub Actions in this workflow
-(`GITHUB_ACTIONS` and `GITHUB_WORKFLOW_REF`). The other flags it uses are ordinary:
-`--host-file` (the throwaway product defined in a JSON file, for a release built for it; any
-other product is refused from a file), and `cos fleet install`'s `--location` and `--ai`, chosen at
-a fleet's first install only. Every command already runs without prompts given `--yes` and the
-token in the environment, so nothing about confirmations changed.
-
-**AI is off, always.** An install with AI makes an account API token (for its AI Gateway) and
-creates or changes the account's custom AI provider, which is shared by every deployment in the
-account; no teardown deletes the one or puts the other back. The workflow has no `ai` input, and
-the script refuses `--ai on`.
-
-**The zone.** The app decides a client only by the hostname a request reached, so on
-`workers.dev` alone no client can be reached. With `zone` set to an active zone of the account on
-which the token has Zone Read, Workers Routes Edit, DNS Write, and SSL and Certificates Edit, `cos` (stage 66 step
-8) attaches the callback hostname and each staff hostname as Workers Custom Domains (Cloudflare
-makes their DNS records and certificates, and removes them with the domain; it never replaces a
-record that exists), and, when the zone has Cloudflare for SaaS, makes `clients.<fleet domain>` (a placeholder record, a route to
-cos-front, and the zone's fallback origin unless it has another that is in use; step 3b is partial without it). The
-teardown deletes the run's routes, DNS records and custom hostnames on that zone and the client
-zone, by a hostname label exactly the prefix, and resets the fallback origin when it is the run's. **Use a spare zone, not a live site's**: the certificates'
-hostnames stay in public certificate logs. Without one, steps 1, 3, 5, 6 and 8 are partial and the
-run is not proved; what can run still runs.
-
-**What it cannot check:** a send (4b). The fleet's email-send gatekeeper is installed and checked
-(4a; its Worker and the Durable Object namespace it owns are deleted by the teardown with the run's
-other Workers), but a real send needs a domain onboarded to Email Sending in the account and a
-client's admin to connect it in the app, which this check does not do; the `sending_domain` input
-is recorded and not used. A client's own web app (cos-front serves a holding page until stage
-75). AI. A live fleet, a real client and the
-first client's own steps (step 9). Payments, texts and webhooks (off for every client of a fleet).
-Two endpoints are not proved against Cloudflare's own API before the first run: listing a bucket's
-objects (`GET …/r2/buckets/<bucket>/objects`) and listing Workflows; if either is refused, the
-teardown fails and says which, and `remove` (or the dashboard) finishes it.
-
-**What the owner sets up first:**
-
-- An account-owned token on the fleet's account with the permissions of
-  [Installing](#installing-npx-composable-oscli-install) and Hyperdrive Edit, the zone's permissions
-  for `zone`, and the account's `workers.dev` subdomain.
-- **Its own environment, `fleet-check`** (since the review of #547): the two Cloudflare secrets
-  and `FLEET_ENVIRONMENT=check`, nothing else, and a deployment branch policy of `main`. Every job
-  that reads a secret runs in it and first stops unless that marker is `check`, so repository
-  secrets are never used and the real staging fleet's `fleet` (its keys, its clients' secrets) is
-  never reached. The same token can still touch a real fleet: see "One account, one token" below.
-
-Where the install needs a feature the account does not have (Queues on its plan, a permission, the
-zone), the failing step's note says which in plain words, and the teardown still runs.
-
-**What a run costs, roughly:** the runner's time (about an hour and a half, most of it building the
-two releases in full; Actions minutes are free on a public repository) and, on Cloudflare, a few
-hundred Worker requests, a few thousand Durable Object and R2 operations, a few thousand queries on the check's database, a few queue messages
-and kilobytes of storage for under an hour: within the usage the Workers Paid plan includes, so
-cents at most. A Custom Domain's certificate costs nothing.
-
-## Operating a host of many clients from GitHub (stage 66)
-
-A real fleet is operated from `.github/workflows/fleet-operate.yml` (*Fleet operate*), never from a
-laptop: nobody holds the fleet's Cloudflare token or its keys file outside GitHub. One run is one
-`cos` command against the staging or the live fleet. Its logic is `scripts/fleet-operate.mjs`,
-tested against the fake Cloudflare API (`scripts/fleet-operate.test.mjs`, run by `pnpm lint`).
-
-**What it allows.** The command is one of a fixed list, each mapped to fixed `cos` arguments; there
-is no free-form command line:
-
-| `command` | runs | needs (with `dry_run` off) |
-| --- | --- | --- |
-| `client-list` | `cos client list` | |
-| `client-add` | `cos client add <client> [--location] [--staff-hostname <h>] --setting COS_PRODUCT=… [--setting NAME=VALUE]… [--name] [--admin <email> --admin-token-sha256 <sha256>]`; it waits up to 15 minutes for the new staff hostname to answer (never `--no-wait`) | `client`, `settings` with `COS_PRODUCT` (and `COS_ADDITIONS` for additions; never an identity or approval setting, below); optional `staff_hostname` (its staff hostname on its own domain: no first admin is named until `hostname-verify` passes for it), `label` (the client's name) and `admin_token_sha256` (the first admin; the address is the environment secret `CLIENT_<ID>_ADMIN_EMAIL`, so the id has no hyphen) |
-| `client-first-admin` | `cos client first-admin <client> --email <email> --token-sha256 <sha256>`: names the first admin again, a new hash replacing the last | `client` (no hyphen), `admin_token_sha256`, the secret `CLIENT_<ID>_ADMIN_EMAIL`, `confirm` |
-| `client-pause`, `client-resume` | `cos client pause/resume <client>` | `client`; on live, `confirm` = the client's id |
-| `client-export` | `cos client export <client>`: into the fleet's exports bucket, kept 90 days. The client is served nowhere while it runs. Never `--out`, which writes the client's secrets in plain text | `client`, `confirm` |
-| `client-remove` | `cos client remove <client>` | `client`, `confirm` |
-| `client-secret-set` | `cos client secret set <client> <NAME> --value-file <file>`, the value from the environment secret `CLIENT_<ID>_<NAME>` | `client` (no hyphen), `secret_name`; `confirm` to replace a stored value |
-| `client-secret-remove` | `cos client secret remove <client> <NAME>` | `client`, `secret_name`, `confirm` |
-| `sender-add`, `sender-verify`, `sender-unverify`, `sender-remove` | `cos client sender <verb> <client> <domain>` | `client`, `sender_domain`; `confirm` for all but add |
-| `hostname-list`, `hostname-add`, `hostname-verify`, `hostname-remove` | `cos client hostname …`, never `--adopt` (a cos without the command is refused, saying so) | `client`, `hostname`, `hostname_surface` for add (`web`, `staff` or `desk`); `confirm` for verify and remove |
-| `client-preview` | `cos client preview <client>`: a client added before stage 87 gets its builder's preview hostname (a cos without the command is refused, saying so) | `client` |
-| `client-product-set` | `cos client product set <client> <product>` | `client`, `product` (`gym`, `crm`); a dry run first, which prints the client's packs, menu and name before and after; for real, `confirm` = the client's id |
-| `client-setting-list`, `client-setting-set`, `client-setting-unset` | `cos client setting list <client>` (never `--show-email`), `set <client> <NAME> <value>`, `unset <client> <NAME>`; `COS_ADDITIONS` is never unset and `COS_PRODUCT` never set here (`cos client product set`, step 5) | `client`, `setting_name`, `setting_value` for set; `confirm` = the client's id, or **`<client id>:<NAME>`** for an identity or approval setting |
-| `fleet-install` | `cos fleet install --keys-file … --callback-hostname --domain --version [--ai] [--model-roles] [--location] [--zone]`, and Stream's five flags when the environment has them (below) | `version`, `domain`, `callback_hostname`, `confirm` = the domain; `zone`; `ai` (`on` on a re-run turns AI on); `model_roles` |
-| `fleet-upgrade` | `cos fleet upgrade --keys-file … --version [--model-roles] [--backup-taken]` | `version`; on live, `confirm` = the version; `model_roles`; `backup_taken` for a fleet on Postgres (a Neon branch or snapshot taken first: "A fleet on Postgres" below) |
-
-`confirm` is the client's id, the version or the domain, as the table says; `take_over` (taking the
-operator's session from a command that was killed) needs it too, or the environment's name for a
-command with neither.
-
-- **First, the environment.** The first step of the job that reads a secret stops the run unless the environment secret `FLEET_ENVIRONMENT` names the fleet asked for: `staging` in `fleet`, `live` in `fleet-live`. Repository secrets have no such secret, and neither has an environment GitHub makes on the fly when a run names one that does not exist (unprotected), so neither is ever used. The job runs only from `main` (`github.ref`), as well as under the environments' own branch policy.
-- **Every input is checked**: first by a job of its own with no secret, then again by the script before anything runs. The client id is checked against the registry's rule; a version is `x.y.z[-beta.n]` and a domain a hostname. A setting must be one an operator writes (`COS_PRODUCT`, `COS_ADDITIONS`, `COS_CLIENT_NAME`, `COS_BUILD_MONTHLY_USD`, `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS`, `APPROVAL_EXPIRY_DAYS`) with a plain value, and a secret name a given secret's. `client-add` needs `COS_PRODUCT`; a label (the client's name, set as `COS_CLIENT_NAME` or `label`, not both) is the registry's (1 to 60 characters, spaces allowed); an address is an email address and a token's hash 64 lowercase hex characters. An input meant for another command is refused. Inputs reach the script only through the environment, never a shell line.
-- **A client's first admin** is the SHA-256 of a setup token the owner made on his own machine (`cos client first-admin-token`, which the workflow never offers), an input, and an address: nothing a run holds can make a client's first account. The address is a client's personal data and the repository is public, so it is never an input (a run keeps its inputs): it is the environment secret `CLIENT_<ID>_ADMIN_EMAIL` (`CLIENT_GYMA_ADMIN_EMAIL`), read only for `client-add` and `client-first-admin` with a hash. A hash without the secret is refused before `cos`, naming it; a client id with a hyphen cannot have one (as for `client-secret-set`). The runner masks it as a secret, the script never puts it in the command line it shows, and the summary has it redacted (`o***@g***`).
-- **A hostname that does not answer yet.** `cos` prints a fixed line for each hostname it waited for that still does not answer (`cos-status: hostname-not-answering <hostname>`) and still succeeds; the run then says so first, in the log and at the top of the summary, and for `client-add` with a first admin that the setup link must not be sent until a `client-list` or `hostname-verify` run shows it answering. `cos` runs with `CI=true`, so its own refusal of anything that prints a setup link holds here too; `--print-link`, `first-admin-token`, `--show-email` and `--adopt` are never mapped.
-- **AI and model roles** (ADR 1003). `ai` is `as-installed` (nothing passed), `off` (a first
-  install only) or `on` (a first install, or a re-run that turns AI on). `model_roles` is
-  `as-installed` (nothing passed), `default` (the shipped defaults) or `workers-deepseek-flash`:
-  a preset's name only, never JSON or a file, and only presets that need no provider key; it needs
-  AI on, and is taken by `fleet-install` and `fleet-upgrade` only. The dry run of an install says
-  whether the fleet has AI on and which roles it has, and whether this run turns AI on.
-- **Stream on a fleet install.** When the environment has them, `fleet-install` passes the operator's Stream account (the five flags, "Videos (Stream) on a fleet" above): the account id, the token and the signing key from the environment's **secrets** `FLEET_STREAM_ACCOUNT_ID`, `FLEET_STREAM_API_TOKEN` and `FLEET_STREAM_SIGNING_JWK` (the JWK as JSON or its base64), and the customer code and the signing key's id from its **variables** `FLEET_STREAM_CUSTOMER_CODE` and `FLEET_STREAM_SIGNING_KEY_ID`, which are public by nature (the code is in every playback address, the key's id in every playback token) but never committed. The token and the key are taken out of the script's environment like the keys, written to 0600 files and deleted after; all three secrets are masked and cut out of everything written. All five or none: some without the rest are refused before `cos`, in a dry run too. With none, the install is without Stream (a re-run without them keeps what an earlier install set).
-- **`dry_run` is on by default.** Where `cos` has a dry run, the run makes one. `fleet install` has none, so while `dry_run` is on it is only planned. Its plan says whether the fleet exists and what is recorded (version, domain, callback hostname), and whether `cos` would refuse, so a live reviewer never approves it blind. `cos fleet install` itself refuses a fleet that exists unless all three equal what is installed: a re-run, to finish an install that stopped. An upgrade is `fleet-upgrade`, which migrates every client.
-- **The confirm rule** (the table). Without the right `confirm`, the run stops before `cos`. `client-secret-set` without `confirm` stores a new value and never replaces a stored one. `--skip-staging` is never offered.
-- **The product.** The fleet is the hosted product, id `composable` (`FLEET_HOST` in `hosts/index.ts`, PR #553), never the CRM. Every `cos` call gets `--host composable`. The script chooses it in one marked place, `chooseProduct`, a fixed value that is never an input. Until this checkout has `FLEET_HOST` and the built `cos` takes `--host`, a dry run is planned only and a real run (a read like `client-list` too) is refused, saying so: nothing falls back to the CRM's fleet.
-- **The release**, from a published, attested release:
-  - `cos` downloads it, checks `SHA256SUMS` and its build attestation, and with `--require-gh` also runs `gh attestation verify`. That check pins both the tag's name and **the commit the tag names now** (`--source-digest`), so a release built from a commit off main whose tag was then moved onto main does not verify;
-  - before an install or an upgrade, the script also checks that the tag `v<version>` is a commit on `main`, since an attestation proves which workflow built it, not that a reviewed commit did;
-  - never `--bundle-dir`, `--unverified` or `--host-file`.
-- **The keys and secret values.** `FLEET_KEYS` and a secret value are taken out of the script's environment before it loads anything but Node's own modules. They are written only to 0600 files in a 0700 folder that is deleted at the end, on an error and on a signal, and never reach `cos`'s environment or the log.
-  - The job that holds them installs dependencies with `--ignore-scripts`, so no dependency's install script runs beside them. The one install step the build needs, `packages/db`'s schema version, is run by hand.
-  - The Run step sets its own `NODE_OPTIONS` to empty, so nothing an earlier step put in `GITHUB_ENV` is preloaded.
-  - **What remains is trust in the lockfile's dependencies.** Their code runs inside that job, in `cos` and in the modules the script imports, while the token and the keys are on the runner. A dependency that turned hostile could read them. That is why the lockfile is reviewed, versions are pinned, and every new dependency is a reviewed change.
-  - A next step would build `cos` in a job with no secrets and pass the built files, with a checksum, to the job that holds them. It is not done here: the script itself imports `packages/db` and its dependencies, so that job would still install them.
-- **Identity and approval settings** (`APPROVAL_FLOOR`, `APPROVAL_EXPIRY_DAYS`, `IDENTITY_PROVIDER`, `AUTH_ALLOW_SIGNUP`, `NATIVE_REDIRECT_URIS`, and `API_ALLOWED_ORIGINS`, which decides which browser origins may call the API with a session) are never set at `client-add`. Identity and policy are not AI-configurable, and loosening approval is a human admin's alone (AGENTS.md), while agents may dispatch this workflow.
-  - They are set only by `client-setting-set` (or removed by `client-setting-unset`), each **the owner's own reviewed change**. A run sets one only when `confirm` is `<client id>:<NAME>`, for example `ghetto:NATIVE_REDIRECT_URIS`; the client's id alone is not enough.
-  - Its dry run, which comes first, shows the exact value in the summary. The owner checks it there before he confirms the real run.
-  - Every other setting takes the ordinary confirm, the client's id.
-  - Within those values, the client's own human admin chooses its approval preset in the app (Settings), and a preset never goes below the floor.
-  - A client's mobile app needs `NATIVE_REDIRECT_URIS` (its `<scheme>://staff-sign-in`); this is how it gets one.
-- **One command at a time per fleet** (a concurrency group per environment), beside `cos`'s own one-session rule.
-- **Time.** A run has an hour; `fleet-upgrade` has six, a hosted runner's most, because it migrates every client in turn. An upgrade cut short (a timeout, a cancel) leaves an unfinished update recorded in the registry, with clients paused ("being updated"). `client-list` shows it as part-way. Running `fleet-upgrade` again with the same version finishes it or undoes it before anything else. The killed run's hold on the operator's Worker lapses after 30 minutes, or `take_over` with `confirm` takes it sooner.
-- **Output.** The job summary says who ran what, on which fleet and for which client, the `cos` command line and its outcome, and `cos`'s output. The token, the account id, its `workers.dev` subdomain, the keys and any secret value are masked and cut out. There are no artifacts. Third-party actions are pinned by commit.
-
-**The staging check and this never meet.**
-- The staging check runs in its own environment, `fleet-check` (marker `check`), and operates only `cosstg-<run id>`. That is a throwaway product `cos` takes from a file only when its id and every name start with `cosstg-`, and its teardown deletes only names with that exact prefix.
-- This workflow runs in `fleet` or `fleet-live` and passes `--host composable`, so it uses the hosted product's names (`composable-…`, and the `composable` and `composable-staging` databases). It refuses any input or product that names `cosstg`, and never passes the forced-failure switch (`COS_FLEET_FORCE_FAILURE`), which `cos` refuses outside the staging check anyway.
-
-**One account, one token: what that allows.** Staging and live are on the same Cloudflare account, and a Cloudflare token cannot be limited to one fleet's Workers or databases. So the token in `fleet`, and the one in `fleet-check`, can delete the live fleet. Anyone with write access may dispatch a workflow, and an agent may change a script on `main` and run it in `fleet` with no human approval. `main`-only branch policies do not stop that. The mitigations are the owner's to choose:
-- **a required reviewer on `fleet` (and `fleet-check`) as well as `fleet-live`**, so no run gets a token without his approval; or
-- **a separate Cloudflare account, and token, for live**, so nothing outside `fleet-live` can reach it.
-
-His decision, as of 2026-11-27: he approves live runs (`fleet-live` has him as required reviewer), and staging and test runs need no approval. So the risk above stands for now. A run in `fleet` or `fleet-check` holds a token that can reach live, and needs no one's approval.
-
-**What GitHub's protections cannot stop.** Environments, required reviewers, branch policies, environment secrets, the `FLEET_ENVIRONMENT` markers and the tag ruleset defend only against someone who is **not a repository admin**. An automation that acts with the owner's own GitHub sign-in (as every agent on the owner's machine does today: `gh` signed in as him, with admin rights) can change or delete each of them, approve a deployment as him, and edit or bypass the ruleset. Before more than one client is live, give automation **a separate identity**, a bot account or a fine-grained token, with:
-- no admin rights;
-- no rights over environments, secrets or rulesets;
-- no deployment approval;
-- no place on any ruleset's bypass list.
-
-**What the owner does once, in order** (the keys and the secrets never pass through anyone else):
-
-1. **The keys files.** On his own machine, outside any git checkout, with a built `cos` (no Cloudflare token is needed):
-   ```sh
-   cos fleet keys --env staging --out ~/fleet-keys/staging.json
-   cos fleet keys --env live --out ~/fleet-keys/live.json
-   ```
-   Keep each in the password manager as well: losing one means a planned move of every client (see the keys file, above).
-2. **The token**, account-owned, on the fleet's account (Cloudflare's own names):
-   - account: Workers Scripts Edit, Hyperdrive Edit, Workers R2 Storage Edit, Workers KV Storage Edit, Queues Edit, Vectorize Edit, and Account Settings Read (what `cos`'s `--help` asks for; with the account id given it may not be needed);
-   - zone `composableos.app`: Zone Read, Workers Routes Edit, DNS Write ("DNS Edit" in the dashboard), and SSL and Certificates Edit (Workers Custom Domains for the staff and callback hostnames; Cloudflare for SaaS custom hostnames for a client's own web domain, PR #543);
-   - with AI on (the workflow's `ai=on`): also AI Gateway Edit, and a permission to make the gateway's own token through the account's tokens endpoint. Cloudflare's docs do not say clearly which permission that is for an account-owned token, or whether one can hold it, so this is unconfirmed. Without both the install warns and goes on (AI on, no gateway); with AI Gateway Edit alone the gateway is made with no token, and Workers AI then goes through it over the binding, which logs prompts (ADR 0330): give both or neither. AI can be turned on later by a re-run (below);
-   - Stream Edit, only if an import must re-stamp a client's videos.
-3. **The zone.** Turn on Cloudflare for SaaS on `composableos.app` (SSL/TLS → Custom Hostnames) before the first client's own domain is added. Its fallback origin must be a proxied DNS record and show Active; PR #543's `cos fleet install` makes `clients.<domain>` for it.
-4. **The environments** (done, 2026-11-27: the three exist with their markers and `main`-only branch policies; the owner is the required reviewer on `fleet-live` only, his decision above). In Settings → Environments, three:
-   - **`fleet-check`** (the staging check and the client database proof): `FLEET_ENVIRONMENT` = `check`, `FLEET_CLOUDFLARE_API_TOKEN`, `FLEET_CLOUDFLARE_ACCOUNT_ID`, and `FLEET_DATABASE_URL` (the staging check's own empty Postgres database, stage 67 step 13); deployment branch policy `main`.
-   - **`fleet`** (the real staging fleet): `FLEET_ENVIRONMENT` = `staging`, the two Cloudflare secrets, `FLEET_KEYS` = `base64 -w0 ~/fleet-keys/staging.json` (on macOS, `base64 -i … | tr -d '\n'`) on one line, so GitHub masks it whole; deployment branch policy `main`.
-   - **`fleet-live`** (live): `FLEET_ENVIRONMENT` = `live`, the two Cloudflare secrets (or a live account's own), `FLEET_KEYS` from `live.json`; deployment branch policy `main` only; **required reviewer: the owner**.
-   - **Stream, in `fleet` and `fleet-live`, for videos** (optional; all five or none): the secrets `FLEET_STREAM_ACCOUNT_ID`, `FLEET_STREAM_API_TOKEN` and `FLEET_STREAM_SIGNING_JWK`, and the variables `FLEET_STREAM_CUSTOMER_CODE` and `FLEET_STREAM_SIGNING_KEY_ID` (the [Stream runbook](stream-runbook.md), steps 1 and 2, makes the token and the key). They are read by `fleet-install` only.
-5. **Delete the repository-level `FLEET_CLOUDFLARE_API_TOKEN` and `FLEET_CLOUDFLARE_ACCOUNT_ID`** (Settings → Secrets and variables → Actions), once the three environments hold their own: kept only in environments, no other workflow or branch can read them. Every workflow that uses them runs in one of the three.
-6. **A tag ruleset** (Settings → Rules → Rulesets, target tags `v*`; active since 2026-11-27):
-   - only the owner may create a release tag;
-   - **updating and deleting one are blocked** for everyone (a moved tag is how a release built from off main would look on main);
-   - the automation's identity is on no bypass list.
-
-   A release is built and attested from whatever commit its tag names. The script refuses a tag that is not on `main`, `gh attestation verify` pins the commit the tag names now, and the ruleset keeps anyone else from making or moving one.
-7. **A client's secret values** (Stripe keys and the like), as secrets of the environment of the fleet they are for, named `CLIENT_<ID>_<NAME>`, for example `CLIENT_GHETTO_STRIPE_SECRET_KEY`; and its first admin's address as `CLIENT_<ID>_ADMIN_EMAIL`, for example `CLIENT_GHETTO_ADMIN_EMAIL`. A client id with a hyphen cannot be named so: set its secrets another way, or use an id without one.
-8. **A release** to install: a `vX.Y.Z` or `vX.Y.Z-beta.N` tag on `main`, which the release workflow builds, attests and publishes, with the fleet's Workers in it.
-
-**A staging fleet and its first client**, for example:
-
-```sh
-# The fleet (after PR #543, so its hostnames are attached). Its dry run first: what is there.
-gh workflow run fleet-operate.yml --ref main -f env=staging -f command=fleet-install \
-  -f version=<x.y.z-beta.n> -f domain=staging.composableos.app \
-  -f callback_hostname=callback.staging.composableos.app -f zone=composableos.app \
-  -f location=oc -f ai=off
-# Then for real, confirmed by the domain.
-gh workflow run fleet-operate.yml --ref main -f env=staging -f command=fleet-install \
-  -f version=<x.y.z-beta.n> -f domain=staging.composableos.app \
-  -f callback_hostname=callback.staging.composableos.app -f zone=composableos.app \
-  -f location=oc -f ai=off -f dry_run=false -f confirm=staging.composableos.app
-# A client, with its product, its name and its first admin (the hash from cos client
-# first-admin-token, run on the owner's machine; the address is the fleet environment's secret
-# CLIENT_GHETTO_ADMIN_EMAIL): a dry run, then for real.
-gh workflow run fleet-operate.yml --ref main -f env=staging -f command=client-add \
-  -f client=ghetto -f location=oc -f settings=COS_PRODUCT=gym -f "label=<label>" \
-  -f admin_token_sha256=<sha256>
-gh workflow run fleet-operate.yml --ref main -f env=staging -f command=client-add \
-  -f client=ghetto -f location=oc -f settings=COS_PRODUCT=gym -f "label=<label>" \
-  -f admin_token_sha256=<sha256> -f dry_run=false
-gh workflow run fleet-operate.yml --ref main -f env=staging -f command=client-list
-# AI on for every client of an installed staging fleet, on DeepSeek V4.1 Flash on Workers AI (ADR
-# 1003): a re-run of the install at the version it has, its dry run first (it says whether AI is
-# on), then for real. The account needs the Workers Paid plan for this model.
-gh workflow run fleet-operate.yml --ref main -f env=staging -f command=fleet-install \
-  -f version=<the installed version> -f domain=staging.composableos.app \
-  -f callback_hostname=callback.staging.composableos.app -f zone=composableos.app \
-  -f ai=on -f model_roles=workers-deepseek-flash
-gh workflow run fleet-operate.yml --ref main -f env=staging -f command=fleet-install \
-  -f version=<the installed version> -f domain=staging.composableos.app \
-  -f callback_hostname=callback.staging.composableos.app -f zone=composableos.app \
-  -f ai=on -f model_roles=workers-deepseek-flash -f dry_run=false -f confirm=staging.composableos.app
-# The mobile app's sign-in redirect: an identity setting, the owner's own reviewed change. Its
-# dry run shows the exact value; the real run is confirmed by <client id>:<NAME>.
-gh workflow run fleet-operate.yml --ref main -f env=staging -f command=client-setting-set \
-  -f client=ghetto -f setting_name=NATIVE_REDIRECT_URIS -f setting_value=<scheme>://staff-sign-in
-gh workflow run fleet-operate.yml --ref main -f env=staging -f command=client-setting-set \
-  -f client=ghetto -f setting_name=NATIVE_REDIRECT_URIS -f setting_value=<scheme>://staff-sign-in \
-  -f dry_run=false -f confirm=ghetto:NATIVE_REDIRECT_URIS
-```
-
-### A fleet on Postgres: the runbook
-
-The fleet's Postgres is **Neon** (stage 67, decision 8): two projects in Sydney on the free plan,
-`cos-fleet-staging` and `cos-fleet-live`. Their direct connection strings are the environment
-secret `FLEET_DATABASE_URL` in `fleet` and `fleet-live`. This is what runs, in what order, and
-what the owner approves.
-
-**How the workflow carries the connection string** (`fleet-operate.yml`, `scripts/fleet-operate.mjs`):
-
-- `FLEET_DATABASE_URL` is in the Run step's environment only. No step that installs dependencies
-  sees it, and that job runs no install script at all (`--ignore-scripts`).
-- The script takes it out of its own environment before it loads anything but Node's modules. It
-  masks the whole string, its password (as written and decoded) and its host, and cuts them out of
-  the log and the summary. It gives it to `cos` alone, as `COS_FLEET_DATABASE_URL`, for every
-  command, never on a command line.
-- A live `fleet-upgrade` also gets staging's connection string, to check that staging runs the
-  release. It comes from `FLEET_STAGING_DATABASE_URL`, a secret of `fleet-live` that the owner
-  adds (staging's string), and reaches `cos` as `COS_FLEET_STAGING_DATABASE_URL`. No other
-  command gets it.
-- `backup_taken` (`fleet-upgrade` only) passes `--backup-taken`. An upgrade keeps no bookmark:
-  it refuses to start, its dry run too, until told that a backup of the database was taken with
-  Neon (a branch or a snapshot of the project) just before.
-- The token needs **Account · Hyperdrive · Edit** besides the permissions above (given 2026-12-09):
-  `cos` makes the fleet's Hyperdrive configuration and sets its origin again on every install.
-
-**In order** (each workflow run is dispatched by the coordinator with the owner's approval; nothing
-here runs from a laptop):
-
-1. **The owner, once:**
-   - add `FLEET_DATABASE_URL` to `fleet-check`: the direct connection string of a database for
-     the staging check alone (a Neon branch of `cos-fleet-staging`, or a third project), empty: a
-     fleet's database holds one `registry` schema, and the check refuses one holding a fleet's
-     schemas without its claim;
-   - add `FLEET_STAGING_DATABASE_URL` to `fleet-live` (staging's string);
-   - confirm the token's Hyperdrive Edit (done 2026-12-09).
-2. **Find out what is installed** in the account. A fleet installed before the move to Postgres
-   (stage 67) has Workers and D1 databases that `cos` no longer reads: its Workers have the names a
-   fleet on Postgres takes (`composable-staging-*`). There is no `cos fleet uninstall`. Removing it
-   (its Workers and databases deleted) is the owner's decision, and today a manual one in the
-   dashboard. Decision 11 says it is installed again on Postgres, never moved.
-3. **The staging check**, dispatched on a commit of `main`:
-   `gh workflow run fleet-staging-check.yml -f zone=<spare zone> -f client_zone=<second spare zone>`.
-   This is the spec's criterion 12: add, sign-in, one client's automations, an upgrade with one
-   client's migration failing, export, import, remove. Its teardown deletes everything named
-   `cosstg-<run id>`. If it fails, `-f mode=remove -f target=<run id>`.
-4. **A single install** (criterion 13): `cos install` with `COS_DATABASE_URL` set (never a flag),
-   into an account the owner chooses, on a Neon database of its own. Then `cos uninstall`, which
-   leaves the database: drop the schema `host` or delete the branch.
-5. **The real fleets**, from a release tagged on `main`:
-   - `fleet-install` on `staging`: its dry run first, then `dry_run=false confirm=<domain>`.
-     `cos` makes the Hyperdrive configuration, the `registry` and `deployment` schemas, the
-     Workers placed in the database's region, and the fleet's hostnames.
-   - Each client by `client-add` (a dry run, then for real): its schema made from the baseline.
-   - Upgrades: the owner takes a Neon branch or snapshot, then `fleet-upgrade backup_taken=true`
-     (a dry run, then for real; on live confirmed by the version).
-   - Live the same way, in `fleet-live`, which he approves run by run.
-6. **The first gym** goes straight onto the live fleet on Postgres as a fresh install (decision 11,
-   as amended 2026-12-09). Its staff use the gym's own domain from day one: `client-add` with
-   `staff_hostname` (`admin.` on its domain), then `hostname-add` with `hostname_surface=desk` for
-   its TV's desk hostname, the gym adds the printed records, `hostname-verify` for each, and only
-   then `client-first-admin` (the spec, "A client's own staff hostname"; not yet run on a real
-   zone).
+The fleets run on AWS (ADR 1310); the Cloudflare fleet's workflows (*Fleet operate*, the fleet
+staging check) and the operator's Worker are deleted (stage 70 step 4). `cos fleet` and `cos
+client` run from the owner's machine with the deployer's keys in the environment (`eval "$(aws
+configure export-credentials --profile <profile> --format env)"`), each command through SSM on the
+fleet's box. What each command does, what the module must give and what `cos` says when it is
+missing: [Deploying to AWS](deploying-to-aws.md) ("What a deploy does", "Clients, rollback and
+status").
 
 ## Manual end-to-end run (needs a human)
 

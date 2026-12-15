@@ -2,12 +2,19 @@
 // fleet's database and registry, and migrates every client of its environment, each all or nothing.
 // Against the local Postgres, in a database of its own, with the release's own Postgres files.
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPostgresPool } from "@composable-os/db/postgres";
+import { testS3Bucket } from "@composable-os/db/testing/s3";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { runOperator } from "../src/node/operator.ts";
+import {
+  EXPORTS_PREFIX,
+  prefixedBucket,
+  runOperator,
+  serveOperator,
+} from "../src/node/operator.ts";
 
 const POSTGRES = fileURLToPath(new URL("../../../packages/db/postgres", import.meta.url));
 const database = `cos_operator_${process.pid}_${Date.now().toString(36)}`;
@@ -158,5 +165,123 @@ describe("cos operator", () => {
     await expect(
       runOperator({ ...settings, environment: "prod" }, "migrate", [], ""),
     ).rejects.toThrow(/live or staging/);
+  });
+
+  it("says what its release's Postgres files are, and which pending migrations are breaking", async () => {
+    writeFileSync(
+      join(settings.postgresDir, "migrations", "9991_operator_breaking.sql"),
+      "-- cos: breaking\nCREATE TABLE x_operator_breaking (id int);\n",
+    );
+    try {
+      const { result } = await runOperator(settings, "release", [], "");
+      const release = result as { migrations: string[]; breaking: string[]; baseline: number };
+      expect(release.migrations.at(-1)).toBe("9991_operator_breaking.sql");
+      expect(release.breaking).toContain("9991_operator_breaking.sql");
+      expect(release.baseline).toBeGreaterThan(0);
+      const checked = await runOperator(settings, "preflight", ["--supported", "1"], "");
+      const clients = (checked.result as { clients: { client: string; breaking: string[] }[] })
+        .clients;
+      expect(clients.map((c) => [c.client, c.breaking])).toEqual([
+        ["alpha", ["9991_operator_breaking.sql"]],
+        ["bravo", ["9991_operator_breaking.sql"]],
+        ["charlie", ["9991_operator_breaking.sql"]],
+      ]);
+    } finally {
+      rmSync(join(settings.postgresDir, "migrations", "9991_operator_breaking.sql"));
+    }
+  });
+
+  it("runs the client commands' registry statements, one or a batch, bytes kept as bytes", async () => {
+    const insert = {
+      sql: "INSERT INTO registry_clients (id, environment, status, tier) VALUES (?, 'staging', 'paused', 'standard')",
+      values: ["echo"],
+    };
+    const batch = await runOperator(
+      settings,
+      "registry",
+      [],
+      JSON.stringify({ batch: true, statements: [insert] }),
+    );
+    expect(batch.ok).toBe(true);
+    const read = await runOperator(
+      settings,
+      "registry",
+      [],
+      JSON.stringify({
+        batch: false,
+        statements: [
+          {
+            sql: "SELECT id, status, ?::bytea AS b FROM registry_clients WHERE id = ?",
+            values: [{ $bytes: "AQID" }, "echo"],
+          },
+        ],
+      }),
+    );
+    expect(read.result).toEqual({
+      answers: [{ results: [{ id: "echo", status: "paused", b: { $bytes: "AQID" } }], changes: 0 }],
+    });
+    await expect(
+      runOperator(settings, "registry", [], JSON.stringify({ statements: [] })),
+    ).rejects.toThrow(/statements/);
+  });
+
+  it("migrates a client from the release's own files when `cos` names them (op)", async () => {
+    const { ok, result } = await runOperator(
+      settings,
+      "op",
+      [],
+      JSON.stringify({ action: "migrate", client: "echo", migrations: "release" }),
+    );
+    expect(ok).toBe(true);
+    expect((result as { failed: unknown }).failed).toBeNull();
+    expect((result as { level: { schemaVersion: number } }).level.schemaVersion).toBeGreaterThan(0);
+  });
+
+  it("serves its commands on a Unix socket until it has been quiet a while", async () => {
+    const socket = join(dir, "op.sock");
+    const served = serveOperator(settings, socket, 300);
+    await new Promise((r) => setTimeout(r, 100));
+    const call = (body: unknown) =>
+      new Promise<unknown>((resolve, reject) => {
+        const req = request(
+          {
+            socketPath: socket,
+            path: "/",
+            method: "POST",
+            headers: { "content-type": "application/json" },
+          },
+          (res) => {
+            const chunks: Buffer[] = [];
+            res.on("data", (c: Buffer) => chunks.push(c));
+            res.on("end", () => resolve(JSON.parse(Buffer.concat(chunks).toString("utf8"))));
+          },
+        );
+        req.on("error", reject);
+        req.end(JSON.stringify(body));
+      });
+    const listed = (await call({ command: "clients" })) as {
+      ok: boolean;
+      result: { clients: { id: string }[] };
+    };
+    expect(listed.ok).toBe(true);
+    expect(listed.result.clients.map((c) => c.id)).toContain("echo");
+    const wrong = (await call({ command: "drop" })) as { ok: boolean; usage: boolean };
+    expect(wrong).toMatchObject({ ok: false, usage: true });
+    await served;
+  });
+});
+
+describe("the operator's exports in the fleet's bucket", () => {
+  it("keeps them under exports/, keys in and out without it", async () => {
+    const whole = testS3Bucket();
+    const part = `${EXPORTS_PREFIX}test-${crypto.randomUUID().slice(0, 8)}/`;
+    const exports = prefixedBucket(whole, part);
+    await exports.put("gym/1/manifest.json", "{}");
+    expect(await whole.head(`${part}gym/1/manifest.json`)).not.toBeNull();
+    expect((await exports.get("gym/1/manifest.json"))?.key).toBe("gym/1/manifest.json");
+    const listed = await exports.list({ prefix: "gym/" });
+    expect(listed.objects.map((o) => o.key)).toEqual(["gym/1/manifest.json"]);
+    await exports.delete("gym/1/manifest.json");
+    expect(await whole.head(`${part}gym/1/manifest.json`)).toBeNull();
   });
 });

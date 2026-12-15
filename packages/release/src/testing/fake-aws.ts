@@ -3,6 +3,7 @@
 // answers them all, by host (`<service>.fake.aws`, `registry.fake.aws`, `source.fake.aws`): the
 // engine's endpoint option points each service at it. What a command does on the box is the test's:
 // `box` is given the script's text and answers as the box would. Nothing here checks a signature.
+import { PACKED_RESULT_LINE } from "../aws/box.ts";
 import { RESULT_LINE } from "../aws/ssm.ts";
 
 export interface FakeBoxAnswer {
@@ -14,6 +15,8 @@ export interface FakeBoxAnswer {
 export interface FakeLambdaFunction {
   codeSha256: string;
   imageUri?: string;
+  /** What CreateFunction was given (a function the client commands made). */
+  created?: Record<string, unknown>;
   versions: string[];
   vpc: { subnetIds: string[]; securityGroupIds: string[] };
   configurationChanges: unknown[];
@@ -32,6 +35,33 @@ export interface FakeAws {
   calls: string[];
   /** The fleet registry's host, as ECR names it. */
   registryHost: string;
+  /** CloudWatch log groups, with their retention. */
+  logGroups: Map<string, { retention: number | null; tags: Record<string, string> }>;
+  /** SES identities by domain. */
+  identities: Map<
+    string,
+    { tags: Record<string, string>; verified: boolean; tokens: string[]; mailFrom: string | null }
+  >;
+  /** CloudFront distribution tenants by id. */
+  tenants: Map<
+    string,
+    {
+      name: string;
+      domain: string;
+      enabled: boolean;
+      fleet: string;
+      certificate: string;
+      etag: number;
+      distributionId: string;
+      connectionGroupId: string;
+    }
+  >;
+  /** CloudFront connection groups' routing endpoints by id. */
+  connectionGroups: Map<string, string>;
+  /** Objects' keys and times by bucket (S3's listing). */
+  objects: Map<string, { key: string; at: string }[]>;
+  /** SES's account: production access. */
+  sesProduction: boolean;
 }
 
 export interface FakeAwsOptions {
@@ -107,7 +137,14 @@ export function fakeAws(options: FakeAwsOptions = {}): FakeAws {
     registries: { source: new Map(), target: new Map() },
     calls: [],
     registryHost: "111122223333.dkr.ecr.ap-southeast-2.amazonaws.com",
+    logGroups: new Map(),
+    identities: new Map(),
+    tenants: new Map(),
+    connectionGroups: new Map(),
+    objects: new Map(),
+    sesProduction: true,
   };
+  let tenantCount = 0;
   const invocations = new Map<string, FakeBoxAnswer & { status: string }>();
   let commandCount = 0;
   let uploadCount = 0;
@@ -175,6 +212,29 @@ export function fakeAws(options: FakeAwsOptions = {}): FakeAws {
   };
 
   const lambda = async (method: string, url: URL, body: string): Promise<Response> => {
+    if (method === "POST" && url.pathname === "/2015-03-31/functions") {
+      const parsed = JSON.parse(body) as Record<string, unknown> & {
+        FunctionName: string;
+        Code: { ZipFile: string };
+        VpcConfig?: { SubnetIds: string[]; SecurityGroupIds: string[] };
+      };
+      aws.calls.push(`lambda POST create ${parsed.FunctionName}`);
+      if (aws.functions.has(parsed.FunctionName)) {
+        return awsError("ResourceConflictException", 409);
+      }
+      if (!parsed.VpcConfig) return awsError("AccessDeniedException", 403, "no VpcConfig");
+      aws.functions.set(parsed.FunctionName, {
+        codeSha256: await sha256Base64(fromBase64(parsed.Code.ZipFile)),
+        versions: [],
+        vpc: {
+          subnetIds: parsed.VpcConfig.SubnetIds,
+          securityGroupIds: parsed.VpcConfig.SecurityGroupIds,
+        },
+        configurationChanges: [],
+        created: { ...parsed, Code: "(zip)" },
+      });
+      return json({ FunctionName: parsed.FunctionName }, 201);
+    }
     const match = /^\/2015-03-31\/functions\/([^/]+)(\/.*)?$/.exec(url.pathname);
     if (!match) return awsError("ResourceNotFoundException", 404);
     const name = decodeURIComponent(match[1] as string);
@@ -182,6 +242,10 @@ export function fakeAws(options: FakeAwsOptions = {}): FakeAws {
     aws.calls.push(`lambda ${method} ${rest || "/"} ${name}`);
     const fn = aws.functions.get(name);
     if (!fn) return awsError("ResourceNotFoundException", 404, `Function not found: ${name}`);
+    if (method === "DELETE" && rest === "") {
+      aws.functions.delete(name);
+      return new Response(null, { status: 204 });
+    }
     if (method === "GET" && rest === "/configuration") {
       return json({
         CodeSha256: fn.codeSha256,
@@ -215,6 +279,9 @@ export function fakeAws(options: FakeAwsOptions = {}): FakeAws {
       if (parsed.CodeSha256 && parsed.CodeSha256 !== fn.codeSha256) {
         return awsError("PreconditionFailedException", 412);
       }
+      // As Lambda does: unchanged code since the last version publishes none, answering that one.
+      if (fn.versions.at(-1) === fn.codeSha256)
+        return json({ Version: String(fn.versions.length) });
       const version = String(fn.versions.length + 1);
       fn.versions.push(fn.codeSha256);
       return json({ Version: version });
@@ -269,6 +336,145 @@ export function fakeAws(options: FakeAwsOptions = {}): FakeAws {
     });
   };
 
+  const ses = async (method: string, url: URL, body: string): Promise<Response> => {
+    aws.calls.push(`ses ${method} ${url.pathname}`);
+    if (url.pathname === "/v2/email/account") {
+      return json({ ProductionAccessEnabled: aws.sesProduction, SendingEnabled: true });
+    }
+    if (method === "POST" && url.pathname === "/v2/email/identities") {
+      const parsed = JSON.parse(body) as {
+        EmailIdentity: string;
+        Tags?: { Key: string; Value: string }[];
+      };
+      if (aws.identities.has(parsed.EmailIdentity)) return awsError("AlreadyExistsException", 400);
+      aws.identities.set(parsed.EmailIdentity, {
+        tags: Object.fromEntries((parsed.Tags ?? []).map((t) => [t.Key, t.Value])),
+        verified: false,
+        tokens: ["tok1", "tok2", "tok3"].map((t) => `${t}${aws.identities.size}`),
+        mailFrom: null,
+      });
+      return json({ IdentityType: "DOMAIN" });
+    }
+    const m = /^\/v2\/email\/identities\/([^/]+)(\/mail-from)?$/.exec(url.pathname);
+    if (!m) return awsError("NotFoundException", 404);
+    const domain = decodeURIComponent(m[1] as string);
+    const identity = aws.identities.get(domain);
+    if (!identity) return awsError("NotFoundException", 404);
+    if (m[2] && method === "PUT") {
+      identity.mailFrom = (JSON.parse(body) as { MailFromDomain: string }).MailFromDomain;
+      return json({});
+    }
+    if (method === "DELETE") {
+      aws.identities.delete(domain);
+      return json({});
+    }
+    return json({
+      VerifiedForSendingStatus: identity.verified,
+      DkimAttributes: {
+        Status: identity.verified ? "SUCCESS" : "PENDING",
+        Tokens: identity.tokens,
+      },
+      MailFromAttributes: { MailFromDomainStatus: identity.verified ? "SUCCESS" : "PENDING" },
+      Tags: Object.entries(identity.tags).map(([Key, Value]) => ({ Key, Value })),
+    });
+  };
+
+  const xml = (body: string, status = 200, etag?: number) =>
+    new Response(body, {
+      status,
+      headers: { "content-type": "text/xml", ...(etag ? { etag: `E${etag}` } : {}) },
+    });
+  const cfError = (code: string, status: number) =>
+    xml(
+      `<ErrorResponse><Error><Code>${code}</Code><Message>${code}</Message></Error></ErrorResponse>`,
+      status,
+    );
+  const tenantXml = (id: string) => {
+    const t = aws.tenants.get(id);
+    if (!t) return cfError("EntityNotFound", 404);
+    return xml(
+      `<DistributionTenant><Id>${id}</Id><Name>${t.name}</Name><DistributionId>${t.distributionId}</DistributionId><Domains><DomainResult><Domain>${t.domain}</Domain><Status>active</Status></DomainResult></Domains><Tags><Items><Tag><Key>cos-fleet</Key><Value>${t.fleet}</Value></Tag></Items></Tags><ConnectionGroupId>${t.connectionGroupId}</ConnectionGroupId><Enabled>${t.enabled}</Enabled><Status>Deployed</Status></DistributionTenant>`,
+      200,
+      t.etag,
+    );
+  };
+  const cloudfront = async (
+    method: string,
+    url: URL,
+    body: string,
+    headers: Headers,
+  ): Promise<Response> => {
+    const path = url.pathname.replace("/2020-05-31", "");
+    aws.calls.push(`cloudfront ${method} ${path}${url.search}`);
+    const group = /^\/connection-group\/(.+)$/.exec(path);
+    if (group) {
+      const endpoint = aws.connectionGroups.get(decodeURIComponent(group[1] as string));
+      if (!endpoint) return cfError("EntityNotFound", 404);
+      return xml(
+        `<ConnectionGroup><RoutingEndpoint>${endpoint}</RoutingEndpoint></ConnectionGroup>`,
+      );
+    }
+    const find = (key: string) =>
+      [...aws.tenants.entries()].find(([id, t]) => id === key || t.name === key)?.[0];
+    if (path === "/distribution-tenant" && method === "GET") {
+      const domain = url.searchParams.get("domain");
+      const id = [...aws.tenants.entries()].find(([, t]) => t.domain === domain)?.[0];
+      return id ? tenantXml(id) : cfError("EntityNotFound", 404);
+    }
+    if (path === "/distribution-tenant" && method === "POST") {
+      const value = (name: string) =>
+        new RegExp(`<${name}>([^<]*)</${name}>`).exec(body)?.[1] ?? "";
+      const domain = value("Domain");
+      if ([...aws.tenants.values()].some((t) => t.domain === domain)) {
+        return cfError("CNAMEAlreadyExists", 409);
+      }
+      if ([...aws.tenants.values()].some((t) => t.name === value("Name"))) {
+        return cfError("EntityAlreadyExists", 409);
+      }
+      const id = `DT${++tenantCount}`;
+      aws.tenants.set(id, {
+        name: value("Name"),
+        domain,
+        enabled: true,
+        fleet: /<Key>cos-fleet<\/Key><Value>([^<]*)<\/Value>/.exec(body)?.[1] ?? "",
+        certificate: "pending-validation",
+        etag: 1,
+        distributionId: value("DistributionId"),
+        connectionGroupId: value("ConnectionGroupId"),
+      });
+      const made = tenantXml(id);
+      return new Response(await made.text(), { status: 201, headers: made.headers });
+    }
+    const cert = /^\/managed-certificate\/(.+)$/.exec(path);
+    if (cert) {
+      const id = find(decodeURIComponent(cert[1] as string));
+      const t = id ? aws.tenants.get(id) : undefined;
+      if (!t) return cfError("EntityNotFound", 404);
+      return xml(
+        `<ManagedCertificateDetails><CertificateStatus>${t.certificate}</CertificateStatus><ValidationTokenHost>cloudfront</ValidationTokenHost></ManagedCertificateDetails>`,
+      );
+    }
+    const one = /^\/distribution-tenant\/(.+)$/.exec(path);
+    if (one) {
+      const id = find(decodeURIComponent(one[1] as string));
+      const t = id ? aws.tenants.get(id) : undefined;
+      if (!id || !t) return cfError("EntityNotFound", 404);
+      if (method === "GET") return tenantXml(id);
+      if (headers.get("if-match") !== `E${t.etag}`) return cfError("PreconditionFailed", 412);
+      if (method === "PUT") {
+        t.enabled = /<Enabled>true<\/Enabled>/.test(body);
+        t.etag += 1;
+        return tenantXml(id);
+      }
+      if (method === "DELETE") {
+        if (t.enabled) return cfError("ResourceNotDisabled", 409);
+        aws.tenants.delete(id);
+        return new Response(null, { status: 204 });
+      }
+    }
+    return cfError("InvalidArgument", 400);
+  };
+
   aws.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(String(input), init);
     const url = new URL(request.url);
@@ -280,6 +486,35 @@ export function fakeAws(options: FakeAwsOptions = {}): FakeAws {
       return ssm(request.headers.get("x-amz-target") ?? "", text ? JSON.parse(text) : {});
     }
     if (url.host === "lambda.fake.aws") return lambda(method, url, text);
+    if (url.host === "logs.fake.aws") {
+      const action = (request.headers.get("x-amz-target") ?? "").replace("Logs_20140328.", "");
+      const body = JSON.parse(text || "{}") as {
+        logGroupName: string;
+        retentionInDays?: number;
+        tags?: Record<string, string>;
+      };
+      aws.calls.push(`logs ${action} ${body.logGroupName}`);
+      const group = aws.logGroups.get(body.logGroupName);
+      if (action === "CreateLogGroup") {
+        if (group) return awsError("ResourceAlreadyExistsException");
+        aws.logGroups.set(body.logGroupName, { retention: null, tags: body.tags ?? {} });
+        return json({});
+      }
+      if (!group) return awsError("ResourceNotFoundException");
+      if (action === "PutRetentionPolicy") group.retention = body.retentionInDays ?? null;
+      if (action === "DeleteLogGroup") aws.logGroups.delete(body.logGroupName);
+      return json({});
+    }
+    if (url.host === "email.fake.aws") return ses(method, url, text);
+    if (url.host === "cloudfront.fake.aws") return cloudfront(method, url, text, request.headers);
+    if (url.host === "s3.fake.aws") {
+      const [, bucket] = url.pathname.split("/");
+      const prefix = url.searchParams.get("prefix") ?? "";
+      aws.calls.push(`s3 list ${bucket} ${prefix}`);
+      const items = (aws.objects.get(bucket ?? "") ?? []).filter((o) => o.key.startsWith(prefix));
+      const xml = `<ListBucketResult>${items.map((o) => `<Contents><Key>${o.key}</Key><LastModified>${o.at}</LastModified></Contents>`).join("")}<IsTruncated>false</IsTruncated></ListBucketResult>`;
+      return new Response(xml, { headers: { "content-type": "application/xml" } });
+    }
     if (url.host === "ecr.fake.aws") {
       aws.calls.push("ecr GetAuthorizationToken");
       return json({
@@ -312,4 +547,28 @@ export function addFakeFunction(
   };
   aws.functions.set(name, fn);
   return fn;
+}
+
+/** The call an operator call script sends (box.ts operatorCallScript), or null for another script. */
+export function operatorCallOf(
+  script: string,
+): { command: string; args: string[]; input: string } | null {
+  const encoded = /printf '%s' '([A-Za-z0-9+/=]+)' \| base64 -d/.exec(script)?.[1];
+  if (!encoded || !script.includes("# cos-step: operator call")) return null;
+  return JSON.parse(new TextDecoder().decode(fromBase64(encoded))) as {
+    command: string;
+    args: string[];
+    input: string;
+  };
+}
+
+/** A box's answer to an operator call: the operator's answer, packed as the script prints it. */
+export async function packedAnswer(answer: unknown): Promise<FakeBoxAnswer> {
+  const stream = new Blob([
+    new TextEncoder().encode(JSON.stringify(answer)) as Uint8Array<ArrayBuffer>,
+  ])
+    .stream()
+    .pipeThrough(new CompressionStream("deflate"));
+  const packed = new Uint8Array(await new Response(stream).arrayBuffer());
+  return { stdout: `${PACKED_RESULT_LINE}${btoa(String.fromCharCode(...packed))}\n` };
 }

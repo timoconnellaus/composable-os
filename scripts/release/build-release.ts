@@ -72,7 +72,6 @@ import { type KitCatalog, kitProducts, type Product } from "@composable-os/produ
 import {
   assertUnresolved,
   clientKitEntry,
-  DEPLOYMENT_CONTRACT,
   DEPLOYMENT_CONTRACT_SCHEMA_FILE,
   deploymentContractSchemaText,
   formatSums,
@@ -80,6 +79,7 @@ import {
   type ManifestModule,
   normaliseGzipHeader,
   postgresEntry,
+  RELEASE_CONTRACT,
   releaseAssetNames,
   sandboxEntry,
   sandboxPath,
@@ -302,9 +302,9 @@ async function buildOne(
     })();
   const commit =
     typeof args.commit === "string" ? args.commit : (process.env.GITHUB_SHA ?? platformCommit);
-  // The pinned wrangler, as a released Worker (the operator's) has it.
+  // The pinned wrangler, as a released Worker (the checks') has it.
   const wranglerVersion = JSON.parse(
-    readFileSync(join(ROOT, "apps/operator/node_modules/wrangler/package.json"), "utf8"),
+    readFileSync(join(ROOT, "apps/checks/node_modules/wrangler/package.json"), "utf8"),
   ).version as string;
 
   // 1. Build every package (turbo): each released Worker writes its dry-run bundle to dist/.
@@ -363,7 +363,7 @@ async function buildOne(
   manifest.host = JSON.parse(JSON.stringify(product)) as Record<string, unknown>;
   // What a fleet on AWS deploys (stage 70 step 2): the lowest contract this release's cos reads,
   // the image pushed before this build, and the sandbox function's package.
-  manifest.contract = DEPLOYMENT_CONTRACT;
+  manifest.contract = RELEASE_CONTRACT;
   // With --hosts all, the image is one host's (--image-host, release.yml's fixture host).
   const imageHost = typeof args["image-host"] === "string" ? args["image-host"] : null;
   if (typeof args["image-file"] === "string" && (!imageHost || imageHost === product.id)) {

@@ -45,12 +45,12 @@ describe("cos fleet install on AWS", () => {
     }
   });
 
-  it("lists the AWS commands first in its usage", async () => {
+  it("lists only the AWS commands in its usage", async () => {
     const world = await startWorld();
     try {
       const help = await runIn(world, "fleet", "--help");
       expect(help.output).toMatch(/^cos fleet: a host of many clients on AWS/);
-      expect(help.output).toContain("--cloudflare");
+      expect(help.output).not.toContain("--cloudflare");
     } finally {
       world.server.close();
     }
