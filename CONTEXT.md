@@ -844,7 +844,8 @@ _Avoid_: daily summary, newsletter
 **Channel route**
 An admin rule that posts a short message with a link to a Slack channel when a record of an object
 is created, updated, deleted or has a field change (e.g. deal won → #sales); activities are never
-routed.
+routed. Dormant since stage 73 step 9 deleted the Slack gatekeepers (ADR 1310 decision 29): with no
+Slack connection there is nothing to post through, and the same holds for a person's Slack choice.
 
 **Escalation**
 An unread "Approvals waiting" notice sent again by email or Slack after the admin's delay; an
@@ -855,27 +856,31 @@ A `codemode:*` import that extension code can call, backed by trusted host code.
 `codemode:ops` (operations), `codemode:ai` (model roles), `codemode:<gatekeeper>`.
 
 **Gatekeeper**
-A Worker that mediates all access to one external service. It handles OAuth accounts, exposes a
-capability API per resource, journals actions and simulates pending ones. The term and interface
-come from Cloudflare OS. Since stage 73 a gatekeeper is a module of the **connections process**
-instead, as webhooks, payments and the Google and Outlook calendars already are.
-_Avoid_: connector, integration (when you mean the Worker)
+The code that mediates all access to one external service: a module of the **connections
+process**, on our own gatekeeper interface (stage 73, ADR 1314). It handles the account (OAuth or
+a key), exposes a capability API per resource, journals actions and answers the provider's
+requests. The term comes from Cloudflare OS, whose gatekeepers were Workers. The ones that ship:
+Google Calendar, Outlook calendar, inbound and outbound email, inbound webhooks, payments, text
+messages, and the fake provider in development.
+_Avoid_: connector, integration (when you mean the code)
 
 **Integration**
 The user-facing name for a connected gatekeeper ("Google Calendar integration").
 
 **Connection**
 One connected gatekeeper account: **personal** (a user's own; only that user's actors may use it)
-or **org** (set up by an admin, e.g. a shared inbox or the company Slack; everyone's actors use it).
-It has an owner, a sharing level, a status (connecting, active, expired, error, disconnected) and
-its bound **resources** (a mailbox, a calendar, a Slack workspace, a webhook endpoint), each served by one gatekeeper facet. Settings → Platform → Integrations manages them.
+or **org** (set up by an admin, e.g. a shared inbox or the business's payments; everyone's actors
+use it). It has an owner, a sharing level, a status (connecting, active, expired, error,
+disconnected) and its bound **resources** (a mailbox, a calendar, a webhook endpoint), each served
+by its gatekeeper. Settings → Platform → Integrations manages them.
 _Avoid_: connected app (that is an MCP client), account (the provider's side)
 
 **Integration host**
-The Durable Object in cos-runner, one per connection, that implements the Workshop side of the
-gatekeeper interface: it owns the connection's account, facets and hooks, runs the connect handoff,
-decides outbound actions and observations, and runs sync. The database only mirrors its state for the UI.
-On the Node host (stage 73) the **connections process** takes its place, a connection at a time.
+The Durable Object in cos-runner, one per connection, that implemented the Workshop side of the
+gatekeeper interface until stage 73 step 9 deleted it: the **connections process** took its place
+(ADR 1314). The connections process's per-connection part (`ConnectionHost`) does what it did: owns
+the connection's account and hooks, runs the connect handoff, decides outbound actions and
+observations, and runs sync.
 
 **Connections process**
 The process on the box that alone holds the key to connections' credentials (`CONNECTIONS_KEY`) and
@@ -899,20 +904,22 @@ How much a connection's synced mail and meetings disclose to the CRM, chosen by 
 marked **private** afterwards (only its owner sees it).
 
 **Outbound action**
-A side effect a gatekeeper submits (send an email, post to Slack, spend ZoomInfo credits). It is
-gated as risk `outbound` by its **action kind** (`email.send`, `slack.post`); under Balanced it
+A side effect a gatekeeper submits (send an email, send a text, refund a payment). It is
+gated as risk `outbound` by its **action kind** (`email.send`, `payments.refund`); under Balanced it
 waits in the Approvals inbox unless the gatekeeper marks the kind auto-approvable and an admin
 enabled it. Approving it makes the gatekeeper apply it, in order per resource.
 _Avoid_: operation (an outbound action is not in the registry)
 
 **Accounting contract**
-The typed session every accounting gatekeeper serves (`AccountingSession`, in
-`packages/gatekeeper-accounting`, ADR 0880): read the books' accounts, tax rates, lock date and
+The typed session an accounting gatekeeper served (`AccountingSession`, ADR 0880). No gatekeeper
+serves it since stage 73 step 9 deleted the package and its fake books (ADR 1310 decision 29), so
+**accounting sync** is dormant: no books can be chosen. A later product that needs it ports it from
+git history. It was: read the books' accounts, tax rates, lock date and
 contacts; post a contact, a summary, a transfer, an invoice, a credit note, a payment or a refund,
 each with the host's **reference** (`cos:…`) so it is found again and never written twice; void
 only a document the host posted, always approved by a person. No delete, no edit of a posted
-entry. Each accounting system is its own gatekeeper Worker that passes the contract's
-**conformance suite**; the fake books (`accounting-fake`) are for development and tests only.
+entry. Each accounting system was its own gatekeeper that passed the contract's **conformance
+suite**; the fake books (`accounting-fake`) were for development and tests only.
 The connection is **the host's alone** (ADR 0881): only the host's own call (`callAsHost`,
 purpose `accounting`) reaches it, never a person, an AI, Code Mode or an extension
 (`accounting_host_only`).
@@ -943,15 +950,16 @@ and nothing already sent is posted again.
 _Avoid_: queue (the automation events' outbox is **Outbox**), job, sync log
 
 **Booking system contract**
-The typed session every booking-system gatekeeper serves (`BookingSystemSession`, in
-`packages/gatekeeper-booking-system`, ADR 0920): read the site, its people, membership types,
+The typed session a booking system's data is read through (`BookingSystemSession`, in
+`packages/booking-system`, ADR 0920): read the site, its people, membership types,
 memberships and passes, class types, classes, bookings, staff, one person's past visits, and the
 hints the system sent. Read only: no write of any kind and no outbound action, so nothing is
 journalled or approved. Every answer is copied into the contract's shape, so nothing else about a
-person leaves the gatekeeper. It is served from **loaded files** (the **file source**: a people
-file and optionally a timetable a business exported, mapped by column and dry run first) or, for a
-system read through its API, by a gatekeeper Worker; each passes the contract's **conformance
-suite**. The fake booking system (`booking-system-fake`) is for development and tests only.
+person leaves it. It is served from **loaded files** (the **file source**: a people file and
+optionally a timetable a business exported, mapped by column and dry run first), which passes the
+contract's **conformance suite**. No gatekeeper serves it since stage 73 step 9 deleted the
+booking-system gatekeeper and its fake (ADR 1310 decision 29): a system read through its API would
+be a gatekeeper of the connections process again.
 _Avoid_: connector, sync adapter, import
 
 **Booking system**
@@ -2035,7 +2043,7 @@ chose: customer and staff sign-in codes, invite notices, a declined erase reques
 
 **Built-in mail** (ADR 0991)
 On a host of many clients, the host mail of a client whose sender domain the operator verified:
-from `no-reply@<domain>`, kept by the runner in the client's integration host object
+from `no-reply@<domain>`, kept by the connections process as the client's connection
 `con_host_mail` from its environment's verified domains, with no admin step and no connection row.
 Used while no human admin has chosen a connection; it has no inbox, so nobody reads replies to it.
 Unverifying the domain stops it. Its sign-in mail applies without review (under Balanced, where the
@@ -2055,7 +2063,7 @@ _Avoid_: registration, membership
 
 **Sign-in mail**
 The host's sign-in code email, its own outbound kind (`email.signin`): given only when the
-integration host says the send is its own (`callAsHost`, purpose `sign-in`) and the message is one
+connections process says the send is its own (`callAsHost`, purpose `sign-in`) and the message is one
 of its fixed templates (the sign-in code; an address change's code and its notice to the old
 address, ADR 0712). A human admin lets it apply without review; until then sign-in by code is not
 set up (ADR 0456). Through the built-in mail of a host of many clients, the operator's verified
@@ -2128,7 +2136,7 @@ The record of a Person's contact choices (`core_contact_choice`): per channel an
 or a routine message kind), on or off (news and offers: yes or no), with when, how and by whom, and
 the words shown for a yes. Never rewritten: the latest choice is in force, the earlier ones its
 history. Every sender asks it at the moment of sending: routine messages through one question
-(`contactDecision`), every other message to people (an email, a calendar invitation, a connected server's tool call naming an address or a number) at the integration host's approval queue
+(`contactDecision`), every other message to people (an email, a calendar invitation, a text naming a number) at the connections process's approval queue
 (`checkSend`), whoever sends it and whatever the approval preset; a refusal is final, never held
 for a person, and the sender is told only `recipient_stopped` (ADR 0678). Beside it the
 **suppression list**: salted hashes of addresses and numbers that asked to stop, kept after erase

@@ -50,17 +50,15 @@ someone who stopped.
   few statements whatever the number of recipients.
 - **Routine messages** ask `contactDecision` when a row is prepared, and the register and the list
   again when it is claimed and when a held one is approved.
-- **Every other send** passes the integration host's approval queue. Which actions send to people,
-  and to whom, the host reads from the action itself (`integrations/sends.ts`): email-send's and
-  the fake outbox's sends, Gmail's and Outlook's, Google's and Outlook's calendar invitations, and
-  the addresses and numbers in a connected MCP server's tool call. email-send asks the queue first
+- **Every other send** passes the connections process's approval queue. Which actions send to
+  people, and to whom, the host reads from the action itself (`integrations/sends.ts`): email-send's
+  and the fake outbox's sends. email-send asks the queue first
   (`contactCheck`); every send is checked as it is submitted (`integrations/consent.ts`); a message
   that waited is asked again when it is shown in the inbox and when it is approved. Each refusal is
   audited (`contact.refused`), for people only.
 - **Texts** have no free path through the text gatekeeper: only the host's routine texts and phone
   checks reach it. A number that said STOP is never texted, whoever sends.
-- **Not checked**: a connected server that reaches people by its own ids (a contact id, a list),
-  a tool marked read-only, webhooks, and Slack or Google Chat (staff workspaces).
+- **Not checked**: webhooks, which name nobody the register knows.
 
 ## Main flows
 
@@ -74,16 +72,11 @@ someone who stopped.
    `recipient_stopped`. The pack never sees a link. A fixed message about a record a person has is
    routine mail instead (`ctx.routineMail.send`), which the host words, addresses and stops itself.
 3. **The assistant or an MCP client sends an email.** Through email-send, the same: without a
-   purpose an email to a person the CRM knows is refused with `purpose_required`. Through a
-   person's own Gmail or Outlook, one email to one person waits for that person, who sends it by
-   approving it; anything else is refused, and the refusal says to make a draft or use email-send.
-   Under any preset, Autonomous included.
-4. **A calendar invitation or a connected server's message.** A machine's invitation to a person
-   the CRM knows, or a tool call naming their address or number, is refused; a person's own goes
-   unless the address or number asked to stop.
-5. **A staff member replies.** Their own email goes to a person who turned news and offers off, but
+   purpose an email to a person the CRM knows is refused with `purpose_required`, under any preset,
+   Autonomous included.
+4. **A staff member replies.** Their own email goes to a person who turned news and offers off, but
    not to an address that bounced or asked to stop.
-6. **A person approves a waiting email.** If a recipient stopped while it waited, the inbox says
+5. **A person approves a waiting email.** If a recipient stopped while it waited, the inbox says
    how many cannot be contacted, and approving it sends nothing.
 
 ## What is built
@@ -91,8 +84,8 @@ someone who stopped.
 Stage 30 step 5 and its follow-up, as the code has them: the register, the suppression list, the
 stop link and the public `contact.stop`, Contact preferences in My account, staff recording a
 choice, merge and erase; `contactDecision` on every routine message; the check of every other
-message to people at the integration host, with the stop links of a stoppable one made as it goes,
-the dropped count, the one plain refusal, the audit row, and the check again at approval. Not in
+message to people at the connections process, with the stop links of a stoppable one made as it
+goes, the dropped count, the one plain refusal, the audit row, and the check again at approval. Not in
 the code: a staff screen for a person's choices, and consent questions on Forms and checkouts
 calling `recordFromForm`.
 

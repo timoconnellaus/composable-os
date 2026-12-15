@@ -40,13 +40,9 @@ Third-party code
 Code vendored from other projects keeps its own licence and notices. It is listed, with the
 upstream commit it tracks, in UPSTREAMS.md:
 
-- packages/gatekeeper-configurator-ui, packages/gatekeeper-email, packages/gatekeeper-interface,
-  packages/gatekeeper-kit, packages/gatekeeper-mcp, packages/gatekeeper-observability,
-  packages/gatekeeper-slack, packages/gatekeeper-websearch, packages/gatekeeper-zoominfo and
-  packages/mcp-shared contain code
-  from Cloudflare OS (https://github.com/cloudflare/cloudflare-os), copyright the Cloudflare OS
-  authors, licensed under the Apache License, Version 2.0. Each of these directories carries the
-  upstream LICENSE and a NOTICE file, which are kept and apply to that code.
+- packages/gatekeeper-configurator-ui and packages/gatekeeper-email contain code from Cloudflare OS
+  (https://github.com/cloudflare/cloudflare-os), copyright the Cloudflare OS authors, licensed
+  under the Apache License, Version 2.0. Each of these directories carries the upstream LICENSE and a NOTICE file, which are kept and apply to that code.
 - packages/ui/src/components and packages/ui/src/hooks are generated from shadcn/ui
   (https://ui.shadcn.com), copyright shadcn, licensed under the MIT License.
 - @cloudflare/computer and other npm dependencies are used under their own licences and are not
