@@ -132,6 +132,9 @@ owner has tried the click-through; the ADRs and stage 99 are amended then, not b
   across and the hours down on a true scale, like a calendar, so a class is as tall as it is long,
   overlapping classes sit side by side and the gaps show; every class shows its program, class, coach and bookings at once,
   with No program and No coach in red. Empty time adds a class at that day and half hour.
+- **Three ways to view it, like Google Calendar** (the owner, 2026-12-16): Day, Week and List for
+  staff (Day and List on a phone), Day and List for members. A view changes the layout, never the
+  facts: each shows the program, coach and bookings.
 - **What members see** is beside the form while it is set up: the timetable and the class. Members
   get a timetable, not a list (the owner, 2026-12-16): the week's days along the top and the day
   chosen on the same hour scale, a block per class in its colour with its icon, titled by its program ("Front levers") with the class

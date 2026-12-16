@@ -26,6 +26,7 @@ import {
   DAYS,
   dateLine,
   FIRST_WEEK,
+  firstOn,
   type Gym,
   LONG,
   listed,
@@ -36,20 +37,29 @@ import {
   programOf,
   runOn,
   type WeeklyTime,
+  weekdayOf,
 } from "./model.ts";
-import { AddSheet, LookSheet, ProgramSheet, TimeSheet } from "./sheets.tsx";
+import { AddSheet, ClassIcon, LookSheet, ProgramSheet, TimeSheet } from "./sheets.tsx";
 
 type Open =
   | { sheet: "add"; day: number; at?: string; program?: Pick }
   | { sheet: "program" }
   | { sheet: "time" | "look"; time: WeeklyTime; date: string };
 
+/** The same classes and the same facts about each, laid out three ways. */
+type View = "day" | "week" | "list";
+
 const outside = (what: string) => toast(`${what} isn't part of this click-through`);
 
 export function SetUpAClass({ start }: { start: Gym }) {
   const [gym, setGym] = useState(start);
-  const [week, setWeek] = useState(FIRST_WEEK);
-  const [phoneDay, setPhoneDay] = useState(0);
+  const [date, setDate] = useState(FIRST_WEEK);
+  const narrowScreen = innerWidth < 768;
+  const [chosen, setView] = useState<View>(narrowScreen ? "day" : "week");
+  // Seven days don't fit a phone: it has Day and List.
+  const view = narrowScreen && chosen === "week" ? "day" : chosen;
+  const week = mondayOf(date);
+  const today = weekdayOf(date);
   const [open, show] = useState<Open | null>(null);
   const setOpen = (next: Open) => {
     toast.dismiss();
@@ -70,12 +80,18 @@ export function SetUpAClass({ start }: { start: Gym }) {
       addTimes(gym, a).gym,
       `${a.cls.name} added, ${a.once ? dateLine(a.from) : listed(a.days.map((d) => DAYS[d] ?? ""))} at ${clock(a.starts)}`,
     );
-    setWeek(mondayOf(a.from));
-    setPhoneDay(a.days[0] ?? 0);
+    setDate(a.once ? a.from : firstOn(a.from, a.days[0] ?? 0));
   };
 
-  /** A class on the timetable: its program, class, coach and bookings, and what it is missing. */
-  const block = (t: WeeklyTime, date: string, height: number, narrow: boolean) => {
+  /**
+   * A class: its program, class, coach and bookings, and what it is missing; drawn in the calendar
+   * (a place with a height) or as a row of the list, with the same menu.
+   */
+  const block = (
+    t: WeeklyTime,
+    date: string,
+    place: { height: number; narrow: boolean } | "row",
+  ) => {
     const r = runOn(gym, t, date);
     const program = programOf(gym, r?.program);
     const look = gym.classes.find((c) => c.name === t.cls);
@@ -87,53 +103,96 @@ export function SetUpAClass({ start }: { start: Gym }) {
     return (
       <DropdownMenu key={t.id}>
         <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            title={[
-              clock(t.starts),
-              program?.name ?? (missing ? "No program" : ""),
-              `${session}${t.cls}`,
-              t.coach || "No coach",
-              `${t.booked} of ${t.capacity} booked`,
-            ]
-              .filter(Boolean)
-              .join("\n")}
-            className="flex h-full w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-sm border border-l-4 bg-card px-1.5 py-0.5 text-left text-xs leading-tight outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-            style={{ borderLeftColor: look ? hexOf(look) : undefined }}
-          >
-            <span className="flex w-full shrink-0 justify-between gap-1 text-muted-foreground tabular-nums">
-              {narrow ? null : <span className="truncate">{clock(t.starts)}</span>}
-              <span className="shrink-0">
-                {t.booked}/{t.capacity}
-              </span>
-            </span>
-            <span
-              className={cn(
-                "w-full shrink-0 font-semibold",
-                height >= 80 ? "line-clamp-2" : "truncate",
-              )}
+          {place === "row" ? (
+            <button
+              type="button"
+              className="grid w-full cursor-pointer grid-cols-[4.5rem_auto_minmax(0,1fr)_auto] items-center gap-x-3 border-b py-2.5 text-left text-sm outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[4.5rem_auto_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_6rem]"
             >
-              {program?.name ?? t.cls}
-            </span>
-            {program ? (
-              <span className="w-full shrink-0 truncate text-muted-foreground">
-                {session}
-                {t.cls}
+              <span className="text-muted-foreground tabular-nums">{clock(t.starts)}</span>
+              {look ? <ClassIcon look={look} className="size-8 [&_svg]:size-5" /> : <span />}
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">{program?.name ?? t.cls}</span>
+                {program ? (
+                  <span className="truncate text-muted-foreground">
+                    {session}
+                    {t.cls}
+                  </span>
+                ) : missing ? (
+                  <span className="truncate font-medium text-destructive">No program</span>
+                ) : null}
+                <span
+                  className={cn(
+                    "truncate md:hidden",
+                    t.coach ? "text-muted-foreground" : "font-medium text-destructive",
+                  )}
+                >
+                  {t.coach || "No coach"}
+                </span>
               </span>
-            ) : missing ? (
-              <span className="w-full shrink-0 truncate font-medium text-destructive">
-                No program
+              <span
+                className={cn(
+                  "truncate max-md:hidden",
+                  t.coach ? "" : "font-medium text-destructive",
+                )}
+              >
+                {t.coach || "No coach"}
               </span>
-            ) : null}
-            <span
-              className={cn(
-                "w-full shrink-0 truncate",
-                t.coach ? "text-muted-foreground" : "font-medium text-destructive",
-              )}
+              <span className="truncate text-muted-foreground max-md:hidden">
+                {t.area}, {t.length} min
+              </span>
+              <span className="text-right tabular-nums">
+                {t.booked} of {t.capacity}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              title={[
+                clock(t.starts),
+                program?.name ?? (missing ? "No program" : ""),
+                `${session}${t.cls}`,
+                t.coach || "No coach",
+                `${t.booked} of ${t.capacity} booked`,
+              ]
+                .filter(Boolean)
+                .join("\n")}
+              className="flex h-full w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-sm border border-l-4 bg-card px-1.5 py-0.5 text-left text-xs leading-tight outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+              style={{ borderLeftColor: look ? hexOf(look) : undefined }}
             >
-              {t.coach || "No coach"}
-            </span>
-          </button>
+              <span className="flex w-full shrink-0 justify-between gap-1 text-muted-foreground tabular-nums">
+                {place.narrow ? null : <span className="truncate">{clock(t.starts)}</span>}
+                <span className="shrink-0">
+                  {t.booked}/{t.capacity}
+                </span>
+              </span>
+              <span
+                className={cn(
+                  "w-full shrink-0 font-semibold",
+                  place.height >= 80 ? "line-clamp-2" : "truncate",
+                )}
+              >
+                {program?.name ?? t.cls}
+              </span>
+              {program ? (
+                <span className="w-full shrink-0 truncate text-muted-foreground">
+                  {session}
+                  {t.cls}
+                </span>
+              ) : missing ? (
+                <span className="w-full shrink-0 truncate font-medium text-destructive">
+                  No program
+                </span>
+              ) : null}
+              <span
+                className={cn(
+                  "w-full shrink-0 truncate",
+                  t.coach ? "text-muted-foreground" : "font-medium text-destructive",
+                )}
+              >
+                {t.coach || "No coach"}
+              </span>
+            </button>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64">
           <DropdownMenuItem onSelect={() => outside("Who is booked")}>Open class</DropdownMenuItem>
@@ -169,17 +228,21 @@ export function SetUpAClass({ start }: { start: Gym }) {
   };
 
   const days = DAYS.map((name, i) => {
-    const date = addDays(week, i);
-    return { name, i, date, times: onDate(gym, date) };
+    const on = addDays(week, i);
+    return { name, i, date: on, times: onDate(gym, on) };
   });
   const shown = days.flatMap((d) => d.times);
   const addAt = (day: number, at: string) => setOpen({ sheet: "add", day, at });
-  const phone = days[phoneDay];
+  const one = days[today];
+  const step = view === "day" ? 1 : 7;
+  const by = view === "day" ? "day" : "week";
 
   return (
     <div className="flex flex-col">
       <PageHeader
-        title={`Week of Monday ${dateLine(week)}`}
+        title={
+          view === "day" ? `${LONG[today]} ${dateLine(date)}` : `Week of Monday ${dateLine(week)}`
+        }
         count={false}
         actions={
           <>
@@ -187,8 +250,8 @@ export function SetUpAClass({ start }: { start: Gym }) {
               className="size-9"
               size="icon"
               variant="outline"
-              aria-label="Previous week"
-              onClick={() => setWeek(addDays(week, -7))}
+              aria-label={`Previous ${by}`}
+              onClick={() => setDate(addDays(date, -step))}
             >
               <ChevronLeftIcon />
             </Button>
@@ -196,43 +259,82 @@ export function SetUpAClass({ start }: { start: Gym }) {
               className="size-9"
               size="icon"
               variant="outline"
-              aria-label="Next week"
-              onClick={() => setWeek(addDays(week, 7))}
+              aria-label={`Next ${by}`}
+              onClick={() => setDate(addDays(date, step))}
             >
               <ChevronRightIcon />
             </Button>
             <Button className="h-9" variant="outline" onClick={() => setOpen({ sheet: "program" })}>
               Schedule a program
             </Button>
-            <Button className="h-9" onClick={() => setOpen({ sheet: "add", day: phoneDay })}>
+            <Button className="h-9" onClick={() => setOpen({ sheet: "add", day: today })}>
               Add class
             </Button>
           </>
         }
       />
-      <div className="flex flex-col px-6 pb-8 max-md:px-4 max-md:pt-4">
-        <div className="max-md:hidden">
-          <Calendar days={days} all={shown} block={block} onAdd={addAt} />
-        </div>
-        <div className="flex flex-col gap-3 md:hidden">
+      <div className="flex flex-col gap-3 px-6 pt-3 pb-8 max-md:px-4">
+        <div className="flex flex-wrap items-center gap-3">
           <ToggleGroup
             type="single"
             variant="outline"
-            spacing={1}
-            className="w-full"
-            value={String(phoneDay)}
-            onValueChange={(v) => v && setPhoneDay(Number(v))}
+            aria-label="View"
+            value={view}
+            onValueChange={(v) => v && setView(v as View)}
           >
-            {DAYS.map((d, i) => (
-              <ToggleGroupItem key={d} value={String(i)} className="min-w-0 flex-1 px-0">
-                {d}
-              </ToggleGroupItem>
-            ))}
+            <ToggleGroupItem value="day">Day</ToggleGroupItem>
+            {narrowScreen ? null : <ToggleGroupItem value="week">Week</ToggleGroupItem>}
+            <ToggleGroupItem value="list">List</ToggleGroupItem>
           </ToggleGroup>
-          {phone ? (
-            <Calendar days={[phone]} all={shown} heads={false} block={block} onAdd={addAt} />
+          {view === "day" ? (
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              spacing={1}
+              aria-label="Day"
+              className="max-md:w-full"
+              value={String(today)}
+              onValueChange={(v) => v && setDate(addDays(week, Number(v)))}
+            >
+              {DAYS.map((d, i) => (
+                <ToggleGroupItem
+                  key={d}
+                  value={String(i)}
+                  className="max-md:min-w-0 max-md:flex-1 max-md:px-0"
+                >
+                  {d}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
           ) : null}
         </div>
+        {view === "week" ? (
+          <Calendar
+            days={days}
+            all={shown}
+            block={block}
+            onAdd={addAt}
+            onDay={(d) => {
+              setDate(d);
+              setView("day");
+            }}
+          />
+        ) : view === "day" && one ? (
+          <Calendar days={[one]} all={shown} block={block} onAdd={addAt} />
+        ) : (
+          days.map((d) => (
+            <section key={d.name} className="flex flex-col">
+              <h2 className="border-b pt-3 pb-2 text-sm font-semibold">
+                {LONG[d.i]} {dateLine(d.date)}
+              </h2>
+              {d.times.length ? (
+                d.times.map((t) => block(t, d.date, "row"))
+              ) : (
+                <span className="py-2.5 text-sm text-muted-foreground">No classes</span>
+              )}
+            </section>
+          ))
+        )}
       </div>
       {open?.sheet === "add" ? (
         <AddSheet
@@ -254,7 +356,7 @@ export function SetUpAClass({ start }: { start: Gym }) {
               after,
               `${name} on ${count === 1 ? "1 class" : `${count} classes`} from ${dateLine(date)}`,
             );
-            setWeek(mondayOf(date));
+            setDate(date);
           }}
           onNewTime={(program) => setOpen({ sheet: "add", day: 0, program })}
           onClose={close}

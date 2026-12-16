@@ -18,16 +18,17 @@ export interface CalendarDay {
 export function Calendar({
   days,
   all,
-  heads = true,
   block,
   onAdd,
+  onDay,
 }: {
   days: CalendarDay[];
   /** Every class of the week, so a day alone keeps the week's hours. */
   all: WeeklyTime[];
-  heads?: boolean;
   /** A class drawn in its place; `narrow` when it shares its width. */
-  block: (t: WeeklyTime, date: string, height: number, narrow: boolean) => ReactNode;
+  block: (t: WeeklyTime, date: string, place: { height: number; narrow: boolean }) => ReactNode;
+  /** Opens a day from its name; none when the day is alone. */
+  onDay?: (date: string) => void;
   onAdd: (day: number, at: string) => void;
 }) {
   const [from, to] = hoursOf(all);
@@ -35,13 +36,19 @@ export function Calendar({
   const columns = { gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` };
   return (
     <div>
-      {heads ? (
+      {onDay ? (
         <div className="sticky top-0 z-20 grid border-b bg-background" style={columns}>
           <span />
           {days.map((d) => (
-            <span key={d.name} className="px-2 py-2 text-sm font-medium">
+            <button
+              key={d.name}
+              type="button"
+              aria-label={`Open ${LONG[d.i]}`}
+              className="cursor-pointer px-2 py-2 text-left text-sm font-medium hover:underline"
+              onClick={() => onDay(d.date)}
+            >
               {d.name} {Number(d.date.slice(8))}
-            </span>
+            </button>
           ))}
         </div>
       ) : null}
@@ -93,7 +100,7 @@ export function Calendar({
                     width: `${100 / of}%`,
                   }}
                 >
-                  {block(item, d.date, height, of > 1 && days.length > 1)}
+                  {block(item, d.date, { height, narrow: of > 1 && days.length > 1 })}
                 </div>
               );
             })}
