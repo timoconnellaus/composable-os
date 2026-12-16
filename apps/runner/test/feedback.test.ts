@@ -5,16 +5,20 @@
 // admin comments, an MCP client acting for them moves the comment to seen, working on it and fixed
 // (saying what changed), asks a question, and is refused done, which only the person makes (no
 // record write makes it either); the person's reply answers the question; a member without the
-// grant reaches none of it; and the wait answers with what a person changed.
+// grant reaches none of it; the wait answers with what a person changed; and the picture is a
+// record file the comment holds, which the agent reads on a test environment only (ADR 0834,
+// amended 2026-12-16).
 import {
   type ActingUser,
   type ExtensionHost,
   type InvocationContext,
   invokeByName,
+  type MediaStore,
   refreshSchemaRegistry,
   setDeployedTestEnvironment,
 } from "@composable-os/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { GPS_JPEG } from "../../../packages/core/test/fixtures/record-files/photos.ts";
 import { createAdmin, createMember, db, host } from "./helpers.ts";
 
 const files = Object.fromEntries(
@@ -61,6 +65,21 @@ const staff = (user: ActingUser, extra: Partial<InvocationContext> = {}): Invoca
   ...extra,
 });
 const mcp = (user: ActingUser) => staff(user, { actor: "mcp", origin: { surface: "mcp" } });
+
+/** Record files' bytes, in memory. */
+const stored = new Map<string, Uint8Array>();
+const media: MediaStore = {
+  put: async (key, bytes) => {
+    stored.set(key, bytes.slice());
+  },
+  get: async (key) => {
+    const bytes = stored.get(key);
+    return bytes ? { body: new Response(bytes).body as ReadableStream, size: bytes.length } : null;
+  },
+  delete: async (keys) => {
+    for (const key of keys) stored.delete(key);
+  },
+};
 
 function run<T = Record<string, unknown>>(
   name: string,
@@ -187,6 +206,52 @@ describe("the Feedback pack in the real host", () => {
     expect((await refusal(run("x.feedback.commentList", {}, staff(member)))).code).toBe(
       "forbidden",
     );
+  });
+
+  it("keeps the picture as a record file of the comment; the agent reads it on a test environment", async () => {
+    setDeployedTestEnvironment({ COS_TEST_ENVIRONMENT: "true" });
+    const jpeg = Uint8Array.from(atob(GPS_JPEG), (c) => c.charCodeAt(0));
+    const upload = async () =>
+      (
+        await run<{ id: string }>(
+          "file.upload",
+          { name: "review.jpg" },
+          staff(admin, { media, upload: { bytes: jpeg } } as never),
+        )
+      ).id;
+    const picture = await upload();
+    const made = await run<Comment & { picture: string | null }>(
+      "x.feedback.commentAdd",
+      { ...pinned, picture },
+      staff(admin),
+    );
+    expect(made.picture).toBe(picture);
+    // Served to whoever may read the comment.
+    expect(
+      await run("file.serve", { id: picture }, staff(admin, { media } as never)),
+    ).toMatchObject({ id: picture, type: "image/jpeg" });
+    // Attached once: another comment may not take it.
+    expect(
+      (await refusal(run("x.feedback.commentAdd", { ...pinned, picture }, staff(admin)))).details,
+    ).toMatchObject({ rule: "file_not_found" });
+    // The agent attaches nothing a person uploaded.
+    const mine = await upload();
+    expect(
+      (await refusal(run("x.feedback.commentAdd", { ...pinned, picture: mine }, mcp(admin))))
+        .details,
+    ).toMatchObject({ rule: "file_person" });
+    // The agent reads the picture, here; on a live host it is refused.
+    const read = await run<{ type: string; record: string; base64: string }>(
+      "file.read",
+      { id: picture },
+      { ...mcp(admin), media } as never,
+    );
+    expect(read).toMatchObject({ type: "image/jpeg", record: made.id });
+    expect(read.base64.length).toBeGreaterThan(0);
+    setDeployedTestEnvironment(null);
+    expect(
+      (await refusal(run("file.read", { id: picture }, { ...mcp(admin), media } as never))).details,
+    ).toMatchObject({ rule: "test_environment_only" });
   });
 
   it("the wait answers with what a person changed, and nothing after its time", async () => {

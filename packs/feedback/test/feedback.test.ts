@@ -15,6 +15,7 @@ const AGENT = { caller: OWNER, actor: "mcp" as const };
 
 type Comment = {
   id: string;
+  number: number | null;
   state: string;
   waiting: boolean;
   chain: string[];
