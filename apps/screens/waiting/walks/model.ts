@@ -86,6 +86,48 @@ export const clock = (t: string) => {
   const [h = 0, m = 0] = t.split(":").map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 };
+export const minutesOf = (t: string) => {
+  const [h = 0, m = 0] = t.split(":").map(Number);
+  return h * 60 + m;
+};
+export const hourLine = (h: number) => `${h % 12 || 12} ${h % 24 < 12 ? "am" : "pm"}`;
+
+interface Timed {
+  starts: string;
+  length: string;
+}
+const endsAt = (t: Timed) => minutesOf(t.starts) + (Number(t.length) || 0);
+
+/** The hours a timetable shows: 6 am to 8 pm, and any earlier or later class. */
+export function hoursOf(times: Timed[]): [from: number, to: number] {
+  return [
+    Math.min(6, ...times.map((t) => Math.floor(minutesOf(t.starts) / 60))),
+    Math.min(24, Math.max(20, ...times.map((t) => Math.ceil(endsAt(t) / 60)))),
+  ];
+}
+
+/** A day's classes with the column each takes: those that overlap share the width. */
+export function laidOut<T extends Timed>(times: T[]): { item: T; column: number; of: number }[] {
+  const out: { item: T; column: number; of: number }[] = [];
+  let group: { item: T; column: number; of: number }[] = [];
+  let until = -1;
+  const close = () => {
+    const of = Math.max(0, ...group.map((g) => g.column)) + 1;
+    out.push(...group.map((g) => ({ ...g, of })));
+    group = [];
+  };
+  for (const item of [...times].sort((a, b) => a.starts.localeCompare(b.starts))) {
+    const start = minutesOf(item.starts);
+    if (group.length && start >= until) close();
+    const busy = group.filter((g) => endsAt(g.item) > start).map((g) => g.column);
+    let column = 0;
+    while (busy.includes(column)) column += 1;
+    until = group.length ? Math.max(until, endsAt(item)) : endsAt(item);
+    group.push({ item, column, of: 1 });
+  }
+  close();
+  return out;
+}
 export const listed = (items: string[]) =>
   items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 

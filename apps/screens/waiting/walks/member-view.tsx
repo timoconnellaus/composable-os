@@ -1,16 +1,16 @@
 // What a member sees of a class while staff set it up (the click-through): the member app's own
 // parts (blocks/native-base), with the class's colour, icon and picture, which the app doesn't
 // draw yet.
-import { type ComponentRef, type ComponentType, useEffect, useRef } from "react";
+import { type ComponentRef, type ComponentType, useEffect, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ActionBar } from "../../../../blocks/native-base/action-bar.tsx";
 import { BackHeader } from "../../../../blocks/native-base/back-header.tsx";
 import { Button } from "../../../../blocks/native-base/button.tsx";
 import { Fact } from "../../../../blocks/native-base/fact.tsx";
-import { GroupHeading } from "../../../../blocks/native-base/group-heading.tsx";
 import { List } from "../../../../blocks/native-base/list.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
 import { theme } from "../../../../blocks/native-base/theme.ts";
+import { hourLine, hoursOf, laidOut, minutesOf } from "./model.ts";
 
 export interface MemberClass {
   id: string;
@@ -41,102 +41,118 @@ export interface MemberWeekDay {
   classes: MemberClass[];
 }
 
-const COLUMN = 96;
-const GAP = 6;
-const BLOCK = 126;
+/** An hour's height: a class of an hour fits its three lines. */
+const HOUR = 64;
 
-function Block({ c, onPress }: { c: MemberClass; onPress: () => void }) {
+function Block({ c, height, onPress }: { c: MemberClass; height: number; onPress: () => void }) {
   const Glyph = c.icon;
   const ink = { color: c.ink };
+  const who = [c.program ? c.name : "", c.coach].filter(Boolean).join(" · ");
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${titleOf(c)}, ${c.time}, ${spots(c)}`}
       onPress={onPress}
-      style={[styles.block, { backgroundColor: c.colour }]}
+      style={[styles.block, { height, backgroundColor: c.colour }]}
     >
-      <View style={styles.blockTop}>
-        <Glyph size={16} strokeWidth={2} color={c.ink} />
-        <Text style={[styles.blockSmall, ink]}>{spots(c)}</Text>
+      <Glyph size={20} strokeWidth={2} color={c.ink} />
+      <View style={styles.words}>
+        <Text style={[styles.blockTitle, ink]} numberOfLines={1}>
+          {titleOf(c)}
+        </Text>
+        {who && height > 34 ? (
+          <Text style={[styles.blockSmall, ink]} numberOfLines={1}>
+            {who}
+          </Text>
+        ) : null}
+        {height > 50 ? (
+          <Text style={[styles.blockSmall, ink]} numberOfLines={1}>
+            {c.time} · {spots(c)}
+          </Text>
+        ) : null}
       </View>
-      <Text style={[styles.blockTitle, ink]} numberOfLines={3}>
-        {titleOf(c)}
-      </Text>
-      {c.program ? (
-        <Text style={[styles.blockSmall, ink]} numberOfLines={1}>
-          {c.name}
-        </Text>
-      ) : null}
-      {c.coach ? (
-        <Text style={[styles.blockSmall, ink]} numberOfLines={1}>
-          {c.coach}
-        </Text>
-      ) : null}
     </Pressable>
   );
 }
 
-/** The week: days across, start times down, a block for each class in its class's colour. */
+/** A week on the phone: its days along the top, and the day chosen on a true hour scale. */
 export function MemberWeek({
-  week,
   days,
   at,
+  focus,
   onOpen,
 }: {
-  week: string;
   days: MemberWeekDay[];
-  /** The day it opens on. */
+  /** The day it opens on, and the start time it opens at. */
   at: number;
+  focus: string;
   onOpen: (id: string) => void;
 }) {
-  const across = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [day, setDay] = useState(at);
+  useEffect(() => setDay(at), [at]);
+  const [from, to] = hoursOf(days.flatMap((d) => d.classes));
+  const hours = Array.from({ length: to - from }, (_, i) => from + i);
+  const yOf = (starts: string) => ((minutesOf(starts) - from * 60) / 60) * HOUR;
+  const down = useRef<ComponentRef<typeof ScrollView>>(null);
+  const first = Math.max(0, yOf(focus) - HOUR);
   useEffect(() => {
-    across.current?.scrollTo({ x: at * (COLUMN + GAP), animated: false });
-  }, [at]);
-  const all = days.flatMap((d) => d.classes);
-  const times = [...new Map(all.map((c) => [c.starts, c.time]))].sort(([a], [b]) =>
-    a.localeCompare(b),
-  );
-  const heightOf = (starts: string) => {
-    const most = Math.max(...days.map((d) => d.classes.filter((c) => c.starts === starts).length));
-    return most * BLOCK + (most - 1) * GAP;
-  };
+    down.current?.scrollTo({ y: first, animated: false });
+  }, [first]);
   return (
-    <Screen title="Timetable">
-      <GroupHeading label={week} hasCount={false} />
-      <View style={styles.grid}>
-        <View style={styles.times}>
-          <View style={styles.dayHead} />
-          {times.map(([starts, time]) => (
-            <View key={starts} style={{ height: heightOf(starts) }}>
-              <Text style={styles.time}>{time.replace(" ", "\n")}</Text>
-            </View>
+    <View style={styles.page}>
+      <View style={styles.top}>
+        <Text style={styles.heading}>Timetable</Text>
+        <View style={styles.strip}>
+          {days.map((d, i) => (
+            <Pressable
+              key={d.name}
+              accessibilityRole="button"
+              accessibilityLabel={`${d.name} ${d.date}`}
+              aria-selected={i === day}
+              onPress={() => setDay(i)}
+              style={[styles.stripDay, i === day && styles.stripOn]}
+            >
+              <Text style={[styles.stripName, i === day && styles.stripInk]}>{d.name}</Text>
+              <Text style={[styles.stripDate, i === day && styles.stripInk]}>{d.date}</Text>
+            </Pressable>
           ))}
         </View>
-        <ScrollView ref={across} horizontal showsHorizontalScrollIndicator={false}>
-          <View style={styles.days}>
-            {days.map((d) => (
-              <View key={d.name} style={styles.day}>
-                <View style={styles.dayHead}>
-                  <Text style={styles.dayName}>
-                    {d.name} {d.date}
-                  </Text>
-                </View>
-                {times.map(([starts]) => (
-                  <View key={starts} style={[styles.slot, { height: heightOf(starts) }]}>
-                    {d.classes
-                      .filter((c) => c.starts === starts)
-                      .map((c) => (
-                        <Block key={c.id} c={c} onPress={() => onOpen(c.id)} />
-                      ))}
-                  </View>
-                ))}
+      </View>
+      <ScrollView ref={down} style={styles.scroll}>
+        <View style={styles.hours}>
+          <View style={{ width: 44, height: hours.length * HOUR }}>
+            {hours.map((h, i) => (
+              <Text key={h} style={[styles.hour, { top: i * HOUR - 8 }]}>
+                {hourLine(h)}
+              </Text>
+            ))}
+          </View>
+          <View style={styles.column}>
+            {hours.map((h, i) => (
+              <View key={h} style={[styles.line, { top: i * HOUR }]} />
+            ))}
+            {laidOut(days[day]?.classes ?? []).map(({ item, column, of }) => (
+              <View
+                key={item.id}
+                style={{
+                  position: "absolute",
+                  top: yOf(item.starts) + 1,
+                  left: `${(column / of) * 100}%`,
+                  width: `${100 / of}%`,
+                  paddingRight: 2,
+                }}
+              >
+                <Block
+                  c={item}
+                  height={(Math.max(20, Number(item.length) || 0) / 60) * HOUR - 2}
+                  onPress={() => onOpen(item.id)}
+                />
               </View>
             ))}
           </View>
-        </ScrollView>
-      </View>
-    </Screen>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -188,41 +204,63 @@ export function MemberClassPage({
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: theme.color.background },
   scroll: { flex: 1, minHeight: 0 },
-  grid: { flexDirection: "row", gap: GAP, marginRight: -theme.space.md },
-  times: { width: 36, flexShrink: 0, gap: GAP },
-  time: {
-    fontFamily: theme.font.family,
-    fontSize: theme.font.small,
-    lineHeight: 16,
-    color: theme.color.muted,
+  top: { paddingHorizontal: theme.space.md, paddingTop: theme.space.md, gap: 12 },
+  heading: {
+    fontSize: theme.font.title,
+    fontWeight: theme.font.headingWeight,
+    textTransform: theme.font.headingCase,
+    color: theme.color.text,
+    fontFamily: theme.font.headingFamily,
   },
-  days: { flexDirection: "row", gap: GAP, paddingRight: theme.space.md },
-  day: { width: COLUMN, gap: GAP },
-  dayHead: { height: 24, justifyContent: "center" },
-  dayName: {
+  strip: {
+    flexDirection: "row",
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.color.border,
+  },
+  stripDay: { flex: 1, alignItems: "center", paddingVertical: 6, gap: 2, borderRadius: 8 },
+  stripOn: { backgroundColor: theme.color.primary },
+  stripName: { fontFamily: theme.font.family, fontSize: 12, color: theme.color.muted },
+  stripDate: {
     fontFamily: theme.font.family,
-    fontSize: 14,
-    lineHeight: 17,
+    fontSize: 15,
     fontWeight: "600",
     color: theme.color.text,
   },
-  slot: { gap: GAP, borderTopWidth: 1, borderTopColor: theme.color.border },
+  stripInk: { color: theme.color.onPrimary },
+  hours: { flexDirection: "row", paddingHorizontal: theme.space.md, paddingVertical: 12 },
+  hour: {
+    position: "absolute",
+    left: 0,
+    fontFamily: theme.font.family,
+    fontSize: 12,
+    lineHeight: 16,
+    color: theme.color.muted,
+  },
+  column: { flex: 1, minWidth: 0 },
+  line: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: theme.color.border,
+  },
   block: {
-    height: BLOCK - 1,
-    padding: 8,
-    gap: 2,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 10,
     borderRadius: 6,
     overflow: "hidden",
   },
-  blockTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  words: { flex: 1, minWidth: 0 },
   blockTitle: {
-    marginTop: 2,
     fontFamily: theme.font.family,
     fontSize: 14,
-    lineHeight: 17,
+    lineHeight: 18,
     fontWeight: "700",
   },
-  blockSmall: { fontFamily: theme.font.family, fontSize: 12, lineHeight: 15 },
+  blockSmall: { fontFamily: theme.font.family, fontSize: 12, lineHeight: 16 },
   banner: {
     height: 150,
     flexShrink: 0,

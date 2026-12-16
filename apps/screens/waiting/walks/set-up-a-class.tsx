@@ -14,8 +14,9 @@ import { PageHeader } from "@composable-os/ui/components/page-layout";
 import { toast } from "@composable-os/ui/components/sonner";
 import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
 import { cn } from "@composable-os/ui/lib/utils";
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
-import { Fragment, useState } from "react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { useState } from "react";
+import { Calendar } from "./calendar.tsx";
 import { hexOf } from "./looks.ts";
 import {
   type Added,
@@ -74,44 +75,63 @@ export function SetUpAClass({ start }: { start: Gym }) {
   };
 
   /** A class on the timetable: its program, class, coach and bookings, and what it is missing. */
-  const block = (t: WeeklyTime, date: string) => {
+  const block = (t: WeeklyTime, date: string, height: number, narrow: boolean) => {
     const r = runOn(gym, t, date);
     const program = programOf(gym, r?.program);
     const look = gym.classes.find((c) => c.name === t.cls);
     const missing = needsProgram(gym, t, date);
     const session =
       r && program && program.sessions.length > 1
-        ? ` · ${program.sessions[r.session] || `Session ${r.session + 1}`}`
+        ? `${program.sessions[r.session] || `Session ${r.session + 1}`} · `
         : "";
     return (
       <DropdownMenu key={t.id}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="flex w-full min-w-0 cursor-pointer flex-col rounded-sm border border-l-4 bg-card px-2 py-1.5 text-left text-xs outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+            title={[
+              clock(t.starts),
+              program?.name ?? (missing ? "No program" : ""),
+              `${session}${t.cls}`,
+              t.coach || "No coach",
+              `${t.booked} of ${t.capacity} booked`,
+            ]
+              .filter(Boolean)
+              .join("\n")}
+            className="flex h-full w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-sm border border-l-4 bg-card px-1.5 py-0.5 text-left text-xs leading-tight outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
             style={{ borderLeftColor: look ? hexOf(look) : undefined }}
           >
-            <span className="line-clamp-2 text-sm leading-tight font-medium">
+            <span className="flex w-full shrink-0 justify-between gap-1 text-muted-foreground tabular-nums">
+              {narrow ? null : <span className="truncate">{clock(t.starts)}</span>}
+              <span className="shrink-0">
+                {t.booked}/{t.capacity}
+              </span>
+            </span>
+            <span
+              className={cn(
+                "w-full shrink-0 font-semibold",
+                height >= 80 ? "line-clamp-2" : "truncate",
+              )}
+            >
               {program?.name ?? t.cls}
             </span>
             {program ? (
-              <span className="text-muted-foreground">
-                {t.cls}
+              <span className="w-full shrink-0 truncate text-muted-foreground">
                 {session}
+                {t.cls}
               </span>
             ) : missing ? (
-              <span className="font-medium text-destructive">No program</span>
+              <span className="w-full shrink-0 truncate font-medium text-destructive">
+                No program
+              </span>
             ) : null}
             <span
               className={cn(
-                "mt-1",
+                "w-full shrink-0 truncate",
                 t.coach ? "text-muted-foreground" : "font-medium text-destructive",
               )}
             >
               {t.coach || "No coach"}
-            </span>
-            <span className="text-muted-foreground tabular-nums">
-              {t.booked} of {t.capacity} booked
             </span>
           </button>
         </DropdownMenuTrigger>
@@ -152,17 +172,8 @@ export function SetUpAClass({ start }: { start: Gym }) {
     const date = addDays(week, i);
     return { name, i, date, times: onDate(gym, date) };
   });
-  const starts = [...new Set(days.flatMap((d) => d.times.map((t) => t.starts)))].sort();
-  const addAt = (day: number, at: string) => (
-    <Button
-      variant="ghost"
-      className="h-full min-h-11 w-full text-transparent hover:text-muted-foreground focus-visible:text-muted-foreground"
-      aria-label={`Add a class on ${LONG[day]} at ${clock(at)}`}
-      onClick={() => setOpen({ sheet: "add", day, at })}
-    >
-      <PlusIcon />
-    </Button>
-  );
+  const shown = days.flatMap((d) => d.times);
+  const addAt = (day: number, at: string) => setOpen({ sheet: "add", day, at });
   const phone = days[phoneDay];
 
   return (
@@ -199,29 +210,9 @@ export function SetUpAClass({ start }: { start: Gym }) {
           </>
         }
       />
-      <div className="flex flex-col gap-4 px-6 pt-4 pb-8 max-md:px-4">
-        <div className="grid grid-cols-[4rem_repeat(7,minmax(0,1fr))] max-md:hidden">
-          <span className="border-b" />
-          {days.map((d) => (
-            <span key={d.name} className="border-b px-1 pb-2 text-sm font-medium">
-              {d.name} {Number(d.date.slice(8))}
-            </span>
-          ))}
-          {starts.map((at) => (
-            <Fragment key={at}>
-              <span className="border-b py-2 text-xs text-muted-foreground tabular-nums">
-                {clock(at)}
-              </span>
-              {days.map((d) => {
-                const here = d.times.filter((t) => t.starts === at);
-                return (
-                  <div key={d.name} className="flex min-w-0 flex-col gap-1 border-b border-l p-1">
-                    {here.length ? here.map((t) => block(t, d.date)) : addAt(d.i, at)}
-                  </div>
-                );
-              })}
-            </Fragment>
-          ))}
+      <div className="flex flex-col px-6 pb-8 max-md:px-4 max-md:pt-4">
+        <div className="max-md:hidden">
+          <Calendar days={days} all={shown} block={block} onAdd={addAt} />
         </div>
         <div className="flex flex-col gap-3 md:hidden">
           <ToggleGroup
@@ -238,20 +229,9 @@ export function SetUpAClass({ start }: { start: Gym }) {
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          {phone?.times.length ? (
-            phone.times.map((t) => (
-              <div key={t.id} className="grid grid-cols-[4rem_minmax(0,1fr)]">
-                <span className="pt-1.5 text-xs text-muted-foreground tabular-nums">
-                  {clock(t.starts)}
-                </span>
-                {block(t, phone.date)}
-              </div>
-            ))
-          ) : (
-            <span className="py-4 text-sm text-muted-foreground">
-              No classes on {LONG[phoneDay]}
-            </span>
-          )}
+          {phone ? (
+            <Calendar days={[phone]} all={shown} heads={false} block={block} onAdd={addAt} />
+          ) : null}
         </div>
       </div>
       {open?.sheet === "add" ? (

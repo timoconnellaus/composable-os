@@ -143,9 +143,9 @@ function Preview({ gym, date, focus }: { gym: Gym; date: string; focus?: string 
           />
         ) : (
           <MemberWeek
-            week={`Week of ${dateLine(monday)}`}
             days={days}
             at={weekdayOf(date)}
+            focus={open?.starts ?? "06:00"}
             onOpen={(id) => {
               setPicked(id);
               setView("class");
@@ -211,6 +211,8 @@ function SetUpSheet({
             {children}
           </SheetBody>
           <div
+            // Drawn again when a phone turns to it, so it opens at the class's time.
+            key={side}
             className={cn(
               "min-w-0 flex-1 overflow-y-auto px-4 py-1 md:max-w-94 md:shrink-0",
               side === "form" && "max-md:hidden",
