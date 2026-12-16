@@ -27,7 +27,7 @@ import { cn } from "@composable-os/ui/lib/utils";
 import { ImagePlusIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { COLOURS, firstLook, hexOf, ICONS, iconOf, inkOn } from "./looks.ts";
-import { type MemberClass, MemberClassPage, MemberDay } from "./member-view.tsx";
+import { type MemberClass, MemberClassPage, MemberWeek } from "./member-view.tsx";
 import {
   type Added,
   addDays,
@@ -74,12 +74,12 @@ export function ClassIcon({ look, className }: { look: Look; className?: string 
   );
 }
 
-/** A day of the timetable on a member's phone, opening on the class being set up. */
+/** The week on a member's phone, opening on the day of the class being set up. */
 function Preview({ gym, date, focus }: { gym: Gym; date: string; focus?: string }) {
-  const [view, setView] = useState<"day" | "class">("day");
+  const [view, setView] = useState<"week" | "class">("week");
   const [picked, setPicked] = useState<string>();
-  const day = `${LONG[weekdayOf(date)]} ${dateLine(date)}`;
-  const classes = onDate(gym, date).map((t): MemberClass => {
+  const monday = mondayOf(date);
+  const toMember = (t: WeeklyTime, on: string): MemberClass => {
     const look: Look = gym.classes.find((c) => c.name === t.cls) ?? {
       colour: "grey",
       icon: "weight",
@@ -89,8 +89,9 @@ function Preview({ gym, date, focus }: { gym: Gym; date: string; focus?: string 
     return {
       id: t.id,
       name: t.cls,
+      starts: t.starts,
       time: clock(t.starts),
-      program: programOf(gym, runOn(gym, t, date)?.program)?.name ?? "",
+      program: programOf(gym, runOn(gym, t, on)?.program)?.name ?? "",
       length: t.length,
       coach: t.coach,
       area: t.area,
@@ -101,9 +102,19 @@ function Preview({ gym, date, focus }: { gym: Gym; date: string; focus?: string 
       icon: iconOf(look),
       ...(look.picture ? { picture: look.picture } : {}),
     };
+  };
+  const days = DAYS.map((name, i) => {
+    const on = addDays(monday, i);
+    return {
+      name,
+      date: String(Number(on.slice(8))),
+      classes: onDate(gym, on).map((t) => toMember(t, on)),
+    };
   });
+  const classes = days.flatMap((d) => d.classes);
   const open =
     classes.find((c) => c.id === picked) ?? classes.find((c) => c.id === focus) ?? classes[0];
+  const openDay = days.findIndex((d) => d.classes.some((c) => c.id === open?.id));
   return (
     <div className="flex flex-col items-center gap-3">
       <div className="flex w-full max-w-80 items-center justify-between gap-2">
@@ -116,20 +127,25 @@ function Preview({ gym, date, focus }: { gym: Gym; date: string; focus?: string 
           onValueChange={(v) => {
             if (!v) return;
             setPicked(undefined);
-            setView(v as "day" | "class");
+            setView(v as "week" | "class");
           }}
         >
-          <ToggleGroupItem value="day">Day</ToggleGroupItem>
+          <ToggleGroupItem value="week">Timetable</ToggleGroupItem>
           <ToggleGroupItem value="class">Class</ToggleGroupItem>
         </ToggleGroup>
       </div>
       <div className="flex h-145 w-full max-w-80 flex-col overflow-hidden rounded-4xl border-8 border-foreground bg-foreground">
         {view === "class" && open ? (
-          <MemberClassPage c={open} day={day} onBack={() => setView("day")} />
+          <MemberClassPage
+            c={open}
+            day={`${LONG[openDay]} ${dateLine(addDays(monday, openDay))}`}
+            onBack={() => setView("week")}
+          />
         ) : (
-          <MemberDay
-            day={day}
-            classes={classes}
+          <MemberWeek
+            week={`Week of ${dateLine(monday)}`}
+            days={days}
+            at={weekdayOf(date)}
             onOpen={(id) => {
               setPicked(id);
               setView("class");
@@ -447,6 +463,7 @@ function LookFields({ look, onLook }: { look: Look; onLook: (look: Look) => void
 export function AddSheet({
   gym,
   day,
+  at = "06:00",
   from,
   program: opened,
   onAdd,
@@ -454,6 +471,8 @@ export function AddSheet({
 }: {
   gym: Gym;
   day: number;
+  /** The start time pressed on the timetable. */
+  at?: string;
   from: string;
   /** The program it was opened to put on. */
   program?: Pick;
@@ -465,7 +484,7 @@ export function AddSheet({
   const [look, setLook] = useState(() => firstLook(gym.classes));
   const [once, setOnce] = useState(false);
   const [days, setDays] = useState<number[]>([day]);
-  const [starts, setStarts] = useState("06:00");
+  const [starts, setStarts] = useState(at);
   const [length, setLength] = useState("60");
   const [area, setArea] = useState("The floor");
   const [capacity, setCapacity] = useState("14");

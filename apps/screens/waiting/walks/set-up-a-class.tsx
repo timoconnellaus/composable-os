@@ -11,11 +11,11 @@ import {
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
 import { PageHeader } from "@composable-os/ui/components/page-layout";
-import { VisitChip } from "@composable-os/ui/components/schedule";
 import { toast } from "@composable-os/ui/components/sonner";
 import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
+import { cn } from "@composable-os/ui/lib/utils";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { hexOf } from "./looks.ts";
 import {
   type Added,
@@ -34,14 +34,12 @@ import {
   type Pick,
   programOf,
   runOn,
-  sessionName,
   type WeeklyTime,
 } from "./model.ts";
 import { AddSheet, LookSheet, ProgramSheet, TimeSheet } from "./sheets.tsx";
 
-type Line = "bookings" | "coaches" | "programs";
 type Open =
-  | { sheet: "add"; day: number; program?: Pick }
+  | { sheet: "add"; day: number; at?: string; program?: Pick }
   | { sheet: "program" }
   | { sheet: "time" | "look"; time: WeeklyTime; date: string };
 
@@ -49,7 +47,6 @@ const outside = (what: string) => toast(`${what} isn't part of this click-throug
 
 export function SetUpAClass({ start }: { start: Gym }) {
   const [gym, setGym] = useState(start);
-  const [line, setLine] = useState<Line>("bookings");
   const [week, setWeek] = useState(FIRST_WEEK);
   const [phoneDay, setPhoneDay] = useState(0);
   const [open, show] = useState<Open | null>(null);
@@ -76,32 +73,46 @@ export function SetUpAClass({ start }: { start: Gym }) {
     setPhoneDay(a.days[0] ?? 0);
   };
 
-  const chip = (t: WeeklyTime, date: string) => {
+  /** A class on the timetable: its program, class, coach and bookings, and what it is missing. */
+  const block = (t: WeeklyTime, date: string) => {
     const r = runOn(gym, t, date);
     const program = programOf(gym, r?.program);
     const look = gym.classes.find((c) => c.name === t.cls);
-    const missing =
-      line === "coaches" ? !t.coach : line === "programs" ? needsProgram(gym, t, date) : false;
-    const what =
-      line === "programs" && program
-        ? `${t.cls} · ${program.name}${r && program.sessions.length > 1 ? `, session ${sessionName(program, r.session)}` : ""}`
-        : t.cls;
-    const where =
-      line === "bookings" ? `${t.booked} of ${t.capacity}` : line === "coaches" ? t.coach : "";
+    const missing = needsProgram(gym, t, date);
+    const session =
+      r && program && program.sessions.length > 1
+        ? ` · ${program.sessions[r.session] || `Session ${r.session + 1}`}`
+        : "";
     return (
       <DropdownMenu key={t.id}>
         <DropdownMenuTrigger asChild>
-          <button type="button" className="w-full min-w-0 cursor-pointer text-left">
-            <VisitChip
-              state={missing ? "attention" : "default"}
-              className="border-l-4"
-              style={{ borderLeftColor: look ? hexOf(look) : undefined }}
-              hasWhat
-              time={clock(t.starts)}
-              what={what}
-              where={where}
-              {...(missing ? { note: line === "coaches" ? "No coach" : "No program" } : {})}
-            />
+          <button
+            type="button"
+            className="flex w-full min-w-0 cursor-pointer flex-col rounded-sm border border-l-4 bg-card px-2 py-1.5 text-left text-xs outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+            style={{ borderLeftColor: look ? hexOf(look) : undefined }}
+          >
+            <span className="line-clamp-2 text-sm leading-tight font-medium">
+              {program?.name ?? t.cls}
+            </span>
+            {program ? (
+              <span className="text-muted-foreground">
+                {t.cls}
+                {session}
+              </span>
+            ) : missing ? (
+              <span className="font-medium text-destructive">No program</span>
+            ) : null}
+            <span
+              className={cn(
+                "mt-1",
+                t.coach ? "text-muted-foreground" : "font-medium text-destructive",
+              )}
+            >
+              {t.coach || "No coach"}
+            </span>
+            <span className="text-muted-foreground tabular-nums">
+              {t.booked} of {t.capacity} booked
+            </span>
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64">
@@ -110,7 +121,7 @@ export function SetUpAClass({ start }: { start: Gym }) {
             Change this class
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setOpen({ sheet: "time", time: t, date })}>
-            {missing && line === "programs" ? "Add a program" : "Change every week"}
+            {missing ? "Add a program" : "Change every week"}
           </DropdownMenuItem>
           {program ? (
             <DropdownMenuItem onSelect={() => outside("The program builder")}>
@@ -137,18 +148,22 @@ export function SetUpAClass({ start }: { start: Gym }) {
     );
   };
 
-  const addOn = (day: number) => (
+  const days = DAYS.map((name, i) => {
+    const date = addDays(week, i);
+    return { name, i, date, times: onDate(gym, date) };
+  });
+  const starts = [...new Set(days.flatMap((d) => d.times.map((t) => t.starts)))].sort();
+  const addAt = (day: number, at: string) => (
     <Button
       variant="ghost"
-      size="sm"
-      className="self-start px-2 text-muted-foreground"
-      onClick={() => setOpen({ sheet: "add", day })}
+      className="h-full min-h-11 w-full text-transparent hover:text-muted-foreground focus-visible:text-muted-foreground"
+      aria-label={`Add a class on ${LONG[day]} at ${clock(at)}`}
+      onClick={() => setOpen({ sheet: "add", day, at })}
     >
       <PlusIcon />
-      Add class
     </Button>
   );
-  const day = (i: number) => onDate(gym, addDays(week, i)).map((t) => chip(t, addDays(week, i)));
+  const phone = days[phoneDay];
 
   return (
     <div className="flex flex-col">
@@ -175,32 +190,37 @@ export function SetUpAClass({ start }: { start: Gym }) {
             >
               <ChevronRightIcon />
             </Button>
-            <Button className="h-9" onClick={() => setOpen({ sheet: "program" })}>
+            <Button className="h-9" variant="outline" onClick={() => setOpen({ sheet: "program" })}>
               Schedule a program
+            </Button>
+            <Button className="h-9" onClick={() => setOpen({ sheet: "add", day: phoneDay })}>
+              Add class
             </Button>
           </>
         }
       />
       <div className="flex flex-col gap-4 px-6 pt-4 pb-8 max-md:px-4">
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          value={line}
-          onValueChange={(v) => v && setLine(v as Line)}
-        >
-          <ToggleGroupItem value="bookings">Bookings</ToggleGroupItem>
-          <ToggleGroupItem value="coaches">Coaches</ToggleGroupItem>
-          <ToggleGroupItem value="programs">Programs</ToggleGroupItem>
-        </ToggleGroup>
-        <div className="grid grid-cols-7 gap-2 max-md:hidden">
-          {DAYS.map((d, i) => (
-            <div key={d} className="flex min-w-0 flex-col gap-2">
-              <span className="border-b pb-2 text-sm font-medium">
-                {d} {Number(addDays(week, i).slice(8))}
+        <div className="grid grid-cols-[4rem_repeat(7,minmax(0,1fr))] max-md:hidden">
+          <span className="border-b" />
+          {days.map((d) => (
+            <span key={d.name} className="border-b px-1 pb-2 text-sm font-medium">
+              {d.name} {Number(d.date.slice(8))}
+            </span>
+          ))}
+          {starts.map((at) => (
+            <Fragment key={at}>
+              <span className="border-b py-2 text-xs text-muted-foreground tabular-nums">
+                {clock(at)}
               </span>
-              {day(i)}
-              {addOn(i)}
-            </div>
+              {days.map((d) => {
+                const here = d.times.filter((t) => t.starts === at);
+                return (
+                  <div key={d.name} className="flex min-w-0 flex-col gap-1 border-b border-l p-1">
+                    {here.length ? here.map((t) => block(t, d.date)) : addAt(d.i, at)}
+                  </div>
+                );
+              })}
+            </Fragment>
           ))}
         </div>
         <div className="flex flex-col gap-3 md:hidden">
@@ -218,14 +238,27 @@ export function SetUpAClass({ start }: { start: Gym }) {
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          {day(phoneDay)}
-          {addOn(phoneDay)}
+          {phone?.times.length ? (
+            phone.times.map((t) => (
+              <div key={t.id} className="grid grid-cols-[4rem_minmax(0,1fr)]">
+                <span className="pt-1.5 text-xs text-muted-foreground tabular-nums">
+                  {clock(t.starts)}
+                </span>
+                {block(t, phone.date)}
+              </div>
+            ))
+          ) : (
+            <span className="py-4 text-sm text-muted-foreground">
+              No classes on {LONG[phoneDay]}
+            </span>
+          )}
         </div>
       </div>
       {open?.sheet === "add" ? (
         <AddSheet
           gym={gym}
           day={open.day}
+          {...(open.at ? { at: open.at } : {})}
           from={week}
           {...(open.program ? { program: open.program } : {})}
           onAdd={add}
@@ -241,7 +274,6 @@ export function SetUpAClass({ start }: { start: Gym }) {
               after,
               `${name} on ${count === 1 ? "1 class" : `${count} classes`} from ${dateLine(date)}`,
             );
-            setLine("programs");
             setWeek(mondayOf(date));
           }}
           onNewTime={(program) => setOpen({ sheet: "add", day: 0, program })}

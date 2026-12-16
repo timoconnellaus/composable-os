@@ -128,8 +128,13 @@ owner has tried the click-through; the ADRs and stage 99 are amended then, not b
 - **A session goes to a day,** so every class that day does the same one; it can be changed.
 - **A time goes on when its program ends,** and then shows "No program". A time that never had one,
   in a class whose other times have none, is never marked.
-- **What members see** is beside the form while it is set up: the day's list and the class, with
-  its colour, icon and picture. The member app's class row and class page need those three added.
+- **The staff timetable has no Bookings | Coaches | Programs views** (the owner, 2026-12-16): days
+  across, start times down, and every class shows its program, class, coach and bookings at once,
+  with No program and No coach in red. An empty cell adds a class at that day and time.
+- **What members see** is beside the form while it is set up: the timetable and the class. Members
+  get a timetable, not a list (the owner, 2026-12-16): days across, start times down, a block per
+  class in its colour with its icon, titled by its program ("Front levers") with the class
+  ("Strength") under it. This replaces the member app's Classes list and the website's.
 - One program on a time for now; the run is its own record, so a second can come later.
 - **To check:** whether the builder takes a program written week to week, with no end date.
 - The class's own page (mockup `a-class-page`) goes: its times are on the timetable, its name and
