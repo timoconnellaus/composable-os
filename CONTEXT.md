@@ -1196,6 +1196,13 @@ price, and `open` or `closed` (a person closes one; the last open one never). Ne
 public reads a public open location's name, short name, address and zone (ADR 0916).
 _Avoid_: site (a site is a client app), branch (except in trades), the location hint
 
+**Area** (stage 99, planned)
+A part of a location where things happen or stand: a gym's floor or studio room, a depot's yard. A
+base record (`area`) inside one location, with a name and a capacity that is only a guide. Bookings'
+classes and appointments are in an area, and an equipment item stands in one. Picking an area never
+fills a class's capacity (ADR 1330).
+_Avoid_: room (Bookings' word before stage 99), place (a menu section), zone (a time zone)
+
 **Main location**
 The first location, made by migration 1390 from the organisation's name and zone. Its zone is the
 organisation's (pay periods and the books) and changes only with it, in Settings → Your business → General. The
@@ -2245,7 +2252,11 @@ minutes, 180 minutes, off (stage 31, ADRs 0504 and 0505). Programs assigns class
 
 **Class** (Bookings)
 One dated occurrence of a series, or a one-off: a class type at a time in a zone, with a room, a
-coach and its places. Members see how many places are left, never who has them.
+coach and its places. Members see how many places are left, never who has them. *Changing in stage
+99 (ADR 1330):* a room becomes an area, places are its **class capacity** (members read "4 spots
+left"), and the coach is set on each class, not the weekly class; staff see "No coach" where none is
+set. On screens the owner's word "class" also means a class type ("Bodyweight"), whose page shows
+when it runs, its program and its booking rules.
 _Avoid_: session (Programs' word for a dated workout), lesson, event
 
 **Booking**
