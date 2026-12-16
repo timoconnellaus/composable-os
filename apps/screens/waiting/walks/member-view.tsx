@@ -20,6 +20,9 @@ export interface MemberClass {
   /** "06:00", for order; `time` is how it reads. */
   starts: string;
   time: string;
+  /** "Mobility", when it has one. */
+  type: string;
+  /** What it runs that day; none while the next isn't chosen. */
   program: string;
   length: string;
   coach: string;
@@ -33,8 +36,8 @@ export interface MemberClass {
 }
 
 const spots = (c: MemberClass) => (c.left === 0 ? "Full" : `${c.left} left`);
-/** What a member calls it: the program, else the class ("Open gym"). */
-const titleOf = (c: MemberClass) => c.program || c.name;
+/** Under its name: what it is running now and who takes it. */
+const underOf = (c: MemberClass) => [c.program, c.coach].filter(Boolean).join(" · ");
 
 export interface MemberWeekDay {
   /** "Mon" and "21". */
@@ -51,7 +54,7 @@ function Row({ c, onPress }: { c: MemberClass; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${titleOf(c)}, ${c.time}, ${spots(c)}`}
+      accessibilityLabel={`${c.name}, ${c.time}, ${spots(c)}`}
       onPress={onPress}
       style={styles.row}
     >
@@ -59,10 +62,8 @@ function Row({ c, onPress }: { c: MemberClass; onPress: () => void }) {
         <Glyph size={22} strokeWidth={2} color={c.ink} />
       </View>
       <View style={styles.words}>
-        <Text style={[styles.blockTitle, styles.rowInk]}>{titleOf(c)}</Text>
-        <Text style={[styles.blockSmall, styles.rowQuiet]}>
-          {[c.program ? c.name : "", c.coach].filter(Boolean).join(" · ")}
-        </Text>
+        <Text style={[styles.blockTitle, styles.rowInk]}>{c.name}</Text>
+        <Text style={[styles.blockSmall, styles.rowQuiet]}>{underOf(c)}</Text>
         <Text style={[styles.blockSmall, styles.rowQuiet]}>
           {c.time} · {spots(c)}
         </Text>
@@ -74,18 +75,18 @@ function Row({ c, onPress }: { c: MemberClass; onPress: () => void }) {
 function Block({ c, height, onPress }: { c: MemberClass; height: number; onPress: () => void }) {
   const Glyph = c.icon;
   const ink = { color: c.ink };
-  const who = [c.program ? c.name : "", c.coach].filter(Boolean).join(" · ");
+  const who = underOf(c);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${titleOf(c)}, ${c.time}, ${spots(c)}`}
+      accessibilityLabel={`${c.name}, ${c.time}, ${spots(c)}`}
       onPress={onPress}
       style={[styles.block, { height, backgroundColor: c.colour }]}
     >
       <Glyph size={20} strokeWidth={2} color={c.ink} />
       <View style={styles.words}>
         <Text style={[styles.blockTitle, ink]} numberOfLines={1}>
-          {titleOf(c)}
+          {c.name}
         </Text>
         {who && height > 34 ? (
           <Text style={[styles.blockSmall, ink]} numberOfLines={1}>
@@ -232,14 +233,10 @@ export function MemberClassPage({
               <Glyph size={72} strokeWidth={1.5} color={c.ink} />
             )}
           </View>
-          <BackHeader
-            back="Timetable"
-            onBack={onBack}
-            title={titleOf(c)}
-            line={`${day}, ${c.time}`}
-          />
+          <BackHeader back="Timetable" onBack={onBack} title={c.name} line={`${day}, ${c.time}`} />
           <List>
-            {c.program ? <Fact label="Class" value={c.name} /> : null}
+            {c.type ? <Fact label="Type" value={c.type} /> : null}
+            {c.program ? <Fact label="Program" value={c.program} /> : null}
             {c.coach ? <Fact label="Coach" value={c.coach} /> : null}
             <Fact label="Where" value={c.area} />
             <Fact label="Length" value={`${c.length} min`} />

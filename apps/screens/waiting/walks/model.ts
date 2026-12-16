@@ -1,12 +1,16 @@
-// What the click-through holds (set-up-a-class.tsx), in memory. Three things that don't own each
-// other (the owner, 2026-12-16): a time on the timetable, a program, and the run that puts a
-// program on a time from a date. A class ("Strength") is a name and a look its times share.
+// What the click-through holds (set-up-a-class.tsx), in memory (the owner, 2026-12-16). A class
+// ("Hips and Hammies") is what members book: it stays, on as many weekly times as it has. Its plan is
+// the programs it runs, one after another, each for its own weeks. A type ("Mobility") is the look its
+// classes share. A program knows no class and no day.
 
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 export const FIRST_WEEK = "2026-12-21";
 export const NONE = "none";
 export const NEW = "new";
+
+/** The day it is, in the click-through. */
+export const TODAY = FIRST_WEEK;
 
 export interface Program {
   id: string;
@@ -15,14 +19,14 @@ export interface Program {
   weeks: number | null;
   /** The sessions' names, in order; one when the program has one session a week. */
   sessions: string[];
-  draft?: boolean;
 }
 
-/** A program on a weekly time from a date; no program is a choice too. */
+/** A program in a class's plan, from a Monday until it has run its weeks. */
 export interface Run {
-  program: string | null;
-  session: number;
+  program: string;
   from: string;
+  /** The session a weekday does, where it isn't the next in order. */
+  sessions?: Record<number, number>;
 }
 
 export interface Look {
@@ -31,8 +35,17 @@ export interface Look {
   picture?: string;
 }
 
-export interface GymClass extends Look {
+/** A kind of class ("Mobility"): the look its classes share, and what a membership can cover. */
+export interface ClassType extends Look {
   name: string;
+}
+
+/** What members book ("Hips and Hammies"). Its programs change under it. */
+export interface GymClass {
+  name: string;
+  type: string;
+  /** In date order; empty for a class that follows no program. */
+  plan: Run[];
 }
 
 export interface WeeklyTime {
@@ -46,25 +59,43 @@ export interface WeeklyTime {
   from: string;
   booked: number;
   coach: string;
-  /** In date order. */
-  runs: Run[];
   /** A one-off is on its date only. */
   once?: boolean;
+  /** The date it ends: it isn't on that day or after. */
+  until?: string;
+  /** One date changed or cancelled (null), by the date it was to be on. */
+  changes?: Record<string, OneChange | null>;
+}
+
+export interface OneChange {
+  date: string;
+  starts: string;
+  length: string;
+  area: string;
+  capacity: string;
+}
+
+/** A class on a date, as it is that day. */
+export interface Occurrence extends WeeklyTime {
+  key: string;
+  /** The date it was to be on, before it was moved. */
+  original: string;
+  moved: boolean;
+}
+
+/** A day and time a class is added on. */
+export interface Slot {
+  day: number;
+  starts: string;
+  length: string;
 }
 
 export interface Gym {
+  types: ClassType[];
   classes: GymClass[];
   programs: Program[];
   times: WeeklyTime[];
 }
-
-/** What a program pick holds while a sheet is open. */
-export interface Pick {
-  value: string;
-  name: string;
-  session: number;
-}
-export const noPick: Pick = { value: NONE, name: "", session: 0 };
 
 export const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T12:00:00Z`);
@@ -133,177 +164,192 @@ export const listed = (items: string[]) =>
 
 export const programOf = (gym: Gym, id: string | null | undefined) =>
   gym.programs.find((p) => p.id === id);
-export const sessionName = (p: Program, i: number) =>
-  p.sessions[i] ? `${i + 1} · ${p.sessions[i]}` : String(i + 1);
+export const classOf = (gym: Gym, name: string) => gym.classes.find((c) => c.name === name);
+export const lookOf = (gym: Gym, cls: string): Look =>
+  gym.types.find((t) => t.name === classOf(gym, cls)?.type) ?? { colour: "grey", icon: "weight" };
+export const lengthLine = (p: Program) => (p.weeks ? `${p.weeks} weeks` : "No end date");
 
-const endOf = (gym: Gym, r: Run) => {
-  const weeks = programOf(gym, r.program)?.weeks;
-  return weeks ? addDays(mondayOf(r.from), 7 * weeks) : null;
-};
+const weeksBetween = (a: string, b: string) =>
+  Math.round((Date.parse(b) - Date.parse(a)) / 604_800_000);
 
-/** The run a time follows on a date: the latest begun, while its program still has weeks left. */
-export function runOn(gym: Gym, t: WeeklyTime, date: string): Run | null {
-  const r = t.runs.filter((x) => x.from <= date).at(-1);
-  if (!r?.program) return null;
-  const end = endOf(gym, r);
-  return end && date >= end ? null : r;
-}
-export const nextRun = (t: WeeklyTime, date: string) => t.runs.find((r) => r.from > date) ?? null;
-
-/** Where a run is up to on a date: "Week 3 of 8, ends 1 Feb". */
-export function weekLine(gym: Gym, r: Run, date: string) {
-  const weeks = programOf(gym, r.program)?.weeks;
-  const days = Date.parse(mondayOf(date)) - Date.parse(mondayOf(r.from));
-  const week = Math.max(1, Math.round(days / 604_800_000) + 1);
-  const end = endOf(gym, r);
-  return weeks && end
-    ? `Week ${week} of ${weeks}, ends ${dateLine(addDays(end, -1))}`
-    : `Since ${dateLine(r.from)}, no end date`;
+/** The Monday a program in a plan is over: its weeks run, or the next one starting first. */
+export function endOf(programs: Program[], plan: Run[], i: number): string | null {
+  const run = plan[i];
+  if (!run) return null;
+  const weeks = programs.find((p) => p.id === run.program)?.weeks;
+  const own = weeks ? addDays(run.from, 7 * weeks) : null;
+  const next = plan[i + 1]?.from ?? null;
+  return [own, next].filter((d) => d !== null).sort()[0] ?? null;
 }
 
-export const onDate = (gym: Gym, date: string) =>
-  gym.times
-    .filter((t) => t.day === weekdayOf(date) && (t.once ? t.from === date : t.from <= date))
-    .sort((a, b) => a.starts.localeCompare(b.starts));
+/** The program a class runs on a date, and the week it is up to. */
+export function runOn(gym: Gym, cls: string, date: string): { run: Run; week: number } | null {
+  const plan = classOf(gym, cls)?.plan ?? [];
+  const i = plan.findLastIndex((r) => r.from <= date);
+  const run = plan[i];
+  const end = endOf(gym.programs, plan, i);
+  if (!run || (end && date >= end)) return null;
+  return { run, week: weeksBetween(run.from, mondayOf(date)) + 1 };
+}
 
-/** A time that had a program, or whose class follows one at its other times, and has none now. */
-export const needsProgram = (gym: Gym, t: WeeklyTime, date: string) =>
-  !runOn(gym, t, date) &&
-  (t.runs.some((r) => r.program && r.from <= date) ||
-    gym.times.some((x) => x.id !== t.id && x.cls === t.cls && runOn(gym, x, date)));
-
-/**
- * The session a weekday gets: the one the program already runs that day, else the next in order.
- * So every class on a day does the same session.
- */
-export function sessionFor(gym: Gym, program: Program, day: number, order: number) {
+/** The classes on a date, with that date's own changes. */
+export function onDate(gym: Gym, date: string): Occurrence[] {
+  const out: Occurrence[] = [];
   for (const t of gym.times) {
-    const r = t.day === day ? t.runs.findLast((x) => x.program === program.id) : undefined;
-    if (r) return r.session;
+    const usual = t.once
+      ? t.from === date
+      : t.day === weekdayOf(date) && t.from <= date && (!t.until || date < t.until);
+    if (usual && t.changes?.[date] === undefined) {
+      out.push({ ...t, key: `${t.id}|${date}`, original: date, moved: false });
+    }
+    for (const [original, change] of Object.entries(t.changes ?? {})) {
+      if (change?.date !== date) continue;
+      const { date: on, ...facts } = change;
+      out.push({
+        ...t,
+        ...facts,
+        day: weekdayOf(on),
+        key: `${t.id}|${original}`,
+        original,
+        moved: true,
+      });
+    }
   }
-  return order % program.sessions.length;
+  return out.sort((a, b) => a.starts.localeCompare(b.starts));
 }
 
-/** What a new time of a class starts with: that day's program, else the one all its times share. */
-export function usualPick(gym: Gym, cls: string, day: number, date: string): Pick {
-  const runs = gym.times
-    .filter((t) => t.cls === cls)
-    .map((t) => ({ day: t.day, run: runOn(gym, t, addDays(mondayOf(date), t.day)) }))
-    .filter((x): x is { day: number; run: Run } => Boolean(x.run));
-  const same = runs.find((x) => x.day === day);
-  const shared = new Set(runs.map((x) => x.run.program)).size === 1 ? runs[0] : undefined;
-  const found = same ?? shared;
-  const program = programOf(gym, found?.run.program);
-  if (!found || !program) return noPick;
+/** One date changed, or cancelled with null; undefined puts it back as it was. */
+export const changeOne = (
+  gym: Gym,
+  id: string,
+  original: string,
+  change: OneChange | null | undefined,
+): Gym => ({
+  ...gym,
+  times: gym.times.map((t) => {
+    if (t.id !== id) return t;
+    const { [original]: _, ...rest } = t.changes ?? {};
+    return { ...t, changes: change === undefined ? rest : { ...rest, [original]: change } };
+  }),
+});
+
+/** A weekly class changed from a date on: the old one ends there and the new one begins. */
+export function changeFrom(
+  gym: Gym,
+  id: string,
+  from: string,
+  facts: Slot & { area: string; capacity: string },
+): Gym {
   return {
-    value: program.id,
-    name: "",
-    session: same ? found.run.session : sessionFor(gym, program, day, 0),
+    ...gym,
+    times: gym.times.flatMap((t) => {
+      if (t.id !== id) return [t];
+      const kept = Object.entries(t.changes ?? {}).filter(([d]) => d < from);
+      const begins = firstOn(mondayOf(from), facts.day);
+      const next: WeeklyTime = {
+        ...t,
+        ...facts,
+        id: `${t.id}+${from}`,
+        from: begins,
+        changes: {},
+      };
+      return from <= t.from
+        ? [next]
+        : [{ ...t, until: from, changes: Object.fromEntries(kept) }, next];
+    }),
   };
 }
 
-/** A pick as a program, made when it is started by name (the same name once). */
-function take(gym: Gym, pick: Pick): { gym: Gym; program: string | null } {
-  if (pick.value === NONE || !pick.value) return { gym, program: null };
-  if (pick.value !== NEW) return { gym, program: pick.value };
-  const name = pick.name.trim() || "New program";
-  const held = gym.programs.find((p) => p.name === name);
-  if (held) return { gym, program: held.id };
-  const made: Program = { id: `new-${name}`, name, weeks: 8, sessions: [""], draft: true };
-  return { gym: { ...gym, programs: [...gym.programs, made] }, program: made.id };
+export const endFrom = (gym: Gym, id: string, from: string): Gym => ({
+  ...gym,
+  times: gym.times.flatMap((t) =>
+    t.id !== id ? [t] : from <= t.from ? [] : [{ ...t, until: from }],
+  ),
+});
+
+/** A class whose programs have begun and has none on a date. One with no plan needs none. */
+export const needsProgram = (gym: Gym, cls: string, date: string) =>
+  (classOf(gym, cls)?.plan ?? []).some((r) => r.from <= date) && !runOn(gym, cls, date);
+
+/** The weekdays a class is on, in order. */
+export const daysOf = (gym: Gym, cls: string) =>
+  [
+    ...new Set(
+      gym.times
+        .filter((t) => t.cls === cls && !t.once && !(t.until && t.until <= TODAY))
+        .map((t) => t.day),
+    ),
+  ].sort();
+
+/** The session a weekday does: the days in order, so every class on a day does the same one. */
+export const sessionOn = (program: Program, run: Run, days: number[], day: number) =>
+  run.sessions?.[day] ?? Math.max(0, days.indexOf(day)) % program.sessions.length;
+
+/** Where the next program would start: when the last one ends, else this week. */
+export function nextStart(programs: Program[], plan: Run[], from: string): string {
+  const last = plan.at(-1);
+  if (!last) return mondayOf(from);
+  return endOf(programs, plan, plan.length - 1) ?? addDays(mondayOf(from), 7 * 8);
+}
+
+/** A program's start moved: those after it keep their distance from it. */
+export function moveStart(plan: Run[], i: number, to: string): Run[] {
+  const run = plan[i];
+  if (!run) return plan;
+  const floor = plan[i - 1] ? addDays(plan[i - 1]?.from ?? to, 7) : to;
+  const start = [mondayOf(to), floor].sort()[1] ?? floor;
+  const by = weeksBetween(run.from, start) * 7;
+  return plan.map((r, k) => (k < i ? r : { ...r, from: addDays(r.from, by) }));
+}
+
+/** A program taken out: those after it move up into its place. */
+export function takeOut(programs: Program[], plan: Run[], i: number): Run[] {
+  const run = plan[i];
+  const next = plan[i + 1];
+  const rest = plan.filter((_, k) => k !== i);
+  const end = endOf(programs, plan, i);
+  if (!run || !next || !end) return rest;
+  const by = weeksBetween(run.from, end) * 7;
+  return rest.map((r, k) => (k < i ? r : { ...r, from: addDays(r.from, -by) }));
 }
 
 export interface Added {
   cls: GymClass;
-  days: number[];
+  type?: ClassType;
+  programs: Program[];
+  slots: Slot[];
   once: boolean;
-  starts: string;
-  length: string;
   area: string;
   capacity: string;
   from: string;
-  picks: Pick[];
 }
 
-export function addTimes(before: Gym, a: Added): { gym: Gym; ids: string[] } {
-  let gym = before;
-  const ids: string[] = [];
-  const times = a.days.map((day, i): WeeklyTime => {
-    const pick = a.picks[i] ?? noPick;
-    const taken = take(gym, pick);
-    gym = taken.gym;
-    const id = `t-${before.times.length + i}-${a.cls.name}-${day}-${a.starts}`;
-    ids.push(id);
-    return {
-      id,
+export const withType = (types: ClassType[], type?: ClassType) =>
+  type && !types.some((t) => t.name === type.name) ? [...types, type] : types;
+
+export function addTimes(gym: Gym, a: Added): { gym: Gym; ids: string[] } {
+  const times = a.slots.map(
+    (slot, i): WeeklyTime => ({
+      id: `t-${gym.times.length + i}-${a.cls.name}-${slot.day}`,
       cls: a.cls.name,
-      day,
-      starts: a.starts,
-      length: a.length,
+      ...slot,
       area: a.area,
       capacity: a.capacity,
       from: a.from,
       booked: 0,
       coach: "",
-      runs: taken.program ? [{ program: taken.program, session: pick.session, from: a.from }] : [],
       once: a.once,
-    };
-  });
-  const known = gym.classes.some((c) => c.name === a.cls.name);
+    }),
+  );
   return {
-    ids,
+    ids: times.map((t) => t.id),
     gym: {
-      ...gym,
+      types: withType(gym.types, a.type),
+      programs: a.programs,
       times: [...gym.times, ...times],
-      classes: known ? gym.classes : [...gym.classes, a.cls],
+      classes: classOf(gym, a.cls.name) ? gym.classes : [...gym.classes, a.cls],
     },
   };
-}
-
-const withRun = (runs: Run[], run: Run) =>
-  [...runs.filter((r) => r.from !== run.from), run].sort((a, b) => a.from.localeCompare(b.from));
-
-/** A program on the times ticked, from a date; what they ran before stops then. */
-export function putProgram(
-  before: Gym,
-  pick: Pick,
-  from: string,
-  ids: string[],
-  sessions: Record<number, number>,
-): Gym {
-  const { gym, program } = take(before, pick);
-  return {
-    ...gym,
-    times: gym.times.map((t) =>
-      ids.includes(t.id)
-        ? { ...t, runs: withRun(t.runs, { program, session: sessions[t.day] ?? 0, from }) }
-        : t,
-    ),
-  };
-}
-
-/** A weekly time changed: its own facts, the program it runs on a date and the one after. */
-export function saveTime(
-  before: Gym,
-  time: WeeklyTime,
-  date: string,
-  now: Pick,
-  next: Pick,
-  nextFrom: string,
-): Gym {
-  const held = runOn(before, time, date);
-  const a = take(before, now);
-  const b = take(a.gym, next);
-  let runs = time.runs.filter((r) => r.from <= date);
-  if (held && held.program === a.program) {
-    runs = runs.map((r) => (r === held ? { ...r, session: now.session } : r));
-  } else if (held || a.program) {
-    const from = [mondayOf(date), time.from].sort()[1] ?? date;
-    runs = withRun(runs, { program: a.program, session: now.session, from });
-  }
-  if (b.program)
-    runs = withRun(runs, { program: b.program, session: next.session, from: nextFrom });
-  return { ...b.gym, times: b.gym.times.map((t) => (t.id === time.id ? { ...time, runs } : t)) };
 }
 
 const held = (
@@ -312,8 +358,6 @@ const held = (
   starts: string,
   booked: number,
   coach: string,
-  program: string | null = null,
-  session = 0,
   length = "60",
   area = "The floor",
 ): WeeklyTime => ({
@@ -327,7 +371,6 @@ const held = (
   from: "2026-11-02",
   booked,
   coach,
-  runs: program ? [{ program, session, from: "2026-12-07" }] : [],
 });
 
 export const GYMS: { key: string; label: string; business: string; gym: Gym }[] = [
@@ -336,24 +379,47 @@ export const GYMS: { key: string; label: string; business: string; gym: Gym }[] 
     label: "Your gym",
     business: "Ghetto Movement",
     gym: {
-      classes: [
-        { name: "Handstands", colour: "orange", icon: "person" },
+      types: [
+        { name: "Strength", colour: "purple", icon: "weight" },
         { name: "Mobility", colour: "teal", icon: "waves" },
-        { name: "Open gym", colour: "grey", icon: "door" },
+        { name: "Handstands", colour: "orange", icon: "person" },
       ],
       programs: [
-        { id: "p1", name: "Planche and front lever", weeks: 8, sessions: [""] },
-        { id: "p2", name: "Handstand push-ups and chin-ups", weeks: 8, sessions: [""] },
-        { id: "p3", name: "Dips and pull-ups", weeks: 8, sessions: [""] },
-        { id: "p4", name: "Handstand basics", weeks: 8, sessions: ["Balance", "Press"] },
-        { id: "p5", name: "Hips and shoulders", weeks: 6, sessions: [""] },
+        { id: "p1", name: "Front levers, block 1", weeks: 8, sessions: [""] },
+        { id: "p2", name: "Front levers, block 2", weeks: 12, sessions: [""] },
+        { id: "p3", name: "Pull-ups, block 1", weeks: 8, sessions: [""] },
+        { id: "p4", name: "Hips, block 1", weeks: 8, sessions: [""] },
+        { id: "p5", name: "Hips, block 2", weeks: 12, sessions: [""] },
+        { id: "p6", name: "Shoulders, block 1", weeks: 6, sessions: [""] },
+        { id: "p7", name: "Balance and press", weeks: 8, sessions: ["Balance", "Press"] },
+      ],
+      classes: [
+        {
+          name: "Hips and Hammies",
+          type: "Mobility",
+          plan: [
+            { program: "p4", from: "2026-12-07" },
+            { program: "p5", from: "2027-02-01" },
+          ],
+        },
+        {
+          name: "Shoulders and spine",
+          type: "Mobility",
+          plan: [{ program: "p6", from: "2026-12-07" }],
+        },
+        {
+          name: "Handstand basics",
+          type: "Handstands",
+          plan: [{ program: "p7", from: "2026-11-30" }],
+        },
+        { name: "Open gym", type: "", plan: [] },
       ],
       times: [
-        held("Handstands", 0, "17:30", 14, "Kai Mercer", "p4", 0),
-        held("Mobility", 1, "09:30", 5, "Rosa Delgado", "p5"),
-        held("Handstands", 3, "17:30", 12, "Kai Mercer", "p4", 1),
-        held("Mobility", 3, "09:30", 6, "Rosa Delgado", "p5"),
-        held("Open gym", 5, "09:00", 8, "Tess Walker"),
+        held("Hips and Hammies", 0, "09:30", 9, "Rosa Delgado"),
+        held("Handstand basics", 0, "17:30", 14, "Kai Mercer"),
+        held("Shoulders and spine", 2, "09:30", 6, "Rosa Delgado", "45"),
+        held("Handstand basics", 3, "17:30", 12, "Kai Mercer"),
+        held("Open gym", 5, "09:00", 8, "Tess Walker", "120"),
       ],
     },
   },
@@ -362,22 +428,27 @@ export const GYMS: { key: string; label: string; business: string; gym: Gym }[] 
     label: "Same workout all day",
     business: "Northside Fitness",
     gym: {
-      classes: [
-        { name: "Group training", colour: "blue", icon: "flame" },
-        { name: "Open gym", colour: "grey", icon: "door" },
-      ],
+      types: [{ name: "Group training", colour: "blue", icon: "flame" }],
       programs: [
         { id: "d1", name: "Daily workouts", weeks: null, sessions: ["", "", "", "", "", ""] },
         { id: "d2", name: "Olympic lifting", weeks: 6, sessions: [""] },
       ],
+      classes: [
+        {
+          name: "Workout of the day",
+          type: "Group training",
+          plan: [{ program: "d1", from: "2026-11-30" }],
+        },
+        { name: "Open gym", type: "", plan: [] },
+      ],
       times: [
         ...[0, 1, 2, 3, 4].flatMap((day) =>
           ["06:00", "09:30", "17:30"].map((starts, i) =>
-            held("Group training", day, starts, 9 + ((day + i) % 5), "Tess Walker", "d1", day),
+            held("Workout of the day", day, starts, 9 + ((day + i) % 5), "Tess Walker"),
           ),
         ),
-        held("Group training", 5, "08:00", 14, "Kai Mercer", "d1", 5),
-        held("Open gym", 6, "09:00", 6, "Kai Mercer"),
+        held("Workout of the day", 5, "08:00", 14, "Kai Mercer"),
+        held("Open gym", 6, "09:00", 6, "Kai Mercer", "120"),
       ],
     },
   },
@@ -386,24 +457,21 @@ export const GYMS: { key: string; label: string; business: string; gym: Gym }[] 
     label: "Yoga studio",
     business: "Still Yoga",
     gym: {
-      classes: [
-        { name: "Vinyasa", colour: "pink", icon: "flower" },
-        { name: "Yin", colour: "indigo", icon: "moon" },
+      types: [
+        { name: "Flow", colour: "pink", icon: "flower" },
+        { name: "Slow", colour: "indigo", icon: "moon" },
       ],
-      programs: [
-        {
-          id: "y1",
-          name: "Beginners course",
-          weeks: 6,
-          sessions: [""],
-        },
+      programs: [{ id: "y1", name: "Beginners course", weeks: 6, sessions: [""] }],
+      classes: [
+        { name: "Vinyasa", type: "Flow", plan: [] },
+        { name: "Yin", type: "Slow", plan: [] },
       ],
       times: [
-        held("Vinyasa", 0, "06:30", 11, "Rosa Delgado", null, 0, "60", "Studio"),
-        held("Yin", 1, "19:00", 9, "Rosa Delgado", null, 0, "75", "Studio"),
-        held("Vinyasa", 2, "06:30", 12, "Rosa Delgado", null, 0, "60", "Studio"),
-        held("Vinyasa", 4, "17:30", 10, "Kai Mercer", null, 0, "60", "Studio"),
-        held("Yin", 6, "17:00", 13, "Rosa Delgado", null, 0, "75", "Studio"),
+        held("Vinyasa", 0, "06:30", 11, "Rosa Delgado", "60", "Studio"),
+        held("Yin", 1, "19:00", 9, "Rosa Delgado", "75", "Studio"),
+        held("Vinyasa", 2, "06:30", 12, "Rosa Delgado", "60", "Studio"),
+        held("Vinyasa", 4, "17:30", 10, "Kai Mercer", "60", "Studio"),
+        held("Yin", 6, "17:00", 13, "Rosa Delgado", "75", "Studio"),
       ],
     },
   },

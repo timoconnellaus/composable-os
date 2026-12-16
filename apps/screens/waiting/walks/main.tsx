@@ -79,18 +79,24 @@ function Page() {
           ))}
         </ToggleGroup>
       </div>
-      <ChromeShell
-        chrome={{
-          ...chrome,
-          businessName: shown.business,
-          width: size.width,
-          height: size.height - BAR,
-        }}
+      {/* The shell is at least the window's height: cut to what the bar above leaves. */}
+      <div
+        className="overflow-hidden [&_[data-slot=sidebar-wrapper]]:min-h-0"
+        style={{ height: size.height - BAR }}
       >
-        <div className="min-h-0 flex-1 overflow-auto">
-          <SetUpAClass key={shown.key} start={shown.gym} />
-        </div>
-      </ChromeShell>
+        <ChromeShell
+          chrome={{
+            ...chrome,
+            businessName: shown.business,
+            width: size.width,
+            height: size.height - BAR,
+          }}
+        >
+          <div className="min-h-0 flex-1 overflow-auto">
+            <SetUpAClass key={shown.key} start={shown.gym} />
+          </div>
+        </ChromeShell>
+      </div>
       <Toaster position="bottom-left" closeButton />
     </>
   );

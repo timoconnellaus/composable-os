@@ -1,8 +1,7 @@
-// The sheets of the click-through (set-up-a-class.tsx): add a class, schedule a
-// program, change a weekly time, and how a class looks. Each shows what members would see if it
-// were saved now.
+// The sheets of the click-through (set-up-a-class.tsx): add a class, change one date or every week
+// from a date, a class with its plan of programs, and how a type looks. Each shows what members
+// would see if it were saved now.
 import { Button } from "@composable-os/ui/components/button";
-import { Checkbox } from "@composable-os/ui/components/checkbox";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
@@ -24,7 +23,7 @@ import {
 } from "@composable-os/ui/components/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
 import { cn } from "@composable-os/ui/lib/utils";
-import { ImagePlusIcon, PlusIcon } from "lucide-react";
+import { ImagePlusIcon, PlusIcon, XIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { COLOURS, firstLook, hexOf, ICONS, iconOf, inkOn } from "./looks.ts";
 import { type MemberClass, MemberClassPage, MemberWeek } from "./member-view.tsx";
@@ -32,34 +31,35 @@ import {
   type Added,
   addDays,
   addTimes,
+  type ClassType,
+  changeFrom,
+  changeOne,
+  classOf,
   clock,
   DAYS,
   dateLine,
+  daysOf,
   FIRST_WEEK,
   firstOn,
   type Gym,
   type GymClass,
   LONG,
   type Look,
+  lookOf,
   mondayOf,
   NEW,
   NONE,
-  nextRun,
-  noPick,
+  type Occurrence,
   onDate,
-  type Pick,
-  type Program,
   programOf,
-  putProgram,
+  type Run,
   runOn,
-  saveTime,
-  sessionFor,
-  sessionName,
-  usualPick,
-  type WeeklyTime,
+  type Slot,
+  TODAY,
   weekdayOf,
-  weekLine,
+  withType,
 } from "./model.ts";
+import { PlanFields } from "./plan.tsx";
 
 export function ClassIcon({ look, className }: { look: Look; className?: string }) {
   const Glyph = iconOf(look);
@@ -79,19 +79,17 @@ function Preview({ gym, date, focus }: { gym: Gym; date: string; focus?: string 
   const [view, setView] = useState<"week" | "class">("week");
   const [picked, setPicked] = useState<string>();
   const monday = mondayOf(date);
-  const toMember = (t: WeeklyTime, on: string): MemberClass => {
-    const look: Look = gym.classes.find((c) => c.name === t.cls) ?? {
-      colour: "grey",
-      icon: "weight",
-    };
+  const toMember = (t: Occurrence, on: string): MemberClass => {
+    const look = lookOf(gym, t.cls);
     const capacity = Number(t.capacity) || 0;
     const colour = hexOf(look);
     return {
-      id: t.id,
+      id: t.key,
       name: t.cls,
+      type: classOf(gym, t.cls)?.type ?? "",
       starts: t.starts,
       time: clock(t.starts),
-      program: programOf(gym, runOn(gym, t, on)?.program)?.name ?? "",
+      program: programOf(gym, runOn(gym, t.cls, on)?.run.program)?.name ?? "",
       length: t.length,
       coach: t.coach,
       area: t.area,
@@ -113,7 +111,9 @@ function Preview({ gym, date, focus }: { gym: Gym; date: string; focus?: string 
   });
   const classes = days.flatMap((d) => d.classes);
   const open =
-    classes.find((c) => c.id === picked) ?? classes.find((c) => c.id === focus) ?? classes[0];
+    classes.find((c) => c.id === picked) ??
+    classes.find((c) => focus && c.id.startsWith(`${focus}|`)) ??
+    classes[0];
   const openDay = days.findIndex((d) => d.classes.some((c) => c.id === open?.id));
   return (
     <div className="flex flex-col items-center gap-3">
@@ -282,98 +282,7 @@ function AreaPick({ value, onValue }: { value: string; onValue: (value: string) 
   );
 }
 
-function ProgramPick({
-  id,
-  label,
-  pick,
-  programs,
-  none = "No program",
-  allowNone = true,
-  onPick,
-}: {
-  id: string;
-  label: string;
-  pick: Pick;
-  programs: Program[];
-  none?: string;
-  allowNone?: boolean;
-  onPick: (pick: Pick) => void;
-}) {
-  return (
-    <Field className="grid min-w-0 gap-1.5">
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select value={pick.value} onValueChange={(value) => onPick({ value, name: "", session: 0 })}>
-        <SelectTrigger id={id} className="h-9 w-full min-w-0">
-          <SelectValue placeholder="Choose a program" />
-        </SelectTrigger>
-        <SelectContent>
-          {allowNone ? (
-            <>
-              <SelectItem value={NONE}>{none}</SelectItem>
-              <SelectSeparator />
-            </>
-          ) : null}
-          {programs.map((p) => (
-            <SelectItem key={p.id} value={p.id}>
-              {p.name}
-            </SelectItem>
-          ))}
-          <SelectSeparator />
-          <SelectItem value={NEW}>New program</SelectItem>
-        </SelectContent>
-      </Select>
-      {pick.value === NEW ? (
-        <Input
-          className="h-9"
-          aria-label={`${label}: name of the new program`}
-          placeholder="Program name"
-          value={pick.name}
-          onChange={(e) => onPick({ ...pick, name: e.target.value })}
-        />
-      ) : null}
-    </Field>
-  );
-}
-
-function SessionPick({
-  id,
-  label,
-  program,
-  session,
-  onSession,
-}: {
-  id: string;
-  label: string;
-  program: Program;
-  session: number;
-  onSession: (session: number) => void;
-}) {
-  return (
-    <div className="flex items-center gap-3">
-      <label htmlFor={id} className="w-24 shrink-0 text-sm text-muted-foreground">
-        {label}
-      </label>
-      <Select value={String(session)} onValueChange={(v) => onSession(Number(v))}>
-        <SelectTrigger id={id} className="h-9 min-w-0 flex-1">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {program.sessions
-            .map((_, i) => ({ value: String(i), name: `Session ${sessionName(program, i)}` }))
-            .map((s) => (
-              <SelectItem key={s.value} value={s.value}>
-                {s.name}
-              </SelectItem>
-            ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
-const named = (p: Pick) => p.value !== NEW || Boolean(p.name.trim());
-
-/** Colour, icon and picture: set once, worn by every time the class is on. */
+/** Colour, icon and picture: set once, worn by every class of the type. */
 function LookFields({ look, onLook }: { look: Look; onLook: (look: Look) => void }) {
   const choice =
     "grid size-9 cursor-pointer place-items-center rounded-md border outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -462,12 +371,137 @@ function LookFields({ look, onLook }: { look: Look; onLook: (look: Look) => void
   );
 }
 
+/** The type a class is, or a new one with its look. */
+function TypePick({
+  gym,
+  value,
+  type,
+  onValue,
+  onType,
+}: {
+  gym: Gym;
+  value: string;
+  type: ClassType;
+  onValue: (value: string) => void;
+  onType: (type: ClassType) => void;
+}) {
+  return (
+    <>
+      <Field className="grid gap-1.5">
+        <FieldLabel htmlFor="type">Type</FieldLabel>
+        <Select value={value} onValueChange={onValue}>
+          <SelectTrigger id="type" className="h-9 w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NONE}>No type</SelectItem>
+            {gym.types.map((t) => (
+              <SelectItem key={t.name} value={t.name}>
+                <ClassIcon look={t} className="size-5 [&_svg]:size-3.5" />
+                {t.name}
+              </SelectItem>
+            ))}
+            <SelectSeparator />
+            <SelectItem value={NEW}>New type</SelectItem>
+          </SelectContent>
+        </Select>
+        {value === NEW ? (
+          <Input
+            className="h-9"
+            aria-label="Name of the new type"
+            placeholder="Type name"
+            value={type.name}
+            onChange={(e) => onType({ ...type, name: e.target.value })}
+          />
+        ) : null}
+      </Field>
+      {value === NEW ? (
+        <LookFields look={type} onLook={(look) => onType({ name: type.name, ...look })} />
+      ) : null}
+    </>
+  );
+}
+
+/** The days a class is on, each with its own time. */
+function SlotFields({ slots, onSlots }: { slots: Slot[]; onSlots: (slots: Slot[]) => void }) {
+  const set = (i: number, change: Partial<Slot>) =>
+    onSlots(slots.map((s, k) => (k === i ? { ...s, ...change } : s)));
+  return (
+    <Field className="grid gap-1.5">
+      <FieldLabel>Days and times</FieldLabel>
+      <div className="flex flex-col gap-2">
+        {slots
+          .map((slot, i) => ({ slot, i, key: `slot-${i}` }))
+          .map(({ slot, i, key }) => (
+            <div key={key} className="flex items-center gap-2 max-md:flex-wrap">
+              <Select value={String(slot.day)} onValueChange={(v) => set(i, { day: Number(v) })}>
+                <SelectTrigger
+                  className="h-9 min-w-0 flex-1 max-md:order-1 max-md:basis-3/4"
+                  aria-label={`Day ${i + 1}`}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LONG.map((d, n) => (
+                    <SelectItem key={d} value={String(n)}>
+                      {d}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input
+                type="time"
+                className="h-9 w-32 shrink-0 px-2 max-md:order-3 max-md:w-36"
+                aria-label={`${LONG[slot.day]} starts`}
+                value={slot.starts}
+                onChange={(e) => set(i, { starts: e.target.value })}
+              />
+              <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground max-md:order-4">
+                <Input
+                  type="number"
+                  min={5}
+                  step={5}
+                  className="h-9 w-16 text-foreground"
+                  aria-label={`${LONG[slot.day]} minutes`}
+                  value={slot.length}
+                  onChange={(e) => set(i, { length: e.target.value })}
+                />
+                min
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8 shrink-0 text-muted-foreground max-md:order-2"
+                aria-label={`Remove ${LONG[slot.day]} ${clock(slot.starts)}`}
+                disabled={slots.length === 1}
+                onClick={() => onSlots(slots.filter((_, k) => k !== i))}
+              >
+                <XIcon />
+              </Button>
+            </div>
+          ))}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="self-start text-muted-foreground"
+          onClick={() => {
+            const last = slots.at(-1) ?? { day: 0, starts: "06:00", length: "60" };
+            onSlots([...slots, { ...last, day: (last.day + 1) % 7 }]);
+          }}
+        >
+          <PlusIcon />
+          Add a day
+        </Button>
+      </div>
+    </Field>
+  );
+}
+
 export function AddSheet({
   gym,
   day,
   at = "06:00",
   from,
-  program: opened,
   onAdd,
   onClose,
 }: {
@@ -476,48 +510,51 @@ export function AddSheet({
   /** The start time pressed on the timetable. */
   at?: string;
   from: string;
-  /** The program it was opened to put on. */
-  program?: Pick;
   onAdd: (added: Added) => void;
   onClose: () => void;
 }) {
   const [choice, setChoice] = useState("");
   const [name, setName] = useState("");
-  const [look, setLook] = useState(() => firstLook(gym.classes));
+  const [typeChoice, setTypeChoice] = useState(NONE);
+  const [type, setType] = useState<ClassType>(() => ({ name: "", ...firstLook(gym.types) }));
   const [once, setOnce] = useState(false);
-  const [days, setDays] = useState<number[]>([day]);
-  const [starts, setStarts] = useState(at);
-  const [length, setLength] = useState("60");
+  const [slots, setSlots] = useState<Slot[]>([{ day, starts: at, length: "60" }]);
   const [area, setArea] = useState("The floor");
   const [capacity, setCapacity] = useState("14");
-  const [date, setDate] = useState(from);
-  const [one, setOne] = useState<Pick | undefined>(opened);
-  const [sessions, setSessions] = useState<Record<number, number>>({});
+  const [date, setDate] = useState(firstOn(from, day));
+  const [plan, setPlan] = useState<Run[]>([]);
+  const [programs, setPrograms] = useState(gym.programs);
 
-  const title = choice === NEW ? name.trim() : choice;
-  const on = once ? [weekdayOf(date)] : days;
-  // One setup puts one program on its days. Untouched, it is what the class already runs on those
-  // days, when that is one program.
-  const usual = on.map((d) => usualPick(gym, choice, d, date));
-  const same = new Set(usual.map((u) => u.value)).size === 1 ? usual[0] : undefined;
-  const pick = one ?? same ?? noPick;
-  const program = programOf(gym, pick.value);
-  const picks = on.map((d, i) => ({
-    ...pick,
-    session:
-      program && program.sessions.length > 1 ? (sessions[d] ?? sessionFor(gym, program, d, i)) : 0,
-  }));
-  const existing = gym.classes.find((c) => c.name === title);
-  const cls: GymClass = existing ?? { ...look, name: title || "Class name" };
-  const added: Added = { cls, days: on, once, starts, length, area, capacity, from: date, picks };
+  const isNew = choice === NEW;
+  const title = isNew ? name.trim() : choice;
+  const taken = isNew && Boolean(classOf(gym, title));
+  const typeName = typeChoice === NEW ? type.name.trim() : typeChoice === NONE ? "" : typeChoice;
+  const cls: GymClass = (isNew ? undefined : classOf(gym, choice)) ?? {
+    name: title || "Class name",
+    type: typeChoice === NEW ? typeName || "New type" : typeName,
+    plan,
+  };
+  const days = [...new Set(slots.map((s) => s.day))].sort();
+  const first = slots[0] ?? { day, starts: at, length: "60" };
+  const added: Added = {
+    cls,
+    ...(typeChoice === NEW ? { type: { ...type, name: typeName || "New type" } } : {}),
+    programs,
+    slots: once ? [{ ...first, day: weekdayOf(date) }] : slots,
+    once,
+    area,
+    capacity,
+    from: date,
+  };
   const would = addTimes(gym, added);
+  const running = isNew ? null : runOn(gym, choice, date);
   const ready =
     Boolean(title) &&
-    on.length > 0 &&
-    Boolean(starts && date) &&
-    Number(length) > 0 &&
-    Number(capacity) > 0 &&
-    named(pick);
+    !taken &&
+    (typeChoice !== NEW || Boolean(typeName)) &&
+    Boolean(date) &&
+    added.slots.every((s) => s.starts && Number(s.length) > 0) &&
+    Number(capacity) > 0;
 
   return (
     <SetUpSheet
@@ -529,21 +566,11 @@ export function AddSheet({
       preview={
         <Preview
           gym={would.gym}
-          date={once ? date : firstOn(date || FIRST_WEEK, on[0] ?? day)}
+          date={once ? date : firstOn(date || FIRST_WEEK, first.day)}
           {...(would.ids[0] ? { focus: would.ids[0] } : {})}
         />
       }
     >
-      <ProgramPick
-        id="program"
-        label="Program"
-        pick={pick}
-        programs={gym.programs}
-        onPick={(p) => {
-          setOne(p);
-          setSessions({});
-        }}
-      />
       <Field className="grid gap-1.5">
         <FieldLabel htmlFor="class">Class</FieldLabel>
         <Select
@@ -552,7 +579,7 @@ export function AddSheet({
             setChoice(v);
             const last = gym.times.findLast((t) => t.cls === v);
             if (!last) return;
-            setLength(last.length);
+            setSlots((all) => all.map((s) => ({ ...s, length: last.length })));
             setArea(last.area);
             setCapacity(last.capacity);
           }}
@@ -563,7 +590,7 @@ export function AddSheet({
           <SelectContent>
             {gym.classes.map((c) => (
               <SelectItem key={c.name} value={c.name}>
-                <ClassIcon look={c} className="size-5 [&_svg]:size-3.5" />
+                <ClassIcon look={lookOf(gym, c.name)} className="size-5 [&_svg]:size-3.5" />
                 {c.name}
               </SelectItem>
             ))}
@@ -571,7 +598,7 @@ export function AddSheet({
             <SelectItem value={NEW}>New class</SelectItem>
           </SelectContent>
         </Select>
-        {choice === NEW ? (
+        {isNew ? (
           <Input
             className="h-9"
             aria-label="Name of the new class"
@@ -580,8 +607,24 @@ export function AddSheet({
             onChange={(e) => setName(e.target.value)}
           />
         ) : null}
+        {taken ? (
+          <span className="text-sm text-destructive">There's already a class called {title}</span>
+        ) : null}
+        {running ? (
+          <span className="text-sm text-muted-foreground">
+            Runs {programOf(gym, running.run.program)?.name}
+          </span>
+        ) : null}
       </Field>
-      {choice === NEW && !existing ? <LookFields look={look} onLook={setLook} /> : null}
+      {isNew ? (
+        <TypePick
+          gym={gym}
+          value={typeChoice}
+          type={type}
+          onValue={setTypeChoice}
+          onType={setType}
+        />
+      ) : null}
       <Field className="grid gap-1.5">
         <FieldLabel>Repeats</FieldLabel>
         <ToggleGroup
@@ -594,44 +637,171 @@ export function AddSheet({
           <ToggleGroupItem value="once">One-off</ToggleGroupItem>
         </ToggleGroup>
       </Field>
-      {once ? null : (
+      {once ? (
+        <div className="grid grid-cols-2 gap-3">
+          <Text
+            id="starts"
+            label="Starts"
+            type="time"
+            value={first.starts}
+            onValue={(starts) => setSlots([{ ...first, starts }])}
+          />
+          <Text
+            id="length"
+            label="Minutes"
+            type="number"
+            value={first.length}
+            onValue={(length) => setSlots([{ ...first, length }])}
+          />
+        </div>
+      ) : (
+        <SlotFields slots={slots} onSlots={setSlots} />
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <Text id="from" label={once ? "Date" : "From"} type="date" value={date} onValue={setDate} />
+        <Text
+          id="capacity"
+          label="Class capacity"
+          type="number"
+          value={capacity}
+          onValue={setCapacity}
+        />
+        <AreaPick value={area} onValue={setArea} />
+      </div>
+      {isNew ? (
+        <PlanFields
+          plan={plan}
+          programs={programs}
+          days={once ? [weekdayOf(date)] : days}
+          from={date || TODAY}
+          onPlan={(next, all) => {
+            setPlan(next);
+            setPrograms(all);
+          }}
+        />
+      ) : null}
+      <div className="pb-2" />
+    </SetUpSheet>
+  );
+}
+
+/** One class moved, or every week from a date: the two a recurring meeting offers. */
+export function ChangeSheet({
+  gym,
+  time,
+  date,
+  onSave,
+  onClose,
+}: {
+  gym: Gym;
+  time: Occurrence;
+  date: string;
+  onSave: (after: Gym, words: string, at: string) => void;
+  onClose: () => void;
+}) {
+  const [every, setEvery] = useState(false);
+  const [on, setOn] = useState(date);
+  const [from, setFrom] = useState(time.original);
+  const weekly = gym.times.find((t) => t.id === time.id) ?? time;
+  const [slot, setSlot] = useState<Slot>({
+    day: weekly.day,
+    starts: time.starts,
+    length: time.length,
+  });
+  const [area, setArea] = useState(time.area);
+  const [capacity, setCapacity] = useState(time.capacity);
+  const begins = from ? firstOn(from, weekly.day) : time.original;
+  const newId = `${time.id}+${begins}`;
+  const after = every
+    ? changeFrom(gym, time.id, begins, { ...slot, area, capacity })
+    : changeOne(gym, time.id, time.original, {
+        date: on || date,
+        starts: slot.starts,
+        length: slot.length,
+        area,
+        capacity,
+      });
+  const shown = every ? firstOn(mondayOf(begins), slot.day) : on || date;
+  const dayName = LONG[weekly.day];
+  return (
+    <SetUpSheet
+      title={`Change ${time.cls}`}
+      line={`${LONG[weekdayOf(date)]} ${dateLine(date)}, ${clock(time.starts)}`}
+      action="Save"
+      ready={Boolean(slot.starts && on && from) && Number(slot.length) > 0 && Number(capacity) > 0}
+      onAction={() =>
+        onSave(
+          after,
+          every
+            ? `${time.cls} is ${LONG[slot.day]} ${clock(slot.starts)} from ${dateLine(shown)}`
+            : `${time.cls} on ${dateLine(shown)} is at ${clock(slot.starts)}`,
+          shown,
+        )
+      }
+      onClose={onClose}
+      preview={<Preview gym={after} date={shown} focus={every ? newId : time.id} />}
+    >
+      {time.once ? null : (
         <Field className="grid gap-1.5">
-          <FieldLabel>Days</FieldLabel>
+          <FieldLabel>Change</FieldLabel>
           <ToggleGroup
-            type="multiple"
+            type="single"
             variant="outline"
-            spacing={1}
             className="w-full"
-            value={days.map(String)}
-            onValueChange={(v) => setDays(v.map(Number).sort())}
+            value={every ? "every" : "one"}
+            onValueChange={(v) => v && setEvery(v === "every")}
           >
-            {DAYS.map((d, i) => (
-              <ToggleGroupItem key={d} value={String(i)} className="min-w-0 flex-1 px-0">
-                {d}
-              </ToggleGroupItem>
-            ))}
+            <ToggleGroupItem value="one" className="min-w-0 flex-1 px-1">
+              Only {dateLine(date)}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="every" className="min-w-0 flex-1 px-1">
+              Every {dayName} from…
+            </ToggleGroupItem>
           </ToggleGroup>
         </Field>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <Text id="starts" label="Starts" type="time" value={starts} onValue={setStarts} />
-        <Text id="length" label="Minutes" type="number" value={length} onValue={setLength} />
-      </div>
-      {program && program.sessions.length > 1 ? (
-        <div className="flex flex-col gap-3">
-          {on.map((d, i) => (
-            <SessionPick
-              key={d}
-              id={`session-${d}`}
-              label={LONG[d] ?? ""}
-              program={program}
-              session={picks[i]?.session ?? 0}
-              onSession={(x) => setSessions((all) => ({ ...all, [d]: x }))}
-            />
-          ))}
-        </div>
-      ) : null}
-      <div className="grid grid-cols-2 gap-3 pb-4">
+        {every ? (
+          <>
+            <Text id="from" label="From" type="date" value={from} onValue={setFrom} />
+            <Field className="grid min-w-0 gap-1.5">
+              <FieldLabel htmlFor="day">Day</FieldLabel>
+              <Select
+                value={String(slot.day)}
+                onValueChange={(v) => setSlot({ ...slot, day: Number(v) })}
+              >
+                <SelectTrigger id="day" className="h-9 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LONG.map((d, n) => (
+                    <SelectItem key={d} value={String(n)}>
+                      {d}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </>
+        ) : (
+          <div className="col-span-2">
+            <Text id="date" label="Date" type="date" value={on} onValue={setOn} />
+          </div>
+        )}
+        <Text
+          id="starts"
+          label="Starts"
+          type="time"
+          value={slot.starts}
+          onValue={(starts) => setSlot({ ...slot, starts })}
+        />
+        <Text
+          id="length"
+          label="Minutes"
+          type="number"
+          value={slot.length}
+          onValue={(length) => setSlot({ ...slot, length })}
+        />
         <AreaPick value={area} onValue={setArea} />
         <Text
           id="capacity"
@@ -640,285 +810,103 @@ export function AddSheet({
           value={capacity}
           onValue={setCapacity}
         />
-        <Text id="from" label={once ? "Date" : "From"} type="date" value={date} onValue={setDate} />
       </div>
-    </SetUpSheet>
-  );
-}
-
-export function ProgramSheet({
-  gym,
-  from,
-  onPut,
-  onNewTime,
-  onClose,
-}: {
-  gym: Gym;
-  from: string;
-  onPut: (after: Gym, name: string, count: number, date: string) => void;
-  onNewTime: (pick: Pick) => void;
-  onClose: () => void;
-}) {
-  const [pick, setPick] = useState<Pick>({ ...noPick, value: "" });
-  const [date, setDate] = useState(from);
-  const [ids, setIds] = useState<string[]>([]);
-  const [chosen, setChosen] = useState<Record<number, number>>({});
-  const weekly = gym.times.filter((t) => !t.once);
-  const days = [...new Set(weekly.filter((t) => ids.includes(t.id)).map((t) => t.day))].sort();
-  const p = programOf(gym, pick.value);
-  const sessions = Object.fromEntries(
-    days.map((d, i) => [d, p ? (chosen[d] ?? sessionFor(gym, p, d, i)) : 0]),
-  );
-  const after = putProgram(gym, pick, date, ids, sessions);
-  const name = pick.value === NEW ? pick.name.trim() : (p?.name ?? "");
-  const first = weekly.find((t) => ids.includes(t.id));
-  return (
-    <SetUpSheet
-      title="Schedule a program"
-      action={ids.length > 1 ? `Schedule on ${ids.length} classes` : "Schedule"}
-      ready={Boolean(name && ids.length && date)}
-      onAction={() => onPut(after, name, ids.length, date)}
-      onClose={onClose}
-      preview={
-        <Preview
-          gym={after}
-          date={firstOn(date || from, first?.day ?? weekdayOf(date || from))}
-          {...(first ? { focus: first.id } : {})}
-        />
-      }
-    >
-      <ProgramPick
-        id="program"
-        label="Program"
-        pick={pick}
-        programs={gym.programs}
-        allowNone={false}
-        onPick={(x) => {
-          setPick(x);
-          setChosen({});
-        }}
-      />
-      <Text id="from" label="Starts" type="date" value={date} onValue={setDate} />
-      <Field className="grid gap-1.5">
-        <FieldLabel>Classes</FieldLabel>
-        <div className="flex flex-col gap-3 rounded-md border p-3">
-          {gym.classes
-            .map((c) => ({ c, times: weekly.filter((t) => t.cls === c.name) }))
-            .filter((g) => g.times.length)
-            .map(({ c, times }) => {
-              const all = times.every((t) => ids.includes(t.id));
-              return (
-                <div key={c.name} className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2">
-                    <ClassIcon look={c} />
-                    <span className="min-w-0 flex-1 text-sm font-medium">{c.name}</span>
-                    {times.length > 1 ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          setIds((x) => [
-                            ...x.filter((id) => !times.some((t) => t.id === id)),
-                            ...(all ? [] : times.map((t) => t.id)),
-                          ])
-                        }
-                      >
-                        {all ? "None" : "All"}
-                      </Button>
-                    ) : null}
-                  </div>
-                  {[...times]
-                    .sort((a, b) => a.day - b.day || a.starts.localeCompare(b.starts))
-                    .map((t) => {
-                      const on = ids.includes(t.id);
-                      const now = programOf(
-                        gym,
-                        runOn(gym, t, firstOn(date || from, t.day))?.program,
-                      );
-                      const stops = on && now && now.id !== pick.value;
-                      return (
-                        <label
-                          key={t.id}
-                          htmlFor={`on-${t.id}`}
-                          className="flex cursor-pointer items-start gap-2 py-1 pl-1 text-sm"
-                        >
-                          <Checkbox
-                            id={`on-${t.id}`}
-                            className="mt-0.5"
-                            checked={on}
-                            onCheckedChange={(v) =>
-                              setIds((x) => (v ? [...x, t.id] : x.filter((id) => id !== t.id)))
-                            }
-                          />
-                          <span className="w-24 shrink-0">
-                            {DAYS[t.day]} {clock(t.starts)}
-                          </span>
-                          <span className="min-w-0 flex-1 text-muted-foreground">
-                            {stops
-                              ? `${now.name} stops ${dateLine(date)}`
-                              : (now?.name ?? "No program")}
-                          </span>
-                        </label>
-                      );
-                    })}
-                </div>
-              );
-            })}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="self-start text-muted-foreground"
-            disabled={!name}
-            onClick={() => onNewTime(pick)}
-          >
-            <PlusIcon />
-            New class time
-          </Button>
-        </div>
-      </Field>
-      {p && p.sessions.length > 1 && days.length ? (
-        <div className="flex flex-col gap-3 pb-4">
-          {days.map((d) => (
-            <SessionPick
-              key={d}
-              id={`session-${d}`}
-              label={LONG[d] ?? ""}
-              program={p}
-              session={sessions[d] ?? 0}
-              onSession={(s) => setChosen((all) => ({ ...all, [d]: s }))}
-            />
-          ))}
-        </div>
+      {time.booked ? (
+        <span className="pb-4 text-sm">
+          {time.booked} {time.booked === 1 ? "person is" : "people are"} booked
+          {every ? " each week" : ""} and will be told
+        </span>
       ) : null}
     </SetUpSheet>
   );
 }
 
-export function TimeSheet({
+/** A class: its name, its type and its programs, one after another. */
+export function ClassSheet({
   gym,
-  time,
+  cls,
   date,
   onSave,
   onClose,
 }: {
   gym: Gym;
-  time: WeeklyTime;
-  /** The date it was opened from. */
+  cls: string;
   date: string;
   onSave: (after: Gym) => void;
   onClose: () => void;
 }) {
-  const held = runOn(gym, time, date);
-  const later = nextRun(time, date);
-  const pickOf = (id: string | null | undefined, session = 0): Pick => ({
-    value: id ?? NONE,
-    name: "",
-    session,
-  });
-  const [t, setT] = useState(time);
-  const [now, setNow] = useState(pickOf(held?.program, held?.session));
-  const [next, setNext] = useState(pickOf(later?.program, later?.session));
-  const running = programOf(gym, now.value);
-  const starts = held && held.program === now.value ? held.from : mondayOf(date);
-  const [chosenFrom, setChosenFrom] = useState(later?.from);
-  const nextFrom = chosenFrom ?? addDays(mondayOf(starts), 7 * (running?.weeks ?? 8));
-  const after = saveTime(gym, t, date, now, next, nextFrom);
-  const upcoming = programOf(gym, next.value);
+  const held = classOf(gym, cls) ?? { name: cls, type: "", plan: [] };
+  const [name, setName] = useState(held.name);
+  const [typeChoice, setTypeChoice] = useState(held.type || NONE);
+  const [type, setType] = useState<ClassType>(() => ({ name: "", ...firstLook(gym.types) }));
+  const [plan, setPlan] = useState(held.plan);
+  const [programs, setPrograms] = useState(gym.programs);
+  const title = name.trim();
+  const taken = title !== held.name && Boolean(classOf(gym, title));
+  const typeName = typeChoice === NEW ? type.name.trim() : typeChoice === NONE ? "" : typeChoice;
+  const shownName = title || held.name;
+  const after: Gym = {
+    programs,
+    types:
+      typeChoice === NEW
+        ? withType(gym.types, { ...type, name: typeName || "New type" })
+        : gym.types,
+    classes: gym.classes.map((c) =>
+      c.name === held.name
+        ? { name: shownName, type: typeChoice === NEW ? typeName || "New type" : typeName, plan }
+        : c,
+    ),
+    times: gym.times.map((t) => (t.cls === held.name ? { ...t, cls: shownName } : t)),
+  };
+  const days = daysOf(gym, held.name);
+  const weekly = gym.times
+    .filter(
+      (t) =>
+        t.cls === held.name &&
+        !t.once &&
+        t.from <= addDays(mondayOf(date), 6) &&
+        (!t.until || t.until > date),
+    )
+    .sort((a, b) => a.day - b.day || a.starts.localeCompare(b.starts));
+  const shown = firstOn(date, days.find((d) => d >= weekdayOf(date)) ?? days[0] ?? weekdayOf(date));
+  const focus = weekly.find((t) => t.day === weekdayOf(shown));
   return (
     <SetUpSheet
-      title={`${time.cls}, ${LONG[time.day]} ${clock(time.starts)}`}
-      line={time.once ? dateLine(time.from) : "Every week"}
+      title={held.name}
+      line={
+        weekly.length > 4
+          ? `${weekly.length} times a week`
+          : weekly.map((t) => `${DAYS[t.day]} ${clock(t.starts)}`).join(", ")
+      }
       action="Save"
-      ready={named(now) && named(next) && Boolean(t.starts)}
+      ready={Boolean(title) && !taken && (typeChoice !== NEW || Boolean(typeName))}
       onAction={() => onSave(after)}
       onClose={onClose}
-      preview={<Preview gym={after} date={date} focus={time.id} />}
+      preview={<Preview gym={after} date={shown} {...(focus ? { focus: focus.id } : {})} />}
     >
+      <PlanFields
+        plan={plan}
+        programs={programs}
+        days={days}
+        from={TODAY}
+        onPlan={(next, all) => {
+          setPlan(next);
+          setPrograms(all);
+        }}
+      />
       <div className="flex flex-col gap-1.5">
-        <ProgramPick
-          id="now"
-          label="Program"
-          pick={now}
-          programs={gym.programs}
-          onPick={(p) => {
-            const picked = programOf(gym, p.value);
-            setNow({ ...p, session: picked ? sessionFor(gym, picked, t.day, 0) : 0 });
-          }}
-        />
-        {held && held.program === now.value ? (
-          <span className="text-sm text-muted-foreground">{weekLine(gym, held, date)}</span>
+        <Text id="name" label="Name" value={name} onValue={setName} />
+        {taken ? (
+          <span className="text-sm text-destructive">There's already a class called {title}</span>
         ) : null}
       </div>
-      {running && running.sessions.length > 1 ? (
-        <SessionPick
-          id="now-session"
-          label={LONG[t.day] ?? ""}
-          program={running}
-          session={now.session}
-          onSession={(session) => setNow({ ...now, session })}
-        />
-      ) : null}
-      {time.once || now.value === NONE ? null : (
-        <>
-          <ProgramPick
-            id="next"
-            label="Next program"
-            none="Nothing yet"
-            pick={next}
-            programs={gym.programs}
-            onPick={(p) => {
-              const picked = programOf(gym, p.value);
-              setNext({ ...p, session: picked ? sessionFor(gym, picked, t.day, 0) : 0 });
-            }}
-          />
-          {upcoming && upcoming.sessions.length > 1 ? (
-            <SessionPick
-              id="next-session"
-              label={LONG[t.day] ?? ""}
-              program={upcoming}
-              session={next.session}
-              onSession={(session) => setNext({ ...next, session })}
-            />
-          ) : null}
-          {next.value !== NONE ? (
-            <Text
-              id="next-from"
-              label="Next program starts"
-              type="date"
-              value={nextFrom}
-              onValue={setChosenFrom}
-            />
-          ) : null}
-        </>
-      )}
-      <div className="grid grid-cols-2 gap-3 pb-4">
-        <Text
-          id="starts"
-          label="Starts"
-          type="time"
-          value={t.starts}
-          onValue={(v) => setT({ ...t, starts: v })}
-        />
-        <Text
-          id="length"
-          label="Minutes"
-          type="number"
-          value={t.length}
-          onValue={(v) => setT({ ...t, length: v })}
-        />
-        <AreaPick value={t.area} onValue={(area) => setT({ ...t, area })} />
-        <Text
-          id="capacity"
-          label="Class capacity"
-          type="number"
-          value={t.capacity}
-          onValue={(capacity) => setT({ ...t, capacity })}
-        />
-      </div>
+      <TypePick gym={gym} value={typeChoice} type={type} onValue={setTypeChoice} onType={setType} />
+      <div className="pb-2" />
     </SetUpSheet>
   );
 }
 
+/** How a type looks, on every class of it. */
 export function LookSheet({
   gym,
   time,
@@ -927,50 +915,38 @@ export function LookSheet({
   onClose,
 }: {
   gym: Gym;
-  time: WeeklyTime;
+  time: Occurrence;
   date: string;
   onSave: (after: Gym) => void;
   onClose: () => void;
 }) {
-  const held = gym.classes.find((c) => c.name === time.cls) ?? {
-    name: time.cls,
-    ...firstLook(gym.classes),
-  };
-  const [name, setName] = useState(held.name);
-  const [look, setLook] = useState<Look>(held);
-  const title = name.trim();
-  const taken = gym.classes.some((c) => c.name === title && c.name !== held.name);
+  const name = classOf(gym, time.cls)?.type ?? "";
+  const [look, setLook] = useState<Look>(lookOf(gym, time.cls));
   const after: Gym = {
     ...gym,
-    classes: gym.classes.map((c) =>
-      c.name === held.name
+    types: gym.types.map((t) =>
+      t.name === name
         ? {
-            name: title || held.name,
+            name,
             colour: look.colour,
             icon: look.icon,
             ...(look.picture ? { picture: look.picture } : {}),
           }
-        : c,
+        : t,
     ),
-    times: gym.times.map((t) => (t.cls === held.name ? { ...t, cls: title || held.name } : t)),
   };
-  const count = gym.times.filter((t) => t.cls === held.name).length;
   return (
     <SetUpSheet
-      title={`Name and look of ${held.name}`}
-      line={count > 1 ? `Changes all ${count} of its times` : undefined}
+      title={`Look of ${name}`}
+      line={gym.classes
+        .filter((c) => c.type === name)
+        .map((c) => c.name)
+        .join(", ")}
       action="Save"
-      ready={Boolean(title) && !taken}
       onAction={() => onSave(after)}
       onClose={onClose}
       preview={<Preview gym={after} date={date} focus={time.id} />}
     >
-      <div className="flex flex-col gap-1.5">
-        <Text id="name" label="Name" value={name} onValue={setName} />
-        {taken ? (
-          <span className="text-sm text-destructive">There's already a class called {title}</span>
-        ) : null}
-      </div>
       <LookFields look={look} onLook={setLook} />
     </SetUpSheet>
   );

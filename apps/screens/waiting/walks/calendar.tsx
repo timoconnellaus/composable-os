@@ -1,43 +1,118 @@
 // A timetable on a true hour scale (the click-through): a class's height is its length, classes at
-// the same time sit side by side, and the empty time between them shows. An empty half hour adds a
-// class there.
+// the same time sit side by side, and the empty time between them shows. The days stay at the top
+// while the hours scroll under them, and a day says when it has classes out of sight. An empty half
+// hour adds a class there.
 import { cn } from "@composable-os/ui/lib/utils";
-import type { ReactNode } from "react";
-import { clock, hourLine, hoursOf, LONG, laidOut, minutesOf, type WeeklyTime } from "./model.ts";
+import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { clock, hourLine, hoursOf, LONG, laidOut, minutesOf, type Occurrence } from "./model.ts";
 
 /** An hour's height, in pixels: four lines fit a class of an hour. */
-const HOUR = 84;
+const HOUR = 96;
+/** The space above the first hour's line. */
+const TOP = 10;
 
 export interface CalendarDay {
   name: string;
   i: number;
   date: string;
-  times: WeeklyTime[];
+  times: Occurrence[];
 }
 
 export function Calendar({
   days,
   all,
+  opensAt,
   block,
   onAdd,
   onDay,
 }: {
   days: CalendarDay[];
   /** Every class of the week, so a day alone keeps the week's hours. */
-  all: WeeklyTime[];
-  /** A class drawn in its place; `narrow` when it shares its width. */
-  block: (t: WeeklyTime, date: string, place: { height: number; narrow: boolean }) => ReactNode;
+  all: Occurrence[];
+  /** The start time it scrolls to first. */
+  opensAt: string;
+  block: (t: Occurrence, date: string, place: { height: number; narrow: boolean }) => ReactNode;
   /** Opens a day from its name; none when the day is alone. */
   onDay?: (date: string) => void;
   onAdd: (day: number, at: string) => void;
 }) {
   const [from, to] = hoursOf(all);
   const hours = Array.from({ length: to - from }, (_, i) => from + i);
+  const yOf = (minutes: number) => TOP + ((minutes - from * 60) / 60) * HOUR;
   const columns = { gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` };
+  const frame = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState({ top: 0, bottom: 10_000 });
+  const look = () => {
+    const el = frame.current;
+    if (el) setSeen({ top: el.scrollTop, bottom: el.scrollTop + el.clientHeight });
+  };
+  const first = Math.max(0, yOf(minutesOf(opensAt)) - HOUR / 2);
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    el.scrollTop = first;
+    const measure = () => setSeen({ top: el.scrollTop, bottom: el.scrollTop + el.clientHeight });
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [first]);
+  const goTo = (y: number) => frame.current?.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+  const edges = days.map((d) => {
+    const spans = d.times.map((t) => {
+      const top = yOf(minutesOf(t.starts));
+      return { top, bottom: top + (Number(t.length) / 60) * HOUR };
+    });
+    return {
+      above: spans.filter((s) => s.bottom <= seen.top + 12),
+      below: spans.filter((s) => s.top >= seen.bottom - 12),
+    };
+  });
+  const marks = (side: "above" | "below") => (
+    <div
+      className={cn(
+        "pointer-events-none absolute inset-x-0 z-10 grid",
+        side === "above" ? "top-1" : "bottom-1",
+      )}
+      style={columns}
+    >
+      <span />
+      {days.map((d, i) => {
+        const out = edges[i]?.[side] ?? [];
+        const near = side === "above" ? out.at(-1) : out[0];
+        return (
+          <span key={d.name} className="flex justify-center">
+            {near ? (
+              <button
+                type="button"
+                aria-label={`${out.length} ${side === "above" ? "earlier" : "later"} on ${LONG[d.i]}`}
+                className="pointer-events-auto flex cursor-pointer items-center gap-1 rounded-full border bg-background px-2 py-0.5 text-xs font-medium shadow-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() =>
+                  goTo(
+                    side === "above"
+                      ? near.top - HOUR / 2
+                      : near.bottom - (seen.bottom - seen.top) + HOUR / 2,
+                  )
+                }
+              >
+                {side === "above" ? (
+                  <ArrowUpIcon className="size-3" />
+                ) : (
+                  <ArrowDownIcon className="size-3" />
+                )}
+                {out.length} {side === "above" ? "earlier" : "later"}
+              </button>
+            ) : null}
+          </span>
+        );
+      })}
+    </div>
+  );
   return (
-    <div>
+    <div className="flex min-h-0 flex-1 flex-col">
       {onDay ? (
-        <div className="sticky top-0 z-20 grid border-b bg-background" style={columns}>
+        <div className="grid shrink-0 border-b" style={columns}>
           <span />
           {days.map((d) => (
             <button
@@ -52,60 +127,70 @@ export function Calendar({
           ))}
         </div>
       ) : null}
-      <div className="grid pt-2" style={columns}>
-        <div className="relative" style={{ height: hours.length * HOUR }}>
-          {hours.map((h, i) => (
-            <span
-              key={h}
-              className="absolute right-2 -translate-y-1/2 text-xs text-muted-foreground"
-              style={{ top: i * HOUR }}
-            >
-              {hourLine(h)}
-            </span>
-          ))}
-        </div>
-        {days.map((d) => (
-          <div key={d.name} className="relative border-l">
-            {hours
-              .flatMap((h) => [
-                `${String(h).padStart(2, "0")}:00`,
-                `${String(h).padStart(2, "0")}:30`,
-              ])
-              .map((at) => (
-                <button
-                  key={at}
-                  type="button"
-                  tabIndex={-1}
-                  aria-label={`Add a class on ${LONG[d.i]} at ${clock(at)}`}
-                  className={cn(
-                    "block w-full cursor-pointer px-2 text-left text-xs text-transparent hover:bg-muted hover:text-muted-foreground",
-                    at.endsWith("00") && "border-t",
-                  )}
-                  style={{ height: HOUR / 2 }}
-                  onClick={() => onAdd(d.i, at)}
+      <div className={cn("relative min-h-0 flex-1", !onDay && "border-t")}>
+        {marks("above")}
+        {marks("below")}
+        <div
+          ref={frame}
+          className="h-full overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          onScroll={look}
+        >
+          <div className="grid" style={{ ...columns, paddingTop: TOP }}>
+            <div className="relative" style={{ height: hours.length * HOUR }}>
+              {hours.map((h, i) => (
+                <span
+                  key={h}
+                  className="absolute right-2 -translate-y-1/2 text-xs text-muted-foreground"
+                  style={{ top: i * HOUR }}
                 >
-                  + {clock(at)}
-                </button>
+                  {hourLine(h)}
+                </span>
               ))}
-            {laidOut(d.times).map(({ item, column, of }) => {
-              const height = (Math.max(20, Number(item.length) || 0) / 60) * HOUR - 2;
-              return (
-                <div
-                  key={item.id}
-                  className="absolute pr-1 pl-0.5"
-                  style={{
-                    top: ((minutesOf(item.starts) - from * 60) / 60) * HOUR + 1,
-                    height,
-                    left: `${(column / of) * 100}%`,
-                    width: `${100 / of}%`,
-                  }}
-                >
-                  {block(item, d.date, { height, narrow: of > 1 && days.length > 1 })}
-                </div>
-              );
-            })}
+            </div>
+            {days.map((d) => (
+              <div key={d.name} className="relative border-l">
+                {hours
+                  .flatMap((h) => [
+                    `${String(h).padStart(2, "0")}:00`,
+                    `${String(h).padStart(2, "0")}:30`,
+                  ])
+                  .map((at) => (
+                    <button
+                      key={at}
+                      type="button"
+                      tabIndex={-1}
+                      aria-label={`Add a class on ${LONG[d.i]} at ${clock(at)}`}
+                      className={cn(
+                        "block w-full cursor-pointer px-2 text-left text-xs text-transparent hover:bg-muted hover:text-muted-foreground",
+                        at.endsWith("00") && "border-t",
+                      )}
+                      style={{ height: HOUR / 2 }}
+                      onClick={() => onAdd(d.i, at)}
+                    >
+                      + {clock(at)}
+                    </button>
+                  ))}
+                {laidOut(d.times).map(({ item, column, of }) => {
+                  const height = (Math.max(20, Number(item.length) || 0) / 60) * HOUR - 2;
+                  return (
+                    <div
+                      key={item.key}
+                      className="absolute pr-1 pl-0.5"
+                      style={{
+                        top: yOf(minutesOf(item.starts)) - TOP + 1,
+                        height,
+                        left: `${(column / of) * 100}%`,
+                        width: `${100 / of}%`,
+                      }}
+                    >
+                      {block(item, d.date, { height, narrow: of > 1 && days.length > 1 })}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
       </div>
     </div>
   );
