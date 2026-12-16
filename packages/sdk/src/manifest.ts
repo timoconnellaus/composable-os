@@ -50,6 +50,7 @@ import {
   documentPathNode,
 } from "./document.ts";
 import { FIELD_TYPES, type FieldTypeName, formulaTypeOf } from "./field-types.ts";
+import { checkFileFields } from "./file-fields.ts";
 import { checkFormula, type FormulaFieldRef, PUBLISHED_FORMULA_FIELDS } from "./formula/compile.ts";
 import { checkObjectIntake, intakeManifestSchema } from "./intake.ts";
 import { journeySignalIssues, journeySignalsManifestSchema } from "./journey-signals.ts";
@@ -191,6 +192,8 @@ export const fieldManifestSchema = z.object({
   board: z.boolean().optional(),
   // Stage 54 step 2 (ADR 0811): only those granted this restricted permission of the pack read it.
   restricted: z.string().max(80).optional(),
+  // A file field (ADR 0834, amended 2026-12-16): an agent may read its bytes on a test environment.
+  agentReads: z.literal("testEnvironment").optional(),
   to: z.string().max(80).optional(),
   many: z.boolean().optional(),
   expression: z.string().max(2000).optional(),
@@ -3059,6 +3062,7 @@ function validateWhole(
 
   // Restricted fields (ADR 0811): an author's words only a named grant reads.
   checkRestrictedFields(m, contract);
+  checkFileFields(m, contract);
 
   // Fields a customer sets only when they make the record (ADR 0507): each one of its write list.
   for (const [name, object] of Object.entries(m.objects)) {

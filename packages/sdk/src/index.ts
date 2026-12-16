@@ -18,6 +18,7 @@ export * from "./contract.ts";
 export * from "./discount.ts";
 export * from "./document.ts";
 export * from "./field-types.ts";
+export * from "./file-fields.ts";
 export * from "./intake.ts";
 export * from "./journey-signals.ts";
 export * from "./layouts.ts";

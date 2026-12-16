@@ -211,6 +211,26 @@ export interface TestHost {
    * Refused outside the object's `publishable.publishIn` states. Returns the version's number.
    */
   publish(object: string, id: string): number;
+  /**
+   * A record file a person uploaded (`POST /api/files`, ADR 0834), waiting to be attached: what a
+   * file field's value names. `by` is the uploader (default `usr_admin`). Written into a file field
+   * by a tool that person called, the host attaches it to the record; anyone else's, one attached
+   * already, or an unknown id is refused, as the host refuses them. Returns its id.
+   */
+  upload(options?: {
+    by?: string;
+    type?: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+  }): string;
+  /** Every record file uploaded here, by id: whose, and the record and field it is attached to. */
+  files: Map<string, TestRecordFile>;
+}
+
+/** A record file in the test host (`upload`), and what it is attached to. */
+export interface TestRecordFile {
+  id: string;
+  uploadedBy: string;
+  type: string;
+  attached: { object: string; id: string; field: string } | null;
 }
 
 function riskOf(operation: string): string {
@@ -395,8 +415,52 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
       }
     }
   };
+  // Record files (ADR 0834, amended 2026-12-16): a file field's value is the caller's own upload,
+  // waiting, attached in the write; a new value replaces the old file, which is deleted.
+  const files = new Map<string, TestRecordFile>();
+  let runningUser: string | null = null;
+  let runningActor: string | null = null;
+  const fileFieldsOf = (object: string): string[] => {
+    const local = object.startsWith(`${manifest.id}.`) ? object.slice(manifest.id.length + 1) : "";
+    return Object.entries(manifest.objects[local]?.fields ?? {})
+      .filter(([, field]) => field.type === "file")
+      .map(([name]) => name);
+  };
+  const checkFiles = (object: string, values: Record<string, unknown>, before?: Values) => {
+    for (const name of fileFieldsOf(object)) {
+      const value = values[name];
+      if (value === undefined || value === null || value === before?.[name]) continue;
+      // A person attaches what they uploaded; no AI actor attaches it for them (ADR 0834).
+      if (runningActor !== "human") {
+        throw new ExtensionToolError(
+          "forbidden",
+          `${object}.${name}: only a person, or a tool a person called, attaches a file`,
+          { field: name, rule: "file_person" },
+        );
+      }
+      const file = typeof value === "string" ? files.get(value) : undefined;
+      if (!file || file.attached || file.uploadedBy !== runningUser) {
+        throw new ExtensionToolError(
+          "invalid_input",
+          `${object}.${name}: no file of yours waiting to be attached: upload it again`,
+          { field: name, rule: "file_not_found" },
+        );
+      }
+    }
+  };
+  const attachFiles = (object: string, row: Values, before?: Values) => {
+    for (const name of fileFieldsOf(object)) {
+      const now = row[name] ?? null;
+      const was = before?.[name] ?? null;
+      if (now === was) continue;
+      if (typeof was === "string") files.delete(was);
+      const file = typeof now === "string" ? files.get(now) : undefined;
+      if (file) file.attached = { object, id: row.id, field: name };
+    }
+  };
   const create = (object: string, values: Record<string, unknown>) => {
     checkDocuments(object, values);
+    checkFiles(object, values);
     sequence += 1;
     const id = `rec_test${sequence}`;
     // A record with a state machine starts in its initial state, as the host makes it.
@@ -406,6 +470,7 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
       states && values[states.field] == null ? { [states.field]: states.initial } : {};
     const row = { ...initial, ...values, id };
     table(object).set(id, row);
+    attachFiles(object, row);
     return row;
   };
   /** The tool `runTool` is running: the Trash rule lets its own leaving tools through. */
@@ -516,8 +581,10 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
         }
       }
       checkDocuments(object, input.values as Record<string, unknown>);
+      checkFiles(object, input.values as Record<string, unknown>, row);
       const next = { ...row, ...(input.values as Record<string, unknown>), id: row.id };
       rows.set(row.id, next);
+      attachFiles(object, next, row);
       return shape(object, next);
     },
     "record.delete": (input) => {
@@ -1085,6 +1152,18 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
     runAutomation,
     publish,
     watched,
+    files,
+    upload(options = {}) {
+      sequence += 1;
+      const id = `fil_test${sequence}`;
+      files.set(id, {
+        id,
+        uploadedBy: options.by ?? "usr_admin",
+        type: options.type ?? "image/jpeg",
+        attached: null,
+      });
+      return id;
+    },
     async runTool<T>(
       tool: string,
       input: unknown,
@@ -1122,12 +1201,18 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
       }
       const once = async (): Promise<T> => {
         runningTool = tool;
+        // A tool's record writes are its caller's account's (the host's `user`): whose upload a
+        // file field may attach.
+        runningUser = caller.kind === "staff" ? caller.userId : null;
+        runningActor = caller.kind === "staff" ? (caller.actor ?? "human") : null;
         const response = await runExtension(
           extension,
           { kind: "tool", tool, input, caller },
           raw,
         ).finally(() => {
           runningTool = null;
+          runningUser = null;
+          runningActor = null;
         });
         if (!response.ok) {
           throw new ExtensionToolError(

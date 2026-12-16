@@ -261,6 +261,26 @@ export type FieldSpec =
        */
       type: "video";
     })
+  | (Omit<FieldBase, "default" | "defaultSetting" | "track" | "personApproves"> & {
+      /**
+       * A record file (ADR 0834, amended 2026-12-16): the id (`fil_…`) of a JPEG, PNG, WebP or PDF
+       * a person uploaded to `POST /api/files`. Written into the field, the host attaches the
+       * caller's own waiting upload to the record in the same batch, and refuses one the caller did
+       * not upload, one already attached elsewhere, or one past its day; a new value replaces the
+       * old file, which is deleted. The file is served (`/api/files/<id>`) only to staff who may
+       * read the record, at that moment; it goes with the record (the erase, a dropped object or
+       * field). Fields of this extension's own objects only. No AI reads its bytes, unless
+       * `agentReads` says otherwise.
+       */
+      type: "file";
+      /**
+       * `testEnvironment`: on a test environment only (local development, a staging client: ADR
+       * 1325), the assistant and an MCP client may read this file's bytes (`file.read`), when they
+       * may read the record. Never on a live host. For a picture that is about building the
+       * product (a review comment's screenshot), never about a client.
+       */
+      agentReads?: "testEnvironment";
+    })
   | (Omit<FieldBase, "required"> & {
       type: "formula";
       /** An expression over fields of the same record. See the SDK README for the grammar. */
