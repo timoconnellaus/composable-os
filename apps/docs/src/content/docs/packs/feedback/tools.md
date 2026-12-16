@@ -12,7 +12,7 @@ Each tool is called as `x.feedback.<tool>`. Its description is the one a model r
 
 ### commentAdd
 
-Add a review comment on an element of a screen of the running app, as review mode does: what is wrong (words), the element's chain of names from the screen down (ADR 1320: screen:…, dialog:…, field:…), where on the element the pin is, the screen's address, width, theme and platform, the role the reviewer is signed in with, the console errors and failed requests just before (the last 20 of each), and the picture of the screen (a record file's id). It starts open. Only on a test environment. Returns the comment.
+Add a review comment on an element of a screen of the running app, as review mode does: what is wrong (words), the element's chain of names from the screen down (ADR 1320: screen:…, dialog:…, field:…), where on the element the pin is, the screen's address, width, theme and platform, the role the reviewer is signed in with, the console errors and failed requests just before (the last 20 of each), and the picture of the screen (the id of a record file the caller uploaded, which the comment then keeps). It starts open. Only on a test environment. Returns the comment.
 
 |  |  |
 | --- | --- |
@@ -42,7 +42,7 @@ Add a review comment on an element of a screen of the running app, as review mod
 | `failedRequests[].url` | string | yes | max length 2000 |   |
 | `failedRequests[].status` | integer | yes | ≥ 0, ≤ 999 | 0: no answer at all |
 | `failedRequests[].at` | string |   | max length 40 |   |
-| `picture` | string (starts_with) |   | max length 64, pattern `^fil_.*` | The picture of the screen with the pin: the id of the record file uploaded |
+| `picture` | string (starts_with) |   | max length 64, pattern `^fil_.*` | The picture of the screen with the pin: the id of the record file you uploaded (POST /api/files), not yet attached to anything. The host attaches it to the comment |
 
 #### Output
 
@@ -66,7 +66,7 @@ Add a review comment on an element of a screen of the running app, as review mod
 | `role` | string or null | yes |   | The role the reviewer was signed in with |
 | `madeBy` | string or null | yes |   | The staff account that made it |
 | `madeByName` | string or null | yes |   |   |
-| `picture` | string or null | yes |   | The picture of the screen: a record file's id, served at /api/files/&lt;id&gt; |
+| `picture` | string or null | yes |   | The picture of the screen: a record file's id, served at /api/files/&lt;id&gt; to whoever may read the comment; an agent reads it with file.read, on a test environment only |
 | `whatChanged` | string or null | yes |   | What the fix changed, said when it was fixed |
 | `waiting` | boolean | yes |   | Its latest reply asks the reviewer a question nobody has answered yet |
 | `lastReplyAt` | string or null | yes |   |   |
@@ -115,7 +115,7 @@ Review comments, newest change first: by default every comment not done; narrow 
 | `comments[].role` | string or null | yes |   | The role the reviewer was signed in with |
 | `comments[].madeBy` | string or null | yes |   | The staff account that made it |
 | `comments[].madeByName` | string or null | yes |   |   |
-| `comments[].picture` | string or null | yes |   | The picture of the screen: a record file's id, served at /api/files/&lt;id&gt; |
+| `comments[].picture` | string or null | yes |   | The picture of the screen: a record file's id, served at /api/files/&lt;id&gt; to whoever may read the comment; an agent reads it with file.read, on a test environment only |
 | `comments[].whatChanged` | string or null | yes |   | What the fix changed, said when it was fixed |
 | `comments[].waiting` | boolean | yes |   | Its latest reply asks the reviewer a question nobody has answered yet |
 | `comments[].lastReplyAt` | string or null | yes |   |   |
@@ -163,7 +163,7 @@ One review comment with everything it keeps (the words, the element's chain of n
 | `role` | string or null | yes |   | The role the reviewer was signed in with |
 | `madeBy` | string or null | yes |   | The staff account that made it |
 | `madeByName` | string or null | yes |   |   |
-| `picture` | string or null | yes |   | The picture of the screen: a record file's id, served at /api/files/&lt;id&gt; |
+| `picture` | string or null | yes |   | The picture of the screen: a record file's id, served at /api/files/&lt;id&gt; to whoever may read the comment; an agent reads it with file.read, on a test environment only |
 | `whatChanged` | string or null | yes |   | What the fix changed, said when it was fixed |
 | `waiting` | boolean | yes |   | Its latest reply asks the reviewer a question nobody has answered yet |
 | `lastReplyAt` | string or null | yes |   |   |
@@ -231,7 +231,7 @@ Move a review comment: to seen (you have read it), working (on it now), fixed (w
 | `comment.role` | string or null | yes |   | The role the reviewer was signed in with |
 | `comment.madeBy` | string or null | yes |   | The staff account that made it |
 | `comment.madeByName` | string or null | yes |   |   |
-| `comment.picture` | string or null | yes |   | The picture of the screen: a record file's id, served at /api/files/&lt;id&gt; |
+| `comment.picture` | string or null | yes |   | The picture of the screen: a record file's id, served at /api/files/&lt;id&gt; to whoever may read the comment; an agent reads it with file.read, on a test environment only |
 | `comment.whatChanged` | string or null | yes |   | What the fix changed, said when it was fixed |
 | `comment.waiting` | boolean | yes |   | Its latest reply asks the reviewer a question nobody has answered yet |
 | `comment.lastReplyAt` | string or null | yes |   |   |
@@ -291,7 +291,7 @@ Mark a review comment done: the reviewer agrees it is right now. A person's own 
 | `comment.role` | string or null | yes |   | The role the reviewer was signed in with |
 | `comment.madeBy` | string or null | yes |   | The staff account that made it |
 | `comment.madeByName` | string or null | yes |   |   |
-| `comment.picture` | string or null | yes |   | The picture of the screen: a record file's id, served at /api/files/&lt;id&gt; |
+| `comment.picture` | string or null | yes |   | The picture of the screen: a record file's id, served at /api/files/&lt;id&gt; to whoever may read the comment; an agent reads it with file.read, on a test environment only |
 | `comment.whatChanged` | string or null | yes |   | What the fix changed, said when it was fixed |
 | `comment.waiting` | boolean | yes |   | Its latest reply asks the reviewer a question nobody has answered yet |
 | `comment.lastReplyAt` | string or null | yes |   |   |
@@ -352,7 +352,7 @@ Reply in a review comment's thread. `asks: true` makes it a question for the rev
 | `comment.role` | string or null | yes |   | The role the reviewer was signed in with |
 | `comment.madeBy` | string or null | yes |   | The staff account that made it |
 | `comment.madeByName` | string or null | yes |   |   |
-| `comment.picture` | string or null | yes |   | The picture of the screen: a record file's id, served at /api/files/&lt;id&gt; |
+| `comment.picture` | string or null | yes |   | The picture of the screen: a record file's id, served at /api/files/&lt;id&gt; to whoever may read the comment; an agent reads it with file.read, on a test environment only |
 | `comment.whatChanged` | string or null | yes |   | What the fix changed, said when it was fixed |
 | `comment.waiting` | boolean | yes |   | Its latest reply asks the reviewer a question nobody has answered yet |
 | `comment.lastReplyAt` | string or null | yes |   |   |
@@ -411,7 +411,7 @@ What changed in the review since `cursor`: comments added, moved, replied to or 
 | `changes[].role` | string or null | yes |   | The role the reviewer was signed in with |
 | `changes[].madeBy` | string or null | yes |   | The staff account that made it |
 | `changes[].madeByName` | string or null | yes |   |   |
-| `changes[].picture` | string or null | yes |   | The picture of the screen: a record file's id, served at /api/files/&lt;id&gt; |
+| `changes[].picture` | string or null | yes |   | The picture of the screen: a record file's id, served at /api/files/&lt;id&gt; to whoever may read the comment; an agent reads it with file.read, on a test environment only |
 | `changes[].whatChanged` | string or null | yes |   | What the fix changed, said when it was fixed |
 | `changes[].waiting` | boolean | yes |   | Its latest reply asks the reviewer a question nobody has answered yet |
 | `changes[].lastReplyAt` | string or null | yes |   |   |

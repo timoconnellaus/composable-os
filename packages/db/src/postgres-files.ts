@@ -66,3 +66,51 @@ export function baselineFrom(files: Readonly<Record<string, string>>): PostgresB
     ],
   };
 }
+
+/** A migration file after the baseline, by its name under packages/db/postgres. */
+const MIGRATION_FILE = /^migrations\/(\d{4}_[\w.-]+\.sql)$/;
+
+/**
+ * The migrations after the baseline among `files` (by their name in packages/db/postgres, as
+ * `baselineFrom` reads them): each `migrations/NNNN_name.sql`, split, in name order, as
+ * `migrateClientSchema` applies them.
+ */
+export function migrationsFrom(
+  files: Readonly<Record<string, string>>,
+): { name: string; queries: string[] }[] {
+  return Object.entries(files)
+    .flatMap(([path, text]) => {
+      const name = MIGRATION_FILE.exec(path)?.[1];
+      return name ? [{ name, queries: splitPostgresStatements(text) }] : [];
+    })
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+/**
+ * What brings a schema just made from the baseline (its `core_migrations` made, the baseline's
+ * row in it) up to the files after it, as `migrateClientSchema` would: each file's statements and
+ * its `core_migrations` row, in order. For a schema made in one go where no runner applies them
+ * (a test's schema, local development's, `cos ext test`'s); the version in `core_meta` is the
+ * caller's to write, the highest of the baseline's and these files' numbers (`schemaVersionOf`).
+ */
+export function migrationStatements(
+  migrations: readonly { name: string; queries: readonly string[] }[],
+): string[] {
+  return migrations.flatMap((migration) => {
+    if (!/^\d{4}_[\w.-]+\.sql$/.test(migration.name)) {
+      throw new RangeError(`not a migration's name: ${JSON.stringify(migration.name)}`);
+    }
+    return [
+      ...migration.queries,
+      `INSERT INTO core_migrations (name) VALUES ('${migration.name}') ON CONFLICT (name) DO NOTHING`,
+    ];
+  });
+}
+
+/** The schema version of a schema made from `baseline` and `migrations`: the highest number. */
+export function schemaVersionOf(
+  baseline: Pick<PostgresBaseline, "version">,
+  migrations: readonly { name: string }[],
+): number {
+  return Math.max(baseline.version, ...migrations.map((m) => Number(/^(\d+)/.exec(m.name)?.[1])));
+}

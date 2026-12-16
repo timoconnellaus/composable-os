@@ -1467,6 +1467,8 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.countryField ? { countryField: def.countryField } : {}),
     ...(def.zoneField ? { zoneField: def.zoneField } : {}),
     ...(def.snapshotOf ? { snapshotOf: def.snapshotOf } : {}),
+    // A file field an agent may read on a test environment (ADR 0834, amended 2026-12-16).
+    ...(field.type === "file" && def.agentReads ? { agentReads: def.agentReads } : {}),
     ...(field.type === "formula"
       ? { expression: def.expression ?? "", resultType: def.resultType ?? "text" }
       : {}),

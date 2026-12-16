@@ -12,6 +12,9 @@
 //   waiters/<id>     the token of the Stop hook waiting for a Claude Code session; a newer Stop
 //                    hook, or a tool call in that session, ends the older wait.
 //   last-error       what last went wrong in a hook, shown by `cos review status`.
+//   pictures/<id>.jpg
+//                    a comment's picture, read from the host with file.read (a test environment
+//                    only), so the agent opens it as a file. `.png` or `.webp` for those types.
 import {
   chmodSync,
   existsSync,
@@ -167,6 +170,31 @@ export class ReviewState {
 
   disarmWaiter(session: string) {
     rmSync(this.waiterFile(session), { force: true });
+  }
+
+  /** Where a picture of this type is kept, and whether it is there already. */
+  picturePath(id: string, type: string): string {
+    const ext = type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
+    return join(this.dir, "pictures", `${id.replace(/[^A-Za-z0-9_-]/g, "_")}.${ext}`);
+  }
+
+  /** The picture kept for `id` already, of any type, or null. */
+  savedPicture(id: string): string | null {
+    for (const type of ["image/jpeg", "image/png", "image/webp"]) {
+      const file = this.picturePath(id, type);
+      if (existsSync(file)) return file;
+    }
+    return null;
+  }
+
+  /** Keeps a picture's bytes; returns its path. */
+  savePicture(id: string, type: string, bytes: Uint8Array): string {
+    const file = this.picturePath(id, type);
+    mkdirSync(dirname(file), { recursive: true });
+    const temporary = `${file}.${process.pid}.tmp`;
+    writeFileSync(temporary, bytes);
+    renameSync(temporary, file);
+    return file;
   }
 
   lastError(): string | null {

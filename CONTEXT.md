@@ -324,11 +324,13 @@ _Avoid_: type (an activity's type: note, email, call), category, template (a kin
 
 **Record file**
 A photo (JPEG, PNG or WebP, at most 10 MB) or a PDF (at most 20 MB) attached to a note (stage 56,
-ADR 0834), typed from its bytes, kept privately in R2 under `files/` with a picture's location,
-camera and other metadata removed, and served only to its note's readers at that moment (the one
+ADR 0834) or to a pack's record through a file field (a review comment's picture, stage 98), typed from its bytes, kept privately in R2 under `files/` with a picture's location,
+camera and other metadata removed, and served only to its note's or record's readers at that moment (the one
 not-found to anyone else; serves of a level 2 or 3 note's file audited). Never in the media
-library. An upload waits for its note for a day, then is purged; at most 20 a note; a storage cap
-a human admin sets. It goes when its note is purged from the Trash or its Person is erased.
+library. An upload waits for its note or record for a day, then is purged; at most 20 a note; a
+storage cap a human admin sets. It goes when its note is purged from the Trash, its record is
+erased or dropped, or its Person is erased. No AI reads its bytes, but an agent on a test
+environment reads a picture whose field allows it (`file.read`).
 _Avoid_: attachment (an email's), media (the library's), document (a customer's Documents section
 lists shared notes and their files)
 

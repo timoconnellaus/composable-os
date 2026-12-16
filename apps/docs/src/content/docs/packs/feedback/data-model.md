@@ -40,7 +40,7 @@ What a reviewer said is wrong with one element of a screen, with the element's n
 | `role` | `text` | Signed in as |   | read-only | The role the reviewer was signed in with (admin, member, a pack role). |
 | `madeBy` | `user` | Made by |   | read-only | The staff account that made the comment, set by the host's caller. |
 | `madeByName` | `text` | Made by |   | read-only |   |
-| `picture` | `text` | Picture |   | read-only | The picture of the screen with the pin: a record file's id (fil_…). |
+| `screenshot` | `file` | Picture |   | read-only | The picture of the screen with the pin, kept with the comment: served to whoever may read the comment, and read by an agent on a test environment only. |
 | `whatChanged` | `longText` | What changed |   |   | What the fix changed, said when the comment is moved to fixed. |
 | `lastReplyAt` | `datetime` | Last reply |   | read-only |   |
 | `lastReplyAsks` | `boolean` | Last reply asks |   | default `false`; read-only | The latest reply is a question for the reviewer. |

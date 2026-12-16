@@ -63,3 +63,14 @@ that can be revoked. No platform change was needed. The tokens are kept in the c
 `.cos/review/auth.json` (mode 0600, ignored by git), since the hooks call after every tool call
 and cannot ask anyone to sign in.
 
+
+## Amended 2026-12-16 (stage 98): an agent reads a comment's picture
+
+A comment's picture is a record file attached to the comment (ADR 0834, amended the same day):
+Feedback's `screenshot` field of type `file`, `readOnly`, declaring `agentReads: "testEnvironment"`.
+`commentAdd` writes the reviewer's own upload to it, and the host refuses an upload that is not the
+caller's or is already attached. The agent reads the picture with the core operation `file.read`
+through `call_operation`, on a test environment only (the same test as `testOnly`), audited.
+`cos review show` saves it as `.cos/review/pictures/<id>.jpg` (`.png` or `.webp` for those types)
+and prints the path; `cos review wait` and the hooks do the same for the comments they hand over.
+Where the host refuses, the comment shows the picture's address instead.

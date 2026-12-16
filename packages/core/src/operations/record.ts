@@ -90,6 +90,7 @@ import {
 import { assertMayChangeGatedStages, stageFacts } from "../records/host-facts.ts";
 import { applyTransition, callerMover } from "../records/lifecycle.ts";
 import { leavingPublishWrites } from "../records/publish.ts";
+import { recordFileWrites } from "../records/record-files.ts";
 import {
   assertRestorable,
   assertSlugsFree,
@@ -985,6 +986,8 @@ export async function createRecord(
     ...sideWrites(id, prepared),
     ...outcome.history,
   );
+  // Its file fields' uploads attached to it (ADR 0834, amended 2026-12-16).
+  ctx.write(...(await recordFileWrites(ctx, object, id, valuesOf(prepared), null)));
   // The record's capacity counter (ADR 0431), after the record it belongs to.
   const counter = await counterWrite(ctx, object, id, valuesOf(prepared), "create");
   if (counter) ctx.write(counter);
@@ -1622,6 +1625,16 @@ export async function updateRecord(
     }
   }
   ctx.write(...sideWrites(id, prepared), ...outcome.history);
+  // A file field's new upload attached, the file it held deleted (ADR 0834, amended 2026-12-16).
+  ctx.write(
+    ...(await recordFileWrites(
+      ctx,
+      object,
+      id,
+      Object.fromEntries(prepared.map((p) => [p.field.name, p.value])),
+      before.values,
+    )),
+  );
   const after = {
     ...before.values,
     ...Object.fromEntries(prepared.map((p) => [p.field.name, p.value])),

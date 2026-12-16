@@ -874,6 +874,8 @@ export function planFromState(
           "core_published_text",
           // Restricted values follow their object's name (ADR 0811).
           "core_restricted_value",
+          // And a record's files (ADR 0834, amended 2026-12-16; its trigger lets this through).
+          "core_record_file",
         ]) {
           dataStatements.push(
             CompiledQuery.raw(`UPDATE ${table} SET object_type = ? WHERE object_type = ?`, [
@@ -1033,6 +1035,15 @@ export function planFromState(
             old.columnName = column;
           }
           changes.push({ kind: "rename_field", object: target, field: name, from: old.name });
+          // A file field's files follow its name (ADR 0834, amended 2026-12-16).
+          if (old.type === "file") {
+            dataStatements.push(
+              CompiledQuery.raw(
+                "UPDATE core_record_file SET field = ? WHERE object_type = ? AND field = ?",
+                [name, target, old.name],
+              ),
+            );
+          }
           old.localName = local;
           old.name = name;
           old.updatedAt = now;
@@ -1645,6 +1656,21 @@ export async function planDropHidden(
       ? [CompiledQuery.raw("DELETE FROM core_subscription_grant WHERE object_type = ?", [o.name])]
       : []),
   ]);
+  // A dropped object's or file field's files (ADR 0834, amended 2026-12-16): the rows here, their
+  // R2 objects by trigger.
+  const fileDrops = [
+    ...droppedObjects.map((o) =>
+      CompiledQuery.raw("DELETE FROM core_record_file WHERE object_type = ?", [o.name]),
+    ),
+    ...droppedFields
+      .filter((f) => !droppedTables.has(f.tableName) && f.type === "file")
+      .map((f) =>
+        CompiledQuery.raw("DELETE FROM core_record_file WHERE object_type = ? AND field = ?", [
+          f.object,
+          f.name,
+        ]),
+      ),
+  ];
   // A dropped object's or restricted field's values in the restricted store (ADR 0811).
   const restrictedDrops = [
     ...droppedObjects.map((o) =>
@@ -1673,6 +1699,7 @@ export async function planDropHidden(
       ...signalDrops,
       ...grantDrops,
       ...restrictedDrops,
+      ...fileDrops,
     ],
     changes,
     [],

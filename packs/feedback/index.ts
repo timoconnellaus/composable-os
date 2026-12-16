@@ -17,6 +17,10 @@
 //     the move (ADR 0513). Reopening sends any comment back to open;
 //   - what a comment and a reply say, and the facts beside them, are written by the tools only
 //     (`readOnly`): nobody edits what the reviewer saw after the fact;
+//   - the picture is a record file the comment holds (`type: "file"`, ADR 0834): the host
+//     attaches the reviewer's own upload, refuses anyone else's or one attached elsewhere, serves
+//     it to the comment's readers only and deletes it with the comment; an agent reads its bytes
+//     on a test environment only (`agentReads`, `file.read`);
 //   - every tool needs `feedback:review`, a restricted permission (ADR 0625): admins hold it, and
 //     staff an admin grants it to. Staff only (ADR 0402).
 // The tools in tools.ts compose the host's record operations and add no rule of their own.
@@ -231,12 +235,20 @@ export default defineExtension({
           description: "The staff account that made the comment, set by the host's caller.",
         },
         madeByName: { type: "text", label: "Made by", snapshotOf: "madeBy", readOnly: true },
-        picture: {
-          type: "text",
+        // A record file (ADR 0834, amended 2026-12-16): the host attaches the reviewer's upload to
+        // the comment when commentAdd writes its id, serves it to whoever may read the comment,
+        // and deletes it with the comment. An agent reads it on a test environment only
+        // (`file.read`): it is a picture of the product being built, never of a client.
+        // (`screenshot`, not `picture`: a text field of that name held the id before.)
+        screenshot: {
+          type: "file",
           label: "Picture",
           readOnly: true,
           internal: true,
-          description: "The picture of the screen with the pin: a record file's id (fil_…).",
+          agentReads: "testEnvironment",
+          description:
+            "The picture of the screen with the pin, kept with the comment: served to whoever " +
+            "may read the comment, and read by an agent on a test environment only.",
         },
         // Not read-only: the move to fixed requires it, and whoever fixes says it (ADR 0425).
         whatChanged: {

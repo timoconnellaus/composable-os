@@ -61,7 +61,8 @@ pnpm lint && pnpm typecheck && pnpm test
   Code hooks to `.claude/settings.json` that hand the agent new comments and answers after each
   tool call, and wait for the next one when it stops; `pnpm cos review stop` closes the review,
   and the hooks then do nothing. `pnpm cos review --help` lists the rest. Its state is in
-  `.cos/review/`, which git ignores.
+  `.cos/review/`, which git ignores; a comment's picture is saved in `.cos/review/pictures/` and
+  its path printed, read with `file.read`, which the host answers on a test environment only.
 - **A migration** changes a core table: a new file `packages/db/postgres/migrations/NNNN_name.sql`,
   in Postgres's SQL and types (`boolean`, `timestamptz`, `date`, `time`, `jsonb`; money in whole
   minor units as `bigint`; every `text` column `COLLATE "C"`), numbered above the baseline's

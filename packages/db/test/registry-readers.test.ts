@@ -19,9 +19,10 @@ import {
   prepareFleetDatabase,
   registryDb,
 } from "../src/postgres-fleet.ts";
+import { migrateClientSchema } from "../src/postgres-operator.ts";
 import type { RegistryStatements } from "../src/registry-statements.ts";
 import { type TransferHost, transferClient } from "../src/workspace-transfer.ts";
-import { baseline, read } from "../testing/postgres-baseline.ts";
+import { baseline, migrations, read, schemaVersion } from "../testing/postgres-baseline.ts";
 
 const connection = hyperdriveConnection(env.HYPERDRIVE);
 const suffix = crypto.getRandomValues(new Uint32Array(1))[0] as number;
@@ -170,19 +171,30 @@ describe("a workspace transfer's admission on Postgres", () => {
 describe("a client's level through its handle", () => {
   it("is its schema's version, made from the baseline and recorded as it (step 11)", async () => {
     await createClientSchema(connection, "gym-a", baseline(), { prefix });
-    const level = await getMigrationLevel(clientDatabase(connection, "gym-a", { prefix }));
-    expect(level).toMatchObject({
+    const client = clientDatabase(connection, "gym-a", { prefix });
+    const all = migrations();
+    expect(await getMigrationLevel(client)).toMatchObject({
       latest: `${baseline().version}_baseline.sql`,
       applied: 1,
       schemaVersion: baseline().version,
-      expectedSchemaVersion: baseline().version,
+      expectedSchemaVersion: schemaVersion(),
+      upToDate: all.length === 0,
+    });
+    // Then the migrations after the baseline, as `cos client add` applies them.
+    const report = await migrateClientSchema(client, all, { expected: schemaVersion() });
+    expect(report.failed).toBeFalsy();
+    expect(await getMigrationLevel(client)).toMatchObject({
+      latest: all.at(-1)?.name ?? `${baseline().version}_baseline.sql`,
+      applied: 1 + all.length,
+      schemaVersion: schemaVersion(),
+      expectedSchemaVersion: schemaVersion(),
       upToDate: true,
     });
   }, 180_000);
 
   it("is the version the directory expects of a client on Postgres", () => {
-    expect(CORE_SCHEMA_VERSION).toBe(baseline().version);
+    expect(CORE_SCHEMA_VERSION).toBe(schemaVersion());
     const directory = new ClientDirectory(host as unknown as HostBindings, { registrySchema });
-    expect(directory.codeSchemaVersion).toBe(baseline().version);
+    expect(directory.codeSchemaVersion).toBe(schemaVersion());
   });
 });

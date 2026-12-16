@@ -15,6 +15,7 @@ const AGENT = { caller: OWNER, actor: "mcp" as const };
 
 type Comment = {
   id: string;
+  number: number | null;
   state: string;
   waiting: boolean;
   chain: string[];
@@ -54,7 +55,6 @@ function pinned(extra: Record<string, unknown> = {}) {
     role: "admin",
     consoleErrors: [{ message: "TypeError: x is undefined", at: "2026-12-16T01:00:00.000Z" }],
     failedRequests: [{ method: "POST", url: "/api/v1/ops", status: 500 }],
-    picture: "fil_screen1",
     ...extra,
   };
 }
@@ -109,10 +109,13 @@ describe("the Feedback pack (test host)", () => {
       "platform",
       "role",
       "madeBy",
-      "picture",
+      "screenshot",
     ]) {
       expect(fields[f]?.readOnly, f).toBe(true);
     }
+    // The picture is a record file the comment holds; an agent reads it on a test environment
+    // only (ADR 0834, amended 2026-12-16).
+    expect(fields.screenshot).toMatchObject({ type: "file", agentReads: "testEnvironment" });
     // The host waits on commentWait, up to 60 seconds.
     expect(host.manifest.tools.commentWait?.waits).toEqual({
       until: "changes",
@@ -146,7 +149,10 @@ describe("the Feedback pack (test host)", () => {
 
   it("adds a comment with its chain, context and picture, made by the caller", async () => {
     const host = createTestHost(extension);
-    const comment = await host.runTool<Comment>("commentAdd", pinned(), { caller: OWNER });
+    const picture = host.upload({ by: OWNER.userId });
+    const comment = await host.runTool<Comment>("commentAdd", pinned({ picture }), {
+      caller: OWNER,
+    });
     expect(comment).toMatchObject({
       number: 1,
       state: "open",
@@ -161,7 +167,7 @@ describe("the Feedback pack (test host)", () => {
       role: "admin",
       madeBy: "usr_owner",
       madeByName: "Tim",
-      picture: "fil_screen1",
+      picture,
       waiting: false,
       lastChange: "added",
       changedByAgent: false,
@@ -187,9 +193,48 @@ describe("the Feedback pack (test host)", () => {
     ).rejects.toThrow();
   });
 
+  it("keeps the picture as a record file: the reviewer's own upload, attached once", async () => {
+    const host = createTestHost(extension);
+    const picture = host.upload({ by: OWNER.userId });
+    const comment = await host.runTool<Comment>("commentAdd", pinned({ picture }), {
+      caller: OWNER,
+    });
+    // The host attached the upload to the comment, through its file field.
+    expect(host.files.get(picture)?.attached).toEqual({
+      object: COMMENT,
+      id: comment.id,
+      field: "screenshot",
+    });
+    const refused = async (input: Record<string, unknown>, options = {}) => {
+      const error = await host
+        .runTool("commentAdd", pinned(input), { caller: OWNER, ...options })
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ExtensionToolError);
+      return (error as ExtensionToolError).details;
+    };
+    // One already attached (to that comment), someone else's, and one never uploaded: refused,
+    // and no comment is made.
+    const before = host.records.get(COMMENT)?.size;
+    expect(await refused({ picture })).toMatchObject({ rule: "file_not_found" });
+    const theirs = host.upload({ by: "usr_someone_else" });
+    expect(await refused({ picture: theirs })).toMatchObject({ rule: "file_not_found" });
+    expect(await refused({ picture: "fil_nothing" })).toMatchObject({ rule: "file_not_found" });
+    // An agent does not attach what the person uploaded.
+    const mine = host.upload({ by: OWNER.userId });
+    expect(await refused({ picture: mine }, { actor: "mcp" })).toMatchObject({
+      rule: "file_person",
+    });
+    expect(host.records.get(COMMENT)?.size).toBe(before);
+    expect(host.files.get(mine)?.attached).toBeNull();
+    // A comment without a picture is still a comment.
+    const bare = await host.runTool<Comment>("commentAdd", pinned(), { caller: OWNER });
+    expect(bare.picture).toBeNull();
+  });
+
   it("lists by state, by screen and those waiting, and gets one with its thread", async () => {
     const host = createTestHost(extension);
-    const a = await host.runTool<Comment>("commentAdd", pinned(), { caller: OWNER });
+    const picture = host.upload({ by: OWNER.userId });
+    const a = await host.runTool<Comment>("commentAdd", pinned({ picture }), { caller: OWNER });
     const b = await host.runTool<Comment>(
       "commentAdd",
       pinned({ words: "Too wide", chain: ["screen:people/people", "list:person"] }),
@@ -222,7 +267,7 @@ describe("the Feedback pack (test host)", () => {
       failedRequests: unknown[];
       replies: { words: string; asks: boolean; byAgent: boolean }[];
     }>("commentGet", { commentId: a.id });
-    expect(got).toMatchObject({ id: a.id, waiting: true, picture: "fil_screen1" });
+    expect(got).toMatchObject({ id: a.id, waiting: true, picture });
     expect(got.consoleErrors).toHaveLength(1);
     expect(got.failedRequests).toEqual([
       { method: "POST", url: "/api/v1/ops", status: 500, at: null },

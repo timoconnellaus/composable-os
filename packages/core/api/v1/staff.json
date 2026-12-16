@@ -46343,13 +46343,107 @@
       },
       "invalidates": [
         "file.checkUpload",
+        "file.read",
         "file.serve",
         "file.storage.get"
       ]
     },
     {
+      "name": "file.read",
+      "description": "The bytes of a picture attached to a record, for an agent (the assistant or an MCP client) on a test environment only (local development, a staging client): a JPEG, PNG or WebP whose file field declares agentReads (a review comment's screenshot), on a record you may read now. Refused on a live host; anything else is not found. Every read is in the audit log, ids only. Returns the type, size and the bytes as base64. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^fil_.*",
+            "description": "A record file's id (fil_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "object": {
+            "type": "string",
+            "description": "The record's object"
+          },
+          "record": {
+            "type": "string",
+            "description": "The record's id"
+          },
+          "base64": {
+            "type": "string",
+            "description": "The picture's bytes, base64"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "bytes",
+          "width",
+          "height",
+          "object",
+          "record",
+          "base64"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "file.serve",
-      "description": "Whether the caller may be served one record file now, and how: only a person who may read the note it is attached to, at this moment (its level, a private note's owner), and never a note in the Trash. Anything else is not found. Serves of a file on a note kept from the whole staff are recorded in the audit log. The file route (`/api/files/<id>`) streams it. Read-only.",
+      "description": "Whether the caller may be served one record file now, and how: only a person who may read the note or the record it is attached to, at this moment (a note's level, a private note's owner), and never one in the Trash. Anything else is not found. Serves of a file on a note kept from the whole staff are recorded in the audit log. The file route (`/api/files/<id>`) streams it. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -46508,13 +46602,14 @@
       },
       "invalidates": [
         "file.checkUpload",
+        "file.read",
         "file.serve",
         "file.storage.get"
       ]
     },
     {
       "name": "file.upload",
-      "description": "Store a photo or PDF a person uploaded to attach to a note: a JPEG, PNG or WebP picture (at most 10 MB) or a PDF (at most 20 MB), typed from its bytes, never its name; location, camera and other metadata are removed from a picture before it is kept. With a note, it is attached to that note at once (its author or someone allowed to manage notes; a kind that takes files; at most 20 a note). Without one, it waits for the note it goes with (activity.log's files) and is deleted if no note takes it within a day. The file comes from the upload route, not from this input. A person only.",
+      "description": "Store a photo or PDF a person uploaded to attach to a note or a record: a JPEG, PNG or WebP picture (at most 10 MB) or a PDF (at most 20 MB), typed from its bytes, never its name; location, camera and other metadata are removed from a picture before it is kept. With a note, it is attached to that note at once (its author or someone allowed to manage notes; a kind that takes files; at most 20 a note). Without one, it waits for the note it goes with (activity.log's files) or the record whose file field is set to its id, and is deleted if nothing takes it within a day. The file comes from the upload route, not from this input. A person only.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -46613,6 +46708,7 @@
       },
       "invalidates": [
         "file.checkUpload",
+        "file.read",
         "file.serve",
         "file.storage.get"
       ]
@@ -125325,7 +125421,7 @@
     },
     {
       "name": "x.feedback.commentAdd",
-      "description": "Add a review comment on an element of a screen of the running app, as review mode does: what is wrong (words), the element's chain of names from the screen down (ADR 1320: screen:…, dialog:…, field:…), where on the element the pin is, the screen's address, width, theme and platform, the role the reviewer is signed in with, the console errors and failed requests just before (the last 20 of each), and the picture of the screen (a record file's id). It starts open. Only on a test environment. Returns the comment. (Extension tool from Feedback 0.1.0.)",
+      "description": "Add a review comment on an element of a screen of the running app, as review mode does: what is wrong (words), the element's chain of names from the screen down (ADR 1320: screen:…, dialog:…, field:…), where on the element the pin is, the screen's address, width, theme and platform, the role the reviewer is signed in with, the console errors and failed requests just before (the last 20 of each), and the picture of the screen (the id of a record file the caller uploaded, which the comment then keeps). It starts open. Only on a test environment. Returns the comment. (Extension tool from Feedback 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -125467,7 +125563,7 @@
             "type": "string",
             "maxLength": 64,
             "pattern": "^fil_.*",
-            "description": "The picture of the screen with the pin: the id of the record file uploaded"
+            "description": "The picture of the screen with the pin: the id of the record file you uploaded (POST /api/files), not yet attached to anything. The host attaches it to the comment"
           }
         },
         "required": [
@@ -125622,7 +125718,7 @@
             ]
           },
           "picture": {
-            "description": "The picture of the screen: a record file's id, served at /api/files/<id>",
+            "description": "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may read the comment; an agent reads it with file.read, on a test environment only",
             "type": [
               "string",
               "null"
@@ -125891,7 +125987,7 @@
                 ]
               },
               "picture": {
-                "description": "The picture of the screen: a record file's id, served at /api/files/<id>",
+                "description": "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may read the comment; an agent reads it with file.read, on a test environment only",
                 "type": [
                   "string",
                   "null"
@@ -126229,7 +126325,7 @@
             ]
           },
           "picture": {
-            "description": "The picture of the screen: a record file's id, served at /api/files/<id>",
+            "description": "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may read the comment; an agent reads it with file.read, on a test environment only",
             "type": [
               "string",
               "null"
@@ -126624,7 +126720,7 @@
                   ]
                 },
                 "picture": {
-                  "description": "The picture of the screen: a record file's id, served at /api/files/<id>",
+                  "description": "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may read the comment; an agent reads it with file.read, on a test environment only",
                   "type": [
                     "string",
                     "null"
@@ -126916,7 +127012,7 @@
                 ]
               },
               "picture": {
-                "description": "The picture of the screen: a record file's id, served at /api/files/<id>",
+                "description": "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may read the comment; an agent reads it with file.read, on a test environment only",
                 "type": [
                   "string",
                   "null"
@@ -127272,7 +127368,7 @@
                   ]
                 },
                 "picture": {
-                  "description": "The picture of the screen: a record file's id, served at /api/files/<id>",
+                  "description": "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may read the comment; an agent reads it with file.read, on a test environment only",
                   "type": [
                     "string",
                     "null"
@@ -127570,7 +127666,7 @@
                 ]
               },
               "picture": {
-                "description": "The picture of the screen: a record file's id, served at /api/files/<id>",
+                "description": "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may read the comment; an agent reads it with file.read, on a test environment only",
                 "type": [
                   "string",
                   "null"

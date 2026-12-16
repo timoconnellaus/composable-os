@@ -25,6 +25,7 @@ import {
   uninstallHooks,
 } from "./hooks.ts";
 import { revoke, SignInNeeded } from "./oauth.ts";
+import { pictureFiles } from "./pictures.ts";
 import { signIn } from "./sign-in.ts";
 import { checkoutRoot, ReviewState } from "./state.ts";
 
@@ -42,7 +43,9 @@ export const REVIEW_USAGE = `Usage:
                                          something does (or the timeout)
   cos review list [--state <state>] [--screen <name>] [--waiting] [--json]
                                          comments not done, newest change first
-  cos review show <id> [--json]          a comment, its thread, console errors and failed requests
+  cos review show <id> [--json]          a comment, its thread, console errors and failed requests;
+                                         its picture saved in .cos/review/pictures/ (a test
+                                         environment only)
   cos review move <id> seen|working|fixed|open [--reply "<what changed>"] [--from <state>]
                                          fixed needs --reply; done is the reviewer's alone
   cos review reply <id> "<words>" [--move-to <state>]
@@ -251,8 +254,14 @@ export async function runReview(argv: string[], deps: ReviewDeps): Promise<numbe
           const got = await changesSince(agent, state.cursor(), Math.max(0, left));
           if (got.cursor && got.cursor !== state.cursor()) state.saveCursor(got.cursor);
           if (got.changes.length) {
-            if (json) print({ changes: got.changes, replies: Object.fromEntries(got.replies) });
-            else io.out(changesText(got.changes, address, got.replies));
+            const pictures = await pictureFiles(agent, state, got.changes);
+            if (json) {
+              print({
+                changes: got.changes,
+                replies: Object.fromEntries(got.replies),
+                pictures: Object.fromEntries(pictures),
+              });
+            } else io.out(changesText(got.changes, address, got.replies, pictures));
             return 0;
           }
           if (deadline !== null && Date.now() >= deadline) {
@@ -290,9 +299,12 @@ export async function runReview(argv: string[], deps: ReviewDeps): Promise<numbe
         const id = rest[0];
         if (!id) throw new UsageError("cos review show <id>");
         const address = hostOf(str("host"), state);
-        const comment = await (await on(address)).call<CommentWithThread>(GET, { commentId: id });
-        if (json) print(comment);
-        else io.out(showText(comment, address));
+        const agent = await on(address);
+        const comment = await agent.call<CommentWithThread>(GET, { commentId: id });
+        const pictures = await pictureFiles(agent, state, [comment]);
+        const picturePath = comment.picture ? (pictures.get(comment.picture) ?? null) : null;
+        if (json) print({ ...comment, picturePath });
+        else io.out(showText(comment, address, pictures));
         return 0;
       }
       case "move": {
