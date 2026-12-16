@@ -47,6 +47,7 @@ import {
   type Look,
   lookOf,
   mondayOf,
+  moveStart,
   NEW,
   NONE,
   type Occurrence,
@@ -529,12 +530,16 @@ export function AddSheet({
   const title = isNew ? name.trim() : choice;
   const taken = isNew && Boolean(classOf(gym, title));
   const typeName = typeChoice === NEW ? type.name.trim() : typeChoice === NONE ? "" : typeChoice;
-  const cls: GymClass = (isNew ? undefined : classOf(gym, choice)) ?? {
-    name: title || "Class name",
-    type: typeChoice === NEW ? typeName || "New type" : typeName,
-    plan,
-  };
-  const days = [...new Set(slots.map((s) => s.day))].sort();
+  const held = isNew ? undefined : classOf(gym, choice);
+  const cls: GymClass = held
+    ? { ...held, plan }
+    : {
+        name: title || "Class name",
+        type: typeChoice === NEW ? typeName || "New type" : typeName,
+        plan,
+      };
+  const adding = once ? [weekdayOf(date || from)] : slots.map((s) => s.day);
+  const days = [...new Set([...(held ? daysOf(gym, held.name) : []), ...adding])].sort();
   const first = slots[0] ?? { day, starts: at, length: "60" };
   const added: Added = {
     cls,
@@ -547,7 +552,6 @@ export function AddSheet({
     from: date,
   };
   const would = addTimes(gym, added);
-  const running = isNew ? null : runOn(gym, choice, date);
   const ready =
     Boolean(title) &&
     !taken &&
@@ -577,6 +581,10 @@ export function AddSheet({
           value={choice}
           onValueChange={(v) => {
             setChoice(v);
+            // A class there already has its programs; a new one keeps what was picked for it.
+            const there = classOf(gym, v);
+            if (there) setPlan(there.plan);
+            else if (held) setPlan([]);
             const last = gym.times.findLast((t) => t.cls === v);
             if (!last) return;
             setSlots((all) => all.map((s) => ({ ...s, length: last.length })));
@@ -610,11 +618,6 @@ export function AddSheet({
         {taken ? (
           <span className="text-sm text-destructive">There's already a class called {title}</span>
         ) : null}
-        {running ? (
-          <span className="text-sm text-muted-foreground">
-            Runs {programOf(gym, running.run.program)?.name}
-          </span>
-        ) : null}
       </Field>
       {isNew ? (
         <TypePick
@@ -625,6 +628,16 @@ export function AddSheet({
           onType={setType}
         />
       ) : null}
+      <PlanFields
+        plan={plan}
+        programs={programs}
+        days={days}
+        from={held ? TODAY : date || from}
+        onPlan={(next, all) => {
+          setPlan(next);
+          setPrograms(all);
+        }}
+      />
       <Field className="grid gap-1.5">
         <FieldLabel>Repeats</FieldLabel>
         <ToggleGroup
@@ -658,7 +671,17 @@ export function AddSheet({
         <SlotFields slots={slots} onSlots={setSlots} />
       )}
       <div className="grid grid-cols-2 gap-3">
-        <Text id="from" label={once ? "Date" : "From"} type="date" value={date} onValue={setDate} />
+        <Text
+          id="from"
+          label={once ? "Date" : "From"}
+          type="date"
+          value={date}
+          onValue={(to) => {
+            setDate(to);
+            // A new class's first program starts with it.
+            if (to && !held) setPlan(moveStart(plan, 0, to));
+          }}
+        />
         <Text
           id="capacity"
           label="Class capacity"
@@ -668,18 +691,6 @@ export function AddSheet({
         />
         <AreaPick value={area} onValue={setArea} />
       </div>
-      {isNew ? (
-        <PlanFields
-          plan={plan}
-          programs={programs}
-          days={once ? [weekdayOf(date)] : days}
-          from={date || TODAY}
-          onPlan={(next, all) => {
-            setPlan(next);
-            setPrograms(all);
-          }}
-        />
-      ) : null}
       <div className="pb-2" />
     </SetUpSheet>
   );

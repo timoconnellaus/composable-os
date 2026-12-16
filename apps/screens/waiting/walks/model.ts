@@ -285,18 +285,19 @@ export const daysOf = (gym: Gym, cls: string) =>
 export const sessionOn = (program: Program, run: Run, days: number[], day: number) =>
   run.sessions?.[day] ?? Math.max(0, days.indexOf(day)) % program.sessions.length;
 
-/** Where the next program would start: when the last one ends, else this week. */
+/** Where the next program would start: when the last one ends, and not before `from`'s week. */
 export function nextStart(programs: Program[], plan: Run[], from: string): string {
   const last = plan.at(-1);
   if (!last) return mondayOf(from);
-  return endOf(programs, plan, plan.length - 1) ?? addDays(mondayOf(from), 7 * 8);
+  const end = endOf(programs, plan, plan.length - 1) ?? addDays(mondayOf(from), 7 * 8);
+  return [end, mondayOf(from)].sort()[1] ?? end;
 }
 
 /** A program's start moved: those after it keep their distance from it. */
 export function moveStart(plan: Run[], i: number, to: string): Run[] {
   const run = plan[i];
   if (!run) return plan;
-  const floor = plan[i - 1] ? addDays(plan[i - 1]?.from ?? to, 7) : to;
+  const floor = plan[i - 1] ? addDays(plan[i - 1]?.from ?? to, 7) : mondayOf(to);
   const start = [mondayOf(to), floor].sort()[1] ?? floor;
   const by = weeksBetween(run.from, start) * 7;
   return plan.map((r, k) => (k < i ? r : { ...r, from: addDays(r.from, by) }));
@@ -347,7 +348,9 @@ export function addTimes(gym: Gym, a: Added): { gym: Gym; ids: string[] } {
       types: withType(gym.types, a.type),
       programs: a.programs,
       times: [...gym.times, ...times],
-      classes: classOf(gym, a.cls.name) ? gym.classes : [...gym.classes, a.cls],
+      classes: classOf(gym, a.cls.name)
+        ? gym.classes.map((c) => (c.name === a.cls.name ? a.cls : c))
+        : [...gym.classes, a.cls],
     },
   };
 }

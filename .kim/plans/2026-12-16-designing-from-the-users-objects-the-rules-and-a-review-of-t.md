@@ -121,6 +121,8 @@ and stage 99 are amended once the owner has tried the click-through, not before.
 - **A class has a plan:** programs one after another, each for its own weeks (8, 12). The next starts
   when the last ends, or on a later Monday; moving one moves those after it. A gap shows as
   "No program". All of a class's times run the same program; another program is another class.
+  The plan is in Add a class, under the class, for a new class and one already there (the owner,
+  2026-12-16); a new class's first program starts the week the class does.
 - **A type** ("Mobility", optional) holds the colour, icon and picture its classes share, and a
   membership can cover a type. Proposed, not yet confirmed by the owner.
 - **A session goes to a day,** so every class that day does the same one; it can be changed.
