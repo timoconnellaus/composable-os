@@ -271,7 +271,12 @@ export function ClassBuilder({
     };
   });
   const [toast, setToast] = useState<string | null>(start.toast ?? null);
-  const [phaseMenu, setPhaseMenu] = useState<number | null>(start.phaseMenu ?? null);
+  // A phase run's menu, opened under the week tile it was opened from.
+  const [phaseMenu, setPhaseMenu] = useState<{ run: number; week: number } | null>(() => {
+    const run = start.phaseMenu;
+    const from = run === undefined ? undefined : layout.phases?.[run]?.from;
+    return run === undefined || from === undefined ? null : { run, week: from - 1 };
+  });
   const [picking, setPicking] = useState<{ from: number; to: number; phase?: string } | null>(
     start.picking ?? null,
   );
@@ -731,18 +736,16 @@ export function ClassBuilder({
           onSelect={() => setPlace({ week: tile.week, session: sessionIndex })}
           onName={() =>
             tile.run !== null
-              ? setPhaseMenu(tile.run)
+              ? setPhaseMenu({ run: tile.run, week: tile.week })
               : setPicking({ from: tile.week, to: tile.week })
           }
           popover={
-            phaseMenu !== null &&
-            phaseMenu === tile.run &&
-            tile.week + 1 === runsOf[tile.run]?.from ? (
+            phaseMenu !== null && phaseMenu.week === tile.week ? (
               <PhaseMenu
                 programs={programs}
                 phases={phases}
                 layout={layout}
-                runIndex={phaseMenu}
+                runIndex={phaseMenu.run}
                 onChange={edit}
                 onClose={() => setPhaseMenu(null)}
               />
@@ -768,6 +771,16 @@ export function ClassBuilder({
           onMenu={(open) => setWeekMenu(open ? tile.week : null)}
           menu={
             <>
+              {phone && tile.run !== null ? (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    const run = tile.run;
+                    if (run !== null) setPhaseMenu({ run, week: tile.week });
+                  }}
+                >
+                  {t("gym.programs.builder.phaseOfRun", { name: phaseOf(tile.phase)?.name ?? "" })}
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem
                 onSelect={() =>
                   setPicking({
@@ -1203,6 +1216,13 @@ function WeekTileView({
 }) {
   const n = tile.week + 1;
   const press = useLongPressMenu(() => onMenu(true));
+  // On a phone the tile is one target: a tap selects the week, a tap on the selected week opens
+  // its menu. The tap that ends a long press does neither.
+  const onTile = () => {
+    if (press.fired()) return;
+    if (phone && selected) onMenu(true);
+    else onSelect();
+  };
   return (
     <li
       className={cn(
@@ -1215,7 +1235,7 @@ function WeekTileView({
         e.preventDefault();
         onMenu(true);
       }}
-      {...press}
+      {...press.handlers}
     >
       {phone ? null : <span className="text-xs text-muted-foreground tabular-nums">{n}</span>}
       <div
@@ -1238,7 +1258,7 @@ function WeekTileView({
         <Pressable
           className="absolute inset-0"
           press={{
-            onClick: onSelect,
+            onClick: onTile,
             "aria-label": t("gym.programs.weekN", { n }),
             "aria-current": selected ? "true" : undefined,
           }}
@@ -1255,13 +1275,17 @@ function WeekTileView({
               <span className="mt-auto text-sm">{t("gym.programs.builder.repeat")}</span>
             )}
           </>
+        ) : phone ? (
+          <>
+            <span className="pointer-events-none truncate text-xs font-semibold">
+              {name || t("gym.programs.builder.noPhase")}
+            </span>
+            <span className="pointer-events-none text-xs">{n}</span>
+          </>
         ) : (
           <>
             <Pressable
-              className={cn(
-                "relative z-10 w-fit truncate font-semibold",
-                phone ? "text-xs" : "text-sm",
-              )}
+              className="relative z-10 w-fit truncate text-sm font-semibold"
               press={{
                 onClick: onName,
                 "aria-label": t("gym.programs.builder.phaseOfWeek", { n }),
@@ -1269,7 +1293,7 @@ function WeekTileView({
             >
               {name || t("gym.programs.builder.noPhase")}
             </Pressable>
-            <span className="pointer-events-none text-xs">{phone ? n : range}</span>
+            <span className="pointer-events-none text-xs">{range}</span>
           </>
         )}
         <SpringBar on={springing} />
@@ -1288,19 +1312,43 @@ function WeekTileView({
 /** A press held on a phone opens a menu (a week's tile, a session's pill). */
 function useLongPressMenu(onLong: () => void) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const from = useRef<{ x: number; y: number } | null>(null);
+  // Whether the press that just ended opened the menu: its click then does nothing more.
+  const opened = useRef(false);
   const clear = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   };
-  return {
+  const handlers = {
     onPointerDown: (e: ReactPointerEvent) => {
+      opened.current = false;
       if (e.pointerType !== "touch") return;
       clear();
-      timer.current = setTimeout(onLong, 500);
+      from.current = { x: e.clientX, y: e.clientY };
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        opened.current = true;
+        onLong();
+      }, 500);
+    },
+    // A finger that moves is scrolling the strip, not holding a tile.
+    onPointerMove: (e: ReactPointerEvent) => {
+      const at = from.current;
+      if (at && timer.current && Math.hypot(e.clientX - at.x, e.clientY - at.y) > 10) clear();
     },
     onPointerUp: clear,
     onPointerCancel: clear,
     onPointerLeave: clear,
+  };
+  return {
+    ...handlers,
+    handlers,
+    /** The click ending a long press: true once, then false. */
+    fired: () => {
+      const was = opened.current;
+      opened.current = false;
+      return was;
+    },
   };
 }
 
