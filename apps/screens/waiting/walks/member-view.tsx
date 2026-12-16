@@ -20,10 +20,10 @@ export interface MemberClass {
   /** "06:00", for order; `time` is how it reads. */
   starts: string;
   time: string;
-  /** "Mobility", when it has one. */
-  type: string;
-  /** What it runs that day; none while the next isn't chosen. */
-  program: string;
+  /** The class it is, for opening the one being set up. */
+  cls: string;
+  /** "Hips and Hammies", when its day has a name. */
+  title: string;
   length: string;
   coach: string;
   area: string;
@@ -36,8 +36,8 @@ export interface MemberClass {
 }
 
 const spots = (c: MemberClass) => (c.left === 0 ? "Full" : `${c.left} left`);
-/** Under its name: what it is running now and who takes it. */
-const underOf = (c: MemberClass) => [c.program, c.coach].filter(Boolean).join(" · ");
+/** Under its name: what the day is and who takes it. */
+const underOf = (c: MemberClass) => [c.title, c.coach].filter(Boolean).join(" · ");
 
 export interface MemberWeekDay {
   /** "Mon" and "21". */
@@ -233,10 +233,13 @@ export function MemberClassPage({
               <Glyph size={72} strokeWidth={1.5} color={c.ink} />
             )}
           </View>
-          <BackHeader back="Timetable" onBack={onBack} title={c.name} line={`${day}, ${c.time}`} />
+          <BackHeader
+            back="Timetable"
+            onBack={onBack}
+            title={c.name}
+            line={[c.title, `${day}, ${c.time}`].filter(Boolean).join(" · ")}
+          />
           <List>
-            {c.type ? <Fact label="Type" value={c.type} /> : null}
-            {c.program ? <Fact label="Program" value={c.program} /> : null}
             {c.coach ? <Fact label="Coach" value={c.coach} /> : null}
             <Fact label="Where" value={c.area} />
             <Fact label="Length" value={`${c.length} min`} />

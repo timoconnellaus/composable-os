@@ -7,8 +7,8 @@ import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { clock, hourLine, hoursOf, LONG, laidOut, minutesOf, type Occurrence } from "./model.ts";
 
-/** An hour's height, in pixels: four lines fit a class of an hour. */
-const HOUR = 96;
+/** An hour's height, in pixels: five lines fit a class of 45 minutes. */
+const HOUR = 108;
 /** The space above the first hour's line. */
 const TOP = 10;
 
@@ -174,7 +174,7 @@ export function Calendar({
                   const height = (Math.max(20, Number(item.length) || 0) / 60) * HOUR - 2;
                   return (
                     <div
-                      key={item.key}
+                      key={item.at}
                       className="absolute pr-1 pl-0.5"
                       style={{
                         top: yOf(minutesOf(item.starts)) - TOP + 1,

@@ -111,36 +111,38 @@ Next: redraw this job as one click-through, for the owner to try before any scre
 - Now and then: message the gym or my coach
 - Once: join for the first time
 
-## Classes, their programs and the timetable: the structure agreed (the owner, 2026-12-16)
+## The class, its times and its programming: the structure agreed (the owner, 2026-12-17)
 
-Keeps ADR 1290's idea that a class runs a queue of programs. The ADRs, stage 93 (decisions 41 to 43)
-and stage 99 are amended once the owner has tried the click-through, not before.
+Replaces ADR 1290's queue of programs on a class type. The ADRs (1290, 1330), stage 93 (decisions 41
+to 43) and stage 99 are amended once the owner has tried the click-through, not before.
 
-- **A class is what members see and book** ("Hips and Hammies"). It stays on the timetable while its
-  program changes, so someone can book nine weeks ahead before that week's program is known.
-- **A class has a plan:** programs one after another, each for its own weeks (8, 12). The next starts
-  when the last ends, or on a later Monday; moving one moves those after it. A gap shows as
-  "No program". All of a class's times run the same program; another program is another class.
-  The plan is in Add a class, under the class, for a new class and one already there (the owner,
-  2026-12-16); a new class's first program starts the week the class does.
-- **A type** ("Mobility", optional) holds the colour, icon and picture its classes share, and a
-  membership can cover a type. Proposed, not yet confirmed by the owner.
-- **A session goes to a day,** so every class that day does the same one; it can be changed.
-- **Each day has its own time.** Adding a class starts with one day; "Add a day" adds another with its
-  own start and minutes.
-- **Changed like a recurring meeting:** only one date, or every week from a date. A date moved on its
-  own can be put back. One date can be cancelled, or every week ended from a date. The form says how
-  many people are booked and will be told.
-- **The timetable is a calendar:** days across, hours down on a true scale, so gaps, lengths and
-  overlaps show. The header and day names stay put and the hours scroll; "2 earlier" and "1 later"
-  mark the classes out of sight on each day and go to them. Empty time adds a class there.
+- **A class is one thing, like a recurring meeting:** its name, colour, icon and picture, its days and
+  times, and its programming. There is no type above it and no program assigned to it. A membership
+  covers classes.
+- **Add class always makes a new class;** it never asks which. Pressing an empty time does the same with
+  the day and time filled in. Pressing a class opens the same form, and a day is added there.
+- **Days and times:** each row is a start and length on the weekdays ticked, so "Mon to Fri, 6:00 am" is
+  one row and a day with its own time is another.
+- **A day can have a name** ("Hips and Hammies"), which stays while the programming changes, so
+  someone can book nine weeks ahead.
+- **Programming is written on the class's own days:** weeks down, days across, in blocks that follow one
+  another (8 weeks, then 12), or with no end date. A new block is empty, the last one again, or a
+  copy of a program for people or online; only that copy matches days, once. A class with no
+  programming is never marked; one whose blocks run out shows "No programming".
+- **Programming follows its day:** Monday moved to Tuesday takes its name and programming along. Several
+  times on a day share it. A day taken off says its programming goes too.
+- **Programs for people and online stay apart** (Day 1, Day 2), on the same builder. Copies don't follow
+  their original.
+- **A change of time asks how far it goes:** only that date, that weekday from a date, or every day on
+  that row from a date. One date can be put back or cancelled; a class can be ended from a date.
+- **What belongs to one date** is at the top when a class is opened from the timetable: its coach, its
+  bookings, and cancelling it.
+- **The timetable is a calendar:** days across, hours down on a true scale. The header and day names stay
+  put, the hours scroll, and "2 earlier" and "1 later" mark classes out of sight. Today goes back to
+  today.
 - **Views** change the layout, never the facts: Day, Week and List for staff (Day and List on a
-  phone), Day and List for members. Every class shows its program, coach and bookings, with No
-  program and No coach in red. Staff also have Plan: every class's programs by the week.
-  Today goes back to today in every view (the owner, 2026-12-16).
-- **What members see** is beside the form while it is set up. A block is titled by the class, with its
-  program and coach under it, in its type's colour and icon. This replaces the member app's Classes
-  list and the website's.
-- **To check:** whether the builder takes a program written week to week, with no end date.
-- The class's own page (mockup `a-class-page`) goes: its programs, name and type are in the menu of
-  any of its times, its booking rules in Class settings.
+  phone), Day and List for members. Each shows the class, its day's name, the block and week, the coach
+  and the bookings, with what is missing in red. Staff also have Plan: every class's blocks by the week.
+- **What members see** is beside the form: the timetable and the class, in the class's colour and icon.
+- **Open:** whether members see the day's programming before the class.
+- The class's own page (mockup `a-class-page`) goes; its booking rules are in Class settings.

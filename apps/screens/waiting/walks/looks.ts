@@ -26,7 +26,7 @@ import {
   WeightIcon,
   ZapIcon,
 } from "lucide-react";
-import type { ClassType, Look } from "./model.ts";
+import type { Look } from "./model.ts";
 
 export const COLOURS: Record<string, { name: string; hex: string }> = {
   purple: { name: "Purple", hex: "#7c3aed" },
@@ -82,8 +82,8 @@ export function inkOn(hex: string) {
   return 1.05 / (l + 0.05) >= (l + 0.05) / 0.053 ? "#ffffff" : "#0b0b0b";
 }
 
-/** A new type's look until someone picks: a colour no other type has. */
-export const firstLook = (types: ClassType[]): Look => ({
-  colour: Object.keys(COLOURS).find((k) => !types.some((c) => c.colour === k)) ?? "purple",
+/** A new class's look until someone picks: a colour no other class has. */
+export const firstLook = (classes: Look[]): Look => ({
+  colour: Object.keys(COLOURS).find((k) => !classes.some((c) => c.colour === k)) ?? "purple",
   icon: "weight",
 });
