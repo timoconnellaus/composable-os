@@ -1302,6 +1302,657 @@
           }
         ]
       }
+    },
+    {
+      "folder": "gym/classes-changes",
+      "name": "timetable-bookings",
+      "title": "Timetable \u00b7 bookings",
+      "view": "apps/screens/waiting/bookings/timetable-edit.tsx#TimetableEditView",
+      "fixture": "apps/screens/waiting/bookings/timetable-edit.fixture.ts#bookings",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 900,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": true
+            },
+            {
+              "label": "Bookings to sort",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            },
+            {
+              "label": "Class settings",
+              "icon": "settings",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null
+      }
+    },
+    {
+      "folder": "gym/classes-changes",
+      "name": "timetable-coaches",
+      "title": "Timetable \u00b7 coaches",
+      "view": "apps/screens/waiting/bookings/timetable-edit.tsx#TimetableEditView",
+      "fixture": "apps/screens/waiting/bookings/timetable-edit.fixture.ts#coaches",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 900,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": true
+            },
+            {
+              "label": "Bookings to sort",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            },
+            {
+              "label": "Class settings",
+              "icon": "settings",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null
+      }
+    },
+    {
+      "folder": "gym/classes-changes",
+      "name": "timetable-a-class-menu",
+      "title": "Timetable \u00b7 a class's menu",
+      "view": "apps/screens/waiting/bookings/timetable-edit.tsx#TimetableEditView",
+      "fixture": "apps/screens/waiting/bookings/timetable-edit.fixture.ts#classMenu",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 900,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": true
+            },
+            {
+              "label": "Bookings to sort",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            },
+            {
+              "label": "Class settings",
+              "icon": "settings",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null
+      }
+    },
+    {
+      "folder": "gym/classes-changes",
+      "name": "timetable-add-a-class",
+      "title": "Timetable \u00b7 add a class every week",
+      "view": "apps/screens/waiting/bookings/timetable-edit.tsx#TimetableEditView",
+      "fixture": "apps/screens/waiting/bookings/timetable-edit.fixture.ts#addClass",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 900,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": true
+            },
+            {
+              "label": "Bookings to sort",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            },
+            {
+              "label": "Class settings",
+              "icon": "settings",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null
+      }
+    },
+    {
+      "folder": "gym/classes-changes",
+      "name": "timetable-add-a-one-off",
+      "title": "Timetable \u00b7 add a one-off class",
+      "view": "apps/screens/waiting/bookings/timetable-edit.tsx#TimetableEditView",
+      "fixture": "apps/screens/waiting/bookings/timetable-edit.fixture.ts#addOneOff",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 900,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": true
+            },
+            {
+              "label": "Bookings to sort",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            },
+            {
+              "label": "Class settings",
+              "icon": "settings",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null
+      }
+    },
+    {
+      "folder": "gym/classes-changes",
+      "name": "a-class-page",
+      "title": "A class \u00b7 Bodyweight",
+      "view": "apps/screens/waiting/bookings/class-page.tsx#ClassPageView",
+      "fixture": "apps/screens/waiting/bookings/class-page.fixture.ts#main",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 900,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": true
+            },
+            {
+              "label": "Bookings to sort",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            },
+            {
+              "label": "Class settings",
+              "icon": "settings",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null
+      }
+    },
+    {
+      "folder": "gym/classes-changes",
+      "name": "a-class-page-phone",
+      "title": "A class \u00b7 Bodyweight \u00b7 phone",
+      "view": "apps/screens/waiting/bookings/class-page.tsx#ClassPageView",
+      "fixture": "apps/screens/waiting/bookings/class-page.fixture.ts#phone",
+      "brand": "Gym",
+      "chrome": {
+        "width": 390,
+        "height": 844,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": true
+            },
+            {
+              "label": "Bookings to sort",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            },
+            {
+              "label": "Class settings",
+              "icon": "settings",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null
+      }
     }
   ]
 }
