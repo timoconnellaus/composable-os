@@ -95,6 +95,11 @@ export interface ExtensionFieldOptions {
   currency?: string;
   /** How the value reads to a person (ADR 0023, amended 2026-11-30): a clock time, a weekday, an order. */
   format?: string;
+  /**
+   * A file field (ADR 0834, amended 2026-12-16): `testEnvironment` lets the assistant and an MCP
+   * client read its file's bytes on a test environment only (`file.read`).
+   */
+  agentReads?: "testEnvironment";
   /** A `record` format: the objects its id may be of (ADR 0023, amended 2026-11-30). */
   refersTo?: readonly string[];
   /** A `region` or `postcode` format: the country field it is of (ADR 0023, amended 2026-12-01). */

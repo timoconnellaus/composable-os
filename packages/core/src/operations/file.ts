@@ -1,18 +1,23 @@
-// Record files (stage 56 step 3, ADR 0834): a photo or a PDF attached to a note about a client.
+// Record files (stage 56 step 3, ADR 0834): a photo or a PDF attached to a note about a client,
+// or (ADR 0834, amended 2026-12-16) to an extension's record through a field of type `file`.
 // Staff only (none is open to a customer or the public, ADR 0402; a customer's upload is step 6),
-// a person only (no AI actor uploads, is served a file's bytes, or deletes one), and not on MCP:
+// a person only (no AI actor uploads, is served a file's bytes, or deletes one), and not on MCP,
+// but for one read of a record's picture on a test environment (`file.read`):
 //
 //   file.checkUpload    staff (records:read)    may this upload go ahead: asked before its bytes
 //   file.upload         staff (records:write)   store an uploaded file (bytes from the route)
 //   file.serve          staff (records:read)    may the caller be served this file now, and how
 //   file.delete         staff (records:write)   remove a file from its note, at once
+//   file.read           agents (records:read)   a record's picture, on a test environment only,
+//                                               from a file field that declares `agentReads`
 //   file.storage.get    staff (settings:manage) how much the files take, and the cap
 //   file.storage.setCap staff (settings:manage) change the cap
 //
-// A file's readers are exactly its note's, at every moment: `file.serve` reads the note through
-// the visibility seam on every call (its level, a private activity's owner, the Trash), so a file
-// of a note the caller may not read, of a note in the Trash, of no note yet, or of no file at all
-// is the one not-found. Serves of a file on a `coaches` or `sensitive` note are audited, ids only.
+// A file's readers are exactly its note's or its record's, at every moment: `file.serve` reads the
+// note or the record through the visibility seam on every call (a note's level, a private
+// activity's owner, the Trash), so a file of a note or record the caller may not read, of one in
+// the Trash, of none yet, or of no file at all is the one not-found. Serves of a file on a
+// `coaches` or `sensitive` note are audited, ids only. No pack role reaches a file operation.
 //
 // The bytes never pass through an operation's input: the route (`/api/files`, http/files.ts)
 // reads the body and hands it to `file.upload` as `ctx.upload`, as `media.upload` does. They are
@@ -29,8 +34,11 @@ import {
 } from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
+import { onTestEnvironment } from "../carried-clock.ts";
 import { sha256Hex } from "../digest.ts";
 import { ForbiddenError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
+import { getObject } from "../fields/index.ts";
+import type { FieldDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -46,8 +54,10 @@ import {
   STAGED_FILE_HOURS,
   STAGED_FILES_PER_UPLOADER,
 } from "../records/files.ts";
+import { fileFieldsOf } from "../records/record-files.ts";
 import { type Activity, assertMayChange, levelOf, loadActivity } from "./activity.ts";
 import { loadNoteKind } from "./note-kind.ts";
+import { loadRecord } from "./record.ts";
 
 const fileId = z.string().startsWith("fil_").max(64).describe("A record file's id (fil_…)");
 const noteId = z.string().startsWith("act_").max(64).describe("The note (act_…)");
@@ -140,7 +150,7 @@ async function stagedCount(ctx: HandlerContext): Promise<number> {
   const row = await ctx.db
     .selectFrom("core_record_file")
     .select(sql<number>`count(*)`.as("n"))
-    .where("note_id", "is", null)
+    .where("attached_at", "is", null)
     .where("uploaded_by", "=", ctx.user.id)
     .where("created_at", ">=", stagedSince(ctx.now))
     .executeTakeFirst();
@@ -207,12 +217,14 @@ export const fileCheckUpload = defineOperation({
 export const fileUpload = defineOperation({
   name: "file.upload",
   description:
-    "Store a photo or PDF a person uploaded to attach to a note: a JPEG, PNG or WebP picture " +
+    "Store a photo or PDF a person uploaded to attach to a note or a record: a JPEG, PNG or " +
+    "WebP picture " +
     "(at most 10 MB) or a PDF (at most 20 MB), typed from its bytes, never its name; location, " +
     "camera and other metadata are removed from a picture before it is kept. With a note, it is " +
     "attached to that note at once (its author or someone allowed to manage notes; a kind that " +
     "takes files; at most 20 a note). Without one, it waits for the note it goes with " +
-    "(activity.log's files) and is deleted if no note takes it within a day. The file comes " +
+    "(activity.log's files) or the record whose file field is set to its id, and is deleted " +
+    "if nothing takes it within a day. The file comes " +
     "from the upload route, not from this input. A person only.",
   input: z.object({ name: nameSchema, note: noteId.optional() }),
   output: recordFileSchema.extend({ note: z.string().nullable() }),
@@ -289,7 +301,7 @@ export const fileUpload = defineOperation({
         )
       : fileGuard(
           "staged",
-          sql`(SELECT count(*) < ${STAGED_FILES_PER_UPLOADER} FROM core_record_file WHERE note_id IS NULL AND uploaded_by = ${ctx.user.id} AND created_at >= ${stagedSince(ctx.now)})`,
+          sql`(SELECT count(*) < ${STAGED_FILES_PER_UPLOADER} FROM core_record_file WHERE attached_at IS NULL AND uploaded_by = ${ctx.user.id} AND created_at >= ${stagedSince(ctx.now)})`,
         );
     ctx.write(
       room.compile(ctx.db),
@@ -346,14 +358,63 @@ export const fileUpload = defineOperation({
   },
 });
 
+/** A file's row as the reads here need it: what it is and what it belongs to. */
+type AttachedRow = Pick<RecordFileRow, "id" | "note_id" | "key" | "name" | "type" | "bytes"> & {
+  object_type: string | null;
+  record_id: string | null;
+  field: string | null;
+  width: number | null;
+  height: number | null;
+};
+
+/** An attached file (on a note or a record), or undefined: one waiting for its owner is none. */
+async function attachedFile(ctx: HandlerContext, id: string): Promise<AttachedRow | undefined> {
+  return (await ctx.db
+    .selectFrom("core_record_file")
+    .select([
+      "id",
+      "note_id",
+      "object_type",
+      "record_id",
+      "field",
+      "key",
+      "name",
+      "type",
+      "bytes",
+      "width",
+      "height",
+    ])
+    .where("id", "=", id)
+    .where("attached_at", "is not", null)
+    .executeTakeFirst()) as AttachedRow | undefined;
+}
+
+/**
+ * The record a file belongs to, read through the visibility seam as the caller, now (a record in
+ * the Trash is none), with the file field that holds it; null when the caller may not read it or
+ * the field no longer holds this file.
+ */
+async function readableRecordOf(
+  ctx: HandlerContext,
+  row: AttachedRow,
+): Promise<{ object: string; id: string; field: FieldDefinition } | null> {
+  if (!row.object_type || !row.record_id || !row.field) return null;
+  const object = getObject(row.object_type);
+  const field = object ? fileFieldsOf(object).find((f) => f.name === row.field) : undefined;
+  if (!object || !field) return null;
+  const record = await loadRecord(ctx, object, row.record_id);
+  if (!record || record.values[field.name] !== row.id) return null;
+  return { object: object.name, id: record.id, field };
+}
+
 export const fileServe = defineOperation({
   name: "file.serve",
   description:
     "Whether the caller may be served one record file now, and how: only a person who may read " +
-    "the note it is attached to, at this moment (its level, a private note's owner), and never " +
-    "a note in the Trash. Anything else is not found. Serves of a file on a note kept from the " +
-    "whole staff are recorded in the audit log. The file route (`/api/files/<id>`) streams it. " +
-    "Read-only.",
+    "the note or the record it is attached to, at this moment (a note's level, a private " +
+    "note's owner), and never one in the Trash. Anything else is not found. Serves of a file " +
+    "on a note kept from the whole staff are recorded in the audit log. The file route " +
+    "(`/api/files/<id>`) streams it. Read-only.",
   input: z.object({ id: fileId }),
   output: z.object({
     id: z.string(),
@@ -367,22 +428,21 @@ export const fileServe = defineOperation({
   actors: ["human"],
   mcp: { expose: false },
   async handler(input, ctx) {
-    const row = (await ctx.db
-      .selectFrom("core_record_file")
-      .select(["id", "note_id", "key", "name", "type", "bytes"])
-      .where("id", "=", input.id)
-      .where("note_id", "is not", null)
-      .executeTakeFirst()) as
-      | Pick<RecordFileRow, "id" | "note_id" | "key" | "name" | "type" | "bytes">
-      | undefined;
-    if (!row?.note_id) throw fileNotFound();
-    // Its note, through the seam, now: its level and the caller's rights, a private activity's
-    // owner, the Trash. Not readable: the same not-found as no file at all.
-    const note = await loadActivity(ctx, row.note_id);
-    if (note?.type !== "note" || (note.private && note.authorUserId !== ctx.user.id)) {
+    const row = await attachedFile(ctx, input.id);
+    if (!row) throw fileNotFound();
+    if (row.note_id) {
+      // Its note, through the seam, now: its level and the caller's rights, a private activity's
+      // owner, the Trash. Not readable: the same not-found as no file at all.
+      const note = await loadActivity(ctx, row.note_id);
+      if (note?.type !== "note" || (note.private && note.authorUserId !== ctx.user.id)) {
+        throw fileNotFound();
+      }
+      if (levelOf(note) !== "staff") ctx.auditRead?.({ files: [row.id], notes: [note.id] });
+    } else if (!(await readableRecordOf(ctx, row))) {
+      // Its record, through the seam, now (ADR 0834, amended 2026-12-16): the Trash, the
+      // caller's rights. Not readable: the same not-found.
       throw fileNotFound();
     }
-    if (levelOf(note) !== "staff") ctx.auditRead?.({ files: [row.id], notes: [note.id] });
     return {
       id: row.id,
       key: row.key,
@@ -392,6 +452,86 @@ export const fileServe = defineOperation({
     };
   },
 });
+
+/** What `file.read` answers: pictures only, never a PDF. */
+const AGENT_READ_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+
+export const fileRead = defineOperation({
+  name: "file.read",
+  description:
+    "The bytes of a picture attached to a record, for an agent (the assistant or an MCP client) " +
+    "on a test environment only (local development, a staging client): a JPEG, PNG or WebP " +
+    "whose file field declares agentReads (a review comment's screenshot), on a record you may " +
+    "read now. Refused on a live host; anything else is not found. Every read is in the audit " +
+    "log, ids only. Returns the type, size and the bytes as base64. Read-only.",
+  input: z.object({ id: fileId }),
+  output: z.object({
+    id: z.string(),
+    type: z.enum(AGENT_READ_TYPES),
+    bytes: z.number().int(),
+    width: z.number().int().nullable(),
+    height: z.number().int().nullable(),
+    object: z.string().describe("The record's object"),
+    record: z.string().describe("The record's id"),
+    base64: z.string().describe("The picture's bytes, base64"),
+  }),
+  permission: "records:read",
+  risk: "read",
+  // An agent's own read (ADR 0834, amended 2026-12-16): a person is served by `/api/files`.
+  actors: ["assistant", "mcp"],
+  auditReads: true,
+  // Ids only: never the picture's bytes.
+  auditSummary: (output) => ({
+    file: output.id,
+    object: output.object,
+    record: output.record,
+    type: output.type,
+    bytes: output.bytes,
+  }),
+  async handler(input, ctx) {
+    // On a test environment only, whoever asks (ADR 1325): on a live host no agent reads a file.
+    if (!onTestEnvironment()) {
+      throw new ForbiddenError("file.read runs only on a test environment, not on a live one", {
+        rule: "test_environment_only",
+      });
+    }
+    const row = await attachedFile(ctx, input.id);
+    // A record's file only (never a note's), a picture, of a field that declares agentReads.
+    const record = row && !row.note_id ? await readableRecordOf(ctx, row) : null;
+    if (
+      !row ||
+      !record ||
+      record.field.options?.agentReads !== "testEnvironment" ||
+      !(AGENT_READ_TYPES as readonly string[]).includes(row.type)
+    ) {
+      throw fileNotFound();
+    }
+    if (!ctx.media) throw new OperationError("config", "File storage is not configured here");
+    const stored = await ctx.media.get(row.key);
+    if (!stored) throw fileNotFound();
+    const bytes = new Uint8Array(await new Response(stored.body).arrayBuffer());
+    ctx.auditRead?.({ files: [row.id], records: [record.id] });
+    return {
+      id: row.id,
+      type: row.type as (typeof AGENT_READ_TYPES)[number],
+      bytes: bytes.byteLength,
+      width: row.width === null ? null : Number(row.width),
+      height: row.height === null ? null : Number(row.height),
+      object: record.object,
+      record: record.id,
+      base64: toBase64(bytes),
+    };
+  },
+});
+
+/** Bytes as base64, in chunks (a picture is up to 10 MB). */
+function toBase64(bytes: Uint8Array): string {
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(text);
+}
 
 export const fileDelete = defineOperation({
   name: "file.delete",
@@ -408,10 +548,11 @@ export const fileDelete = defineOperation({
   async handler(input, ctx) {
     const row = await ctx.db
       .selectFrom("core_record_file")
-      .select(["id", "note_id", "uploaded_by"])
+      .select(["id", "note_id", "record_id", "uploaded_by"])
       .where("id", "=", input.id)
       .executeTakeFirst();
-    if (!row) throw fileNotFound();
+    // A record's file goes when its field is cleared or the record goes, never on its own.
+    if (!row || row.record_id !== null) throw fileNotFound();
     if (row.note_id === null) {
       if (row.uploaded_by !== ctx.user.id) throw fileNotFound();
     } else {
@@ -509,6 +650,7 @@ export const fileOperations = [
   fileUpload,
   fileServe,
   fileDelete,
+  fileRead,
   fileStorageGet,
   fileStorageSetCap,
 ] as const;
