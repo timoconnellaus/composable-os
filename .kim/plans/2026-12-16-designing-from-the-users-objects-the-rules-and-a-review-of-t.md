@@ -110,3 +110,25 @@ Next: redraw this job as one click-through, for the owner to try before any scre
 - Now and then: fix my payment card
 - Now and then: message the gym or my coach
 - Once: join for the first time
+
+## Programs and the timetable: the structure agreed (the owner, 2026-12-16)
+
+Replaces "a program belongs to the class" (ADR 1290's queue, stage 93 decisions 41 to 43) once the
+owner has tried the click-through; the ADRs and stage 99 are amended then, not before.
+
+- **Three things, none owning another.** A time on the timetable (class, day, start, length, area,
+  capacity, coach); a program (weeks and sessions, with no days); and a run: this program on these
+  times from this date. A program is reused later on other days without being changed.
+- **A class ("Strength") is a name its times share,** with a colour, an icon and a picture. It has no
+  page of its own to set up first. Memberships and passes still name it.
+- **From either end:** Add class on a day of the timetable, or Schedule a program onto the times
+  ticked (or a new one).
+- **A session goes to a day,** so every class that day does the same one; it can be changed.
+- **A time goes on when its program ends,** and then shows "No program". A time that never had one,
+  in a class whose other times have none, is never marked.
+- **What members see** is beside the form while it is set up: the day's list and the class, with
+  its colour, icon and picture. The member app's class row and class page need those three added.
+- One program on a time for now; the run is its own record, so a second can come later.
+- **To check:** whether the builder takes a program written week to week, with no end date.
+- The class's own page (mockup `a-class-page`) goes: its times are on the timetable, its name and
+  look in the menu of any of its times, its booking rules in Class settings.

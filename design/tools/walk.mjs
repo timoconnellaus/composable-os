@@ -20,7 +20,15 @@ await build({
   configFile: join(SCREENS, "vite.config.ts"),
   root: SCREENS,
   logLevel: "error",
-  resolve: { alias: [{ find: /^#\//, replacement: `${join(ROOT, "apps/app/src")}/` }] },
+  resolve: {
+    alias: [
+      { find: /^#\//, replacement: `${join(ROOT, "apps/app/src")}/` },
+      // The same icons once: the config names lucide-react's whole CommonJS file for the phone's.
+      { find: /^lucide-react-native$/, replacement: "lucide-react" },
+      // The brand a member's phone is drawn in inside the page.
+      { find: /^\.\.\/brand\.ts$/, replacement: join(SCREENS, "waiting/walks/brand.ts") },
+    ],
+  },
   build: {
     outDir: dir,
     emptyOutDir: true,
