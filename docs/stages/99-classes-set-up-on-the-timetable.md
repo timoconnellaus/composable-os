@@ -20,6 +20,12 @@ Status: **spec agreed (2026-12-16)**. The decisions below are the owner's answer
 class form interview and the classes rethink of 2026-12-16; he agreed the screens the same day.
 What this spec decides itself is listed under "Decided by this spec, open to override".
 
+**Steps 6 to 8 are on hold (2026-12-16).** Walking the job "set up a class with its times and
+program" through the agreed screens found that the Add a class sheet gives every ticked day the
+same session, and that the program is not part of adding a class. Those screens are redrawn and
+tried by the owner before they are built, and `classAdd` takes its session input from the result.
+Steps 1 to 5 go ahead otherwise.
+
 ## Goal
 
 The owner sets up and changes classes where he sees them: on the timetable. Today setting up one
@@ -242,9 +248,9 @@ parallel).
 - **Step 3** — not built — Adding a record in place from a relation pick
 - **Step 4** — not built — needs: step 2 — The coach off the weekly class, Class capacity, No coach, Today's item
 - **Step 5** — not built — needs: step 4 — The timetable's operations, dry runs and notices
-- **Step 6** — not built — needs: step 3, step 5 — The timetable changed in place
-- **Step 7** — not built — needs: step 6 — A class's page, with its program
-- **Step 8** — not built — needs: step 1, step 7 — The gym product's Classes slice
+- **Step 6** — not built — needs: step 3, step 5, the job redrawn and tried by the owner — The timetable changed in place
+- **Step 7** — not built — needs: step 6, the job redrawn and tried by the owner — A class's page, with its program
+- **Step 8** — not built — needs: step 1, step 7, the job redrawn and tried by the owner — The gym product's Classes slice
 - **Step 9** — not built — needs: step 8, frames agreed — Bookings as a queue, appointments on the day
 - **Step 10** — not built — needs: step 4, frames agreed — Coach gaps on the roster
 
