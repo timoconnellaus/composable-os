@@ -810,7 +810,6 @@ export const WORDS: Record<string, string> = {
   "gym.programs.builder.nothingToRedo": "Nothing to redo",
   "gym.programs.builder.nothingToUndo": "Nothing to undo",
   "gym.programs.builder.now": "now",
-  "gym.programs.builder.openCard": "{label} {name}",
   "gym.programs.builder.phaseChosen": "Week {n} in {phase}",
   "gym.programs.builder.phaseOfWeek": "Phase of week {n}",
   "gym.programs.builder.pill": "Session {n}, {name}",

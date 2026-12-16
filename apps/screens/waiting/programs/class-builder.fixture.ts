@@ -452,11 +452,11 @@ export const fixture = {
     },
   }),
   /** Frame 415142 (448102 dark): A2 open, its counted column's menu open. */
-  columnMenu: state(base, { open: ["0-1"], columnMenu: "0-1" }),
+  columnMenu: state(base, { columnMenu: "0-1" }),
   /** Frame 416502: A2 open, its ⋯ menu open. */
-  cardMenu: state(base, { open: ["0-1"], cardMenu: "0-1" }),
+  cardMenu: state(base, { cardMenu: "0-1" }),
   /** Frame 417893: A2 open on a phone. */
-  cardOpenPhone: state(base, { open: ["0-1"] }),
+  cardOpenPhone: state(base, {}),
   /** Frame 418960 (420276 phone): + Block open, Intervals' words shown. */
   blockKinds: state(base, { kinds: true, kindTip: "intervals" }),
   blockKindsPhone: state(base, { kinds: true }),

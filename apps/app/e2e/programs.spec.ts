@@ -328,8 +328,7 @@ test("a coach builds a class program and publishes it", async ({ page }) => {
   const card = builder.getByTestId("class-card").first();
   await expect(card).toContainText(rowName);
   await expect(builder.getByTestId("class-block").first()).toContainText("A");
-  // The card opens on its sets.
-  await card.getByRole("button", { name: `A1 ${rowName}` }).click();
+  // The card shows its sets, never a summary to open.
   await expect(card.getByTestId("set-table")).toBeVisible();
   // A class program carries no load (ADR 1300), not even for a lifted exercise.
   await expect(card.getByRole("columnheader", { name: "Load" })).toHaveCount(0);

@@ -1,9 +1,9 @@
 // The class program builder's session (stage 93 step 21, ADR 1300; gym.figcraft, Programs page,
 // "Class builder": the-session, a-card-open-its-column-menu, a-card-s-menu, block-its-kinds,
 // adding-in-place, nothing-matches-create, the-picker, the-warm-up-folded and -open,
-// an-empty-session). One session's warm-up, blocks and cards: a card is its summary
-// (`cardSummary`) and opens to its set table; a library progression is tinted, linked and folded
-// at first, a program's own is outlined; "+ Add exercise" searches where the card will go, with
+// an-empty-session). One session's warm-up, blocks and cards: a card shows its whole set table,
+// never a summary to open (the owner, 2026-12-16); a library progression is tinted, linked and
+// shows its levels, a program's own is outlined; "+ Add exercise" searches where the card will go, with
 // the full picker a tap away; "+ Block" offers each kind. It holds no rules: every change is one
 // of the pack client's pure functions over the session, handed up with the words that name it for
 // undo, and the host's schema says what a layout may hold.
@@ -201,8 +201,7 @@ export interface ClassBuilderShown {
     point: { x: number; y: number };
     springing?: DropTarget;
   };
-  /** Cards open (`block-item`), and the one whose ⋯ menu or counted column's menu is open. */
-  open?: string[];
+  /** The card (`block-item`) whose ⋯ menu or counted column's menu is open. */
   cardMenu?: string;
   columnMenu?: string;
   /** "+ Add exercise" searching where the card goes, with what is typed. */
@@ -422,18 +421,10 @@ export function SessionBody({
   empty: ReactNode;
 }) {
   const start = useShown();
-  const [open, setOpen] = useState<Set<string>>(() => new Set(start.open));
   const [coachNotes, setCoachNotes] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<AddTo | null>(start.adding ?? null);
   const [picker, setPicker] = useState<AddTo | null>(start.picker ?? null);
   const [kinds, setKinds] = useState(start.kinds ?? false);
-  const toggle = (key: string) =>
-    setOpen((was) => {
-      const next = new Set(was);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
   const pick = (to: AddTo, item: Item, name: string) => {
     onSession(withCard(session, to, item), changeWords.added(name));
     setAdding(null);
@@ -521,8 +512,6 @@ export function SessionBody({
                       at={key}
                       item={item}
                       rounds={rounds}
-                      open={open.has(key)}
-                      onToggle={() => toggle(key)}
                       coachNote={coachNotes.has(key)}
                       onCoachNote={() => setCoachNotes((was) => new Set(was).add(key))}
                       longPress={longPress}
@@ -1064,8 +1053,6 @@ function CardView({
   at,
   item,
   rounds,
-  open,
-  onToggle,
   coachNote,
   onCoachNote,
   longPress,
@@ -1080,8 +1067,6 @@ function CardView({
   at?: string;
   item: Item;
   rounds: number | null;
-  open: boolean;
-  onToggle: () => void;
   coachNote: boolean;
   onCoachNote: () => void;
   longPress: ReturnType<typeof useLongPress>;
@@ -1102,8 +1087,6 @@ function CardView({
   const p = prescriptionOf(item);
   const summary = p ? cardSummary(p, rounds !== null) : null;
   const rest = restOfItem(item);
-  // A program's own progression shows its levels; a library one opens to them.
-  const shown = own || open;
   if (replacing) return <>{replacing}</>;
   return (
     <div
@@ -1113,7 +1096,6 @@ function CardView({
       )}
       data-testid="class-card"
       data-label={item.label}
-      data-open={shown || undefined}
       {...longPress}
     >
       <div className="flex items-start gap-3 self-stretch">
@@ -1121,14 +1103,7 @@ function CardView({
           {item.label}
         </span>
         <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-          <Pressable
-            className="flex items-center gap-1.5 text-left text-base leading-6 font-semibold text-foreground"
-            press={{
-              onClick: onToggle,
-              "aria-expanded": shown,
-              "aria-label": t("gym.programs.builder.openCard", { label: item.label, name }),
-            }}
-          >
+          <span className="flex items-center gap-1.5 text-base leading-6 font-semibold text-foreground">
             {name}
             {library ? (
               <LinkIcon
@@ -1136,21 +1111,17 @@ function CardView({
                 aria-label={t("gym.programs.builder.fromTheLibrary")}
               />
             ) : null}
-          </Pressable>
-          {rest !== undefined || open ? (
-            <RestClock
-              rest={rest}
-              onRest={(seconds) =>
-                onChange(
-                  withItemRest(item, seconds),
-                  t("gym.programs.builder.restChanged", { name, rest: restText(seconds ?? 0) }),
-                )
-              }
-            />
-          ) : null}
-          {library || own ? (
-            <LevelBars count={item.levels.length} solid={library} wide={shown} />
-          ) : null}
+          </span>
+          <RestClock
+            rest={rest}
+            onRest={(seconds) =>
+              onChange(
+                withItemRest(item, seconds),
+                t("gym.programs.builder.restChanged", { name, rest: restText(seconds ?? 0) }),
+              )
+            }
+          />
+          {library || own ? <LevelBars count={item.levels.length} solid={library} wide /> : null}
         </div>
         <CardMenu
           defaultOpen={at !== undefined && start.cardMenu === at}
@@ -1158,17 +1129,14 @@ function CardView({
           rounds={rounds}
           name={name}
           onChange={onChange}
-          onCoachNote={() => {
-            onCoachNote();
-            if (!open) onToggle();
-          }}
+          onCoachNote={onCoachNote}
           onRemove={onRemove}
           onDuplicate={onDuplicate}
           onReplace={onReplace}
           onSaveToLibrary={() => setSaving(true)}
         />
       </div>
-      {p && open && item.kind === "all" ? (
+      {p && item.kind === "all" ? (
         <OpenCard
           columnMenu={at !== undefined && start.columnMenu === at}
           p={p}
@@ -1184,10 +1152,10 @@ function CardView({
           {summary.text}
         </span>
       ) : null}
-      {(library || own) && shown ? (
+      {library || own ? (
         <LevelTable item={item} name={name} inRounds={rounds !== null} onChange={onChange} />
       ) : null}
-      {own && shown ? (
+      {own ? (
         addingLevel ? (
           <ExerciseSearch
             programs={programs}
