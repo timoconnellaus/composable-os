@@ -111,7 +111,7 @@ click opens the comment box at that spot; pins already made on this screen are n
 coloured by state; a side panel lists every comment not done, those waiting for you first, then by
 screen, each opening its screen with its pin. The Review button's count is the comments waiting for
 you. A pin opens its comment: the thread, the state, and the owner's Done and Reopen.
-While review mode is on, clicks pin and do not press.
+While review mode is on, clicks pin and do not press. (Changed by the owner, 2026-12-16: with review mode on, the pins and the panel show and the page works as usual; holding Option, Alt elsewhere, outlines what is under the pointer and a click pins. On a touch screen a tap pins.)
 
 **Review mode, phone** (steps 6 and 7, later). A Review row in the app's menu, shown under the
 same rule. Turned on: a bar across the top with the count of open comments and Turn off; a tap shows
