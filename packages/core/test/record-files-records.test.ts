@@ -85,9 +85,14 @@ const as = (user: ActingUser, actor: Actor = "human", extra: Record<string, unkn
   } as never);
 
 /** A run of the pack's own tool that `calledBy` called, as the runtime describes it. */
-const asTool = (calledBy: { account: string; actor: string } | undefined, extension = id) =>
+const asTool = (
+  calledBy: { account: string; actor: string } | undefined,
+  extension = id,
+  standing?: "ai",
+) =>
   context(admin, {
     actor: "extension",
+    ...(standing ? { markStanding: standing } : {}),
     origin: { surface: "extension", extensionId: extension },
     media: store,
     extension: {
@@ -210,6 +215,14 @@ describe("attaching", () => {
       const refused = await refusal(shot({ picture: again }, asTool(calledBy)));
       expect(refused.details).toMatchObject({ rule: "file_person" });
     }
+    // A run that stands as an AI's is never a person's act, whoever called the tool.
+    expect(
+      (
+        await refusal(
+          shot({ picture: again }, asTool({ account: author.id, actor: "human" }, id, "ai")),
+        )
+      ).details,
+    ).toMatchObject({ rule: "file_person" });
     // Another person's upload through their tool call: not theirs to attach.
     const theirs = await upload(other);
     expect(

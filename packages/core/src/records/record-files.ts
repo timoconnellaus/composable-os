@@ -25,7 +25,7 @@ export function fileFieldsOf(object: ObjectDefinition): FieldDefinition[] {
  * The account whose waiting upload a write may attach (ADR 0834: a person attaches what they
  * uploaded; no AI actor attaches what a person uploaded): a person's own call, or a tool of the
  * object's own extension that a person called (`ctx.extension.tool.calledBy`, the pipeline's
- * verified caller, never the input). Anyone else is refused.
+ * verified caller, never the input) and that does not stand as an AI's. Anyone else is refused.
  */
 function uploaderOf(ctx: HandlerContext, object: ObjectDefinition, field: string): string {
   if (ctx.actor === "human" && ctx.principal.kind === "staff") return ctx.user.id;
@@ -33,7 +33,9 @@ function uploaderOf(ctx: HandlerContext, object: ObjectDefinition, field: string
   if (
     ctx.actor === "extension" &&
     ctx.extension?.id === object.extension &&
-    called?.actor === "human"
+    called?.actor === "human" &&
+    // A run that stands as an AI's (ADR 0590) is never a person's act, whoever called the tool.
+    ctx.markStanding !== "ai"
   ) {
     return called.account;
   }
