@@ -766,6 +766,542 @@
           "waiting": 1
         }
       }
+    },
+    {
+      "folder": "gym/programs-changes",
+      "name": "bank-with-progressions",
+      "title": "Exercise bank \u00b7 with progressions",
+      "view": "apps/screens/waiting/programs/bank-progressions.tsx#BankProgressionsView",
+      "fixture": "apps/screens/waiting/programs/bank-progressions.fixture.ts#both",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 800,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": null,
+        "tabs": [
+          {
+            "label": "Programs",
+            "current": false
+          },
+          {
+            "label": "Exercise bank",
+            "current": true
+          },
+          {
+            "label": "Coverage",
+            "current": false
+          },
+          {
+            "label": "Member profiles",
+            "current": false
+          },
+          {
+            "label": "Coaches",
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "folder": "gym/programs-changes",
+      "name": "bank-progressions-only",
+      "title": "Exercise bank \u00b7 progressions",
+      "view": "apps/screens/waiting/programs/bank-progressions.tsx#BankProgressionsView",
+      "fixture": "apps/screens/waiting/programs/bank-progressions.fixture.ts#progressions",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 800,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": null,
+        "tabs": [
+          {
+            "label": "Programs",
+            "current": false
+          },
+          {
+            "label": "Exercise bank",
+            "current": true
+          },
+          {
+            "label": "Coverage",
+            "current": false
+          },
+          {
+            "label": "Member profiles",
+            "current": false
+          },
+          {
+            "label": "Coaches",
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "folder": "gym/programs-changes",
+      "name": "bank-a-progression-open",
+      "title": "Exercise bank \u00b7 a progression open",
+      "view": "apps/screens/waiting/programs/bank-progressions.tsx#BankProgressionsView",
+      "fixture": "apps/screens/waiting/programs/bank-progressions.fixture.ts#open",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 800,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": null,
+        "tabs": [
+          {
+            "label": "Programs",
+            "current": false
+          },
+          {
+            "label": "Exercise bank",
+            "current": true
+          },
+          {
+            "label": "Coverage",
+            "current": false
+          },
+          {
+            "label": "Member profiles",
+            "current": false
+          },
+          {
+            "label": "Coaches",
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "folder": "gym/programs-changes",
+      "name": "bank-with-progressions-phone",
+      "title": "Exercise bank \u00b7 phone",
+      "view": "apps/screens/waiting/programs/bank-progressions.tsx#BankProgressionsView",
+      "fixture": "apps/screens/waiting/programs/bank-progressions.fixture.ts#phone",
+      "brand": "Gym",
+      "chrome": {
+        "width": 390,
+        "height": 844,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": null,
+        "tabs": [
+          {
+            "label": "Programs",
+            "current": false
+          },
+          {
+            "label": "Exercise bank",
+            "current": true
+          },
+          {
+            "label": "Coverage",
+            "current": false
+          },
+          {
+            "label": "Member profiles",
+            "current": false
+          },
+          {
+            "label": "Coaches",
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "folder": "gym/programs-changes",
+      "name": "who-has-a-program",
+      "title": "Programs \u00b7 who has it",
+      "view": "apps/screens/waiting/programs/who-has-it.tsx#WhoHasItView",
+      "fixture": "apps/screens/waiting/programs/who-has-it.fixture.ts#open",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 800,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": null,
+        "tabs": [
+          {
+            "label": "Programs",
+            "current": true
+          },
+          {
+            "label": "Exercise bank",
+            "current": false
+          },
+          {
+            "label": "Coverage",
+            "current": false
+          },
+          {
+            "label": "Member profiles",
+            "current": false
+          },
+          {
+            "label": "Coaches",
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "folder": "gym/programs-changes",
+      "name": "who-has-a-class-program",
+      "title": "Programs \u00b7 who has a class program",
+      "view": "apps/screens/waiting/programs/who-has-it.tsx#WhoHasItView",
+      "fixture": "apps/screens/waiting/programs/who-has-it.fixture.ts#aClass",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 800,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": null,
+        "tabs": [
+          {
+            "label": "Programs",
+            "current": true
+          },
+          {
+            "label": "Exercise bank",
+            "current": false
+          },
+          {
+            "label": "Coverage",
+            "current": false
+          },
+          {
+            "label": "Member profiles",
+            "current": false
+          },
+          {
+            "label": "Coaches",
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "folder": "gym/programs-changes",
+      "name": "members-with-programs",
+      "title": "Members \u00b7 with their programs",
+      "view": "apps/screens/waiting/programs/members-programs.tsx#MembersProgramsView",
+      "fixture": "apps/screens/waiting/programs/members-programs.fixture.ts#main",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 800,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": null,
+        "tabs": [
+          {
+            "label": "Everyone",
+            "current": true
+          },
+          {
+            "label": "To sort",
+            "current": false
+          },
+          {
+            "label": "Memberships",
+            "current": false
+          },
+          {
+            "label": "Passes",
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "folder": "gym/programs-changes",
+      "name": "members-needing-a-program",
+      "title": "Members \u00b7 no program or ending soon",
+      "view": "apps/screens/waiting/programs/members-programs.tsx#MembersProgramsView",
+      "fixture": "apps/screens/waiting/programs/members-programs.fixture.ts#needsOne",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 800,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": null,
+        "tabs": [
+          {
+            "label": "Everyone",
+            "current": true
+          },
+          {
+            "label": "To sort",
+            "current": false
+          },
+          {
+            "label": "Memberships",
+            "current": false
+          },
+          {
+            "label": "Passes",
+            "current": false
+          }
+        ]
+      }
     }
   ]
 }
