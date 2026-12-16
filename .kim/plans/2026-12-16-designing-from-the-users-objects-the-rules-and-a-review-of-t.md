@@ -146,3 +146,14 @@ to 43) and stage 99 are amended once the owner has tried the click-through, not 
 - **What members see** is beside the form: the timetable and the class, in the class's colour and icon.
 - **Open:** whether members see the day's programming before the class.
 - The class's own page (mockup `a-class-page`) goes; its booking rules are in Class settings.
+
+## Four ideas for a simpler start (2026-12-17)
+
+The owner found the one form complicated: it should feel like planning out the year or the next six
+months. Four subagents each drew the same story from a different start, without seeing the click-through
+(.kim/mockups/gym/class-ideas): the year above and the week below; a wall planner with zoom levels; weeks
+that carry on until something else is written; weeks down and classes across, as teachers plan. All four
+dropped the set-up form, set times by pressing the calendar or a short box, and kept the one question on a
+move ("just this Monday, or every Monday from here"). Recommended: the first, with the third's way of
+writing exercises. Not chosen yet by the owner. No idea drew cancelling a date, ending a class or moving a
+class to another weekday.
