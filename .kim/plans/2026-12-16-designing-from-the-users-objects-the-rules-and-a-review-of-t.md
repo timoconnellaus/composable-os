@@ -135,6 +135,7 @@ and stage 99 are amended once the owner has tried the click-through, not before.
 - **Views** change the layout, never the facts: Day, Week and List for staff (Day and List on a
   phone), Day and List for members. Every class shows its program, coach and bookings, with No
   program and No coach in red. Staff also have Plan: every class's programs by the week.
+  Today goes back to today in every view (the owner, 2026-12-16).
 - **What members see** is beside the form while it is set up. A block is titled by the class, with its
   program and coach under it, in its type's colour and icon. This replaces the member app's Classes
   list and the website's.

@@ -254,6 +254,9 @@ export function SetUpAClass({ start }: { start: Gym }) {
         count={false}
         actions={
           <>
+            <Button className="h-9 max-md:hidden" variant="outline" onClick={() => setDate(TODAY)}>
+              Today
+            </Button>
             <Button
               className="size-9"
               size="icon"
@@ -292,6 +295,14 @@ export function SetUpAClass({ start }: { start: Gym }) {
             <ToggleGroupItem value="list">List</ToggleGroupItem>
             <ToggleGroupItem value="plan">Plan</ToggleGroupItem>
           </ToggleGroup>
+          {/* A phone's header has no room for it. */}
+          <Button
+            className="ml-auto h-9 md:hidden"
+            variant="outline"
+            onClick={() => setDate(TODAY)}
+          >
+            Today
+          </Button>
           {view === "day" ? (
             <ToggleGroup
               type="single"
