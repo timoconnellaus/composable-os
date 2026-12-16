@@ -4807,12 +4807,13 @@
         "snapshotOf": "madeBy",
         "type": "text"
       },
-      "picture": {
-        "description": "The picture of the screen with the pin: a record file's id (fil_…).",
+      "screenshot": {
+        "agentReads": "testEnvironment",
+        "description": "The picture of the screen with the pin, kept with the comment: served to whoever may read the comment, and read by an agent on a test environment only.",
         "internal": true,
         "label": "Picture",
         "readOnly": true,
-        "type": "text"
+        "type": "file"
       },
       "whatChanged": {
         "description": "What the fix changed, said when the comment is moved to fixed.",
