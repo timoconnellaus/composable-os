@@ -1,6 +1,6 @@
 // Stage 98 step 3 (ADR 1320) end to end, one journey: on local development an admin opens the New
 // weekly class dialog, turns review mode on with its keys (an open dialog takes the pointer from
-// the top bar), hovers the Coach field and sees its name, pins a comment there, and finds it in
+// the top bar), holds Option over the Coach field and sees its name, pins a comment there, and finds it in
 // the side panel with its chain, width, theme and role; the comment is kept with what the screen
 // was, and the admin marks it done.
 import { type APIRequestContext, expect, test } from "@playwright/test";
@@ -51,10 +51,15 @@ test("an admin pins a review comment on the weekly class form's Coach field, the
   await page.keyboard.press("ControlOrMeta+Period");
   const coach = byName(dialog, "field:bookings.series.staffMember");
   await coach.hover();
+  // Without Option the page works as usual: no outline, nothing pinned.
+  await expect(page.getByText("field:bookings.series.staffMember", { exact: true })).toHaveCount(0);
+  await page.keyboard.down("Alt");
+  await coach.hover({ position: { x: 20, y: 10 } });
   await expect(page.getByText("field:bookings.series.staffMember", { exact: true })).toBeVisible();
 
-  // A click pins, and does not press: the dialog stays open.
-  await coach.click();
+  // With Option held a click pins, and does not press: the dialog stays open.
+  await coach.click({ modifiers: ["Alt"] });
+  await page.keyboard.up("Alt");
   await page.getByRole("textbox", { name: "Comment" }).fill(words);
   await page.getByRole("button", { name: "Pin comment" }).click();
   await expect(dialog).toBeVisible();

@@ -238,15 +238,21 @@ function ReviewLayer({ comments, role }: { comments: ReviewComment[]; role: stri
   draftRef.current = draft;
   usePageTick();
 
-  // While review mode is on, the page is pinned, not pressed. Its own parts work as usual, and a
-  // dialog open on the page neither closes nor takes their focus back (Radix listens on the
-  // document; these run first, on the window).
+  // While review mode is on, the pins and the panel show and the page works as usual. Held
+  // down, Option (Alt) pins: the element under the pointer is outlined with its name, and a click
+  // pins a comment there instead of pressing. On a touch screen, with no such key, a tap pins.
+  // Review mode's own parts always work, and a dialog open on the page neither closes nor takes
+  // their focus back (Radix listens on the document; these run first, on the window).
   useEffect(() => {
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    const pinning = (event: { altKey: boolean }) => touch || event.altKey;
+    let last: EventTarget | null = null;
     const block = (event: Event) => {
       if (inUi(event.target)) {
         event.stopPropagation();
         return;
       }
+      if (!pinning(event as MouseEvent)) return;
       event.preventDefault();
       event.stopPropagation();
     };
@@ -256,19 +262,27 @@ function ReviewLayer({ comments, role }: { comments: ReviewComment[]; role: stri
     const focusOut = (event: FocusEvent) => {
       if (inUi(event.relatedTarget)) event.stopPropagation();
     };
+    // Option pressed or let go: the outline follows it, where the pointer already is.
+    const alt = (event: KeyboardEvent) => {
+      if (event.key !== "Alt" || draftRef.current) return;
+      setHover(event.type === "keydown" ? targetOf(last) : null);
+    };
+    const away = () => setHover(null);
     // Escape in review mode's parts closes the comment box, and nothing under it (a dialog).
     const key = (event: KeyboardEvent) => {
+      alt(event);
       if (event.key !== "Escape" || !inUi(event.target)) return;
       event.stopPropagation();
       event.preventDefault();
       if (draftRef.current) setDraft(null);
     };
     const move = (event: PointerEvent) => {
+      last = event.target;
       if (draftRef.current) return;
-      setHover(targetOf(event.target));
+      setHover(pinning(event) ? targetOf(event.target) : null);
     };
     const click = (event: MouseEvent) => {
-      if (inUi(event.target)) return;
+      if (inUi(event.target) || !pinning(event)) return;
       event.preventDefault();
       event.stopPropagation();
       const target = targetOf(event.target);
@@ -295,6 +309,8 @@ function ReviewLayer({ comments, role }: { comments: ReviewComment[]; role: stri
     for (const type of own) window.addEventListener(type, ownOnly, options);
     window.addEventListener("focusout", focusOut, options);
     window.addEventListener("keydown", key, options);
+    window.addEventListener("keyup", alt, options);
+    window.addEventListener("blur", away);
     window.addEventListener("pointermove", move, options);
     window.addEventListener("click", click, options);
     return () => {
@@ -302,6 +318,8 @@ function ReviewLayer({ comments, role }: { comments: ReviewComment[]; role: stri
       for (const type of own) window.removeEventListener(type, ownOnly, options);
       window.removeEventListener("focusout", focusOut, options);
       window.removeEventListener("keydown", key, options);
+      window.removeEventListener("keyup", alt, options);
+      window.removeEventListener("blur", away);
       window.removeEventListener("pointermove", move, options);
       window.removeEventListener("click", click, options);
     };
