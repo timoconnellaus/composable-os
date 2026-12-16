@@ -448,7 +448,7 @@ export function AddSheet({
   gym,
   day,
   from,
-  program,
+  program: opened,
   onAdd,
   onClose,
 }: {
@@ -470,25 +470,22 @@ export function AddSheet({
   const [area, setArea] = useState("The floor");
   const [capacity, setCapacity] = useState("14");
   const [date, setDate] = useState(from);
-  const [each, setEach] = useState<boolean>();
-  const [one, setOne] = useState<Pick | undefined>(program);
-  const [perDay, setPerDay] = useState<Record<number, Pick>>({});
+  const [one, setOne] = useState<Pick | undefined>(opened);
   const [sessions, setSessions] = useState<Record<number, number>>({});
 
   const title = choice === NEW ? name.trim() : choice;
   const on = once ? [weekdayOf(date)] : days;
+  // One setup puts one program on its days. Untouched, it is what the class already runs on those
+  // days, when that is one program.
   const usual = on.map((d) => usualPick(gym, choice, d, date));
-  const differs = new Set(usual.map((u) => u.value)).size > 1;
-  const split = on.length > 1 && (each ?? (!one && differs));
-  const shared = one ?? usual.find((u) => u.value !== NONE) ?? noPick;
-  const picks = on.map((d, i) => {
-    const pick = split ? (perDay[d] ?? usual[i] ?? noPick) : shared;
-    const p = programOf(gym, pick.value);
-    return {
-      ...pick,
-      session: p && p.sessions.length > 1 ? (sessions[d] ?? sessionFor(gym, p, d, i)) : 0,
-    };
-  });
+  const same = new Set(usual.map((u) => u.value)).size === 1 ? usual[0] : undefined;
+  const pick = one ?? same ?? noPick;
+  const program = programOf(gym, pick.value);
+  const picks = on.map((d, i) => ({
+    ...pick,
+    session:
+      program && program.sessions.length > 1 ? (sessions[d] ?? sessionFor(gym, program, d, i)) : 0,
+  }));
   const existing = gym.classes.find((c) => c.name === title);
   const cls: GymClass = existing ?? { ...look, name: title || "Class name" };
   const added: Added = { cls, days: on, once, starts, length, area, capacity, from: date, picks };
@@ -499,7 +496,7 @@ export function AddSheet({
     Boolean(starts && date) &&
     Number(length) > 0 &&
     Number(capacity) > 0 &&
-    picks.every(named);
+    named(pick);
 
   return (
     <SetUpSheet
@@ -516,6 +513,16 @@ export function AddSheet({
         />
       }
     >
+      <ProgramPick
+        id="program"
+        label="Program"
+        pick={pick}
+        programs={gym.programs}
+        onPick={(p) => {
+          setOne(p);
+          setSessions({});
+        }}
+      />
       <Field className="grid gap-1.5">
         <FieldLabel htmlFor="class">Class</FieldLabel>
         <Select
@@ -589,63 +596,20 @@ export function AddSheet({
         <Text id="starts" label="Starts" type="time" value={starts} onValue={setStarts} />
         <Text id="length" label="Minutes" type="number" value={length} onValue={setLength} />
       </div>
-      <div className="flex flex-col gap-3">
-        {on.length > 1 ? (
-          <Field className="grid gap-1.5">
-            <FieldLabel>Program</FieldLabel>
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              className="w-full"
-              value={split ? "each" : "same"}
-              onValueChange={(v) => v && setEach(v === "each")}
-            >
-              <ToggleGroupItem value="same" className="min-w-0 flex-1 px-1">
-                Same every day
-              </ToggleGroupItem>
-              <ToggleGroupItem value="each" className="min-w-0 flex-1 px-1">
-                Different each day
-              </ToggleGroupItem>
-            </ToggleGroup>
-          </Field>
-        ) : null}
-        {split ? (
-          on.map((d, i) => (
-            <ProgramPick
-              key={d}
-              id={`program-${d}`}
-              label={LONG[d] ?? ""}
-              pick={perDay[d] ?? usual[i] ?? noPick}
-              programs={gym.programs}
-              onPick={(p) => setPerDay((all) => ({ ...all, [d]: p }))}
-            />
-          ))
-        ) : (
-          <ProgramPick
-            id="program"
-            label={on.length > 1 ? "Every day" : "Program"}
-            pick={shared}
-            programs={gym.programs}
-            onPick={(p) => {
-              setOne(p);
-              setSessions({});
-            }}
-          />
-        )}
-        {on.map((d, i) => {
-          const p = programOf(gym, picks[i]?.value);
-          return p && p.sessions.length > 1 ? (
+      {program && program.sessions.length > 1 ? (
+        <div className="flex flex-col gap-3">
+          {on.map((d, i) => (
             <SessionPick
               key={d}
               id={`session-${d}`}
               label={LONG[d] ?? ""}
-              program={p}
+              program={program}
               session={picks[i]?.session ?? 0}
-              onSession={(s) => setSessions((all) => ({ ...all, [d]: s }))}
+              onSession={(x) => setSessions((all) => ({ ...all, [d]: x }))}
             />
-          ) : null;
-        })}
-      </div>
+          ))}
+        </div>
+      ) : null}
       <div className="grid grid-cols-2 gap-3 pb-4">
         <AreaPick value={area} onValue={setArea} />
         <Text

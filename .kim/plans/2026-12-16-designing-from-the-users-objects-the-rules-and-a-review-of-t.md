@@ -123,6 +123,8 @@ owner has tried the click-through; the ADRs and stage 99 are amended then, not b
   page of its own to set up first. Memberships and passes still name it.
 - **From either end:** Add class on a day of the timetable, or Schedule a program onto the times
   ticked (or a new one).
+- **One setup is one program on its days** ("front levers on Mon, Wed, Fri"); pull-ups is another
+  setup. No form puts different programs on different days (the owner, 2026-12-16).
 - **A session goes to a day,** so every class that day does the same one; it can be changed.
 - **A time goes on when its program ends,** and then shows "No program". A time that never had one,
   in a class whose other times have none, is never marked.
