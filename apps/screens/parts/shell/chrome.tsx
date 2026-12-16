@@ -7,6 +7,7 @@ import { PlaceTabs } from "@composable-os/ui/components/app-shell";
 import { Avatar, AvatarFallback } from "@composable-os/ui/components/avatar";
 import { Button } from "@composable-os/ui/components/button";
 import { Kbd } from "@composable-os/ui/components/kbd";
+import { ReviewToggle } from "@composable-os/ui/components/review";
 import { SidebarMenuButton, SidebarProvider } from "@composable-os/ui/components/sidebar";
 import {
   SliceLink,
@@ -27,7 +28,6 @@ import {
   SparklesIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { ReviewToggle } from "@composable-os/ui/components/review";
 
 interface Row {
   label: string;
