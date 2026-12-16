@@ -111,7 +111,10 @@ const commentOut = z.object({
   picture: z
     .string()
     .nullable()
-    .describe("The picture of the screen: a record file's id, served at /api/files/<id>"),
+    .describe(
+      "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may " +
+        "read the comment; an agent reads it with file.read, on a test environment only",
+    ),
   whatChanged: z.string().nullable().describe("What the fix changed, said when it was fixed"),
   waiting: z
     .boolean()
@@ -164,7 +167,7 @@ function commentOf(record: HostRecord): CommentOut {
     role: text(v.role),
     madeBy: text(v.madeBy),
     madeByName: text(v.madeByName),
-    picture: text(v.picture),
+    picture: text(v.screenshot),
     whatChanged: text(v.whatChanged),
     // As the object's `waiting` formula says, read from the same fields.
     waiting: v.lastReplyAsks === true && state !== "done",
@@ -191,8 +194,9 @@ export const commentAdd = defineTool({
     "what is wrong (words), the element's chain of names from the screen down (ADR 1320: " +
     "screen:…, dialog:…, field:…), where on the element the pin is, the screen's address, " +
     "width, theme and platform, the role the reviewer is signed in with, the console errors and " +
-    "failed requests just before (the last 20 of each), and the picture of the screen (a record " +
-    "file's id). It starts open. Only on a test environment. Returns the comment.",
+    "failed requests just before (the last 20 of each), and the picture of the screen (the id " +
+    "of a record file the caller uploaded, which the comment then keeps). It starts open. Only " +
+    "on a test environment. Returns the comment.",
   input: z.object({
     words: z.string().trim().min(1).max(5000).describe("What is wrong, in the reviewer's words"),
     chain: z
@@ -236,7 +240,10 @@ export const commentAdd = defineTool({
       .startsWith("fil_")
       .max(64)
       .optional()
-      .describe("The picture of the screen with the pin: the id of the record file uploaded"),
+      .describe(
+        "The picture of the screen with the pin: the id of the record file you uploaded " +
+          "(POST /api/files), not yet attached to anything. The host attaches it to the comment",
+      ),
   }),
   output: commentOut,
   permission: REVIEW,
@@ -282,7 +289,8 @@ export const commentAdd = defineTool({
         role: input.role ?? null,
         madeBy: who.userId,
         madeByName: who.name,
-        picture: input.picture ?? null,
+        // The reviewer's upload: the host attaches it to this comment, or refuses the write.
+        screenshot: input.picture ?? null,
         lastReplyAsks: false,
         ...touched("added", who.byAgent, now),
       },
