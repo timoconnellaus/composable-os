@@ -17,6 +17,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { changesSince, notFixed, WAIT_SECONDS } from "./changes.ts";
 import type { AgentHost } from "./connection.ts";
 import { changesText, listLine } from "./format.ts";
+import { pictureFiles } from "./pictures.ts";
 import { type ReviewState, STATE_DIR } from "./state.ts";
 
 export const HOOK_EVENTS = { PostToolUse: "post-tool-use", Stop: "stop" } as const;
@@ -211,7 +212,8 @@ export async function postToolUse(stdin: string, deps: HookDeps): Promise<object
   try {
     const look = (async () => {
       host = await deps.connect(review.host);
-      return changesSince(host, state.cursor(), 0);
+      const changes = await changesSince(host, state.cursor(), 0);
+      return { ...changes, pictures: await pictureFiles(host, state, changes.changes) };
     })();
     const got = await Promise.race([
       look,
@@ -230,7 +232,7 @@ export async function postToolUse(stdin: string, deps: HookDeps): Promise<object
     return {
       hookSpecificOutput: {
         hookEventName: "PostToolUse",
-        additionalContext: changesText(got.changes, review.host, got.replies),
+        additionalContext: changesText(got.changes, review.host, got.replies, got.pictures),
       },
     };
   } catch (error) {
@@ -292,7 +294,8 @@ export async function stop(stdin: string, deps: HookDeps): Promise<StopResult> {
       if (got.cursor && got.cursor !== state.cursor()) state.saveCursor(got.cursor);
       if (got.changes.length) {
         state.saveLastError(null);
-        return { code: 2, text: changesText(got.changes, review.host, got.replies) };
+        const pictures = await pictureFiles(host, state, got.changes);
+        return { code: 2, text: changesText(got.changes, review.host, got.replies, pictures) };
       }
     }
     return {

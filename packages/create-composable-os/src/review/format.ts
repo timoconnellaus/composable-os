@@ -81,14 +81,24 @@ function screenLine(c: Comment): string {
   return parts.join(", ");
 }
 
-/** A comment's details: what was said, where, and on what screen. */
-export function commentDetails(c: Comment, host: string): string {
+/** Saved pictures by their id (pictures.ts): a path the agent opens. */
+export type PictureFiles = ReadonlyMap<string, string>;
+
+const NO_PICTURES: PictureFiles = new Map();
+
+/**
+ * A comment's details: what was said, where, and on what screen. Its picture is the saved file
+ * when there is one, else its address on the host.
+ */
+export function commentDetails(c: Comment, host: string, pictures = NO_PICTURES): string {
   const lines = [quoted(c.words)];
   if (c.chain.length) lines.push(`  element: ${c.chain.join(" › ")}`);
   if (c.address) lines.push(`  url: ${c.address}`);
   const screen = screenLine(c);
   if (screen) lines.push(`  screen: ${screen}`);
-  if (c.picture) lines.push(`  picture: ${c.picture} (${pictureUrl(host, c.picture)})`);
+  const saved = c.picture ? pictures.get(c.picture) : undefined;
+  if (saved) lines.push(`  picture: ${saved}`);
+  else if (c.picture) lines.push(`  picture: ${c.picture} (${pictureUrl(host, c.picture)})`);
   if (c.whatChanged && c.state === "fixed") lines.push(`  what changed: ${c.whatChanged}`);
   return lines.join("\n");
 }
@@ -100,7 +110,12 @@ export function listLine(c: Comment): string {
 }
 
 /** What one change from commentWait says happened, with the reply that made it when it matters. */
-export function changeText(c: Comment, host: string, reply: Reply | null): string {
+export function changeText(
+  c: Comment,
+  host: string,
+  reply: Reply | null,
+  pictures = NO_PICTURES,
+): string {
   const head = (what: string) => `${what} ${c.id} (${STATE_WORDS[c.state]})`;
   switch (c.lastChange) {
     case "answered":
@@ -116,11 +131,11 @@ export function changeText(c: Comment, host: string, reply: Reply | null): strin
       ].join("\n");
     }
     case "moved":
-      if (c.state === "open") return `${head("Reopened")}\n${commentDetails(c, host)}`;
+      if (c.state === "open") return `${head("Reopened")}\n${commentDetails(c, host, pictures)}`;
       if (c.state === "done") return `${head("Marked done by the reviewer:")} ${c.title ?? ""}`;
       return `${head("Moved")} ${c.title ?? ""}`;
     default:
-      return `${head("New comment")}\n${commentDetails(c, host)}`;
+      return `${head("New comment")}\n${commentDetails(c, host, pictures)}`;
   }
 }
 
@@ -129,20 +144,21 @@ export function changesText(
   changes: Comment[],
   host: string,
   replies: ReadonlyMap<string, Reply | null>,
+  pictures = NO_PICTURES,
 ): string {
   const count = changes.length === 1 ? "1 change" : `${changes.length} changes`;
   return [
     `Review (${host}): ${count}.`,
-    ...changes.map((c) => changeText(c, host, replies.get(c.id) ?? null)),
+    ...changes.map((c) => changeText(c, host, replies.get(c.id) ?? null, pictures)),
     'Read one with `cos review show <id>`; move it with `cos review move <id> seen|working|fixed`; ask with `cos review ask <id> "<question>"`.',
   ].join("\n\n");
 }
 
 /** A comment with its thread, console errors and failed requests, for `cos review show`. */
-export function showText(c: CommentWithThread, host: string): string {
+export function showText(c: CommentWithThread, host: string, pictures = NO_PICTURES): string {
   const lines = [
     `${c.id} (${STATE_WORDS[c.state]})${c.waiting ? ", waiting for the reviewer's answer" : ""}`,
-    commentDetails(c, host),
+    commentDetails(c, host, pictures),
   ];
   if (c.pin)
     lines.push(

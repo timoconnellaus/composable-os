@@ -70,6 +70,8 @@ function fakeHost(options: {
   waits?: { changes: Comment[]; cursor: string; more?: boolean }[];
   list?: Comment[];
   thread?: CommentWithThread;
+  /** The pictures file.read answers (a test environment); without, it refuses (a live host). */
+  files?: Record<string, { type: string; bytes: Uint8Array }>;
 }) {
   const calls: { operation: string; input: Record<string, unknown>; reason?: string }[] = [];
   const waits = [...(options.waits ?? [])];
@@ -97,6 +99,22 @@ function fakeHost(options: {
             waiting: input.asks === true,
           }),
           reply: null,
+        } as T;
+      }
+      if (operation === "file.read") {
+        if (!options.files) {
+          throw new HostRefused(
+            "file.read runs only on a test environment, not on a live one",
+            "forbidden",
+          );
+        }
+        const file = options.files[String(input.id)];
+        if (!file) throw new HostRefused("Not found", "not_found");
+        return {
+          id: input.id,
+          type: file.type,
+          bytes: file.bytes.byteLength,
+          base64: Buffer.from(file.bytes).toString("base64"),
         } as T;
       }
       throw new HostRefused(`No operation named "${operation}"`, "unknown_operation");
@@ -203,6 +221,22 @@ describe("cos review wait", () => {
     expect(again.out).toBe(`Nothing new on ${HOST}.`);
   });
 
+  it("on a test environment, saves the picture and prints its path", async () => {
+    const { root } = openReview();
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const { host, calls } = fakeHost({
+      waits: [{ changes: [comment("fbc_1")], cursor: "c1" }],
+      files: { fil_abc: { type: "image/jpeg", bytes } },
+    });
+    const result = await review(root, ["wait", "--timeout", "5"], host);
+    const path = join(root, ".cos", "review", "pictures", "fil_abc.jpg");
+    expect(result.out).toContain(`picture: ${path}`);
+    expect(new Uint8Array(readFileSync(path))).toEqual(bytes);
+    expect(calls.filter((c) => c.operation === "file.read")).toEqual([
+      { operation: "file.read", input: { id: "fil_abc" } },
+    ]);
+  });
+
   it("reads every page the host has, and shows a comment changed twice once", async () => {
     const { root, state } = openReview();
     const { host } = fakeHost({
@@ -287,6 +321,28 @@ describe("cos review show, move, reply and ask", () => {
     expect(result.out).toContain("POST /api/v1/op/x 500");
     expect(result.out).toContain("t1 agent (moved it to working on it):");
     expect(result.out).toContain("pin: 50% across, 25% down the element");
+  });
+
+  it("saves the picture once in .cos/review/pictures and prints its path; a live host's stays an address", async () => {
+    const { root } = openReview();
+    const thread = { ...comment("fbc_1"), consoleErrors: [], failedRequests: [], replies: [] };
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 9]);
+    const first = fakeHost({ thread, files: { fil_abc: { type: "image/png", bytes } } });
+    const shown = await review(root, ["show", "fbc_1"], first.host);
+    const path = join(root, ".cos", "review", "pictures", "fil_abc.png");
+    expect(shown.out).toContain(`picture: ${path}`);
+    expect(new Uint8Array(readFileSync(path))).toEqual(bytes);
+
+    // Kept: the next show reads no bytes again.
+    const second = fakeHost({ thread, files: {} });
+    const json = await review(root, ["show", "fbc_1", "--json"], second.host);
+    expect((JSON.parse(json.out) as { picturePath: string }).picturePath).toBe(path);
+    expect(second.calls.some((c) => c.operation === "file.read")).toBe(false);
+
+    // A live host refuses file.read: the picture is its address, and show still answers.
+    const live = await review(openReview().root, ["show", "fbc_1"], fakeHost({ thread }).host);
+    expect(live.code).toBe(0);
+    expect(live.out).toContain(`picture: fil_abc (${HOST}/api/files/fil_abc)`);
   });
 
   it("moves to fixed only with what changed, and never to done", async () => {
