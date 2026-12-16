@@ -32,8 +32,8 @@ The owner sets up and changes classes where he sees them: on the timetable. Toda
 class takes five places (two settings tabs, Weekly classes, Programs, Weekly classes again), the
 timetable can't add or change a class, the Classes list's one button is "Add a one-off class", and
 screens read "Series". After this stage a class is added from the day it runs on, changed from its
-own menu (this class, or every week), and everything about "Bodyweight" (when it runs, its program,
-its booking rules) is on one page.
+own menu (this class, or every week), and everything about "Bodyweight" (when it runs, its program)
+is on one page.
 
 ## What exists today (from the code, 2026-12-16)
 
@@ -121,7 +121,12 @@ from Class settings → Classes:
   the sheet, and Add a time.
 - **Program:** the queue (ADR 1290): the program running and its week, the next and its start,
   Add a program. Drawn by Programs.
-- **Booking** and **Pay:** the class type's own fields, as sentences (U36).
+- **Booking rules:** the gym's, in Class settings, and not on this page (the owner, 2026-12-16). A
+  class with a rule of its own shows that rule only, beside the gym's ("Booking opens 30 days
+  before. The gym's is 7."). It is given one in Class settings, where the gym's rules list the
+  classes that differ. That list needs a frame.
+- **Pay:** not on this page. The app holds no pay rates; the set-up and pack-down minutes
+  that count towards pay are the class type's, and are set in Class settings.
 
 **This class or every week.** Change this class touches one date (an exception, ADR 0620). Change
 every week changes the weekly class from a date, next Monday by default. Each says what will
@@ -190,7 +195,7 @@ classes and live bookings it touches.
 5. **The operations** above, with their dry runs and the notices.
 6. **The timetable.** Add class, the Add a class sheet, the class's menu, Bookings | Coaches,
    closed days, the empty states, the phone (as the agreed mockups draw).
-7. **A class's page.** The class type's record page with When it runs, Booking and Pay; Programs'
+7. **A class's page.** The class type's record page with When it runs and any booking rule of its own; Programs'
    Program panel on it (the queue, Add a program) and the Session pick on the sheet, closing #911.
 8. **The product.** `weeklyClasses` removed (`bookings.series` in `leaves`); the Class list tab
    gone; Class settings' "Class types" becomes "Classes" opening the class's page, rooms become

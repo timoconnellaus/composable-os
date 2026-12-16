@@ -28,7 +28,9 @@ The cause is in the product, not one screen: `product.ts` makes a menu place fro
 3. **A change that moves booked classes moves the bookings and tells the people,** after saying
    how many before it is saved (U11). Ending a weekly class and closing dates do the same.
 4. **What the owner calls a class is one page:** the class type's record page, titled by its name,
-   with when it runs, its program (drawn by Programs) and its booking rules. "Class type" is
+   with when it runs and its program (drawn by Programs). The gym's booking rules stay in Class
+   settings; only a rule the class has of its own shows on its page (the owner, 2026-12-16).
+   "Class type" is
    written only where the two meet.
 5. **The coach is set on each class, not the weekly class.** A week's gaps are filled on the
    timetable's Coaches view, by "Same as last week", or on the roster. The staff timetable says "No

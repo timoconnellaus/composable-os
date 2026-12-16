@@ -1,7 +1,8 @@
 // A class's own page ("Bodyweight"; the owner, 2026-12-16: a class type is "a class" on screens):
 // when it runs each week, the programs it follows (the class type's queue, ADR 1290, drawn by
-// Programs), its booking rules and its pay, as sentences. Opened from a class on the timetable and
-// from Class settings → Classes. Waits for its build (Bookings' class type page, Programs' panel).
+// Programs). The gym's booking rules stay in Class settings: only a rule this class has of its own
+// shows here (the owner, 2026-12-16). Opened from a class on the timetable and from Class settings.
+// Waits for its build (Bookings' class type page, Programs' panel).
 import { Button } from "@composable-os/ui/components/button";
 import { OutlineGroup, OutlineRow } from "@composable-os/ui/components/outline";
 import { PageBack, PageHeader } from "@composable-os/ui/components/page-layout";
@@ -20,8 +21,8 @@ export interface ClassPageViewProps {
   description: string;
   times: ClassPageRow[];
   programs: ClassPageRow[];
-  booking: string[];
-  pay: string[];
+  /** The rules this class has of its own, each beside the gym's; none for most classes. */
+  ownRules?: string[];
   phone?: boolean;
 }
 
@@ -69,8 +70,7 @@ export function ClassPageView({
   description,
   times,
   programs,
-  booking,
-  pay,
+  ownRules = [],
   phone = false,
 }: ClassPageViewProps) {
   return (
@@ -108,14 +108,13 @@ export function ClassPageView({
           />
           <Add label="Add a program" />
         </div>
-        <div className="grid grid-cols-2 gap-8 self-stretch max-md:grid-cols-1">
+        {ownRules.length > 0 ? (
           <OutlineGroup
             className="self-stretch"
-            label="Booking"
-            rows={<Sentences lines={booking} />}
+            label="Different from the gym's rules"
+            rows={<Sentences lines={ownRules} />}
           />
-          <OutlineGroup className="self-stretch" label="Pay" rows={<Sentences lines={pay} />} />
-        </div>
+        ) : null}
       </div>
     </div>
   );

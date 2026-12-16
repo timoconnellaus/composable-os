@@ -1863,6 +1863,99 @@
     },
     {
       "folder": "gym/classes-changes",
+      "name": "a-class-page-own-rule",
+      "title": "A class \u00b7 Handstand workshop \u00b7 its own booking rule",
+      "view": "apps/screens/waiting/bookings/class-page.tsx#ClassPageView",
+      "fixture": "apps/screens/waiting/bookings/class-page.fixture.ts#ownRule",
+      "brand": "Gym",
+      "chrome": {
+        "width": 1280,
+        "height": 900,
+        "businessName": "Ghetto Movement",
+        "unread": "",
+        "userName": "Tess Walker",
+        "initials": "TW",
+        "search": "Search",
+        "slices": [
+          {
+            "label": "Today",
+            "current": false,
+            "waiting": false,
+            "count": 3
+          },
+          {
+            "label": "Classes",
+            "current": true,
+            "waiting": false
+          },
+          {
+            "label": "Programs",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Members",
+            "current": false,
+            "waiting": false
+          },
+          {
+            "label": "Team",
+            "current": false,
+            "waiting": false
+          }
+        ],
+        "sidebar": {
+          "menu": [
+            {
+              "label": "Timetable",
+              "icon": "calendar",
+              "current": true
+            },
+            {
+              "label": "Bookings to sort",
+              "icon": "ticket",
+              "current": false
+            },
+            {
+              "label": "Equipment",
+              "icon": "dumbbell",
+              "current": false
+            },
+            {
+              "label": "Class settings",
+              "icon": "settings",
+              "current": false
+            }
+          ],
+          "acrossLabel": "Across the business",
+          "across": [
+            {
+              "label": "People",
+              "icon": "users",
+              "current": false
+            },
+            {
+              "label": "Payments",
+              "icon": "credit-card",
+              "current": false
+            },
+            {
+              "label": "Reports",
+              "icon": "chart-column",
+              "current": false
+            },
+            {
+              "label": "Settings",
+              "icon": "settings",
+              "current": false
+            }
+          ]
+        },
+        "tabs": null
+      }
+    },
+    {
+      "folder": "gym/classes-changes",
       "name": "a-class-page-phone",
       "title": "A class \u00b7 Bodyweight \u00b7 phone",
       "view": "apps/screens/waiting/bookings/class-page.tsx#ClassPageView",

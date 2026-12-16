@@ -35,15 +35,24 @@ const main: ClassPageViewProps = {
       tag: "Draft",
     },
   ],
-  booking: [
-    "Booking opens 7 days before.",
-    "A place cancelled less than 2 hours before counts as a late cancel.",
-    "Drop-in price $25.",
-  ],
-  pay: ["Paid by the class, $55.", "Set-up 15 min and pack-down 10 min are paid."],
 };
 
 export const fixture = {
   main,
   phone: { ...main, phone: true },
+  // A class with a booking rule of its own.
+  ownRule: {
+    name: "Handstand workshop",
+    description: "One-off · 120 min · The floor · 16 a class",
+    times: [
+      {
+        id: "t1",
+        label: "10:30 am",
+        title: "Sat 16 Jan",
+        facts: "120 min · The floor · 16",
+      },
+    ],
+    programs: [],
+    ownRules: ["Booking opens 30 days before. The gym's is 7."],
+  },
 } satisfies Record<string, ClassPageViewProps>;

@@ -2256,7 +2256,7 @@ coach and its places. Members see how many places are left, never who has them. 
 99 (ADR 1330):* a room becomes an area, places are its **class capacity** (members read "4 spots
 left"), and the coach is set on each class, not the weekly class; staff see "No coach" where none is
 set. On screens the owner's word "class" also means a class type ("Bodyweight"), whose page shows
-when it runs, its program and its booking rules.
+when it runs, its program and any booking rule that differs from the gym's.
 _Avoid_: session (Programs' word for a dated workout), lesson, event
 
 **Booking**
