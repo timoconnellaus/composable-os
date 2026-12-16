@@ -129,17 +129,19 @@ const WITH_DATABASES = [TWO_CLIENTS.a, TWO_CLIENTS.b, TWO_CLIENTS.paused, TWO_CL
  * The same deployment on Postgres, built once for the run in its template (in Node,
  * two-clients-postgres-setup.ts): the registry made from registry.sql and written in Postgres's
  * forms, and each client's schema made from the baseline as `cos client add` makes it
- * (createClientSchema), its version the baseline's.
+ * (createClientSchema, then migrateClientSchema), its version the latest migration's.
  */
 export async function buildTwoClients(connection: PostgresConnection): Promise<void> {
-  const [fleet, { baseline, read }, { CompiledQuery }] = await Promise.all([
-    import("../src/postgres-fleet.ts"),
-    import("./postgres-baseline.ts"),
-    import("kysely"),
-  ]);
+  const [fleet, operator, { baseline, migrations, read, schemaVersion }, { CompiledQuery }] =
+    await Promise.all([
+      import("../src/postgres-fleet.ts"),
+      import("../src/postgres-operator.ts"),
+      import("./postgres-baseline.ts"),
+      import("kysely"),
+    ]);
   const raw = (text: string, parameters: unknown[] = []) => CompiledQuery.raw(text, parameters);
   await fleet.prepareFleetDatabase(connection, read("registry.sql"));
-  const version = baseline().version;
+  const version = schemaVersion();
   const { a, b, paused, moving, behind } = TWO_CLIENTS;
   // The registry writes a client's generation itself (registry.sql: secret_generation_ours and
   // filled); the suites' clients have known ones, so the stand-in turns the two off for its
@@ -199,5 +201,14 @@ export async function buildTwoClients(connection: PostgresConnection): Promise<v
   ]);
   // As the operator's `cos client add` makes each (stage 67 step 11), one at a time: a schema's
   // whole baseline is one transaction, and the lock table is the server's.
-  for (const c of WITH_DATABASES) await fleet.createClientSchema(connection, c.id, baseline());
+  for (const c of WITH_DATABASES) {
+    await fleet.createClientSchema(connection, c.id, baseline());
+    // Then the migrations after the baseline, as `cos client add` applies them.
+    const report = await operator.migrateClientSchema(
+      fleet.clientDatabase(connection, c.id),
+      migrations(),
+      { expected: version },
+    );
+    if (report.failed) throw new Error(`migrating ${c.id}: ${report.failed.error}`);
+  }
 }

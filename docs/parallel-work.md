@@ -121,6 +121,7 @@ here is what made parallel PRs conflict.
 | DF | — | 1250–1259 | Staff app navigation (`perf/snappy-navigation`): loaders fill the query cache, the shell's reads cached; ADR 1250 written; no migrations (ADR 1240 is the runner split's, #881) | in flight |
 | DG | — | 1240–1249 | The runner split, proposed (`docs/adr-runner-split`, Multica COS-77): ADR 1240 written, status proposed for the owner; no code, no migrations | proposed |
 | DH | — | 1310–1319 | One target, AWS (`timoconnellaus/aws`): ADR 1310 written; ADRs 1100, 1101 and 1180 amended; stages 68 to 74 revised and stage 97 written; no code, no migrations | in flight |
+| DI | 1910–1929 | — | Stage 98, a review comment's picture kept as a record file (`stage-98-pictures`): migration 1910 lets a record file belong to an extension's record (a field of type `file`); ADRs 0834 and 1325 amended 2026-12-16 | in flight |
 
 **`core_write_guard` remakes come in order.** Each kind added drops and recreates the table and its
 trigger, carrying every earlier kind. Stage 44 step 2's remake (migration 0851, kind `agreements`)

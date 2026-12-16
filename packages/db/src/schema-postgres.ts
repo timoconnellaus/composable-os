@@ -3426,6 +3426,9 @@ export interface CoreRecordFileTable {
   uploaded_by: string;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   attached_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  object_type: ColumnType<string | null, string | null | undefined, string | null>;
+  record_id: ColumnType<string | null, string | null | undefined, string | null>;
+  field: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreRecordFileGuardTable {

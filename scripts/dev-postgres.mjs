@@ -18,7 +18,12 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { devPostgresUrl, devSchemaName } from "../apps/app/dev-database.ts";
-import { baselineFrom } from "../packages/db/src/postgres-files.ts";
+import {
+  baselineFrom,
+  migrationStatements,
+  migrationsFrom,
+  schemaVersionOf,
+} from "../packages/db/src/postgres-files.ts";
 import {
   baselineMigrationName,
   POSTGRES_MIGRATIONS_TABLE_SQL,
@@ -47,6 +52,17 @@ export function baselineFiles(dir = join(root, "packages/db/postgres")) {
     if (name.endsWith(".sql"))
       files[`triggers/${name}`] = readFileSync(join(dir, "triggers", name), "utf8");
   }
+  // The migrations after the baseline (migrationsFrom reads them; baselineFrom leaves them out).
+  let migrations = [];
+  try {
+    migrations = readdirSync(join(dir, "migrations"));
+  } catch {
+    // None yet.
+  }
+  for (const name of migrations) {
+    if (name.endsWith(".sql"))
+      files[`migrations/${name}`] = readFileSync(join(dir, "migrations", name), "utf8");
+  }
   return files;
 }
 
@@ -65,20 +81,23 @@ export function baselineRecord(baseline) {
 
 /**
  * The transactions that build `schema` from `baseline`, each one simple-protocol message:
- * the statements in order, the baseline's `core_migrations` row (`baselineRecord`), the schema's
+ * the statements in order, the baseline's `core_migrations` row (`baselineRecord`), the
+ * migrations after it with their rows (`migrationStatements`), the schema's
  * query reader (what dashboards and the assistant's SQL run as, as a client's schema has it), and last
  * the baseline's schema version in core_meta, as a fleet client's schema has it
  * (createClientSchema), which is also what says the build finished.
  */
-export function buildTransactions(schema, baseline) {
+export function buildTransactions(schema, baseline, migrations = []) {
   if (!SCHEMA_NAME.test(schema) || schema.startsWith("pg_")) {
     throw new Error(`not a schema name: ${JSON.stringify(schema)}`);
   }
   const all = [
     ...baseline.statements,
     ...baselineRecord(baseline),
+    // The migrations after the baseline, each recorded as the runner records it.
+    ...migrationStatements(migrations),
     ...queryReaderStatements(schema),
-    `INSERT INTO core_meta (key, value) VALUES ('schema_version', '${Math.trunc(baseline.version)}')`,
+    `INSERT INTO core_meta (key, value) VALUES ('schema_version', '${Math.trunc(schemaVersionOf(baseline, migrations))}')`,
   ];
   const path = `SET LOCAL search_path TO "${schema}", ${EXTENSIONS_SCHEMA}`;
   const out = [`CREATE SCHEMA "${schema}"`];
@@ -146,8 +165,11 @@ async function builtVersion(client, schema) {
  * checkout at a time per schema (an advisory lock), so two dev servers starting at once build once.
  */
 export async function prepareDevPostgres({ url, schema, fresh = false, log = console.log }) {
-  const baseline = baselineFrom(baselineFiles());
-  const transactions = buildTransactions(schema, baseline);
+  const files = baselineFiles();
+  const baseline = baselineFrom(files);
+  const migrations = migrationsFrom(files);
+  const expected = schemaVersionOf(baseline, migrations);
+  const transactions = buildTransactions(schema, baseline, migrations);
   const client = new (pg().Client)({ connectionString: url });
   client.on("error", () => {});
   await client.connect();
@@ -162,14 +184,15 @@ export async function prepareDevPostgres({ url, schema, fresh = false, log = con
     try {
       const version = fresh ? null : await builtVersion(client, schema);
       if (version !== null) {
-        if (version !== baseline.version) {
+        if (version < baseline.version) {
           log(
             `${schema} was built from baseline ${version}; the baseline is now ${baseline.version}. ` +
               "Rebuild it (its data goes) with: node scripts/dev-postgres.mjs --fresh",
           );
         } else {
           // A schema built before the baseline's row was recorded, or before it was given its query
-          // reader, gets them now.
+          // reader, gets them now; and the migrations after the baseline it has not recorded, in one
+          // transaction, as the runner applies them (migrateClientSchema).
           const path = `SET LOCAL search_path TO "${schema}", ${EXTENSIONS_SCHEMA}`;
           const reader = (await hasQueryReader(client, schema))
             ? []
@@ -177,14 +200,31 @@ export async function prepareDevPostgres({ url, schema, fresh = false, log = con
           await client.query(
             ["BEGIN", path, ...baselineRecord(baseline), ...reader, "COMMIT"].join(";\n"),
           );
-          log(`${schema} is ready (baseline ${version})`);
+          const { rows } = await client.query(`SELECT name FROM "${schema}".core_migrations`);
+          const done = new Set(rows.map((row) => row.name));
+          const pending = migrations.filter((m) => !done.has(m.name));
+          if (pending.length) {
+            await client.query(
+              [
+                "BEGIN",
+                path,
+                ...migrationStatements(pending),
+                `INSERT INTO core_meta (key, value) VALUES ('schema_version', '${Math.trunc(expected)}') ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+                "COMMIT",
+              ].join(";\n"),
+            );
+            log(`${schema}: applied ${pending.map((m) => m.name).join(", ")}`);
+          }
+          log(`${schema} is ready (schema version ${pending.length ? expected : version})`);
         }
         return { schema, built: false };
       }
       await dropSchema(client, schema);
       const started = Date.now();
       for (const sql of transactions) await client.query(sql);
-      log(`built ${schema} from baseline ${baseline.version} in ${Date.now() - started} ms`);
+      log(
+        `built ${schema} from baseline ${baseline.version} and its migrations (schema version ${expected}) in ${Date.now() - started} ms`,
+      );
       return { schema, built: true };
     } finally {
       await client.query("SELECT pg_advisory_unlock(67012, hashtext($1))", [schema]);

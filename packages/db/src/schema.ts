@@ -1321,6 +1321,10 @@ export interface CoreRecordFileTable {
   uploaded_by: string;
   created_at: string;
   attached_at: Defaulted<string | null>;
+  /** Migration 1910 (ADR 0834, amended): the record it belongs to, and its file field. */
+  object_type: Defaulted<string | null>;
+  record_id: Defaulted<string | null>;
+  field: Defaulted<string | null>;
 }
 
 /**
