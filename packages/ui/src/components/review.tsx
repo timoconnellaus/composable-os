@@ -24,9 +24,10 @@ export const REVIEW_STATE_LABEL: Record<ReviewState, string> = {
 /** A state's colour, as a pin's fill and a badge's dot. */
 const STATE_FILL: Record<ReviewState, string> = {
   open: "bg-kind-rose text-white",
-  seen: "bg-kind-sky text-white",
-  working: "bg-kind-amber text-white",
-  fixed: "bg-success text-white",
+  // Dark figures where white would read below 4.5:1 on the fill.
+  seen: "bg-kind-sky text-neutral-950",
+  working: "bg-kind-amber text-neutral-950",
+  fixed: "bg-success text-neutral-950",
   done: "bg-muted text-muted-foreground",
 };
 
@@ -62,7 +63,10 @@ export function ReviewToggle({
         <MessageSquareIcon />
       </Button>
       {waiting ? (
-        <span className="pointer-events-none absolute -top-0.5 left-4.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-kind-rose px-1 text-[10px] font-medium text-white">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-0.5 left-4.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-kind-rose px-1 text-[10px] font-medium text-white"
+        >
           {waiting}
         </span>
       ) : null}
@@ -99,7 +103,7 @@ export function ReviewOutline({
 }) {
   return (
     <div
-      className={cn("pointer-events-none fixed z-[1000]", className)}
+      className={cn("pointer-events-none fixed", className)}
       style={{ left: box.left - 4, top: box.top - 4, width: box.width + 8, height: box.height + 8 }}
     >
       <div className="absolute inset-0 rounded-md border-2 border-primary-ink bg-primary/10" />
@@ -107,7 +111,8 @@ export function ReviewOutline({
         <div
           className={cn(
             "absolute left-0 rounded-md bg-foreground px-2 py-1 whitespace-nowrap text-background shadow-md",
-            box.top < 40 ? "top-full mt-1" : "-top-8",
+            // Clear of the top bar: under the element when there is no room above it.
+            box.top < 96 ? "top-full mt-1" : "-top-8",
           )}
         >
           <span className="font-mono text-xs">{name}</span>
@@ -225,11 +230,7 @@ export function ReviewComposer({
         onChange={(e) => onValueChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && value.trim()) onPin();
-          if (e.key === "Escape") {
-            // Escape cancels the comment, and nothing else: not a dialog open under it.
-            e.nativeEvent.stopImmediatePropagation();
-            onCancel();
-          }
+          if (e.key === "Escape") onCancel();
         }}
         autoFocus
         className="min-h-24"
@@ -288,8 +289,8 @@ export function CommentListRow({
             <span className="font-medium text-foreground">Waiting for you</span>
           ) : (
             REVIEW_STATE_LABEL[row.state]
-          )}{" "}
-          · {row.when}
+          )}
+          <span>· {row.when}</span>
           {row.replies ? (
             <span>
               · {row.replies} {row.replies === 1 ? "reply" : "replies"}
@@ -316,7 +317,7 @@ export function CommentGroups({
       {groups.map((group) => (
         <div key={group.screen} className="flex flex-col gap-1">
           <div className="flex items-center justify-between px-2 text-xs font-medium text-muted-foreground">
-            <span className="truncate font-mono">{group.screen}</span>
+            <span className="truncate">{group.screen}</span>
             <span className="tabular-nums">{group.rows.length}</span>
           </div>
           {group.rows.map((row) => (

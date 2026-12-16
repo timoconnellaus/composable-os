@@ -4,6 +4,9 @@
 // name, a click pins a comment there instead of pressing, the pins already made on this screen
 // show, and a side panel lists every comment not done. Its own parts are marked `data-review-ui`
 // and are never pinned.
+
+import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
+import { Button } from "@composable-os/ui/components/button";
 import {
   CommentGroups,
   type CommentRow,
@@ -17,6 +20,7 @@ import {
 import { SidePanel } from "@composable-os/ui/components/side-panel";
 import { COS_ATTRIBUTE, type CosName, nameChain, screenName } from "@composable-os/ui/lib/cos-name";
 import { useRouter } from "@tanstack/react-router";
+import { ChevronLeftIcon, MessageSquareIcon } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -43,6 +47,7 @@ import { captured, installCapture } from "#/components/review/capture";
 import { takePicture } from "#/components/review/picture";
 import { formatRelative } from "#/lib/format";
 import { useHotkey } from "#/lib/hotkeys";
+import { type SliceMenu, useSliceWhere } from "#/lib/slices";
 
 /** Review mode's own parts carry this; nothing inside them is pinned. */
 const UI = "data-review-ui";
@@ -55,6 +60,9 @@ interface Review {
   setOn: (on: boolean) => void;
   waiting: number;
 }
+
+/** The side panel: the list, one comment by id, or closed. */
+type PanelState = "list" | "closed" | string;
 
 const ReviewContext = createContext<Review>({
   available: false,
@@ -79,6 +87,16 @@ export function ReviewProvider({ role, children }: { role: string | null; childr
   // Cmd-. (Ctrl-. elsewhere) too: an open dialog takes the pointer from the top bar, and a
   // comment on a dialog is made with it open.
   useHotkey("mod+.", () => setOn(!on), { enabled: available, global: true });
+  // An open dialog makes the rest of the page inert (Radix: no pointer, closed on a press outside).
+  // Review mode's own parts stay usable: a press on them is not a press outside the dialog.
+  useEffect(() => {
+    if (!available) return;
+    const own = (event: Event) => {
+      if (inUi(event.target)) event.stopPropagation();
+    };
+    window.addEventListener("pointerdown", own, true);
+    return () => window.removeEventListener("pointerdown", own, true);
+  }, [available]);
   const value = useMemo(
     () => ({ available, on: available && on, setOn, waiting: list.data?.waiting ?? 0 }),
     [available, on, setOn, list.data?.waiting],
@@ -98,7 +116,8 @@ export function ReviewButton() {
   return (
     <ReviewToggle
       {...{ [UI]: "" }}
-      className="size-full"
+      // The bell's size beside it; usable while a dialog has made the page inert.
+      className="pointer-events-auto size-9 place-self-center"
       on={on}
       waiting={waiting}
       keyShortcuts="Meta+. Control+."
@@ -148,8 +167,13 @@ function targetOf(node: EventTarget | null): Target | null {
   return { element, chain, box: boxOf(element) };
 }
 
+interface Place {
+  element: Element;
+  box: Box;
+}
+
 /** Where a comment's element is on this screen now, if it is here. */
-function placeOf(comment: ReviewComment): Box | null {
+function placeOf(comment: ReviewComment): Place | null {
   if (!comment.address || !comment.element) return null;
   try {
     if (new URL(comment.address).pathname !== location.pathname) return null;
@@ -166,7 +190,7 @@ function placeOf(comment: ReviewComment): Box | null {
     found.find((el) => nameChain(el, screen).join(" ") === wanted && !inUi(el)) ?? found[0];
   if (!element) return null;
   const box = boxOf(element);
-  return box.width === 0 && box.height === 0 ? null : box;
+  return box.width === 0 && box.height === 0 ? null : { element, box };
 }
 
 /** Ask to draw again when the page moves under the pins. */
@@ -191,10 +215,25 @@ function usePageTick() {
   }, []);
 }
 
+/** The modal dialog open on the page, if any: the page behind it is out of reach. */
+const openDialog = () =>
+  [
+    ...document.querySelectorAll(
+      '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]',
+    ),
+  ].find((el) => !inUi(el)) ?? null;
+
+/** Whether the screen is a phone's (the side panel is a sheet over its lower part). */
+const narrow = () => window.innerWidth < 768;
+
+const PANEL_WIDTH = 384;
+const TOP_BAR = 56;
+
 function ReviewLayer({ comments, role }: { comments: ReviewComment[]; role: string | null }) {
   const [hover, setHover] = useState<Target | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [panel, setPanel] = useState<"list" | "closed" | string>("list");
+  // On a phone the sheet would cover the screen being reviewed: it starts closed there.
+  const [panel, setPanel] = useState<PanelState>(() => (narrow() ? "closed" : "list"));
   const draftRef = useRef(draft);
   draftRef.current = draft;
   usePageTick();
@@ -217,6 +256,13 @@ function ReviewLayer({ comments, role }: { comments: ReviewComment[]; role: stri
     const focusOut = (event: FocusEvent) => {
       if (inUi(event.relatedTarget)) event.stopPropagation();
     };
+    // Escape in review mode's parts closes the comment box, and nothing under it (a dialog).
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !inUi(event.target)) return;
+      event.stopPropagation();
+      event.preventDefault();
+      if (draftRef.current) setDraft(null);
+    };
     const move = (event: PointerEvent) => {
       if (draftRef.current) return;
       setHover(targetOf(event.target));
@@ -228,57 +274,68 @@ function ReviewLayer({ comments, role }: { comments: ReviewComment[]; role: stri
       const target = targetOf(event.target);
       if (!target) return;
       const { box } = target;
+      // A click from the keyboard (Space, Enter) has no place: the pin goes in the middle.
+      const keyboard = event.detail === 0;
+      const x = keyboard ? box.left + box.width / 2 : event.clientX;
+      const y = keyboard ? box.top + box.height / 2 : event.clientY;
       setHover(null);
       setDraft({
         target,
         pin: {
-          x: box.width ? Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) : 0,
-          y: box.height ? Math.min(1, Math.max(0, (event.clientY - box.top) / box.height)) : 0,
+          x: box.width ? Math.min(1, Math.max(0, (x - box.left) / box.width)) : 0,
+          y: box.height ? Math.min(1, Math.max(0, (y - box.top) / box.height)) : 0,
         },
-        at: { x: event.clientX, y: event.clientY },
+        at: { x, y },
       });
     };
     const options = { capture: true } as const;
-    for (const type of [
-      "pointerdown",
-      "mousedown",
-      "pointerup",
-      "mouseup",
-      "dblclick",
-      "contextmenu",
-    ])
-      window.addEventListener(type, block, options);
-    for (const type of ["focusin", "wheel", "touchmove"])
-      window.addEventListener(type, ownOnly, options);
+    const blocked = ["pointerdown", "mousedown", "pointerup", "mouseup", "dblclick", "contextmenu"];
+    const own = ["focusin", "wheel", "touchmove"];
+    for (const type of blocked) window.addEventListener(type, block, options);
+    for (const type of own) window.addEventListener(type, ownOnly, options);
     window.addEventListener("focusout", focusOut, options);
+    window.addEventListener("keydown", key, options);
     window.addEventListener("pointermove", move, options);
     window.addEventListener("click", click, options);
     return () => {
-      for (const type of [
-        "pointerdown",
-        "mousedown",
-        "pointerup",
-        "mouseup",
-        "dblclick",
-        "contextmenu",
-      ])
-        window.removeEventListener(type, block, options);
-      for (const type of ["focusin", "wheel", "touchmove"])
-        window.removeEventListener(type, ownOnly, options);
+      for (const type of blocked) window.removeEventListener(type, block, options);
+      for (const type of own) window.removeEventListener(type, ownOnly, options);
       window.removeEventListener("focusout", focusOut, options);
+      window.removeEventListener("keydown", key, options);
       window.removeEventListener("pointermove", move, options);
       window.removeEventListener("click", click, options);
     };
   }, []);
 
+  // Beside the page, under the top bar (the mockups): the page gives the panel its width. On a
+  // phone the panel is a sheet over the lower part of the screen, and gives way to the comment box.
+  const panelOpen = panel !== "closed";
+  useEffect(() => {
+    const page = document.querySelector<HTMLElement>("main#main") ?? document.querySelector("main");
+    if (!page || !panelOpen) return;
+    const wide = window.matchMedia("(min-width: 768px)");
+    const room = () => {
+      page.style.marginRight = wide.matches ? `${PANEL_WIDTH}px` : "";
+    };
+    room();
+    wide.addEventListener("change", room);
+    return () => {
+      wide.removeEventListener("change", room);
+      page.style.marginRight = "";
+    };
+  }, [panelOpen]);
+
+  // With a dialog open, only its own pins: the page behind it is out of reach.
+  const dialog = openDialog();
   const here = comments
-    .map((comment) => ({ comment, box: placeOf(comment) }))
-    .filter((p): p is { comment: ReviewComment; box: Box } => p.box !== null);
+    .map((comment) => ({ comment, place: placeOf(comment) }))
+    .filter((p): p is { comment: ReviewComment; place: Place } => p.place !== null)
+    .filter(({ place }) => !dialog || dialog.contains(place.element));
 
   return createPortal(
     <div {...{ [UI]: "" }} className="pointer-events-none fixed inset-0 z-[1000]">
       {hover && !draft && <ReviewOutline box={boxOf(hover.element)} name={hover.chain.at(-1)} />}
-      {here.map(({ comment, box }) => (
+      {here.map(({ comment, place: { box } }) => (
         <ReviewPinButton
           key={comment.id}
           n={comment.number ?? 0}
@@ -296,6 +353,7 @@ function ReviewLayer({ comments, role }: { comments: ReviewComment[]; role: stri
         <Composer
           draft={draft}
           role={role}
+          panelOpen={panelOpen}
           onClose={() => setDraft(null)}
           onPinned={(comment) => {
             setDraft(null);
@@ -303,13 +361,24 @@ function ReviewLayer({ comments, role }: { comments: ReviewComment[]; role: stri
           }}
         />
       )}
-      {panel !== "closed" && (
+      {panelOpen && !(draft && narrow()) && (
         <Panel
           comments={comments}
           open={panel === "list" ? null : panel}
           onOpen={setPanel}
           onClose={() => setPanel("closed")}
         />
+      )}
+      {!panelOpen && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="pointer-events-auto fixed right-4 bottom-4 shadow-lg"
+          onClick={() => setPanel("list")}
+        >
+          <MessageSquareIcon />
+          Comments
+        </Button>
       )}
     </div>,
     document.body,
@@ -318,25 +387,50 @@ function ReviewLayer({ comments, role }: { comments: ReviewComment[]; role: stri
 
 // --- A new comment -------------------------------------------------------------------------------
 
+const COMPOSER_WIDTH = 352;
+const COMPOSER_HEIGHT = 240;
+
+/**
+ * Where the comment box goes: beside what is pinned (beside its dialog when it is in one), on the
+ * right when there is room, else on the left, else over it; never under the side panel or the top
+ * bar. On a phone, across the top of the screen.
+ */
+function composerPlace(draft: Draft, panelOpen: boolean): { left: number; top: number } {
+  if (narrow()) return { left: 8, top: TOP_BAR + 8 };
+  const right = window.innerWidth - (panelOpen ? PANEL_WIDTH : 0) - 8;
+  const around = boxOf(draft.target.element.closest('[role="dialog"]') ?? draft.target.element);
+  const after = around.left + around.width + 12;
+  const before = around.left - COMPOSER_WIDTH - 12;
+  const left =
+    after + COMPOSER_WIDTH <= right
+      ? after
+      : before >= 8
+        ? before
+        : Math.min(Math.max(8, draft.at.x + 12), right - COMPOSER_WIDTH);
+  const top = Math.min(
+    Math.max(TOP_BAR + 8, draft.at.y - 24),
+    window.innerHeight - COMPOSER_HEIGHT - 8,
+  );
+  return { left, top };
+}
+
 function Composer({
   draft,
   role,
+  panelOpen,
   onClose,
   onPinned,
 }: {
   draft: Draft;
   role: string | null;
+  panelOpen: boolean;
   onClose: () => void;
   onPinned: (comment: ReviewComment) => void;
 }) {
   const [words, setWords] = useState("");
   const add = useAddComment();
   const box = boxOf(draft.target.element);
-  const width = 352;
-  // Inside the page, left of the side panel when it is open.
-  const right = window.innerWidth - (Number.parseFloat(document.body.style.paddingRight) || 0) * 16;
-  const left = Math.min(Math.max(8, draft.at.x + 12), right - width - 8);
-  const top = Math.min(Math.max(8, draft.at.y + 12), window.innerHeight - 260);
+  const { left, top } = composerPlace(draft, panelOpen);
   const [pinning, setPinning] = useState(false);
   const pin = async () => {
     if (pinning) return;
@@ -366,7 +460,9 @@ function Composer({
     <>
       <ReviewOutline box={box} />
       <ReviewComposer
-        className="pointer-events-auto fixed"
+        role="dialog"
+        aria-label="New comment"
+        className="pointer-events-auto fixed max-md:w-[calc(100vw-1rem)]"
         style={{ left, top }}
         names={draft.target.chain}
         value={words}
@@ -392,6 +488,19 @@ const rowOf = (comment: ReviewComment): CommentRow => ({
   waiting: comment.waiting,
 });
 
+/** A screen's name as the menu says it (`Classes › Weekly classes`), else as it is written. */
+function screenLabel(screen: string | null, menu: SliceMenu | null): string {
+  if (!screen) return "Other screens";
+  const [where = "", placeKey] = screen.replace(/^screen:/, "").split("/");
+  const place = (key: string | undefined) => menu?.places.find((p) => p.key === key)?.label;
+  if (where === "landing" || where === "across") return place(placeKey) ?? screen;
+  const slice = menu?.slices.find((s) => s.key === where);
+  if (!slice) return screen;
+  if (placeKey === "settings") return `${slice.label} › ${slice.settingsLabel}`;
+  const label = place(placeKey);
+  return label ? `${slice.label} › ${label}` : slice.label;
+}
+
 function Panel({
   comments,
   open,
@@ -400,30 +509,17 @@ function Panel({
 }: {
   comments: ReviewComment[];
   open: string | null;
-  onOpen: (id: string) => void;
+  onOpen: (state: PanelState) => void;
   onClose: () => void;
 }) {
   const router = useRouter();
-  // Beside the page, not over it (the mockups): the page gives the panel its width. On a phone it
-  // is a sheet over the lower part of the screen.
-  useEffect(() => {
-    const wide = window.matchMedia("(min-width: 768px)");
-    const room = () => {
-      document.body.style.paddingRight = wide.matches ? "24rem" : "";
-    };
-    room();
-    wide.addEventListener("change", room);
-    return () => {
-      wide.removeEventListener("change", room);
-      document.body.style.paddingRight = "";
-    };
-  }, []);
+  const { menu } = useSliceWhere();
   const groups = useMemo(() => {
     // Those waiting for you first, then by screen.
     const waiting = comments.filter((c) => c.waiting);
     const byScreen = new Map<string, ReviewComment[]>();
     for (const c of comments.filter((c) => !c.waiting)) {
-      const screen = c.screen ?? "Other";
+      const screen = screenLabel(c.screen, menu);
       byScreen.set(screen, [...(byScreen.get(screen) ?? []), c]);
     }
     return [
@@ -433,7 +529,7 @@ function Panel({
         rows: list.sort((a, b) => (a.number ?? 0) - (b.number ?? 0)).map(rowOf),
       })),
     ];
-  }, [comments]);
+  }, [comments, menu]);
   const openComment = (n: number) => {
     const comment = comments.find((c) => c.number === n);
     if (!comment) return;
@@ -446,24 +542,30 @@ function Panel({
   };
   const current = comments.find((c) => c.id === open);
   return (
-    <SidePanel
-      className="pointer-events-auto fixed top-0 right-0 h-dvh w-96 overflow-y-auto shadow-xl max-md:top-auto max-md:bottom-0 max-md:h-[62dvh] max-md:w-full max-md:rounded-t-2xl max-md:border-t max-md:border-l-0"
-      title={open ? `Comment ${current?.number ?? ""}` : `Comments · ${comments.length} open`}
-      hasMore={open !== null}
-      onMore={() => onOpen("list")}
-      moreLabel="All comments"
-      onClose={onClose}
-      closeLabel="Close"
-      content={
-        open ? (
-          <OpenComment id={open} />
-        ) : comments.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No comments yet.</p>
-        ) : (
-          <CommentGroups groups={groups} onOpen={openComment} />
-        )
-      }
-    />
+    <aside aria-label="Review comments">
+      <SidePanel
+        className="pointer-events-auto fixed top-14 right-0 h-[calc(100dvh-3.5rem)] w-96 overflow-y-auto shadow-xl max-md:top-auto max-md:bottom-0 max-md:h-[62dvh] max-md:w-full max-md:rounded-t-2xl max-md:border-t max-md:border-l-0"
+        title={open ? `Comment ${current?.number ?? ""}` : `Comments · ${comments.length} open`}
+        hasMore={false}
+        onClose={onClose}
+        closeLabel="Close comments"
+        content={
+          open ? (
+            <>
+              <Button variant="ghost" size="sm" className="-ml-2" onClick={() => onOpen("list")}>
+                <ChevronLeftIcon />
+                All comments
+              </Button>
+              <OpenComment id={open} />
+            </>
+          ) : comments.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No comments yet.</p>
+          ) : (
+            <CommentGroups groups={groups} onOpen={openComment} />
+          )
+        }
+      />
+    </aside>
   );
 }
 
@@ -476,7 +578,9 @@ function OpenComment({ id }: { id: string }) {
   const data = comment.data;
   if (!data) {
     return comment.isError ? (
-      <p className="text-sm text-destructive">{problemOf(comment.error)}</p>
+      <Alert variant="destructive">
+        <AlertDescription>{problemOf(comment.error)}</AlertDescription>
+      </Alert>
     ) : (
       <p className="text-sm text-muted-foreground">Loading…</p>
     );
@@ -509,21 +613,28 @@ function OpenComment({ id }: { id: string }) {
   );
 }
 
+/** What the comment kept of the screen, as the mockups write it. */
 function capturedOf(c: ReviewCommentFull): { label: string; value: string }[] {
+  const errors = c.consoleErrors.length + c.failedRequests.length;
   return [
-    { label: "Address", value: c.address ? new URL(c.address).pathname : "" },
-    { label: "Width", value: c.width ? `${c.width} px` : "" },
-    { label: "Theme", value: c.theme === "dark" ? "Dark" : "Light" },
-    { label: "Role", value: c.role ?? "" },
     {
-      label: "Errors",
-      value:
-        c.consoleErrors.length || c.failedRequests.length
-          ? `${c.consoleErrors.length} console, ${c.failedRequests.length} requests`
-          : "None",
+      label: "Seen at",
+      value: [c.width ? `${c.width} wide` : "", c.theme ?? ""].filter(Boolean).join(" · "),
     },
+    { label: "Signed in", value: [c.madeByName, c.role].filter(Boolean).join(" · ") },
+    { label: "Address", value: c.address ? addressOf(c.address) : "" },
+    { label: "Errors", value: errors ? `${errors}` : "None" },
   ].filter((row) => row.value);
 }
+
+const addressOf = (href: string) => {
+  try {
+    const url = new URL(href);
+    return url.pathname + url.search;
+  } catch {
+    return href;
+  }
+};
 
 function threadOf(c: ReviewCommentFull): ThreadEntry[] {
   return c.replies.map((r) => ({

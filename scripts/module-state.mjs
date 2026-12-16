@@ -30,6 +30,7 @@ const VENDOR_UI = "a gatekeeper's configurator page, run in the browser's frame 
 export const MODULE_STATE = {
   // --- apps/app: the browser's -------------------------------------------------------------
   "apps/app/src/components/filter-builder/model.ts#nextId": ["call", BROWSER],
+  "apps/app/src/components/review/capture.ts#installed": ["call", BROWSER],
   "apps/app/src/components/integrations/configurator/configurator-form.tsx#specIds": [
     "call",
     BROWSER,
