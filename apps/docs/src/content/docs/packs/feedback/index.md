@@ -31,7 +31,7 @@ requires no other pack and knows nothing of what the screens are about.
   `field:bookings.series.staffMember`), the screen's name and the pinned element's, where on the
   element the pin is, the address, width, theme (light or dark), platform (web or phone), the role
   the reviewer was signed in with, who made it, the last 20 console errors and failed requests,
-  and the picture (a record file's id).
+  and the picture: a record file that belongs to the comment (its `screenshot` field, ADR 0834).
 - **States of a comment**: open, seen, working on it, fixed (with what changed) and done. Reopening
   sends any comment back to open.
 - **Reply** (`feedback.reply`): one message in a comment's thread: what was said, by whom, whether
@@ -50,6 +50,12 @@ restricted permission (ADR 0625): admins hold it, and staff an admin grants it t
 `testOnly` (ADR 1325). `commentWait` is a read the host waits on (ADR 1325): the host runs it again
 every two seconds until something has changed or 60 seconds pass.
 
+The picture is a record file attached to its comment. `commentAdd` takes only the reviewer's own
+upload, not yet attached to anything; the host refuses any other. Whoever may read the comment is
+served the picture at `/api/files/<id>`; a comment in the Trash serves nothing. An agent reads the
+picture's bytes with the core operation `file.read`, on a test environment only, and every read is
+in the audit log. The picture goes when the comment is erased or Feedback's data is dropped.
+
 Each comment records its last change (added, moved, replied to, answered), when, and whether an
 agent made it, so whoever waits hears of a person's changes and not their own.
 
@@ -57,7 +63,8 @@ agent made it, so whoever waits hears of a person's changes and not their own.
 
 - **Comment.** Review mode calls `commentAdd` with the words, the element's chain, the pin, the
   screen's details, the recent errors and the picture's record file. It starts open.
-- **Work on it.** An agent waits with `commentWait`, reads a comment with `commentGet`, moves it to
+- **Work on it.** An agent waits with `commentWait`, reads a comment with `commentGet` and its
+  picture with `file.read` (`cos review show` saves it in `.cos/review/pictures/`), moves it to
   seen and working on it with `commentMove`, and to fixed with words saying what changed, which
   also reply in the thread.
 - **Ask.** The agent calls `replyAdd` with `asks: true`; the comment waits for the reviewer. The
@@ -70,7 +77,9 @@ agent made it, so whoever waits hears of a person's changes and not their own.
 Stage 98 step 2: the two objects, the seven tools, the permission, the test-environment rule and
 the wait. Review mode on the web (step 3) calls these tools. `cos review` and its Claude Code
 hooks (step 4) call them over the host's `/mcp`, as an agent: its replies are an agent's, and it
-cannot mark a comment done (ADR 1325, amended). The picture is kept as the id of the record file the reviewer's screen uploaded.
+cannot mark a comment done (ADR 1325, amended). The picture is a record file that belongs to the
+comment, and an agent on a test environment reads it with `file.read` (ADR 0834, amended
+2026-12-16).
 
 
 ## Reference

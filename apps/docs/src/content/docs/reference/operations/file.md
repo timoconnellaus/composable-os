@@ -55,9 +55,39 @@ Remove a file from its note, at once and for good (it does not go to the Trash):
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
 
+## file.read
+
+The bytes of a picture attached to a record, for an agent (the assistant or an MCP client) on a test environment only (local development, a staging client): a JPEG, PNG or WebP whose file field declares agentReads (a review comment's screenshot), on a record you may read now. Refused on a live host; anything else is not found. Every read is in the audit log, ids only. Returns the type, size and the bytes as base64. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `assistant`, `mcp` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^fil_.*` | A record file's id (fil_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `type` | `"image/jpeg"`, `"image/png"`, `"image/webp"` | yes |   |   |
+| `bytes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `width` | integer or null | yes |   |   |
+| `height` | integer or null | yes |   |   |
+| `object` | string | yes |   | The record's object |
+| `record` | string | yes |   | The record's id |
+| `base64` | string | yes |   | The picture's bytes, base64 |
+
 ## file.serve
 
-Whether the caller may be served one record file now, and how: only a person who may read the note it is attached to, at this moment (its level, a private note's owner), and never a note in the Trash. Anything else is not found. Serves of a file on a note kept from the whole staff are recorded in the audit log. The file route (`/api/files/<id>`) streams it. Read-only.
+Whether the caller may be served one record file now, and how: only a person who may read the note or the record it is attached to, at this moment (a note's level, a private note's owner), and never one in the Trash. Anything else is not found. Serves of a file on a note kept from the whole staff are recorded in the audit log. The file route (`/api/files/<id>`) streams it. Read-only.
 
 |  |  |
 | --- | --- |
@@ -136,7 +166,7 @@ Change the limit on what the files attached to notes may take, in bytes (1 GB to
 
 ## file.upload
 
-Store a photo or PDF a person uploaded to attach to a note: a JPEG, PNG or WebP picture (at most 10 MB) or a PDF (at most 20 MB), typed from its bytes, never its name; location, camera and other metadata are removed from a picture before it is kept. With a note, it is attached to that note at once (its author or someone allowed to manage notes; a kind that takes files; at most 20 a note). Without one, it waits for the note it goes with (activity.log's files) and is deleted if no note takes it within a day. The file comes from the upload route, not from this input. A person only.
+Store a photo or PDF a person uploaded to attach to a note or a record: a JPEG, PNG or WebP picture (at most 10 MB) or a PDF (at most 20 MB), typed from its bytes, never its name; location, camera and other metadata are removed from a picture before it is kept. With a note, it is attached to that note at once (its author or someone allowed to manage notes; a kind that takes files; at most 20 a note). Without one, it waits for the note it goes with (activity.log's files) or the record whose file field is set to its id, and is deleted if nothing takes it within a day. The file comes from the upload route, not from this input. A person only.
 
 |  |  |
 | --- | --- |

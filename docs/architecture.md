@@ -2805,7 +2805,13 @@ phone) streams what `file.serve` allows: a person who may read the note now, thr
 the one not-found; with `nosniff`, a sandboxing CSP, `private, no-store`, pictures inline and PDFs
 as downloads. The client-app binding mounts neither. Every file operation is staff only, a person's
 and not on MCP. A row's delete queues its R2 key (trigger); the Trash purge and erase delete a
-note's files in their own batch, as nothing in the migration names `core_activity`.
+note's files in their own batch, as nothing in the migration names `core_activity`. A file may
+instead belong to a pack's record through a field of type `file` (migration 1910, ADR 0834
+amended 2026-12-16; `records/record-files.ts`): the write that sets the field attaches the
+caller's own waiting upload in its batch and deletes the old one; `file.serve` reads the record
+through the seam; erase and the reconciler's drops delete the files. `file.read` gives an agent
+(`assistant`, `mcp`) a picture of a field declaring `agentReads`, on a test environment only,
+audited (Feedback's comment picture, `cos review show`).
 
 **Locations** ([ADR 0910](adr/0910-locations-a-base-record-inside-the-one-organisation.md),
 `packages/core/src/fields/location.ts`, `packages/core/src/operations/location.ts`; stage 64). A

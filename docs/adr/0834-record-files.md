@@ -103,3 +103,38 @@ shows.
 - The 10 GB cap is checked against the sum of the stored sizes (one index read per upload).
 - A file name is text an uploader typed: shown to the note's readers, and to an AI on `staff`
   notes, never in the audit log, a notice or an error.
+
+## Amended 2026-12-16 (stage 98): a record file may belong to a record
+
+A review comment keeps the picture taken when it was made (Feedback, ADR 1325). The picture is a
+record file, so a record file may now belong to an extension's record, not only to a note. The
+owner's decision: the file belongs to its record (the comment), and on a test environment only an
+agent may read a review picture.
+
+- **A field of type `file`** on a pack's own object holds the file's id (`packages/sdk`, ADR 0023).
+  Migration 1910 adds `object_type`, `record_id` and `field` to `core_record_file`: a file belongs
+  to a note, to a record, or (waiting, `attached_at` null) to neither, never to both, and one file
+  per record and field. Attached to a record it stays with it; only a renamed object or field
+  (the reconciler's renames) changes those columns.
+- **Attaching** is a write that sets the field, in the record's own batch: the caller's own upload,
+  waiting (within the day, on nothing yet). Only a person attaches: a staff person's own write, or
+  the object's own extension's tool that a person called (`calledBy`) and that does not stand as an
+  AI's (ADR 0590). Anything else, an upload already attached, another person's or one that does not
+  exist, is refused the same way (`file_not_found`); an AI actor's write is `file_person`. A new
+  value deletes the old file in the same batch; clearing the field deletes it.
+- **Readers are exactly the record's, now.** `file.serve` reads the record through the visibility
+  seam as the caller on every request, and the field must still hold the file. A record in the
+  Trash is not found, as for a note; restored, it is served again.
+- **Deleting with the record.** The erase deletes the files of every record it deletes and of every
+  record it keeps that pointed at the subject (a picture cannot be scrubbed of whom it shows). A
+  dropped object or file field deletes its files with its data. Extension records are not purged
+  from the Trash, so no other path hard-deletes them. `file.delete` never takes a record's file.
+  The daily purge takes only waiting files (`attached_at IS NULL`); the per-person waiting count,
+  the size limits and the storage cap are unchanged.
+- **An agent's read, on a test environment only.** A file field may declare
+  `agentReads: "testEnvironment"`. `file.read` (actors `assistant` and `mcp` only, `records:read`,
+  every call audited with ids only) answers the bytes of a JPEG, PNG or WebP in such a field, on a
+  record the caller may read now. On a live host it is refused (`forbidden`, rule
+  `test_environment_only`) before anything is read; a note's file, a PDF, a field without
+  `agentReads` or a record the caller may not read is not found. No pack role reaches it. No other
+  AI read of a file's bytes exists.
