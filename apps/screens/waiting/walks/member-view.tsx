@@ -22,7 +22,7 @@ export interface MemberClass {
   time: string;
   /** The class it is, for opening the one being set up. */
   cls: string;
-  /** "Hips and Hammies", when its day has a name. */
+  /** Its stream, "Mobility". */
   title: string;
   length: string;
   coach: string;
@@ -36,7 +36,7 @@ export interface MemberClass {
 }
 
 const spots = (c: MemberClass) => (c.left === 0 ? "Full" : `${c.left} left`);
-/** Under its name: what the day is and who takes it. */
+/** Under its name: its stream and who takes it. */
 const underOf = (c: MemberClass) => [c.title, c.coach].filter(Boolean).join(" · ");
 
 export interface MemberWeekDay {

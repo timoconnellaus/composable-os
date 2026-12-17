@@ -1,10 +1,11 @@
-// The colours and icons a class can have (the click-through, set-up-a-class.tsx). No red: red is
+// The colours and icons a stream can have (the click-through, set-up-a-class.tsx). No red: red is
 // what needs attention.
 import {
   ActivityIcon,
   BabyIcon,
   BicepsFlexedIcon,
   BikeIcon,
+  CalendarIcon,
   DoorOpenIcon,
   DumbbellIcon,
   FlameIcon,
@@ -70,7 +71,7 @@ export const ICONS: Record<string, { name: string; icon: LucideIcon }> = {
 };
 
 export const hexOf = (look: Look) => COLOURS[look.colour]?.hex ?? "#52525b";
-export const iconOf = (look: Look): LucideIcon => ICONS[look.icon]?.icon ?? DumbbellIcon;
+export const iconOf = (look: Look): LucideIcon => ICONS[look.icon]?.icon ?? CalendarIcon;
 
 /** White or near-black, whichever reads better on a colour. */
 export function inkOn(hex: string) {
@@ -82,8 +83,8 @@ export function inkOn(hex: string) {
   return 1.05 / (l + 0.05) >= (l + 0.05) / 0.053 ? "#ffffff" : "#0b0b0b";
 }
 
-/** A new class's look until someone picks: a colour no other class has. */
-export const firstLook = (classes: Look[]): Look => ({
-  colour: Object.keys(COLOURS).find((k) => !classes.some((c) => c.colour === k)) ?? "purple",
+/** A new stream's look until someone picks: a colour no other has. */
+export const firstLook = (streams: Look[]): Look => ({
+  colour: Object.keys(COLOURS).find((k) => !streams.some((c) => c.colour === k)) ?? "purple",
   icon: "weight",
 });

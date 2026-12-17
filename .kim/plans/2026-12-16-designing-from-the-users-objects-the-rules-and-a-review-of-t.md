@@ -168,3 +168,14 @@ Built as the click-through "Set up a class", with idea 3's way of writing: what 
 - A bar's end is pulled to make the weeks longer or shorter.
 - Training moves with its day. Moved onto a day the class already has, that day takes it only if it has none of its own.
 - Every change but writing and picking a coach has Undo.
+
+### Replaced the same day: streams, a plan view and a calendar view (the owner, 2026-12-17)
+
+After trying the one above, the owner set out the structure again. This is the one the click-through has now.
+
+- A **class** is what runs: "Hips and Hammies". It has its days and times, and its training in stretches of weeks. A day no longer has a name of its own.
+- A **stream** groups classes: "Strength". It is optional. The colour, icon and picture are the stream's, and its classes take them; a class in no stream is plain grey.
+- **Plan** and **Calendar** are two views to switch between. The plan has streams with their classes down the side and the weeks across. The calendar is a day, a week or a list.
+- A stream, a class and one date of a class each open in a sheet. The class's sheet is where its days are set. What is changed shows behind the sheet at once and is kept however it is closed, with Undo. A new class or stream with no name is dropped.
+- Removing a stream leaves its classes on, in no stream.
+- Dragging a class on the calendar still asks once: that date, or every week from it.

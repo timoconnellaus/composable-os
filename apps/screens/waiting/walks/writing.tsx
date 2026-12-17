@@ -136,9 +136,7 @@ export function Writing({
           >
             {days.map((d) => (
               <ToggleGroupItem key={d.key} value={d.key}>
-                {phone
-                  ? (LONG[d.day] ?? "").slice(0, 3)
-                  : [LONG[d.day], d.title].filter(Boolean).join(", ")}
+                {phone ? (LONG[d.day] ?? "").slice(0, 3) : LONG[d.day]}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>

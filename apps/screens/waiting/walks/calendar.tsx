@@ -30,7 +30,6 @@ export function Calendar({
   all,
   opensAt,
   block,
-  ghost,
   keep,
   onAdd,
   onDay,
@@ -45,8 +44,6 @@ export function Calendar({
   /** Opens a day from its name; none when the day is alone. */
   onDay?: (date: string) => void;
   onAdd: (day: number, at: string) => void;
-  /** A time offered on these weekdays, for the class being added. */
-  ghost?: { starts: string; length: string; days: number[] };
   /** A time to keep in sight: the class being added. */
   keep?: string;
   /** A class dropped on another time or day. */
@@ -261,28 +258,6 @@ export function Calendar({
                     </div>
                   );
                 })}
-                {ghost?.days.includes(d.i) ? (
-                  <button
-                    type="button"
-                    aria-label={`Also ${LONG[d.i]} at ${clock(ghost.starts)}`}
-                    className="absolute right-0.5 flex cursor-pointer items-center justify-center rounded-sm border border-dashed border-foreground/40 bg-background/80 text-xs font-medium hover:bg-muted"
-                    style={{
-                      // Beside a class that is already on then.
-                      left: d.times.some(
-                        (t) =>
-                          minutesOf(t.starts) < minutesOf(ghost.starts) + Number(ghost.length) &&
-                          minutesOf(ghost.starts) < minutesOf(t.starts) + Number(t.length),
-                      )
-                        ? "60%"
-                        : 2,
-                      top: yOf(minutesOf(ghost.starts)) - TOP + 1,
-                      height: Math.max(22, (Number(ghost.length) / 60) * HOUR - 2),
-                    }}
-                    onClick={() => onAdd(d.i, ghost.starts)}
-                  >
-                    + {clock(ghost.starts)}
-                  </button>
-                ) : null}
                 {drag?.i === n ? (
                   <div
                     className="pointer-events-none absolute inset-x-0.5 z-20 rounded-sm border-2 border-foreground bg-background/90 px-1.5 text-xs font-semibold"

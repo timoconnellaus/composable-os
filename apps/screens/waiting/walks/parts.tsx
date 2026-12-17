@@ -1,4 +1,4 @@
-// Pieces the click-through's cards share: a class's icon, its colour, icon and picture, and the week
+// Pieces the click-through's cards share: a class's icon, a stream's colour, icon and picture, and the week
 // on a member's phone.
 import { Button } from "@composable-os/ui/components/button";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
@@ -17,9 +17,11 @@ import {
   type Gym,
   LONG,
   type Look,
+  lookOf,
   mondayOf,
   type Occurrence,
   onDate,
+  streamOf,
   weekdayOf,
 } from "./model.ts";
 
@@ -43,14 +45,14 @@ export function Preview({ gym, date }: { gym: Gym; date: string }) {
   const monday = mondayOf(date);
   const toMember = (t: Occurrence): MemberClass => {
     const held = classOf(gym, t.cls);
-    const look: Look = held ?? { colour: "grey", icon: "weight" };
+    const look = lookOf(gym, held);
     const capacity = Number(t.capacity) || 0;
     const colour = hexOf(look);
     return {
       id: t.at,
       cls: t.cls,
       name: held?.name ?? "",
-      title: held?.days.find((d) => d.key === t.key)?.title ?? "",
+      title: streamOf(gym, held)?.name ?? "",
       starts: t.starts,
       time: clock(t.starts),
       length: t.length,

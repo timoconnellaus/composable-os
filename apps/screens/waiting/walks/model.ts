@@ -1,6 +1,7 @@
 // What the click-through holds (set-up-a-class.tsx), in memory (the owner, 2026-12-17). A class
-// ("Mobility") is on some weekdays at some times, and what it trains changes in stretches of weeks
-// (`Block`). What is written for a week carries on to the weeks after it until something else is
+// ("Hips and Hammies") is on some weekdays at some times, and what it trains changes in stretches of
+// weeks (`Block`). A stream ("Mobility") groups classes and gives them their colour and icon; a class
+// need not be in one. What is written for a week carries on to the weeks after it until something else is
 // written. Programs for people and online (`copies`) are apart: a stretch can start as one.
 
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -41,8 +42,6 @@ export interface Block {
 export interface ClassDay {
   key: string;
   day: number;
-  /** "Hips and Hammies", when the day has a name of its own. */
-  title: string;
   /** Taken off while the form is open; its programming is kept for a day put on in its place. */
   off?: boolean;
 }
@@ -53,9 +52,16 @@ export interface Look {
   picture?: string;
 }
 
-export interface GymClass extends Look {
+export interface Stream extends Look {
   id: string;
   name: string;
+}
+
+export interface GymClass {
+  id: string;
+  name: string;
+  /** Its stream's id; none is fine. */
+  stream?: string;
   days: ClassDay[];
   /** In date order; empty for a class with no programming. */
   blocks: Block[];
@@ -126,6 +132,7 @@ export interface Program {
 }
 
 export interface Gym {
+  streams: Stream[];
   classes: GymClass[];
   times: WeeklyTime[];
   copies: Program[];
@@ -200,6 +207,35 @@ export const weeksBetween = (a: string, b: string) =>
   Math.round((Date.parse(b) - Date.parse(a)) / 604_800_000);
 
 export const classOf = (gym: Gym, id: string) => gym.classes.find((c) => c.id === id);
+export const streamOf = (gym: Gym, c: GymClass | undefined) =>
+  gym.streams.find((s) => s.id === c?.stream);
+/** A class looks like its stream, and plain without one. */
+export const lookOf = (gym: Gym, c: GymClass | undefined): Look =>
+  streamOf(gym, c) ?? { colour: "grey", icon: "" };
+
+/** The classes still on at a date, or starting after it: one that has ended is off the plan. */
+export const stillOn = (gym: Gym, date: string) =>
+  gym.classes.filter((c) =>
+    gym.times.some((t) => t.cls === c.id && (t.once ? t.from >= date : !t.until || t.until > date)),
+  );
+
+/** When a class is on, in words: "Mon and Wed 9:30 am", "Mon 4:30 pm, Fri 6:15 am". */
+export function whenOf(times: { day: number; starts: string }[]): string {
+  const starts = [...new Set(times.map((t) => t.starts))].sort();
+  const byDays = new Map<string, string[]>();
+  const first = new Map<string, number>();
+  for (const at of starts) {
+    const days = [...new Set(times.filter((t) => t.starts === at).map((t) => t.day))].sort();
+    const run = days.length > 2 && days.every((d, i) => i === 0 || d === (days[i - 1] ?? 0) + 1);
+    const words = run
+      ? `${DAYS[days[0] ?? 0]} to ${DAYS[days.at(-1) ?? 0]}`
+      : listed(days.map((d) => DAYS[d] ?? ""));
+    first.set(words, days[0] ?? 0);
+    byDays.set(words, [...(byDays.get(words) ?? []), clock(at)]);
+  }
+  const inOrder = [...byDays].sort(([a], [b]) => (first.get(a) ?? 0) - (first.get(b) ?? 0));
+  return inOrder.map(([days, at]) => `${days} ${listed(at)}`).join(", ");
+}
 
 /** The Monday a block is over: its weeks done, or the next one starting first. */
 export function endOf(blocks: Block[], i: number): string | null {
@@ -248,12 +284,22 @@ export function moveBlock(blocks: Block[], i: number, to: string): Block[] {
   return changeBlock(blocks, i, { from: [mondayOf(to), floor].sort()[1] ?? floor });
 }
 
+/** A new block put in at a Monday, shorter than usual if the next one starts first. */
+export function addBlock(blocks: Block[], block: Block): Block[] {
+  const next = blocks.find((b) => b.from > block.from);
+  const room = next ? weeksBetween(block.from, next.from) : null;
+  const weeks = room ? Math.min(room, block.weeks ?? room) : block.weeks;
+  return [...blocks.filter((b) => b.from !== block.from), { ...block, weeks }].sort((a, b) =>
+    a.from.localeCompare(b.from),
+  );
+}
+
 let made = 0;
 export const newId = () => `n${++made}`;
 
 /**
  * The class's days brought into line with the weekdays its times are on. A weekday put on takes the
- * place of one taken off, so moving Monday to Tuesday takes its name and programming along.
+ * place of one taken off, so moving Monday to Tuesday takes its programming along.
  */
 export function syncDays(days: ClassDay[], wanted: number[]): ClassDay[] {
   const out = days.map((d) => ({ ...d, off: !wanted.includes(d.day) }));
@@ -261,7 +307,7 @@ export function syncDays(days: ClassDay[], wanted: number[]): ClassDay[] {
     if (out.some((d) => !d.off && d.day === day)) continue;
     const spare = out.find((d) => d.off);
     if (spare) Object.assign(spare, { day, off: false });
-    else out.push({ key: newId(), day, title: "", off: false });
+    else out.push({ key: newId(), day, off: false });
   }
   return out;
 }
@@ -478,7 +524,7 @@ const held = (
   coach,
 });
 
-const day = (key: string, on: number, title = ""): ClassDay => ({ key, day: on, title });
+const day = (key: string, on: number): ClassDay => ({ key, day: on });
 
 const COPIES: Program[] = [
   {
@@ -524,13 +570,40 @@ export const GYMS: { key: string; label: string; business: string; gym: Gym }[] 
     business: "Ghetto Movement",
     gym: {
       copies: COPIES,
+      streams: [
+        { id: "strength", name: "Strength", colour: "purple", icon: "weight" },
+        { id: "mobility", name: "Mobility", colour: "teal", icon: "waves" },
+        { id: "handstands", name: "Handstands", colour: "orange", icon: "person" },
+      ],
       classes: [
         {
-          id: "mobility",
-          name: "Mobility",
-          colour: "teal",
-          icon: "waves",
-          days: [day("a", 0, "Hips and Hammies"), day("b", 2, "Shoulders and spine")],
+          id: "legs",
+          name: "Squat and hinge",
+          stream: "strength",
+          days: [day("a", 1), day("b", 4)],
+          blocks: [
+            {
+              id: "s1",
+              name: "Base",
+              from: "2026-12-14",
+              weeks: 8,
+              work: {
+                a: train({
+                  1: ["Back squat: 4 × 8", "Split squat: 3 × 10", "Calf raise: 3 × 15"],
+                  5: ["Back squat: 5 × 6"],
+                }),
+                b: train({
+                  1: ["Romanian deadlift: 4 × 8", "Step-up: 3 × 10", "Side plank: 3 × 30 s"],
+                }),
+              },
+            },
+          ],
+        },
+        {
+          id: "hips",
+          name: "Hips and Hammies",
+          stream: "mobility",
+          days: [day("a", 0)],
           blocks: [
             {
               id: "m1",
@@ -548,21 +621,36 @@ export const GYMS: { key: string; label: string; business: string; gym: Gym }[] 
                   4: ["", "Cossack squat: 3 × 8"],
                   6: ["", "", "Jefferson curl: 3 × 8"],
                 }),
-                b: train({
-                  1: ["Cat cow: 2 × 10", "Wall slide: 3 × 8", "Bridge hold: 3 × 20 s"],
-                  5: ["", "", "Bridge hold: 3 × 30 s"],
-                }),
               },
             },
             { id: "m2", name: "Load the range", from: "2027-02-01", weeks: 12, work: {} },
           ],
         },
         {
-          id: "handstands",
-          name: "Handstands",
-          colour: "orange",
-          icon: "person",
-          days: [day("a", 0, "Balance"), day("b", 3, "Press")],
+          id: "spine",
+          name: "Shoulders and spine",
+          stream: "mobility",
+          days: [day("a", 2)],
+          blocks: [
+            {
+              id: "p1",
+              name: "Overhead",
+              from: "2026-12-07",
+              weeks: 8,
+              work: {
+                a: train({
+                  1: ["Cat cow: 2 × 10", "Wall slide: 3 × 8", "Bridge hold: 3 × 20 s"],
+                  5: ["", "", "Bridge hold: 3 × 30 s"],
+                }),
+              },
+            },
+          ],
+        },
+        {
+          id: "balance",
+          name: "Balance",
+          stream: "handstands",
+          days: [day("a", 0)],
           blocks: [
             {
               id: "h1",
@@ -579,19 +667,21 @@ export const GYMS: { key: string; label: string; business: string; gym: Gym }[] 
           ],
         },
         {
-          id: "open",
-          name: "Open gym",
-          colour: "grey",
-          icon: "door",
-          days: [day("a", 5)],
+          id: "press",
+          name: "Press",
+          stream: "handstands",
+          days: [day("a", 3)],
           blocks: [],
         },
+        { id: "open", name: "Open gym", days: [day("a", 5)], blocks: [] },
       ],
       times: [
-        held("mobility", "a", 0, "09:30", 9, "Rosa Delgado"),
-        held("handstands", "a", 0, "17:30", 14, "Kai Mercer"),
-        held("mobility", "b", 2, "09:30", 6, "Rosa Delgado", "45"),
-        held("handstands", "b", 3, "17:30", 12, "Kai Mercer"),
+        held("hips", "a", 0, "09:30", 9, "Rosa Delgado"),
+        held("balance", "a", 0, "17:30", 14, "Kai Mercer"),
+        held("legs", "a", 1, "06:00", 12, "Tess Walker"),
+        held("spine", "a", 2, "09:30", 6, "Rosa Delgado", "45"),
+        held("press", "a", 3, "17:30", 12, "Kai Mercer"),
+        held("legs", "b", 4, "06:00", 10, "Tess Walker"),
         held("open", "a", 5, "09:00", 8, "Tess Walker", "120"),
       ],
     },
@@ -602,12 +692,12 @@ export const GYMS: { key: string; label: string; business: string; gym: Gym }[] 
     business: "Northside Fitness",
     gym: {
       copies: COPIES,
+      streams: [{ id: "group", name: "Group training", colour: "blue", icon: "flame" }],
       classes: [
         {
           id: "wod",
           name: "Workout of the day",
-          colour: "blue",
-          icon: "flame",
+          stream: "group",
           days: [0, 1, 2, 3, 4, 5].map((d) => day(`d${d}`, d)),
           blocks: [
             {
@@ -626,14 +716,7 @@ export const GYMS: { key: string; label: string; business: string; gym: Gym }[] 
             },
           ],
         },
-        {
-          id: "open",
-          name: "Open gym",
-          colour: "grey",
-          icon: "door",
-          days: [day("a", 6)],
-          blocks: [],
-        },
+        { id: "open", name: "Open gym", days: [day("a", 6)], blocks: [] },
       ],
       times: [
         ...[0, 1, 2, 3, 4].flatMap((d) =>
@@ -652,20 +735,22 @@ export const GYMS: { key: string; label: string; business: string; gym: Gym }[] 
     business: "Still Yoga",
     gym: {
       copies: [],
+      streams: [
+        { id: "flow", name: "Flow", colour: "pink", icon: "flower" },
+        { id: "slow", name: "Slow", colour: "indigo", icon: "moon" },
+      ],
       classes: [
         {
           id: "vinyasa",
           name: "Vinyasa",
-          colour: "pink",
-          icon: "flower",
+          stream: "flow",
           days: [day("a", 0), day("b", 2), day("c", 4)],
           blocks: [],
         },
         {
           id: "yin",
           name: "Yin",
-          colour: "indigo",
-          icon: "moon",
+          stream: "slow",
           days: [day("a", 1), day("b", 6)],
           blocks: [],
         },
