@@ -570,6 +570,14 @@ const objectManifestSchema = z.object({
         })
         .strict()
         .optional(),
+      times: z
+        .object({
+          weekdays: z.string().max(40),
+          time: z.string().max(40),
+          length: z.string().max(40),
+        })
+        .strict()
+        .optional(),
     })
     .strict()
     .optional(),

@@ -626,6 +626,14 @@ export interface ByHandSpec {
    * output with `result: "refused"` shows its `message`; `warnings` show as they are.
    */
   tool?: { name: string; input: Readonly<Record<string, string>>; made: string };
+  /**
+   * The fields that say when a weekly record is on, asked together as rows: one row per time, with
+   * the days it is on as buttons, as a repeating event in a calendar app. Each row makes a record
+   * of its own, with the form's other answers, all of them or none: a class at 6 am and 6 pm is
+   * two rows with their own days. `weekdays` is a required multiSelect of the seven days (`mon`
+   * to `sun`), `time` a `timeOfDay` text and `length` a number of minutes. Not with `tool`.
+   */
+  times?: { weekdays: string; time: string; length: string };
 }
 
 /** Stage types every stage object distinguishes. */

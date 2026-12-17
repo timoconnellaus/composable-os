@@ -110,15 +110,29 @@ export interface Occurrence extends WeeklyTime {
   moved: boolean;
 }
 
-/** A weekday and time while it is being changed. */
+/** A time of the class while it is being changed, with every weekday it is on ("mon"). */
 export interface Row {
+  id: string;
+  days: string[];
+  starts: string;
+  length: string;
+  /** The weekly times it was made from. */
+  was?: string[];
+}
+
+/** One weekday of a row. */
+export interface Single {
   id: string;
   day: number;
   starts: string;
   length: string;
-  /** The weekly time it was made from. */
+  /** The weekly time it carries on from, with its bookings and its coach. */
   time?: string;
 }
+
+export const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+export const keyOfDay = (day: number) => DAY_KEYS[day] ?? "mon";
+export const dayOfKey = (key: string) => DAY_KEYS.indexOf(key);
 
 /** A program for people or online, which a block can be copied from. */
 export interface Program {
@@ -294,6 +308,13 @@ export function addBlock(blocks: Block[], block: Block): Block[] {
   );
 }
 
+/** A key for a day added, the same each time it is worked out. */
+const freeKey = (days: ClassDay[], day: number) => {
+  let key = `on-${day}`;
+  while (days.some((d) => d.key === key)) key += "+";
+  return key;
+};
+
 let made = 0;
 export const newId = () => `n${++made}`;
 
@@ -307,7 +328,7 @@ export function syncDays(days: ClassDay[], wanted: number[]): ClassDay[] {
     if (out.some((d) => !d.off && d.day === day)) continue;
     const spare = out.find((d) => d.off);
     if (spare) Object.assign(spare, { day, off: false });
-    else out.push({ key: newId(), day, off: false });
+    else out.push({ key: freeKey(out, day), day, off: false });
   }
   return out;
 }
@@ -370,11 +391,70 @@ export const timesIn = (gym: Gym, cls: string, date: string) =>
     return t.cls === cls && !t.once && t.from <= on && (!t.until || t.until > on);
   });
 
-/** Those times as rows to change, one to each. */
-export const rowsOf = (times: WeeklyTime[]): Row[] =>
-  [...times]
-    .sort((a, b) => a.day - b.day || a.starts.localeCompare(b.starts))
-    .map((t) => ({ id: t.id, day: t.day, starts: t.starts, length: t.length, time: t.id }));
+/** Those times, one weekday each. */
+export const singlesOf = (times: WeeklyTime[]): Single[] =>
+  times.map((t) => ({ id: t.id, day: t.day, starts: t.starts, length: t.length, time: t.id }));
+
+/** Those times as rows to change: the weekdays with the same start and length are one row. */
+export function rowsOf(times: WeeklyTime[]): Row[] {
+  const rows = new Map<string, Row & { was: string[] }>();
+  const inOrder = [...times].sort((a, b) => a.starts.localeCompare(b.starts) || a.day - b.day);
+  for (const t of inOrder) {
+    const at = `${t.starts} ${t.length}`;
+    const row = rows.get(at) ?? { id: t.id, days: [], starts: t.starts, length: t.length, was: [] };
+    row.days.push(keyOfDay(t.day));
+    row.was.push(t.id);
+    rows.set(at, row);
+  }
+  return [...rows.values()];
+}
+
+/** Every weekday the rows are on. */
+export const daysOfRows = (rows: Row[]) => [
+  ...new Set(rows.flatMap((r) => r.days.map(dayOfKey)).sort()),
+];
+
+/** Those rows' days and starts, for `whenOf`. */
+export const heldOf = (rows: Row[]) =>
+  rows.flatMap((r) =>
+    r.starts ? r.days.map((d) => ({ day: dayOfKey(d), starts: r.starts })) : [],
+  );
+
+/**
+ * The rows as single weekdays, each with the time it carries on from: the same day at the same
+ * time, else its row's own on that day, else that day in another row, else a day its row no longer
+ * has. So a changed time or a swapped day keeps its bookings.
+ */
+export function spread(rows: Row[], times: WeeklyTime[]): Single[] {
+  const left = new Map(times.map((t) => [t.id, t]));
+  const out = rows.flatMap((row) =>
+    row.days.map((key) => {
+      const day = dayOfKey(key);
+      const single: Single = {
+        id: `${row.id}-${day}`,
+        day,
+        starts: row.starts,
+        length: row.length,
+      };
+      return { row, single };
+    }),
+  );
+  const match = (fits: (t: WeeklyTime, row: Row, s: Single) => boolean) => {
+    for (const { row, single } of out) {
+      if (single.time) continue;
+      const found = [...left.values()].find((t) => fits(t, row, single));
+      if (!found) continue;
+      single.time = found.id;
+      single.id = found.id;
+      left.delete(found.id);
+    }
+  };
+  match((t, _, s) => t.day === s.day && t.starts === s.starts);
+  match((t, row, s) => t.day === s.day && (row.was ?? []).includes(t.id));
+  match((t, _, s) => t.day === s.day);
+  match((t, row) => (row.was ?? []).includes(t.id));
+  return out.map(({ single }) => single);
+}
 
 export interface Place {
   area: string;
@@ -385,7 +465,7 @@ export interface Place {
 export function changeFrom(
   gym: Gym,
   cls: string,
-  rows: Row[],
+  rows: Single[],
   days: ClassDay[],
   place: Place,
   from: string,

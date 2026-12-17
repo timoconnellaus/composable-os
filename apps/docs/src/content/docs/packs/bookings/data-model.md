@@ -211,6 +211,11 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
   "byHand": {
     "label": "New weekly class",
     "help": "Makes the class on these days every week, eight weeks ahead.",
+    "times": {
+      "weekdays": "weekdays",
+      "time": "time",
+      "length": "length"
+    },
     "fields": [
       "classType",
       "weekdays",

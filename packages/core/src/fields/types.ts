@@ -156,6 +156,8 @@ export interface ByHandDefinition {
   set?: Readonly<Record<string, string | number | boolean>> | undefined;
   /** Made by this extension's tool, not record.create (ADR 1052). */
   tool?: { name: string; input: Readonly<Record<string, string>>; made: string } | undefined;
+  /** The fields asked as rows, one per weekly time; each row makes a record. */
+  times?: { weekdays: string; time: string; length: string } | undefined;
 }
 
 export interface ObjectDefinition {

@@ -1,7 +1,8 @@
 // Planning classes as one click-through, for the owner to try before the screens are built (stage 99
 // steps 6 to 8 wait for it; the plan is .kim/plans/2026-12-16-designing-from-the-users-objects-*.md).
 // Two views of the same classes: the plan, streams and classes across the year, and the calendar, a
-// day or a week by the hour. A stream, a class and one date of a class each open in a sheet.
+// day or a week by the hour. A stream and a class open in a panel beside them, which narrows them
+// to make room (a sheet over them where there is none), and one date of a class in a small card.
 // Everything is held in memory (model.ts).
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -11,8 +12,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { SideDock } from "@composable-os/ui/components/side-dock";
 import { toast } from "@composable-os/ui/components/sonner";
 import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
+import { weeklyTimesProblem } from "@composable-os/ui/components/weekly-times";
 import { cn } from "@composable-os/ui/lib/utils";
 import { ChevronLeftIcon, ChevronRightIcon, SmartphoneIcon } from "lucide-react";
 import { useState } from "react";
@@ -36,6 +39,8 @@ import {
   firstOn,
   type Gym,
   type GymClass,
+  heldOf,
+  keyOfDay,
   LONG,
   lookOf,
   mondayOf,
@@ -45,6 +50,8 @@ import {
   onDate,
   rowsOf,
   type Stream,
+  singlesOf,
+  spread,
   streamOf,
   syncDays,
   TODAY,
@@ -57,14 +64,18 @@ import {
 } from "./model.ts";
 import { ClassIcon, Preview } from "./parts.tsx";
 import { Plan } from "./plan.tsx";
-import { ClassSheet, DateSheet, type Draft, type Move, MoveCard, StreamSheet } from "./sheets.tsx";
+import { ClassSheet, DateCard, type Draft, type Move, MoveCard, StreamSheet } from "./sheets.tsx";
 import { Writing } from "./writing.tsx";
 
 type View = "day" | "week" | "list";
 
-type Open =
+/** What is open beside the plan or the calendar. */
+type Panel =
   | { card: "class"; draft: Draft; focus?: string; touched: boolean }
-  | { card: "stream"; stream: Stream; isNew: boolean; touched: boolean }
+  | { card: "stream"; stream: Stream; isNew: boolean; touched: boolean };
+
+/** What is open over them. */
+type Open =
   | { card: "date"; occ: string; on: string }
   | { card: "move"; move: Move }
   | { card: "members" };
@@ -97,12 +108,13 @@ function drafted(gym: Gym, d: Draft): Gym {
       : gym.streams,
   };
   const place = { area: d.area, capacity: d.capacity };
-  const ready = d.rows.every((r) => r.starts && Number(r.length) > 0) && Number(d.capacity) > 0;
+  const ready = !weeklyTimesProblem(d.rows) && Number(d.capacity) > 0;
   if (!ready)
     return held ? { ...to, classes: withClass(to, { ...held, days: held.days }).classes } : to;
-  if (held && !d.once) return changeFrom(to, d.id, d.rows, days, place, d.from);
+  if (held && !d.once)
+    return changeFrom(to, d.id, spread(d.rows, timesIn(gym, d.id, d.seen)), days, place, d.from);
   const was = gym.times.find((t) => t.cls === d.id);
-  const times = d.rows.map(
+  const times = spread(d.rows, []).map(
     (r): WeeklyTime => ({
       booked: 0,
       coach: "",
@@ -142,6 +154,7 @@ export function SetUpAClass({ start }: { start: Gym }) {
   const [far, setFar] = useState(false);
   const [yearFrom, setYearFrom] = useState(FIRST_WEEK);
   const [open, show] = useState<Open | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [writing, setWriting] = useState<{
     cls: string;
     block: string;
@@ -151,62 +164,128 @@ export function SetUpAClass({ start }: { start: Gym }) {
   const week = mondayOf(date);
   const weeks = phone ? 13 : far ? 52 : 26;
 
-  const setOpen = (next: Open) => {
-    toast.dismiss();
-    show(next);
-  };
   const goTo = (to: string) => {
     setDate(to);
     const monday = mondayOf(to);
     if (monday < yearFrom || monday >= addDays(yearFrom, 7 * weeks)) setYearFrom(monday);
   };
-  const change = (after: Gym, words: string) => {
+
+  /** An open class as it is in another gym: changed by its card, or put back by Undo. */
+  const classPanel = (to: Gym, id: string): Panel | null => {
+    const cls = classOf(to, id);
+    const all = to.times.filter((t) => t.cls === id);
+    const once = all.find((t) => t.once);
+    const seen = planning ? TODAY : week;
+    const now = timesIn(to, id, seen);
+    const last = all.at(-1);
+    const at = now.length || !last ? seen : last.from;
+    const times = once ? [once] : now.length ? now : timesIn(to, id, at);
+    const first = times[0];
+    if (!cls || !first) return null;
+    return {
+      card: "class",
+      touched: false,
+      draft: {
+        id,
+        isNew: false,
+        name: cls.name,
+        stream: cls.stream ?? "",
+        newStream: null,
+        rows: rowsOf(times),
+        days: cls.days,
+        base: cls.days,
+        seen: at,
+        once: Boolean(once),
+        from: once ? once.from : ([at, TODAY].sort()[1] ?? TODAY),
+        area: first.area,
+        capacity: first.capacity,
+        blocks: cls.blocks,
+      },
+    };
+  };
+  const streamPanel = (to: Gym, id: string): Panel | null => {
+    const stream = to.streams.find((x) => x.id === id);
+    return stream ? { card: "stream", stream, isNew: false, touched: false } : null;
+  };
+  const again = (p: Panel | null, to: Gym) =>
+    p?.card === "class"
+      ? p.draft.isNew && !classOf(to, p.draft.id)
+        ? p
+        : classPanel(to, p.draft.id)
+      : p &&
+        (p.isNew && !to.streams.some((x) => x.id === p.stream.id)
+          ? p
+          : streamPanel(to, p.stream.id));
+
+  const change = (after: Gym, words: string, beside: Panel | null = again(panel, after)) => {
     const before = gym;
     setGym(after);
     show(null);
+    setPanel(beside);
     toast.dismiss();
-    toast.success(words, { action: { label: "Undo", onClick: () => setGym(before) } });
+    toast.success(words, {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          setGym(before);
+          show(null);
+          setPanel((p) => {
+            const id = p?.card === "class" ? p.draft.id : p?.stream.id;
+            const there = [...before.classes, ...before.streams].some((x) => x.id === id);
+            return there ? again(p, before) : null;
+          });
+        },
+      },
+    });
   };
 
-  /** The gym with the open sheet's changes in it, or as it was when there is nothing to keep. */
+  /** The gym with the open panel's changes in it, or as it was when there is nothing to keep. */
   const kept = (): Gym => {
-    if (open?.card === "class" && open.touched && (!open.draft.isNew || open.draft.name.trim())) {
-      return drafted(gym, open.draft);
-    }
-    if (open?.card === "stream" && open.touched && open.stream.name.trim()) {
-      return withStream(gym, { ...open.stream, name: open.stream.name.trim() });
-    }
+    if (panel?.card === "class" && panel.touched && (!panel.draft.isNew || panel.draft.name.trim()))
+      return drafted(gym, panel.draft);
+    if (panel?.card === "stream" && panel.touched && panel.stream.name.trim())
+      return withStream(gym, { ...panel.stream, name: panel.stream.name.trim() });
     return gym;
   };
-  /** A sheet closed, however it was: what was changed in it stays. */
-  const close = () => {
-    const after = kept();
-    if (after === gym) {
-      show(null);
-    } else if (open?.card === "class") {
-      const { draft } = open;
-      const name = draft.name.trim() || classOf(gym, draft.id)?.name;
-      change(after, draft.isNew ? `${name} added, ${whenOf(draft.rows)}` : `${name} saved`);
-    } else if (open?.card === "stream") {
-      change(after, `${open.stream.name.trim()} ${open.isNew ? "added" : "saved"}`);
-    }
+  const now = kept();
+  const keptWords = () => {
+    if (panel?.card === "stream")
+      return `${panel.stream.name.trim()} ${panel.isNew ? "added" : "saved"}`;
+    const draft = panel?.draft;
+    if (!draft) return "";
+    const name = draft.name.trim() || classOf(gym, draft.id)?.name;
+    return draft.isNew ? `${name} added, ${whenOf(heldOf(draft.rows))}` : `${name} saved`;
+  };
+  /** What was changed in the panel kept, and something else opened beside: another, or nothing. */
+  const beside = (next: Panel | null) => {
+    if (now !== gym) return change(now, keptWords(), next);
+    show(null);
+    setPanel(next);
+  };
+  const close = () => beside(null);
+  /** A card over the calendar; the panel stays, with what was changed in it kept. */
+  const over = (next: Open) => {
+    if (now !== gym) change(now, keptWords());
+    show(next);
   };
 
   // What is being changed is drawn as it will be.
   const shown =
-    open?.card === "class"
-      ? drafted(gym, open.draft)
-      : open?.card === "move"
-        ? changeOne(gym, open.move.occ.id, open.move.occ.original, {
-            date: open.move.date,
-            starts: open.move.starts,
-            length: open.move.occ.length,
-            area: open.move.occ.area,
-            capacity: open.move.occ.capacity,
-          })
-        : open?.card === "stream"
-          ? withStream(gym, open.stream)
-          : gym;
+    panel?.card === "class" && panel.touched
+      ? drafted(gym, panel.draft)
+      : panel?.card === "class" && panel.draft.isNew
+        ? drafted(gym, panel.draft)
+        : open?.card === "move"
+          ? changeOne(gym, open.move.occ.id, open.move.occ.original, {
+              date: open.move.date,
+              starts: open.move.starts,
+              length: open.move.occ.length,
+              area: open.move.occ.area,
+              capacity: open.move.occ.capacity,
+            })
+          : panel?.card === "stream"
+            ? withStream(gym, panel.stream)
+            : gym;
 
   const days = DAYS.map((name, i) => {
     const on = addDays(week, i);
@@ -216,10 +295,24 @@ export function SetUpAClass({ start }: { start: Gym }) {
   const one = days[weekdayOf(date)];
 
   /** A new class, in a stream if it was added there. */
-  const addClass = (day: number, starts: string, stream = "", to = gym) => {
-    setGym(to);
+  const addClass = (day: number, starts: string, stream = "") => {
     const on = addDays(week, day);
-    setOpen({
+    // Another place pressed before it has a name: that is where it goes.
+    if (panel?.card === "class" && panel.draft.isNew && !panel.draft.name.trim() && !stream) {
+      const { draft } = panel;
+      const [row] = draft.rows;
+      if (row && draft.rows.length === 1 && !draft.once) {
+        const days = syncDays(draft.base, [day]);
+        show(null);
+        setPanel({
+          ...panel,
+          draft: { ...draft, days, rows: [{ ...row, days: [keyOfDay(day)], starts }] },
+        });
+        return;
+      }
+    }
+    const days = syncDays([], [day]);
+    beside({
       card: "class",
       touched: false,
       draft: {
@@ -228,49 +321,29 @@ export function SetUpAClass({ start }: { start: Gym }) {
         name: "",
         stream,
         newStream: null,
-        rows: [{ id: newId(), day, starts, length: "60" }],
-        days: syncDays([], [day]),
+        rows: [{ id: newId(), days: [keyOfDay(day)], starts, length: "60" }],
+        days,
+        base: days,
+        seen: week,
         once: false,
         from: on < TODAY || week < TODAY ? TODAY : week,
-        area: to.times[0]?.area ?? "The floor",
-        capacity: to.times[0]?.capacity ?? "14",
+        area: now.times[0]?.area ?? "The floor",
+        capacity: now.times[0]?.capacity ?? "14",
         blocks: [],
       },
     });
   };
-  /** A class's sheet, at some of its weeks or with new ones started. */
-  const openClass = (id: string, at: { block?: string; start?: string } = {}, to = gym) => {
-    const cls = classOf(to, id);
-    const all = to.times.filter((t) => t.cls === id);
-    const once = all.find((t) => t.once);
-    const seen = planning ? TODAY : week;
-    const now = timesIn(to, id, seen);
-    const times = once ? [once] : now.length ? now : all.slice(-1);
-    const first = times[0];
-    if (!cls || !first) return;
-    const begun: Block | null = at.start
-      ? { id: newId(), name: "", from: at.start, weeks: 8, work: {} }
-      : null;
-    const focus = begun?.id ?? at.block;
-    setGym(to);
-    setOpen({
-      card: "class",
-      touched: Boolean(begun),
-      ...(focus ? { focus } : {}),
-      draft: {
-        id,
-        isNew: false,
-        name: cls.name,
-        stream: cls.stream ?? "",
-        newStream: null,
-        rows: rowsOf(times),
-        days: cls.days,
-        once: Boolean(once),
-        from: once ? once.from : ([seen, TODAY].sort()[1] ?? TODAY),
-        area: first.area,
-        capacity: first.capacity,
-        blocks: begun ? addBlock(cls.blocks, begun) : cls.blocks,
-      },
+  /** A class's panel, at some of its weeks or with new ones started. */
+  const openClass = (id: string, at: { block?: string; start?: string } = {}) => {
+    const next = classPanel(now, id);
+    if (next?.card !== "class") return;
+    if (!at.start) return beside({ ...next, ...(at.block ? { focus: at.block } : {}) });
+    const begun: Block = { id: newId(), name: "", from: at.start, weeks: 8, work: {} };
+    beside({
+      ...next,
+      touched: true,
+      focus: begun.id,
+      draft: { ...next.draft, blocks: addBlock(next.draft.blocks, begun) },
     });
   };
   const endClass = (draft: Draft) =>
@@ -286,16 +359,14 @@ export function SetUpAClass({ start }: { start: Gym }) {
         ),
       },
       `${draft.name} ends from ${dateLine(draft.from)}`,
+      null,
     );
 
-  const openStream = (id: string) => {
-    const stream = gym.streams.find((x) => x.id === id);
-    if (stream) setOpen({ card: "stream", stream, isNew: false, touched: false });
-  };
+  const openStream = (id: string) => beside(streamPanel(now, id));
   const addStream = () =>
-    setOpen({
+    beside({
       card: "stream",
-      stream: { ...firstLook(gym.streams), id: newId(), name: "" },
+      stream: { ...firstLook(now.streams), id: newId(), name: "" },
       isNew: true,
       touched: false,
     });
@@ -305,7 +376,7 @@ export function SetUpAClass({ start }: { start: Gym }) {
     const cls = classOf(gym, occ.cls);
     if (!cls) return;
     const day = weekdayOf(to);
-    const rows = rowsOf(timesIn(gym, occ.cls, occ.original)).map((r) =>
+    const rows = singlesOf(timesIn(gym, occ.cls, occ.original)).map((r) =>
       r.time === occ.id ? { ...r, day, starts } : r,
     );
     const days = daysOn(
@@ -344,6 +415,7 @@ export function SetUpAClass({ start }: { start: Gym }) {
     const cls = classOf(gym, occ.cls);
     if (!cls) return;
     show(null);
+    setPanel(null);
     const running = blockOn(cls.blocks, on);
     if (running) {
       setWriting({ cls: cls.id, block: running.block.id, day: occ.key, week: running.week });
@@ -370,10 +442,11 @@ export function SetUpAClass({ start }: { start: Gym }) {
         : "";
     const coach = t.coach ? "text-muted-foreground" : "font-medium text-destructive";
     const mine =
-      (open?.card === "class" && open.draft.id === t.cls) ||
+      (panel?.card === "class" && panel.draft.id === t.cls) ||
       (open?.card === "move" && open.move.occ.at === t.at) ||
       (open?.card === "date" && open.occ === t.at);
-    const press = () => setOpen({ card: "date", occ: t.at, on });
+    const fresh = panel?.card === "class" && panel.draft.isNew && panel.draft.id === t.cls;
+    const press = () => (fresh ? undefined : over({ card: "date", occ: t.at, on }));
     const red = missing ? "font-medium text-destructive" : "text-muted-foreground";
     return place === "row" ? (
       <button
@@ -411,15 +484,20 @@ export function SetUpAClass({ start }: { start: Gym }) {
           .filter(Boolean)
           .join("\n")}
         className={cn(
-          "flex h-full w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-sm border border-l-4 bg-card px-1.5 text-left text-xs leading-[15px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+          "@container flex h-full w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-sm border border-l-4 bg-card px-1.5 text-left text-xs leading-[15px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
           mine && "ring-2 ring-foreground",
         )}
         style={{ borderLeftColor: hexOf(look) }}
         onClick={press}
       >
-        <span className="w-full shrink-0 truncate font-semibold">{name}</span>
+        {/* In a day narrowed by the panel the name takes two lines, and the hours beside say the time. */}
+        <span className="line-clamp-1 w-full shrink-0 font-semibold break-all @max-[5rem]:line-clamp-2 @max-[5rem]:break-normal">
+          {name}
+        </span>
         <span className="flex w-full shrink-0 justify-between gap-1 text-muted-foreground tabular-nums">
-          {place.narrow ? null : <span className="truncate">{clock(t.starts)}</span>}
+          {place.narrow ? null : (
+            <span className="truncate @max-[5rem]:hidden">{clock(t.starts)}</span>
+          )}
           <span className="shrink-0">
             {t.booked}/{t.capacity}
           </span>
@@ -469,15 +547,15 @@ export function SetUpAClass({ start }: { start: Gym }) {
     all,
     block,
     onAdd: (day: number, starts: string) => addClass(day, starts),
-    ...(open?.card === "class" && open.draft.isNew && open.draft.rows[0]?.starts
-      ? { keep: open.draft.rows[0].starts }
+    ...(panel?.card === "class" && panel.draft.isNew && panel.draft.rows[0]?.starts
+      ? { keep: panel.draft.rows[0].starts }
       : {}),
     onDrag: (occ: Occurrence, on: string, to: string, starts: string) =>
-      setOpen({ card: "move", move: { occ, on, date: to, starts } }),
+      over({ card: "move", move: { occ, on, date: to, starts } }),
   };
 
   return (
-    <div className="flex h-full flex-col gap-3 px-6 pt-3 max-md:px-4">
+    <SideDock className="h-full" pageClassName="flex h-full flex-col gap-3 px-6 pt-3 max-md:px-4">
       <div className="flex shrink-0 items-center gap-2">
         <ToggleGroup
           type="single"
@@ -498,7 +576,7 @@ export function SetUpAClass({ start }: { start: Gym }) {
           className="h-9 max-md:size-9 max-md:p-0"
           variant="outline"
           aria-label="See it as a member"
-          onClick={() => setOpen({ card: "members" })}
+          onClick={() => over({ card: "members" })}
         >
           {phone ? <SmartphoneIcon /> : "See it as a member"}
         </Button>
@@ -579,7 +657,11 @@ export function SetUpAClass({ start }: { start: Gym }) {
           from={yearFrom}
           weeks={weeks}
           current={
-            open?.card === "class" ? open.draft.id : open?.card === "stream" ? open.stream.id : ""
+            panel?.card === "class"
+              ? panel.draft.id
+              : panel?.card === "stream"
+                ? panel.stream.id
+                : ""
           }
           onWeek={(m) => {
             goTo(m);
@@ -591,10 +673,10 @@ export function SetUpAClass({ start }: { start: Gym }) {
           onAddClass={(stream) => addClass(0, "06:00", stream)}
           onStart={(id, m) => openClass(id, { start: m })}
           onLength={(id, b, n) => {
-            const blocks = classOf(gym, id)?.blocks ?? [];
+            const blocks = classOf(now, id)?.blocks ?? [];
             const i = blocks.findIndex((x) => x.id === b);
             change(
-              withBlocks(gym, id, changeBlock(blocks, i, { weeks: n })),
+              withBlocks(now, id, changeBlock(blocks, i, { weeks: n })),
               `${blocks[i]?.name || "Training"} is ${n} ${n === 1 ? "week" : "weeks"}`,
             );
           }}
@@ -648,58 +730,59 @@ export function SetUpAClass({ start }: { start: Gym }) {
           ))}
         </div>
       )}
-      {open?.card === "class" ? (
+      {panel?.card === "class" ? (
         <ClassSheet
-          key={open.draft.id}
+          key={panel.draft.id}
           gym={gym}
-          draft={open.draft}
-          {...(open.focus ? { focus: open.focus } : {})}
-          onDraft={(draft) => show({ ...open, draft, touched: true })}
+          draft={panel.draft}
+          {...(panel.focus ? { focus: panel.focus } : {})}
+          onDraft={(draft) => setPanel({ ...panel, draft, touched: true })}
           onWrite={(b) => {
-            const to = kept();
-            const cls = classOf(to, open.draft.id);
-            setGym(to);
+            const cls = classOf(now, panel.draft.id);
+            setGym(now);
             show(null);
+            setPanel(null);
             const at = cls?.blocks.find((x) => x.id === b);
-            const now = at && at.from < TODAY ? weeksBetween(at.from, TODAY) + 1 : 1;
+            const weekNow = at && at.from < TODAY ? weeksBetween(at.from, TODAY) + 1 : 1;
             setWriting({
-              cls: open.draft.id,
+              cls: panel.draft.id,
               block: b,
               day: daysOn(cls?.days ?? [])[0]?.key ?? "",
-              week: at?.weeks ? Math.min(at.weeks, now) : now,
+              week: at?.weeks ? Math.min(at.weeks, weekNow) : weekNow,
             });
           }}
-          onEnd={() => endClass(open.draft)}
+          onEnd={() => endClass(panel.draft)}
           onClose={close}
         />
       ) : null}
-      {open?.card === "stream" ? (
+      {panel?.card === "stream" ? (
         <StreamSheet
-          key={open.stream.id}
+          key={panel.stream.id}
           gym={gym}
-          stream={open.stream}
-          isNew={open.isNew}
+          stream={panel.stream}
+          isNew={panel.isNew}
           week={TODAY}
-          onStream={(stream) => show({ ...open, stream, touched: true })}
-          onClass={(id) => openClass(id, {}, kept())}
-          onAddClass={() => addClass(0, "06:00", open.stream.id, kept())}
+          onStream={(stream) => setPanel({ ...panel, stream, touched: true })}
+          onClass={(id) => openClass(id)}
+          onAddClass={() => addClass(0, "06:00", panel.stream.id)}
           onRemove={() =>
             change(
               {
                 ...gym,
-                streams: gym.streams.filter((x) => x.id !== open.stream.id),
+                streams: gym.streams.filter((x) => x.id !== panel.stream.id),
                 classes: gym.classes.map(({ stream, ...c }) =>
-                  stream && stream !== open.stream.id ? { ...c, stream } : c,
+                  stream && stream !== panel.stream.id ? { ...c, stream } : c,
                 ),
               },
-              `${open.stream.name} removed, its classes are still on`,
+              `${panel.stream.name} removed, its classes are still on`,
+              null,
             )
           }
           onClose={close}
         />
       ) : null}
       {open?.card === "date" && pressed ? (
-        <DateSheet
+        <DateCard
           key={pressed.at}
           gym={gym}
           occ={pressed}
@@ -708,7 +791,7 @@ export function SetUpAClass({ start }: { start: Gym }) {
           onBooked={() => outside("Who is booked")}
           onWrite={() => write(pressed, open.on)}
           onMove={() =>
-            setOpen({
+            over({
               card: "move",
               move: { occ: pressed, on: open.on, date: open.on, starts: pressed.starts },
             })
@@ -726,7 +809,7 @@ export function SetUpAClass({ start }: { start: Gym }) {
             )
           }
           onClass={() => openClass(pressed.cls)}
-          onClose={close}
+          onClose={() => show(null)}
         />
       ) : null}
       {open?.card === "move" ? (
@@ -743,11 +826,11 @@ export function SetUpAClass({ start }: { start: Gym }) {
             );
           }}
           onEvery={() => moveEvery(open.move)}
-          onClose={close}
+          onClose={() => show(null)}
         />
       ) : null}
       {open?.card === "members" ? (
-        <Dialog open onOpenChange={(o) => !o && close()}>
+        <Dialog open onOpenChange={(o) => !o && show(null)}>
           <DialogContent className="sm:max-w-sm">
             <DialogHeader>
               <DialogTitle>What members see</DialogTitle>
@@ -759,6 +842,6 @@ export function SetUpAClass({ start }: { start: Gym }) {
           </DialogContent>
         </Dialog>
       ) : null}
-    </div>
+    </SideDock>
   );
 }

@@ -36,6 +36,8 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
     none: "reported with the reportFault tool, which takes the item out of service",
   },
   "equipment.item": "Add equipment | name, category, location, tag",
+  "feedback.comment": { none: "left on a screen in review mode" },
+  "feedback.reply": { none: "written under a comment in review mode" },
   "forms.form": "New form | title, kind",
   "forms.submission": { none: "made by answering the form, or by the enter tool for a paper one" },
   "jobs.assignment": { none: "a crew member put on a visit with assignCrew, never from a list" },
@@ -103,6 +105,18 @@ describe("making a record by hand (ADR 1050)", () => {
       Object.entries(MADE_BY_HAND).map(([k, v]) => [k, typeof v === "string" ? v : null]),
     );
     expect(actual).toEqual(expected);
+  });
+
+  it("asks a weekly class's days and times as rows (ADR 1050, amended 2026-12-17)", () => {
+    const asRows = releasePackExtensions.flatMap((extension) => {
+      const manifest = toManifest(extension);
+      return Object.entries(manifest.objects).flatMap(([name, object]) =>
+        object.byHand?.times ? [[`${manifest.id}.${name}`, object.byHand.times]] : [],
+      );
+    });
+    expect(asRows).toEqual([
+      ["bookings.series", { weekdays: "weekdays", time: "time", length: "length" }],
+    ]);
   });
 
   it("declares the core objects' forms the same way", () => {

@@ -33,7 +33,9 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   reminder goes, whether only staff book it, a drop-in price, and the set-up and pack-down
   minutes counted in its coach's pay.
 - **Series** (`bookings.series`): a class type on chosen weekdays at a local time, with its coach,
-  room and places. The host makes its classes ahead of time.
+  room and places. The host makes its classes ahead of time. "New weekly class" asks the days and
+  times as rows, one per time with its own days, and makes a series for each row: a class at 6 am
+  and 6 pm is two.
 - **Class** (`bookings.class`): one dated class, made by a series or by hand. It has places, a
   coach and a room. Its times, zone, class type, coach's shift and room are the scheduled
   archetype's, as an appointment's and a job's visit are.

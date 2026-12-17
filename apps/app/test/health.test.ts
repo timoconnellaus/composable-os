@@ -5,7 +5,8 @@ import { getHealth, healthResponse } from "../src/server/health.ts";
 import { rawSql } from "./database.ts";
 
 const schemaVersion = expectedSchemaVersion();
-const latest = `${schemaVersion}_baseline.sql`;
+// The newest migration, whatever it is called: a migration after the baseline has its own name.
+const latest = expect.stringMatching(new RegExp(`^${schemaVersion}_.+\\.sql$`));
 
 describe("GET /api/health", () => {
   it("reports version, commit, migration level and a successful runner ping", async () => {

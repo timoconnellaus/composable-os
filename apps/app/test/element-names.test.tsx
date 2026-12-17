@@ -4,6 +4,7 @@
 // no name written by hand.
 
 import { Dialog } from "@composable-os/ui/components/dialog";
+import { nextWeeklyTime, weeklyTimesProblem } from "@composable-os/ui/components/weekly-times";
 import {
   COS_ATTRIBUTE,
   cosName,
@@ -178,5 +179,68 @@ describe("the made-by-hand New dialog", () => {
     // A field the form does not ask is not drawn, so not named.
     expect(html).not.toContain("field:bookings.series.notes");
     expect(html).toContain('data-cos="action:x.bookings.seriesCreate"');
+  });
+
+  it("asks weekly times as one named set of rows, in place of their three fields", () => {
+    const form = (rows?: unknown) =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <Dialog open>
+            <NewRecordForm
+              object={
+                {
+                  ...series,
+                  fields: [field("weekdays", "Weekdays"), field("time", "T"), field("length", "L")],
+                  byHand: {
+                    ...series.byHand,
+                    fields: ["weekdays", "time", "length"],
+                    tool: null,
+                    times: { weekdays: "weekdays", time: "time", length: "length" },
+                  },
+                } as unknown as ObjectInfo
+              }
+              values={rows ? { $times: rows } : {}}
+              setValues={() => {}}
+              onCancel={() => {}}
+              onCreated={() => {}}
+            />
+          </Dialog>
+        </QueryClientProvider>,
+      );
+    const one = form();
+    expect(one).toContain('data-cos="field:bookings.series.weekdays"');
+    expect(one).not.toContain("field:bookings.series.time");
+    expect(one.match(/aria-label="Monday"/g)).toHaveLength(1);
+    const two = form([
+      { id: "a", days: ["mon"], starts: "06:00", length: "60" },
+      { id: "b", days: ["mon", "thu"], starts: "18:00", length: "60" },
+    ]);
+    expect(two.match(/aria-label="Monday"/g)).toHaveLength(2);
+    expect(two).toContain('aria-label="Starts 2"');
+  });
+});
+
+describe("weekly times", () => {
+  const at = (days: string[], starts: string, length = "60") => ({ id: "x", days, starts, length });
+
+  it("says what is missing, and a day with the same time twice", () => {
+    expect(weeklyTimesProblem([at(["mon"], "06:00"), at(["mon", "tue"], "18:00")])).toBeNull();
+    expect(weeklyTimesProblem([at(["mon"], "06:00"), at(["mon"], "06:00", "45")])).toBe(
+      "Monday has the same time twice",
+    );
+    expect(weeklyTimesProblem([at([], "06:00")])).toBe("Choose the days");
+    expect(weeklyTimesProblem([at(["mon"], "")])).toBe("Enter the start time");
+    expect(weeklyTimesProblem([at(["mon"], "06:00", "0")])).toBe("Enter how long it is");
+  });
+
+  it("adds a time on the same days, when the last one ends", () => {
+    expect(nextWeeklyTime([at(["mon"], "06:30", "45")], "n")).toEqual({
+      id: "n",
+      days: ["mon"],
+      starts: "07:15",
+      length: "45",
+    });
+    // Nothing starts after midnight.
+    expect(nextWeeklyTime([at(["mon"], "23:30")], "n").starts).toBe("");
   });
 });

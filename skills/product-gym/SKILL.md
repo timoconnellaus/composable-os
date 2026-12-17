@@ -66,9 +66,10 @@ the sidebar with its settings link, then the places across the business. The own
 
 - **Today** (the landing place, first across the top, with the count of what waits for review):
   today's page with its checklists, tasks, approvals ("Waiting for you") and the desk.
-- **Classes**: Timetable (the Bookings pack's staff week, `bookings/timetable`; a class opens its
-  class list; Book someone in), Bookings, Appointments, Weekly classes, Equipment (the register and
-  faults); Class settings.
+- **Classes**: Timetable (the Bookings pack's staff week, `bookings/timetable`; a class opens a
+  small card with its coach and bookings, and "Open class" its class list in a panel beside the
+  week; Book someone in), Bookings, Appointments, Weekly classes ("New weekly class" takes
+  a row for each time, each with its own days), Equipment (the register and faults); Class settings.
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
   exercise bank, who has what, and Progressions (their list until the library screen is drawn;

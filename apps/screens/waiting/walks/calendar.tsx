@@ -145,7 +145,7 @@ export function Calendar({
               <button
                 type="button"
                 aria-label={`${out.length} ${side === "above" ? "earlier" : "later"} on ${LONG[d.i]}`}
-                className="pointer-events-auto flex cursor-pointer items-center gap-1 rounded-full border bg-background px-2 py-0.5 text-xs font-medium shadow-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                className="pointer-events-auto flex cursor-pointer whitespace-nowrap items-center gap-1 rounded-full border bg-background px-2 py-0.5 text-xs font-medium shadow-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() =>
                   goTo(
                     side === "above"
@@ -223,7 +223,7 @@ export function Calendar({
                       tabIndex={-1}
                       aria-label={`Add a class on ${LONG[d.i]} at ${clock(at)}`}
                       className={cn(
-                        "block w-full cursor-pointer px-2 text-left text-xs text-transparent hover:bg-muted hover:text-muted-foreground",
+                        "block w-full cursor-pointer overflow-hidden px-2 text-left whitespace-nowrap text-xs text-transparent hover:bg-muted hover:text-muted-foreground",
                         at.endsWith("00") && "border-t",
                       )}
                       style={{ height: HOUR / 2 }}

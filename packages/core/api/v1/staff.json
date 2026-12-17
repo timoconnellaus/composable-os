@@ -98627,6 +98627,33 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "times": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "weekdays": {
+                                  "type": "string"
+                                },
+                                "time": {
+                                  "type": "string"
+                                },
+                                "length": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "weekdays",
+                                "time",
+                                "length"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -98635,7 +98662,8 @@
                         "fields",
                         "narrow",
                         "set",
-                        "tool"
+                        "tool",
+                        "times"
                       ],
                       "additionalProperties": false
                     },
@@ -119854,6 +119882,13 @@
                   "null"
                 ]
               },
+              "staffMemberId": {
+                "description": "The coach's record; null when it has no coach",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "room": {
                 "type": [
                   "string",
@@ -119898,6 +119933,7 @@
               "endsAt",
               "timeZone",
               "staffMember",
+              "staffMemberId",
               "room",
               "places",
               "booked",
@@ -120117,6 +120153,13 @@
                     "null"
                   ]
                 },
+                "staffMemberId": {
+                  "description": "The coach's record; null when it has no coach",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "room": {
                   "type": [
                     "string",
@@ -120161,6 +120204,7 @@
                 "endsAt",
                 "timeZone",
                 "staffMember",
+                "staffMemberId",
                 "room",
                 "places",
                 "booked",
@@ -121733,6 +121777,13 @@
                   "null"
                 ]
               },
+              "staffMemberId": {
+                "description": "The coach's record; null when it has no coach",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "room": {
                 "type": [
                   "string",
@@ -121777,6 +121828,7 @@
               "endsAt",
               "timeZone",
               "staffMember",
+              "staffMemberId",
               "room",
               "places",
               "booked",

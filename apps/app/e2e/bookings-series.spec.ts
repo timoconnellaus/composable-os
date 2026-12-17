@@ -104,18 +104,50 @@ test("staff swap the coach on one class, then move the series: the class moves a
   );
   expect(own).toMatchObject({ detached: false, fields: [{ field: "staffMember" }] });
 
-  // The "new weekly class" form picks the start time with the time picker (COS-61).
+  // The "new weekly class" form asks one row per time, each with its days (the owner, 2026-12-17),
+  // and picks the start time with the time picker (COS-61).
+  const twice = await op<{ id: string; values: { name: string } }>(page.request, "record.create", {
+    object: "bookings.classtype",
+    values: { name: unique("Hips ") },
+  });
   await open(page, "/x/bookings.series");
   await page.getByRole("button", { name: "New weekly class" }).click();
-  await expect(page.getByRole("dialog").getByLabel("Starts at (local time)")).toHaveAttribute(
-    "type",
-    "time",
-  );
+  await expect(page.getByRole("dialog").getByLabel("Starts")).toHaveAttribute("type", "time");
   // The form names what it draws from the object (ADR 1320): the dialog and the Coach field.
   const dialog = byName(page, "dialog:bookings.series.new");
   await expect(dialog).toBeVisible();
   await expect(byName(dialog, "field:bookings.series.staffMember")).toContainText("Coach");
-  await page.keyboard.press("Escape");
+  // A class at 6 am on two days and 6 pm on one of them: two rows, two weekly classes.
+  await byName(dialog, "field:bookings.series.classType").getByRole("combobox").click();
+  await page.getByRole("option", { name: twice.values.name }).click();
+  const row = (name: string) => dialog.getByRole("group", { name, exact: true });
+  await row("Time").getByRole("button", { name: "Monday" }).click();
+  await row("Time").getByRole("button", { name: "Thursday" }).click();
+  await dialog.getByLabel("Starts").fill("06:00");
+  await dialog.getByRole("button", { name: "Add a time" }).click();
+  await row("Time 2").getByRole("button", { name: "Monday" }).click();
+  await dialog.getByLabel("Starts 2").fill("06:00");
+  await expect(dialog.getByText("Thursday has the same time twice")).toBeVisible();
+  await dialog.getByLabel("Starts 2").fill("18:00");
+  await byName(dialog, "field:bookings.series.firstDate")
+    .locator("input")
+    .fill(dates[0] ?? "");
+  await byName(dialog, "field:bookings.series.places").locator("input").fill("14");
+  await dialog.getByRole("button", { name: "Create weekly class" }).click();
+  await expect(dialog).toHaveCount(0);
+  const made = await op<{ items: { values: Record<string, unknown> }[] }>(
+    page.request,
+    "record.list",
+    {
+      object: "bookings.series",
+      filter: { field: "classType", op: "eq", value: twice.id },
+      sort: { field: "time", direction: "asc" },
+    },
+  );
+  expect(made.items.map((s) => [s.values.weekdays, s.values.time, s.values.length])).toEqual([
+    [["mon", "thu"], "06:00", 60],
+    [["thu"], "18:00", 60],
+  ]);
 
   // The series moves to 13:00, on its page: its stored "12:00" reads as a clock time, and the
   // time picker holds it.
@@ -127,6 +159,9 @@ test("staff swap the coach on one class, then move the series: the class moves a
     await expect(time).toHaveAttribute("type", "time");
     await expect(time).toHaveValue("12:00");
     await time.fill("13:00");
+    // The days are the same buttons there.
+    const weekdays = byName(form, "field:bookings.series.weekdays");
+    await expect(weekdays.getByRole("button", { pressed: true })).toHaveCount(1);
   });
   await expect(page.locator('[data-field="time"]')).toHaveText(/1:00\spm/);
 

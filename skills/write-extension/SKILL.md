@@ -207,7 +207,9 @@ Read these before writing. They are the source of truth; this skill only gives t
    `narrow` when one field's choices depend on another and `set` for what says how it was made.
    Never the state, a field the host or a move fills, or a code. An object made only by the host
    or a tool declares none and has no New button. When a tool must make it (it spends, holds or
-   checks who is free), back the form with it: `tool: { name, input, made }` (ADR 1052). A list
+   checks who is free), back the form with it: `tool: { name, input, made }` (ADR 1052). A record on
+   chosen weekdays at a time asks them as rows, one per time, with `times: { weekdays, time,
+   length }`, and each row makes a record. A list
    shows only the view types its object declares (ADR 1051): `calendar: { date, end? }` for a
    record that is about a time (a class, an event, a shift), `board: true` on a select its records
    move through (a status, a stage; never a category), an `image` field for a gallery. A state or

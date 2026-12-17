@@ -97,7 +97,7 @@ function Page() {
           </div>
         </ChromeShell>
       </div>
-      <Toaster position="bottom-left" closeButton />
+      <Toaster position={size.width < 768 ? "top-center" : "bottom-left"} closeButton />
     </>
   );
 }

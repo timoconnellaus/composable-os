@@ -36,6 +36,7 @@ import {
   SelectValue,
 } from "@composable-os/ui/components/select";
 import { Textarea } from "@composable-os/ui/components/textarea";
+import { areWeekDays, WeekdayButtons } from "@composable-os/ui/components/weekly-times";
 import { countryName } from "@composable-os/ui/lib/places";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
@@ -925,6 +926,18 @@ export function FieldEditor({
       );
     case "select":
     case "multiSelect":
+      // The days of a week are picked as a row of buttons, never a list.
+      if (kind === "multiSelect" && !only && areWeekDays(choices(field))) {
+        return (
+          <WeekdayButtons
+            {...(id ? { id } : {})}
+            label={field.label}
+            className="max-w-100"
+            value={Array.isArray(value) ? (value as string[]) : []}
+            onChange={(days) => onChange(days.length ? days : null)}
+          />
+        );
+      }
       return (
         <ChoiceEditor
           field={field}

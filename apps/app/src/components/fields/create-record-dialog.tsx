@@ -1,7 +1,8 @@
 // Make a record of an extension object by hand (ADR 1050): the dialog its `byHand` declares, in
 // its words ("Give a ticket"), asking only the fields it names (field widgets), a relation's
 // choices narrowed by another field of the form; saved with record.create, or by the pack's tool
-// the form names (ADR 1052), whose rules then hold. An object that declares no `byHand` has no
+// the form names (ADR 1052), whose rules then hold. A form with weekly `times` asks them as rows, one
+// per time with its days, and makes a record for each row, all of them or none. An object that declares no `byHand` has no
 // New button, so this is never opened for it.
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -13,6 +14,11 @@ import {
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import {
+  type WeeklyTime,
+  WeeklyTimes,
+  weeklyTimesProblem,
+} from "@composable-os/ui/components/weekly-times";
 import { named } from "@composable-os/ui/lib/cos-name";
 import { useQueryClient } from "@tanstack/react-query";
 import { type Dispatch, type FormEvent, type SetStateAction, useState } from "react";
@@ -40,6 +46,10 @@ function formFields(object: ObjectInfo) {
   });
 }
 
+/** Where the form keeps its rows of weekly times among its values; never a field's name. */
+const TIMES = "$times";
+const FIRST_TIME: WeeklyTime[] = [{ id: "first", days: [], starts: "", length: "60" }];
+
 /** Declared defaults show in the form; a default an admin's setting chooses is left to the host. */
 function initialValues(object: ObjectInfo): Record<string, unknown> {
   return Object.fromEntries(
@@ -60,7 +70,8 @@ export function CreateRecordDialog({
   object: ObjectInfo;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreated: (id: string) => void;
+  /** The records made: more than one when the form asked several weekly times. */
+  onCreated: (ids: string[]) => void;
 }) {
   // Kept while the dialog is closed, so what was typed is there when it opens again.
   const [values, setValues] = useState<Record<string, unknown>>(() => initialValues(object));
@@ -97,10 +108,15 @@ export function NewRecordForm({
   values: Record<string, unknown>;
   setValues: Dispatch<SetStateAction<Record<string, unknown>>>;
   onCancel: () => void;
-  onCreated: (id: string) => void;
+  onCreated: (ids: string[]) => void;
 }) {
   const form = object.byHand;
-  const fields = formFields(object);
+  const times = form?.times ?? null;
+  const rows = (values[TIMES] as WeeklyTime[] | undefined) ?? FIRST_TIME;
+  // The rows stand where the days are asked; their time and length are in them.
+  const fields = formFields(object).filter(
+    (f) => !times || (f.name !== times.time && f.name !== times.length),
+  );
   const narrow = form?.narrow ?? {};
   const initial = () => initialValues(object);
   // An object that names untitled records (a lead) lets the title be left blank.
@@ -108,6 +124,7 @@ export function NewRecordForm({
     .map((name) => object.fields.find((f) => f.name === name)?.label.toLowerCase() ?? name)
     .join(" or ");
   const create = useOpMutation("record.create", { invalidates: ["record."] });
+  const createMany = useOpMutation("record.createMany", { invalidates: ["record."] });
   const client = useQueryClient();
   const [calling, setCalling] = useState(false);
   // A date-and-time is entered in the new record's zone as the form has it, else its location's
@@ -148,7 +165,7 @@ export function NewRecordForm({
         if (id) {
           toast.success(`${object.label} made`);
           setValues(initial());
-          onCreated(id);
+          onCreated([id]);
         }
       } catch (error) {
         toast.error(recordErrorMessage(error, object));
@@ -157,18 +174,39 @@ export function NewRecordForm({
       }
       return;
     }
+    const problem = times && weeklyTimesProblem(rows);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
     const filled = {
       ...Object.fromEntries(
-        Object.entries(values).filter(([, v]) => v !== null && v !== undefined),
+        Object.entries(values).filter(([k, v]) => k !== TIMES && v !== null && v !== undefined),
       ),
       // What the form says about how it was made (an enrolment given by staff), never asked.
       ...(form?.set ?? {}),
     };
+    const each = times
+      ? rows.map((row) => ({
+          ...filled,
+          [times.weekdays]: row.days,
+          [times.time]: row.starts,
+          [times.length]: Number(row.length),
+        }))
+      : [filled];
     try {
-      const record = await create.mutateAsync({ object: object.name, values: filled });
-      toast.success(`${object.label} created`);
+      const [only] = each;
+      const ids =
+        each.length === 1 && only
+          ? [(await create.mutateAsync({ object: object.name, values: only })).id]
+          : (await createMany.mutateAsync({ object: object.name, records: each })).ids;
+      toast.success(
+        ids.length === 1
+          ? `${object.label} created`
+          : `${ids.length} ${(object.plural ?? object.label).toLowerCase()} created`,
+      );
       setValues(initial());
-      onCreated(record.id);
+      onCreated(ids);
     } catch (error) {
       toast.error(recordErrorMessage(error, object));
     }
@@ -180,69 +218,85 @@ export function NewRecordForm({
         <DialogTitle>{form?.label ?? `New ${object.label.toLowerCase()}`}</DialogTitle>
         {form?.help && <DialogDescription>{form.help}</DialogDescription>}
       </DialogHeader>
-      {fields.map((field) => (
-        <Field
-          key={field.name}
-          className="grid gap-1.5"
-          {...named("field", `${object.name}.${field.name}`)}
-        >
-          <FieldLabel htmlFor={`new-${field.name}`}>
-            {field.label}
-            {field.required && !(namedFrom && field.name === object.titleField) && (
-              <FieldError> *</FieldError>
+      {fields.map((field) =>
+        field.name === times?.weekdays ? (
+          <fieldset
+            key={field.name}
+            className="grid min-w-0 gap-1.5"
+            {...named("field", `${object.name}.${field.name}`)}
+          >
+            <legend className="mb-1.5 text-sm font-medium">
+              Days and times<FieldError> *</FieldError>
+            </legend>
+            <WeeklyTimes
+              value={rows}
+              onChange={(next) => setValues((v) => ({ ...v, [TIMES]: next }))}
+            />
+          </fieldset>
+        ) : (
+          <Field
+            key={field.name}
+            className="grid gap-1.5"
+            {...named("field", `${object.name}.${field.name}`)}
+          >
+            <FieldLabel htmlFor={`new-${field.name}`}>
+              {field.label}
+              {field.required && !(namedFrom && field.name === object.titleField) && (
+                <FieldError> *</FieldError>
+              )}
+            </FieldLabel>
+            <FieldEditor
+              id={`new-${field.name}`}
+              object={object.name}
+              field={field}
+              value={values[field.name] ?? null}
+              values={values}
+              onChange={(value) =>
+                setValues((v) => {
+                  // A choice another field narrowed is cleared when that field changes.
+                  const cleared = Object.entries(narrow)
+                    .filter(([, by]) => Object.values(by).includes(field.name))
+                    .map(([dependent]) => [dependent, null]);
+                  // A changed zone keeps the clock time of each time it governs (COS-59).
+                  const kept =
+                    field.fieldType === "timezone"
+                      ? keepClockTimes(object.fields, v, field.name, value, zones.fallback)
+                      : {};
+                  return {
+                    ...v,
+                    ...Object.fromEntries(cleared),
+                    ...kept,
+                    [field.name]: value,
+                  };
+                })
+              }
+              where={
+                narrow[field.name]
+                  ? Object.fromEntries(
+                      Object.entries(narrow[field.name] ?? {}).map(([theirs, ours]) => [
+                        theirs,
+                        values[ours] ?? null,
+                      ]),
+                    )
+                  : undefined
+              }
+              {...(field.type === "datetime" ? { zone: zones.zoneOf(field) } : {})}
+            />
+            {namedFrom && field.name === object.titleField && (
+              <p className="text-xs text-muted-foreground">
+                Leave blank to name it after the {namedFrom}.
+              </p>
             )}
-          </FieldLabel>
-          <FieldEditor
-            id={`new-${field.name}`}
-            object={object.name}
-            field={field}
-            value={values[field.name] ?? null}
-            values={values}
-            onChange={(value) =>
-              setValues((v) => {
-                // A choice another field narrowed is cleared when that field changes.
-                const cleared = Object.entries(narrow)
-                  .filter(([, by]) => Object.values(by).includes(field.name))
-                  .map(([dependent]) => [dependent, null]);
-                // A changed zone keeps the clock time of each time it governs (COS-59).
-                const kept =
-                  field.fieldType === "timezone"
-                    ? keepClockTimes(object.fields, v, field.name, value, zones.fallback)
-                    : {};
-                return {
-                  ...v,
-                  ...Object.fromEntries(cleared),
-                  ...kept,
-                  [field.name]: value,
-                };
-              })
-            }
-            where={
-              narrow[field.name]
-                ? Object.fromEntries(
-                    Object.entries(narrow[field.name] ?? {}).map(([theirs, ours]) => [
-                      theirs,
-                      values[ours] ?? null,
-                    ]),
-                  )
-                : undefined
-            }
-            {...(field.type === "datetime" ? { zone: zones.zoneOf(field) } : {})}
-          />
-          {namedFrom && field.name === object.titleField && (
-            <p className="text-xs text-muted-foreground">
-              Leave blank to name it after the {namedFrom}.
-            </p>
-          )}
-        </Field>
-      ))}
+          </Field>
+        ),
+      )}
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
         <Button
           type="submit"
-          disabled={create.isPending || calling}
+          disabled={create.isPending || createMany.isPending || calling}
           {...named("action", form?.tool?.operation ?? "record.create")}
         >
           {submitWords(form?.label ?? `New ${object.label.toLowerCase()}`)}

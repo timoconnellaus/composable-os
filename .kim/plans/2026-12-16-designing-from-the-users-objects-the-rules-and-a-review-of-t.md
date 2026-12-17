@@ -179,3 +179,11 @@ After trying the one above, the owner set out the structure again. This is the o
 - A stream, a class and one date of a class each open in a sheet. The class's sheet is where its days are set. What is changed shows behind the sheet at once and is kept however it is closed, with Undo. A new class or stream with no name is dropped.
 - Removing a stream leaves its classes on, in no stream.
 - Dragging a class on the calendar still asks once: that date, or every week from it.
+
+### Days and times, and the panel beside the calendar (the owner, 2026-12-17)
+
+- **One row per time**, with day buttons on each row, like a repeating calendar event. A class at 6 am and 6 pm is two rows, each with its own days. Built in the click-through and in the app's "New weekly class" form (`byHand.times`, ADR 1050 amended): each row saves as its own weekly class, all of them or none.
+- **A panel beside the calendar**, which narrows to make room, in place of a sheet over it. On a phone it is still a sheet.
+- **A small card next to the class** for quick changes: the coach and the bookings, and "Open class" for the panel.
+- Both are built before he has seen them drawn; he tries them on 2026-12-18 and changes what he wants.
+- **Kept as defaults, his to change:** members see the stream's name under the class; a class is in one stream at most.

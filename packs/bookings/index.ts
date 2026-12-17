@@ -486,6 +486,9 @@ export default defineExtension({
       byHand: {
         label: "New weekly class",
         help: "Makes the class on these days every week, eight weeks ahead.",
+        // One row per time, each with its own days: a class at 6 am and 6 pm is two rows, and
+        // makes two weekly classes (the owner, 2026-12-17).
+        times: { weekdays: "weekdays", time: "time", length: "length" },
         fields: [
           "classType",
           "weekdays",

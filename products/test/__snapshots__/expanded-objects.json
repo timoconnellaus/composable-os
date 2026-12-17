@@ -236,7 +236,12 @@
         "places"
       ],
       "help": "Makes the class on these days every week, eight weeks ahead.",
-      "label": "New weekly class"
+      "label": "New weekly class",
+      "times": {
+        "length": "length",
+        "time": "time",
+        "weekdays": "weekdays"
+      }
     },
     "description": "One line of the timetable: a class type on chosen weekdays at a local time, from a date. The host makes its classes ahead.",
     "fields": {

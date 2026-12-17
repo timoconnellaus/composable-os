@@ -1,6 +1,7 @@
-// The sheets of the click-through, one each for a stream, a class and one date of a class. What is
-// changed in a sheet shows behind it at once and is kept however it is closed, with Undo. And the
-// one small card, for a class that was dragged.
+// What opens in the click-through. A stream and a class open in a panel beside the plan or the
+// calendar, which narrows and stays in use; what is changed shows there at once and is kept however
+// the panel is closed, with Undo. One date of a class opens a small card beside it, for what is
+// changed most: who takes it, moving it, cancelling it. A class that was dragged asks in a card too.
 import { Button } from "@composable-os/ui/components/button";
 import {
   DropdownMenu,
@@ -18,16 +19,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@composable-os/ui/components/select";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@composable-os/ui/components/sheet";
+import { DockPanel, dockedPageOf } from "@composable-os/ui/components/side-dock";
 import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
+import { WeeklyTimes } from "@composable-os/ui/components/weekly-times";
 import { cn } from "@composable-os/ui/lib/utils";
 import { ChevronDownIcon, PlusIcon, XIcon } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
@@ -42,11 +36,14 @@ import {
   clock,
   DAYS,
   dateLine,
+  daysOfRows,
   daysOn,
   endOf,
+  firstOn,
   type Gym,
   type GymClass,
-  type Line,
+  heldOf,
+  keyOfDay,
   LONG,
   type Look,
   linesAt,
@@ -75,47 +72,6 @@ const NOBODY = "nobody";
 const NONE = "none";
 const NEW = "new";
 
-/** A sheet beside the plan or the calendar, which stay in use: a press on them closes it. */
-function Side({
-  title,
-  line,
-  focus,
-  onClose,
-  footer,
-  children,
-}: {
-  title: ReactNode;
-  line: ReactNode;
-  /** The id of the field to start in. */
-  focus?: string;
-  onClose: () => void;
-  footer: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Sheet open modal={false} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent
-        size="wide"
-        className="w-full gap-0 max-md:border-l-0"
-        onOpenAutoFocus={(e) => {
-          e.preventDefault();
-          const field = focus ? document.getElementById(focus) : null;
-          (field ?? (e.currentTarget as HTMLElement | null))?.focus();
-        }}
-      >
-        <SheetHeader className="border-b">
-          <SheetTitle className="text-lg">{title}</SheetTitle>
-          <SheetDescription asChild>
-            <div>{line}</div>
-          </SheetDescription>
-        </SheetHeader>
-        <SheetBody className="gap-6 py-4">{children}</SheetBody>
-        <SheetFooter className="flex-row border-t">{footer}</SheetFooter>
-      </SheetContent>
-    </Sheet>
-  );
-}
-
 const Heading = ({ children }: { children: ReactNode }) => (
   <h3 className="text-sm font-semibold">{children}</h3>
 );
@@ -131,6 +87,10 @@ export interface Draft {
   newStream: string | null;
   rows: Row[];
   days: ClassDay[];
+  /** The days as they were before the rows were changed, so a swapped day keeps its training. */
+  base: ClassDay[];
+  /** The week its rows are read from. */
+  seen: string;
   once: boolean;
   from: string;
   area: string;
@@ -160,16 +120,20 @@ export function ClassSheet({
 }) {
   const [more, setMore] = useState(false);
   const set = (change: Partial<Draft>) => onDraft({ ...draft, ...change });
-  const setRows = (rows: Row[]) =>
-    set({
-      rows,
-      days: syncDays(
-        draft.days,
-        rows.map((r) => r.day),
-      ),
-    });
-  const setRow = (i: number, change: Partial<Row>) =>
-    setRows(draft.rows.map((r, k) => (k === i ? { ...r, ...change } : r)));
+  const setRows = (rows: Row[]) => set({ rows, days: syncDays(draft.base, daysOfRows(rows)) });
+  /** Once, on a date: its one time, on that date's weekday. */
+  const setOnce = (from: string) => {
+    const [first] = draft.rows;
+    const day = weekdayOf(from);
+    if (first)
+      set({
+        once: true,
+        from,
+        rows: [{ ...first, days: [keyOfDay(day)] }],
+        days: syncDays(draft.base, [day]),
+      });
+  };
+  const [one] = draft.rows;
   const name = draft.name.trim();
   const taken = gym.classes.some((c) => c.id !== draft.id && c.name === name);
   const days = daysOn(draft.days);
@@ -185,6 +149,9 @@ export function ClassSheet({
       ...from,
     };
     set({
+      // What is copied in belongs to the days the class is on now.
+      base: days,
+      days,
       blocks: addBlock(
         // One with no end stops where the new one starts.
         draft.blocks,
@@ -193,9 +160,10 @@ export function ClassSheet({
     });
   };
   return (
-    <Side
+    <DockPanel
+      size="wide"
       title={name || "New class"}
-      line={whenOf(draft.rows.filter((r) => r.starts))}
+      line={whenOf(heldOf(draft.rows))}
       focus={focus ? `weeks-${focus}` : draft.isNew ? "class-name" : ""}
       onClose={onClose}
       footer={
@@ -259,83 +227,34 @@ export function ClassSheet({
       </div>
       <section className="flex flex-col gap-2">
         <Heading>Days and times</Heading>
-        {draft.rows.map((r, i) => (
-          <div key={r.id} className="flex items-center gap-2">
-            <Select
-              value={String(r.day)}
-              onValueChange={(v) => {
-                const day = Number(v);
-                if (!draft.once) return setRow(i, { day });
-                const on = addDays(draft.from, (day - weekdayOf(draft.from) + 7) % 7);
-                onDraft({
-                  ...draft,
-                  from: on,
-                  rows: [{ ...r, day }],
-                  days: syncDays(draft.days, [day]),
-                });
-              }}
-            >
-              <SelectTrigger className="h-9 min-w-0 flex-1" aria-label={`Day ${i + 1}`}>
-                <SelectValue>{(innerWidth < 768 ? DAYS : LONG)[r.day]}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {LONG.map((d, n) => (
-                  <SelectItem key={d} value={String(n)}>
-                    {d}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        {draft.once && one ? (
+          <div className="flex items-center gap-2">
+            <Input
+              type="date"
+              className={cn(small, "min-w-0 flex-1 px-2")}
+              aria-label="Date"
+              value={draft.from}
+              onChange={(e) => e.target.value && setOnce(e.target.value)}
+            />
             <Input
               type="time"
               className={cn(small, "w-30 shrink-0 px-2")}
-              aria-label={`Time ${i + 1}`}
-              value={r.starts}
-              onChange={(e) => setRow(i, { starts: e.target.value })}
+              aria-label="Starts"
+              value={one.starts}
+              onChange={(e) => setRows([{ ...one, starts: e.target.value }])}
             />
             <Input
               type="number"
               min={5}
-              step={5}
               className={cn(small, "w-16 shrink-0 px-2")}
-              aria-label={`Minutes ${i + 1}`}
-              value={r.length}
-              onChange={(e) => setRow(i, { length: e.target.value })}
+              aria-label="Minutes"
+              value={one.length}
+              onChange={(e) => setRows([{ ...one, length: e.target.value }])}
             />
             <span className="text-sm text-muted-foreground">min</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 shrink-0 text-muted-foreground"
-              aria-label={`Take off ${LONG[r.day]} ${clock(r.starts)}`}
-              disabled={draft.rows.length === 1}
-              onClick={() => setRows(draft.rows.filter((x) => x !== r))}
-            >
-              <XIcon />
-            </Button>
           </div>
-        ))}
-        {draft.once ? null : (
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={() => {
-              const prev = draft.rows.at(-1);
-              const used = draft.rows.map((r) => r.day);
-              const day =
-                [1, 2, 3, 4, 5, 6]
-                  .map((n) => ((prev?.day ?? 0) + n) % 7)
-                  .find((d) => !used.includes(d)) ?? 0;
-              setRows([
-                ...draft.rows,
-                { id: newId(), day, starts: prev?.starts ?? "06:00", length: prev?.length ?? "60" },
-              ]);
-            }}
-          >
-            <PlusIcon />
-            Add a day
-          </Button>
+        ) : (
+          <WeeklyTimes value={draft.rows} allowNone={false} onChange={setRows} />
         )}
         <button
           type="button"
@@ -361,16 +280,9 @@ export function ClassSheet({
                 aria-label="Repeats"
                 value={draft.once ? "once" : "week"}
                 onValueChange={(v) => {
-                  const [first] = draft.rows;
-                  if (!v || !first) return;
+                  if (!v) return;
                   if (v === "week") return set({ once: false });
-                  const on = addDays(draft.from, (first.day - weekdayOf(draft.from) + 7) % 7);
-                  set({
-                    once: true,
-                    from: on,
-                    rows: [first],
-                    days: syncDays(draft.days, [first.day]),
-                  });
+                  setOnce(firstOn(draft.from, daysOfRows(draft.rows)[0] ?? 0));
                 }}
               >
                 <ToggleGroupItem value="week" className="flex-1">
@@ -381,29 +293,18 @@ export function ClassSheet({
                 </ToggleGroupItem>
               </ToggleGroup>
             ) : null}
-            <Field className="grid gap-1.5">
-              <FieldLabel htmlFor="from">{draft.once ? "Date" : "From"}</FieldLabel>
-              <Input
-                id="from"
-                type="date"
-                className={cn(small, "px-2")}
-                value={draft.from}
-                onChange={(e) => {
-                  const from = e.target.value;
-                  if (!from) return;
-                  const day = weekdayOf(from);
-                  set({
-                    from,
-                    ...(draft.once
-                      ? {
-                          rows: draft.rows.map((r) => ({ ...r, day })),
-                          days: syncDays(draft.days, [day]),
-                        }
-                      : {}),
-                  });
-                }}
-              />
-            </Field>
+            {draft.once ? null : (
+              <Field className="grid gap-1.5">
+                <FieldLabel htmlFor="from">From</FieldLabel>
+                <Input
+                  id="from"
+                  type="date"
+                  className={cn(small, "px-2")}
+                  value={draft.from}
+                  onChange={(e) => e.target.value && set({ from: e.target.value })}
+                />
+              </Field>
+            )}
             <Field className="grid gap-1.5">
               <FieldLabel htmlFor="area">Area</FieldLabel>
               <Select value={draft.area} onValueChange={(area) => set({ area })}>
@@ -498,7 +399,7 @@ export function ClassSheet({
                   <Input
                     type="date"
                     className={cn(small, "w-36 shrink-0 px-2 text-foreground")}
-                    aria-label={`Starts ${i + 1}`}
+                    aria-label={`Training starts ${i + 1}`}
                     value={b.from}
                     onChange={(e) =>
                       e.target.value && set({ blocks: moveBlock(draft.blocks, i, e.target.value) })
@@ -554,7 +455,7 @@ export function ClassSheet({
           </DropdownMenu>
         </section>
       )}
-    </Side>
+    </DockPanel>
   );
 }
 
@@ -583,7 +484,8 @@ export function StreamSheet({
   const classes = gym.classes.filter((c) => c.stream === stream.id);
   const name = stream.name.trim();
   return (
-    <Side
+    <DockPanel
+      size="wide"
       title={
         <span className="flex items-center gap-2">
           <ClassIcon look={stream} />
@@ -650,23 +552,15 @@ export function StreamSheet({
           Add class
         </Button>
       </section>
-    </Side>
+    </DockPanel>
   );
 }
 
-const Lines = ({ lines }: { lines: Line[] }) => (
-  <ul className="flex flex-col gap-1 text-sm">
-    {lines.map((l) => (
-      <li key={l.name} className="flex justify-between gap-3">
-        <span className="min-w-0 truncate">{l.name}</span>
-        <span className="shrink-0 text-muted-foreground">{l.sets}</span>
-      </li>
-    ))}
-  </ul>
-);
-
-/** One date of a class: its coach, who is booked, its training, and moving or cancelling it. */
-export function DateSheet({
+/**
+ * One date of a class, beside it on the calendar: its coach, who is booked, its training, and
+ * moving or cancelling that date. Everything about the class itself is in its panel.
+ */
+export function DateCard({
   gym,
   occ,
   on,
@@ -695,29 +589,24 @@ export function DateSheet({
   if (!cls) return null;
   const stream = streamOf(gym, cls);
   const running = blockOn(cls.blocks, on);
-  const lines = running ? linesAt(trainingOf(running.block, occ.key), running.week) : [];
+  const written = running
+    ? linesAt(trainingOf(running.block, occ.key), running.week).length > 0
+    : false;
   return (
-    <Side
-      title={
-        <span className="flex items-center gap-2">
-          <ClassIcon look={lookOf(gym, cls)} />
-          {cls.name}
-        </span>
-      }
-      line={[stream?.name, `${LONG[weekdayOf(on)]} ${dateLine(on)}, ${clock(occ.starts)}`, occ.area]
-        .filter(Boolean)
-        .join(" · ")}
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Done</Button>
-          <Button variant="outline" onClick={onClass}>
-            Open class
-          </Button>
-        </>
-      }
-    >
-      <div className="grid grid-cols-2 gap-3">
+    <Card at={occ.at} side="right" label={`${cls.name}, ${dateLine(on)}`} onClose={onClose}>
+      <div className="flex items-start gap-2 pr-8">
+        <ClassIcon look={lookOf(gym, cls)} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="font-semibold">{cls.name}</span>
+          <span className="text-sm text-muted-foreground">
+            {DAYS[weekdayOf(on)]} {dateLine(on)}, {clock(occ.starts)}
+          </span>
+          <span className="text-sm text-muted-foreground">
+            {[stream?.name, occ.area].filter(Boolean).join(" · ")}
+          </span>
+        </div>
+      </div>
+      <div className="grid grid-cols-[1fr_auto] items-end gap-2">
         <Field className="grid gap-1.5">
           <FieldLabel htmlFor="coach">Coach</FieldLabel>
           <Select value={occ.coach || NOBODY} onValueChange={(v) => onCoach(v === NOBODY ? "" : v)}>
@@ -737,41 +626,37 @@ export function DateSheet({
             </SelectContent>
           </Select>
         </Field>
-        <Field className="grid gap-1.5">
-          <FieldLabel>Booked</FieldLabel>
-          <Button className="h-9" variant="outline" onClick={onBooked}>
-            {occ.booked} of {occ.capacity}
-          </Button>
-        </Field>
+        <Button className="h-9" variant="outline" onClick={onBooked}>
+          {occ.booked} of {occ.capacity} booked
+        </Button>
       </div>
-      <section className="flex flex-col gap-2">
-        <Heading>
+      <div className="flex items-center gap-2 text-sm">
+        <span className="min-w-0 flex-1">
           {running
             ? `${running.block.name || "Training"}, week ${running.week}${running.block.weeks ? ` of ${running.block.weeks}` : ""}`
-            : "Training"}
-        </Heading>
-        {lines.length ? <Lines lines={lines} /> : null}
-        <Button size="sm" variant="outline" className="self-start" onClick={onWrite}>
-          {lines.length ? "Change the training" : "Write the training"}
+            : "Nothing planned"}
+        </span>
+        <Button size="sm" variant="outline" onClick={onWrite}>
+          {written ? "Training" : "Write the training"}
         </Button>
-      </section>
-      <section className="flex flex-col gap-2">
-        <Heading>{dateLine(on)}</Heading>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={onMove}>
-            Move
+      </div>
+      <div className="flex flex-wrap gap-2 border-t pt-3">
+        <Button size="sm" onClick={onClass}>
+          Open class
+        </Button>
+        <Button size="sm" variant="outline" onClick={onMove}>
+          Move
+        </Button>
+        {occ.moved ? (
+          <Button size="sm" variant="outline" onClick={onBack}>
+            Put back
           </Button>
-          {occ.moved ? (
-            <Button size="sm" variant="outline" onClick={onBack}>
-              Put back
-            </Button>
-          ) : null}
-          <Button size="sm" variant="outline" className="text-destructive" onClick={onCancel}>
-            Cancel {dateLine(on)}
-          </Button>
-        </div>
-      </section>
-    </Side>
+        ) : null}
+        <Button size="sm" variant="outline" className="text-destructive" onClick={onCancel}>
+          Cancel {dateLine(on)}
+        </Button>
+      </div>
+    </Card>
   );
 }
 
@@ -810,9 +695,23 @@ function Card({
         align="start"
         sideOffset={8}
         collisionPadding={12}
+        collisionBoundary={
+          innerWidth < 768
+            ? null
+            : dockedPageOf(document.querySelector(`[data-at="${CSS.escape(at)}"]`))
+        }
         className="flex max-h-(--radix-popover-content-available-height) w-92 max-w-[94vw] flex-col gap-3 overflow-y-auto"
         onInteractOutside={(e) => stays && e.preventDefault()}
       >
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute top-2 right-2 size-8 text-muted-foreground"
+          aria-label="Close"
+          onClick={onClose}
+        >
+          <XIcon />
+        </Button>
         {children}
       </PopoverContent>
     </Popover>
@@ -849,7 +748,7 @@ export function MoveCard({
   const weekday = LONG[weekdayOf(occ.original)];
   return (
     <Card at={occ.at} side="right" stays label={`Move ${name}`} onClose={onClose}>
-      <div className="flex flex-col">
+      <div className="flex flex-col pr-8">
         <span className="font-semibold">
           {name}, {DAYS[weekdayOf(date)]} {clock(starts)}
         </span>
