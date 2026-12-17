@@ -32,11 +32,11 @@
     "seconds": 14.2,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-17T22:28:09.534Z",
+    "recordedAt": "2026-12-17T22:48:01.287Z",
     "flow": "1e951d093097c15581282160e045f57ddd30421be3eac1f15dc426e971627173",
     "files": {
-      "mockups/gym/class-programs/build-a-class-program.html": "99600a91ea19a80a51c47adf48ef321f59b3cbc07a52e99e791d34eb0b9b0e85",
-      "mockups/gym/class-programs/build-a-class-program.js": "87cc7b303e38988e1e277b16f36c6cec5f8caffb74ca604025231a210e19a420"
+      "mockups/gym/class-programs/build-a-class-program.html": "c9c55b6418d1a990e5df8f60f4211e2ce58043b91edb8817235fc5efbb86eb85",
+      "mockups/gym/class-programs/build-a-class-program.js": "d2ce62ed82508fc7e9230ebaf45317f15796c8d0db722b24c5850bb4269e9bb1"
     }
   }
 }

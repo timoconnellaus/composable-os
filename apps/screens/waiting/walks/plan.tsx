@@ -36,6 +36,7 @@ export function Plan({
   onAddClass,
   onStart,
   onLength,
+  next = "",
 }: {
   gym: Gym;
   /** The first Monday shown, and how many weeks. */
@@ -50,6 +51,8 @@ export function Plan({
   onAddClass: (stream: string) => void;
   onStart: (cls: string, monday: string) => void;
   onLength: (cls: string, block: string, weeks: number) => void;
+  /** What an empty stretch adds, as its button. Without it, it says nothing is planned. */
+  next?: string;
 }) {
   const mondays = Array.from({ length: weeks }, (_, i) => addDays(from, 7 * i));
   const until = addDays(from, 7 * weeks);
@@ -133,7 +136,7 @@ export function Plan({
             <button
               key={g.from}
               type="button"
-              aria-label={`Nothing planned for ${c.name} from ${dateLine(g.from)}`}
+              aria-label={`${next || "Nothing planned"} for ${c.name} from ${dateLine(g.from)}`}
               className={cn(
                 "absolute top-1.5 h-8 cursor-pointer truncate rounded-sm border border-dashed bg-background px-2 text-left text-xs text-muted-foreground hover:bg-muted",
                 ring,
@@ -144,7 +147,14 @@ export function Plan({
               style={place(g.from, g.to)}
               onClick={() => onStart(c.id, g.from)}
             >
-              Nothing planned
+              {next ? (
+                <span className="flex items-center gap-1 font-medium">
+                  <PlusIcon className="size-4 shrink-0" />
+                  <span className="truncate">{next}</span>
+                </span>
+              ) : (
+                "Nothing planned"
+              )}
             </button>
           ))}
           {c.blocks.map((b, i) => {

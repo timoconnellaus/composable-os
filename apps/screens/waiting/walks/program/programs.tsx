@@ -43,6 +43,7 @@ import {
   sourcesOf,
   weeksOf,
 } from "./model.ts";
+import { ProgramPalette } from "./program-palette.tsx";
 
 const outside = (what: string) => toast(`${what} isn't part of this mock-up`);
 const weeksLine = (n: number) => `${n} ${n === 1 ? "week" : "weeks"}`;
@@ -53,6 +54,8 @@ export function Programs({ onFull }: { onFull: (full: boolean) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ name: string; from: string; weeks: string } | null>(null);
+  /** The class whose next program is being picked on the plan, and from when. */
+  const [next, setNext] = useState<{ cls: string; from: string } | null>(null);
   const gym = gymOf(programs);
   const cls = classOf(gym, open ?? "");
   const mine = programs
@@ -65,10 +68,10 @@ export function Programs({ onFull }: { onFull: (full: boolean) => void }) {
     setWriting(id);
     onFull(id !== null);
   };
-  const startAdding = (from?: string) =>
+  const startAdding = () =>
     setAdding({
       name: "",
-      from: from ?? (last ? endOfProgram(last) : mondayOf(TODAY)),
+      from: last ? endOfProgram(last) : mondayOf(TODAY),
       weeks: "8",
     });
 
@@ -118,6 +121,28 @@ export function Programs({ onFull }: { onFull: (full: boolean) => void }) {
     });
   };
 
+  const nextFor = classOf(gym, next?.cls ?? "");
+  const theirs = programs
+    .filter((p) => p.cls === next?.cls)
+    .sort((a, b) => a.from.localeCompare(b.from));
+  const beforeIt = (date: string) => theirs.filter((p) => p.from < date).at(-1);
+  const queue = (made: Program) => {
+    const was = programs;
+    const one = beforeIt(made.from);
+    const over = one ? weeksBetween(made.from, endOfProgram(one)) : 0;
+    // It ends where one already waiting after it starts.
+    const after = theirs.find((p) => p.from > made.from);
+    const room = after ? weeksBetween(made.from, after.from) : weeksOf(made);
+    setPrograms([
+      ...programs.map((p) => (p.id === one?.id && over > 0 ? lasting(p, weeksOf(p) - over) : p)),
+      weeksOf(made) > room ? lasting(made, room) : made,
+    ]);
+    setNext(null);
+    toast.success(`${made.name} starts ${dateLine(made.from)}`, {
+      action: { label: "Undo", onClick: () => setPrograms(was) },
+    });
+  };
+
   return (
     <SideDock className="h-full" pageClassName="flex h-full flex-col gap-3 px-6 pt-3 max-md:px-4">
       <h1 className="shrink-0 text-xl font-bold max-md:text-lg">Class programs</h1>
@@ -125,18 +150,16 @@ export function Programs({ onFull }: { onFull: (full: boolean) => void }) {
         gym={gym}
         from={FIRST_WEEK}
         weeks={innerWidth < 768 ? 13 : 26}
-        current={open ?? ""}
+        current={next?.cls ?? open ?? ""}
+        next="Next program"
         onWeek={() => outside("The calendar")}
         onStream={() => outside("A stream")}
         onClass={(id) => setOpen(id)}
         onAddStream={() => outside("Adding a stream")}
         onAddClass={() => outside("Adding a class")}
         onStart={(id, monday) => {
-          setOpen(id);
-          const taken = programs.some(
-            (p) => p.cls === id && p.from <= monday && endOfProgram(p) > monday,
-          );
-          if (!taken) startAdding(monday);
+          toast.dismiss();
+          setNext({ cls: id, from: monday });
         }}
         onLength={(_, id, weeks) =>
           setPrograms(programs.map((p) => (p.id === id ? lasting(p, weeks) : p)))
@@ -171,7 +194,7 @@ export function Programs({ onFull }: { onFull: (full: boolean) => void }) {
                     <span className="text-sm text-muted-foreground">
                       {p === now
                         ? `Now, week ${week} of ${weeksOf(p)}`
-                        : `Next, starts ${dateLine(p.from)}`}
+                        : `${p === mine.find((x) => x.from > TODAY) ? "Next, starts" : "Starts"} ${dateLine(p.from)}`}
                     </span>
                     <span className="text-base font-semibold">{p.name}</span>
                     <span className="text-sm text-muted-foreground">
@@ -191,14 +214,35 @@ export function Programs({ onFull }: { onFull: (full: boolean) => void }) {
                 </div>
               );
             })}
-            {mine.length < 2 ? (
-              <Button variant="outline" className="self-start" onClick={() => startAdding()}>
-                <PlusIcon />
-                {mine.length ? "Add next program" : "Add program"}
-              </Button>
-            ) : null}
+            <Button variant="outline" className="self-start" onClick={startAdding}>
+              <PlusIcon />
+              {mine.length ? "Add next program" : "Add program"}
+            </Button>
           </section>
         </DockPanel>
+      ) : null}
+      {next && nextFor ? (
+        <ProgramPalette
+          cls={nextFor.id}
+          schedule={scheduleOfClass(nextFor)}
+          sources={sourcesOf(programs)}
+          starts={next.from}
+          problem={(date) => {
+            const same = theirs.find((p) => p.from === date);
+            if (same)
+              return { words: `${same.name} starts then. Choose another date.`, stops: true };
+            const one = beforeIt(date);
+            const over = one ? weeksBetween(date, endOfProgram(one)) : 0;
+            return one && over > 0
+              ? {
+                  words: `${one.name} will end ${dateLine(addDays(date, -1))}, ${weeksLine(over)} early`,
+                  stops: false,
+                }
+              : null;
+          }}
+          onAdd={queue}
+          onClose={() => setNext(null)}
+        />
       ) : null}
       {adding && cls ? (
         <Dialog open onOpenChange={(o) => (o ? null : setAdding(null))}>

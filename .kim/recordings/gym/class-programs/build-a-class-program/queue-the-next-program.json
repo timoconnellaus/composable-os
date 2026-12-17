@@ -1,33 +1,30 @@
 {
   "name": "Queue the next program",
-  "description": "Names the program that follows Strong start, keeps the suggested start date and adds it to the plan.",
+  "description": "Presses + Next program where Barbell basics' program ends, types a name and adds it, starting the day after.",
   "steps": [
     {
-      "click": "Barbell basics",
-      "pause": 1200
-    },
-    {
-      "click": "Add next program",
-      "pause": 1000
+      "click": "css:button[aria-label^=\"Next program for Barbell\"]",
+      "pause": 2200
     },
     {
       "type": "Heavy triples",
-      "into": "Name"
+      "into": "css:[data-palette] [cmdk-input]",
+      "pause": 1600
     },
     {
-      "click": "Add program",
-      "pause": 2800
+      "click": "Add Heavy triples",
+      "pause": 3200
     }
   ],
   "video": {
-    "seconds": 13.1,
+    "seconds": 13.4,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-17T22:28:49.488Z",
-    "flow": "fc80047f2e3d048c0402d4cf6af5330644ee5f37dd3a5612bfc702eddec5f176",
+    "recordedAt": "2026-12-17T22:48:49.069Z",
+    "flow": "be01118a14bbd2299be6075b71d5e9c11c93dd2b456a3e024860b6738346e803",
     "files": {
-      "mockups/gym/class-programs/build-a-class-program.html": "99600a91ea19a80a51c47adf48ef321f59b3cbc07a52e99e791d34eb0b9b0e85",
-      "mockups/gym/class-programs/build-a-class-program.js": "87cc7b303e38988e1e277b16f36c6cec5f8caffb74ca604025231a210e19a420"
+      "mockups/gym/class-programs/build-a-class-program.html": "c9c55b6418d1a990e5df8f60f4211e2ce58043b91edb8817235fc5efbb86eb85",
+      "mockups/gym/class-programs/build-a-class-program.js": "d2ce62ed82508fc7e9230ebaf45317f15796c8d0db722b24c5850bb4269e9bb1"
     }
   }
 }
