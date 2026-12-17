@@ -135,6 +135,7 @@ export function ClassSheet({
   };
   const [one] = draft.rows;
   const name = draft.name.trim();
+  const stream = gym.streams.find((s) => s.id === draft.stream);
   const taken = gym.classes.some((c) => c.id !== draft.id && c.name === name);
   const days = daysOn(draft.days);
   const cls: GymClass = { id: draft.id, name, days, blocks: draft.blocks };
@@ -162,8 +163,19 @@ export function ClassSheet({
   return (
     <DockPanel
       size="wide"
-      title={name || "New class"}
-      line={whenOf(heldOf(draft.rows))}
+      title={
+        draft.isNew && stream ? (
+          <span className="flex items-center gap-2">
+            <ClassIcon look={stream} />
+            {name || "New class"}
+          </span>
+        ) : (
+          name || "New class"
+        )
+      }
+      line={[draft.isNew ? stream?.name : "", whenOf(heldOf(draft.rows))]
+        .filter(Boolean)
+        .join(" · ")}
       focus={focus ? `weeks-${focus}` : draft.isNew ? "class-name" : ""}
       onClose={onClose}
       footer={
@@ -173,7 +185,7 @@ export function ClassSheet({
       }
     >
       <div className="grid grid-cols-2 gap-3">
-        <Field className="grid gap-1.5">
+        <Field className={cn("grid gap-1.5", draft.isNew && "col-span-2")}>
           <FieldLabel htmlFor="class-name">Name</FieldLabel>
           <Input
             id="class-name"
@@ -182,43 +194,46 @@ export function ClassSheet({
             onChange={(e) => set({ name: e.target.value })}
           />
         </Field>
-        <Field className="grid gap-1.5">
-          <FieldLabel htmlFor="stream">Stream</FieldLabel>
-          <Select
-            value={draft.newStream === null ? draft.stream || NONE : NEW}
-            onValueChange={(v) =>
-              set(
-                v === NEW
-                  ? { stream: "", newStream: "" }
-                  : { stream: v === NONE ? "" : v, newStream: null },
-              )
-            }
-          >
-            <SelectTrigger id="stream" className="h-9 w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {gym.streams.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  <ClassIcon look={s} className="size-5 [&_svg]:size-3.5" />
-                  {s.name}
-                </SelectItem>
-              ))}
-              <SelectItem value={NONE}>No stream</SelectItem>
-              <SelectItem value={NEW}>New stream</SelectItem>
-            </SelectContent>
-          </Select>
-          {draft.newStream === null ? null : (
-            <Input
-              autoFocus
-              className={small}
-              aria-label="New stream's name"
-              placeholder="Stream name"
-              value={draft.newStream}
-              onChange={(e) => set({ newStream: e.target.value })}
-            />
-          )}
-        </Field>
+        {/* A new class is in the stream it was added from. One that is on can move to another. */}
+        {draft.isNew ? null : (
+          <Field className="grid gap-1.5">
+            <FieldLabel htmlFor="stream">Stream</FieldLabel>
+            <Select
+              value={draft.newStream === null ? draft.stream || NONE : NEW}
+              onValueChange={(v) =>
+                set(
+                  v === NEW
+                    ? { stream: "", newStream: "" }
+                    : { stream: v === NONE ? "" : v, newStream: null },
+                )
+              }
+            >
+              <SelectTrigger id="stream" className="h-9 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {gym.streams.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    <ClassIcon look={s} className="size-5 [&_svg]:size-3.5" />
+                    {s.name}
+                  </SelectItem>
+                ))}
+                <SelectItem value={NONE}>No stream</SelectItem>
+                <SelectItem value={NEW}>New stream</SelectItem>
+              </SelectContent>
+            </Select>
+            {draft.newStream === null ? null : (
+              <Input
+                autoFocus
+                className={small}
+                aria-label="New stream's name"
+                placeholder="Stream name"
+                value={draft.newStream}
+                onChange={(e) => set({ newStream: e.target.value })}
+              />
+            )}
+          </Field>
+        )}
         {taken ? (
           <span className="col-span-2 text-sm text-destructive">
             There's already a class called {name}

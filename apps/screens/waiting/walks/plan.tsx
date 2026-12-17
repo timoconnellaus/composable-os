@@ -264,7 +264,7 @@ export function Plan({
               onClick={() => onAddClass(s.id)}
             >
               <PlusIcon />
-              Class
+              Add class
             </Button>
           </div>
           {classes.filter((c) => c.stream === s.id).map(classRow)}

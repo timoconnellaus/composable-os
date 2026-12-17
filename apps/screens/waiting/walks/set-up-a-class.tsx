@@ -12,6 +12,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@composable-os/ui/components/dropdown-menu";
 import { SideDock } from "@composable-os/ui/components/side-dock";
 import { toast } from "@composable-os/ui/components/sonner";
 import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
@@ -78,7 +85,9 @@ type Panel =
 type Open =
   | { card: "date"; occ: string; on: string }
   | { card: "move"; move: Move }
-  | { card: "members" };
+  | { card: "members" }
+  /** An empty time pressed: which stream a class there is added to. */
+  | { card: "slot"; day: number; starts: string; x: number; y: number };
 
 const outside = (what: string) => toast(`${what} isn't part of this click-through`);
 
@@ -362,6 +371,13 @@ export function SetUpAClass({ start }: { start: Gym }) {
       null,
     );
 
+  /** An empty time on the calendar: the stream comes first, where there is more than one. */
+  const addAt = (day: number, starts: string, at: { x: number; y: number }) => {
+    const placing = panel?.card === "class" && panel.draft.isNew && !panel.draft.name.trim();
+    if (placing || now.streams.length < 2) addClass(day, starts, placing ? "" : now.streams[0]?.id);
+    else over({ card: "slot", day, starts, ...at });
+  };
+
   const openStream = (id: string) => beside(streamPanel(now, id));
   const addStream = () =>
     beside({
@@ -487,7 +503,7 @@ export function SetUpAClass({ start }: { start: Gym }) {
           "@container flex h-full w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-sm border border-l-4 bg-card px-1.5 text-left text-xs leading-[15px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
           mine && "ring-2 ring-foreground",
           panel && "md:border-l-3 md:px-1",
-          panel && place.narrow && "md:px-0.5",
+          place.narrow && "md:border-l-3 md:px-0.5",
         )}
         style={{ borderLeftColor: hexOf(look) }}
         onClick={press}
@@ -578,7 +594,7 @@ export function SetUpAClass({ start }: { start: Gym }) {
     all,
     block,
     snug: panel !== null,
-    onAdd: (day: number, starts: string) => addClass(day, starts),
+    onAdd: addAt,
     ...(panel?.card === "class" && panel.draft.isNew && panel.draft.rows[0]?.starts
       ? { keep: panel.draft.rows[0].starts }
       : {}),
@@ -619,9 +635,12 @@ export function SetUpAClass({ start }: { start: Gym }) {
         >
           {phone ? <SmartphoneIcon /> : "See it as a member"}
         </Button>
-        <Button className="h-9" onClick={() => addClass(planning ? 0 : weekdayOf(date), "06:00")}>
-          Add class
-        </Button>
+        {/* A class is added in its stream; with no stream yet, here. */}
+        {now.streams.length ? null : (
+          <Button className="h-9" onClick={() => addClass(planning ? 0 : weekdayOf(date), "06:00")}>
+            Add class
+          </Button>
+        )}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <h1
@@ -769,6 +788,24 @@ export function SetUpAClass({ start }: { start: Gym }) {
           ))}
         </div>
       )}
+      {open?.card === "slot" ? (
+        <DropdownMenu open onOpenChange={(o) => (o ? null : show(null))}>
+          <DropdownMenuTrigger asChild>
+            <span aria-hidden="true" style={{ position: "fixed", left: open.x, top: open.y }} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuLabel>
+              Add a class on {LONG[open.day]} at {clock(open.starts)}
+            </DropdownMenuLabel>
+            {now.streams.map((s) => (
+              <DropdownMenuItem key={s.id} onSelect={() => addClass(open.day, open.starts, s.id)}>
+                <ClassIcon look={s} className="size-5 [&_svg]:size-3.5" />
+                {s.name}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
       {panel?.card === "class" ? (
         <ClassSheet
           key={panel.draft.id}

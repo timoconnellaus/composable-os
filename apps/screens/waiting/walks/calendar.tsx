@@ -44,7 +44,8 @@ export function Calendar({
   block: (t: Occurrence, date: string, place: { height: number; narrow: boolean }) => ReactNode;
   /** Opens a day from its name; none when the day is alone. */
   onDay?: (date: string) => void;
-  onAdd: (day: number, at: string) => void;
+  /** An empty half hour pressed, and where: what asks about it opens there. */
+  onAdd: (day: number, starts: string, at: { x: number; y: number }) => void;
   /** A time to keep in sight: the class being added. */
   keep?: string;
   /** Beside a panel: a day with classes at the same time is wider, and an empty one narrower. */
@@ -246,7 +247,7 @@ export function Calendar({
                         at.endsWith("00") && "border-t",
                       )}
                       style={{ height: HOUR / 2 }}
-                      onClick={() => onAdd(d.i, at)}
+                      onClick={(e) => onAdd(d.i, at, { x: e.clientX, y: e.clientY })}
                     >
                       + {clock(at)}
                     </button>
