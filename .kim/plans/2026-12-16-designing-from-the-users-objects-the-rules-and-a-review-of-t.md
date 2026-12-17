@@ -188,3 +188,25 @@ After trying the one above, the owner set out the structure again. This is the o
 - Both are built before he has seen them drawn; he tries them on 2026-12-18 and changes what he wants.
 - **Kept as defaults, his to change:** members see the stream's name under the class; a class is in one stream at most.
 - **On a laptop the week stays readable beside the panel (the owner, 2026-12-18).** The panel is narrower there (320 pixels, 384 for a form), the title is "Week of 14 Dec", and how full a class is goes under its time rather than being cut off. In the click-through a day with classes at the same time is a little wider than the others.
+
+### A class is added inside its stream (the owner, 2026-12-18)
+
+- Each stream has its own **Add class**, on the plan and in its panel. The stream is set, shown under the title, and not asked for again.
+- The one Add class at the top is gone once there is a stream. It stays for a gym with none, where there is nothing to add a class inside.
+- An empty time on the calendar belongs to no stream, so pressing it asks which one first; with a single stream it goes straight in.
+- A class that is already on can still move to another stream from its own panel.
+- Only the click-through has streams; the app has none yet.
+
+### A class's program, built from parts (the owner, 2026-12-18)
+
+Drawn as the click-through "Build a class's program" (`.kim/mockups/gym/class-programs`). Mock-ups only: nothing in the app has changed.
+
+- A program is opened from its class and built full screen. Its sessions are the class's own days: a Monday, Wednesday and Friday class gets those three.
+- **Add** sits before, between and after a session's blocks. It opens a panel with search and two tabs, Library and Programs. What is pressed is shown first, then goes in where Add was pressed. It can be a block or a whole session, and editing it leaves the original alone.
+- **Save to library** is on every block and on the session, and the gym's coaches share the library. When the same exercises are already saved, the coach sees which sets differ and picks Use that one, Update it or Save as new. Updating changes the library only, not programs already using it.
+- A class has one program at a time. The next waits with its start date, and starting it early ends the current one early, which the form says. Easier and harder versions are levels on an exercise, not a second program.
+- Chosen without asking: "This program" comes first under Programs, so Monday's session can be added to Wednesday. A block that matches exactly is not offered Update it. Two things in the library cannot share a name.
+
+**Reusing it for personal training and online (later, after classes).** The builder is told only a name and a list of sessions (`Schedule` in `apps/screens/waiting/walks/program/model.ts`). Blocks, levels, the Add panel, the library and saving know nothing of classes. A class gives its days; a client would give their sessions and an online program its numbered ones. The page around the builder (the plan, the class's panel, the next program) belongs to classes.
+
+**To settle before it is built:** ADR 1290 took weekdays out of class programs, so that a class doing the same session all week writes it once, and a class changing day does not strand a session. Following the class's days brings the first back: the same session on three days is three to edit. Sessions here hang on the class's day itself, so moving a day keeps its session.

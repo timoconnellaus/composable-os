@@ -3,7 +3,7 @@
 // shared parts into an .html file with its script beside it (kim's library takes no file over
 // 1.4 MB): for trying a job before its screens are built.
 //
-//   node design/tools/walk.mjs <out.html>
+//   node design/tools/walk.mjs <out.html> [--page <main.tsx in walks>] [--title <title>]
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -11,7 +11,14 @@ import { basename, join, resolve } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
 const SCREENS = join(ROOT, "apps/screens");
-const out = process.argv[2];
+const args = process.argv.slice(2);
+const flag = (name, fallback) => {
+  const at = args.indexOf(name);
+  return at < 0 ? fallback : args.splice(at, 2)[1];
+};
+const page = flag("--page", "main.tsx");
+const title = flag("--title", "Set up a class · click-through");
+const out = args[0];
 if (!out) throw new Error("Say where the page goes: node design/tools/walk.mjs <out.html>");
 
 const { build } = await import(createRequire(join(SCREENS, "package.json")).resolve("vite"));
@@ -35,7 +42,7 @@ await build({
     assetsInlineLimit: 10_000_000,
     cssCodeSplit: false,
     rollupOptions: {
-      input: join(SCREENS, "waiting/walks/main.tsx"),
+      input: join(SCREENS, "waiting/walks", page),
       output: { format: "iife", entryFileNames: "walk.js", assetFileNames: "[name][extname]" },
     },
   },
@@ -52,7 +59,7 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Set up a class · click-through</title>
+<title>${title}</title>
 <style>${read(".css").replaceAll("</style", "<\\/style")}
 html, body, #root { height: 100%; }
 *, *::before, *::after { caret-color: auto !important; }

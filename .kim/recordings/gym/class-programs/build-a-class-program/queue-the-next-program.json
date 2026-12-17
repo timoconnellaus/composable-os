@@ -1,0 +1,33 @@
+{
+  "name": "Queue the next program",
+  "description": "Names the program that follows Strong start, keeps the suggested start date and adds it to the plan.",
+  "steps": [
+    {
+      "click": "Barbell basics",
+      "pause": 1200
+    },
+    {
+      "click": "Add next program",
+      "pause": 1000
+    },
+    {
+      "type": "Heavy triples",
+      "into": "Name"
+    },
+    {
+      "click": "Add program",
+      "pause": 2800
+    }
+  ],
+  "video": {
+    "seconds": 13.1,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-17T21:23:50.606Z",
+    "flow": "fc80047f2e3d048c0402d4cf6af5330644ee5f37dd3a5612bfc702eddec5f176",
+    "files": {
+      "mockups/gym/class-programs/build-a-class-program.html": "1c3fc70dbcf07ce8ccbba2a7a0e12d030f17e81e8cbeec1c2718b2d10cbaca85",
+      "mockups/gym/class-programs/build-a-class-program.js": "89b08faee2e30ba3851ec3bf486b84f471f33523ef95c14e4f77689b609891cf"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "name": "Bring in another class's session",
+  "description": "Finds Tuesday's kettlebell session under Programs and adds the whole of it to the start of Monday.",
+  "before": [
+    {
+      "click": "Barbell basics"
+    },
+    {
+      "click": "Edit Strong start"
+    }
+  ],
+  "steps": [
+    {
+      "click": "Add before A",
+      "pause": 1200
+    },
+    {
+      "click": "Programs",
+      "in": "css:[role=tablist]",
+      "pause": 1000
+    },
+    {
+      "click": "Swing and snatch",
+      "in": "Add to session",
+      "pause": 1400
+    },
+    {
+      "click": "Whole session",
+      "pause": 1600
+    },
+    {
+      "click": "Add",
+      "in": "Add to session",
+      "pause": 2500
+    }
+  ],
+  "video": {
+    "seconds": 14.5,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-17T21:23:34.757Z",
+    "flow": "e53cf9c537f3294dba3e5dac9434f0ad8afa20360d9560f3ff7b29ea7e9df239",
+    "files": {
+      "mockups/gym/class-programs/build-a-class-program.html": "1c3fc70dbcf07ce8ccbba2a7a0e12d030f17e81e8cbeec1c2718b2d10cbaca85",
+      "mockups/gym/class-programs/build-a-class-program.js": "89b08faee2e30ba3851ec3bf486b84f471f33523ef95c14e4f77689b609891cf"
+    }
+  }
+}
