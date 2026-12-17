@@ -155,5 +155,15 @@ months. Four subagents each drew the same story from a different start, without 
 that carry on until something else is written; weeks down and classes across, as teachers plan. All four
 dropped the set-up form, set times by pressing the calendar or a short box, and kept the one question on a
 move ("just this Monday, or every Monday from here"). Recommended: the first, with the third's way of
-writing exercises. Not chosen yet by the owner. No idea drew cancelling a date, ending a class or moving a
 class to another weekday.
+
+### Chosen: the year above, the week below (the owner, 2026-12-17)
+
+Built as the click-through "Set up a class", with idea 3's way of writing: what is written for a week holds for the weeks after it until it is written over.
+
+- One page, no big form. The months ahead are on top, a row for each class; the calendar is below, on the week pressed above. A phone starts on the day, with Months as a view.
+- What is pressed opens a small card where it was pressed: an empty time adds a class, an empty week plans what it trains, a class has its coach, bookings, training, move and cancel.
+- A class is dragged to another time or day, then asked once: that date, or every week from it. A finger uses Move on its card.
+- A bar's end is pulled to make the weeks longer or shorter.
+- Training moves with its day. Moved onto a day the class already has, that day takes it only if it has none of its own.
+- Every change but writing and picking a coach has Undo.

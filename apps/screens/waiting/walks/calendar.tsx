@@ -1,14 +1,20 @@
 // A timetable on a true hour scale (the click-through): a class's height is its length, classes at
 // the same time sit side by side, and the empty time between them shows. The days stay at the top
 // while the hours scroll under them, and a day says when it has classes out of sight. An empty half
-// hour adds a class there.
+// hour adds a class there. A class is dragged to another time or day; a finger uses its card.
 import { cn } from "@composable-os/ui/lib/utils";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type PointerEvent as Pointer,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { clock, hourLine, hoursOf, LONG, laidOut, minutesOf, type Occurrence } from "./model.ts";
 
-/** An hour's height, in pixels: five lines fit a class of 45 minutes. */
-const HOUR = 108;
+/** An hour's height, in pixels: three lines fit a class of 45 minutes, and four one of an hour. */
+const HOUR = 64;
 /** The space above the first hour's line. */
 const TOP = 10;
 
@@ -24,8 +30,11 @@ export function Calendar({
   all,
   opensAt,
   block,
+  ghost,
+  keep,
   onAdd,
   onDay,
+  onDrag,
 }: {
   days: CalendarDay[];
   /** Every class of the week, so a day alone keeps the week's hours. */
@@ -36,6 +45,12 @@ export function Calendar({
   /** Opens a day from its name; none when the day is alone. */
   onDay?: (date: string) => void;
   onAdd: (day: number, at: string) => void;
+  /** A time offered on these weekdays, for the class being added. */
+  ghost?: { starts: string; length: string; days: number[] };
+  /** A time to keep in sight: the class being added. */
+  keep?: string;
+  /** A class dropped on another time or day. */
+  onDrag?: (t: Occurrence, on: string, date: string, starts: string) => void;
 }) {
   const [from, to] = hoursOf(all);
   const hours = Array.from({ length: to - from }, (_, i) => from + i);
@@ -58,6 +73,52 @@ export function Calendar({
     watch.observe(el);
     return () => watch.disconnect();
   }, [first]);
+  useLayoutEffect(() => {
+    const box = frame.current;
+    if (!keep || !box) return;
+    const top = TOP + (minutesOf(keep) / 60 - from) * HOUR;
+    if (top < box.scrollTop || top + HOUR > box.scrollTop + box.clientHeight - HOUR) {
+      box.scrollTop = top - HOUR;
+    }
+  }, [keep, from]);
+  const grid = useRef<HTMLDivElement>(null);
+  const dropped = useRef(false);
+  const [drag, setDrag] = useState<{ t: Occurrence; i: number; starts: string } | null>(null);
+  const startDrag = (e: Pointer<HTMLElement>, t: Occurrence, on: string) => {
+    dropped.current = false;
+    if (!onDrag || e.button !== 0 || e.pointerType === "touch") return;
+    const { clientX: x, clientY: y } = e;
+    const scrolled = frame.current?.scrollTop ?? 0;
+    let last: { t: Occurrence; i: number; starts: string } | null = null;
+    const move = (m: PointerEvent) => {
+      if (!last && Math.hypot(m.clientX - x, m.clientY - y) < 6) return;
+      const box = grid.current?.getBoundingClientRect();
+      if (!box) return;
+      const side = 56;
+      const i = Math.floor(((m.clientX - box.left - side) / (box.width - side)) * days.length);
+      const down = m.clientY - y + (frame.current?.scrollTop ?? 0) - scrolled;
+      const at = Math.round((minutesOf(t.starts) + (down / HOUR) * 60) / 15) * 15;
+      const minutes = Math.min(to * 60 - 15, Math.max(from * 60, at));
+      const two = (n: number) => String(n).padStart(2, "0");
+      last = {
+        t,
+        i: Math.min(days.length - 1, Math.max(0, i)),
+        starts: `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`,
+      };
+      setDrag(last);
+    };
+    const up = () => {
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+      setDrag(null);
+      if (!last) return;
+      dropped.current = true;
+      const date = days[last.i]?.date ?? on;
+      if (date !== on || last.starts !== t.starts) onDrag(t, on, date, last.starts);
+    };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+  };
   const goTo = (y: number) => frame.current?.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
   const edges = days.map((d) => {
     const spans = d.times.map((t) => {
@@ -135,7 +196,11 @@ export function Calendar({
           className="h-full overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           onScroll={look}
         >
-          <div className="grid" style={{ ...columns, paddingTop: TOP }}>
+          <div
+            ref={grid}
+            className={cn("grid", drag && "cursor-grabbing select-none")}
+            style={{ ...columns, paddingTop: TOP }}
+          >
             <div className="relative" style={{ height: hours.length * HOUR }}>
               {hours.map((h, i) => (
                 <span
@@ -147,7 +212,7 @@ export function Calendar({
                 </span>
               ))}
             </div>
-            {days.map((d) => (
+            {days.map((d, n) => (
               <div key={d.name} className="relative border-l">
                 {hours
                   .flatMap((h) => [
@@ -175,7 +240,16 @@ export function Calendar({
                   return (
                     <div
                       key={item.at}
-                      className="absolute pr-1 pl-0.5"
+                      className={cn(
+                        "absolute pr-1 pl-0.5 select-none",
+                        drag?.t.at === item.at && "opacity-40",
+                      )}
+                      onPointerDown={(e) => startDrag(e, item, d.date)}
+                      // The press that ends a drag doesn't open the class.
+                      onClickCapture={(e) => {
+                        if (dropped.current) e.stopPropagation();
+                        dropped.current = false;
+                      }}
                       style={{
                         top: yOf(minutesOf(item.starts)) - TOP + 1,
                         height,
@@ -187,6 +261,39 @@ export function Calendar({
                     </div>
                   );
                 })}
+                {ghost?.days.includes(d.i) ? (
+                  <button
+                    type="button"
+                    aria-label={`Also ${LONG[d.i]} at ${clock(ghost.starts)}`}
+                    className="absolute right-0.5 flex cursor-pointer items-center justify-center rounded-sm border border-dashed border-foreground/40 bg-background/80 text-xs font-medium hover:bg-muted"
+                    style={{
+                      // Beside a class that is already on then.
+                      left: d.times.some(
+                        (t) =>
+                          minutesOf(t.starts) < minutesOf(ghost.starts) + Number(ghost.length) &&
+                          minutesOf(ghost.starts) < minutesOf(t.starts) + Number(t.length),
+                      )
+                        ? "60%"
+                        : 2,
+                      top: yOf(minutesOf(ghost.starts)) - TOP + 1,
+                      height: Math.max(22, (Number(ghost.length) / 60) * HOUR - 2),
+                    }}
+                    onClick={() => onAdd(d.i, ghost.starts)}
+                  >
+                    + {clock(ghost.starts)}
+                  </button>
+                ) : null}
+                {drag?.i === n ? (
+                  <div
+                    className="pointer-events-none absolute inset-x-0.5 z-20 rounded-sm border-2 border-foreground bg-background/90 px-1.5 text-xs font-semibold"
+                    style={{
+                      top: yOf(minutesOf(drag.starts)) - TOP + 1,
+                      height: (Number(drag.t.length) / 60) * HOUR - 2,
+                    }}
+                  >
+                    {clock(drag.starts)}
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>

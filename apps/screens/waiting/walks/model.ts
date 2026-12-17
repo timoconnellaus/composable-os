@@ -1,7 +1,7 @@
 // What the click-through holds (set-up-a-class.tsx), in memory (the owner, 2026-12-17). A class
-// ("Mobility") is one thing, like a recurring meeting: its name and look, its days and times, and its
-// programming, written on its own days in blocks of weeks that follow one another. Programs for
-// people and online (`copies`) are apart: a block can start as a copy of one.
+// ("Mobility") is on some weekdays at some times, and what it trains changes in stretches of weeks
+// (`Block`). What is written for a week carries on to the weeks after it until something else is
+// written. Programs for people and online (`copies`) are apart: a stretch can start as one.
 
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -16,18 +16,25 @@ export interface Line {
   sets: string;
 }
 
-/** What is written, by week and day: "3|a". */
-export type Work = Record<string, Line[]>;
+/**
+ * A day's training through a stretch: its exercises side by side, each written at the week it
+ * changes ("5|a") and holding until it is written again. One with no name has stopped.
+ */
+export interface Training {
+  cols: string[];
+  cells: Record<string, Line>;
+}
 
-/** A stretch of weeks in a class's programming. */
+/** A stretch of weeks. */
 export interface Block {
   id: string;
   name: string;
   /** Its first Monday. */
   from: string;
-  /** None: written week to week, with no end. */
+  /** None: it goes on, with no end. */
   weeks: number | null;
-  work: Work;
+  /** By the class's day (ClassDay). */
+  work: Record<string, Training>;
 }
 
 /** A weekday the class is on. Its programming goes with it when it moves to another weekday. */
@@ -97,14 +104,14 @@ export interface Occurrence extends WeeklyTime {
   moved: boolean;
 }
 
-/** A start time in the form, and the weekdays it is on. */
+/** A weekday and time while it is being changed. */
 export interface Row {
   id: string;
-  days: number[];
+  day: number;
   starts: string;
   length: string;
-  /** The times it was made from, by weekday. */
-  ids: Record<number, string>;
+  /** The weekly time it was made from. */
+  time?: string;
 }
 
 /** A program for people or online, which a block can be copied from. */
@@ -114,8 +121,8 @@ export interface Program {
   who: string;
   weeks: number;
   days: string[];
-  /** By week and the day's place: "3|0". */
-  work: Work;
+  /** By the day's place. */
+  work: Training[];
 }
 
 export interface Gym {
@@ -189,7 +196,7 @@ export function laidOut<T extends Timed>(times: T[]): { item: T; column: number;
 export const listed = (items: string[]) =>
   items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
-const weeksBetween = (a: string, b: string) =>
+export const weeksBetween = (a: string, b: string) =>
   Math.round((Date.parse(b) - Date.parse(a)) / 604_800_000);
 
 export const classOf = (gym: Gym, id: string) => gym.classes.find((c) => c.id === id);
@@ -312,75 +319,20 @@ export const coachOne = (gym: Gym, id: string, original: string, coach: string):
 
 /** The weekly times of a class in a date's week. */
 export const timesIn = (gym: Gym, cls: string, date: string) =>
-  gym.times.filter(
-    (t) =>
-      t.cls === cls &&
-      !t.once &&
-      t.from <= addDays(mondayOf(date), 6) &&
-      (!t.until || t.until > date),
-  );
+  gym.times.filter((t) => {
+    const on = addDays(mondayOf(date), t.day);
+    return t.cls === cls && !t.once && t.from <= on && (!t.until || t.until > on);
+  });
 
-/** Those times as the form shows them: the weekdays with the same start and length on one row. */
-export function rowsOf(times: WeeklyTime[]): Row[] {
-  const rows: Row[] = [];
-  for (const t of [...times].sort((a, b) => a.day - b.day || a.starts.localeCompare(b.starts))) {
-    const row = rows.find(
-      (r) => r.starts === t.starts && r.length === t.length && !r.days.includes(t.day),
-    );
-    if (row) {
-      row.days.push(t.day);
-      row.ids[t.day] = t.id;
-    } else {
-      rows.push({
-        id: t.id,
-        days: [t.day],
-        starts: t.starts,
-        length: t.length,
-        ids: { [t.day]: t.id },
-      });
-    }
-  }
-  return rows;
-}
+/** Those times as rows to change, one to each. */
+export const rowsOf = (times: WeeklyTime[]): Row[] =>
+  [...times]
+    .sort((a, b) => a.day - b.day || a.starts.localeCompare(b.starts))
+    .map((t) => ({ id: t.id, day: t.day, starts: t.starts, length: t.length, time: t.id }));
 
 export interface Place {
   area: string;
   capacity: string;
-}
-
-const sameRow = (a: Row, b: Row) =>
-  a.starts === b.starts &&
-  a.length === b.length &&
-  [...a.days].sort().join() === [...b.days].sort().join();
-
-export const sameRows = (a: Row[], b: Row[]) =>
-  a.length === b.length && a.every((r, i) => b[i]?.id === r.id && sameRow(r, b[i] as Row));
-
-/**
- * The form's change as a change to one date alone; none when it reaches further: another row, or more
- * than the one weekday.
- */
-export function asOneDate(
-  before: Row[],
-  after: Row[],
-  place: Place,
-  occ: Occurrence,
-): OneChange | null {
-  const was = before.find((r) => Object.values(r.ids).includes(occ.id));
-  const now = after.find((r) => r.id === was?.id);
-  if (!was || !now || before.length !== after.length) return null;
-  if (before.some((r) => r !== was && !after.some((x) => x.id === r.id && sameRow(x, r))))
-    return null;
-  const gone = was.days.filter((d) => !now.days.includes(d));
-  const added = now.days.filter((d) => !was.days.includes(d));
-  const usual = weekdayOf(occ.original);
-  if (gone.length !== added.length || gone.length > 1 || (gone[0] ?? usual) !== usual) return null;
-  return {
-    date: addDays(mondayOf(occ.original), added[0] ?? usual),
-    starts: now.starts,
-    length: now.length,
-    ...place,
-  };
 }
 
 /** A class's times as the form has them from a date on; before it they stay as they were. */
@@ -397,36 +349,33 @@ export function changeFrom(
   const next: WeeklyTime[] = [];
   const kept = new Set<string>();
   for (const row of rows) {
-    // A weekday put on in place of one taken off carries on from it.
-    const spare = Object.entries(row.ids)
-      .filter(([d]) => !row.days.includes(Number(d)))
-      .map(([, id]) => id);
-    for (const day of [...row.days].sort()) {
-      const old = mine.find((t) => t.id === (row.ids[day] ?? spare.shift()));
-      const facts = { day, starts: row.starts, length: row.length, ...place };
-      if (
-        old &&
-        old.day === day &&
-        old.starts === row.starts &&
-        old.length === row.length &&
-        old.area === place.area &&
-        old.capacity === place.capacity
-      ) {
-        kept.add(old.id);
-        continue;
-      }
-      const { until: _, ...carried } = old ?? { booked: 0, coach: "" };
-      next.push({
-        ...carried,
-        ...(old ? { was: old.id } : {}),
-        ...facts,
-        id: newId(),
-        cls,
-        key: keyOn(day),
-        from: firstOn(old && old.from > from ? old.from : from, day),
-        changes: {},
-      });
+    const { day, starts, length } = row;
+    const old = mine.find((t) => t.id === row.time);
+    if (
+      old &&
+      old.day === day &&
+      old.starts === starts &&
+      old.length === length &&
+      old.area === place.area &&
+      old.capacity === place.capacity
+    ) {
+      kept.add(old.id);
+      continue;
     }
+    const { until: _, ...carried } = old ?? { booked: 0, coach: "" };
+    next.push({
+      ...carried,
+      ...(old ? { was: old.id } : {}),
+      day,
+      starts,
+      length,
+      ...place,
+      id: `${row.id}+${from}`,
+      cls,
+      key: keyOn(day),
+      from: firstOn(old && old.from > from ? old.from : from, day),
+      changes: {},
+    });
   }
   // A later change of a time left as it is stays too.
   const stays = (t: WeeklyTime): boolean => {
@@ -446,41 +395,65 @@ export function changeFrom(
   };
 }
 
-const copy = (lines: Line[] | undefined) => (lines ?? []).map((l) => ({ ...l }));
+const NOTHING: Training = { cols: [], cells: {} };
+export const trainingOf = (block: Block | undefined, key: string) => block?.work[key] ?? NOTHING;
 
-/** A block's weeks written again, for the next one. */
-export const copyWork = (work: Work): Work =>
-  Object.fromEntries(Object.entries(work).map(([k, v]) => [k, copy(v)]));
-
-/** A program's days put on the class's: `to` says which of its days each class day takes. */
-export function workFrom(program: Program, to: Record<string, number | null>): Work {
-  const work: Work = {};
-  for (let w = 1; w <= program.weeks; w += 1) {
-    for (const [key, n] of Object.entries(to)) {
-      const lines = n === null ? [] : copy(program.work[`${w}|${n}`]);
-      if (lines.length) work[`${w}|${key}`] = lines;
-    }
+/** An exercise as it is in a week: the last thing written for it, and the week that was. */
+export function cellAt(t: Training, col: string, week: number): (Line & { since: number }) | null {
+  for (let w = week; w > 0; w -= 1) {
+    const line = t.cells[`${w}|${col}`];
+    if (line) return { ...line, since: w };
   }
-  return work;
+  return null;
 }
 
-/** Sample weeks: each day's exercises, with a set or a rep more as the weeks go. */
-function written(weeks: number, days: Record<string, string[]>): Work {
-  const work: Work = {};
-  for (let w = 1; w <= weeks; w += 1) {
-    for (const [key, names] of Object.entries(days)) {
-      work[`${w}|${key}`] = names.map((n, i) => {
-        const [name = "", hold] = n.split(" / ");
-        const sets = 3 + Math.floor((w - 1) / 4);
-        return {
-          name,
-          sets: hold ? `${sets} × ${Number(hold) + 5 * (w - 1)} s` : `${sets} × ${6 + i + (w % 3)}`,
-        };
-      });
-    }
-  }
-  return work;
+export const linesAt = (t: Training, week: number): Line[] =>
+  t.cols.flatMap((c) => {
+    const line = cellAt(t, c, week);
+    return line?.name ? [line] : [];
+  });
+
+/** Written from a week on, or for that week alone: the next then goes back to what it was. */
+export function writeCell(
+  t: Training,
+  col: string,
+  week: number,
+  line: Line,
+  alone: boolean,
+): Training {
+  const cells = { ...t.cells };
+  const before = cellAt(t, col, week - 1);
+  const after = `${week + 1}|${col}`;
+  if (alone) cells[after] ??= before ?? { name: "", sets: "" };
+  cells[`${week}|${col}`] = line;
+  return { ...t, cells };
 }
+
+/** A program's days put on the class's, in order. */
+export const workFrom = (program: Program, days: ClassDay[]): Block["work"] =>
+  Object.fromEntries(
+    days.flatMap((d, i) => {
+      const t = program.work[i];
+      return t ? [[d.key, t] as const] : [];
+    }),
+  );
+
+/** The days of a stretch with nothing written. */
+export const unwritten = (c: GymClass, block: Block) =>
+  daysOn(c.days).filter((d) => !Object.values(trainingOf(block, d.key).cells).some((l) => l.name));
+
+/** Sample training: the exercises at the week they begin or change, "Cossack squat: 3 × 8". */
+const train = (weeks: Record<number, string[]>): Training => {
+  const cols = (weeks[1] ?? []).map((_, i) => `c${i}`);
+  const cells: Training["cells"] = {};
+  for (const [w, lines] of Object.entries(weeks)) {
+    lines.forEach((l, i) => {
+      const [name = "", sets = ""] = l.split(": ");
+      if (name) cells[`${w}|c${i}`] = { name, sets };
+    });
+  }
+  return { cols, cells };
+};
 
 const held = (
   cls: string,
@@ -514,11 +487,20 @@ const COPIES: Program[] = [
     who: "Online",
     weeks: 8,
     days: ["Day 1", "Day 2", "Day 3"],
-    work: written(8, {
-      0: ["Tuck front lever hold / 15", "Scap pull-up", "Hollow hold / 20"],
-      1: ["Front lever raise", "Inverted row", "Arch hold / 20"],
-      2: ["Band front lever hold / 10", "Chin-up", "Hanging leg raise"],
-    }),
+    work: [
+      train({
+        1: ["Tuck front lever hold: 4 × 10 s", "Scap pull-up: 3 × 8", "Hollow hold: 3 × 20 s"],
+        4: ["Tuck front lever hold: 5 × 15 s", "", "Hollow hold: 3 × 30 s"],
+      }),
+      train({
+        1: ["Front lever raise: 3 × 5", "Inverted row: 3 × 8", "Arch hold: 3 × 20 s"],
+        5: ["Front lever raise: 4 × 6"],
+      }),
+      train({
+        1: ["Band front lever hold: 4 × 10 s", "Chin-up: 3 × 6", "Hanging leg raise: 3 × 8"],
+        5: ["", "Chin-up: 4 × 6"],
+      }),
+    ],
   },
   {
     id: "c2",
@@ -526,10 +508,12 @@ const COPIES: Program[] = [
     who: "Online",
     weeks: 6,
     days: ["Day 1", "Day 2"],
-    work: written(6, {
-      0: ["Band pull-up", "Dead hang / 20", "Ring row"],
-      1: ["Slow lowering pull-up", "Flexed hang / 10", "Biceps curl"],
-    }),
+    work: [
+      train({ 1: ["Band pull-up: 4 × 5", "Dead hang: 3 × 20 s", "Ring row: 3 × 10"] }),
+      train({
+        1: ["Slow lowering pull-up: 4 × 3", "Flexed hang: 3 × 10 s", "Biceps curl: 3 × 10"],
+      }),
+    ],
   },
 ];
 
@@ -550,15 +534,27 @@ export const GYMS: { key: string; label: string; business: string; gym: Gym }[] 
           blocks: [
             {
               id: "m1",
-              name: "Block 1",
+              name: "Open the hips",
               from: "2026-12-07",
               weeks: 8,
-              work: written(5, {
-                a: ["90/90 hip switch", "Cossack squat", "Jefferson curl", "Pancake hold / 30"],
-                b: ["Cat cow", "Wall slide", "Bridge hold / 20"],
-              }),
+              work: {
+                a: train({
+                  1: [
+                    "90/90 hip switch: 3 × 8",
+                    "Cossack squat: 3 × 6",
+                    "Jefferson curl: 3 × 5",
+                    "Pancake hold: 2 × 45 s",
+                  ],
+                  4: ["", "Cossack squat: 3 × 8"],
+                  6: ["", "", "Jefferson curl: 3 × 8"],
+                }),
+                b: train({
+                  1: ["Cat cow: 2 × 10", "Wall slide: 3 × 8", "Bridge hold: 3 × 20 s"],
+                  5: ["", "", "Bridge hold: 3 × 30 s"],
+                }),
+              },
             },
-            { id: "m2", name: "Block 2", from: "2027-02-01", weeks: 12, work: {} },
+            { id: "m2", name: "Load the range", from: "2027-02-01", weeks: 12, work: {} },
           ],
         },
         {
@@ -570,13 +566,15 @@ export const GYMS: { key: string; label: string; business: string; gym: Gym }[] 
           blocks: [
             {
               id: "h1",
-              name: "Block 1",
+              name: "Wall work",
               from: "2026-11-30",
               weeks: 8,
-              work: written(6, {
-                a: ["Chest to wall hold / 30", "Heel pull", "Shoulder tap"],
-                b: ["Press negative", "Pike compression", "Straddle hold / 15"],
-              }),
+              work: {
+                a: train({
+                  1: ["Chest to wall hold: 4 × 30 s", "Heel pull: 3 × 6", "Shoulder tap: 3 × 10"],
+                  5: ["Chest to wall hold: 4 × 45 s"],
+                }),
+              },
             },
           ],
         },
@@ -617,14 +615,14 @@ export const GYMS: { key: string; label: string; business: string; gym: Gym }[] 
               name: "Daily workouts",
               from: "2026-11-30",
               weeks: null,
-              work: written(5, {
-                d0: ["Back squat", "Wall ball", "Row / 60"],
-                d1: ["Strict press", "Burpee", "Ring row"],
-                d2: ["Deadlift", "Box jump", "Plank / 40"],
-                d3: ["Front squat", "Kettlebell swing"],
-                d4: ["Power clean", "Pull-up", "Run / 90"],
-                d5: ["Partner row / 120", "Sandbag carry"],
-              }),
+              work: {
+                d0: train({ 1: ["Back squat: 5 × 5", "Wall ball: 3 × 15", "Row: 4 × 500 m"] }),
+                d1: train({ 1: ["Strict press: 5 × 5", "Burpee: 4 × 10", "Ring row: 4 × 10"] }),
+                d2: train({ 1: ["Deadlift: 5 × 3", "Box jump: 4 × 8", "Plank: 3 × 60 s"] }),
+                d3: train({ 1: ["Front squat: 4 × 6", "Kettlebell swing: 4 × 15"] }),
+                d4: train({ 1: ["Power clean: 6 × 2", "Pull-up: 4 × 8", "Run: 4 × 400 m"] }),
+                d5: train({ 1: ["Partner row: 5 × 500 m", "Sandbag carry: 5 × 40 m"] }),
+              },
             },
           ],
         },
@@ -682,3 +680,12 @@ export const GYMS: { key: string; label: string; business: string; gym: Gym }[] 
     },
   },
 ];
+
+/** The days of a stretch with nothing written, in words; empty when every day has something. */
+export const toWrite = (c: GymClass, b: Block) => {
+  const days = unwritten(c, b);
+  if (!days.length) return "";
+  return days.length === c.days.length
+    ? "Nothing written"
+    : `${listed(days.map((d) => DAYS[d.day] ?? ""))} not written`;
+};
