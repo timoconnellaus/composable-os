@@ -1,6 +1,6 @@
 {
   "name": "Bring in another class's session",
-  "description": "Types Kettlebells, sees Tuesday's whole session in its place on Monday, then keeps it.",
+  "description": "Types Kettlebells and adds Tuesday's whole session to Monday; one Undo would take it all out.",
   "before": [
     {
       "click": "Barbell basics"
@@ -17,30 +17,26 @@
     {
       "type": "Kettlebells",
       "into": "css:[data-palette] input",
-      "pause": 1400
+      "pause": 1500
     },
     {
-      "click": "css:[data-palette] [cmdk-item][data-value=\"bells-0-d1\"]",
-      "pause": 2400
+      "click": "Add Swing and snatch, Tuesday",
+      "pause": 2600
     },
     {
-      "click": "css:[data-palette] [cmdk-item][data-value=\"bells-0-d1\"]",
-      "pause": 2000
-    },
-    {
-      "press": "Escape",
-      "pause": 2000
+      "hover": "Undo adding Swing practice",
+      "pause": 2200
     }
   ],
   "video": {
-    "seconds": 15.6,
+    "seconds": 14.2,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-17T22:07:47.697Z",
-    "flow": "2d512903b0cc777b115efbc5239564e731f6a8d1c275b216b4c3b683c2155cb3",
+    "recordedAt": "2026-12-17T22:28:09.534Z",
+    "flow": "1e951d093097c15581282160e045f57ddd30421be3eac1f15dc426e971627173",
     "files": {
-      "mockups/gym/class-programs/build-a-class-program.html": "e63d2f8f35b55455c5dc69e6a574e8aa302065666ab3711559cd5bee640679b9",
-      "mockups/gym/class-programs/build-a-class-program.js": "9d53fd3e0bfb3d4f2532f31648b4e207af170ac23115960aa4f7e5c8959aa1cf"
+      "mockups/gym/class-programs/build-a-class-program.html": "99600a91ea19a80a51c47adf48ef321f59b3cbc07a52e99e791d34eb0b9b0e85",
+      "mockups/gym/class-programs/build-a-class-program.js": "87cc7b303e38988e1e277b16f36c6cec5f8caffb74ca604025231a210e19a420"
     }
   }
 }

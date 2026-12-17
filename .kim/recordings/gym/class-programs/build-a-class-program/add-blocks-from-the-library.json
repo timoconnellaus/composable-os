@@ -1,6 +1,6 @@
 {
   "name": "Add blocks from the library",
-  "description": "Types Core, sees Core finisher in its place, presses it again to keep it, then adds a shoulder warm-up with the box still open.",
+  "description": "Adds Core finisher with Add another, so the box stays open, then Shoulder warm-up with the plus, and takes that one out with Undo.",
   "before": [
     {
       "click": "Barbell basics"
@@ -17,39 +17,39 @@
     {
       "type": "Core",
       "into": "css:[data-palette] input",
+      "pause": 1200
+    },
+    {
+      "hover": "Add Core finisher, then another",
       "pause": 1300
     },
     {
-      "click": "css:[data-palette] [cmdk-item][data-value=\"core\"]",
+      "click": "Add Core finisher, then another",
       "pause": 2000
-    },
-    {
-      "click": "css:[data-palette] [cmdk-item][data-value=\"core\"]",
-      "pause": 1700
     },
     {
       "type": "Shoulder",
       "into": "css:[data-palette] input",
-      "pause": 1200
+      "pause": 1100
     },
     {
-      "click": "css:[data-palette] [cmdk-item][data-value=\"shoulders\"]",
-      "pause": 1900
+      "click": "Add Shoulder warm-up",
+      "pause": 2400
     },
     {
-      "click": "Add Shoulder warm-up here",
-      "pause": 2500
+      "click": "Undo adding Shoulder warm-up",
+      "pause": 2300
     }
   ],
   "video": {
-    "seconds": 20.8,
+    "seconds": 20.6,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-17T22:07:28.110Z",
-    "flow": "a1af60ba8ec8d67fecc9aaf6cb06f9ff8e445a82b740d974f0bff91293287a58",
+    "recordedAt": "2026-12-17T22:27:52.637Z",
+    "flow": "209d8a204b72d1b91afba31acd2dae969bedca8d1a08fe05c812a6eef846bacd",
     "files": {
-      "mockups/gym/class-programs/build-a-class-program.html": "e63d2f8f35b55455c5dc69e6a574e8aa302065666ab3711559cd5bee640679b9",
-      "mockups/gym/class-programs/build-a-class-program.js": "9d53fd3e0bfb3d4f2532f31648b4e207af170ac23115960aa4f7e5c8959aa1cf"
+      "mockups/gym/class-programs/build-a-class-program.html": "99600a91ea19a80a51c47adf48ef321f59b3cbc07a52e99e791d34eb0b9b0e85",
+      "mockups/gym/class-programs/build-a-class-program.js": "87cc7b303e38988e1e277b16f36c6cec5f8caffb74ca604025231a210e19a420"
     }
   }
 }

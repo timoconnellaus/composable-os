@@ -18,11 +18,11 @@ import {
   CheckIcon,
   MoreHorizontalIcon,
   PlusIcon,
+  Undo2Icon,
   XIcon,
 } from "lucide-react";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { addDays, dateLine, newId } from "../model.ts";
-import { AddPreview } from "./add-preview.tsx";
 import {
   countOf,
   endOfProgram,
@@ -71,7 +71,8 @@ export function Builder({
   const [at, setAt] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
-  const [shown, setShown] = useState<Found | null>(null);
+  /** What was added since the box was last opened, each with all the blocks it put in. */
+  const [adds, setAdds] = useState<string[][]>([]);
   const page = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState<(Saving & { block?: string }) | null>(null);
   const [lit, setLit] = useState<string[]>([]);
@@ -103,8 +104,11 @@ export function Builder({
         i === phase?.i ? { ...x, sessions: { ...x.sessions, [day]: next } } : x,
       ),
     });
-  const change = (id: string, to: Partial<Part>) =>
+  const change = (id: string, to: Partial<Part>) => {
     put(parts.map((p) => (p.id === id ? { ...p, ...to } : p)));
+    // Once written in, it is not taken out by a press on Undo.
+    setAdds(adds.filter((x) => !x.includes(id)));
+  };
   /** A change said aloud, with the way back. */
   const said = (words: string) => {
     const was = program;
@@ -121,32 +125,56 @@ export function Builder({
     });
   };
   const open = (i: number) => {
-    if (!adding) setQuery("");
+    if (!adding) {
+      setQuery("");
+      setAdds([]);
+    }
     toast.dismiss();
     setAt(Math.min(i, parts.length));
     setAdding(true);
     // Already open: the press took the cursor out of its field.
     document.querySelector<HTMLInputElement>("[data-palette] input")?.focus();
   };
-  const close = () => {
-    setAdding(false);
-    setShown(null);
-  };
-  const keep = () => {
-    if (!shown) return;
+  const close = () => setAdding(false);
+  /** The gap's own button, so the keys carry on from where the last one went. */
+  const rest = (i: number) =>
+    requestAnimationFrame(() =>
+      page.current
+        ?.querySelector<HTMLElement>(`[data-gap="${i}"] button`)
+        ?.focus({ preventScroll: true }),
+    );
+  const add = (found: Found, more: boolean) => {
     const place = at ?? parts.length;
-    const next = fresh(shown.parts);
+    const next = fresh(found.parts);
     put([...parts.slice(0, place), ...next, ...parts.slice(place)]);
     setLit(next.map((p) => p.id));
+    setAdds([...adds, next.map((p) => p.id)]);
     setAt(place + next.length);
-    setShown(null);
     setQuery("");
-    // Ready for the next one; on a phone that would bring the keyboard back up over the program.
-    if (matchMedia("(pointer: fine)").matches)
+    if (!more) {
+      close();
+      rest(place + next.length);
+      // With the box gone, the first of what went in is brought into view.
+      requestAnimationFrame(() =>
+        page.current
+          ?.querySelector(`[data-part="${next[0]?.id}"]`)
+          ?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+      );
+    } else if (matchMedia("(pointer: fine)").matches)
+      // On a phone this would bring the keyboard back up over the program.
       document.querySelector<HTMLInputElement>("[data-palette] input")?.focus();
+  };
+  /** Takes out everything one add put in. */
+  const undo = (ids: string[]) => {
+    const place = parts.findIndex((p) => ids.includes(p.id));
+    put(parts.filter((p) => !ids.includes(p.id)));
+    setAdds(adds.filter((x) => x !== ids));
+    if (place >= 0) setAt(place);
+    if (!adding) rest(place);
   };
   const move = (next: () => void) => {
     close();
+    setAdds([]);
     setAt(null);
     next();
   };
@@ -158,28 +186,29 @@ export function Builder({
     on?.scrollBy({ top: ROOM });
     return () => on?.scrollBy({ top: -ROOM });
   }, [adding]);
-  // What is shown, or where it would go, is brought out from under the palette.
+  // Where the next one goes, with what was just added above it, is kept out from under the palette.
   useEffect(() => {
     const on = page.current;
     if (!adding || !on) return;
-    const spot = on.querySelector(shown ? "[data-preview]" : `[data-gap="${at}"]`);
+    const spot = on.querySelector(`[data-gap="${at}"]`);
+    const last = on.querySelector(`[data-part="${adds.at(-1)?.[0]}"]`) ?? spot;
     const under = document.querySelector("[data-palette]")?.getBoundingClientRect().bottom ?? 0;
-    if (!spot) return;
-    const { top, bottom } = spot.getBoundingClientRect();
+    if (!spot || !last) return;
+    const { bottom } = spot.getBoundingClientRect();
+    const { top } = last.getBoundingClientRect();
     const first = Math.max(under, on.getBoundingClientRect().top) + 16;
     const over = bottom - innerHeight + 16;
     const by = top < first ? top - first : over > 0 ? Math.min(over, top - first) : 0;
     if (by) on.scrollBy({ top: by, behavior: "smooth" });
-  }, [adding, shown, at]);
-  // A press anywhere but the palette, what it shows and the places to add closes it. Scrolling
+  }, [adding, adds, at]);
+  // A press anywhere but the palette, an Undo and the places to add closes it. Scrolling
   // the program is not a press.
   useEffect(() => {
     if (!adding) return;
     const away = (e: MouseEvent) => {
       const on = e.target as Element;
-      if (on.closest?.("[data-palette], [data-preview], [data-gap]")) return;
+      if (on.closest?.("[data-palette], [data-undo], [data-gap]")) return;
       setAdding(false);
-      setShown(null);
     };
     document.addEventListener("click", away, true);
     return () => document.removeEventListener("click", away, true);
@@ -191,9 +220,22 @@ export function Builder({
         e.preventDefault();
         return open(at ?? parts.length);
       }
+      const field = (e.target as Element).closest?.("input, textarea, [contenteditable]");
+      const last = adds.at(-1);
+      if (e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey) {
+        // In a field with words in it, undo is the field's own.
+        if (
+          !last ||
+          (field instanceof HTMLInputElement && field.value) ||
+          field?.matches("textarea")
+        )
+          return;
+        e.preventDefault();
+        return undo(last);
+      }
       const down = e.key === "ArrowDown";
       if (adding || (!down && e.key !== "ArrowUp")) return;
-      if ((e.target as Element).closest?.("input, textarea, [contenteditable]")) return;
+      if (field) return;
       e.preventDefault();
       const next =
         at === null
@@ -210,30 +252,27 @@ export function Builder({
     return () => removeEventListener("keydown", onKey);
   });
 
-  const gap = (i: number) =>
-    at === i && shown ? (
-      <AddPreview found={shown} onKeep={keep} />
-    ) : (
-      <div
-        data-gap={i}
-        className={cn(
-          "flex items-center gap-3 before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border",
-          at === i && "before:h-0.5 before:bg-foreground after:h-0.5 after:bg-foreground",
-        )}
+  const gap = (i: number) => (
+    <div
+      data-gap={i}
+      className={cn(
+        "flex items-center gap-3 before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border",
+        at === i && "before:h-0.5 before:bg-foreground after:h-0.5 after:bg-foreground",
+      )}
+    >
+      <Button
+        variant="outline"
+        size="sm"
+        className={cn(at === i && "border-foreground")}
+        aria-label={`Add${parts.length ? (i === 0 ? " before A" : ` after ${letter(i - 1)}`) : ""}`}
+        onClick={() => open(i)}
       >
-        <Button
-          variant="outline"
-          size="sm"
-          className={cn(at === i && "border-foreground")}
-          aria-label={`Add${parts.length ? (i === 0 ? " before A" : ` after ${letter(i - 1)}`) : ""}`}
-          onClick={() => open(i)}
-        >
-          <PlusIcon />
-          Add
-          {at === i && !adding ? <Kbd className="max-md:hidden">{COMMAND}</Kbd> : null}
-        </Button>
-      </div>
-    );
+        <PlusIcon />
+        Add
+        {at === i && !adding ? <Kbd className="max-md:hidden">{COMMAND}</Kbd> : null}
+      </Button>
+    </div>
+  );
 
   return (
     <div className="flex h-full flex-col bg-background">
@@ -332,13 +371,14 @@ export function Builder({
           {parts.map((p, i) => (
             <Fragment key={p.id}>
               <section
+                data-part={p.id}
                 aria-label={p.name || "New block"}
                 className={cn(
-                  "flex flex-col rounded-lg border bg-card transition-shadow",
+                  "flex scroll-my-4 flex-col rounded-lg border bg-card transition-shadow",
                   lit.includes(p.id) && "ring-2 ring-primary",
                 )}
               >
-                <div className="flex items-center gap-2 border-b px-3 py-2">
+                <div className="flex items-center gap-2 border-b px-3 py-2 max-md:flex-wrap">
                   <span className="w-6 shrink-0 text-center text-lg font-bold">{letter(i)}</span>
                   <Cell
                     id={`part-${p.id}`}
@@ -349,25 +389,43 @@ export function Builder({
                     onChange={(e) => change(p.id, { name: e.target.value })}
                   />
                   <Cell
-                    className="w-32 shrink-0 text-right text-muted-foreground max-md:w-24"
+                    className={cn(
+                      "w-32 shrink-0 text-right text-muted-foreground max-md:w-24",
+                      // On a phone Undo takes its place, and it goes under the name.
+                      adds.some((x) => x[0] === p.id) &&
+                        "max-md:order-last max-md:ml-8 max-md:w-[calc(100%-2rem)] max-md:text-left",
+                    )}
                     aria-label={`Block ${letter(i)} rounds`}
                     placeholder="4 rounds"
                     value={p.how}
                     onChange={(e) => change(p.id, { how: e.target.value })}
                   />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="max-md:hidden"
-                    aria-label={`Save ${p.name || "this block"} to library`}
-                    disabled={!countOf([p])}
-                    onClick={() =>
-                      setSaving({ kind: "block", name: p.name, parts: [p], block: p.id })
-                    }
-                  >
-                    <BookmarkIcon />
-                    Save to library
-                  </Button>
+                  {adds.some((x) => x[0] === p.id) ? (
+                    <Button
+                      data-undo
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Undo adding ${p.name || p.exercises[0]?.name || "block"}`}
+                      onClick={() => undo(adds.find((x) => x[0] === p.id) ?? [])}
+                    >
+                      <Undo2Icon />
+                      Undo
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="max-md:hidden"
+                      aria-label={`Save ${p.name || "this block"} to library`}
+                      disabled={!countOf([p])}
+                      onClick={() =>
+                        setSaving({ kind: "block", name: p.name, parts: [p], block: p.id })
+                      }
+                    >
+                      <BookmarkIcon />
+                      Save to library
+                    </Button>
+                  )}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="icon-sm" aria-label={`More for ${p.name}`}>
@@ -552,17 +610,10 @@ export function Builder({
           sources={sources}
           query={query}
           onQuery={setQuery}
-          shown={shown}
-          onShow={setShown}
-          onKeep={keep}
+          onAdd={add}
           onClose={() => {
             close();
-            // The keys carry on from where the last one went.
-            requestAnimationFrame(() =>
-              page.current
-                ?.querySelector<HTMLElement>(`[data-gap="${at}"] button`)
-                ?.focus({ preventScroll: true }),
-            );
+            rest(at ?? parts.length);
           }}
         />
       ) : null}

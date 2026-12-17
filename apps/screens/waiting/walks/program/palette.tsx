@@ -1,6 +1,6 @@
 // One place to add anything to a session: a search box near the top with its results, the program
-// still there under it. One pressed is shown in the program first (add-preview.tsx) and its row
-// turns into Add; pressed again, it is kept and the box stays for the next.
+// still there under it. Enter or a result's plus adds it and closes the box; Shift+Enter or the
+// button after it adds it and keeps the box for one more.
 import {
   Command,
   CommandGroup,
@@ -9,11 +9,12 @@ import {
   CommandList,
   CommandSeparator,
 } from "@composable-os/ui/components/command";
-import { cn } from "@composable-os/ui/lib/utils";
-import { CalendarDaysIcon, DumbbellIcon, LibraryIcon, PlusIcon } from "lucide-react";
+import { TooltipProvider } from "@composable-os/ui/components/tooltip";
+import { CalendarDaysIcon, DumbbellIcon, LibraryIcon, ListPlusIcon, PlusIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { listed } from "../model.ts";
 import { EXERCISES, linesOf, type Part, type Saved, type Source } from "./model.ts";
+import { ResultButton } from "./result-button.tsx";
 
 /** Something that can be added, and the blocks it would put in the session. */
 export interface Found {
@@ -98,9 +99,7 @@ export function Palette({
   sources,
   query,
   onQuery,
-  shown,
-  onShow,
-  onKeep,
+  onAdd,
   onClose,
 }: {
   library: Saved[];
@@ -109,10 +108,8 @@ export function Palette({
   /** What is typed. */
   query: string;
   onQuery: (query: string) => void;
-  /** The one shown in the program now. */
-  shown: Found | null;
-  onShow: (found: Found | null) => void;
-  onKeep: () => void;
+  /** `more` keeps the box open for another. */
+  onAdd: (found: Found, more: boolean) => void;
   onClose: () => void;
 }) {
   const list = useRef<HTMLDivElement>(null);
@@ -122,76 +119,84 @@ export function Palette({
     const top = requestAnimationFrame(() => list.current?.scrollTo({ top: 0 }));
     return () => cancelAnimationFrame(top);
   }, [query]);
+  /** Whether Shift was down with the Enter that picks the row. */
+  const more = useRef(false);
   const typed = query.trim();
   const results = matching(everything(library, sources), typed.toLowerCase());
   const row = (f: Found) => {
     const { Icon, label } = ICONS[f.kind];
-    const on = shown?.id === f.id;
     return (
-      <CommandItem
-        key={f.id}
-        value={f.id}
-        aria-label={on ? `Add ${f.name}` : undefined}
-        className={cn(
-          "h-9 cursor-pointer max-md:h-11",
-          on &&
-            "justify-center bg-primary font-semibold text-primary-foreground data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground",
-        )}
-        onSelect={() => {
-          if (!on) return onShow(f);
-          onKeep();
-        }}
-      >
-        {on ? (
-          "Add"
-        ) : (
-          <>
-            <Icon role="img" aria-label={label} aria-hidden={false} />
-            <span className="max-w-[70%] shrink-0 truncate font-medium">{f.name}</span>
-            <span className="truncate text-muted-foreground">{f.about}</span>
-          </>
-        )}
-      </CommandItem>
+      // The buttons sit on the row, not in it: an option has no controls of its own to a screen reader.
+      <div key={f.id} className="relative">
+        <CommandItem
+          value={f.id}
+          className="h-9 cursor-pointer pr-20 max-md:h-11 max-md:pr-24"
+          onSelect={() => {
+            onAdd(f, more.current);
+            more.current = false;
+          }}
+        >
+          <Icon role="img" aria-label={label} aria-hidden={false} />
+          <span className="max-w-[70%] shrink-0 truncate font-medium">{f.name}</span>
+          <span className="truncate text-muted-foreground">{f.about}</span>
+        </CommandItem>
+        <div className="absolute inset-y-0 right-1 flex items-center">
+          <ResultButton
+            icon={PlusIcon}
+            says="Add"
+            keys="↵"
+            label={`Add ${f.name}`}
+            onPress={() => onAdd(f, false)}
+          />
+          <ResultButton
+            icon={ListPlusIcon}
+            says="Add another"
+            keys="⇧ ↵"
+            label={`Add ${f.name}, then another`}
+            onPress={() => onAdd(f, true)}
+          />
+        </div>
+      </div>
     );
   };
   return (
-    <Command
-      data-palette
-      label="Add"
-      shouldFilter={false}
-      className="fixed inset-x-0 top-0 z-50 h-auto rounded-none border-b shadow-xl md:top-4 md:mx-auto md:max-w-xl md:rounded-lg md:border"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
-      }}
-      // A press on a row or the box's edge keeps the cursor in the field.
-      onMouseDown={(e) => {
-        if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
-      }}
-    >
-      <CommandInput
-        autoFocus
-        placeholder="Blocks, exercises and sessions"
-        value={query}
-        onValueChange={(v) => {
-          onQuery(v);
-          onShow(null);
+    <TooltipProvider delayDuration={300}>
+      <Command
+        data-palette
+        label="Add"
+        shouldFilter={false}
+        className="fixed inset-x-0 top-0 z-50 h-auto rounded-none border-b shadow-xl md:top-4 md:mx-auto md:max-w-xl md:rounded-lg md:border"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose();
+          more.current = e.key === "Enter" && e.shiftKey;
         }}
-      />
-      <CommandList ref={list} className="max-h-[min(17rem,36dvh)]">
-        {results.length ? <CommandGroup>{results.map(row)}</CommandGroup> : null}
-        {results.length && typed ? <CommandSeparator alwaysRender /> : null}
-        {typed ? (
-          <CommandGroup>
-            {row({
-              id: "+",
-              kind: "blank",
-              name: typed,
-              about: "",
-              parts: [{ id: "", name: typed, how: "", exercises: [] }],
-            })}
-          </CommandGroup>
-        ) : null}
-      </CommandList>
-    </Command>
+        // A press on a row or the box's edge keeps the cursor in the field.
+        onMouseDown={(e) => {
+          if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+        }}
+      >
+        <CommandInput
+          autoFocus
+          placeholder="Blocks, exercises and sessions"
+          value={query}
+          onValueChange={onQuery}
+        />
+        <CommandList ref={list} className="max-h-[min(17rem,36dvh)]">
+          {results.length ? <CommandGroup>{results.map(row)}</CommandGroup> : null}
+          {results.length && typed ? <CommandSeparator alwaysRender /> : null}
+          {typed ? (
+            <CommandGroup>
+              {row({
+                id: "+",
+                kind: "blank",
+                name: typed,
+                about: "",
+                parts: [{ id: "", name: typed, how: "", exercises: [] }],
+              })}
+            </CommandGroup>
+          ) : null}
+        </CommandList>
+      </Command>
+    </TooltipProvider>
   );
 }
