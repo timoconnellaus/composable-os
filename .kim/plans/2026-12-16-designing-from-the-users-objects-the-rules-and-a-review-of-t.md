@@ -187,3 +187,4 @@ After trying the one above, the owner set out the structure again. This is the o
 - **A small card next to the class** for quick changes: the coach and the bookings, and "Open class" for the panel.
 - Both are built before he has seen them drawn; he tries them on 2026-12-18 and changes what he wants.
 - **Kept as defaults, his to change:** members see the stream's name under the class; a class is in one stream at most.
+- **On a laptop the week stays readable beside the panel (the owner, 2026-12-18).** The panel is narrower there (320 pixels, 384 for a form), the title is "Week of 14 Dec", and how full a class is goes under its time rather than being cut off. In the click-through a day with classes at the same time is a little wider than the others.

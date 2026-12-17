@@ -486,12 +486,21 @@ export function SetUpAClass({ start }: { start: Gym }) {
         className={cn(
           "@container flex h-full w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-sm border border-l-4 bg-card px-1.5 text-left text-xs leading-[15px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
           mine && "ring-2 ring-foreground",
+          panel && "md:border-l-3 md:px-1",
+          panel && place.narrow && "md:px-0.5",
         )}
         style={{ borderLeftColor: hexOf(look) }}
         onClick={press}
       >
-        {/* In a day narrowed by the panel the name takes two lines, and the hours beside say the time. */}
-        <span className="line-clamp-1 w-full shrink-0 font-semibold break-all @max-[5rem]:line-clamp-2 @max-[5rem]:break-normal">
+        {/* In a day narrowed by the panel the name takes two lines, and the hours beside say the
+            time. A short class has room for three lines: its coach goes beside its count. */}
+        <span
+          className={cn(
+            "line-clamp-1 w-full shrink-0 font-semibold break-all",
+            ((place.height >= 58 && !place.narrow) || t.coach) &&
+              "@max-[5rem]:line-clamp-2 @max-[5rem]:break-normal @max-[5rem]:wrap-break-word",
+          )}
+        >
           {name}
         </span>
         <span className="flex w-full shrink-0 justify-between gap-1 text-muted-foreground tabular-nums">
@@ -501,8 +510,30 @@ export function SetUpAClass({ start }: { start: Gym }) {
           <span className="shrink-0">
             {t.booked}/{t.capacity}
           </span>
+          {place.height < 58 && t.coach ? (
+            <span className="hidden min-w-0 flex-1 truncate @max-[5rem]:block">
+              {t.coach.split(" ")[0]}
+            </span>
+          ) : null}
         </span>
-        <span className={cn("w-full shrink-0 truncate", coach)}>{t.coach || "No coach"}</span>
+        <span
+          className={cn(
+            "w-full shrink-0",
+            // Two lines beside another class: no coach is never cut off.
+            place.narrow && !t.coach ? "leading-[14px]" : "truncate",
+            place.height < 58 && t.coach && "@max-[5rem]:hidden",
+            coach,
+          )}
+        >
+          {t.coach ? (
+            <>
+              {t.coach.split(" ")[0]}
+              <span className="@max-[5rem]:hidden"> {t.coach.split(" ").slice(1).join(" ")}</span>
+            </>
+          ) : (
+            "No coach"
+          )}
+        </span>
         {doing && place.height >= 58 ? (
           <span className={cn("w-full shrink-0 truncate", red)}>{doing}</span>
         ) : null}
@@ -546,6 +577,7 @@ export function SetUpAClass({ start }: { start: Gym }) {
   const calendar = {
     all,
     block,
+    snug: panel !== null,
     onAdd: (day: number, starts: string) => addClass(day, starts),
     ...(panel?.card === "class" && panel.draft.isNew && panel.draft.rows[0]?.starts
       ? { keep: panel.draft.rows[0].starts }
@@ -555,7 +587,14 @@ export function SetUpAClass({ start }: { start: Gym }) {
   };
 
   return (
-    <SideDock className="h-full" pageClassName="flex h-full flex-col gap-3 px-6 pt-3 max-md:px-4">
+    <SideDock
+      className="h-full"
+      pageClassName={cn(
+        "flex h-full flex-col gap-3 px-6 pt-3 max-md:px-4",
+        // Beside a panel the days take what the page's margins give up.
+        panel && "md:px-3",
+      )}
+    >
       <div className="flex shrink-0 items-center gap-2">
         <ToggleGroup
           type="single"

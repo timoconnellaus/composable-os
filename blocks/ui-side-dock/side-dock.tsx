@@ -25,21 +25,24 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 
 /** The narrowest a page and a panel beside it are read in, in pixels. */
 const ROOM = 960;
+/** Under this a panel beside the page is narrower, so the page stays readable: a laptop's width. */
+const TIGHT = 1120;
 
-const Dock = createContext<HTMLElement | null>(null);
+const Dock = createContext<{ place: HTMLElement; tight: boolean } | null>(null);
 
 /** The page a SideDock is around, which a card beside something on it keeps to: not the panel. */
 export const dockedPageOf = (el: Element | null): Element | null =>
   el?.closest('[data-slot="side-dock-page"]') ?? null;
 
 /** The place a panel opens in beside the page; null where there is none, or no room for it. */
-export const useSideDock = () => useContext(Dock);
+export const useSideDock = () => useContext(Dock)?.place ?? null;
 
 export interface SideDockProps {
   children: ReactNode;
@@ -65,6 +68,7 @@ export function SideDock({ children, className, pageClassName, scrolls = false }
   const frame = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<HTMLElement | null>(null);
   const [room, setRoom] = useState(false);
+  const [tight, setTight] = useState(false);
   const [height, setHeight] = useState(0);
   useLayoutEffect(() => {
     const el = frame.current;
@@ -72,6 +76,7 @@ export function SideDock({ children, className, pageClassName, scrolls = false }
     const scroller = scrolls ? scrollerOf(el) : null;
     const measure = () => {
       setRoom(el.clientWidth >= ROOM);
+      setTight(el.clientWidth < TIGHT);
       if (scroller) setHeight(scroller.clientHeight);
     };
     measure();
@@ -80,8 +85,9 @@ export function SideDock({ children, className, pageClassName, scrolls = false }
     if (scroller) watch.observe(scroller);
     return () => watch.disconnect();
   }, [scrolls]);
+  const dock = useMemo(() => (room && place ? { place, tight } : null), [room, place, tight]);
   return (
-    <Dock.Provider value={room ? place : null}>
+    <Dock.Provider value={dock}>
       <div ref={frame} data-slot="side-dock" className={cn("flex w-full", className)}>
         <div data-slot="side-dock-page" className={cn("min-w-0 flex-1", pageClassName)}>
           {children}
@@ -103,7 +109,7 @@ export interface DockPanelProps {
   footer?: ReactNode;
   children: ReactNode;
   onClose: () => void;
-  /** 384 pixels wide, or 432 for a form. */
+  /** 384 pixels wide, or 432 for a form; 320 and 384 where the page would be squeezed (a laptop). */
   size?: "default" | "wide";
   /** The id of the field to start in; the panel itself when left out. */
   focus?: string;
@@ -158,6 +164,7 @@ function Beside({
   className,
 }: DockPanelProps) {
   const panel = useRef<HTMLElement>(null);
+  const tight = useContext(Dock)?.tight ?? false;
   const id = useId();
   useEffect(() => {
     const was = document.activeElement as HTMLElement | null;
@@ -176,7 +183,7 @@ function Beside({
       aria-labelledby={id}
       className={cn(
         "flex h-full flex-col border-l bg-background outline-none",
-        size === "wide" ? "w-108" : "w-96",
+        size === "wide" ? (tight ? "w-96" : "w-108") : tight ? "w-80" : "w-96",
         className,
       )}
       onKeyDown={(e) => {

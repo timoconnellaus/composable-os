@@ -352,6 +352,20 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
   const sheet = page.getByRole("complementary", { name: klass.name });
   await openSheet();
   await expect(sheet.getByText(first.name)).toBeVisible();
+  // Beside the panel the week stays readable at a laptop's width (the owner, 2026-12-18): its title
+  // on one line, and nothing on a class cut off.
+  const title = week.getByRole("heading", { name: /^Week of/ });
+  expect(
+    await title.evaluate((h) => h.clientHeight / Number.parseFloat(getComputedStyle(h).lineHeight)),
+  ).toBeLessThan(1.5);
+  expect(
+    await week
+      .getByRole("button", { name: /^Open / })
+      .locator("span")
+      .evaluateAll((all) =>
+        all.filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent),
+      ),
+  ).toEqual([]);
   // The week is still in use beside the panel: a class's coach is changed on its card, and the
   // panel says so.
   await chip.click();

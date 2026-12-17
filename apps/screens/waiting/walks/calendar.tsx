@@ -31,6 +31,7 @@ export function Calendar({
   opensAt,
   block,
   keep,
+  snug = false,
   onAdd,
   onDay,
   onDrag,
@@ -46,13 +47,23 @@ export function Calendar({
   onAdd: (day: number, at: string) => void;
   /** A time to keep in sight: the class being added. */
   keep?: string;
+  /** Beside a panel: a day with classes at the same time is wider, and an empty one narrower. */
+  snug?: boolean;
   /** A class dropped on another time or day. */
   onDrag?: (t: Occurrence, on: string, date: string, starts: string) => void;
 }) {
   const [from, to] = hoursOf(all);
   const hours = Array.from({ length: to - from }, (_, i) => from + i);
   const yOf = (minutes: number) => TOP + ((minutes - from * 60) / 60) * HOUR;
-  const columns = { gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` };
+  const wide = (d: CalendarDay) =>
+    !snug
+      ? 1
+      : d.times.length === 0
+        ? 0.75
+        : 1 + 0.25 * (Math.max(1, ...laidOut(d.times).map((x) => x.of)) - 1);
+  const columns = {
+    gridTemplateColumns: `${snug ? 2.75 : 3.5}rem ${days.map((d) => `minmax(0, ${wide(d)}fr)`).join(" ")}`,
+  };
   const frame = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState({ top: 0, bottom: 10_000 });
   const look = () => {
@@ -89,10 +100,12 @@ export function Calendar({
     let last: { t: Occurrence; i: number; starts: string } | null = null;
     const move = (m: PointerEvent) => {
       if (!last && Math.hypot(m.clientX - x, m.clientY - y) < 6) return;
-      const box = grid.current?.getBoundingClientRect();
-      if (!box) return;
-      const side = 56;
-      const i = Math.floor(((m.clientX - box.left - side) / (box.width - side)) * days.length);
+      if (!grid.current) return;
+      // The hours come first, then a column for each day.
+      const i =
+        [...grid.current.children]
+          .slice(1)
+          .filter((c) => c.getBoundingClientRect().left <= m.clientX).length - 1;
       const down = m.clientY - y + (frame.current?.scrollTop ?? 0) - scrolled;
       const at = Math.round((minutesOf(t.starts) + (down / HOUR) * 60) / 15) * 15;
       const minutes = Math.min(to * 60 - 15, Math.max(from * 60, at));
@@ -177,7 +190,10 @@ export function Calendar({
               key={d.name}
               type="button"
               aria-label={`Open ${LONG[d.i]}`}
-              className="cursor-pointer px-2 py-2 text-left text-sm font-medium hover:underline"
+              className={cn(
+                "cursor-pointer py-2 text-left text-sm font-medium hover:underline",
+                snug ? "px-1" : "px-2",
+              )}
               onClick={() => onDay(d.date)}
             >
               {d.name} {Number(d.date.slice(8))}
@@ -202,7 +218,10 @@ export function Calendar({
               {hours.map((h, i) => (
                 <span
                   key={h}
-                  className="absolute right-2 -translate-y-1/2 text-xs text-muted-foreground"
+                  className={cn(
+                    "absolute -translate-y-1/2 text-xs text-muted-foreground",
+                    snug ? "right-1" : "right-2",
+                  )}
                   style={{ top: i * HOUR }}
                 >
                   {hourLine(h)}
@@ -238,7 +257,8 @@ export function Calendar({
                     <div
                       key={item.at}
                       className={cn(
-                        "absolute pr-1 pl-0.5 select-none",
+                        "absolute pl-0.5 select-none",
+                        snug ? "pr-0.5" : "pr-1",
                         drag?.t.at === item.at && "opacity-40",
                       )}
                       onPointerDown={(e) => startDrag(e, item, d.date)}

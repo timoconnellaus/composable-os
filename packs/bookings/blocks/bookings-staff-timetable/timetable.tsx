@@ -46,6 +46,13 @@ function hourIn(klass: Klass): number {
   return clockIn(klass.startsAt, klass.timeZone)?.hour ?? 0;
 }
 
+/**
+ * A chip is as narrow as its day, narrower still beside a class's panel: how full the class is goes
+ * under its time where the two do not fit on a line, and is never cut off.
+ */
+const CHIP =
+  "self-stretch cursor-pointer break-words [&>div]:flex-wrap [&>div]:gap-y-0 [&>div>span:last-child]:h-auto [&>div>span:last-child]:flex-auto [&>div>span:last-child]:whitespace-normal";
+
 /** A class's chip: its time, its name and how full it is; done once it has ended. */
 function chipOf(
   klass: Klass,
@@ -66,7 +73,7 @@ function chipOf(
             role: "button",
             tabIndex: 0,
             "aria-label": `Open ${name}`,
-            className: "self-stretch cursor-pointer",
+            className: CHIP,
             onClick: (event) => open(klass.id, event.currentTarget),
             onKeyDown: (event) => {
               if (event.key === "Enter" || event.key === " ") {
