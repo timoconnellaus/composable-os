@@ -155,6 +155,7 @@ months. Four subagents each drew the same story from a different start, without 
 that carry on until something else is written; weeks down and classes across, as teachers plan. All four
 dropped the set-up form, set times by pressing the calendar or a short box, and kept the one question on a
 move ("just this Monday, or every Monday from here"). Recommended: the first, with the third's way of
+writing exercises. No idea drew cancelling a date, ending a class or moving a
 class to another weekday.
 
 ### Chosen: the year above, the week below (the owner, 2026-12-17)
