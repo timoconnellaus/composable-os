@@ -8,8 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
-import { Input } from "@composable-os/ui/components/input";
-import { SideDock } from "@composable-os/ui/components/side-dock";
+import { Kbd } from "@composable-os/ui/components/kbd";
 import { toast } from "@composable-os/ui/components/sonner";
 import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
 import { cn } from "@composable-os/ui/lib/utils";
@@ -21,8 +20,9 @@ import {
   PlusIcon,
   XIcon,
 } from "lucide-react";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { addDays, dateLine, newId } from "../model.ts";
+import { AddPreview } from "./add-preview.tsx";
 import {
   countOf,
   endOfProgram,
@@ -35,9 +35,12 @@ import {
   type Source,
   weeksOf,
 } from "./model.ts";
-import { Picker } from "./picker.tsx";
+import { type Found, Palette } from "./palette.tsx";
 import { Cell, SaveDialog, type Saving } from "./pieces.tsx";
 
+/** Room above the session while the palette is open, so its first block can be read under it. */
+const ROOM = 320;
+const COMMAND = /Mac|iP/.test(navigator.platform) ? "⌘K" : "Ctrl K";
 const letter = (i: number) => String.fromCharCode(65 + i);
 const hex = (name: string) => PHASES[name] ?? "#64748b";
 
@@ -53,7 +56,7 @@ export function Builder({
 }: {
   schedule: Schedule;
   program: Program;
-  /** The programs it can take from, this one among them. */
+  /** The programs it can take sessions from. */
   sources: Source[];
   library: Saved[];
   /** The week it opens on, from 1. */
@@ -64,8 +67,12 @@ export function Builder({
 }) {
   const [week, setWeek] = useState(start);
   const [day, setDay] = useState(schedule.sessions[0]?.key ?? "");
-  /** Where Add was pressed: before the block at this place. */
+  /** Where the next add goes: before the block at this place. The arrow keys move it. */
   const [at, setAt] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState("");
+  const [shown, setShown] = useState<Found | null>(null);
+  const page = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState<(Saving & { block?: string }) | null>(null);
   const [lit, setLit] = useState<string[]>([]);
   const [naming, setNaming] = useState("");
@@ -113,48 +120,123 @@ export function Builder({
       },
     });
   };
-  const insert = (added: Part[], name: string) => {
+  const open = (i: number) => {
+    if (!adding) setQuery("");
+    toast.dismiss();
+    setAt(Math.min(i, parts.length));
+    setAdding(true);
+    // Already open: the press took the cursor out of its field.
+    document.querySelector<HTMLInputElement>("[data-palette] input")?.focus();
+  };
+  const close = () => {
+    setAdding(false);
+    setShown(null);
+  };
+  const keep = () => {
+    if (!shown) return;
     const place = at ?? parts.length;
-    const next = fresh(added);
+    const next = fresh(shown.parts);
     put([...parts.slice(0, place), ...next, ...parts.slice(place)]);
     setLit(next.map((p) => p.id));
-    if (innerWidth < 768) setAt(null);
-    else setAt(place + next.length);
-    if (name) said(`${name} added to ${dayName}`);
-    return next;
+    setAt(place + next.length);
+    setShown(null);
+    setQuery("");
+    // Ready for the next one; on a phone that would bring the keyboard back up over the program.
+    if (matchMedia("(pointer: fine)").matches)
+      document.querySelector<HTMLInputElement>("[data-palette] input")?.focus();
   };
   const move = (next: () => void) => {
+    close();
     setAt(null);
     next();
   };
-  const place =
-    at === null || !parts.length
-      ? dayName
-      : at === 0
-        ? `${dayName}, before A`
-        : `${dayName}, after ${letter(at - 1)}`;
+
+  // The page keeps its place as the room above it comes and goes.
+  useLayoutEffect(() => {
+    if (!adding) return;
+    const on = page.current;
+    on?.scrollBy({ top: ROOM });
+    return () => on?.scrollBy({ top: -ROOM });
+  }, [adding]);
+  // What is shown, or where it would go, is brought out from under the palette.
+  useEffect(() => {
+    const on = page.current;
+    if (!adding || !on) return;
+    const spot = on.querySelector(shown ? "[data-preview]" : `[data-gap="${at}"]`);
+    const under = document.querySelector("[data-palette]")?.getBoundingClientRect().bottom ?? 0;
+    if (!spot) return;
+    const { top, bottom } = spot.getBoundingClientRect();
+    const first = Math.max(under, on.getBoundingClientRect().top) + 16;
+    const over = bottom - innerHeight + 16;
+    const by = top < first ? top - first : over > 0 ? Math.min(over, top - first) : 0;
+    if (by) on.scrollBy({ top: by, behavior: "smooth" });
+  }, [adding, shown, at]);
+  // A press anywhere but the palette, what it shows and the places to add closes it. Scrolling
+  // the program is not a press.
+  useEffect(() => {
+    if (!adding) return;
+    const away = (e: MouseEvent) => {
+      const on = e.target as Element;
+      if (on.closest?.("[data-palette], [data-preview], [data-gap]")) return;
+      setAdding(false);
+      setShown(null);
+    };
+    document.addEventListener("click", away, true);
+    return () => document.removeEventListener("click", away, true);
+  }, [adding]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector("[role=dialog], [role=menu]")) return;
+      if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        return open(at ?? parts.length);
+      }
+      const down = e.key === "ArrowDown";
+      if (adding || (!down && e.key !== "ArrowUp")) return;
+      if ((e.target as Element).closest?.("input, textarea, [contenteditable]")) return;
+      e.preventDefault();
+      const next =
+        at === null
+          ? down
+            ? 0
+            : parts.length
+          : Math.max(0, Math.min(parts.length, at + (down ? 1 : -1)));
+      setAt(next);
+      const gap = page.current?.querySelector<HTMLElement>(`[data-gap="${next}"]`);
+      gap?.querySelector("button")?.focus({ preventScroll: true });
+      gap?.scrollIntoView({ block: "center", behavior: "smooth" });
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  });
 
   const gap = (i: number) =>
-    at === i ? (
-      <div className="flex h-11 items-center justify-center rounded-md border-2 border-dashed border-foreground text-sm font-medium">
-        Adding here
-      </div>
+    at === i && shown ? (
+      <AddPreview found={shown} onKeep={keep} />
     ) : (
-      <div className="flex items-center gap-3 before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+      <div
+        data-gap={i}
+        className={cn(
+          "flex items-center gap-3 before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border",
+          at === i && "before:h-0.5 before:bg-foreground after:h-0.5 after:bg-foreground",
+        )}
+      >
         <Button
           variant="outline"
           size="sm"
-          aria-label={i === 0 ? "Add before A" : `Add after ${letter(i - 1)}`}
-          onClick={() => setAt(i)}
+          className={cn(at === i && "border-foreground")}
+          aria-label={`Add${parts.length ? (i === 0 ? " before A" : ` after ${letter(i - 1)}`) : ""}`}
+          onClick={() => open(i)}
         >
           <PlusIcon />
           Add
+          {at === i && !adding ? <Kbd className="max-md:hidden">{COMMAND}</Kbd> : null}
         </Button>
       </div>
     );
 
   return (
-    <SideDock className="h-full bg-background" pageClassName="flex h-full flex-col">
+    <div className="flex h-full flex-col bg-background">
       <header className="flex shrink-0 items-center gap-3 border-b px-6 py-3 max-md:px-4">
         <Button
           variant="ghost"
@@ -235,7 +317,11 @@ export function Builder({
           </Button>
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-12 max-md:px-4">
+      <div
+        ref={page}
+        className="min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-12 [overflow-anchor:none] max-md:px-4"
+        style={adding ? { paddingTop: ROOM + 12, paddingBottom: "70dvh" } : undefined}
+      >
         <div className="mx-auto flex max-w-3xl flex-col gap-3">
           <h2 className="text-sm text-muted-foreground">
             {phase && phase.weeks > 1
@@ -254,9 +340,9 @@ export function Builder({
               >
                 <div className="flex items-center gap-2 border-b px-3 py-2">
                   <span className="w-6 shrink-0 text-center text-lg font-bold">{letter(i)}</span>
-                  <Input
+                  <Cell
                     id={`part-${p.id}`}
-                    className="h-9 min-w-0 flex-1 border-transparent px-2 font-semibold shadow-none hover:border-input"
+                    className="min-w-0 flex-1 font-semibold"
                     aria-label={`Block ${letter(i)} name`}
                     placeholder="Block name"
                     value={p.name}
@@ -460,24 +546,26 @@ export function Builder({
           ))}
         </div>
       </div>
-      {at === null ? null : (
-        <Picker
-          place={place}
+      {adding ? (
+        <Palette
           library={library}
-          programs={sources}
-          current={program.id}
-          onAdd={insert}
-          onNew={() => {
-            const [made] = insert(
-              [{ id: "", name: "", how: "", exercises: [{ id: "", name: "", sets: "" }] }],
-              "",
+          sources={sources}
+          query={query}
+          onQuery={setQuery}
+          shown={shown}
+          onShow={setShown}
+          onKeep={keep}
+          onClose={() => {
+            close();
+            // The keys carry on from where the last one went.
+            requestAnimationFrame(() =>
+              page.current
+                ?.querySelector<HTMLElement>(`[data-gap="${at}"] button`)
+                ?.focus({ preventScroll: true }),
             );
-            setAt(null);
-            if (made) setNaming(`part-${made.id}`);
           }}
-          onClose={() => setAt(null)}
         />
-      )}
+      ) : null}
       {saving ? (
         <SaveDialog
           saving={saving}
@@ -515,6 +603,6 @@ export function Builder({
           }}
         />
       ) : null}
-    </SideDock>
+    </div>
   );
 }

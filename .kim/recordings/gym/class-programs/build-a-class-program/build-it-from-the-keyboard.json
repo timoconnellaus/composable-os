@@ -1,0 +1,75 @@
+{
+  "name": "Build it from the keyboard",
+  "description": "Moves down the program with the arrow keys, opens the box with Cmd K and presses Enter twice to add, twice over.",
+  "before": [
+    {
+      "click": "Barbell basics"
+    },
+    {
+      "click": "Edit Strong start"
+    }
+  ],
+  "steps": [
+    {
+      "press": "ArrowDown",
+      "pause": 900
+    },
+    {
+      "press": "ArrowDown",
+      "pause": 1200
+    },
+    {
+      "press": "Meta+k",
+      "pause": 1100
+    },
+    {
+      "type": "Hip",
+      "into": "css:[data-palette] input",
+      "pause": 1000
+    },
+    {
+      "press": "Enter",
+      "pause": 1700
+    },
+    {
+      "press": "Enter",
+      "pause": 1500
+    },
+    {
+      "press": "Escape",
+      "pause": 900
+    },
+    {
+      "press": "ArrowDown",
+      "pause": 1200
+    },
+    {
+      "press": "Meta+k",
+      "pause": 900
+    },
+    {
+      "type": "Core",
+      "into": "css:[data-palette] input",
+      "pause": 900
+    },
+    {
+      "press": "Enter",
+      "pause": 1600
+    },
+    {
+      "press": "Enter",
+      "pause": 2500
+    }
+  ],
+  "video": {
+    "seconds": 20.8,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-17T22:08:13.126Z",
+    "flow": "ada8de72a15f02bbaa0f765b57a511d0ae93fdbacc65a65fb6bcd907ef2c3e29",
+    "files": {
+      "mockups/gym/class-programs/build-a-class-program.html": "e63d2f8f35b55455c5dc69e6a574e8aa302065666ab3711559cd5bee640679b9",
+      "mockups/gym/class-programs/build-a-class-program.js": "9d53fd3e0bfb3d4f2532f31648b4e207af170ac23115960aa4f7e5c8959aa1cf"
+    }
+  }
+}

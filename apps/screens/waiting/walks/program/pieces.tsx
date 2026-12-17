@@ -1,5 +1,5 @@
-// Pieces the program mock-up's builder and its side panel share: a block as it reads, and saving a
-// block or a session to the library.
+// Pieces the program mock-up shares: a block to read, its fields, and saving a block or a session to
+// the library.
 import { Button } from "@composable-os/ui/components/button";
 import {
   Dialog,
@@ -13,7 +13,7 @@ import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/fiel
 import { Input } from "@composable-os/ui/components/input";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { cn } from "@composable-os/ui/lib/utils";
-import { type ComponentProps, type ReactNode, useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { type Part, type Saved, sameIn, setsApart } from "./model.ts";
 
 /** One of a block's fields, typed where it is read; what is long wraps, never cut off. */
@@ -33,32 +33,40 @@ export function Cell({ className, ...props }: ComponentProps<typeof Textarea>) {
   );
 }
 
-/** A block to read: its name, how it is done, and its exercises with their sets. */
-export function PartLines({ part, action }: { part: Part; action?: ReactNode }) {
+/** A block's exercises with their sets, to read. */
+export function ExerciseLines({ part }: { part: Part }) {
+  return (
+    <ul className="flex flex-col gap-1 text-sm">
+      {part.exercises.map((e) => (
+        <li key={e.id} className="flex flex-col gap-1">
+          <div className="flex justify-between gap-3">
+            <span>{e.name}</span>
+            <span className="text-right text-muted-foreground">{e.levels ? "" : e.sets}</span>
+          </div>
+          {e.levels?.map((l, i) => (
+            <div key={l.id} className="flex gap-3 pl-3">
+              <span className="text-muted-foreground">Level {i + 1}</span>
+              <span className="flex-1">{l.name}</span>
+              <span className="text-right text-muted-foreground">{l.sets}</span>
+            </div>
+          ))}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A block to read: its name, how it is done, and its exercises. */
+export function PartLines({ part }: { part: Part }) {
   return (
     <div className="flex flex-col rounded-md border">
       <div className="flex items-center gap-2 border-b px-3 py-2">
         <span className="min-w-0 flex-1 font-medium">{part.name || "Block"}</span>
         <span className="text-sm text-muted-foreground">{part.how}</span>
-        {action}
       </div>
-      <ul className="flex flex-col gap-1 px-3 py-2 text-sm">
-        {part.exercises.map((e) => (
-          <li key={e.id} className="flex flex-col gap-1">
-            <div className="flex justify-between gap-3">
-              <span>{e.name}</span>
-              <span className="text-right text-muted-foreground">{e.levels ? "" : e.sets}</span>
-            </div>
-            {e.levels?.map((l, i) => (
-              <div key={l.id} className="flex gap-3 pl-3">
-                <span className="text-muted-foreground">Level {i + 1}</span>
-                <span className="flex-1">{l.name}</span>
-                <span className="text-right text-muted-foreground">{l.sets}</span>
-              </div>
-            ))}
-          </li>
-        ))}
-      </ul>
+      <div className="px-3 py-2">
+        <ExerciseLines part={part} />
+      </div>
     </div>
   );
 }

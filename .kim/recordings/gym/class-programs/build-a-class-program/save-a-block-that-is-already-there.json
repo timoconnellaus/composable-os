@@ -26,14 +26,14 @@
     }
   ],
   "video": {
-    "seconds": 12.1,
+    "seconds": 12,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-17T21:24:05.166Z",
+    "recordedAt": "2026-12-17T22:08:44.163Z",
     "flow": "8d829bc88e62170d535ed3acd42fc2eab888e86b35e3fe60b53608e7d0d0370b",
     "files": {
-      "mockups/gym/class-programs/build-a-class-program.html": "1c3fc70dbcf07ce8ccbba2a7a0e12d030f17e81e8cbeec1c2718b2d10cbaca85",
-      "mockups/gym/class-programs/build-a-class-program.js": "89b08faee2e30ba3851ec3bf486b84f471f33523ef95c14e4f77689b609891cf"
+      "mockups/gym/class-programs/build-a-class-program.html": "e63d2f8f35b55455c5dc69e6a574e8aa302065666ab3711559cd5bee640679b9",
+      "mockups/gym/class-programs/build-a-class-program.js": "9d53fd3e0bfb3d4f2532f31648b4e207af170ac23115960aa4f7e5c8959aa1cf"
     }
   }
 }

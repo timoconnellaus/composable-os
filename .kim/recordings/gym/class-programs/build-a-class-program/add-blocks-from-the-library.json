@@ -1,0 +1,55 @@
+{
+  "name": "Add blocks from the library",
+  "description": "Types Core, sees Core finisher in its place, presses it again to keep it, then adds a shoulder warm-up with the box still open.",
+  "before": [
+    {
+      "click": "Barbell basics"
+    },
+    {
+      "click": "Edit Strong start"
+    }
+  ],
+  "steps": [
+    {
+      "click": "Add after A",
+      "pause": 1300
+    },
+    {
+      "type": "Core",
+      "into": "css:[data-palette] input",
+      "pause": 1300
+    },
+    {
+      "click": "css:[data-palette] [cmdk-item][data-value=\"core\"]",
+      "pause": 2000
+    },
+    {
+      "click": "css:[data-palette] [cmdk-item][data-value=\"core\"]",
+      "pause": 1700
+    },
+    {
+      "type": "Shoulder",
+      "into": "css:[data-palette] input",
+      "pause": 1200
+    },
+    {
+      "click": "css:[data-palette] [cmdk-item][data-value=\"shoulders\"]",
+      "pause": 1900
+    },
+    {
+      "click": "Add Shoulder warm-up here",
+      "pause": 2500
+    }
+  ],
+  "video": {
+    "seconds": 20.8,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-17T22:07:28.110Z",
+    "flow": "a1af60ba8ec8d67fecc9aaf6cb06f9ff8e445a82b740d974f0bff91293287a58",
+    "files": {
+      "mockups/gym/class-programs/build-a-class-program.html": "e63d2f8f35b55455c5dc69e6a574e8aa302065666ab3711559cd5bee640679b9",
+      "mockups/gym/class-programs/build-a-class-program.js": "9d53fd3e0bfb3d4f2532f31648b4e207af170ac23115960aa4f7e5c8959aa1cf"
+    }
+  }
+}

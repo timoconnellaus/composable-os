@@ -336,6 +336,13 @@ export const LIBRARY: Saved[] = [
       ),
     ],
   },
+  {
+    id: "circuit",
+    kind: "block",
+    name: "Core circuit",
+    by: "Rosa Delgado",
+    parts: [part("Core circuit", "4 rounds", "V-up: 4 × 12", "Plank: 4 × 0:40")],
+  },
   { id: "hips", kind: "block", name: "Hip warm-up", by: "Rosa Delgado", parts: [warmUp()] },
   {
     id: "jumps",
@@ -372,6 +379,27 @@ export const LIBRARY: Saved[] = [
       part("Stretch", "", "Couch stretch: 2 × 1:00 each side"),
     ],
   },
+];
+
+/** The gym's exercises, beside those its programs use. */
+export const EXERCISES = [
+  "Back squat",
+  "Band pull-apart",
+  "Bench press",
+  "Box jump",
+  "Deadlift",
+  "Dead hang",
+  "Front squat",
+  "Glute bridge",
+  "Goblet squat",
+  "Hip airplane",
+  "Hip thrust",
+  "Hollow hold",
+  "Pull-up",
+  "Push press",
+  "Split squat",
+  "Strict press",
+  "Walking lunge",
 ];
 
 /** A program another can take from, with its schedule. */

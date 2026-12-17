@@ -1,6 +1,6 @@
 {
   "name": "Bring in another class's session",
-  "description": "Finds Tuesday's kettlebell session under Programs and adds the whole of it to the start of Monday.",
+  "description": "Types Kettlebells, sees Tuesday's whole session in its place on Monday, then keeps it.",
   "before": [
     {
       "click": "Barbell basics"
@@ -12,37 +12,35 @@
   "steps": [
     {
       "click": "Add before A",
-      "pause": 1200
+      "pause": 1300
     },
     {
-      "click": "Programs",
-      "in": "css:[role=tablist]",
-      "pause": 1000
-    },
-    {
-      "click": "Swing and snatch",
-      "in": "Add to session",
+      "type": "Kettlebells",
+      "into": "css:[data-palette] input",
       "pause": 1400
     },
     {
-      "click": "Whole session",
-      "pause": 1600
+      "click": "css:[data-palette] [cmdk-item][data-value=\"bells-0-d1\"]",
+      "pause": 2400
     },
     {
-      "click": "Add",
-      "in": "Add to session",
-      "pause": 2500
+      "click": "css:[data-palette] [cmdk-item][data-value=\"bells-0-d1\"]",
+      "pause": 2000
+    },
+    {
+      "press": "Escape",
+      "pause": 2000
     }
   ],
   "video": {
-    "seconds": 14.5,
+    "seconds": 15.6,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-17T21:23:34.757Z",
-    "flow": "e53cf9c537f3294dba3e5dac9434f0ad8afa20360d9560f3ff7b29ea7e9df239",
+    "recordedAt": "2026-12-17T22:07:47.697Z",
+    "flow": "2d512903b0cc777b115efbc5239564e731f6a8d1c275b216b4c3b683c2155cb3",
     "files": {
-      "mockups/gym/class-programs/build-a-class-program.html": "1c3fc70dbcf07ce8ccbba2a7a0e12d030f17e81e8cbeec1c2718b2d10cbaca85",
-      "mockups/gym/class-programs/build-a-class-program.js": "89b08faee2e30ba3851ec3bf486b84f471f33523ef95c14e4f77689b609891cf"
+      "mockups/gym/class-programs/build-a-class-program.html": "e63d2f8f35b55455c5dc69e6a574e8aa302065666ab3711559cd5bee640679b9",
+      "mockups/gym/class-programs/build-a-class-program.js": "9d53fd3e0bfb3d4f2532f31648b4e207af170ac23115960aa4f7e5c8959aa1cf"
     }
   }
 }

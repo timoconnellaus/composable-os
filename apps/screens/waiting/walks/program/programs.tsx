@@ -79,7 +79,7 @@ export function Programs({ onFull }: { onFull: (full: boolean) => void }) {
       <Builder
         schedule={scheduleOfClass(writtenFor)}
         program={written}
-        sources={sourcesOf(programs)}
+        sources={sourcesOf(programs.filter((p) => p.id !== written.id))}
         library={library}
         week={Math.min(
           weeksOf(written),
