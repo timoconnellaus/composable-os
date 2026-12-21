@@ -114,6 +114,8 @@ describe("the screens registry (ADR 0660)", () => {
       "programs/bank",
       "programs/builder",
       "programs/client",
+      "programs/library",
+      "programs/plan",
       "rostering/checklists",
       "rostering/home",
       "rostering/myCalendar",
