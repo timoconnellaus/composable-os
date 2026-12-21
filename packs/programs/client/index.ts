@@ -239,8 +239,12 @@ export type ProgramsOperations = {
     input: { operations?: string[]; records?: { object: string; ids?: string[] }[] };
     output: { operations: string[]; records: RecordAccess[] };
   };
-  /** The organisation's general settings: its time zone is the zone the gym's day is read in. */
-  "settings.get": { kind: "query"; input: Record<string, never>; output: { timezone: string } };
+  /** The organisation's time zone alone: the zone the gym's day is read in, for every caller. */
+  "settings.timezone": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { timezone: string; chosen: boolean };
+  };
 };
 
 /** What the host says the signed-in person may do with an object's records (`access.mine`). */
@@ -1538,8 +1542,8 @@ export const PROGRAMS_HOOKS_CALL = {
   useStanding: ["x.programs.standing"],
   useLevelCounts: ["x.programs.levelCounts"],
   useClientSessions: ["record.list"],
-  usePastSessions: ["my.list"],
-  useClientPastSessions: ["record.list"],
+  usePastSessions: ["my.list", "settings.timezone"],
+  useClientPastSessions: ["record.list", "settings.timezone"],
   usePeople: ["person.find"],
   // Staff read them with record.list, a member with my.list (every signed-in member reads them).
   useClassTypes: { anyOf: [["record.list"], ["my.list"]] },
@@ -1551,7 +1555,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useSaveWarmup: ["record.create"],
   useProgramAssignments: ["record.list"],
   usePlanned: ["record.list"],
-  useGymToday: ["settings.get"],
+  useGymToday: ["settings.timezone"],
   useExercises: ["record.list"],
   useCreateExercise: ["record.create"],
   useUpdateExercise: ["record.update"],
@@ -1605,6 +1609,12 @@ export function createProgramsHooks<C extends ClientHolding>(react: ProgramsReac
   return packHooks(client, PROGRAMS_HOOKS_CALL, (api: ProgramsClient, holds) =>
     allProgramsHooks(react, api, holds),
   );
+}
+
+/** Today in the gym's time zone (`settings.timezone`); null until the zone is read. */
+function useGymDay(useQuery: UseQuery, api: ProgramsClient): string | null {
+  const zone = useQuery(api.query("settings.timezone", {}));
+  return zone.data ? todayIn(zone.data.timezone) : null;
 }
 
 function allProgramsHooks(
@@ -1716,12 +1726,15 @@ function allProgramsHooks(
       );
     },
     /**
-     * A member's own past sessions, newest first (`loadPastSessions`): dated `until` (the
-     * person's local date; default today, UTC) or before. Pass a page's `nextCursor` for older.
+     * A member's own past sessions, newest first (`loadPastSessions`): dated `until` (default
+     * today, the gym's day; not asked until it is read) or before. Pass a page's `nextCursor` for
+     * older.
      */
     usePastSessions(options: { until?: string; cursor?: string } = {}) {
-      const until = options.until ?? new Date().toISOString().slice(0, 10);
+      const gymDay = useGymDay(useQuery, api);
+      const until = options.until ?? gymDay ?? "";
       return useQuery({
+        enabled: Boolean(until),
         // The client's own key for the page of sessions (under my.list, and under a screen's
         // scope where the app gives one), so what makes those stale or forgets them does here too.
         queryKey: [
@@ -1737,8 +1750,10 @@ function allProgramsHooks(
     },
     /** A client's past sessions, newest first (staff): as `usePastSessions`, naming the client. */
     useClientPastSessions(personId: string, options: { until?: string; cursor?: string } = {}) {
-      const until = options.until ?? new Date().toISOString().slice(0, 10);
+      const gymDay = useGymDay(useQuery, api);
+      const until = options.until ?? gymDay ?? "";
       return useQuery({
+        enabled: Boolean(until),
         queryKey: [
           ...api.query("record.list", { object: SESSION }).queryKey,
           { past: true, personId, until, cursor: options.cursor ?? null },
@@ -2108,12 +2123,12 @@ function allProgramsHooks(
       };
     },
     /**
-     * Today's date in the gym's time zone (the organisation's, `settings.get`), as the host's
-     * tools count a class's weeks; this device's day until the zone is read.
+     * Today's date in the gym's time zone (the organisation's, `settings.timezone`), as the
+     * host's tools count it: null until the zone is read, so a screen offers no week or day
+     * before it knows which is today.
      */
-    useGymToday(): string {
-      const settings = useQuery(api.query("settings.get", {}));
-      return todayIn(settings.data?.timezone);
+    useGymToday(): string | null {
+      return useGymDay(useQuery, api);
     },
     /** A class's next program put in its queue from a start week. */
     useClassNext() {

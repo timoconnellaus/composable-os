@@ -10,6 +10,7 @@ import { handstandProgram, listRead, PROGRAM_ID, staffAccess, versions } from ".
 const programs = createProgramsHooks(
   react,
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
+    "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "record.get": handstandProgram,
     "record.list": listRead,
     "record.versions": versions,

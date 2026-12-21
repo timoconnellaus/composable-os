@@ -170,10 +170,9 @@ describe("the Coach role and class programs, the Plan and the library (stage 100
           c,
         ),
       ),
-      // Refused where it asks for the gym's day (the organisation's settings, which the role does
-      // not read): before the start date was checked against today it ended one step later, at
-      // the program it cannot read (not_found). Refused either way.
-    ).toBe("extension_error: forbidden");
+      // The gym's day is the role's to read (settings.timezone, ADR 0402 amended 2026-12-22):
+      // it ends at the program it cannot read.
+    ).toBe("extension_error: not_found");
     expect(
       await refused(run("x.programs.classUnqueue", { assignmentId: classAssignment }, c)),
     ).toBe("extension_error: not_found");

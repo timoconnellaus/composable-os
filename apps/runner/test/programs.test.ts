@@ -27,6 +27,7 @@ import {
 import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Layout } from "../../../packs/programs/layout.ts";
+import { dateInZone } from "../../../packs/programs/timetable.ts";
 import { listedPacks } from "../src/extensions/shipped-list.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, run, unique } from "./helpers.ts";
@@ -1395,5 +1396,26 @@ describe("a class program on a wall screen (stage 83 step 5)", () => {
       ],
       note: "Heavier as the reps drop",
     });
+
+    // Asked with no date, the screen, staff and a member each read the gym's day: the
+    // organisation's zone (settings.timezone, ADR 0402 amended 2026-12-22), never UTC's. The
+    // zone is one where it is another day than UTC's now.
+    const hour = new Date().getUTCHours();
+    const zone = hour >= 10 ? "Pacific/Kiritimati" : "Pacific/Pago_Pago";
+    await run("settings.update", { timezone: zone }, staff(admin));
+    const gymDay = dateInZone(new Date(), zone);
+    expect(gymDay).not.toBe(new Date().toISOString().slice(0, 10));
+    const onScreen = (await read({ classTypeId: strength })) as unknown as { date: string };
+    expect(onScreen.date).toBe(gymDay);
+    const forStaff = await run<{ date: string }>(
+      "x.programs.classToday",
+      { classTypeId: strength },
+      staff(admin),
+    );
+    expect(forStaff.date).toBe(gymDay);
+    const member = await createCustomer("zone");
+    const forMember = await run<{ date: string }>("x.programs.today", {}, as(member));
+    expect(forMember.date).toBe(gymDay);
+    await run("settings.update", { timezone: "UTC" }, staff(admin));
   }, 120_000);
 });

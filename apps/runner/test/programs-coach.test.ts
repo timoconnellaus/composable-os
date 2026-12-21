@@ -399,6 +399,8 @@ describe("the coach role (ADR 0889)", () => {
         "screens.mine",
         // Its menu of them (stage 79, ADR 1000).
         "places.mine",
+        // The organisation's time zone alone, the gym's day (ADR 0402 amended 2026-12-22).
+        "settings.timezone",
         // Its own Today (stage 60, ADR 0874), each item gated by what the account could already
         // call.
         "today.get",

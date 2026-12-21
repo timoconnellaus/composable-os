@@ -181,16 +181,16 @@ function addDays(day: string, days: number): string {
   return at.toISOString().slice(0, 10);
 }
 
-const todayUtc = () => new Date().toISOString().slice(0, 10);
-
 /**
- * Today in the gym's time zone: the organisation's (`settings.get`), as the host's own rules
- * read it. What a class's queue counts its weeks from: in Sydney a Monday morning is still
- * Sunday in UTC, and a week taken for last week's would rewrite sessions classes have just run.
+ * Today in the gym's time zone: the organisation's (`settings.timezone`), as the host's own rules
+ * read it, for every caller (staff, a coach's role, a member, a screen). What a class's queue
+ * counts its weeks from: in Sydney a Monday morning is still Sunday in UTC, and a week taken for
+ * last week's would rewrite sessions classes have just run. An organisation that never chose a
+ * zone counts in UTC, as the host does.
  */
 async function gymToday(ctx: ExtensionContext): Promise<string> {
-  const settings = await ctx.ops.call<{ timezone?: string | null }>("settings.get", {});
-  return dateInZone(new Date(), settings.timezone);
+  const zone = await ctx.ops.call<{ timezone: string }>("settings.timezone", {});
+  return dateInZone(new Date(), zone.timezone);
 }
 
 /**
@@ -206,22 +206,6 @@ function refuseClassFaults(layout: Layout, title: string | null): void {
     `${title ?? "This program"} is a class program with ${problems.length === 1 ? "a weekday or a load" : "weekdays or loads"}: number its sessions and use % of best or RPE`,
     { problems: problems.map((p) => `${p.path}: ${p.message}`) },
   );
-}
-
-/**
- * Today for a tool that members, screens and coaches call too: the gym's day (`gymToday`) for
- * staff and automations. A member or a screen cannot read the organisation's settings, nor can a
- * staff member without records:read (the Coach role): their day is UTC's until the time zone is
- * theirs to read, which is the owner's to open.
- */
-async function todayFor(ctx: ExtensionContext): Promise<string> {
-  if (ctx.caller && ctx.caller.kind !== "staff") return todayUtc();
-  try {
-    return await gymToday(ctx);
-  } catch (error) {
-    if (error instanceof OpsCallError && error.code === "forbidden") return todayUtc();
-    throw error;
-  }
 }
 
 const and = (...filters: (Filter | null | undefined)[]): Filter | undefined => {
@@ -844,8 +828,7 @@ async function withNumbered(
 
 export const today = defineTool({
   description:
-    "A person's own sessions on a date (default today: the gym's day for staff, UTC's for a " +
-    "member, so pass the person's local date); for " +
+    "A person's own sessions on a date (default today, the gym's day); for " +
     "an online program, done in order on any day, its next session not yet done and any done " +
     "that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses " +
     "and the numbers of the last time they did each. A member sees their own; staff name the " +
@@ -862,7 +845,7 @@ export const today = defineTool({
   audiences: ["staff", "customer"],
   permission: COACH,
   async handler(input, ctx) {
-    const day = input.date ?? (await todayFor(ctx));
+    const day = input.date ?? (await gymToday(ctx));
     const person = personFilter(ctx, input.personId);
     const page = await list(ctx, SESSION, {
       filter: and(
@@ -1059,8 +1042,7 @@ async function queuedOn(
 
 export const classToday = defineTool({
   description:
-    "A class type's sessions on a date (default today: the gym's day for staff, UTC's for a " +
-    "member), with their plans: every level of " +
+    "A class type's sessions on a date (default today, the gym's day), with their plans: every level of " +
     "every item, typed targets, and the bank exercises. What a coach runs a class from and a " +
     "member reads before it. A class program in the class type's queue (stage 93 step 20) " +
     "answers from the week of the program running that day: the session each weekly class " +
@@ -1085,7 +1067,7 @@ export const classToday = defineTool({
   risk: "read",
   audiences: ["staff", "customer"],
   async handler(input, ctx) {
-    const day = input.date ?? (await todayFor(ctx));
+    const day = input.date ?? (await gymToday(ctx));
     // A member's own last numbers and levels on a class's exercises are theirs; a coach's call
     // is about no one, so a progression item shows every level it covers.
     const person = isCustomer(ctx) ? null : false;
@@ -1325,7 +1307,7 @@ export const logAdd = defineTool({
     const on = classDateOf(
       session,
       input.date,
-      input.date ?? (session.weekly ? await todayFor(ctx) : ""),
+      input.date ?? (session.weekly ? await gymToday(ctx) : ""),
     );
     // A progression item is logged at the person's own level, or the level they say they did.
     const resolved = await resolvedSession(
@@ -1874,7 +1856,7 @@ export const standing = defineTool({
   audiences: ["staff"],
   permission: COACH,
   async handler(input, ctx) {
-    const from = addDays(await todayFor(ctx), -STANDING_DAYS);
+    const from = addDays(await gymToday(ctx), -STANDING_DAYS);
     // A coach asking about someone they do not look after gets no name, as they get no sets.
     const person = await ctx.ops
       .call<{ displayName?: string | null }>("person.get", { id: input.personId })
@@ -2427,9 +2409,7 @@ export const screenClass = defineTool({
   input: z.object({
     date: date
       .optional()
-      .describe(
-        "The business's date (the screen's today); left out, today in UTC until it sets it",
-      ),
+      .describe("The business's date (the screen's today); left out, the gym's day"),
     classTypeId: id.optional().describe("The class type; left out, the screen's list of them"),
     seriesId: id.optional().describe("The weekly class (bookings.series) on now: its session"),
     page: z.number().int().min(0).max(40).default(0).describe("The page showing: 0 is the first"),
@@ -2457,7 +2437,7 @@ export const screenClass = defineTool({
   audiences: ["device"],
   permission: PROGRAMS_SCREEN,
   async handler(input, ctx) {
-    const on = input.date ?? (await todayFor(ctx));
+    const on = input.date ?? (await gymToday(ctx));
     const day = await list(ctx, SESSION, {
       filter: {
         and: [
@@ -3536,7 +3516,7 @@ export const classQueue = defineTool({
   }),
   risk: "read",
   async handler(input, ctx) {
-    const day = input.date ?? (await todayFor(ctx));
+    const day = input.date ?? (await gymToday(ctx));
     const records = await queueOf(ctx, input.classTypeId);
     const shaped = records.map(queued);
     const current = currentOf(shaped, day);

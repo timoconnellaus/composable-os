@@ -117,9 +117,9 @@ export default defineExtension({
     // 93 step 20); written only by the one-off move (`classMove`), which sets that number.
     read: ["person", "bookings.classtype", "bookings.series"],
     write: ["bookings.series"],
-    // settings.get: the organisation's time zone, for the gym's day a class's queue counts its
-    // weeks from (stage 100).
-    operations: ["settings.get"],
+    // settings.timezone: the organisation's time zone alone, for the gym's day each tool counts
+    // today from, for every caller (stage 100; ADR 0402 amended 2026-12-22).
+    operations: ["settings.timezone"],
     modules: ["ops", "ai"],
   },
   // The session number each weekly class runs of its class type's current program (stage 93 step

@@ -321,6 +321,7 @@ function answers(
   const published = options.published === undefined ? layout : options.published;
   const page = (items: RecordOut[]) => ({ items, nextCursor: null });
   return {
+    "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "record.get": program,
     "record.list": (input) => {
       switch (input.object) {

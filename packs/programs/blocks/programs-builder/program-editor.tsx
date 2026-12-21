@@ -10,7 +10,7 @@
 // publish is the host's (offered from `access.mine`), and assigning makes its dates in the host.
 // Every value comes through the pack's client.
 
-import { formatClock, formatDay, plural, type ScreenLinks, todayIn } from "@composable-os/client";
+import { formatClock, formatDay, plural, type ScreenLinks } from "@composable-os/client";
 import type { ProgramSetup } from "@composable-os/pack-programs/client";
 import {
   type At,
@@ -143,6 +143,7 @@ export type BuilderHooks = ListHooks &
     | "useClassTypes"
     | "useCreateExercise"
     | "useExercises"
+    | "useGymToday"
     | "usePeople"
     | "usePublish"
     | "usePublishOffered"
@@ -230,6 +231,9 @@ export function ProgramEditor({
   // Unknown until the program is read: no class types are asked for before then.
   const forClasses = kind !== "" && kind !== "client";
   const classTypes = programs.useClassTypes(forClasses);
+  // The start dates offered count from the gym's day; none until it is read, so Assign waits.
+  const gymToday = programs.useGymToday();
+  const starts = gymToday ? startDays(gymToday, forClasses) : [];
   // Whose program it is, when it was written for one person, or for which class.
   const ownerId = (copy.program?.values.person as string | null | undefined) ?? "";
   const ownClass = (copy.program?.values.classType as string | null | undefined) ?? "";
@@ -447,7 +451,7 @@ export function ProgramEditor({
     try {
       const out = await assign.mutateAsync({
         programId,
-        startDate: startDate || (startDays(todayIn(), forClasses)[0]?.value ?? ""),
+        startDate: startDate || (starts[0]?.value ?? ""),
         ...(person ? { personId: person.id } : { classTypeId: classType }),
       });
       setSaid(
@@ -682,7 +686,7 @@ export function ProgramEditor({
       />
     </>
   );
-  const assignStart = startDate || (startDays(todayIn(), forClasses)[0]?.value ?? "");
+  const assignStart = startDate || (starts[0]?.value ?? "");
   return (
     <div style={page} className="relative" data-testid="program-builder" data-save={state}>
       <BuilderView
@@ -824,7 +828,7 @@ export function ProgramEditor({
         }
         value2={assignStart}
         selectTriggerSelect={{ value: assignStart, onValueChange: setStartDate }}
-        selectTriggerOptions={startDays(todayIn(), forClasses).map((d) => (
+        selectTriggerOptions={starts.map((d) => (
           <SelectItem key={d.value} value={d.value}>
             {d.label}
           </SelectItem>

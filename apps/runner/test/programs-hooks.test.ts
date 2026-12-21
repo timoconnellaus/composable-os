@@ -271,6 +271,8 @@ describe("the hooks against the host", () => {
         "useCreateExercise",
         "useCreateProgram",
         "useExercises",
+        // The gym's day (settings.timezone, every pack role's since 2026-12-22).
+        "useGymToday",
         "useHistory",
         // Where a program's people are on a progression, beside each level in the builder.
         "useLevelCounts",

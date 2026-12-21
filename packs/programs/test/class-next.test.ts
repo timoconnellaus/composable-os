@@ -1,7 +1,6 @@
 // A class's next program (stage 100), against the SDK's test host: one program at a time, the
 // next waiting with its start date, a program not yet published waiting with no sessions until
 // it is, taking one back, and "Same session every day".
-import { OpsCallError } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import programs from "../index.ts";
@@ -51,7 +50,7 @@ function hostWith() {
   return createTestHost(programs, {
     validate: BOOKINGS,
     // The organisation's time zone, which the gym's day is read in.
-    operations: { "settings.get": () => ({ timezone: "Australia/Sydney" }) },
+    operations: { "settings.timezone": () => ({ timezone: "Australia/Sydney", chosen: true }) },
     records: {
       "programs.exercise": [
         { id: squat, name: "Back squat", measure: "reps" },
@@ -814,7 +813,7 @@ describe("today is the gym's day, not UTC's", () => {
   it("today on a Sydney Monday morning gives a person Monday's session", async () => {
     const host = createTestHost(programs, {
       validate: BOOKINGS,
-      operations: { "settings.get": () => ({ timezone: "Australia/Sydney" }) },
+      operations: { "settings.timezone": () => ({ timezone: "Australia/Sydney", chosen: true }) },
       records: {
         "programs.session": [
           {
@@ -841,34 +840,93 @@ describe("today is the gym's day, not UTC's", () => {
     expect(read.sessions.map((x) => x.id)).toEqual(["rec_mine"]);
   });
 
-  it("a member's or a coach's call, who cannot read the time zone, keeps UTC's day", async () => {
+  // Each kind of caller reads the gym's day the same way (ADR 0402 amended 2026-12-22): the
+  // organisation's zone alone, `settings.timezone`, open to staff, a coach's role and a member,
+  // and read as the extension for a screen. None of them falls back to UTC's day.
+  const COACH = { kind: "staff", userId: "usr_coach_role", name: "Coach Kim" } as const;
+  const MEMBER = { kind: "customer", personId: "per_ada" } as never;
+  const SCREEN = { kind: "device", deviceId: "dev_tv", name: "Floor" } as never;
+
+  function zoneHost(chosen = true) {
     const asked: string[] = [];
     const host = createTestHost(programs, {
       validate: BOOKINGS,
       operations: {
-        "settings.get": () => {
-          asked.push("settings.get");
-          throw new OpsCallError("forbidden", "Not yours to read");
+        "settings.timezone": () => {
+          asked.push("settings.timezone");
+          return chosen
+            ? { timezone: "Australia/Sydney", chosen: true }
+            : { timezone: "UTC", chosen: false };
         },
-        "my.list": () => ({ items: [], cursor: null }),
+        "my.list": () => ({ items: [], nextCursor: null }),
+      },
+      records: {
+        "programs.program": [
+          {
+            id: "rec_three",
+            title: "Barbell basics",
+            kind: "class",
+            classType: "rec_bb",
+            layout: threeAWeek(),
+          },
+        ],
+        "bookings.classtype": [{ id: "rec_bb", name: "Barbell basics" }],
+        "bookings.series": [series("mon", "rec_bb", ["mon"])],
       },
     });
+    return { host, asked };
+  }
+
+  for (const [who, caller] of [
+    ["staff", STAFF],
+    ["a coach", COACH],
+    ["a member", MEMBER],
+  ] as const) {
+    it(`today and classToday for ${who} on a Sydney Monday morning are Monday, from the zone`, async () => {
+      const { host, asked } = zoneHost();
+      mondayMorning();
+      const mine = await host.runTool<{ date: string }>(
+        "today",
+        caller === MEMBER ? {} : { personId: "per_ada" },
+        { caller },
+      );
+      const cls = await host.runTool<{ date: string }>(
+        "classToday",
+        { classTypeId: "rec_bb" },
+        { caller },
+      );
+      expect([mine.date, cls.date]).toEqual(["2027-01-11", "2027-01-11"]);
+      expect(asked).toEqual(["settings.timezone", "settings.timezone"]);
+    });
+  }
+
+  it("screenClass for a screen on a Sydney Monday morning is Monday, from the zone", async () => {
+    const { host, asked } = zoneHost();
+    host.publish("programs.program", "rec_three");
+    await next(host, { programId: "rec_three", startDate: "2027-01-11" });
+    asked.length = 0;
     mondayMorning();
-    const asCoach = await host.runTool<{ date: string }>(
-      "today",
-      { personId: "per_ada" },
-      { caller: STAFF },
-    );
-    expect(asCoach.date).toBe("2027-01-10");
-    expect(asked).toEqual(["settings.get"]);
-    const asMember = await host.runTool<{ date: string }>(
-      "today",
+    const shown = await host.runTool<{ date: string; classTypes: { id: string }[] }>(
+      "screenClass",
       {},
-      { caller: { kind: "customer" } },
+      { caller: SCREEN },
     );
-    expect(asMember.date).toBe("2027-01-10");
-    // A member is never refused for it: the time zone is not asked for.
-    expect(asked).toEqual(["settings.get"]);
+    expect(shown.date).toBe("2027-01-11");
+    expect(shown.classTypes.map((c) => c.id)).toEqual(["rec_bb"]);
+    expect(asked).toEqual(["settings.timezone"]);
+  });
+
+  it("an organisation that never chose a zone counts in UTC, as the host does", async () => {
+    const { host } = zoneHost(false);
+    mondayMorning();
+    for (const caller of [STAFF, COACH, MEMBER]) {
+      const read = await host.runTool<{ date: string }>(
+        "classToday",
+        { classTypeId: "rec_bb" },
+        { caller },
+      );
+      expect(read.date).toBe("2027-01-10");
+    }
   });
 });
 

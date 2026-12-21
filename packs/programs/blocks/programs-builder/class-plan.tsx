@@ -49,10 +49,34 @@ export function ClassPlan({
   /** Opens a program in the builder, where the admin's links are not there to. */
   onOpen?: (programId: string) => void;
 }) {
+  // The gym's day, not this device's or UTC's: the week the host's tools count as this one. No
+  // week is offered until it is read.
+  const today = programs.useGymToday();
+  if (!today) {
+    return (
+      <div className="flex min-w-0 flex-col" data-cos="part:programs.plan" aria-busy>
+        <PageHeader title={t("gym.programs.plan.title")} count={false} />
+      </div>
+    );
+  }
+  return <PlanWeeks programs={programs} links={links} onOpen={onOpen} today={today} />;
+}
+
+function PlanWeeks({
+  programs,
+  links,
+  onOpen,
+  today,
+}: {
+  programs: ClassPlanHooks;
+  links?: ScreenLinks | undefined;
+  onOpen?: ((programId: string) => void) | undefined;
+  /** The gym's day. */
+  today: string;
+}) {
   const phone = useIsMobile() ?? false;
   const weeks = phone ? 8 : 20;
-  // The gym's day, not this device's or UTC's: the week the host's tools count as this one.
-  const thisWeek = mondayOf(programs.useGymToday());
+  const thisWeek = mondayOf(today);
   // Two weeks back, so the program running now is seen from before today; then where it is moved.
   const [moved, setFrom] = useState<string | null>(null);
   const from = moved ?? addDays(thisWeek, -14);

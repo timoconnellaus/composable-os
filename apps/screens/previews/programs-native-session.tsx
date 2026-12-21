@@ -9,7 +9,10 @@ import { lowerToday, sessionGet } from "./data/programs.ts";
 
 const programs = createProgramsHooks(
   react,
-  fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, { "x.programs.sessionGet": sessionGet }),
+  fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
+    "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
+    "x.programs.sessionGet": sessionGet,
+  }),
 );
 
 export default function Preview() {
