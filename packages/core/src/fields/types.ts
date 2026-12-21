@@ -4,7 +4,7 @@
 // Registry entries are trusted code: `column`, `related.from`, `related.link` and
 // `related.column` are spliced into SQL as identifiers. They never come from user input, and
 // stage-3 extension fields must be generated from validated identifiers.
-import type { AcknowledgeNotices, ArchetypeMark } from "@composable-os/sdk";
+import type { AcknowledgeNotices, ArchetypeMark, DocumentRuleSpec } from "@composable-os/sdk";
 
 export type FieldType =
   | "text"
@@ -116,7 +116,12 @@ export interface ExtensionFieldOptions {
   max?: number;
   step?: number;
   /** Document fields (ADR 0445): the schema its value is checked against, and its size limit. */
-  document?: { schema: Record<string, unknown>; maxBytes?: number | undefined };
+  document?: {
+    schema: Record<string, unknown>;
+    maxBytes?: number | undefined;
+    /** Rules on its content the host checks on write or at publish (ADR 1340). */
+    rules?: readonly DocumentRuleSpec[] | undefined;
+  };
   /** A declared path of a document field (ADR 0445): the field and the path it reads. */
   documentPath?: { field: string; path: string; count?: boolean | undefined };
 }
@@ -288,6 +293,8 @@ export interface ObjectDefinition {
   requireOneOf?: readonly (readonly string[])[];
   /** Extension objects: pairs of fields that may not hold the same value (ADR 1270). */
   differ?: readonly (readonly [string, string])[];
+  /** A relation to itself naming what takes a deleted record's place (ADR 1340). */
+  replacedBy?: string;
   /** Extension objects: how a record created without a title is named (ADR 0246). */
   titleDefault?: { from: readonly string[]; suffix?: string | undefined };
   /**

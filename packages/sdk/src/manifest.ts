@@ -49,6 +49,7 @@ import {
   type DocumentSchema,
   documentPathNode,
 } from "./document.ts";
+import { checkDocumentRules } from "./document-rules.ts";
 import { FIELD_TYPES, type FieldTypeName, formulaTypeOf } from "./field-types.ts";
 import { checkFileFields } from "./file-fields.ts";
 import { checkFormula, type FormulaFieldRef, PUBLISHED_FORMULA_FIELDS } from "./formula/compile.ts";
@@ -226,6 +227,8 @@ export const fieldManifestSchema = z.object({
   // Document fields (ADR 0445): the schema is checked by checkDocumentSchema, with its paths.
   schema: z.record(z.string(), z.unknown()).optional(),
   maxBytes: z.number().int().optional(),
+  // Rules on its content the host checks on write or at publish (ADR 1340): checkDocumentRules.
+  rules: z.array(z.unknown()).optional(),
   paths: z
     .record(
       z.string().max(40),
@@ -541,6 +544,8 @@ const objectManifestSchema = z.object({
     .array(z.tuple([z.string().max(40), z.string().max(40)]))
     .max(8)
     .optional(),
+  // The relation to itself naming what takes a deleted record's place (ADR 1340).
+  replacedBy: z.string().max(40).optional(),
   titleDefault: z
     .object({
       from: z.array(z.string().max(40)).min(1).max(8),
@@ -1127,7 +1132,7 @@ function checkDocumentField(
   contract: (path: string, message: string) => void,
 ): void {
   if (field.type === "image" || field.type === "video") {
-    for (const key of ["schema", "maxBytes", "paths"] as const) {
+    for (const key of ["schema", "maxBytes", "paths", "rules"] as const) {
       if (field[key] !== undefined) {
         contract(
           `${path}.${key}`,
@@ -1140,7 +1145,7 @@ function checkDocumentField(
   }
   if (field.type === "richText") {
     // One fixed schema (ADR 0440): a field declares at most its size.
-    for (const key of ["schema", "paths"] as const) {
+    for (const key of ["schema", "paths", "rules"] as const) {
       if (field[key] !== undefined) {
         contract(`${path}.${key}`, `A richText field has the platform's schema and no ${key}`);
       }
@@ -1155,7 +1160,7 @@ function checkDocumentField(
     return;
   }
   if (field.type !== "document") {
-    for (const key of ["schema", "maxBytes", "paths"] as const) {
+    for (const key of ["schema", "maxBytes", "paths", "rules"] as const) {
       if (field[key] !== undefined) {
         contract(`${path}.${key}`, `Only document and richText fields take ${key}`);
       }
@@ -1195,6 +1200,24 @@ function checkDocumentField(
     if (!problems.length) {
       const reached = documentPathNode(field.schema as unknown as DocumentSchema, spec);
       if (typeof reached === "string") contract(`${at}.path`, reached);
+    }
+  }
+  if (field.rules !== undefined && !problems.length) {
+    // A rule's `when` names a select field of the object, by its values (ADR 1340).
+    const selects = new Map(
+      Object.entries(fields)
+        .filter(([, f]) => f.type === "select")
+        .map(([n, f]) => [
+          n,
+          (f.options ?? []).map((o) => (typeof o === "string" ? o : String(o.value))),
+        ]),
+    );
+    for (const [at, message] of checkDocumentRules(
+      field.schema as unknown as DocumentSchema,
+      field.rules,
+      selects,
+    )) {
+      contract(`${path}.rules${at ? `.${at}` : ""}`, message);
     }
   }
 }
@@ -2570,6 +2593,16 @@ function validateWhole(
       }
       if (pair[0] === pair[1]) contract(`${path}.differ.${i}`, "name two different fields");
     });
+    if (object.replacedBy !== undefined) {
+      const by = object.fields[object.replacedBy];
+      const self = `${m.id}.${name}`;
+      if (by?.type !== "relation" || by.to !== self || by.many) {
+        contract(
+          `${path}.replacedBy`,
+          `"${object.replacedBy}" is not a relation of ${name} to one ${self}`,
+        );
+      }
+    }
     for (const field of object.titleDefault?.from ?? []) {
       if (object.fields[field]?.type !== "relation") {
         contract(`${path}.titleDefault`, `"${field}" is not a relation field of ${name}`);

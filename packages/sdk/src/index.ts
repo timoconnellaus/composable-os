@@ -17,6 +17,7 @@ export * from "./checklists.ts";
 export * from "./contract.ts";
 export * from "./discount.ts";
 export * from "./document.ts";
+export * from "./document-rules.ts";
 export * from "./field-types.ts";
 export * from "./file-fields.ts";
 export * from "./intake.ts";

@@ -843,6 +843,7 @@ export function planFromState(
       ...(object.publishable ? { publishable: object.publishable } : {}),
       ...(object.requireOneOf?.length ? { requireOneOf: object.requireOneOf } : {}),
       ...(object.differ?.length ? { differ: object.differ } : {}),
+      ...(object.replacedBy ? { replacedBy: object.replacedBy } : {}),
       ...(object.titleDefault ? { titleDefault: object.titleDefault } : {}),
       ...(object.byHand ? { byHand: object.byHand } : {}),
       ...(object.calendar ? { calendar: object.calendar } : {}),

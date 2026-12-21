@@ -12,6 +12,7 @@ import type { CapacitySpec, ClaimsSpec } from "./capacity.ts";
 import type { ChecklistsSpec } from "./checklists.ts";
 import type { DiscountSpec } from "./discount.ts";
 import type { DocumentObjectNode, DocumentPathSpec, DocumentSchema } from "./document.ts";
+import type { DocumentRuleSpec } from "./document-rules.ts";
 import type { FieldTypeName } from "./field-types.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
@@ -217,6 +218,14 @@ export type FieldSpec =
       schema: DocumentSchema;
       maxBytes?: number;
       paths?: Record<string, DocumentPathSpec>;
+      /**
+       * Rules on its content the host checks itself (ADR 1340): each over every value of one of
+       * the schema's definitions (`at`), one check (`absent` a key, or `notEmpty` a list), on
+       * every write or only at publish, and, with `when`, only for records whose select field
+       * holds one of the values. Refused as `invalid_input`, `details.reason` "document_rule",
+       * naming the rule and the path.
+       */
+      rules?: readonly DocumentRuleSpec[];
     })
   | (Omit<FieldBase, "default" | "defaultSetting" | "track"> & {
       /**
@@ -545,6 +554,13 @@ export interface ObjectSpec {
    * and update, when both have a value.
    */
   differ?: readonly (readonly [string, string])[];
+  /**
+   * A relation of this object to itself that names the record taking a deleted one's place (ADR
+   * 1340): set before the delete, it stays on the record in the Trash, and record.restoreVersion
+   * writes it (following its own replacement, if deleted too) where a restored document's ref
+   * names the deleted record.
+   */
+  replacedBy?: string;
   /**
    * Names a record created without a title (ADR 0246): the title of the first of these relation
    * fields that has a value, then `suffix` (a lead is "Ada Lovelace lead"). The title field can

@@ -91425,7 +91425,7 @@
     },
     {
       "name": "record.restoreVersion",
-      "description": "Copy a published version's content back into the record's working copy, as an ordinary edit (validated, audited, undoable by editing again). No version changes and nothing is published: publish afterwards to make it what readers are given. A content field the object no longer has is left out and listed in `skipped`. Returns the record.",
+      "description": "Copy a published version's content back into the record's working copy, as an ordinary edit (validated, audited, undoable by editing again). No version changes and nothing is published: publish afterwards to make it what readers are given. A content field the object no longer has is left out and listed in `skipped`. A record the version names that was deleted with a replacement (its object's replacedBy) is written as the replacement and listed in `replaced`. Returns the record.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -91512,11 +91512,48 @@
             "items": {
               "type": "string"
             }
+          },
+          "replaced": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  }
+                },
+                "from": {
+                  "type": "string",
+                  "description": "The deleted record the version names"
+                },
+                "to": {
+                  "type": "string",
+                  "description": "Its replacement, written in its place"
+                }
+              },
+              "required": [
+                "field",
+                "path",
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Refs to deleted records written as their replacements (ADR 1340)"
           }
         },
         "required": [
           "record",
-          "skipped"
+          "skipped",
+          "replaced"
         ],
         "additionalProperties": false
       },

@@ -31,6 +31,11 @@ import {
 import { DEFAULT_WAIT_TIMEOUT, NOTIFY_OPERATION } from "./automation-check.ts";
 import { type AiModule, type Extension, GATEKEEPER_MODULES, type StartedBy } from "./contract.ts";
 import { validateDocument } from "./document.ts";
+import {
+  type DocumentRuleSpec,
+  documentRuleApplies,
+  documentRuleFaults,
+} from "./document-rules.ts";
 import type { ExtensionManifest, ManifestIssue, ValidateOptions } from "./manifest.ts";
 import { CORE_OBJECT_NAMES, toManifest, validateManifest } from "./manifest.ts";
 import { automationOf, mergeParts } from "./parts.ts";
@@ -320,6 +325,10 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
         `${object} ${id} is ${String(row[stateField] ?? "in no state")}: it is published only when ${publishIn.join(" or ")}`,
       );
     }
+    // What goes live keeps the content's publish rules (ADR 1340). The host checks its write rules
+    // here too; a record a test seeds stands for one written before them (a class program dated by
+    // weekday), which a test publishes as one published then, so here they are checked on writes.
+    checkRules(object, row, new Set(), "publish");
     const list = versions.get(`${object}|${id}`) ?? [];
     const version = list.length + 1;
     list.push({
@@ -415,6 +424,38 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
       }
     }
   };
+  // A document field's declared rules (ADR 1340), as the host checks them: a write rule when the
+  // document or its `when` field is written (`written` null: a create); a publish rule at publish.
+  const checkRules = (
+    object: string,
+    values: Record<string, unknown>,
+    written: ReadonlySet<string> | null,
+    on: "write" | "publish",
+  ) => {
+    const local = object.startsWith(`${manifest.id}.`) ? object.slice(manifest.id.length + 1) : "";
+    for (const [name, field] of Object.entries(manifest.objects[local]?.fields ?? {})) {
+      const rules = (field as { rules?: readonly DocumentRuleSpec[] }).rules;
+      const schema = documentSchemaOf(field);
+      if (!rules?.length || !schema) continue;
+      const due = rules.filter(
+        (rule) =>
+          rule.on === on &&
+          (on === "publish" ||
+            written === null ||
+            written.has(name) ||
+            (rule.when !== undefined && written.has(rule.when.field))) &&
+          documentRuleApplies(rule, values),
+      );
+      const faults = documentRuleFaults(schema, due, values[name]);
+      const first = faults[0];
+      if (!first) continue;
+      throw new ExtensionToolError(
+        "invalid_input",
+        `${[name, ...first.path].join(".")}: ${first.message}`,
+        { reason: "document_rule", field: name, rule: first.rule, path: first.path, faults },
+      );
+    }
+  };
   // Record files (ADR 0834, amended 2026-12-16): a file field's value is the caller's own upload,
   // waiting, attached in the write; a new value replaces the old file, which is deleted.
   const files = new Map<string, TestRecordFile>();
@@ -460,6 +501,7 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
   };
   const create = (object: string, values: Record<string, unknown>) => {
     checkDocuments(object, values);
+    checkRules(object, values, null, "write");
     checkFiles(object, values);
     sequence += 1;
     const id = `rec_test${sequence}`;
@@ -583,6 +625,7 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
       checkDocuments(object, input.values as Record<string, unknown>);
       checkFiles(object, input.values as Record<string, unknown>, row);
       const next = { ...row, ...(input.values as Record<string, unknown>), id: row.id };
+      checkRules(object, next, new Set(Object.keys(input.values as object)), "write");
       rows.set(row.id, next);
       attachFiles(object, next, row);
       return shape(object, next);
