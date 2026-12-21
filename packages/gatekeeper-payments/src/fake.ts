@@ -457,6 +457,9 @@ export class FakePaymentsLedger {
   }
 
   /** Opens a checkout, or returns the one opened before under the same idempotency key. */
+  // A checkout's and a refund's time is the ledger's clock (#tick), not the wall's: two made in one
+  // millisecond would tie, and a payout would settle them in the order of their random refs
+  // (issue #919).
   async createCheckout(input: CheckoutInput): Promise<FakeCheckout> {
     const kv = this.#kv;
     const existingRef = kv.get<string>(IDEMPOTENCY + input.idempotencyKey);
@@ -464,7 +467,7 @@ export class FakePaymentsLedger {
       const existing = kv.get<FakeCheckout>(CHECKOUT + existingRef);
       if (existing) return existing;
     }
-    const now = Date.now();
+    const now = Date.parse(this.#tick());
     const ref = randomId("fcs_");
     const checkout: FakeCheckout = {
       ref,
@@ -581,7 +584,7 @@ export class FakePaymentsLedger {
       currency: input.currency,
       orderId: input.orderId,
       refundId: input.refundId,
-      createdAt: new Date().toISOString(),
+      createdAt: this.#tick(),
       // A credit note splits the refund between tax and net in proportion, as Stripe's does.
       ...(invoiceTax
         ? { tax: Math.round((invoiceTax.amount * input.amount) / invoiceTax.paid) }
@@ -736,7 +739,7 @@ export class FakePaymentsLedger {
       return { ok: false, reason: "the reader is busy with another payment" };
     }
     if (!checkout) {
-      const now = Date.now();
+      const now = Date.parse(this.#tick());
       checkout = {
         ref: randomId("fpi_"),
         orderId: input.orderId,
@@ -834,7 +837,7 @@ export class FakePaymentsLedger {
       const existing = kv.get<FakeCheckout>(CHECKOUT + existingRef);
       if (existing) return existing;
     }
-    const now = Date.now();
+    const now = Date.parse(this.#tick());
     const ref = randomId("fcs_");
     const checkout: FakeCheckout = {
       ref,
