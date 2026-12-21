@@ -1,0 +1,36 @@
+{
+  "name": "Team settings",
+  "description": "The roster, timesheet and pay rules, and the duties.",
+  "before": [
+    {
+      "click": "css:[data-jump=\"team\"]"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 5000
+    },
+    {
+      "scroll": "down",
+      "pause": 5000
+    },
+    {
+      "scroll": "down",
+      "pause": 4000
+    }
+  ],
+  "video": {
+    "seconds": 18.7,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-21T20:30:38.053Z",
+    "flow": "932354922de94eaa5a730e233cd19a7e1ccb3a8a92f43d5c61128e80a6b48c7e",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/walkthrough/13-properties-and-settings.html": "e5c6285134335c2bff5c17004d0e19b11abf2b4577bd39c9c98c44571520737d"
+    }
+  }
+}

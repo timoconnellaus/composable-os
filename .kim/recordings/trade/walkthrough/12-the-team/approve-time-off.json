@@ -1,0 +1,36 @@
+{
+  "name": "Approve time off",
+  "description": "Dale asks for a Friday off: the request shows the visits booked that day, and approving it sends them back to be arranged.",
+  "before": [
+    {
+      "click": "css:[data-jump=\"timeoff\"]"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 4500
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 5500
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 4000
+    }
+  ],
+  "video": {
+    "seconds": 18.7,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-21T20:28:49.828Z",
+    "flow": "fdce6b7ec0f705fc0b2456d7697e96089eeb2d682989ef7f931901180a6e86a1",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/walkthrough/12-the-team.html": "2af762811e031add93d537a49f2d7fe93e2c360b4a4c4ca9c1344345ea4d5628"
+    }
+  }
+}
