@@ -711,8 +711,8 @@ describe("the coach role (ADR 0889)", () => {
 
   it("a team and a limit are a shipped pack's, and their mistakes are named", async () => {
     // Programs relates to Bookings' class type, which it requires (stage 78, ADR 0980), and
-    // numbers its series (ADR 1290).
-    const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
+    // numbers its series (ADR 1290), and reads a dated class's weekly class (issue #909).
+    const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series", "bookings.class"] };
     const manifest = toManifest(programsPack);
     expect(validateManifest(manifest, BOOKINGS).issues).toEqual([]);
     const broken = structuredClone(manifest);
