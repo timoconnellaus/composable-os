@@ -3983,11 +3983,21 @@ export const libraryFind = defineTool({
   risk: "read",
   async handler(input, ctx) {
     const query = input.query.trim();
-    const [library, bank, phases, programs] = await Promise.all([
+    // A fixed number of reads, whatever the number of classes and programs: the program being
+    // written is read by its id (the list of programs stops at 200, by title), and the classes'
+    // names come in one list.
+    const [library, bank, phases, programs, own, classTypes] = await Promise.all([
       libraryOf(ctx),
       bankOf(ctx),
       all(ctx, PHASE, undefined, { field: "order", direction: "asc" }, 200),
       all(ctx, PROGRAM, undefined, { field: "title", direction: "asc" }, 200),
+      input.programId
+        ? get(ctx, PROGRAM, input.programId).catch((error) => {
+            if (error instanceof OpsCallError && error.code === "not_found") return null;
+            throw error;
+          })
+        : null,
+      all(ctx, "bookings.classtype", undefined, { field: "name", direction: "asc" }, 200),
     ]);
     const exerciseName = new Map(bank.map((e) => [e.id, e.name]));
     const phaseNames = new Map(phases.items.map((p) => [p.id, text(p.values.name)]));
@@ -3998,11 +4008,8 @@ export const libraryFind = defineTool({
       ...blocks.flatMap((b) => (b.name ? [b.name] : [])),
       ...namesIn(blocks),
     ];
-    const own = programs.items.find((p) => p.id === input.programId);
     const kind = own ? text(own.values.kind) : null;
-    const classIds = [...new Set(programs.items.flatMap((p) => text(p.values.classType) ?? []))];
-    const classNames = new Map<string, string | null>();
-    for (const classId of classIds) classNames.set(classId, await classTypeName(ctx, classId));
+    const classNames = new Map(classTypes.items.map((c) => [c.id, text(c.title)]));
 
     const ranked: { found: Found; rank: number; order: number }[] = [];
     const push = (found: Found, inside: readonly string[], order: number) => {

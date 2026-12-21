@@ -75,6 +75,9 @@ function rowOf(found: FoundToAdd, exerciseName: (id: string) => string): Row {
   };
 }
 
+/** How long the typing has paused before what is typed is searched for. */
+const SEARCH_PAUSE_MS = 200;
+
 export function AddPalette({
   programs,
   programId,
@@ -100,8 +103,16 @@ export function AddPalette({
   onClose: () => void;
 }) {
   const typed = query.trim();
+  // One search for a word, not one for each letter: what is typed is asked for once the typing
+  // has paused.
+  const [asked, setAsked] = useState(typed);
+  useEffect(() => {
+    if (typed === asked) return;
+    const timer = setTimeout(() => setAsked(typed), SEARCH_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [typed, asked]);
   const found = programs.useLibraryFind({
-    query: typed,
+    query: asked,
     ...(programId ? { programId } : {}),
     ...(week ? { week } : {}),
     ...(session ? { session } : {}),
@@ -123,7 +134,7 @@ export function AddPalette({
     : null;
   // Enter pressed before the results for what is typed were in: it adds the best of them when
   // they are, never a row left from the search before.
-  const pending = found.results === null && !found.error;
+  const pending = asked !== typed || (found.results === null && !found.error);
   const [early, setEarly] = useState<{ more: boolean } | null>(null);
   const act = useRef({ rows, blank, onAdd });
   act.current = { rows, blank, onAdd };

@@ -135,6 +135,15 @@ test(
     await expect(palette).toBeVisible();
     // The box opened afresh: the block added before is no longer taken out on its row.
     await expect(builder.locator("[data-undo]")).toHaveCount(0);
+    // A word typed letter by letter is searched for once, when the typing has paused.
+    const searches: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/op/x.programs.libraryFind")) searches.push(request.url());
+    });
+    await search.pressSequentially("press", { delay: 30 });
+    await expect.poll(() => searches.length).toBeGreaterThan(0);
+    await expect(palette.getByRole("option").first()).toBeVisible();
+    expect(searches.length).toBe(1);
     await search.fill(pressName);
     await expect(palette.getByRole("option").first()).toContainText(pressName);
     await search.press("Shift+Enter");

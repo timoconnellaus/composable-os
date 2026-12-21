@@ -428,6 +428,33 @@ describe("libraryFind", () => {
     ]);
   });
 
+  it("reads the same number of times whatever the number of classes, and finds the open program past the first 200", async () => {
+    const few = hostWith(library);
+    await find(few, { query: "core", programId: "rec_barbell", week: 1, session: 1 });
+    const reads = few.calls.length;
+    expect(reads).toBe(6);
+    // 240 more class programs, each of its own class, all before "Strong start" by title.
+    const many = hostWith(library);
+    for (let n = 0; n < 240; n++) {
+      const key = String(n).padStart(3, "0");
+      many.records.get("bookings.classtype")?.set(`rec_c${key}`, { id: `rec_c${key}`, name: `Class ${key}` });
+      many.records.get("programs.program")?.set(`rec_p${key}`, {
+        id: `rec_p${key}`,
+        title: `A program ${key}`,
+        kind: "class",
+        classType: `rec_c${key}`,
+        layout: bells(),
+      });
+    }
+    const out = await find(many, { query: "", programId: "rec_barbell", week: 1, session: 1 });
+    // Two lists run to a second page; none is read once per class.
+    expect(many.calls.length).toBeLessThanOrEqual(reads + 2);
+    expect(out.results[0]).toMatchObject({ own: true, name: "Core day" });
+    // Still only programs of its kind: the client program's session is not offered.
+    const swing = await find(many, { query: "ada", programId: "rec_barbell", limit: 100 });
+    expect(swing.results.some((r) => r.name.includes("Ada"))).toBe(false);
+  });
+
   it("with no program named, sessions of every kind of program are offered", async () => {
     const host = hostWith();
     const out = await find(host, { query: "swing" });
