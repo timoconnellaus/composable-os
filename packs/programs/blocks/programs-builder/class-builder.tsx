@@ -611,8 +611,8 @@ export function ClassBuilder({
   const state = copy.state;
   const status =
     refused && refused.layout === layout ? (
-      <span className="flex items-center gap-1.5" data-testid="save-state">
-        <FieldError className="text-sm" data-testid="publish-refused">
+      <span className="flex items-center gap-1.5">
+        <FieldError className="text-sm" data-cos="part:programs.publishRefused">
           {refused.words}
         </FieldError>
       </span>

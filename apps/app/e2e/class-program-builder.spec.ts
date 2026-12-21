@@ -280,7 +280,7 @@ test(
       .getByRole("button", { name: "Publish", exact: true })
       .click();
     // Said where everyone sees it, not only to a screen reader (review 2, finding 2).
-    const refusal = builder.getByTestId("publish-refused");
+    const refusal = byName(builder, "part:programs.publishRefused");
     await expect(refusal).toBeVisible();
     await expect(refusal).toContainText(`(${emptyName}) in week 1, `);
     await expect(refusal).toContainText("has no exercises");
