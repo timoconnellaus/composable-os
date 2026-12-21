@@ -128,12 +128,12 @@ Finish a connect flow: redeem the ticket the gatekeeper's final page handed to /
 
 ## connection.configure
 
-Resource picker plumbing: call a method of the gatekeeper's resource configurator capability (listing drives, labels, channels …) for a resource type. People only, from Settings → Integrations.
+Resource picker plumbing: call a method of the gatekeeper's resource configurator capability (listing drives, labels, channels …, or saving a connection's keys) for a resource type. People only, from Settings → Integrations.
 
 |  |  |
 | --- | --- |
 | Permission | `records:read` |
-| Risk | `read` |
+| Risk | `write` |
 | Audiences | `staff` |
 | Actors | `human` |
 | Also | not offered to MCP clients (`mcp.expose: false`) |

@@ -643,6 +643,38 @@ describe("inbound webhooks (the real webhook gatekeeper)", () => {
       ),
     ).toEqual({ n: 0 });
   });
+
+  // Issue #921: a configurator method can save a connection's secret, so configure is a write.
+  it("audits saving an endpoint's secret as a write, keeps no argument, and a floor holds it", async () => {
+    await op(admin, "integration.setVendor", { vendor: "webhook", enabled: true });
+    const created = await op<{ connection: ConnectionView }>(admin, "connection.create", {
+      vendor: "webhook",
+      scope: "org",
+    });
+    const id = created.connection.id;
+    const endpointId = unique("keys").toLowerCase().slice(0, 30);
+    const input = {
+      id,
+      pattern: "webhook://endpoint/:endpointId",
+      method: "configure",
+      args: [{ endpointId, scheme: "hmac-sha256" }],
+    };
+    await op(admin, "connection.configure", input);
+    const row = await rawSql.first<{ risk: string; input: unknown; result: unknown }>(
+      "SELECT risk, input, result FROM core_audit WHERE operation = 'connection.configure' AND CAST(input AS text) LIKE ?",
+      `%${id}%`,
+    );
+    expect(row?.risk).toBe("write");
+    const audited = jsonColumn(row?.input) as Record<string, unknown>;
+    expect(audited.args).toBe("[redacted]");
+    expect(JSON.stringify(audited)).not.toContain(endpointId);
+    expect(jsonColumn(row?.result)).toEqual({ connection: id, method: "configure" });
+
+    // A deploy floor that holds people's writes holds a change of keys too.
+    await expect(
+      op(admin, "connection.configure", input, { floor: { human: { write: "review" } } }),
+    ).rejects.toBeInstanceOf(PendingApprovalError);
+  });
 });
 
 describe("codemode:<gatekeeper>", () => {

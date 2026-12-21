@@ -27062,7 +27062,6 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -27314,7 +27313,6 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -27322,12 +27320,12 @@
     },
     {
       "name": "connection.configure",
-      "description": "Resource picker plumbing: call a method of the gatekeeper's resource configurator capability (listing drives, labels, channels …) for a resource type. People only, from Settings → Integrations.",
-      "risk": "read",
+      "description": "Resource picker plumbing: call a method of the gatekeeper's resource configurator capability (listing drives, labels, channels …, or saving a connection's keys) for a resource type. People only, from Settings → Integrations.",
+      "risk": "write",
       "audiences": [
         "staff"
       ],
-      "kind": "query",
+      "kind": "mutation",
       "input": {
         "type": "object",
         "properties": {
@@ -27371,7 +27369,11 @@
         ],
         "additionalProperties": false
       },
-      "invalidates": []
+      "invalidates": [
+        "connection.get",
+        "connection.list",
+        "connection.resourceTypes"
+      ]
     },
     {
       "name": "connection.create",
@@ -27624,7 +27626,6 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -27827,7 +27828,6 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -28294,7 +28294,6 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -28609,7 +28608,6 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -28652,7 +28650,6 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -28861,7 +28858,6 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -29078,7 +29074,6 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"

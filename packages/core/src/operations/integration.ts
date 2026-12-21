@@ -775,12 +775,18 @@ export const connectionUnbindResource = defineOperation({
   },
 });
 
+/**
+ * A write (issue #921): a configurator method may save a connection's secrets and settings (the
+ * payments connection's Stripe keys, a webhook endpoint's signing secret), so every call is
+ * audited and judged as a write by the gate, and a deploy floor that holds people's writes holds
+ * it. The audit row names the method only; secret-looking input keys are redacted as always.
+ */
 export const connectionConfigure = defineOperation({
   name: "connection.configure",
   description:
     "Resource picker plumbing: call a method of the gatekeeper's resource configurator " +
-    "capability (listing drives, labels, channels …) for a resource type. People only, from " +
-    "Settings → Integrations.",
+    "capability (listing drives, labels, channels …, or saving a connection's keys) for a " +
+    "resource type. People only, from Settings → Integrations.",
   input: z.object({
     id: connectionId,
     pattern: z.string().min(1).max(500),
@@ -792,9 +798,12 @@ export const connectionConfigure = defineOperation({
   }),
   output: z.object({ value: z.unknown() }),
   permission: "records:read",
-  risk: "read",
+  risk: "write",
   actors: ["human"],
   mcp: { expose: false },
+  // The arguments may carry a key under any name: the audit row keeps none of them.
+  auditRedact: ["args"],
+  auditSummary: (_output, input) => ({ connection: input.id, method: input.method }),
   async handler(input, ctx) {
     const integrations = requireIntegrations(ctx);
     const row = await loadIntegrationConnection(ctx.db, input.id);
