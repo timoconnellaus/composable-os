@@ -41,201 +41,211 @@ const card = (exercise: string, reps: number, label: string) => ({
   exercises: [{ exercise, sets: [{ kind: "reps", reps }] }],
 });
 
-test("a coach writes a class program from the Add box, saves to the library and plans the next program", async ({
-  page,
-}) => {
-  test.setTimeout(240_000);
-  const create = (object: string, values: Record<string, unknown>) =>
-    op<Made>(page.request, "record.create", { object, values });
-  // An exercise bank, a class, and its program: two sessions a week, published and running.
-  const squatName = unique("Squat ");
-  const pressName = unique("Press ");
-  const hollowName = unique("Hollow ");
-  const squat = await create("programs.exercise", { name: squatName, measure: "reps" });
-  const press = await create("programs.exercise", { name: pressName, measure: "reps" });
-  const hollow = await create("programs.exercise", { name: hollowName, measure: "reps" });
-  const className = unique("Class ");
-  const cls = await create("bookings.classtype", { name: className });
-  const title = unique("Foundations ");
-  const legsName = unique("Legs ");
-  const upperName = unique("Upper ");
-  const pushName = unique("Push ");
-  const program = await create("programs.program", {
-    title,
-    kind: "class",
-    classType: cls.id,
-    layout: {
-      weeks: [
-        {
-          sessions: [
-            {
-              blocks: [{ label: "A", name: legsName, items: [card(squat.id, 5, "A1")] }],
-            },
-            {
-              name: upperName,
-              blocks: [{ label: "A", name: pushName, items: [card(press.id, 8, "A1")] }],
-            },
-          ],
-        },
-        { repeat: true, sessions: [] },
-      ],
-    },
-  });
-  await op(page.request, "record.publish", { object: "programs.program", id: program.id });
-  const monday = thisMonday();
-  await op(page.request, "x.programs.classNext", {
-    classTypeId: cls.id,
-    programId: program.id,
-    startDate: monday,
-  });
-  // The library holds a block; another by the same exercises as Legs, with other sets.
-  const coreName = unique("Core ");
-  await op(page.request, "x.programs.librarySave", {
-    kind: "block",
-    name: coreName,
-    blocks: [{ label: "A", name: coreName, items: [card(hollow.id, 10, "A1")] }],
-  });
-  const kept = await op<{ item: Made }>(page.request, "x.programs.librarySave", {
-    kind: "block",
-    name: legsName,
-    blocks: [{ label: "A", name: legsName, items: [card(squat.id, 3, "A1")] }],
-  });
+// Tagged for the phone too: there a block's Save to library is in its menu, Undo on a row is its
+// icon alone and the Add box fills the width.
+test(
+  "a coach writes a class program from the Add box, saves to the library and plans the next program",
+  {
+    tag: "@phone",
+  },
+  async ({ page }, testInfo) => {
+    const onPhone = testInfo.project.name === "phone";
+    test.setTimeout(240_000);
+    const create = (object: string, values: Record<string, unknown>) =>
+      op<Made>(page.request, "record.create", { object, values });
+    // An exercise bank, a class, and its program: two sessions a week, published and running.
+    const squatName = unique("Squat ");
+    const pressName = unique("Press ");
+    const hollowName = unique("Hollow ");
+    const squat = await create("programs.exercise", { name: squatName, measure: "reps" });
+    const press = await create("programs.exercise", { name: pressName, measure: "reps" });
+    const hollow = await create("programs.exercise", { name: hollowName, measure: "reps" });
+    const className = unique("Class ");
+    const cls = await create("bookings.classtype", { name: className });
+    const title = unique("Foundations ");
+    const legsName = unique("Legs ");
+    const upperName = unique("Upper ");
+    const pushName = unique("Push ");
+    const program = await create("programs.program", {
+      title,
+      kind: "class",
+      classType: cls.id,
+      layout: {
+        weeks: [
+          {
+            sessions: [
+              {
+                blocks: [{ label: "A", name: legsName, items: [card(squat.id, 5, "A1")] }],
+              },
+              {
+                name: upperName,
+                blocks: [{ label: "A", name: pushName, items: [card(press.id, 8, "A1")] }],
+              },
+            ],
+          },
+          { repeat: true, sessions: [] },
+        ],
+      },
+    });
+    await op(page.request, "record.publish", { object: "programs.program", id: program.id });
+    const monday = thisMonday();
+    await op(page.request, "x.programs.classNext", {
+      classTypeId: cls.id,
+      programId: program.id,
+      startDate: monday,
+    });
+    // The library holds a block; another by the same exercises as Legs, with other sets.
+    const coreName = unique("Core ");
+    await op(page.request, "x.programs.librarySave", {
+      kind: "block",
+      name: coreName,
+      blocks: [{ label: "A", name: coreName, items: [card(hollow.id, 10, "A1")] }],
+    });
+    const kept = await op<{ item: Made }>(page.request, "x.programs.librarySave", {
+      kind: "block",
+      name: legsName,
+      blocks: [{ label: "A", name: legsName, items: [card(squat.id, 3, "A1")] }],
+    });
 
-  // --- The builder, full screen ---
-  await page.goto(block("programs-builder", "ProgramWorkspace", { recordId: program.id }));
-  const builder = page.getByTestId("program-builder");
-  await expect(builder).toBeVisible();
-  await expect(builder.getByRole("heading", { name: title })).toBeVisible();
-  await expect(builder).toContainText(className);
-  await expect(byName(builder, "part:programs.block")).toHaveCount(1);
-  const palette = byName(builder, "part:programs.addPalette");
-  const search = palette.getByRole("combobox");
+    // --- The builder, full screen ---
+    await page.goto(block("programs-builder", "ProgramWorkspace", { recordId: program.id }));
+    const builder = page.getByTestId("program-builder");
+    await expect(builder).toBeVisible();
+    await expect(builder.getByRole("heading", { name: title })).toBeVisible();
+    await expect(builder).toContainText(className);
+    await expect(byName(builder, "part:programs.block")).toHaveCount(1);
+    const palette = byName(builder, "part:programs.addPalette");
+    const search = palette.getByRole("combobox");
 
-  // Add opens the box where the block will go; this program's other session is listed first.
-  await builder.getByRole("button", { name: "Add after A" }).click();
-  await expect(palette).toBeVisible();
-  await expect(palette.getByRole("option").first()).toContainText(upperName);
-  // A library block, found by name: Enter adds it and closes the box. It has Undo on its row.
-  await search.fill(coreName);
-  await expect(palette.getByRole("option").first()).toContainText(coreName);
-  await search.press("Enter");
-  await expect(palette).toHaveCount(0);
-  await expect(byName(builder, "part:programs.block")).toHaveCount(2);
-  await expect(byName(builder, "part:programs.block").nth(1)).toContainText(hollowName);
-  await expect(builder.getByRole("button", { name: `Undo adding ${coreName}` })).toBeVisible();
+    // Add opens the box where the block will go; this program's other session is listed first.
+    await builder.getByRole("button", { name: "Add after A" }).click();
+    await expect(palette).toBeVisible();
+    await expect(palette.getByRole("option").first()).toContainText(upperName);
+    // A library block, found by name: Enter adds it and closes the box. It has Undo on its row.
+    await search.fill(coreName);
+    await expect(palette.getByRole("option").first()).toContainText(coreName);
+    await search.press("Enter");
+    await expect(palette).toHaveCount(0);
+    await expect(byName(builder, "part:programs.block")).toHaveCount(2);
+    await expect(byName(builder, "part:programs.block").nth(1)).toContainText(hollowName);
+    await expect(builder.getByRole("button", { name: `Undo adding ${coreName}` })).toBeVisible();
 
-  // The keys open the box again where the last one went; Shift+Enter adds and keeps it open.
-  await page.keyboard.press("ControlOrMeta+k");
-  await expect(palette).toBeVisible();
-  // The box opened afresh: the block added before is no longer taken out on its row.
-  await expect(builder.locator("[data-undo]")).toHaveCount(0);
-  await search.fill(pressName);
-  await expect(palette.getByRole("option").first()).toContainText(pressName);
-  await search.press("Shift+Enter");
-  await expect(byName(builder, "part:programs.block")).toHaveCount(3);
-  await expect(palette).toBeVisible();
-  await expect(search).toHaveValue("");
-  // A session opens on its blocks, each added on its own.
-  await palette.getByRole("button", { name: `Show the blocks of ${upperName}` }).click();
-  await palette.getByRole("button", { name: `Add ${pushName}`, exact: true }).click();
-  await expect(palette).toHaveCount(0);
-  await expect(byName(builder, "part:programs.block")).toHaveCount(4);
-  await expect(byName(builder, "part:programs.block").nth(3)).toContainText(pushName);
+    // The keys open the box again where the last one went; Shift+Enter adds and keeps it open.
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(palette).toBeVisible();
+    // The box opened afresh: the block added before is no longer taken out on its row.
+    await expect(builder.locator("[data-undo]")).toHaveCount(0);
+    await search.fill(pressName);
+    await expect(palette.getByRole("option").first()).toContainText(pressName);
+    await search.press("Shift+Enter");
+    await expect(byName(builder, "part:programs.block")).toHaveCount(3);
+    await expect(palette).toBeVisible();
+    await expect(search).toHaveValue("");
+    // A session opens on its blocks, each added on its own.
+    await palette.getByRole("button", { name: `Show the blocks of ${upperName}` }).click();
+    await palette.getByRole("button", { name: `Add ${pushName}`, exact: true }).click();
+    await expect(palette).toHaveCount(0);
+    await expect(byName(builder, "part:programs.block")).toHaveCount(4);
+    await expect(byName(builder, "part:programs.block").nth(3)).toContainText(pushName);
 
-  // Undo stays on the row of each block added since the box opened, through a change to another
-  // block; a change to the block itself takes its Undo away.
-  await expect(builder.locator("[data-undo]")).toHaveCount(2);
-  await builder.getByRole("button", { name: "Name of block A" }).click();
-  await builder.getByRole("textbox", { name: "Name of block A" }).fill("Legs first");
-  await page.keyboard.press("Enter");
-  await expect(builder.locator("[data-undo]")).toHaveCount(2);
-  // The keys undo the last thing done (the name), then the last add; Undo on a row takes its add out.
-  await page.keyboard.press("ControlOrMeta+z");
-  await page.keyboard.press("ControlOrMeta+z");
-  await expect(byName(builder, "part:programs.block")).toHaveCount(3);
-  await builder.getByRole("button", { name: `Undo adding ${pressName}` }).click();
-  await expect(byName(builder, "part:programs.block")).toHaveCount(2);
-  await page.keyboard.press("ControlOrMeta+z");
-  await expect(byName(builder, "part:programs.block")).toHaveCount(1);
-  await expect(builder.locator("[data-undo]")).toHaveCount(0);
-  // Added again, to stay.
-  await builder.getByRole("button", { name: "Add after A" }).click();
-  await search.fill(coreName);
-  await expect(palette.getByRole("option").first()).toContainText(coreName);
-  await search.press("Enter");
-  await expect(byName(builder, "part:programs.block")).toHaveCount(2);
-  await saved(builder);
+    // Undo stays on the row of each block added since the box opened, through a change to another
+    // block; a change to the block itself takes its Undo away.
+    await expect(builder.locator("[data-undo]")).toHaveCount(2);
+    await builder.getByRole("button", { name: "Name of block A" }).click();
+    await builder.getByRole("textbox", { name: "Name of block A" }).fill("Legs first");
+    await page.keyboard.press("Enter");
+    await expect(builder.locator("[data-undo]")).toHaveCount(2);
+    // The keys undo the last thing done (the name), then the last add; Undo on a row takes its add out.
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(byName(builder, "part:programs.block")).toHaveCount(3);
+    await builder.getByRole("button", { name: `Undo adding ${pressName}` }).click();
+    await expect(byName(builder, "part:programs.block")).toHaveCount(2);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(byName(builder, "part:programs.block")).toHaveCount(1);
+    await expect(builder.locator("[data-undo]")).toHaveCount(0);
+    // Added again, to stay.
+    await builder.getByRole("button", { name: "Add after A" }).click();
+    await search.fill(coreName);
+    await expect(palette.getByRole("option").first()).toContainText(coreName);
+    await search.press("Enter");
+    await expect(byName(builder, "part:programs.block")).toHaveCount(2);
+    await saved(builder);
 
-  // Save to library: the library has one by this name, so it asks, with the three answers.
-  await builder.getByRole("button", { name: `Save ${legsName} to library` }).click();
-  const dialog = byName(page, "dialog:x.programs.librarySave");
-  await expect(dialog.getByLabel("Name")).toHaveValue(legsName);
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(dialog).toContainText("This block is already in the library");
-  await expect(byName(dialog, "part:programs.setsApart")).toContainText(squatName);
-  await expect(dialog.getByRole("button", { name: /^Use that one/ })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /^Save as new/ })).toBeVisible();
-  await dialog.getByRole("button", { name: /^Update it/ }).click();
-  await expect(byName(builder, "part:programs.notice")).toContainText(
-    `${legsName} updated in library`,
-  );
-  const item = await op<{
-    values: { content: { blocks: { items: { exercises: { sets: { reps: number }[] }[] }[] }[] } };
-  }>(page.request, "record.get", { object: "programs.libraryitem", id: kept.item.id });
-  expect(item.values.content.blocks[0]?.items[0]?.exercises[0]?.sets[0]?.reps).toBe(5);
-  // Nothing on these screens says "copy" or "commit".
-  await expect(builder).not.toContainText(/\bcommit/i);
+    // Save to library: the library has one by this name, so it asks, with the three answers.
+    if (onPhone) {
+      await builder.getByRole("button", { name: `More for ${legsName}` }).click();
+      await page.getByRole("menuitem", { name: "Save to library" }).click();
+    } else await builder.getByRole("button", { name: `Save ${legsName} to library` }).click();
+    const dialog = byName(page, "dialog:x.programs.librarySave");
+    await expect(dialog.getByLabel("Name")).toHaveValue(legsName);
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog).toContainText("This block is already in the library");
+    await expect(byName(dialog, "part:programs.setsApart")).toContainText(squatName);
+    await expect(dialog.getByRole("button", { name: /^Use that one/ })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /^Save as new/ })).toBeVisible();
+    await dialog.getByRole("button", { name: /^Update it/ }).click();
+    await expect(byName(builder, "part:programs.notice")).toContainText(
+      `${legsName} updated in library`,
+    );
+    const item = await op<{
+      values: { content: { blocks: { items: { exercises: { sets: { reps: number }[] }[] }[] }[] } };
+    }>(page.request, "record.get", { object: "programs.libraryitem", id: kept.item.id });
+    expect(item.values.content.blocks[0]?.items[0]?.exercises[0]?.sets[0]?.reps).toBe(5);
+    // Nothing on these screens says "copy" or "commit".
+    await expect(builder).not.toContainText(/\bcommit/i);
 
-  // Every class runs the same session: an option of the program.
-  await builder.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Same session every day" }).click();
-  await expect
-    .poll(async () => {
-      const held = await op<{ values: { sameSession?: boolean } }>(page.request, "record.get", {
-        object: "programs.program",
-        id: program.id,
-      });
-      return held.values.sameSession;
-    })
-    .toBe(true);
+    // Every class runs the same session: an option of the program.
+    await builder.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Same session every day" }).click();
+    await expect
+      .poll(async () => {
+        const held = await op<{ values: { sameSession?: boolean } }>(page.request, "record.get", {
+          object: "programs.program",
+          id: program.id,
+        });
+        return held.values.sameSession;
+      })
+      .toBe(true);
 
-  // --- The Plan: the class's next program, from the week after this one ends ---
-  await page.goto(block("programs-builder", "ClassPlan"));
-  const plan = byName(page, "part:programs.plan");
-  const row = plan.locator(`[data-cos="row:programs.plan.class"][data-class="${className}"]`);
-  await expect(byName(row, "part:programs.plan.program")).toHaveCount(1);
-  await row.getByRole("button", { name: /^Next program for / }).click();
-  const next = byName(page, "part:programs.addPalette");
-  // The program is two weeks long: the next one starts the Monday after.
-  const starts = addDays(monday, 14);
-  await expect(next.getByLabel("Starts")).toHaveValue(starts);
-  // The program running now is listed with its dates: what tells two of one name apart.
-  await next.getByRole("combobox").fill(title);
-  await expect(next.getByRole("option").first()).toContainText(" to ");
-  const nextTitle = unique("Phase two ");
-  await next.getByRole("combobox").fill(nextTitle);
-  await next.getByRole("combobox").press("Enter");
-  await expect(byName(page, "part:programs.plan.toast")).toContainText(nextTitle);
-  await expect(byName(row, "part:programs.plan.program")).toHaveCount(2);
-  type Queue = { queue: { title: string | null; startDate: string; programId: string }[] };
-  const queued = await op<Queue>(page.request, "x.programs.classQueue", { classTypeId: cls.id });
-  expect(queued.queue.map((q) => q.startDate)).toEqual([monday, starts]);
-  // Undo takes it back out of the queue.
-  await byName(page, "part:programs.plan.toast").getByRole("button", { name: "Undo" }).click();
-  await expect(byName(row, "part:programs.plan.program")).toHaveCount(1);
-  const after = await op<Queue>(page.request, "x.programs.classQueue", { classTypeId: cls.id });
-  expect(after.queue).toHaveLength(1);
-  // The program made for it goes with it: none is left to be listed twice under one name.
-  await expect
-    .poll(async () => {
-      const left = await op<{ items: unknown[] }>(page.request, "record.list", {
-        object: "programs.program",
-        filter: { field: "title", op: "eq", value: nextTitle },
-      });
-      return left.items.length;
-    })
-    .toBe(0);
-});
+    // --- The Plan: the class's next program, from the week after this one ends ---
+    await page.goto(block("programs-builder", "ClassPlan"));
+    const plan = byName(page, "part:programs.plan");
+    const row = plan.locator(`[data-cos="row:programs.plan.class"][data-class="${className}"]`);
+    await expect(byName(row, "part:programs.plan.program")).toHaveCount(1);
+    await row.getByRole("button", { name: /^Next program for / }).click();
+    const next = byName(page, "part:programs.addPalette");
+    // The program is two weeks long: the next one starts the Monday after.
+    const starts = addDays(monday, 14);
+    await expect(next.getByLabel("Starts")).toHaveValue(starts);
+    // The program running now is listed with its dates: what tells two of one name apart.
+    await next.getByRole("combobox").fill(title);
+    await expect(next.getByRole("option").first()).toContainText(" to ");
+    const nextTitle = unique("Phase two ");
+    await next.getByRole("combobox").fill(nextTitle);
+    await next.getByRole("combobox").press("Enter");
+    await expect(byName(page, "part:programs.plan.toast")).toContainText(nextTitle);
+    await expect(byName(row, "part:programs.plan.program")).toHaveCount(2);
+    type Queue = { queue: { title: string | null; startDate: string; programId: string }[] };
+    const queued = await op<Queue>(page.request, "x.programs.classQueue", { classTypeId: cls.id });
+    expect(queued.queue.map((q) => q.startDate)).toEqual([monday, starts]);
+    // Undo takes it back out of the queue.
+    await byName(page, "part:programs.plan.toast").getByRole("button", { name: "Undo" }).click();
+    await expect(byName(row, "part:programs.plan.program")).toHaveCount(1);
+    const after = await op<Queue>(page.request, "x.programs.classQueue", { classTypeId: cls.id });
+    expect(after.queue).toHaveLength(1);
+    // The program made for it goes with it: none is left to be listed twice under one name.
+    await expect
+      .poll(async () => {
+        const left = await op<{ items: unknown[] }>(page.request, "record.list", {
+          object: "programs.program",
+          filter: { field: "title", op: "eq", value: nextTitle },
+        });
+        return left.items.length;
+      })
+      .toBe(0);
+  },
+);
 
 test("a coach makes a block on the Library screen", async ({ page }) => {
   test.setTimeout(120_000);
