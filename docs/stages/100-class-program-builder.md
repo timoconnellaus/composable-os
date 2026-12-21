@@ -82,8 +82,9 @@ in the Gym product's Programs place.
 4. Save to library asks when the name is already there, else when the exercises are the same.
    "Update it" is not offered when the two are identical. A name is used once per kind.
 5. The Add box lists the best match first; this program's other sessions come first among equals.
-6. The tools delete nothing (above). `x.programs.phaseDelete`, older than this stage, has the same
-   fault and is not changed here.
+6. The tools delete nothing (above). `x.programs.phaseDelete`, older than this stage, does the same
+   since 2026-12-22 (issue #908): it puts the replacement in every working copy and names the phase
+   (`deletePhaseId`), and the person's own call deletes it.
 7. "Next program" with a program that some class already runs queues a copy of it; a new one is 8
    weeks long.
 8. The word "library" now means two things in Programs: whole programs saved to reuse (the Program
@@ -117,6 +118,19 @@ in the Gym product's Programs place.
 - **"Same session every day" and coverage.** No screen draws a coverage chart for a class program
   today; the counts it would read (`classSessionCounts`) now count every class of a week at
   session 1 when the option is on.
+
+## Open issues worked on after the build (2026-12-22)
+
+- **#907** (a weekday or a load in a class program): the pack's own writes refuse one or write none
+  (`draft` for a class, `programCopy`, `classNext`). A direct `record.create`, `record.update` or
+  `record.publish` is not checked: that needs a host behaviour that checks a layout by the
+  program's kind (platform work, waiting on the owner).
+- **#908** (deleting a phase): `phaseDelete` deletes nothing itself (decision 6). A plain
+  `record.delete` of a phase in use, and a published version naming a deleted phase (restoring
+  it is refused by the host's check of the layout's references), wait on the owner.
+- **#909** (a member's `classToday`): not changed. A member reads neither a weekly class nor a
+  class's weekly class, so the host would have to open one of them to members (the owner's call).
+- **#910** (the picker adds one exercise twice): an exercise under Recent and All is one choice.
 
 ## The Coach role today (pinned by tests, not decided)
 

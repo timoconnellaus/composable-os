@@ -46,7 +46,7 @@ Give a published program to a person or to a class type from a start date: pins 
 
 ### today
 
-A person's own sessions on a date (default today, UTC: pass the person's local date); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only.
+A person's own sessions on a date (default today: the gym's day for staff, UTC's for a member, so pass the person's local date); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -174,7 +174,7 @@ One session: its plan, the bank exercises it uses with the person's last numbers
 
 ### classToday
 
-A class type's sessions on a date (default today, UTC), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId: that one class's), with the classes whose number the week lacks in `missing`; a member, who does not read the timetable, gets every session of the week. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only.
+A class type's sessions on a date (default today: the gym's day for staff, UTC's for a member), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId: that one class's), with the classes whose number the week lacks in `missing`; a member, who does not read the timetable, gets every session of the week. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only.
 
 |  |  |
 | --- | --- |
@@ -1082,7 +1082,7 @@ Pick a starting level on a progression, from its levels' videos and standards (r
 
 ### programCopy
 
-Start a program from another (decision 39): a working copy of it, with its layout and set-up, that names the program it was copied from. With library, the copy is put in the program library under its title. Returns the copy, never published: a person publishes it.
+Start a program from another (decision 39): a working copy of it, with its layout and set-up, that names the program it was copied from. With library, the copy is put in the program library under its title. A class program with a weekday or a load is refused. Returns the copy, never published: a person publishes it.
 
 |  |  |
 | --- | --- |
@@ -1119,7 +1119,7 @@ A class type's programs (stage 93 step 20): its queue of class programs, each fr
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `classTypeId` | string | yes | min length 1, max length 64 |   |
-| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day the current program is read for; default today |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day the current program is read for; default today, the gym's day |
 
 #### Output
 
@@ -1227,7 +1227,7 @@ No fields.
 
 ### phaseDelete
 
-Delete one of the gym's phases (decision 47). One that programs use needs the phase that replaces it (replacementId): every working copy using it then names the replacement, and the phase goes to the Trash. Published versions keep what they were published with. Refused, naming the programs, when it is in use and no replacement is given.
+Make ready to delete one of the gym's phases (decision 47). One that programs use needs the phase that replaces it (replacementId): every working copy using it then names the replacement. It deletes nothing itself: delete the phase it names (deletePhaseId) with record.delete on programs.phase, which puts it in the Trash. Published versions keep what they were published with. Refused, naming the programs, when it is in use and no replacement is given.
 
 |  |  |
 | --- | --- |
@@ -1245,7 +1245,7 @@ Delete one of the gym's phases (decision 47). One that programs use needs the ph
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `deleted` | boolean | yes |   |   |
+| `deletePhaseId` | string | yes |   | The phase to delete now, with record.delete: no working copy names it |
 | `programs` | array of object | yes |   |   |
 | `programs[].programId` | string | yes |   |   |
 | `programs[].title` | string or null | yes |   |   |
@@ -1327,7 +1327,7 @@ What can be added to a session of a program, found by what is typed: the library
 
 ### classNext
 
-Add a class's next program to its queue from a start week (a Monday): a new program with the name given (title; 8 weeks unless weeks says otherwise, in the gym's first phase, with as many sessions a week as the class's last program), or one already written (programId: used as it is when it is this class's own and in no queue, otherwise a copy made for this class of its published version (of its working copy when it was never published), which does not follow its original). A class has one program at a time: one that starts the same week is refused, and so is one that starts before this week; one still running that week is ended the week before only with cutShort; and the new one ends the day before a later one starts. A program not yet published waits in the queue with no sessions, and its classes run none, until it is published and x.programs.classRefresh is called. Returns what x.programs.classUnqueue needs to take it back.
+Add a class's next program to its queue from a start week (a Monday): a new program with the name given (title; 8 weeks unless weeks says otherwise, in the gym's first phase, with as many sessions a week as the class's last program), or one already written (programId: used as it is when it is this class's own and in no queue, otherwise a copy made for this class of its published version (of its working copy when it was never published), which does not follow its original; refused when it has a weekday or a load). A class has one program at a time: one that starts the same week is refused, and so is one that starts before this week; one still running that week is ended the week before only with cutShort; and the new one ends the day before a later one starts. A program not yet published waits in the queue with no sessions, and its classes run none, until it is published and x.programs.classRefresh is called. Returns what x.programs.classUnqueue needs to take it back.
 
 |  |  |
 | --- | --- |
