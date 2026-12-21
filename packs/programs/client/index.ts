@@ -200,6 +200,12 @@ export type ProgramsOperations = {
     input: { object: string; id: string };
     output: { id: string; restorableUntil: string };
   };
+  /** Brings a record back from Trash. */
+  "record.restore": {
+    kind: "mutation";
+    input: { object: string; id: string };
+    output: RecordOut;
+  };
   "record.versions": {
     kind: "query";
     input: { object: string; id: string; limit?: number };
@@ -1576,6 +1582,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useLibrarySave: ["x.programs.librarySave"],
   useWriteLibraryItem: { anyOf: [["record.create"], ["record.update"]] },
   useRemoveLibraryItem: ["record.delete"],
+  useRestoreLibraryItem: ["record.restore"],
   useClassNext: ["x.programs.classNext"],
   useClassRefresh: ["x.programs.classRefresh", "record.delete"],
   useClassUnqueue: ["x.programs.classUnqueue", "record.delete"],
@@ -2064,6 +2071,14 @@ function allProgramsHooks(
       return {
         mutateAsync: (id: string) => remove.mutateAsync({ object: LIBRARY_ITEM, id }),
         isPending: remove.isPending,
+      };
+    },
+    /** A library item deleted by mistake, brought back (Undo). */
+    useRestoreLibraryItem() {
+      const restore = useMutation(api.mutation("record.restore"));
+      return {
+        mutateAsync: (id: string) => restore.mutateAsync({ object: LIBRARY_ITEM, id }),
+        isPending: restore.isPending,
       };
     },
     /**

@@ -61,6 +61,7 @@ export type LibraryHooks = SessionReadHooks &
     | "useLibrary"
     | "useLibraryFind"
     | "useRemoveLibraryItem"
+    | "useRestoreLibraryItem"
     | "useWriteLibraryItem"
   >;
 
@@ -89,6 +90,14 @@ export function LibraryScreen({
     else setHeld(id);
   };
   const library = programs.useLibrary();
+  const restore = programs.useRestoreLibraryItem();
+  /** The item just deleted, while its Undo is offered (U20). */
+  const [gone, setGone] = useState<{ id: string; name: string } | null>(null);
+  useEffect(() => {
+    if (!gone) return undefined;
+    const timer = setTimeout(() => setGone(null), 8000);
+    return () => clearTimeout(timer);
+  }, [gone]);
   const item = open ? library.items.find((i) => i.id === open) : undefined;
   // One just made is not in the list read before it was: the list is read again, once.
   const asked = useRef<string | null>(null);
@@ -111,10 +120,46 @@ export function LibraryScreen({
           void library.refetch?.();
           go(null);
         }}
+        onDeleted={() => {
+          setGone({ id: item.id, name: item.name });
+          void library.refetch?.();
+          go(null);
+        }}
       />
     );
   if (open && (library.isPending || looked !== open)) return null;
-  return <LibraryList programs={programs} items={library.items} onOpen={go} />;
+  return (
+    <>
+      <LibraryList
+        programs={programs}
+        items={library.items.filter((i) => i.id !== gone?.id)}
+        onOpen={go}
+      />
+      {gone ? (
+        <div
+          className="fixed right-6 bottom-6 z-30 flex items-center gap-6 rounded-lg border border-border bg-background px-5 py-4 shadow-lg phone:inset-x-4 phone:right-4 phone:bottom-20"
+          role="status"
+          data-cos="part:programs.library.deleted"
+        >
+          <span className="text-sm font-medium text-foreground">
+            {t("gym.programs.library.deleted", { name: gone.name })}
+          </span>
+          <Pressable
+            className="text-sm font-medium text-foreground underline underline-offset-2"
+            press={{
+              onClick: () =>
+                void restore
+                  .mutateAsync(gone.id)
+                  .then(() => library.refetch?.())
+                  .then(() => setGone(null)),
+            }}
+          >
+            {t("gym.programs.builder.undo")}
+          </Pressable>
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 /** A name asked for in a dialog: a new block's, or one renamed. */
@@ -305,6 +350,7 @@ function LibraryItemEditor({
   names,
   backHref,
   onBack,
+  onDeleted,
 }: {
   programs: LibraryHooks;
   item: LibraryItem;
@@ -312,6 +358,8 @@ function LibraryItemEditor({
   names: readonly LibraryItem[];
   backHref?: string | undefined;
   onBack: () => void;
+  /** It was deleted: the list offers its Undo. */
+  onDeleted: () => void;
 }) {
   const phone = useIsMobile() ?? false;
   const write = programs.useWriteLibraryItem();
@@ -537,7 +585,7 @@ function LibraryItemEditor({
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     variant="destructive"
-                    onSelect={() => void remove.mutateAsync(item.id).then(onBack)}
+                    onSelect={() => void remove.mutateAsync(item.id).then(onDeleted)}
                   >
                     {t("gym.programs.builder.delete")}
                   </DropdownMenuItem>

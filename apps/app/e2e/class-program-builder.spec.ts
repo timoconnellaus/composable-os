@@ -395,4 +395,14 @@ test("a coach makes a block on the Library screen", async ({ page }) => {
     filter: { field: "name", op: "eq", value: blockName },
   });
   expect(held.items[0]?.values.content.blocks[0]?.items).toHaveLength(1);
+  // Deleted, it leaves the list, and Undo brings it back (U20).
+  await byName(library, "row:programs.libraryitem").filter({ hasText: blockName }).click();
+  await editor.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  const deleted = byName(page, "part:programs.library.deleted");
+  await expect(deleted).toContainText(`${blockName} deleted`);
+  await expect(library).not.toContainText(blockName);
+  await deleted.getByRole("button", { name: "Undo" }).click();
+  await expect(byName(library, "list:programs.libraryitem.block")).toContainText(blockName);
+  await expect(deleted).toHaveCount(0);
 });

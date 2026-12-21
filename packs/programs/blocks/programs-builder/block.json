@@ -11,6 +11,7 @@
     "record.versions",
     "record.version",
     "record.publish",
+    "record.restore",
     "record.restoreVersion",
     "access.mine",
     "settings.get",
