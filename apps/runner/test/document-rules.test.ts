@@ -305,8 +305,10 @@ describe("an empty block (stage 100)", () => {
 describe("deleting a phase (issue #908)", () => {
   const PHASE = "programs.phase";
   let n = 0;
-  const phase = async (name: string) =>
-    create(admin, PHASE, { name: `${name} ${(n += 1)}`, colour: "sky" });
+  const phase = async (name: string) => {
+    n += 1;
+    return create(admin, PHASE, { name: `${name} ${n}`, colour: "sky" });
+  };
   const inPhase = (id: string): Layout => ({
     ...classWeeks(),
     phases: [{ phase: id, from: 1, to: 2 }],
@@ -315,13 +317,8 @@ describe("deleting a phase (issue #908)", () => {
     create(admin, PROGRAM, { title, kind: "class", layout: inPhase(phaseId) });
   const del = (id: string) => run("record.delete", { object: PHASE, id }, staff(admin));
   const phaseOf = async (id: string) =>
-    (
-      await run<{ values: { layout: Layout } }>(
-        "record.get",
-        { object: PROGRAM, id },
-        staff(admin),
-      )
-    ).values.layout.phases?.[0]?.phase;
+    (await run<{ values: { layout: Layout } }>("record.get", { object: PROGRAM, id }, staff(admin)))
+      .values.layout.phases?.[0]?.phase;
 
   it("is refused while a program's working copy names it, naming the programs", async () => {
     const base = await phase("Base");
