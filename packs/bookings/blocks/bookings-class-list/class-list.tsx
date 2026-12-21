@@ -69,13 +69,17 @@ function TodayClasses({
           <Button
             type="button"
             variant="outline"
-            className="w-full justify-between"
+            // On a phone the class's name and time wrap inside the button and its count stays
+            // in view, rather than running off the screen.
+            className="h-auto min-h-11 w-full justify-between py-2 text-left whitespace-normal"
             onClick={() => onOpen(klass.id)}
           >
-            <span>
+            <span className="min-w-0">
               {klass.title ?? "Class"} · {classTime(klass)}
             </span>
-            <span>{klass.state === "scheduled" ? `${klass.booked} booked` : klass.state}</span>
+            <span className="shrink-0">
+              {klass.state === "scheduled" ? `${klass.booked} booked` : klass.state}
+            </span>
           </Button>
         </li>
       ))}
