@@ -768,12 +768,14 @@ function BlockHeader({
   const undo = tools?.undo?.(index) ?? null;
   const empty = block.items.length === 0;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 self-stretch">
-      <span className="text-lg leading-6 font-bold text-foreground">{block.label}</span>
+    // One line at any width: the name and the block's facts give way (each opens in full on a
+    // press), the letter and the tools never do.
+    <div className="flex items-center gap-x-3 self-stretch max-md:gap-x-2">
+      <span className="shrink-0 text-lg leading-6 font-bold text-foreground">{block.label}</span>
       {naming ? (
         <Input
           autoFocus
-          className="h-8 w-60"
+          className="h-8 w-60 min-w-0 shrink"
           aria-label={t("gym.programs.builder.blockName", { letter: block.label })}
           defaultValue={block.name ?? ""}
           onBlur={(e) => {
@@ -793,7 +795,7 @@ function BlockHeader({
         />
       ) : (
         <Pressable
-          className="text-base leading-6 font-semibold text-foreground"
+          className="min-w-0 truncate text-base leading-6 font-semibold text-foreground"
           press={{
             onClick: () => setNaming(true),
             "aria-label": t("gym.programs.builder.blockName", { letter: block.label }),
@@ -809,8 +811,12 @@ function BlockHeader({
       {format ? (
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground">
-              {facts}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto min-w-0 shrink text-muted-foreground max-md:px-1"
+            >
+              <span className="truncate">{facts}</span>
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="flex w-64 flex-col gap-2">
@@ -830,21 +836,21 @@ function BlockHeader({
           </PopoverContent>
         </Popover>
       ) : facts ? (
-        <span className="ml-auto text-sm text-muted-foreground">{facts}</span>
+        <span className="ml-auto min-w-0 truncate text-sm text-muted-foreground">{facts}</span>
       ) : null}
       {tools ? (
-        <div className={cn("flex items-center gap-1", !format && !facts && "ml-auto")}>
+        <div className={cn("flex shrink-0 items-center gap-1", !format && !facts && "ml-auto")}>
           {undo ? (
             <Button
               data-undo
               variant="outline"
               size="sm"
-              className="max-md:h-11"
+              className="max-md:size-11"
               aria-label={t("gym.programs.palette.undoAdding", { name })}
               onClick={undo}
             >
               <Undo2Icon aria-hidden />
-              {t("gym.programs.builder.undo")}
+              <span className="max-md:sr-only">{t("gym.programs.builder.undo")}</span>
             </Button>
           ) : tools.onSave ? (
             <Button
