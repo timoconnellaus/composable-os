@@ -14,6 +14,18 @@ import {
 test("create a person and edit their details inline", { tag: "@phone" }, async ({ page }) => {
   const token = unique();
   await open(page, "/people");
+  // Escape closes New person and gives focus back to the button that opened it (it is opened
+  // through the app's state, not a trigger of its own).
+  const add = page
+    .getByRole("button", { name: /^New person/ })
+    .filter({ visible: true })
+    .first();
+  await add.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "New person" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "New person" })).toHaveCount(0);
+  await expect(add).toBeFocused();
   await createPerson(page, {
     given: "Ada",
     family: `Lovelace${token}`,
