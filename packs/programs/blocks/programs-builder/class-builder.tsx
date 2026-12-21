@@ -275,6 +275,8 @@ export function ClassBuilder({
   const [saving, setSaving] = useState<(Saving & { at: number }) | null>(null);
   /** Something said that Undo does not take back (saved to the library). */
   const [notice, setNotice] = useState<string | null>(null);
+  /** Published, and the classes that run it were not brought up to it. */
+  const [notUpdated, setNotUpdated] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   const week = Math.min(place.week, layout.weeks.length - 1);
@@ -668,6 +670,18 @@ export function ClassBuilder({
     : [];
   const live = Boolean(current);
   const offerPublish = offered && (!live || changes.length > 0);
+  /**
+   * The classes that run it brought up to the published version. When that fails the program is
+   * published and the classes still hold the sessions they had: the coach is told, and tries again.
+   */
+  const doRefresh = async () => {
+    try {
+      await refresh.mutateAsync({ programId });
+      setNotUpdated(false);
+    } catch {
+      setNotUpdated(true);
+    }
+  };
   const doPublish = async () => {
     try {
       await copy.saveNow();
@@ -677,7 +691,7 @@ export function ClassBuilder({
       await versions.refetch?.();
       await published.refetch?.();
       // A class that already runs it gets the new version's sessions from this week on.
-      await refresh.mutateAsync({ programId }).catch(() => undefined);
+      await doRefresh();
     } catch (error) {
       setSaid((error as { message?: string }).message ?? t("gym.programs.notPublished"));
     }
@@ -1436,6 +1450,26 @@ export function ClassBuilder({
             >
               {t("gym.programs.builder.undo")}
             </Pressable>
+          </div>
+        ) : null}
+        {notUpdated ? (
+          <div
+            className="fixed bottom-6 left-6 z-30 flex items-center gap-6 rounded-lg border border-destructive bg-background px-5 py-4 shadow-lg phone:inset-x-4 phone:bottom-36 phone:left-4"
+            role="alert"
+            data-cos="part:programs.sessionsNotUpdated"
+          >
+            <span className="text-sm font-medium text-foreground">
+              {t("gym.programs.sessionsNotUpdated")}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              className="max-md:h-11"
+              disabled={refresh.isPending}
+              onClick={() => void doRefresh()}
+            >
+              {t("gym.programs.tryAgain")}
+            </Button>
           </div>
         ) : null}
         {notice && !toast ? (

@@ -208,6 +208,37 @@ test(
       })
       .toBe(true);
 
+    // Publish brings the class's sessions up to the new version. When that fails the coach is told
+    // the sessions were not updated, and tries again.
+    type Running = { queue: { programVersion: number | null }[] };
+    const running = async () =>
+      (await op<Running>(page.request, "x.programs.classQueue", { classTypeId: cls.id })).queue[0]
+        ?.programVersion;
+    let broken = true;
+    await page.route("**/api/v1/op/x.programs.classRefresh", (route) =>
+      broken
+        ? route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ error: { code: "internal", message: "Internal error" } }),
+          })
+        : route.continue(),
+    );
+    await builder.getByTestId("publish").first().click();
+    await page
+      .getByTestId("publish-changes")
+      .getByRole("button", { name: "Publish", exact: true })
+      .click();
+    await expect(builder.getByTestId("builder-said")).toHaveText("Published as version 2");
+    const notUpdated = byName(builder, "part:programs.sessionsNotUpdated");
+    await expect(notUpdated).toContainText("the class's sessions were not updated");
+    expect(await running()).toBe(1);
+    broken = false;
+    await notUpdated.getByRole("button", { name: "Try again" }).click();
+    await expect(notUpdated).toHaveCount(0);
+    expect(await running()).toBe(2);
+    await page.unroute("**/api/v1/op/x.programs.classRefresh");
+
     // --- The Plan: the class's next program, from the week after this one ends ---
     await page.goto(block("programs-builder", "ClassPlan"));
     const plan = byName(page, "part:programs.plan");

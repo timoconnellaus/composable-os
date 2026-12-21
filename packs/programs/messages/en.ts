@@ -937,6 +937,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.palette.full": "A session holds 10 blocks",
   "gym.programs.library.save": "Save to library",
   "gym.programs.library.saveNamed": "Save {name} to library",
+  "gym.programs.sessionsNotUpdated": "Published, but the class's sessions were not updated",
   "gym.programs.sameSession": "Same session every day",
   "gym.programs.sameSession.on": "On",
   "gym.programs.sameSession.off": "Off",
