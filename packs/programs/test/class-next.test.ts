@@ -286,6 +286,42 @@ describe("classNext: a program already written", () => {
     expect(JSON.stringify(second.layout)).toBe(JSON.stringify(threeAWeek()));
   });
 
+  it("a program with a weekday or a load is refused, as its own or as a copy (issue #907)", async () => {
+    const host = hostWith();
+    const withLoad: Layout = {
+      weeks: [
+        {
+          sessions: [
+            {
+              blocks: [
+                {
+                  label: "A",
+                  items: [
+                    {
+                      kind: "all",
+                      label: "A1",
+                      exercises: [{ exercise: squat, sets: [{ kind: "reps", reps: 5, load: 60 }] }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const byDay: Layout = { weeks: [{ sessions: [{ ...session(undefined, squat, 5), day: 1 }] }] };
+    const programs = host.records.get("programs.program");
+    (programs?.get("rec_a") as unknown as { layout: Layout }).layout = withLoad;
+    (programs?.get("rec_kb") as unknown as { layout: Layout }).layout = byDay;
+    for (const programId of ["rec_a", "rec_kb"]) {
+      await expect(next(host, { programId, startDate: "2027-01-04" })).rejects.toMatchObject({
+        code: "invalid_input",
+      });
+    }
+    expect(rows(host, "programs.assignment")).toHaveLength(0);
+  });
+
   it("only a class program is queued for a class", async () => {
     const host = hostWith();
     await expect(

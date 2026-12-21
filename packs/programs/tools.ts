@@ -193,6 +193,21 @@ async function gymToday(ctx: ExtensionContext): Promise<string> {
   return dateInZone(new Date(), settings.timezone);
 }
 
+/**
+ * Refuses a class program's layout that holds a weekday or a load (ADRs 1290 and 1300, issue
+ * #907), naming each: what `programSave` refuses, for the pack's other writes of one. The host
+ * checks a layout's shape on every write, not by the program's kind.
+ */
+function refuseClassFaults(layout: Layout, title: string | null): void {
+  const problems = classProblems(layout);
+  if (!problems.length) return;
+  throw new OpsCallError(
+    "invalid_input",
+    `${title ?? "This program"} is a class program with ${problems.length === 1 ? "a weekday or a load" : "weekdays or loads"}: number its sessions and use % of best or RPE`,
+    { problems: problems.map((p) => `${p.path}: ${p.message}`) },
+  );
+}
+
 const and = (...filters: (Filter | null | undefined)[]): Filter | undefined => {
   const kept = filters.filter((f): f is Filter => Boolean(f));
   return kept.length === 0 ? undefined : kept.length === 1 ? kept[0] : { and: kept };
@@ -2006,7 +2021,8 @@ export const draft = defineTool({
       // No AI on this deployment, or it failed: the brief's own numbers and words.
     }
     const chosen = pickExercises(bank, plan.focus).slice(0, 12);
-    const layout = draftLayout(plan, chosen);
+    // A class program's sessions are numbered, with no weekday (ADR 1290).
+    const layout = draftLayout(plan, chosen, { numbered: input.kind === "class" });
     const title = input.title ?? `Draft: ${input.brief.slice(0, 60)}`;
     const created = await ctx.ops.call<RecordShape>("record.create", {
       object: PROGRAM,
@@ -3397,7 +3413,8 @@ export const programCopy = defineTool({
   description:
     "Start a program from another (decision 39): a working copy of it, with its layout and " +
     "set-up, that names the program it was copied from. With library, the copy is put in the " +
-    "program library under its title. Returns the copy, never published: a person publishes it.",
+    "program library under its title. A class program with a weekday or a load is refused. " +
+    "Returns the copy, never published: a person publishes it.",
   input: z.object({
     programId: id.describe("The program to start from"),
     title: z.string().trim().min(1).max(200).optional().describe("Left out: the same title"),
@@ -3412,6 +3429,7 @@ export const programCopy = defineTool({
     });
     const v = source.values;
     const title = input.title ?? text(v.title) ?? "Program";
+    if (text(v.kind) === "class" && v.layout) refuseClassFaults(v.layout as Layout, title);
     const made = await ctx.ops.call<RecordShape>("record.create", {
       object: PROGRAM,
       values: {
@@ -4239,7 +4257,8 @@ export const classNext = defineTool({
     "the name given (title; 8 weeks unless weeks says otherwise, in the gym's first phase, with " +
     "as many sessions a week as the class's last program), or one already written (programId: " +
     "used as it is when it is this class's own and in no queue, otherwise a copy made for this " +
-    "class of its published version (of its working copy when it was never published), which does not follow its original). A class has one program at a time: one that " +
+    "class of its published version (of its working copy when it was never published), which does not follow its original; " +
+    "refused when it has a weekday or a load). A class has one program at a time: one that " +
     "starts the same week is refused, and so is one that starts before this week; one still running that week is ended the week before only " +
     "with cutShort; and the new one ends the day before a later one starts. A program not yet " +
     "published waits in the queue with no sessions, and its classes run none, until it is " +
@@ -4345,6 +4364,7 @@ export const classNext = defineTool({
       }
       title = text(source.values.title) ?? source.title ?? "Program";
       written = (source.values.layout ?? { weeks: [{ sessions: [] }] }) as Layout;
+      refuseClassFaults(written, title);
       const itsQueues = await list(ctx, ASSIGNMENT, {
         filter: and(
           { field: "program", op: "eq", value: source.id },
@@ -4361,6 +4381,7 @@ export const classNext = defineTool({
         // never published has only its working copy.
         const v = (await publishedOf(ctx, source.id))?.values ?? source.values;
         written = (v.layout ?? written) as Layout;
+        refuseClassFaults(written, title);
         const copy = await ctx.ops.call<RecordShape>("record.create", {
           object: PROGRAM,
           values: {
