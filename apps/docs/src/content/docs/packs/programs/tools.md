@@ -1228,7 +1228,7 @@ No fields.
 
 ### phaseDelete
 
-Make ready to delete one of the gym's phases (decision 47). One that programs use needs the phase that replaces it (replacementId): every working copy using it then names the replacement. It deletes nothing itself: delete the phase it names (deletePhaseId) with record.delete on programs.phase, which puts it in the Trash. Published versions keep what they were published with. Refused, naming the programs, when it is in use and no replacement is given.
+Make ready to delete one of the gym's phases (decision 47). One that programs use needs the phase that replaces it (replacementId): every working copy using it then names the replacement. It deletes nothing itself: delete the phase it names (deletePhaseId) with record.delete on programs.phase, which puts it in the Trash; the host refuses that delete while a program's working copy still names it. Published versions keep what they were published with, and the phase keeps its replacement: restoring a version that names it names the replacement. Refused, naming the programs, when it is in use and no replacement is given.
 
 |  |  |
 | --- | --- |

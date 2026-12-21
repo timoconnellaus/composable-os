@@ -3420,6 +3420,16 @@ are columns of the `rec_*` view; `private` parts are not read by customers or th
 28's rich text is one fixed schema of it.
 _Avoid_: JSON field (any column can hold JSON), blob
 
+**Document rule**
+A rule on a document field's content that the host checks itself (ADR 1340): over every value of
+one of the schema's definitions, a key that must be absent or a list that must not be empty, on
+every write or only at publish, and, with `when`, only for records whose select field holds one of
+its values. A class program's set has no load; a block has an exercise before it is published.
+Beside it, a **ref that refuses a delete**: the record it names stays out of the Trash while a
+live working copy names it, and the object's **replacement** (`replacedBy`) is what a restored
+version names instead once it is deleted.
+_Avoid_: validation hook, before-write check (no pack code runs in the write)
+
 **Version** (of a record)
 A snapshot of a publishable record's content fields, taken when a person with `records:publish`
 publishes it (ADR 0446), kept in `core_publish_version`. At most one is current: what readers are

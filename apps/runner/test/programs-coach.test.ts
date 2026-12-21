@@ -28,6 +28,7 @@ import { createAdmin, db } from "./helpers.ts";
 import {
   ASSIGNMENT,
   CLASSTYPE,
+  classFromBefore,
   create,
   createCustomer,
   EXERCISE,
@@ -113,14 +114,9 @@ beforeAll(async () => {
     kind: "client",
     layout: twoWeeks(bank),
   });
-  classProgram = await create(admin, PROGRAM, {
-    title: "Class",
-    kind: "class",
-    layout: twoWeeks(bank),
-  });
-  for (const id of [clientProgram, classProgram]) {
-    await run("record.publish", { object: PROGRAM, id }, staff(admin));
-  }
+  await run("record.publish", { object: PROGRAM, id: clientProgram }, staff(admin));
+  // Dated by weekday and with kilograms: published before the host refused them (ADR 1340).
+  classProgram = await classFromBefore(admin, { title: "Class", layout: twoWeeks(bank) });
   classType = await create(admin, CLASSTYPE, { name: "Handstands", order: 1 });
   adaAssignment = await assign({ programId: clientProgram, personId: ada.personId });
   benAssignment = await assign({ programId: clientProgram, personId: ben.personId });

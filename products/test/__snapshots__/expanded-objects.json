@@ -10659,6 +10659,41 @@
           }
         },
         "required": true,
+        "rules": [
+          {
+            "absent": "day",
+            "at": "session",
+            "key": "classNoWeekday",
+            "message": "A class program's sessions are numbered 1, 2, 3, with no weekday",
+            "on": "write",
+            "when": {
+              "field": "kind",
+              "in": [
+                "class"
+              ]
+            }
+          },
+          {
+            "absent": "load",
+            "at": "set",
+            "key": "classNoLoad",
+            "message": "A class program carries no weights: use % of best or RPE",
+            "on": "write",
+            "when": {
+              "field": "kind",
+              "in": [
+                "class"
+              ]
+            }
+          },
+          {
+            "at": "block",
+            "key": "noEmptyBlock",
+            "message": "A block holds at least one exercise before it is published",
+            "notEmpty": "items",
+            "on": "publish"
+          }
+        ],
         "schema": {
           "defs": {
             "block": {
@@ -11557,6 +11592,7 @@
                 "of": {
                   "fields": {
                     "phase": {
+                      "refuseDelete": true,
                       "to": "programs.phase",
                       "type": "ref"
                     },
@@ -13403,6 +13439,13 @@
         "min": 0,
         "step": 1,
         "type": "number"
+      },
+      "replacedBy": {
+        "internal": true,
+        "label": "Replaced by",
+        "readOnly": true,
+        "to": "programs.phase",
+        "type": "relation"
       }
     },
     "icon": "tag",
@@ -13412,6 +13455,7 @@
       "order": 27
     },
     "plural": "Phases",
+    "replacedBy": "replacedBy",
     "seed": {
       "base": {
         "colour": "sky",

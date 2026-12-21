@@ -91425,7 +91425,7 @@
     },
     {
       "name": "record.restoreVersion",
-      "description": "Copy a published version's content back into the record's working copy, as an ordinary edit (validated, audited, undoable by editing again). No version changes and nothing is published: publish afterwards to make it what readers are given. A content field the object no longer has is left out and listed in `skipped`. Returns the record.",
+      "description": "Copy a published version's content back into the record's working copy, as an ordinary edit (validated, audited, undoable by editing again). No version changes and nothing is published: publish afterwards to make it what readers are given. A content field the object no longer has is left out and listed in `skipped`. A record the version names that was deleted with a replacement (its object's replacedBy) is written as the replacement and listed in `replaced`. Returns the record.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -91512,11 +91512,48 @@
             "items": {
               "type": "string"
             }
+          },
+          "replaced": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  }
+                },
+                "from": {
+                  "type": "string",
+                  "description": "The deleted record the version names"
+                },
+                "to": {
+                  "type": "string",
+                  "description": "Its replacement, written in its place"
+                }
+              },
+              "required": [
+                "field",
+                "path",
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Refs to deleted records written as their replacements (ADR 1340)"
           }
         },
         "required": [
           "record",
-          "skipped"
+          "skipped",
+          "replaced"
         ],
         "additionalProperties": false
       },
@@ -137193,7 +137230,7 @@
     },
     {
       "name": "x.programs.phaseDelete",
-      "description": "Make ready to delete one of the gym's phases (decision 47). One that programs use needs the phase that replaces it (replacementId): every working copy using it then names the replacement. It deletes nothing itself: delete the phase it names (deletePhaseId) with record.delete on programs.phase, which puts it in the Trash. Published versions keep what they were published with. Refused, naming the programs, when it is in use and no replacement is given. (Extension tool from Programs 0.1.0.)",
+      "description": "Make ready to delete one of the gym's phases (decision 47). One that programs use needs the phase that replaces it (replacementId): every working copy using it then names the replacement. It deletes nothing itself: delete the phase it names (deletePhaseId) with record.delete on programs.phase, which puts it in the Trash; the host refuses that delete while a program's working copy still names it. Published versions keep what they were published with, and the phase keeps its replacement: restoring a version that names it names the replacement. Refused, naming the programs, when it is in use and no replacement is given. (Extension tool from Programs 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"

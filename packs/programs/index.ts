@@ -22,6 +22,7 @@ import { defineExtension } from "@composable-os/sdk";
 import { programsDashboards } from "./dashboards.ts";
 import { EXERCISE_OPTIONS } from "./exercise-options.ts";
 import {
+  LAYOUT_RULES,
   LAYOUT_SCHEMA,
   LIBRARY_SCHEMA,
   PROGRESSION_LEVELS_SCHEMA,
@@ -351,6 +352,8 @@ export default defineExtension({
           schema: LAYOUT_SCHEMA,
           maxBytes: 524_288,
           paths: { weekCount: { label: "Weeks", path: "weeks", count: true } },
+          // Checked by the host on every write and at publish (ADR 1340, issues #907 and #908).
+          rules: LAYOUT_RULES,
         },
         importKey: {
           type: "text",
@@ -823,7 +826,17 @@ export default defineExtension({
         },
         purpose: { type: "text", label: "What it is for" },
         order: { type: "number", label: "Order", min: 0, step: 1, internal: true },
+        // Set by `phaseDelete` before the phase goes (ADR 1340): a restored version that names
+        // the deleted phase names this one.
+        replacedBy: {
+          type: "relation",
+          label: "Replaced by",
+          to: "programs.phase",
+          readOnly: true,
+          internal: true,
+        },
       },
+      replacedBy: "replacedBy",
       // A member reads a program's phases by name, as the bank (ADR 0447).
       signedIn: { read: ["name", "colour", "purpose"] },
       unique: [{ fields: ["name"] }],

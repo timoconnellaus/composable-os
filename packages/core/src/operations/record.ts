@@ -79,6 +79,7 @@ import { assertMayChangeMustRead } from "../records/acknowledge.ts";
 import { assertAuthorOpen, assertAuthorWrite, staffRefusedFields } from "../records/authored.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList, restorableUntil, TRASH_RETENTION_DAYS } from "../records/common.ts";
+import { assertDocumentRules, assertNotInUse } from "../records/document-rules.ts";
 import {
   FOLLOWERS_MAX,
   type Follower,
@@ -927,6 +928,8 @@ export async function createRecord(
   await assertFollowerRoom(ctx, object, null, valuesOf(prepared));
   assertOneOf(object, valuesOf(prepared));
   assertDiffer(object, valuesOf(prepared));
+  // A document's declared rules on its content (ADR 1340).
+  assertDocumentRules(object, valuesOf(prepared), null, "write");
   assertPlaceValues(object, valuesOf(prepared), new Set(Object.keys(valuesOf(prepared))));
   assertRuleValues(object, valuesOf(prepared));
   // A form's questions, with its anonymous flag and destination (ADR 0720).
@@ -1526,6 +1529,13 @@ export async function updateRecord(
     ...before.values,
     ...Object.fromEntries(prepared.map((p) => [p.field.name, p.value])),
   });
+  // A document's declared rules, when it or a field a rule depends on is written (ADR 1340).
+  assertDocumentRules(
+    object,
+    { ...before.values, ...Object.fromEntries(prepared.map((p) => [p.field.name, p.value])) },
+    new Set(prepared.map((p) => p.field.name)),
+    "write",
+  );
   const outcome = await applyTransition(ctx, object, id, before.values, valuesOf(prepared), {
     by,
     imported: options.imported,
@@ -2219,6 +2229,8 @@ async function trashRecord(ctx: HandlerContext, object: ObjectDefinition, id: st
   await checklistRecordWritten(ctx, object, id, before.values, null, undefined);
   await assertChecklistHolderMove(ctx, object, id, "put in the Trash", undefined);
   await assertHolderTrashable(ctx, object, id);
+  // Not while a live record's document names it by a ref that refuses the delete (ADR 1340).
+  await assertNotInUse(ctx, object, id);
   // A state only tools or the host leave is left by the Trash only by those hands (ADR 0863),
   // after the rules above so each keeps its own words; so is a record another holds (an item its
   // open faults hold), and the Trash is tied to the state it was judged in.

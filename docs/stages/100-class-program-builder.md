@@ -83,8 +83,9 @@ in the Gym product's Programs place.
    "Update it" is not offered when the two are identical. A name is used once per kind.
 5. The Add box lists the best match first; this program's other sessions come first among equals.
 6. The tools delete nothing (above). `x.programs.phaseDelete`, older than this stage, does the same
-   since 2026-12-22 (issue #908): it puts the replacement in every working copy and names the phase
-   (`deletePhaseId`), and the person's own call deletes it.
+   since 2026-12-22 (issue #908): it puts the replacement in every working copy and on the phase,
+   and names the phase (`deletePhaseId`); the person's own call deletes it (the owner agreed,
+   2026-12-22), and the host refuses it while a working copy still names the phase (ADR 1340).
 7. "Next program" with a program that some class already runs queues a copy of it; a new one is 8
    weeks long.
 8. The word "library" now means two things in Programs: whole programs saved to reuse (the Program
@@ -107,8 +108,9 @@ in the Gym product's Programs place.
 - **The next program in the box says when it runs**, so two programs of one name can be told apart
   once one is planned. Two unplanned programs of one name and class still read alike.
 - **Publish refuses an empty block**, in both builders, and names the block. An empty block may be
-  built while editing. The host itself does not refuse it: a publish made straight through
-  `record.publish` is not checked (that needs a platform behaviour).
+  built while editing. Since 2026-12-22 the host refuses it too, at `record.publish` and
+  `record.schedulePublish`, whoever publishes (the layout's rule `noEmptyBlock`, ADR 1340); the
+  builders keep their own check and message.
 - **A failed update of the class's sessions after Publish is shown**, with Try again. The update is
   still the builder's call, not the host's.
 - **Save to library.** "Save as new" under a name the library has asks for another name once, then
@@ -124,12 +126,22 @@ in the Gym product's Programs place.
 ## Open issues worked on after the build (2026-12-22)
 
 - **#907** (a weekday or a load in a class program): the pack's own writes refuse one or write none
-  (`draft` for a class, `programCopy`, `classNext`). A direct `record.create`, `record.update` or
-  `record.publish` is not checked: that needs a host behaviour that checks a layout by the
-  program's kind (platform work, waiting on the owner).
-- **#908** (deleting a phase): `phaseDelete` deletes nothing itself (decision 6). A plain
-  `record.delete` of a phase in use, and a published version naming a deleted phase (restoring
-  it is refused by the host's check of the layout's references), wait on the owner.
+  (`draft` for a class, `programCopy`, `classNext`). Since 2026-12-22 (the owner: "Yes, do it")
+  the host refuses them on every create and update that writes the layout or the kind, on a
+  restore and at publish (the layout's rules `classNoWeekday` and `classNoLoad`, ADR 1340). The
+  tools keep their own check first, so a tool of several writes never stops half way.
+  Consequences on record (ADR 1340): a class program that already holds a weekday or a load
+  cannot have its layout written or be published until all of them are gone in one write
+  (`classMove` is refused while any load is left), and a class version from before ADR 1290 cannot
+  be restored.
+- **#908** (deleting a phase): `phaseDelete` deletes nothing itself (decision 6); the owner
+  agreed on 2026-12-22 that the person's own call deletes it. Since then the host refuses
+  `record.delete` of a phase while a live program's working copy names it, naming the programs
+  (the layout's ref declares `refuseDelete`, ADR 1340). `phaseDelete` also writes the replacement
+  on the phase (`replacedBy`), which it keeps in the Trash, and `record.restoreVersion` of a
+  version naming the deleted phase writes its replacement (following a replacement deleted in
+  turn) and lists it in `replaced`. A phase deleted with no replacement still refuses that
+  restore, as before.
 - **#909** (a member's `classToday`): fixed by the owner's decision of 2026-12-22, below.
 - **#910** (the picker adds one exercise twice): an exercise under Recent and All is one choice.
 
@@ -220,6 +232,10 @@ at all, are the owner's to decide.
 7. The gym's time zone: one zone, read by every caller, chosen at setup.
 8. A member's class session (#909): members read a booked class's weekly class and its session
    number; `classToday` answers each class by it.
+9. The host's rules on a program's layout (ADR 1340, #907 and Publish's empty block): every write
+   and publish checked, whoever calls.
+10. Deleting a phase (ADR 1340, #908): refused while a working copy names it; a restore names its
+    replacement.
 
 ## Acceptance criteria
 
@@ -252,3 +268,7 @@ Built on the owner's instruction of 2026-12-21, on branch
 - **Step 7** — built — commit e16973d22; commit 280d57593; commit 39e9e3f85 — The gym's time zone: `settings.timezone`, Programs on the gym's day for every caller, the zone required at gym setup
 
 - **Step 8** — built — commit 7406e4c6b; commit 8ffb6271d — A member's class session (#909): `readWith`, what a member reads of a weekly class, `classToday` by the class's weekly class
+
+- **Step 9** — built — commit 714999edb; commit 89234ebc8; commit eff7aa81e — The host's rules on a program's layout (ADR 1340, issue #907 and Publish's empty block): every write and publish checked, whoever calls
+
+- **Step 10** — built — commit 714999edb; commit 89234ebc8; commit eff7aa81e; commit 0c75652d2 — Deleting a phase (ADR 1340, issue #908): the host refuses it while a working copy names it, and a restore names its replacement

@@ -625,6 +625,11 @@ One of the gym's phases (Base, Build, Peak): a name, a colour and what it is for
 | `colour` | `select` | Colour | yes | one of `sky`, `emerald`, `violet`, `amber`, `rose`, `teal`, `orange`, `indigo`, `grey`; default `"sky"` |   |
 | `purpose` | `text` | What it is for |   |   |   |
 | `order` | `number` | Order |   | min 0 |   |
+| `replacedBy` | `relation` | Replaced by |   | to `programs.phase`; read-only |   |
+
+### Relations
+
+- `replacedBy` → `programs.phase`
 
 ### Behaviour declarations
 

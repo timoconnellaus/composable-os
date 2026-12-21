@@ -389,6 +389,9 @@ function EditorFields({
       onDone();
     } catch (e) {
       setFault(e instanceof Error ? e.message : String(e));
+      // In use after all (a program named it since the list was read): the tool or the host says
+      // which programs (ADR 1340), and the coach picks the phase that replaces it.
+      if (!deleting && inUse(e)) setDeleting(true);
     }
   };
 
@@ -480,6 +483,13 @@ function EditorFields({
       </div>
     </div>
   );
+}
+
+/** Whether a delete was refused because programs use the phase (the tool's or the host's words). */
+function inUse(error: unknown): boolean {
+  const details = (error as { details?: unknown } | null)?.details;
+  const text = details === undefined ? "" : JSON.stringify(details);
+  return text.includes('"reason":"in_use"') || text.includes('"programs":[');
 }
 
 // --- PhaseMenu ---------------------------------------------------------------------------------------

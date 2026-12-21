@@ -277,7 +277,8 @@ async function memberSeries(ctx: ExtensionContext, ids: readonly string[]): Prom
 /**
  * Refuses a class program's layout that holds a weekday or a load (ADRs 1290 and 1300, issue
  * #907), naming each: what `programSave` refuses, for the pack's other writes of one. The host
- * checks a layout's shape on every write, not by the program's kind.
+ * refuses them too, on every write (the layout's rules, ADR 1340); this says so before a tool's
+ * first write, so a tool of several writes never leaves half its work done.
  */
 function refuseClassFaults(layout: Layout, title: string | null): void {
   const problems = classProblems(layout);
@@ -3861,8 +3862,10 @@ export const phaseDelete = defineTool({
     "Make ready to delete one of the gym's phases (decision 47). One that programs use needs " +
     "the phase that replaces it (replacementId): every working copy using it then names the " +
     "replacement. It deletes nothing itself: delete the phase it names (deletePhaseId) with " +
-    "record.delete on programs.phase, which puts it in the Trash. Published versions keep what " +
-    "they were published with. Refused, naming the programs, when it is in use and no " +
+    "record.delete on programs.phase, which puts it in the Trash; the host refuses that delete " +
+    "while a program's working copy still names it. Published versions keep what they were " +
+    "published with, and the phase keeps its replacement: restoring a version that names it " +
+    "names the replacement. Refused, naming the programs, when it is in use and no " +
     "replacement is given.",
   input: z.object({
     phaseId: id,
@@ -3895,6 +3898,12 @@ export const phaseDelete = defineTool({
     }
     if (input.replacementId) {
       await ctx.ops.call<RecordShape>("record.get", { object: PHASE, id: input.replacementId });
+      // Kept on the phase in the Trash (ADR 1340): a restored version that names it names this.
+      await ctx.ops.call("record.update", {
+        object: PHASE,
+        id: input.phaseId,
+        values: { replacedBy: input.replacementId },
+      });
     }
     for (const program of using) {
       const layout = program.values.layout as Layout;

@@ -12,6 +12,7 @@ import {
   type ChecklistsManifest,
   type ClaimsManifest,
   type DiscountManifest,
+  type DocumentRuleSpec,
   type DocumentSchema,
   documentMaxBytesOf,
   documentPathNode,
@@ -183,6 +184,7 @@ export interface ObjectDefinitionJson {
   };
   requireOneOf?: string[][];
   differ?: [string, string][];
+  replacedBy?: string | undefined;
   titleDefault?: { from: string[]; suffix?: string | undefined };
   byHand?: ByHandDefinition;
   calendar?: { date: string; end?: string | undefined };
@@ -1476,7 +1478,13 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.max !== undefined ? { max: def.max } : {}),
     ...(def.step !== undefined ? { step: def.step } : {}),
     ...(field.type === "document" && def.schema
-      ? { document: { schema: def.schema, maxBytes: def.maxBytes } }
+      ? {
+          document: {
+            schema: def.schema,
+            maxBytes: def.maxBytes,
+            ...(def.rules?.length ? { rules: def.rules as DocumentRuleSpec[] } : {}),
+          },
+        }
       : {}),
     // Rich text is a document with the platform's schema (ADR 0440).
     ...(field.type === "richText" || field.type === "image" || field.type === "video"
@@ -1733,6 +1741,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
         ? { requireOneOf: object.definition.requireOneOf }
         : {}),
       ...(object.definition.differ?.length ? { differ: object.definition.differ } : {}),
+      ...(object.definition.replacedBy ? { replacedBy: object.definition.replacedBy } : {}),
     });
   }
   return map;

@@ -442,7 +442,7 @@ Restore a record of an extension object from Trash (within 30 days of its deleti
 
 ## record.restoreVersion
 
-Copy a published version's content back into the record's working copy, as an ordinary edit (validated, audited, undoable by editing again). No version changes and nothing is published: publish afterwards to make it what readers are given. A content field the object no longer has is left out and listed in `skipped`. Returns the record.
+Copy a published version's content back into the record's working copy, as an ordinary edit (validated, audited, undoable by editing again). No version changes and nothing is published: publish afterwards to make it what readers are given. A content field the object no longer has is left out and listed in `skipped`. A record the version names that was deleted with a replacement (its object's replacedBy) is written as the replacement and listed in `replaced`. Returns the record.
 
 |  |  |
 | --- | --- |
@@ -470,6 +470,11 @@ Copy a published version's content back into the record's working copy, as an or
 | `record.createdAt` | string or null | yes |   |   |
 | `record.updatedAt` | string or null | yes |   |   |
 | `skipped` | array of string | yes |   |   |
+| `replaced` | array of object | yes |   | Refs to deleted records written as their replacements (ADR 1340) |
+| `replaced[].field` | string | yes |   |   |
+| `replaced[].path` | array of string or number | yes |   |   |
+| `replaced[].from` | string | yes |   | The deleted record the version names |
+| `replaced[].to` | string | yes |   | Its replacement, written in its place |
 
 ## record.schedulePublish
 
