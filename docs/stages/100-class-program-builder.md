@@ -96,8 +96,10 @@ in the Gym product's Programs place.
   rule). A change to another block does not take it away.
 - **Today is the gym's day.** `classRefresh`, `classUnqueue`, `classNext` and the Plan count weeks
   from today in the organisation's time zone (`settings.get`), not UTC. The pack is granted
-  `settings.get` for this. The older tools (`classQueue`, `today` and the rest) still use the UTC
-  day and are not changed here.
+  `settings.get` for this. The older tools (`classQueue`, `classToday`, `today`, `standing`, a
+  class's set in `logAdd`) count it the same way for staff and automations since 2026-12-22. A
+  member's call, a screen's (`screenClass`) and a coach's (the Coach role has no `records:read`)
+  cannot read the time zone and keep UTC's day; a member's screens pass their own date.
 - **No start in the past.** `classNext` refuses a start before this week, and the Plan offers none.
 - **The next program in the box says when it runs**, so two programs of one name can be told apart
   once one is planned. Two unplanned programs of one name and class still read alike.

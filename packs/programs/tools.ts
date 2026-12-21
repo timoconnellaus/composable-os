@@ -208,6 +208,22 @@ function refuseClassFaults(layout: Layout, title: string | null): void {
   );
 }
 
+/**
+ * Today for a tool that members, screens and coaches call too: the gym's day (`gymToday`) for
+ * staff and automations. A member or a screen cannot read the organisation's settings, nor can a
+ * staff member without records:read (the Coach role): their day is UTC's until the time zone is
+ * theirs to read, which is the owner's to open.
+ */
+async function todayFor(ctx: ExtensionContext): Promise<string> {
+  if (ctx.caller && ctx.caller.kind !== "staff") return todayUtc();
+  try {
+    return await gymToday(ctx);
+  } catch (error) {
+    if (error instanceof OpsCallError && error.code === "forbidden") return todayUtc();
+    throw error;
+  }
+}
+
 const and = (...filters: (Filter | null | undefined)[]): Filter | undefined => {
   const kept = filters.filter((f): f is Filter => Boolean(f));
   return kept.length === 0 ? undefined : kept.length === 1 ? kept[0] : { and: kept };
@@ -828,7 +844,8 @@ async function withNumbered(
 
 export const today = defineTool({
   description:
-    "A person's own sessions on a date (default today, UTC: pass the person's local date); for " +
+    "A person's own sessions on a date (default today: the gym's day for staff, UTC's for a " +
+    "member, so pass the person's local date); for " +
     "an online program, done in order on any day, its next session not yet done and any done " +
     "that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses " +
     "and the numbers of the last time they did each. A member sees their own; staff name the " +
@@ -845,7 +862,7 @@ export const today = defineTool({
   audiences: ["staff", "customer"],
   permission: COACH,
   async handler(input, ctx) {
-    const day = input.date ?? todayUtc();
+    const day = input.date ?? (await todayFor(ctx));
     const person = personFilter(ctx, input.personId);
     const page = await list(ctx, SESSION, {
       filter: and(
@@ -909,7 +926,7 @@ export const sessionGet = defineTool({
         : false;
     // A progression item is the person's own level of it; read about no one, every level it covers.
     const read = sessionOf(record);
-    const on = read.weekly && input.date ? classDateOf(read, input.date) : null;
+    const on = read.weekly && input.date ? classDateOf(read, input.date, input.date) : null;
     const session = await resolvedSession(ctx, on ? { ...read, date: on } : read, person);
     const logged = await all(
       ctx,
@@ -1042,7 +1059,8 @@ async function queuedOn(
 
 export const classToday = defineTool({
   description:
-    "A class type's sessions on a date (default today, UTC), with their plans: every level of " +
+    "A class type's sessions on a date (default today: the gym's day for staff, UTC's for a " +
+    "member), with their plans: every level of " +
     "every item, typed targets, and the bank exercises. What a coach runs a class from and a " +
     "member reads before it. A class program in the class type's queue (stage 93 step 20) " +
     "answers from the week of the program running that day: the session each weekly class " +
@@ -1067,7 +1085,7 @@ export const classToday = defineTool({
   risk: "read",
   audiences: ["staff", "customer"],
   async handler(input, ctx) {
-    const day = input.date ?? todayUtc();
+    const day = input.date ?? (await todayFor(ctx));
     // A member's own last numbers and levels on a class's exercises are theirs; a coach's call
     // is about no one, so a progression item shows every level it covers.
     const person = isCustomer(ctx) ? null : false;
@@ -1201,9 +1219,9 @@ const setKeyOf = (
  * The date a set on a session is logged with: its own date; for a queued class session, the
  * class's date (given, else today), which must be in the session's week.
  */
-function classDateOf(session: SessionOut, given: string | undefined): string | null {
+function classDateOf(session: SessionOut, given: string | undefined, today: string): string | null {
   if (!session.weekly) return session.date;
-  const on = given ?? todayUtc();
+  const on = given ?? today;
   const from = session.date ?? on;
   if (on < from || on > addDays(from, 6)) {
     throw new OpsCallError(
@@ -1304,7 +1322,11 @@ export const logAdd = defineTool({
       throw new OpsCallError("invalid_input", "A class session: name the person (personId)");
     }
     if (!session.plan) throw new OpsCallError("invalid_input", "This session has no plan");
-    const on = classDateOf(session, input.date);
+    const on = classDateOf(
+      session,
+      input.date,
+      input.date ?? (session.weekly ? await todayFor(ctx) : ""),
+    );
     // A progression item is logged at the person's own level, or the level they say they did.
     const resolved = await resolvedSession(
       ctx,
@@ -1852,7 +1874,7 @@ export const standing = defineTool({
   audiences: ["staff"],
   permission: COACH,
   async handler(input, ctx) {
-    const from = addDays(todayUtc(), -STANDING_DAYS);
+    const from = addDays(await todayFor(ctx), -STANDING_DAYS);
     // A coach asking about someone they do not look after gets no name, as they get no sets.
     const person = await ctx.ops
       .call<{ displayName?: string | null }>("person.get", { id: input.personId })
@@ -2435,7 +2457,7 @@ export const screenClass = defineTool({
   audiences: ["device"],
   permission: PROGRAMS_SCREEN,
   async handler(input, ctx) {
-    const on = input.date ?? todayUtc();
+    const on = input.date ?? (await todayFor(ctx));
     const day = await list(ctx, SESSION, {
       filter: {
         and: [
@@ -3486,7 +3508,9 @@ export const classQueue = defineTool({
     `bookings.series, field ${SESSION_NUMBER} (empty runs 1). Read-only.`,
   input: z.object({
     classTypeId: id,
-    date: date.optional().describe("The day the current program is read for; default today"),
+    date: date
+      .optional()
+      .describe("The day the current program is read for; default today, the gym's day"),
   }),
   output: z.object({
     date: z.string(),
@@ -3512,7 +3536,7 @@ export const classQueue = defineTool({
   }),
   risk: "read",
   async handler(input, ctx) {
-    const day = input.date ?? todayUtc();
+    const day = input.date ?? (await todayFor(ctx));
     const records = await queueOf(ctx, input.classTypeId);
     const shaped = records.map(queued);
     const current = currentOf(shaped, day);

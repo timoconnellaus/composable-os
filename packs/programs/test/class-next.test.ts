@@ -1,6 +1,7 @@
 // A class's next program (stage 100), against the SDK's test host: one program at a time, the
 // next waiting with its start date, a program not yet published waiting with no sessions until
 // it is, taking one back, and "Same session every day".
+import { OpsCallError } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import programs from "../index.ts";
@@ -692,6 +693,116 @@ describe("today is the gym's day, not UTC's", () => {
       host.runTool("classUnqueue", { assignmentId: out.assignmentId }, { caller: STAFF }),
     ).rejects.toThrow(/has started/);
     expect(sessionsOf(host, out.assignmentId)).toHaveLength(4);
+  });
+
+  // The older tools, moved to the gym's day too: each asked on that Monday morning with no date.
+  const mondayMorning = () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(MONDAY_MORNING);
+  };
+
+  it("classQueue on a Sydney Monday morning reads the program that began today", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_a");
+    const out = await next(host, { programId: "rec_a", startDate: "2027-01-11" });
+    mondayMorning();
+    const read = await host.runTool<Queue>(
+      "classQueue",
+      { classTypeId: "rec_bb" },
+      { caller: STAFF },
+    );
+    expect(read.current?.assignmentId).toBe(out.assignmentId);
+    expect(read.week).toBe(1);
+  });
+
+  it("classToday on a Sydney Monday morning answers Monday's class", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_three");
+    await next(host, { programId: "rec_three", startDate: "2027-01-11" });
+    mondayMorning();
+    const read = await host.runTool<{ date: string; sessions: { label: string }[] }>(
+      "classToday",
+      { classTypeId: "rec_bb" },
+      { caller: STAFF },
+    );
+    expect(read.date).toBe("2027-01-11");
+    expect(read.sessions.map((x) => x.label)).toEqual(["Barbell basics 1 · Squat"]);
+  });
+
+  it("logAdd on a Sydney Monday morning logs a class's set on Monday, in the session's week", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_a");
+    const out = await next(host, { programId: "rec_a", startDate: "2027-01-11" });
+    const [sessionId] = [...(host.records.get("programs.session")?.entries() ?? [])]
+      .filter(([, v]) => v.assignment === out.assignmentId && v.week === 1)
+      .map(([id]) => id);
+    mondayMorning();
+    const logged = await host.runTool<{ id: string }>(
+      "logAdd",
+      { sessionId, item: "A1", setNumber: 1, actual: { reps: 10 }, personId: "per_ada" },
+      { caller: STAFF },
+    );
+    expect(host.records.get("programs.log")?.get(logged.id)).toMatchObject({ date: "2027-01-11" });
+  });
+
+  it("today on a Sydney Monday morning gives a person Monday's session", async () => {
+    const host = createTestHost(programs, {
+      validate: BOOKINGS,
+      operations: { "settings.get": () => ({ timezone: "Australia/Sydney" }) },
+      records: {
+        "programs.session": [
+          {
+            id: "rec_mine",
+            kind: "personal",
+            person: "per_ada",
+            date: "2027-01-11",
+            week: 1,
+            number: 1,
+            state: "planned",
+            name: "Legs",
+            plan: { blocks: [] },
+          },
+        ],
+      },
+    });
+    mondayMorning();
+    const read = await host.runTool<{ date: string; sessions: { id: string }[] }>(
+      "today",
+      { personId: "per_ada" },
+      { caller: STAFF },
+    );
+    expect(read.date).toBe("2027-01-11");
+    expect(read.sessions.map((x) => x.id)).toEqual(["rec_mine"]);
+  });
+
+  it("a member's or a coach's call, who cannot read the time zone, keeps UTC's day", async () => {
+    const asked: string[] = [];
+    const host = createTestHost(programs, {
+      validate: BOOKINGS,
+      operations: {
+        "settings.get": () => {
+          asked.push("settings.get");
+          throw new OpsCallError("forbidden", "Not yours to read");
+        },
+        "my.list": () => ({ items: [], cursor: null }),
+      },
+    });
+    mondayMorning();
+    const asCoach = await host.runTool<{ date: string }>(
+      "today",
+      { personId: "per_ada" },
+      { caller: STAFF },
+    );
+    expect(asCoach.date).toBe("2027-01-10");
+    expect(asked).toEqual(["settings.get"]);
+    const asMember = await host.runTool<{ date: string }>(
+      "today",
+      {},
+      { caller: { kind: "customer" } },
+    );
+    expect(asMember.date).toBe("2027-01-10");
+    // A member is never refused for it: the time zone is not asked for.
+    expect(asked).toEqual(["settings.get"]);
   });
 });
 
