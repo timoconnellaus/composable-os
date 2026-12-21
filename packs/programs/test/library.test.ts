@@ -558,9 +558,18 @@ describe("libraryFind", () => {
       });
     }
     const out = await find(many, { query: "", programId: "rec_barbell", week: 1, session: 1 });
-    // Two lists run to a second page; none is read once per class.
-    expect(many.calls.length).toBeLessThanOrEqual(reads + 2);
+    // Two lists run to a second page, and the classes past the first list are read by id in one
+    // more; none is read once per class.
+    expect(many.calls.length).toBeLessThanOrEqual(reads + 3);
     expect(out.results[0]).toMatchObject({ own: true, name: "Core day" });
+    // A class past the first 200 still names its session (review 2, finding 8).
+    (many.records.get("programs.program")?.get("rec_p005") as { classType: string }).classType =
+      "rec_c230";
+    const late = await find(many, { query: "program 005", programId: "rec_barbell" });
+    expect(late.results[0]).toMatchObject({
+      name: expect.stringContaining("A program 005"),
+      about: "Class 230",
+    });
     // Still only programs of its kind: the client program's session is not offered.
     const swing = await find(many, { query: "ada", programId: "rec_barbell", limit: 100 });
     expect(swing.results.some((r) => r.name.includes("Ada"))).toBe(false);

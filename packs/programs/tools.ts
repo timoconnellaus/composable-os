@@ -4062,6 +4062,25 @@ export const libraryFind = defineTool({
     ];
     const kind = own ? text(own.values.kind) : null;
     const classNames = new Map(classTypes.items.map((c) => [c.id, text(c.title)]));
+    // A gym with more classes than one list holds: the rest the programs name are read by id, in
+    // one more read (review 2, finding 8).
+    const unnamed = [
+      ...new Set(
+        programs.items
+          .map((p) => text(p.values.classType))
+          .filter((id): id is string => Boolean(id) && !classNames.has(id as string)),
+      ),
+    ];
+    if (classTypes.capped && unnamed.length) {
+      const more = await all(
+        ctx,
+        "bookings.classtype",
+        { field: "id", op: "in", value: unnamed },
+        { field: "name", direction: "asc" },
+        unnamed.length,
+      );
+      for (const c of more.items) classNames.set(c.id, text(c.title));
+    }
 
     const ranked: { found: Found; rank: number; order: number }[] = [];
     const push = (found: Found, inside: readonly string[], order: number) => {
