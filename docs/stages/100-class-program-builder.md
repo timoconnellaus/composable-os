@@ -132,6 +132,17 @@ in the Gym product's Programs place.
   class's weekly class, so the host would have to open one of them to members (the owner's call).
 - **#910** (the picker adds one exercise twice): an exercise under Recent and All is one choice.
 
+## The second review's fixes (2026-12-22)
+
+- `classNext`, `classRefresh` and `classUnqueue` take no `date`: no caller says what today is.
+- Publish refused for an empty block is shown in the class builder's status, to everyone.
+- `classRefresh` names the stale sessions of an entry already on the version, so Try again
+  finishes deletes that failed.
+- "Save as new" under the library's name asks for a new name; Cmd Z does nothing behind a dialog
+  or menu; a refused Undo of a library delete says why.
+- The Next program box shows each program's next run; `libraryFind` names classes past 200; the
+  copy `classNext` makes takes its title from the published version.
+
 ## The Coach role today (pinned by tests, not decided)
 
 `apps/runner/test/programs-coach-class.test.ts` holds what a coach can and cannot do, as it stands.

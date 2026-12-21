@@ -1345,7 +1345,6 @@ Add a class's next program to its queue from a start week (a Monday): a new prog
 | `title` | string |   | min length 1, max length 200 | A new program's name |
 | `weeks` | integer |   | ≥ 1, ≤ 52, default `8` | A new program's length |
 | `cutShort` | boolean |   |   | End the program running then the week before this one starts |
-| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day it is asked on; default today in the gym's time zone |
 
 #### Output
 
@@ -1368,7 +1367,7 @@ Add a class's next program to its queue from a start week (a Monday): a new prog
 
 ### classRefresh
 
-Bring a class program's place in its class's queue up to its published version: called after publishing it. For each queue entry of the program that is running or to come, the sessions of this week and the weeks after are rewritten from the published version (made where there were none), the weeks already run are left as they were, and its last day follows the program's length, never past the day before the next program starts. An entry already on that version is left alone. Returns each entry it brought up to date, and the sessions of weeks to come that the new version no longer has (staleSessionIds): it deletes nothing itself, so delete each with record.delete.
+Bring a class program's place in its class's queue up to its published version: called after publishing it. For each queue entry of the program that is running or to come, the sessions of this week and the weeks after are rewritten from the published version (made where there were none), the weeks already run are left as they were, and its last day follows the program's length, never past the day before the next program starts. An entry already on that version is not rewritten. Returns each entry it brought up to date, and the sessions of weeks to come that the new version no longer has (staleSessionIds), also for an entry already on it, so a call again finishes deletes that failed: it deletes nothing itself, so delete each with record.delete.
 
 |  |  |
 | --- | --- |
@@ -1381,7 +1380,6 @@ Bring a class program's place in its class's queue up to its published version: 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `programId` | string | yes | min length 1, max length 64 |   |
-| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day weeks are counted as run from; default today in the gym's time zone |
 
 #### Output
 
@@ -1415,7 +1413,6 @@ Take a program that has not started out of its class's queue: the way back from 
 | `restore.assignmentId` | string | yes | min length 1, max length 64 |   |
 | `restore.endDate` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
 | `removeProgram` | boolean |   | default `false` |   |
-| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day it is asked on; default today in the gym's time zone |
 
 #### Output
 
