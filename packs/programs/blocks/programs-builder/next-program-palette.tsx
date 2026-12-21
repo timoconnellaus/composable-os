@@ -59,7 +59,7 @@ export function NextProgramPalette({
   onAdded,
   onClose,
 }: {
-  programs: Pick<ProgramsHooks, "useClassNext" | "usePrograms" | "useClassTypes">;
+  programs: Pick<ProgramsHooks, "useClassNext" | "usePlanned" | "usePrograms" | "useClassTypes">;
   classTypeId: string;
   className: string;
   /** The Monday after the one before it ends. */
@@ -74,6 +74,21 @@ export function NextProgramPalette({
   const next = programs.useClassNext();
   const list = programs.usePrograms();
   const classes = programs.useClassTypes();
+  const planned = programs.usePlanned();
+  // When each program runs, the next first: what tells two of one name apart.
+  const runs = new Map<string, string>();
+  for (const a of planned.data?.items ?? []) {
+    const id = String(a.values.program ?? "");
+    const start = String(a.values.startDate ?? "");
+    const end = a.values.endDate ? String(a.values.endDate) : "";
+    if (!id || !start || runs.has(id)) continue;
+    runs.set(
+      id,
+      end
+        ? t("gym.programs.plan.dates", { from: formatDay(start), to: formatDay(end) })
+        : t("gym.programs.plan.fromDate", { from: formatDay(start) }),
+    );
+  }
   const classNames = new Map(
     (classes.data?.items ?? []).map((c) => [c.id, String(c.values.name ?? "")]),
   );
@@ -98,7 +113,9 @@ export function NextProgramPalette({
         id: p.id,
         programId: p.id,
         name: String(p.values.title ?? ""),
-        about: [forClass, t("gym.programs.plan.nWeeks", { n: weeks })].filter(Boolean).join(", "),
+        about: [forClass, t("gym.programs.plan.nWeeks", { n: weeks }), runs.get(p.id)]
+          .filter(Boolean)
+          .join(", "),
         icon: ClipboardListIcon,
         kind: t("gym.programs.plan.program"),
       };

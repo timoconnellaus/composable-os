@@ -1533,6 +1533,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useWriteProgression: ["x.programs.progressionWrite"],
   useSaveWarmup: ["record.create"],
   useProgramAssignments: ["record.list"],
+  usePlanned: ["record.list"],
   useExercises: ["record.list"],
   useCreateExercise: ["record.create"],
   useUpdateExercise: ["record.update"],
@@ -1823,6 +1824,25 @@ function allProgramsHooks(
           filter: { field: "program", op: "eq", value: programId },
           sort: { field: "startDate", direction: "desc" },
           limit: 5,
+        }),
+      );
+    },
+    /**
+     * When each class program runs: the assignments to classes that are not ended, the earliest
+     * first. What tells two programs of one name apart where a program is chosen.
+     */
+    usePlanned() {
+      return useQuery(
+        api.query("record.list", {
+          object: "programs.assignment",
+          filter: {
+            and: [
+              { field: "classType", op: "is_not_null" },
+              { field: "state", op: "in", value: ["generating", "active"] },
+            ],
+          },
+          sort: { field: "startDate", direction: "asc" },
+          limit: 200,
         }),
       );
     },

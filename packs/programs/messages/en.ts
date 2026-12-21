@@ -959,6 +959,8 @@ export const WORDS: Record<string, string> = {
   "gym.programs.plan.notUndone": "The program was not removed",
   "gym.programs.plan.added": "{name} starts {date}",
   "gym.programs.plan.fromTo": "{name}, {from} to {to}",
+  "gym.programs.plan.dates": "{from} to {to}",
+  "gym.programs.plan.fromDate": "from {from}",
   "gym.programs.plan.notPublished": "Not published",
   "gym.programs.library.saveSession": "Save session to library",
   "gym.programs.library.kind.block": "block",

@@ -26,7 +26,12 @@ import { NextProgramPalette } from "./next-program-palette.tsx";
 
 export type ClassPlanHooks = Pick<
   ProgramsHooks,
-  "useClassNext" | "useClassQueue" | "useClassTypes" | "useClassUnqueue" | "usePrograms"
+  | "useClassNext"
+  | "useClassQueue"
+  | "useClassTypes"
+  | "useClassUnqueue"
+  | "usePlanned"
+  | "usePrograms"
 >;
 
 const today = () => new Date().toISOString().slice(0, 10);
