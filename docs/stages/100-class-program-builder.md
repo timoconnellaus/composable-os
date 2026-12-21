@@ -48,7 +48,7 @@ carries `sameSession`.
 | --- | --- |
 | `x.programs.libraryFind` | One search over library blocks, library sessions, the bank's exercises and, given a program, that program's other sessions. Best match first; the program's own sessions first among equals and when nothing is typed. |
 | `x.programs.librarySave` | Saves a block or session by name. Answers `same` with the one already there (same name, else the same exercises) until told to use it, update it or save as new. |
-| `x.programs.classNext` | Queues a class's next program from a start date: an existing program, or a new one of 8 weeks. |
+| `x.programs.classNext` | Queues a class's next program from a start date: an existing program, or a new one of 8 weeks. Refuses a start before this week. A program another class runs is queued as its own program, made from the source's published version when it has one. |
 | `x.programs.classRefresh` | After Publish, brings the class's dated sessions up to the published version. |
 | `x.programs.classUnqueue` | Takes a queued program back off (Undo on the plan). |
 
@@ -59,8 +59,10 @@ call deletes them (`packs/programs/client/index.ts`).
 **Parts that assume no class** (`packs/programs/blocks/programs-builder/`): `palette-box.tsx` (the
 search box: results, rows that open, Add and Add another), `add-palette.tsx` (the Add box over
 `libraryFind`), `save-to-library.tsx`, `session-reads.tsx`, the session body's Add places and block
-tools (`class-session.tsx`), `library-screen.tsx`, and `packs/programs/client/library.ts` (adding,
-removing and replacing blocks in a layout). What is a class's own sits at the edge: `class-builder.tsx`
+tools (`class-session.tsx`), `library-screen.tsx`, `use-add-box.ts` (the add, Undo on its row and
+the keys, as one hook the class builder and the Library editor both use; whether sets are written
+without loads is passed in), and `packs/programs/client/library.ts` (adding, removing and replacing
+blocks in a layout). What is a class's own sits at the edge: `class-builder.tsx`
 (the class's queue, Publish, Same session every day), `class-plan.tsx` and
 `next-program-palette.tsx`.
 
@@ -87,12 +89,65 @@ in the Gym product's Programs place.
 8. The word "library" now means two things in Programs: whole programs saved to reuse (the Program
    library, ADR 1280) and this stage's blocks and sessions.
 
+## Rules settled after the first review (2026-12-21)
+
+- **Undo on a row.** A block added from the Add box keeps Undo on its row until that block is itself
+  changed, the Add box is opened afresh, or the coach leaves the session (the agreed mock-up's
+  rule). A change to another block does not take it away.
+- **Today is the gym's day.** `classRefresh`, `classUnqueue`, `classNext` and the Plan count weeks
+  from today in the organisation's time zone (`settings.get`), not UTC. The pack is granted
+  `settings.get` for this. The older tools (`classQueue`, `today` and the rest) still use the UTC
+  day and are not changed here.
+- **No start in the past.** `classNext` refuses a start before this week, and the Plan offers none.
+- **The next program in the box says when it runs**, so two programs of one name can be told apart
+  once one is planned. Two unplanned programs of one name and class still read alike.
+- **Publish refuses an empty block**, in both builders, and names the block. An empty block may be
+  built while editing. The host itself does not refuse it: a publish made straight through
+  `record.publish` is not checked (that needs a platform behaviour).
+- **A failed update of the class's sessions after Publish is shown**, with Try again. The update is
+  still the builder's call, not the host's.
+- **Save to library.** "Save as new" under a name the library has asks for another name once, then
+  saves. The dialog says "same exercises" only when they are the same.
+- **The Add box searches once for a typed word** (after a pause of 200 ms), and `libraryFind` reads
+  a fixed number of times whatever the number of classes and programs.
+- **An add that does not all fit** (a session holds 10 blocks) says how many went in.
+- **A deleted library item** can be brought back with Undo (U20; it is in Trash for 30 days).
+- **"Same session every day" and coverage.** No screen draws a coverage chart for a class program
+  today; the counts it would read (`classSessionCounts`) now count every class of a week at
+  session 1 when the option is on.
+
+## The Coach role today (pinned by tests, not decided)
+
+`apps/runner/test/programs-coach-class.test.ts` holds what a coach can and cannot do, as it stands.
+Nothing was loosened or tightened.
+
+- A coach sees neither Plan nor Library, and cannot read, list, write, publish or make a class
+  program.
+- `classQueue` is refused. `classNext` and `classUnqueue` are on the role's list of operations only
+  because they ask for `programs:assign`; called by a coach they fail on their first read (refused,
+  or not found). `classRefresh` answers that nothing was refreshed.
+- `libraryFind`, `librarySave` and every read and write of `programs.libraryitem` are refused.
+- A staff member without the role does all of it except Publish, which is a publisher's.
+
+Who may see and edit the library, and whether the class-queue tools should be on the coach's list
+at all, are the owner's to decide.
+
+## Waiting on the owner
+
+- Whether the host brings a class's sessions up to date on every publish (a behaviour), in place
+  of the builder's call.
+- Whether the copy `classNext` makes arrives published, and what it is called.
+- Whether a library name is unique ignoring case as a host rule (ADR 0864 would need extending).
+- Two people writing one library item or one class's queue at once: the last write wins.
+  `record.update` checks a record's state (`from`, `while`), not its version, so there is nothing to
+  guard these writes with yet.
+
 ## Out of scope
 
 - A program with more sessions a week than the class has days (to settle).
 - The planner panel's button opening the same Add box (to settle).
 - One builder for class and client programs.
-- The coverage chart reading "Same session every day".
+- A coverage chart on a class program's screens (none is drawn today).
 - Pulling a bar on the plan, streams on the plan, pressing an empty week.
 
 ## Steps
@@ -102,6 +157,7 @@ in the Gym product's Programs place.
 3. "Next program" on the plan.
 4. "Save to library" and the Library screen.
 5. The journeys end to end, the docs pages and the pictures.
+6. The fixes from the owner's second pass and the code review.
 
 ## Acceptance criteria
 
@@ -128,3 +184,5 @@ Built on the owner's instruction of 2026-12-21, on branch
 - **Step 4** — built — commit ca51255d7 — Save to library and the Library screen
 
 - **Step 5** — built — commit 988e39277; commit 3b5509b67 — The end-to-end journeys, the docs pages, the builder's picture
+
+- **Step 6** — built — commit 222226b72 — The second pass and the code review's fixes: the rules above, the Coach role's tests, the shared Add box hook
