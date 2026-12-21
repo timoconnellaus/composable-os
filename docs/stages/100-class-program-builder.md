@@ -83,8 +83,9 @@ in the Gym product's Programs place.
    "Update it" is not offered when the two are identical. A name is used once per kind.
 5. The Add box lists the best match first; this program's other sessions come first among equals.
 6. The tools delete nothing (above). `x.programs.phaseDelete`, older than this stage, does the same
-   since 2026-12-22 (issue #908): it puts the replacement in every working copy and names the phase
-   (`deletePhaseId`), and the person's own call deletes it.
+   since 2026-12-22 (issue #908): it puts the replacement in every working copy and on the phase,
+   and names the phase (`deletePhaseId`); the person's own call deletes it (the owner agreed,
+   2026-12-22), and the host refuses it while a working copy still names the phase (ADR 1340).
 7. "Next program" with a program that some class already runs queues a copy of it; a new one is 8
    weeks long.
 8. The word "library" now means two things in Programs: whole programs saved to reuse (the Program
@@ -127,9 +128,14 @@ in the Gym product's Programs place.
   the host refuses them on every create and update that writes the layout or the kind, on a
   restore and at publish (the layout's rules `classNoWeekday` and `classNoLoad`, ADR 1340). The
   tools keep their own check first, so a tool of several writes never stops half way.
-- **#908** (deleting a phase): `phaseDelete` deletes nothing itself (decision 6). A plain
-  `record.delete` of a phase in use, and a published version naming a deleted phase (restoring
-  it is refused by the host's check of the layout's references), wait on the owner.
+- **#908** (deleting a phase): `phaseDelete` deletes nothing itself (decision 6); the owner
+  agreed on 2026-12-22 that the person's own call deletes it. Since then the host refuses
+  `record.delete` of a phase while a live program's working copy names it, naming the programs
+  (the layout's ref declares `refuseDelete`, ADR 1340). `phaseDelete` also writes the replacement
+  on the phase (`replacedBy`), which it keeps in the Trash, and `record.restoreVersion` of a
+  version naming the deleted phase writes its replacement (following a replacement deleted in
+  turn) and lists it in `replaced`. A phase deleted with no replacement still refuses that
+  restore, as before.
 - **#909** (a member's `classToday`): not changed. A member reads neither a weekly class nor a
   class's weekly class, so the host would have to open one of them to members (the owner's call).
 - **#910** (the picker adds one exercise twice): an exercise under Recent and All is one choice.
@@ -206,3 +212,5 @@ Built on the owner's instruction of 2026-12-21, on branch
 - **Step 6** — built — commit 222226b72 — The second pass and the code review's fixes: the rules above, the Coach role's tests, the shared Add box hook
 
 - **Step 7** — built — commit 714999edb; commit 89234ebc8; commit eff7aa81e — The host's rules on a program's layout (ADR 1340, issue #907 and Publish's empty block): every write and publish checked, whoever calls
+
+- **Step 8** — built — commit 714999edb; commit 89234ebc8; commit eff7aa81e; commit 0c75652d2 — Deleting a phase (ADR 1340, issue #908): the host refuses it while a working copy names it, and a restore names its replacement
