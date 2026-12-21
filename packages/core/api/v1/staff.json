@@ -134034,7 +134034,7 @@
     },
     {
       "name": "x.programs.classNext",
-      "description": "Add a class's next program to its queue from a start week (a Monday): a new program with the name given (title; 8 weeks unless weeks says otherwise, in the gym's first phase, with as many sessions a week as the class's last program), or one already written (programId: used as it is when it is this class's own and in no queue, otherwise a copy made for this class, which does not follow its original). A class has one program at a time: one that starts the same week is refused; one still running that week is ended the week before only with cutShort; and the new one ends the day before a later one starts. A program not yet published waits in the queue with no sessions, and its classes run none, until it is published and x.programs.classRefresh is called. Returns what x.programs.classUnqueue needs to take it back. (Extension tool from Programs 0.1.0.)",
+      "description": "Add a class's next program to its queue from a start week (a Monday): a new program with the name given (title; 8 weeks unless weeks says otherwise, in the gym's first phase, with as many sessions a week as the class's last program), or one already written (programId: used as it is when it is this class's own and in no queue, otherwise a copy made for this class of its published version (of its working copy when it was never published), which does not follow its original). A class has one program at a time: one that starts the same week is refused, and so is one that starts before this week; one still running that week is ended the week before only with cutShort; and the new one ends the day before a later one starts. A program not yet published waits in the queue with no sessions, and its classes run none, until it is published and x.programs.classRefresh is called. Returns what x.programs.classUnqueue needs to take it back. (Extension tool from Programs 0.1.0.)",
       "risk": "bulk-write",
       "audiences": [
         "staff"
@@ -134074,6 +134074,11 @@
           "cutShort": {
             "type": "boolean",
             "description": "End the program running then the week before this one starts"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day it is asked on; default today in the gym's time zone"
           }
         },
         "required": [
@@ -134477,7 +134482,7 @@
           "date": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "The day weeks are counted as run from; default today"
+            "description": "The day weeks are counted as run from; default today in the gym's time zone"
           }
         },
         "required": [
@@ -134920,7 +134925,7 @@
           "date": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "The day it is asked on; default today"
+            "description": "The day it is asked on; default today in the gym's time zone"
           }
         },
         "required": [

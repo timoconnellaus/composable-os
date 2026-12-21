@@ -1327,7 +1327,7 @@ What can be added to a session of a program, found by what is typed: the library
 
 ### classNext
 
-Add a class's next program to its queue from a start week (a Monday): a new program with the name given (title; 8 weeks unless weeks says otherwise, in the gym's first phase, with as many sessions a week as the class's last program), or one already written (programId: used as it is when it is this class's own and in no queue, otherwise a copy made for this class, which does not follow its original). A class has one program at a time: one that starts the same week is refused; one still running that week is ended the week before only with cutShort; and the new one ends the day before a later one starts. A program not yet published waits in the queue with no sessions, and its classes run none, until it is published and x.programs.classRefresh is called. Returns what x.programs.classUnqueue needs to take it back.
+Add a class's next program to its queue from a start week (a Monday): a new program with the name given (title; 8 weeks unless weeks says otherwise, in the gym's first phase, with as many sessions a week as the class's last program), or one already written (programId: used as it is when it is this class's own and in no queue, otherwise a copy made for this class of its published version (of its working copy when it was never published), which does not follow its original). A class has one program at a time: one that starts the same week is refused, and so is one that starts before this week; one still running that week is ended the week before only with cutShort; and the new one ends the day before a later one starts. A program not yet published waits in the queue with no sessions, and its classes run none, until it is published and x.programs.classRefresh is called. Returns what x.programs.classUnqueue needs to take it back.
 
 |  |  |
 | --- | --- |
@@ -1345,6 +1345,7 @@ Add a class's next program to its queue from a start week (a Monday): a new prog
 | `title` | string |   | min length 1, max length 200 | A new program's name |
 | `weeks` | integer |   | ≥ 1, ≤ 52, default `8` | A new program's length |
 | `cutShort` | boolean |   |   | End the program running then the week before this one starts |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day it is asked on; default today in the gym's time zone |
 
 #### Output
 
@@ -1380,7 +1381,7 @@ Bring a class program's place in its class's queue up to its published version: 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `programId` | string | yes | min length 1, max length 64 |   |
-| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day weeks are counted as run from; default today |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day weeks are counted as run from; default today in the gym's time zone |
 
 #### Output
 
@@ -1414,7 +1415,7 @@ Take a program that has not started out of its class's queue: the way back from 
 | `restore.assignmentId` | string | yes | min length 1, max length 64 |   |
 | `restore.endDate` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
 | `removeProgram` | boolean |   | default `false` |   |
-| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day it is asked on; default today |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day it is asked on; default today in the gym's time zone |
 
 #### Output
 
@@ -1439,6 +1440,6 @@ None.
 
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
-None.
+- [`settings.get`](/reference/operations/settings/#settingsget)
 
 Host modules it asks for: `ops`, `ai`.
