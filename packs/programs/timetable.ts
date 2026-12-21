@@ -151,9 +151,11 @@ export function overlapsOf<Q extends QueuedShape>(
 export function seriesRuns(
   series: readonly SeriesShape[],
   sessionsInWeek: number,
+  /** "Same session every day" (stage 100): every class runs session 1, whatever it names. */
+  same = false,
 ): { series: SeriesShape; number: number; runs: boolean }[] {
   return series.map((s) => {
-    const number = sessionNumberOf(s);
+    const number = same ? 1 : sessionNumberOf(s);
     return { series: s, number, runs: number >= 1 && number <= sessionsInWeek };
   });
 }

@@ -1,0 +1,353 @@
+// The library (stage 100), against the SDK's test host: a block or a session saved, the three
+// answers when the library already has it, and what the Add box finds as it is typed in.
+import { validateDocument } from "@composable-os/sdk";
+import { createTestHost } from "@composable-os/sdk/testing";
+import { describe, expect, it } from "vitest";
+import programs from "../index.ts";
+import { type Block, LAYOUT_SCHEMA, type Layout, LIBRARY_SCHEMA } from "../layout.ts";
+import {
+  alreadyIn,
+  lettered,
+  matchRank,
+  sameExercises,
+  sameWritten,
+  withoutLoads,
+} from "../library.ts";
+
+const STAFF = { kind: "staff", userId: "usr_coach", name: "Coach Sam" } as const;
+const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
+
+const hollow = "rec_hollow";
+const deadbug = "rec_deadbug";
+const squat = "rec_squat";
+const swing = "rec_swing";
+
+/** A block of exercises, each doing `reps` for three sets. */
+const block = (name: string, exercises: string[], reps = 10, label = "A"): Block => ({
+  label,
+  name,
+  format: { kind: "rounds", rounds: 3 },
+  items: exercises.map((exercise, i) => ({
+    kind: "all" as const,
+    label: `${label}${i + 1}`,
+    exercises: [{ exercise, sets: [{ kind: "reps" as const, reps }] }],
+  })),
+});
+
+const core = () => block("Core finisher", [hollow, deadbug]);
+const legs = () => block("Squats", [squat], 5);
+
+/** Two programs: a barbell class's, with two sessions a week, and a kettlebell class's. */
+const barbell = (): Layout => ({
+  weeks: [
+    {
+      sessions: [
+        { name: "Squat day", blocks: [legs()] },
+        { name: "Core day", blocks: [core()] },
+      ],
+    },
+    { repeat: true, sessions: [] },
+  ],
+  phases: [{ phase: "rec_base", from: 1, to: 2 }],
+});
+const bells = (): Layout => ({
+  weeks: [{ sessions: [{ name: "Swing practice", blocks: [block("Swings", [swing])] }] }],
+});
+
+function hostWith(library: ({ id: string } & Record<string, unknown>)[] = []) {
+  return createTestHost(programs, {
+    validate: BOOKINGS,
+    records: {
+      "programs.exercise": [
+        { id: hollow, name: "Hollow hold", measure: "hold" },
+        { id: deadbug, name: "Dead bug", measure: "reps" },
+        { id: squat, name: "Back squat", measure: "reps" },
+        { id: swing, name: "Two-hand swing", measure: "reps" },
+      ],
+      "programs.phase": [{ id: "rec_base", name: "Base", colour: "sky", order: 0 }],
+      "programs.program": [
+        {
+          id: "rec_barbell",
+          title: "Strong start",
+          kind: "class",
+          classType: "rec_bb",
+          layout: barbell(),
+        },
+        {
+          id: "rec_bells",
+          title: "Swing and snatch",
+          kind: "class",
+          classType: "rec_kb",
+          layout: bells(),
+        },
+        { id: "rec_client", title: "Ada's plan", kind: "client", layout: bells() },
+      ],
+      "bookings.classtype": [
+        { id: "rec_bb", name: "Barbell basics" },
+        { id: "rec_kb", name: "Kettlebells" },
+      ],
+      "programs.libraryitem": library,
+    },
+  });
+}
+
+type Saved = {
+  outcome: "saved" | "updated" | "same" | "nameTaken";
+  item: { id: string; name: string; kind: string; blocks: Block[]; savedByName: string } | null;
+  same: { id: string; name: string; blocks: Block[] } | null;
+  identical: boolean;
+};
+const save = (host: ReturnType<typeof hostWith>, input: Record<string, unknown>) =>
+  host.runTool<Saved>("librarySave", input, { caller: STAFF });
+
+type Found = {
+  results: {
+    id: string;
+    type: string;
+    from: string;
+    own: boolean;
+    name: string;
+    about: string | null;
+    blocks: Block[];
+    exercise: { id: string; name: string } | null;
+  }[];
+};
+const find = (host: ReturnType<typeof hostWith>, input: Record<string, unknown>) =>
+  host.runTool<Found>("libraryFind", input, { caller: STAFF });
+
+describe("the library's pure functions", () => {
+  it("letters blocks and their cards in order", () => {
+    const out = lettered([block("One", [squat], 5, "C"), block("Two", [hollow, deadbug], 5, "F")]);
+    expect(out.map((b) => b.label)).toEqual(["A", "B"]);
+    expect(out[1]?.items.map((i) => i.label)).toEqual(["B1", "B2"]);
+  });
+
+  it("the same exercises are the same whatever the name, order and sets; none is never the same", () => {
+    expect(sameExercises([core()], [block("Other", [deadbug, hollow], 20)])).toBe(true);
+    expect(sameExercises([core()], [legs()])).toBe(false);
+    expect(sameExercises([{ label: "A", items: [] }], [{ label: "A", items: [] }])).toBe(false);
+    expect(sameWritten([core()], [block("Core finisher", [hollow, deadbug], 10, "D")])).toBe(true);
+    expect(sameWritten([core()], [block("Core finisher", [hollow, deadbug], 12)])).toBe(false);
+  });
+
+  it("finds the one already there by its name first, then by its exercises, within its kind", () => {
+    const library = [
+      { id: "a", kind: "block" as const, name: "Core finisher", blocks: [legs()] },
+      { id: "b", kind: "block" as const, name: "Abs", blocks: [core()] },
+      { id: "c", kind: "session" as const, name: "Core finisher", blocks: [core()] },
+    ];
+    expect(alreadyIn(library, "block", " core FINISHER ", [core()])?.id).toBe("a");
+    expect(alreadyIn(library, "block", "New name", [core()])?.id).toBe("b");
+    expect(alreadyIn(library, "session", "New name", [legs()])).toBeNull();
+  });
+
+  it("takes the kilograms out of blocks for a class program", () => {
+    const loaded: Block = {
+      label: "A",
+      items: [
+        {
+          kind: "all",
+          label: "A1",
+          exercises: [{ exercise: squat, sets: [{ kind: "reps", reps: 5, load: 60, rpe: 8 }] }],
+        },
+      ],
+    };
+    const [out] = withoutLoads([loaded]);
+    expect(out?.items[0]).toMatchObject({ exercises: [{ sets: [{ reps: 5, rpe: 8 }] }] });
+    expect(JSON.stringify(out)).not.toContain("load");
+  });
+
+  it("ranks a name that starts with what is typed, then one with it, then what is inside", () => {
+    const found = { name: "Core finisher", about: "Barbell basics", inside: ["Hollow hold"] };
+    expect(matchRank("", found)).toBe(0);
+    expect(matchRank("core", found)).toBe(0);
+    expect(matchRank("finish", found)).toBe(1);
+    expect(matchRank("barbell", found)).toBe(1);
+    expect(matchRank("hollow", found)).toBe(2);
+    expect(matchRank("swing", found)).toBe(3);
+  });
+
+  it("a block may stand empty in a layout, and the library's content is blocks", () => {
+    const layout: Layout = {
+      weeks: [{ sessions: [{ blocks: [{ label: "A", name: "Core", items: [] }] }] }],
+    };
+    expect(validateDocument(LAYOUT_SCHEMA, layout)).toMatchObject({ ok: true });
+    expect(validateDocument(LIBRARY_SCHEMA, { blocks: [core()] })).toMatchObject({ ok: true });
+    expect(validateDocument(LIBRARY_SCHEMA, { blocks: [{ label: "A" }] }).ok).toBe(false);
+  });
+});
+
+describe("librarySave", () => {
+  it("saves a block under its name, lettered from A, with who saved it", async () => {
+    const host = hostWith();
+    expect(host.issues).toEqual([]);
+    const out = await save(host, {
+      kind: "block",
+      name: " Core finisher ",
+      blocks: [block("Core finisher", [hollow, deadbug], 10, "C")],
+    });
+    expect(out).toMatchObject({
+      outcome: "saved",
+      item: { name: "Core finisher", kind: "block", savedByName: "Coach Sam" },
+    });
+    expect(out.item?.blocks[0]?.label).toBe("A");
+    expect(host.records.get("programs.libraryitem")?.size).toBe(1);
+  });
+
+  it("a library block is one block; a session holds several", async () => {
+    const host = hostWith();
+    await expect(
+      save(host, { kind: "block", name: "Two", blocks: [core(), legs()] }),
+    ).rejects.toThrow();
+    const out = await save(host, {
+      kind: "session",
+      name: "Full body",
+      blocks: [legs(), block("Core finisher", [hollow, deadbug], 10, "B")],
+    });
+    expect(out.item?.blocks.map((b) => b.label)).toEqual(["A", "B"]);
+  });
+
+  it("asks when the library has one with the same name, saving nothing", async () => {
+    const host = hostWith([
+      { id: "rec_core", name: "Core finisher", kind: "block", content: { blocks: [core()] } },
+    ]);
+    const asked = await save(host, {
+      kind: "block",
+      name: "core finisher",
+      blocks: [block("Core finisher", [hollow, deadbug], 12)],
+    });
+    expect(asked).toMatchObject({
+      outcome: "same",
+      item: null,
+      same: { id: "rec_core", name: "Core finisher" },
+      identical: false,
+    });
+    expect(host.records.get("programs.libraryitem")?.size).toBe(1);
+    // One written the same says so: there is nothing to update.
+    const again = await save(host, { kind: "block", name: "Core finisher", blocks: [core()] });
+    expect(again).toMatchObject({ outcome: "same", identical: true });
+  });
+
+  it("asks when one of another name has the same exercises; a session of that name does not count", async () => {
+    const host = hostWith([
+      { id: "rec_abs", name: "Abs", kind: "block", content: { blocks: [core()] } },
+      { id: "rec_s", name: "Core finisher", kind: "session", content: { blocks: [legs()] } },
+    ]);
+    const asked = await save(host, { kind: "block", name: "Core finisher", blocks: [core()] });
+    expect(asked).toMatchObject({ outcome: "same", same: { id: "rec_abs" } });
+  });
+
+  it("Update it replaces the library's blocks and keeps its name", async () => {
+    const host = hostWith([
+      { id: "rec_core", name: "Core finisher", kind: "block", content: { blocks: [core()] } },
+    ]);
+    const out = await save(host, {
+      kind: "block",
+      name: "Something else",
+      blocks: [block("Core finisher", [hollow, deadbug], 12)],
+      answer: "update",
+      itemId: "rec_core",
+    });
+    expect(out).toMatchObject({
+      outcome: "updated",
+      item: { id: "rec_core", name: "Core finisher", savedByName: "Coach Sam" },
+    });
+    expect(JSON.stringify(out.item?.blocks)).toContain('"reps":12');
+    expect(host.records.get("programs.libraryitem")?.size).toBe(1);
+    // An item of the other kind, or none, is not updated.
+    await expect(
+      save(host, {
+        kind: "session",
+        name: "x",
+        blocks: [core()],
+        answer: "update",
+        itemId: "rec_core",
+      }),
+    ).rejects.toMatchObject({ code: "not_found" });
+    await expect(
+      save(host, { kind: "block", name: "x", blocks: [core()], answer: "update" }),
+    ).rejects.toThrow();
+  });
+
+  it("Save as new keeps both under another name, and says when the name is taken", async () => {
+    const host = hostWith([
+      { id: "rec_core", name: "Core finisher", kind: "block", content: { blocks: [core()] } },
+    ]);
+    const taken = await save(host, {
+      kind: "block",
+      name: "Core Finisher",
+      blocks: [core()],
+      answer: "new",
+    });
+    expect(taken).toMatchObject({ outcome: "nameTaken", item: null, same: { id: "rec_core" } });
+    const kept = await save(host, {
+      kind: "block",
+      name: "Core finisher 2",
+      blocks: [core()],
+      answer: "new",
+    });
+    expect(kept).toMatchObject({ outcome: "saved", item: { name: "Core finisher 2" } });
+    expect(host.records.get("programs.libraryitem")?.size).toBe(2);
+  });
+});
+
+describe("libraryFind", () => {
+  const library = [
+    { id: "rec_core", name: "Core finisher", kind: "block", content: { blocks: [core()] } },
+    {
+      id: "rec_full",
+      name: "Full body",
+      kind: "session",
+      content: { blocks: [legs(), block("Core finisher", [hollow, deadbug], 10, "B")] },
+    },
+  ];
+
+  it("with nothing typed: this program's other sessions first, then the library, then other classes' sessions, and no exercises", async () => {
+    const host = hostWith(library);
+    const out = await find(host, { programId: "rec_barbell", week: 1, session: 1 });
+    expect(out.results.map((r) => [r.type, r.from, r.name, r.about])).toEqual([
+      ["session", "program", "Core day", null],
+      ["block", "library", "Core finisher", "Hollow hold, Dead bug"],
+      ["session", "library", "Full body", "Back squat, Hollow hold, Dead bug"],
+      ["session", "program", "Swing and snatch, Swing practice", "Kettlebells"],
+    ]);
+    expect(out.results[0]).toMatchObject({ own: true });
+    // A session comes with its blocks, each of which can be added on its own.
+    expect(out.results[2]?.blocks.map((b) => b.name)).toEqual(["Squats", "Core finisher"]);
+    // Programs of another kind are not offered to a class program.
+    expect(out.results.some((r) => r.name.includes("Ada"))).toBe(false);
+  });
+
+  it("the open session is left out, and the other one is offered", async () => {
+    const host = hostWith();
+    const out = await find(host, { programId: "rec_barbell", week: 1, session: 2 });
+    expect(out.results.filter((r) => r.own).map((r) => r.name)).toEqual(["Squat day"]);
+  });
+
+  it("finds by a name, by the class a session is from, by what is inside, and exercises by name", async () => {
+    const host = hostWith(library);
+    const core = await find(host, { query: "core", programId: "rec_barbell", week: 1, session: 1 });
+    expect(core.results.map((r) => r.name)).toEqual(["Core day", "Core finisher", "Full body"]);
+    const kettle = await find(host, { query: "kettle", programId: "rec_barbell" });
+    expect(kettle.results.map((r) => r.name)).toEqual(["Swing and snatch, Swing practice"]);
+    const squat = await find(host, { query: "squat", programId: "rec_bells" });
+    expect(squat.results.map((r) => [r.type, r.from, r.name])).toEqual([
+      ["session", "library", "Full body"],
+      ["session", "program", "Strong start, Squat day"],
+      ["exercise", "bank", "Back squat"],
+    ]);
+    expect(squat.results[2]).toMatchObject({ exercise: { id: "rec_squat" }, blocks: [] });
+    const none = await find(host, { query: "zzz" });
+    expect(none.results).toEqual([]);
+  });
+
+  it("with no program named, sessions of every kind of program are offered", async () => {
+    const host = hostWith();
+    const out = await find(host, { query: "swing" });
+    expect(out.results.map((r) => r.name).sort()).toEqual([
+      "Ada's plan, Swing practice",
+      "Swing and snatch, Swing practice",
+      "Two-hand swing",
+    ]);
+  });
+});

@@ -133781,6 +133781,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -134021,6 +134022,160 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.classNext",
+      "description": "Add a class's next program to its queue from a start week (a Monday): a new program with the name given (title; 8 weeks unless weeks says otherwise, in the gym's first phase, with as many sessions a week as the class's last program), or one already written (programId: used as it is when it is this class's own and in no queue, otherwise a copy made for this class, which does not follow its original). A class has one program at a time: one that starts the same week is refused; one still running that week is ended the week before only with cutShort; and the new one ends the day before a later one starts. A program not yet published waits in the queue with no sessions, and its classes run none, until it is published and x.programs.classRefresh is called. Returns what x.programs.classUnqueue needs to take it back. (Extension tool from Programs 0.1.0.)",
+      "risk": "bulk-write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "classTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "startDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "programId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A class program already written"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "A new program's name"
+          },
+          "weeks": {
+            "default": 8,
+            "description": "A new program's length",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 52
+          },
+          "cutShort": {
+            "type": "boolean",
+            "description": "End the program running then the week before this one starts"
+          }
+        },
+        "required": [
+          "classTypeId",
+          "startDate"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "assignmentId": {
+            "type": "string"
+          },
+          "programId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "weeks": {
+            "type": "number"
+          },
+          "published": {
+            "type": "boolean",
+            "description": "It has a published version, and its sessions are made"
+          },
+          "sessions": {
+            "type": "number"
+          },
+          "madeProgram": {
+            "type": "boolean",
+            "description": "The program was made by this call: new, or a copy"
+          },
+          "shortened": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "assignmentId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "endDate": {
+                    "type": "string"
+                  },
+                  "was": {
+                    "description": "Its last day before",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "assignmentId",
+                  "title",
+                  "endDate",
+                  "was"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The program cutShort ended early"
+          }
+        },
+        "required": [
+          "assignmentId",
+          "programId",
+          "title",
+          "startDate",
+          "endDate",
+          "weeks",
+          "published",
+          "sessions",
+          "madeProgram",
+          "shortened"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -134301,6 +134456,102 @@
         "additionalProperties": false
       },
       "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.classRefresh",
+      "description": "Bring a class program's place in its class's queue up to its published version: called after publishing it. For each queue entry of the program that is running or to come, the sessions of this week and the weeks after are rewritten from the published version (made where there were none), the weeks already run are left as they were, and its last day follows the program's length, never past the day before the next program starts. An entry already on that version is left alone. Returns each entry it brought up to date. (Extension tool from Programs 0.1.0.)",
+      "risk": "bulk-write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "programId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day weeks are counted as run from; default today"
+          }
+        },
+        "required": [
+          "programId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "programVersion": {
+            "description": "The published version; null when none",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "refreshed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "assignmentId": {
+                  "type": "string"
+                },
+                "classTypeId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fromWeek": {
+                  "type": "number",
+                  "description": "The first week rewritten"
+                },
+                "sessions": {
+                  "type": "number"
+                },
+                "endDate": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "assignmentId",
+                "classTypeId",
+                "fromWeek",
+                "sessions",
+                "endDate"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "programVersion",
+          "refreshed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.today"
+      ],
       "pack": "programs"
     },
     {
@@ -134619,6 +134870,99 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.classUnqueue",
+      "description": "Take a program that has not started out of its class's queue: the way back from x.programs.classNext. Its sessions are removed and its queue entry cancelled. With restore, the program that was cut short for it gets its last day back. With removeProgram, the program itself goes to the Trash, when it has never been published and is in no other queue. Refused once its first week has begun: a program that has started is ended, not taken back. (Extension tool from Programs 0.1.0.)",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "assignmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "restore": {
+            "type": "object",
+            "properties": {
+              "assignmentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "endDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "required": [
+              "assignmentId",
+              "endDate"
+            ],
+            "additionalProperties": {},
+            "description": "The program cut short for it, and the last day it had"
+          },
+          "removeProgram": {
+            "default": false,
+            "type": "boolean"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day it is asked on; default today"
+          }
+        },
+        "required": [
+          "assignmentId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          },
+          "sessions": {
+            "type": "number",
+            "description": "Sessions removed"
+          },
+          "programRemoved": {
+            "type": "boolean"
+          },
+          "restored": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed",
+          "sessions",
+          "programRemoved",
+          "restored"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.draft",
       "description": "Draft a program from a brief (\"12 weeks of handstand strength, 3 sessions a week\") as a working copy for a coach to edit: weeks of sessions of blocks of exercises taken only from the bank, with default sets. The assistant reads the brief with the extract model role when the deployment has AI, and the numbers and words in it otherwise. It never publishes: a person with the publish permission does, after editing. Returns the new program. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
@@ -134711,6 +135055,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -134924,6 +135269,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -135443,6 +135789,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -135543,6 +135890,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -135648,6 +135996,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -135817,6 +136166,363 @@
         "additionalProperties": false
       },
       "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.libraryFind",
+      "description": "What can be added to a session of a program, found by what is typed: the library's blocks and sessions, the sessions written in programs (those of the program asked about first, its open session left out), and the bank's exercises. Matches a name that starts with the words, then a name (or, for a session, whose program it is) that has them, then one with such a block or exercise inside. With nothing typed: everything but the exercises. Each comes with the blocks adding it would put in; the caller adds them to its working copy, where they are that program's own. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "default": "",
+            "type": "string",
+            "maxLength": 80
+          },
+          "programId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The program being written: its other sessions come first"
+          },
+          "week": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 52,
+            "description": "The open session's written week"
+          },
+          "session": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 14,
+            "description": "The open session's number"
+          },
+          "limit": {
+            "default": 40,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Unique in the answer"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "block",
+                    "session",
+                    "exercise"
+                  ]
+                },
+                "from": {
+                  "type": "string",
+                  "enum": [
+                    "library",
+                    "program",
+                    "bank"
+                  ],
+                  "description": "The library, a session written in a program, or the exercise bank"
+                },
+                "own": {
+                  "type": "boolean",
+                  "description": "A session of the program asked about"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "about": {
+                  "description": "A library item's exercises; whose program a session is from; null otherwise",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "blocks": {
+                  "type": "array",
+                  "items": {
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {}
+                  },
+                  "description": "What adding it puts in the session; none for an exercise"
+                },
+                "exercise": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "measure": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "measure"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The bank exercise, for an exercise"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "from",
+                "own",
+                "name",
+                "about",
+                "blocks",
+                "exercise"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.librarySave",
+      "description": "Save a block or a whole session of a program to the gym's library, to add to any program later. With no answer, when the library already has one of that kind with the same name (or, failing that, the same exercises), nothing is saved and it is returned as `same` with `identical` saying whether it is written the same: the caller then uses that one (adds its blocks to the program; no call needed), updates it (answer \"update\" with its itemId: its blocks are replaced, its name kept), or saves beside it (answer \"new\", under a name the library does not have; a taken name is returned as `nameTaken`). Changing the library changes no program: what was added from it is that program's own. Kilograms are kept as written. Example: { kind: \"block\", name: \"Core finisher\", blocks: [{ label: \"A\", items: [...] }] } (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "block",
+              "session"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "blocks": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            "description": "One block for a block; a session's blocks for a session"
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "update",
+              "new"
+            ],
+            "description": "What to do when the library already has it; left out, it is asked"
+          },
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The library item to update (answer \"update\")"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "blocks"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "updated",
+              "same",
+              "nameTaken"
+            ]
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "session"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "blocks": {
+                    "type": "array",
+                    "items": {
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": {}
+                    },
+                    "description": "Its blocks, written as a program's"
+                  },
+                  "savedByName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "name",
+                  "blocks",
+                  "savedByName"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item saved or updated"
+          },
+          "same": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "session"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "blocks": {
+                    "type": "array",
+                    "items": {
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": {}
+                    },
+                    "description": "Its blocks, written as a program's"
+                  },
+                  "savedByName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "name",
+                  "blocks",
+                  "savedByName"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The library's item it already is"
+          },
+          "identical": {
+            "type": "boolean",
+            "description": "`same` is written the same, set for set"
+          }
+        },
+        "required": [
+          "outcome",
+          "item",
+          "same",
+          "identical"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.today"
+      ],
       "pack": "programs"
     },
     {
@@ -136072,6 +136778,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -136155,6 +136862,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -136384,6 +137092,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -136470,6 +137179,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -136603,6 +137313,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -140354,6 +141065,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -140609,6 +141321,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -140793,6 +141506,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",

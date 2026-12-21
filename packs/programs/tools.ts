@@ -24,13 +24,17 @@ import {
   readBrief,
 } from "./draft.ts";
 import {
+  type Block,
   classProblems,
   datedByDay,
   type Ladder,
   type Layout,
+  MAX_SESSIONS_PER_WEEK,
+  MAX_WEEKS,
   type Prescription,
   type ProgressionFacts,
   type ProgressionShape,
+  phaseRunOf,
   prescriptions,
   progressionsIn,
   resolveProgressions,
@@ -42,6 +46,18 @@ import {
   type WarmupContent,
   weeksAsRun,
 } from "./layout.ts";
+import {
+  alreadyIn,
+  exercisesOf,
+  LIBRARY_KINDS,
+  type LibraryContent,
+  type LibraryShape,
+  lettered,
+  MAX_LIBRARY_BLOCKS,
+  matchRank,
+  nameTaken,
+  sameWritten,
+} from "./library.ts";
 import { dataOf, layoutOf, PROGRAM_DATA, type ProgramData } from "./program-data.ts";
 import {
   currentOf,
@@ -66,6 +82,7 @@ const LOG = "programs.log";
 const SERIES = "bookings.series";
 const WARMUP = "programs.warmup";
 const PHASE = "programs.phase";
+const LIBRARY = "programs.libraryitem";
 /** Programs' own field on Bookings' series: the session number it runs (stage 93 step 20). */
 const SESSION_NUMBER = "programs.sessionNumber";
 /**
@@ -340,6 +357,8 @@ export const assign = defineTool({
     const weekly = kind === "class" && !datedByDay(layout);
     // An online program (stage 93 step 19): one person's, done in order from the day they join.
     const online = text(version.values.kind) === "course";
+    // "Same session every day" (stage 100): a week of the queue has session 1 only.
+    const same = weekly && version.values.sameSession === true;
     if (online && !input.personId) {
       throw new OpsCallError(
         "invalid_input",
@@ -446,6 +465,7 @@ export const assign = defineTool({
             endDate,
             ...(online ? { numbered: true, startLevel } : {}),
             ...(weekly ? { weekly: true } : {}),
+            ...(same ? { sameSession: true } : {}),
             ...(ctx.caller?.kind === "staff"
               ? { assignedBy: ctx.caller.userId, assignedByName: ctx.caller.name }
               : {}),
@@ -471,12 +491,12 @@ export const assign = defineTool({
     const wanted: Record<string, unknown>[] = [];
     let number = 0;
     runWeeks.forEach((week, w) => {
-      week.sessions.forEach((written, position) => {
+      const inWeek = same ? Math.min(1, week.sessions.length) : week.sessions.length;
+      week.sessions.slice(0, inWeek).forEach((written, position) => {
         number += 1;
         const key = `${assignmentId}:${w + 1}:${position}`;
         if (made.has(key)) return;
         const session = withWarmup(written, saved);
-        const inWeek = week.sessions.length;
         // A queued class program's session: dated by its week's Monday, run on any day of it.
         const dated = weekly
           ? addDays(input.startDate, w * 7)
@@ -973,7 +993,7 @@ async function queuedOn(
     throw new OpsCallError("not_found", "This class type has no such weekly class", { seriesId });
   }
   const known = !isCustomer(ctx);
-  const runs = seriesRuns(series, inWeek);
+  const runs = seriesRuns(series, inWeek, current.record.values.sameSession === true);
   const sessions = page.items
     .map((record) => {
       const n = num(record.values.number) ?? 0;
@@ -3481,7 +3501,7 @@ export const classQueue = defineTool({
       sessionsInWeek = page.items.length;
     }
     const series = (await seriesFor(ctx, input.classTypeId)).filter((s) => s.state !== "ended");
-    const runs = seriesRuns(series, sessionsInWeek);
+    const runs = seriesRuns(series, sessionsInWeek, current?.record.values.sameSession === true);
     return {
       date: day,
       classTypeName: await classTypeName(ctx, input.classTypeId),
@@ -3751,5 +3771,876 @@ export const phaseDelete = defineTool({
     }
     await ctx.ops.call("record.delete", { object: PHASE, id: input.phaseId });
     return { deleted: true, programs: named, replacementId: input.replacementId ?? null };
+  },
+});
+
+// --- The library: blocks and sessions saved once, added to any program (stage 100) ---------------
+
+const libraryKind = z.enum(LIBRARY_KINDS);
+const blocksData = z.array(z.record(z.string(), z.unknown()));
+const libraryItemOut = z.object({
+  id: z.string(),
+  kind: libraryKind,
+  name: z.string(),
+  blocks: blocksData.describe("Its blocks, written as a program's"),
+  savedByName: z.string().nullable(),
+});
+type LibraryItemOut = z.infer<typeof libraryItemOut>;
+type LibraryRead = LibraryShape & { savedByName: string | null };
+
+function libraryItemOf(record: RecordShape): LibraryRead {
+  const kind = text(record.values.kind);
+  return {
+    id: record.id,
+    kind: kind === "session" ? "session" : "block",
+    name: text(record.values.name) ?? record.title ?? "",
+    blocks: ((record.values.content as LibraryContent | null)?.blocks ?? []) as Block[],
+    savedByName: text(record.values.savedByName),
+  };
+}
+const libraryOut = (item: LibraryRead): LibraryItemOut => ({
+  ...item,
+  blocks: item.blocks as unknown as Record<string, unknown>[],
+});
+
+/** The gym's library, by name. */
+async function libraryOf(ctx: ExtensionContext): Promise<LibraryRead[]> {
+  const page = await all(ctx, LIBRARY, undefined, { field: "name", direction: "asc" }, 1000);
+  return page.items.map(libraryItemOf);
+}
+
+const savedBy = (ctx: ExtensionContext) =>
+  ctx.caller?.kind === "staff" ? { savedBy: ctx.caller.userId, savedByName: ctx.caller.name } : {};
+
+export const librarySave = defineTool({
+  description:
+    "Save a block or a whole session of a program to the gym's library, to add to any program " +
+    "later. With no answer, when the library already has one of that kind with the same name " +
+    "(or, failing that, the same exercises), nothing is saved and it is returned as `same` with " +
+    "`identical` saying whether it is written the same: the caller then uses that one (adds its " +
+    'blocks to the program; no call needed), updates it (answer "update" with its itemId: its ' +
+    'blocks are replaced, its name kept), or saves beside it (answer "new", under a name the ' +
+    "library does not have; a taken name is returned as `nameTaken`). Changing the library " +
+    "changes no program: what was added from it is that program's own. Kilograms are kept as " +
+    'written. Example: { kind: "block", name: "Core finisher", blocks: [{ label: "A", ' +
+    "items: [...] }] }",
+  input: z
+    .object({
+      kind: libraryKind,
+      name: z.string().trim().min(1).max(120),
+      blocks: blocksData
+        .min(1)
+        .max(MAX_LIBRARY_BLOCKS)
+        .describe("One block for a block; a session's blocks for a session"),
+      answer: z
+        .enum(["update", "new"])
+        .optional()
+        .describe("What to do when the library already has it; left out, it is asked"),
+      itemId: id.optional().describe('The library item to update (answer "update")'),
+    })
+    .refine((v) => v.kind === "session" || v.blocks.length === 1, {
+      message: "A library block is one block",
+    })
+    .refine((v) => (v.answer === "update") === Boolean(v.itemId), {
+      message: 'Name the item to update (itemId) with answer "update", and only then',
+    }),
+  output: z.object({
+    outcome: z.enum(["saved", "updated", "same", "nameTaken"]),
+    item: libraryItemOut.nullable().describe("The item saved or updated"),
+    same: libraryItemOut.nullable().describe("The library's item it already is"),
+    identical: z.boolean().describe("`same` is written the same, set for set"),
+  }),
+  risk: "write",
+  async handler(input, ctx) {
+    const blocks = lettered(input.blocks as unknown as Block[]);
+    const library = await libraryOf(ctx);
+    if (input.answer === "update") {
+      const target = library.find((item) => item.id === input.itemId);
+      if (!target || target.kind !== input.kind) {
+        throw new OpsCallError("not_found", `The library has no such ${input.kind}`, {
+          itemId: input.itemId,
+        });
+      }
+      const updated = await ctx.ops.call<RecordShape>("record.update", {
+        object: LIBRARY,
+        id: target.id,
+        values: { content: { blocks }, ...savedBy(ctx) },
+      });
+      return {
+        outcome: "updated" as const,
+        item: libraryOut(libraryItemOf(updated)),
+        same: null,
+        identical: false,
+      };
+    }
+    const same = alreadyIn(library, input.kind, input.name, blocks);
+    if (same && input.answer !== "new") {
+      return {
+        outcome: "same" as const,
+        item: null,
+        same: libraryOut(same),
+        identical: sameWritten(same.blocks, blocks),
+      };
+    }
+    if (nameTaken(library, input.kind, input.name)) {
+      const taken = library.find(
+        (item) =>
+          item.kind === input.kind && item.name.trim().toLowerCase() === input.name.toLowerCase(),
+      );
+      return {
+        outcome: "nameTaken" as const,
+        item: null,
+        same: taken ? libraryOut(taken) : null,
+        identical: false,
+      };
+    }
+    const created = await ctx.ops.call<RecordShape>("record.create", {
+      object: LIBRARY,
+      values: { name: input.name, kind: input.kind, content: { blocks }, ...savedBy(ctx) },
+    });
+    return {
+      outcome: "saved" as const,
+      item: libraryOut(libraryItemOf(created)),
+      same: null,
+      identical: false,
+    };
+  },
+});
+
+const foundOut = z.object({
+  id: z.string().describe("Unique in the answer"),
+  type: z.enum(["block", "session", "exercise"]),
+  from: z
+    .enum(["library", "program", "bank"])
+    .describe("The library, a session written in a program, or the exercise bank"),
+  own: z.boolean().describe("A session of the program asked about"),
+  name: z.string(),
+  about: z
+    .string()
+    .nullable()
+    .describe("A library item's exercises; whose program a session is from; null otherwise"),
+  blocks: blocksData.describe("What adding it puts in the session; none for an exercise"),
+  exercise: z
+    .object({ id: z.string(), name: z.string(), measure: z.string().nullable() })
+    .nullable()
+    .describe("The bank exercise, for an exercise"),
+});
+type Found = z.infer<typeof foundOut>;
+
+/** The sessions written in a program, each with its blocks: one per written week and session. */
+function writtenSessions(
+  layout: Layout,
+  phaseName: (phaseId: string) => string | null,
+): { week: number; number: number; name: string | null; where: string | null; blocks: Block[] }[] {
+  const written = layout.weeks.map((week, w) => ({ week, w })).filter(({ week }) => !week.repeat);
+  return written.flatMap(({ week, w }) =>
+    week.sessions.flatMap((session, s) => {
+      if (!session.blocks.length) return [];
+      const run = phaseRunOf(layout, w + 1);
+      const where =
+        written.length < 2
+          ? null
+          : run && run.from === w + 1
+            ? (phaseName(run.phase) ?? `Week ${w + 1}`)
+            : `Week ${w + 1}`;
+      const name = session.name?.trim() || (week.sessions.length > 1 ? `Session ${s + 1}` : null);
+      return [{ week: w + 1, number: s + 1, name, where, blocks: session.blocks }];
+    }),
+  );
+}
+
+const listed = (names: readonly string[], most = 4) =>
+  names.length > most ? `${names.slice(0, most).join(", ")}…` : names.join(", ");
+
+export const libraryFind = defineTool({
+  description:
+    "What can be added to a session of a program, found by what is typed: the library's blocks " +
+    "and sessions, the sessions written in programs (those of the program asked about first, " +
+    "its open session left out), and the bank's exercises. Matches a name that starts with the " +
+    "words, then a name (or, for a session, whose program it is) that has them, then one with " +
+    "such a block or exercise inside. With nothing typed: everything but the exercises. Each " +
+    "comes with the blocks adding it would put in; the caller adds them to its working copy, " +
+    "where they are that program's own. Read-only.",
+  input: z.object({
+    query: z.string().max(80).default(""),
+    programId: id.optional().describe("The program being written: its other sessions come first"),
+    week: z.number().int().min(1).max(52).optional().describe("The open session's written week"),
+    session: z.number().int().min(1).max(14).optional().describe("The open session's number"),
+    limit: z.number().int().min(1).max(100).default(40),
+  }),
+  output: z.object({ results: z.array(foundOut) }),
+  risk: "read",
+  async handler(input, ctx) {
+    const query = input.query.trim();
+    const [library, bank, phases, programs] = await Promise.all([
+      libraryOf(ctx),
+      bankOf(ctx),
+      all(ctx, PHASE, undefined, { field: "order", direction: "asc" }, 200),
+      all(ctx, PROGRAM, undefined, { field: "title", direction: "asc" }, 200),
+    ]);
+    const exerciseName = new Map(bank.map((e) => [e.id, e.name]));
+    const phaseNames = new Map(phases.items.map((p) => [p.id, text(p.values.name)]));
+    const phaseName = (phaseId: string) => phaseNames.get(phaseId) ?? null;
+    const namesIn = (blocks: readonly Block[]) =>
+      exercisesOf(blocks).flatMap((e) => exerciseName.get(e) ?? []);
+    const insideOf = (blocks: readonly Block[]) => [
+      ...blocks.flatMap((b) => (b.name ? [b.name] : [])),
+      ...namesIn(blocks),
+    ];
+    const own = programs.items.find((p) => p.id === input.programId);
+    const kind = own ? text(own.values.kind) : null;
+    const classIds = [...new Set(programs.items.flatMap((p) => text(p.values.classType) ?? []))];
+    const classNames = new Map<string, string | null>();
+    for (const classId of classIds) classNames.set(classId, await classTypeName(ctx, classId));
+
+    const ranked: { found: Found; rank: number; order: number }[] = [];
+    const push = (found: Found, inside: readonly string[], order: number) => {
+      const rank = matchRank(query, { name: found.name, about: found.about, inside });
+      if (rank < 3) ranked.push({ found, rank, order });
+    };
+    // This program's other sessions, first.
+    if (own) {
+      const layout = (own.values.layout ?? { weeks: [] }) as Layout;
+      for (const s of writtenSessions(layout, phaseName)) {
+        if (s.week === input.week && s.number === input.session) continue;
+        push(
+          {
+            id: `own:${s.week}:${s.number}`,
+            type: "session",
+            from: "program",
+            own: true,
+            name: [s.where, s.name ?? `Session ${s.number}`].filter(Boolean).join(", "),
+            about: null,
+            blocks: s.blocks as unknown as Record<string, unknown>[],
+            exercise: null,
+          },
+          insideOf(s.blocks),
+          0,
+        );
+      }
+    }
+    for (const item of library) {
+      push(
+        {
+          id: `library:${item.id}`,
+          type: item.kind,
+          from: "library",
+          own: false,
+          name: item.name,
+          about: listed(namesIn(item.blocks)) || null,
+          blocks: item.blocks as unknown as Record<string, unknown>[],
+          exercise: null,
+        },
+        insideOf(item.blocks),
+        item.kind === "block" ? 1 : 2,
+      );
+    }
+    for (const program of programs.items) {
+      if (program.id === input.programId) continue;
+      if (kind && text(program.values.kind) !== kind) continue;
+      const title = text(program.values.title) ?? program.title ?? "Program";
+      const classId = text(program.values.classType);
+      const layout = (program.values.layout ?? { weeks: [] }) as Layout;
+      for (const s of writtenSessions(layout, phaseName)) {
+        push(
+          {
+            id: `program:${program.id}:${s.week}:${s.number}`,
+            type: "session",
+            from: "program",
+            own: false,
+            name: [title, s.where, s.name].filter(Boolean).join(", "),
+            about: classId ? (classNames.get(classId) ?? null) : null,
+            blocks: s.blocks as unknown as Record<string, unknown>[],
+            exercise: null,
+          },
+          insideOf(s.blocks),
+          3,
+        );
+      }
+    }
+    if (query) {
+      for (const e of bank) {
+        const rank = matchRank(query, { name: e.name });
+        if (rank < 2) {
+          ranked.push({
+            found: {
+              id: `exercise:${e.id}`,
+              type: "exercise",
+              from: "bank",
+              own: false,
+              name: e.name,
+              about: null,
+              blocks: [],
+              exercise: { id: e.id, name: e.name, measure: e.measure ?? null },
+            },
+            rank,
+            order: 4,
+          });
+        }
+      }
+    }
+    // This program's sessions lead; then the best match, a library block before a session before
+    // another program's session before an exercise.
+    ranked.sort(
+      (a, b) => Number(b.found.own) - Number(a.found.own) || a.rank - b.rank || a.order - b.order,
+    );
+    return { results: ranked.slice(0, input.limit).map((r) => r.found) };
+  },
+});
+
+// --- A class's next program (stage 100) ----------------------------------------------------------
+
+const liveQueued = (q: { state: string | null }) =>
+  q.state === "active" || q.state === "generating";
+
+/**
+ * The sessions of a queued class program, written from a published version from `fromWeek` on
+ * (1 the first): each week's sessions made, or rewritten where they stand, and those the version
+ * no longer has removed. Weeks before `fromWeek` are left as they were run. With "Same session
+ * every day" a week has session 1 only.
+ */
+async function fillWeekly(
+  ctx: ExtensionContext,
+  assignment: {
+    id: string;
+    programId: string;
+    classTypeId: string;
+    classTypeName: string | null;
+    startDate: string;
+  },
+  version: { version: number; values: Record<string, unknown> },
+  weeks: number,
+  fromWeek: number,
+): Promise<number> {
+  const layout = version.values.layout as Layout;
+  const same = version.values.sameSession === true;
+  const programTitle = text(version.values.title) ?? "Program";
+  const runWeeks = weeksAsRun(layout).slice(0, weeks);
+  const existing = new Map(
+    (
+      await all(
+        ctx,
+        SESSION,
+        { field: "assignment", op: "eq", value: assignment.id },
+        { field: "date", direction: "asc" },
+        10_000,
+      )
+    ).items.map((s) => [text(s.values.key) ?? s.id, s]),
+  );
+  const saved = await savedWarmups(
+    ctx,
+    runWeeks.flatMap((w) => w.sessions),
+  );
+  const wanted = new Set<string>();
+  const creates: Record<string, unknown>[] = [];
+  let kept = 0;
+  for (const [w, week] of runWeeks.entries()) {
+    const sessions = same ? week.sessions.slice(0, 1) : week.sessions;
+    for (const [position, written] of sessions.entries()) {
+      const key = `${assignment.id}:${w + 1}:${position}`;
+      wanted.add(key);
+      if (w + 1 < fromWeek) continue;
+      const session = withWarmup(written, saved);
+      const values = {
+        name: sessionLabel({
+          classTypeName: assignment.classTypeName,
+          number: position + 1,
+          name: session.name,
+          sessionsInWeek: sessions.length,
+        }),
+        programVersion: version.version,
+        focus: session.focus ?? null,
+        plan: session,
+        programTitle,
+      };
+      const there = existing.get(key);
+      if (there) {
+        await ctx.ops.call("record.update", { object: SESSION, id: there.id, values });
+      } else {
+        creates.push({
+          ...values,
+          assignment: assignment.id,
+          program: assignment.programId,
+          kind: "class",
+          classType: assignment.classTypeId,
+          date: addDays(assignment.startDate, w * 7),
+          week: w + 1,
+          number: position + 1,
+          weekly: true,
+          position,
+          key,
+          ...(assignment.classTypeName ? { classTypeName: assignment.classTypeName } : {}),
+        });
+      }
+    }
+  }
+  for (const [key, record] of existing) {
+    if (wanted.has(key)) {
+      kept += 1;
+      continue;
+    }
+    // A week already run keeps its sessions, whatever the new version holds.
+    if ((num(record.values.week) ?? 0) < fromWeek) {
+      kept += 1;
+      continue;
+    }
+    await ctx.ops.call("record.delete", { object: SESSION, id: record.id });
+  }
+  for (let start = 0; start < creates.length; start += SESSIONS_PER_BATCH) {
+    await ctx.ops.call("record.createMany", {
+      object: SESSION,
+      records: creates.slice(start, start + SESSIONS_PER_BATCH),
+    });
+  }
+  return kept + creates.length;
+}
+
+/** A program's published version, or null when it has never been published. */
+async function publishedOf(
+  ctx: ExtensionContext,
+  programId: string,
+): Promise<{ version: number; values: Record<string, unknown> } | null> {
+  try {
+    return await ctx.ops.call("record.version", { object: PROGRAM, id: programId });
+  } catch (error) {
+    if (error instanceof OpsCallError && error.code === "not_found") return null;
+    throw error;
+  }
+}
+
+/** Whole weeks from a Monday to the day before another. */
+const weeksBetween = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000 / 7);
+
+export const classNext = defineTool({
+  description:
+    "Add a class's next program to its queue from a start week (a Monday): a new program with " +
+    "the name given (title; 8 weeks unless weeks says otherwise, in the gym's first phase, with " +
+    "as many sessions a week as the class's last program), or one already written (programId: " +
+    "used as it is when it is this class's own and in no queue, otherwise a copy made for this " +
+    "class, which does not follow its original). A class has one program at a time: one that " +
+    "starts the same week is refused; one still running that week is ended the week before only " +
+    "with cutShort; and the new one ends the day before a later one starts. A program not yet " +
+    "published waits in the queue with no sessions, and its classes run none, until it is " +
+    "published and x.programs.classRefresh is called. Returns what x.programs.classUnqueue " +
+    "needs to take it back.",
+  input: z
+    .object({
+      classTypeId: id,
+      startDate: date,
+      programId: id.optional().describe("A class program already written"),
+      title: z.string().trim().min(1).max(200).optional().describe("A new program's name"),
+      weeks: z.number().int().min(1).max(MAX_WEEKS).default(8).describe("A new program's length"),
+      cutShort: z
+        .boolean()
+        .optional()
+        .describe("End the program running then the week before this one starts"),
+    })
+    .refine((v) => Boolean(v.programId) !== Boolean(v.title), {
+      message: "Name a program already written (programId) or a new one (title), not both",
+    }),
+  output: z.object({
+    assignmentId: z.string(),
+    programId: z.string(),
+    title: z.string(),
+    startDate: z.string(),
+    endDate: z.string(),
+    weeks: z.number(),
+    published: z.boolean().describe("It has a published version, and its sessions are made"),
+    sessions: z.number(),
+    madeProgram: z.boolean().describe("The program was made by this call: new, or a copy"),
+    shortened: z
+      .object({ assignmentId: z.string(), title: z.string().nullable(), endDate: z.string() })
+      .extend({ was: z.string().nullable().describe("Its last day before") })
+      .nullable()
+      .describe("The program cutShort ended early"),
+  }),
+  risk: "bulk-write",
+  permission: "programs:assign",
+  async handler(input, ctx) {
+    if (mondayOf(input.startDate) !== input.startDate) {
+      throw new OpsCallError(
+        "invalid_input",
+        "A class program starts on a Monday, the first day of its first week",
+        { startDate: input.startDate, monday: mondayOf(input.startDate) },
+      );
+    }
+    const className = await classTypeName(ctx, input.classTypeId);
+    if (className === null) {
+      throw new OpsCallError("not_found", "No such class", { classTypeId: input.classTypeId });
+    }
+    const queue = (await queueOf(ctx, input.classTypeId)).map(queued).filter(liveQueued);
+    const sameStart = queue.find((q) => q.startDate === input.startDate);
+    if (sameStart) {
+      throw new OpsCallError(
+        "invalid_input",
+        `${text(sameStart.record.values.title) ?? "Another program"} starts then: choose another date`,
+        { assignmentId: sameStart.id, startDate: sameStart.startDate },
+      );
+    }
+    const running = queue
+      .filter(
+        (q) => q.startDate < input.startDate && (q.endDate ?? "9999-12-31") >= input.startDate,
+      )
+      .sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
+    if (running && !input.cutShort) {
+      throw new OpsCallError(
+        "invalid_input",
+        `${text(running.record.values.title) ?? "Another program"} runs until ${running.endDate ?? "it ends"}: start after it, or end it the week before (cutShort)`,
+        { assignmentId: running.id, startDate: running.startDate, endDate: running.endDate },
+      );
+    }
+    const after = queue
+      .filter((q) => q.startDate > input.startDate)
+      .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+
+    // The program: one already written, a copy of it for this class, or a new one.
+    let programId: string;
+    let title: string;
+    let madeProgram = false;
+    let written: Layout;
+    if (input.programId) {
+      const source = await ctx.ops.call<RecordShape>("record.get", {
+        object: PROGRAM,
+        id: input.programId,
+      });
+      if (text(source.values.kind) !== "class") {
+        throw new OpsCallError("invalid_input", "Only a class program is queued for a class", {
+          programId: input.programId,
+        });
+      }
+      title = text(source.values.title) ?? source.title ?? "Program";
+      written = (source.values.layout ?? { weeks: [{ sessions: [] }] }) as Layout;
+      const itsQueues = await list(ctx, ASSIGNMENT, {
+        filter: and(
+          { field: "program", op: "eq", value: source.id },
+          { field: "state", op: "in", value: ["generating", "active"] },
+        ),
+        limit: 1,
+      });
+      const own = text(source.values.classType) === input.classTypeId && !itsQueues.items.length;
+      if (own) {
+        programId = source.id;
+      } else {
+        const v = source.values;
+        const copy = await ctx.ops.call<RecordShape>("record.create", {
+          object: PROGRAM,
+          values: {
+            title,
+            kind: "class",
+            classType: input.classTypeId,
+            theme: v.theme ?? null,
+            guidance: v.guidance ?? null,
+            layout: written,
+            ...(v.sameSession === true ? { sameSession: true } : {}),
+            copiedFrom: source.id,
+          },
+        });
+        programId = copy.id;
+        madeProgram = true;
+      }
+    } else {
+      title = input.title as string;
+      // As many sessions a week as the class's last program, so its classes each find theirs.
+      const last = [...queue].sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
+      let perWeek = 1;
+      if (last) {
+        const lastProgram = text(last.record.values.program);
+        if (lastProgram) {
+          const record = await ctx.ops.call<RecordShape>("record.get", {
+            object: PROGRAM,
+            id: lastProgram,
+          });
+          const first = ((record.values.layout ?? null) as Layout | null)?.weeks[0];
+          perWeek = Math.max(1, Math.min(MAX_SESSIONS_PER_WEEK, first?.sessions.length ?? 1));
+        }
+      }
+      const phases = await list(ctx, PHASE, {
+        sort: { field: "order", direction: "asc" },
+        limit: 1,
+      });
+      const phase = phases.items[0]?.id;
+      const blank = () => ({ sessions: Array.from({ length: perWeek }, () => ({ blocks: [] })) });
+      written = {
+        weeks: Array.from({ length: input.weeks }, (_, w) =>
+          phase && w > 0 ? { repeat: true, sessions: [] } : blank(),
+        ),
+        ...(phase ? { phases: [{ phase, from: 1, to: input.weeks }] } : {}),
+      };
+      const made = await ctx.ops.call<RecordShape>("record.create", {
+        object: PROGRAM,
+        values: { title, kind: "class", classType: input.classTypeId, layout: written },
+      });
+      programId = made.id;
+      madeProgram = true;
+    }
+
+    const version = madeProgram ? null : await publishedOf(ctx, programId);
+    const length = ((version?.values.layout as Layout | undefined) ?? written).weeks.length;
+    const room = after ? weeksBetween(input.startDate, after.startDate) : length;
+    const weeks = Math.max(1, Math.min(length, room));
+    const endDate = addDays(input.startDate, weeks * 7 - 1);
+
+    let shortened: {
+      assignmentId: string;
+      title: string | null;
+      endDate: string;
+      was: string | null;
+    } | null = null;
+    if (running) {
+      shortened = {
+        assignmentId: running.id,
+        title: text(running.record.values.title),
+        endDate: addDays(input.startDate, -1),
+        was: running.endDate,
+      };
+      await ctx.ops.call("record.update", {
+        object: ASSIGNMENT,
+        id: running.id,
+        values: { endDate: shortened.endDate },
+      });
+    }
+    const assignment = await ctx.ops.call<RecordShape>("record.create", {
+      object: ASSIGNMENT,
+      values: {
+        title: `${title} for ${className}`,
+        program: programId,
+        ...(version ? { programVersion: version.version } : {}),
+        kind: "class",
+        classType: input.classTypeId,
+        startDate: input.startDate,
+        endDate,
+        weekly: true,
+        ...(version?.values.sameSession === true ? { sameSession: true } : {}),
+        ...(ctx.caller?.kind === "staff"
+          ? { assignedBy: ctx.caller.userId, assignedByName: ctx.caller.name }
+          : {}),
+      },
+    });
+    const sessions = version
+      ? await fillWeekly(
+          ctx,
+          {
+            id: assignment.id,
+            programId,
+            classTypeId: input.classTypeId,
+            classTypeName: className,
+            startDate: input.startDate,
+          },
+          version,
+          weeks,
+          1,
+        )
+      : 0;
+    await ctx.ops.call("record.update", {
+      object: ASSIGNMENT,
+      id: assignment.id,
+      from: "generating",
+      values: { state: "active", sessionCount: sessions },
+    });
+    return {
+      assignmentId: assignment.id,
+      programId,
+      title,
+      startDate: input.startDate,
+      endDate,
+      weeks,
+      published: Boolean(version),
+      sessions,
+      madeProgram,
+      shortened,
+    };
+  },
+});
+
+export const classRefresh = defineTool({
+  description:
+    "Bring a class program's place in its class's queue up to its published version: called " +
+    "after publishing it. For each queue entry of the program that is running or to come, the " +
+    "sessions of this week and the weeks after are rewritten from the published version (made " +
+    "where there were none), the weeks already run are left as they were, and its last day " +
+    "follows the program's length, never past the day before the next program starts. An entry " +
+    "already on that version is left alone. Returns each entry it brought up to date.",
+  input: z.object({
+    programId: id,
+    date: date.optional().describe("The day weeks are counted as run from; default today"),
+  }),
+  output: z.object({
+    programVersion: z.number().nullable().describe("The published version; null when none"),
+    refreshed: z.array(
+      z.object({
+        assignmentId: z.string(),
+        classTypeId: z.string().nullable(),
+        fromWeek: z.number().describe("The first week rewritten"),
+        sessions: z.number(),
+        endDate: z.string(),
+      }),
+    ),
+  }),
+  risk: "bulk-write",
+  permission: "programs:assign",
+  async handler(input, ctx) {
+    const day = input.date ?? todayUtc();
+    const version = await publishedOf(ctx, input.programId);
+    if (!version) return { programVersion: null, refreshed: [] };
+    const entries = await list(ctx, ASSIGNMENT, {
+      filter: and(
+        { field: "program", op: "eq", value: input.programId },
+        { field: "weekly", op: "eq", value: true },
+        { field: "state", op: "in", value: ["generating", "active"] },
+      ),
+      sort: { field: "startDate", direction: "asc" },
+      limit: 50,
+    });
+    const refreshed = [];
+    const length = (version.values.layout as Layout).weeks.length;
+    for (const entry of entries.items) {
+      const start = text(entry.values.startDate) ?? "";
+      const classTypeId = text(entry.values.classType);
+      const ends = text(entry.values.endDate);
+      if (!classTypeId || (ends && ends < day)) continue;
+      if (num(entry.values.programVersion) === version.version) continue;
+      const after = (await queueOf(ctx, classTypeId))
+        .map(queued)
+        .filter((q) => liveQueued(q) && q.startDate > start)
+        .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+      const room = after ? weeksBetween(start, after.startDate) : length;
+      const weeks = Math.max(1, Math.min(length, room));
+      const endDate = addDays(start, weeks * 7 - 1);
+      const fromWeek = Math.max(1, weekOfProgram(start, day) ?? 1);
+      const className = await classTypeName(ctx, classTypeId);
+      const sessions = await fillWeekly(
+        ctx,
+        {
+          id: entry.id,
+          programId: input.programId,
+          classTypeId,
+          classTypeName: className,
+          startDate: start,
+        },
+        version,
+        weeks,
+        fromWeek,
+      );
+      const programTitle = text(version.values.title) ?? "Program";
+      await ctx.ops.call("record.update", {
+        object: ASSIGNMENT,
+        id: entry.id,
+        values: {
+          title: `${programTitle}${className ? ` for ${className}` : ""}`,
+          programVersion: version.version,
+          endDate,
+          sessionCount: sessions,
+          sameSession: version.values.sameSession === true,
+        },
+      });
+      refreshed.push({ assignmentId: entry.id, classTypeId, fromWeek, sessions, endDate });
+    }
+    return { programVersion: version.version, refreshed };
+  },
+});
+
+export const classUnqueue = defineTool({
+  description:
+    "Take a program that has not started out of its class's queue: the way back from " +
+    "x.programs.classNext. Its sessions are removed and its queue entry cancelled. With " +
+    "restore, the program that was cut short for it gets its last day back. With " +
+    "removeProgram, the program itself goes to the Trash, when it has never been published and " +
+    "is in no other queue. Refused once its first week has begun: a program that has started " +
+    "is ended, not taken back.",
+  input: z.object({
+    assignmentId: id,
+    restore: z
+      .object({ assignmentId: id, endDate: date })
+      .optional()
+      .describe("The program cut short for it, and the last day it had"),
+    removeProgram: z.boolean().default(false),
+    date: date.optional().describe("The day it is asked on; default today"),
+  }),
+  output: z.object({
+    removed: z.boolean(),
+    sessions: z.number().describe("Sessions removed"),
+    programRemoved: z.boolean(),
+    restored: z.boolean(),
+  }),
+  risk: "destructive",
+  permission: "programs:assign",
+  async handler(input, ctx) {
+    const day = input.date ?? todayUtc();
+    const entry = await ctx.ops.call<RecordShape>("record.get", {
+      object: ASSIGNMENT,
+      id: input.assignmentId,
+    });
+    const start = text(entry.values.startDate) ?? "";
+    if (entry.values.weekly !== true || !liveQueued({ state: text(entry.values.state) })) {
+      throw new OpsCallError("invalid_input", "This is not a program waiting in a class's queue", {
+        assignmentId: input.assignmentId,
+      });
+    }
+    if (start <= day) {
+      throw new OpsCallError(
+        "invalid_input",
+        "This program has started: a program that has started is ended, not taken back",
+        { startDate: start },
+      );
+    }
+    const sessions = await all(
+      ctx,
+      SESSION,
+      { field: "assignment", op: "eq", value: entry.id },
+      { field: "date", direction: "asc" },
+      10_000,
+    );
+    for (const session of sessions.items) {
+      await ctx.ops.call("record.delete", { object: SESSION, id: session.id });
+    }
+    await ctx.ops.call("record.update", {
+      object: ASSIGNMENT,
+      id: entry.id,
+      values: { state: "cancelled" },
+    });
+    let restored = false;
+    if (input.restore) {
+      const other = await ctx.ops.call<RecordShape>("record.get", {
+        object: ASSIGNMENT,
+        id: input.restore.assignmentId,
+      });
+      // Only the one that ended the day before this started, and never past where it would
+      // meet another program.
+      const sameClass = text(other.values.classType) === text(entry.values.classType);
+      const cut = text(other.values.endDate) === addDays(start, -1);
+      const queue = sameClass
+        ? (await queueOf(ctx, text(entry.values.classType) ?? "")).map(queued).filter(liveQueued)
+        : [];
+      const clash = overlapsOf(
+        queue.filter((q) => q.id !== other.id),
+        text(other.values.startDate) ?? "",
+        input.restore.endDate,
+      );
+      if (sameClass && cut && !clash.length) {
+        await ctx.ops.call("record.update", {
+          object: ASSIGNMENT,
+          id: other.id,
+          values: { endDate: input.restore.endDate },
+        });
+        restored = true;
+      }
+    }
+    let programRemoved = false;
+    const programId = text(entry.values.program);
+    if (input.removeProgram && programId) {
+      const others = await list(ctx, ASSIGNMENT, {
+        filter: and(
+          { field: "program", op: "eq", value: programId },
+          { field: "state", op: "in", value: ["generating", "active", "ended"] },
+        ),
+        limit: 1,
+      });
+      if (!others.items.length && !(await publishedOf(ctx, programId))) {
+        await ctx.ops.call("record.delete", { object: PROGRAM, id: programId });
+        programRemoved = true;
+      }
+    }
+    return { removed: true, sessions: sessions.items.length, programRemoved, restored };
   },
 });

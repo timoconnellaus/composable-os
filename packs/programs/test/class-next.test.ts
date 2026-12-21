@@ -1,0 +1,575 @@
+// A class's next program (stage 100), against the SDK's test host: one program at a time, the
+// next waiting with its start date, a program not yet published waiting with no sessions until
+// it is, taking one back, and "Same session every day".
+import { createTestHost } from "@composable-os/sdk/testing";
+import { describe, expect, it } from "vitest";
+import programs from "../index.ts";
+import type { Layout, Session } from "../layout.ts";
+import { seriesRuns } from "../timetable.ts";
+
+const STAFF = { kind: "staff", userId: "usr_coach", name: "Coach Sam" } as const;
+const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
+const squat = "rec_squat";
+const press = "rec_press";
+
+const session = (name: string | undefined, exercise: string, reps: number): Session => ({
+  ...(name ? { name } : {}),
+  blocks: [
+    {
+      label: "A",
+      items: [
+        { kind: "all", label: "A1", exercises: [{ exercise, sets: [{ kind: "reps", reps }] }] },
+      ],
+    },
+  ],
+});
+
+/** Four weeks of one session. */
+const oneAWeek = (reps = 10): Layout => ({
+  weeks: Array.from({ length: 4 }, () => ({ sessions: [session(undefined, squat, reps)] })),
+});
+/** Two weeks of three sessions. */
+const threeAWeek = (): Layout => ({
+  weeks: Array.from({ length: 2 }, () => ({
+    sessions: [session("Squat", squat, 5), session("Press", press, 5), session("Both", squat, 8)],
+  })),
+});
+
+const series = (id: string, classType: string, weekdays: string[], sessionNumber?: number) => ({
+  id,
+  title: id,
+  classType,
+  weekdays,
+  time: "06:00",
+  firstDate: "2026-01-05",
+  state: "active",
+  ...(sessionNumber ? { "programs.sessionNumber": sessionNumber } : {}),
+});
+
+function hostWith() {
+  return createTestHost(programs, {
+    validate: BOOKINGS,
+    records: {
+      "programs.exercise": [
+        { id: squat, name: "Back squat", measure: "reps" },
+        { id: press, name: "Push press", measure: "reps" },
+      ],
+      "programs.phase": [{ id: "rec_base", name: "Base", colour: "sky", order: 0 }],
+      "programs.program": [
+        {
+          id: "rec_a",
+          title: "Strong start",
+          kind: "class",
+          classType: "rec_bb",
+          layout: oneAWeek(10),
+        },
+        {
+          id: "rec_three",
+          title: "Three days",
+          kind: "class",
+          classType: "rec_bb",
+          layout: threeAWeek(),
+        },
+        {
+          id: "rec_kb",
+          title: "Swings",
+          kind: "class",
+          classType: "rec_bells",
+          layout: oneAWeek(),
+        },
+        { id: "rec_client", title: "Ada's plan", kind: "client", layout: oneAWeek() },
+      ],
+      "bookings.classtype": [
+        { id: "rec_bb", name: "Barbell basics" },
+        { id: "rec_bells", name: "Kettlebells" },
+      ],
+      "bookings.series": [
+        series("mon", "rec_bb", ["mon"]),
+        series("wed", "rec_bb", ["wed"], 2),
+        series("fri", "rec_bb", ["fri"], 3),
+      ],
+    },
+  });
+}
+type Host = ReturnType<typeof hostWith>;
+
+type Next = {
+  assignmentId: string;
+  programId: string;
+  title: string;
+  startDate: string;
+  endDate: string;
+  weeks: number;
+  published: boolean;
+  sessions: number;
+  madeProgram: boolean;
+  shortened: { assignmentId: string; endDate: string; was: string | null } | null;
+};
+const next = (host: Host, input: Record<string, unknown>) =>
+  host.runTool<Next>("classNext", { classTypeId: "rec_bb", ...input }, { caller: STAFF });
+
+type Queue = {
+  current: { assignmentId: string; title: string | null } | null;
+  week: number | null;
+  sessionsInWeek: number;
+  queue: {
+    assignmentId: string;
+    programId: string | null;
+    programVersion: number | null;
+    startDate: string;
+    endDate: string | null;
+    weeks: number | null;
+  }[];
+  series: { seriesId: string; number: number; runs: boolean }[];
+  missing: { seriesId: string }[];
+};
+const queue = (host: Host, date: string) =>
+  host.runTool<Queue>("classQueue", { classTypeId: "rec_bb", date }, { caller: STAFF });
+
+const rows = (host: Host, object: string) => [...(host.records.get(object)?.values() ?? [])];
+const sessionsOf = (host: Host, assignmentId: string) =>
+  rows(host, "programs.session")
+    .filter((s) => s.assignment === assignmentId)
+    .sort((a, b) => Number(a.week) - Number(b.week) || Number(a.number) - Number(b.number));
+
+describe("classNext: a new program by its name", () => {
+  it("makes the program for the class, 8 weeks in the gym's first phase, and queues it with no sessions", async () => {
+    const host = hostWith();
+    const out = await next(host, { title: "Heavy triples", startDate: "2027-02-01" });
+    expect(out).toMatchObject({
+      title: "Heavy triples",
+      startDate: "2027-02-01",
+      endDate: "2027-03-28",
+      weeks: 8,
+      published: false,
+      sessions: 0,
+      madeProgram: true,
+      shortened: null,
+    });
+    const program = host.records.get("programs.program")?.get(out.programId);
+    expect(program).toMatchObject({ title: "Heavy triples", kind: "class", classType: "rec_bb" });
+    const layout = program?.layout as Layout;
+    expect(layout.weeks).toHaveLength(8);
+    expect(layout.weeks[0]).toEqual({ sessions: [{ blocks: [] }] });
+    expect(layout.weeks[7]).toEqual({ repeat: true, sessions: [] });
+    expect(layout.phases).toEqual([{ phase: "rec_base", from: 1, to: 8 }]);
+    const entry = host.records.get("programs.assignment")?.get(out.assignmentId);
+    expect(entry).toMatchObject({
+      title: "Heavy triples for Barbell basics",
+      weekly: true,
+      state: "active",
+      sessionCount: 0,
+      assignedByName: "Coach Sam",
+    });
+    expect(entry?.programVersion).toBeUndefined();
+    // It is in the class's queue, not yet published.
+    const q = await queue(host, "2027-02-03");
+    expect(q.current).toMatchObject({ assignmentId: out.assignmentId });
+    expect(q.queue[0]).toMatchObject({ programVersion: null, weeks: 8 });
+    expect(q.sessionsInWeek).toBe(0);
+  });
+
+  it("takes its length, and as many sessions a week as the class's last program", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_three");
+    await next(host, { programId: "rec_three", startDate: "2027-01-04" });
+    const out = await next(host, { title: "Next block", startDate: "2027-01-18", weeks: 3 });
+    expect(out).toMatchObject({ weeks: 3, endDate: "2027-02-07" });
+    const layout = host.records.get("programs.program")?.get(out.programId)?.layout as Layout;
+    expect(layout.weeks[0]?.sessions).toHaveLength(3);
+  });
+
+  it("starts on a Monday, for a class there is, by a name or a program and not both", async () => {
+    const host = hostWith();
+    await expect(next(host, { title: "x", startDate: "2027-02-03" })).rejects.toMatchObject({
+      code: "invalid_input",
+    });
+    await expect(
+      next(host, { title: "x", startDate: "2027-02-01", classTypeId: "rec_none" }),
+    ).rejects.toMatchObject({ code: "not_found" });
+    await expect(
+      next(host, { title: "x", programId: "rec_a", startDate: "2027-02-01" }),
+    ).rejects.toThrow();
+    await expect(next(host, { startDate: "2027-02-01" })).rejects.toThrow();
+  });
+});
+
+describe("classNext: a program already written", () => {
+  it("the class's own, in no queue, is queued as it is; published, its sessions are made", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_a");
+    const out = await next(host, { programId: "rec_a", startDate: "2027-01-04" });
+    expect(out).toMatchObject({
+      programId: "rec_a",
+      madeProgram: false,
+      published: true,
+      sessions: 4,
+      weeks: 4,
+      endDate: "2027-01-31",
+    });
+    const made = sessionsOf(host, out.assignmentId);
+    expect(made.map((s) => [s.week, s.number, s.date, s.name])).toEqual([
+      [1, 1, "2027-01-04", "Barbell basics"],
+      [2, 1, "2027-01-11", "Barbell basics"],
+      [3, 1, "2027-01-18", "Barbell basics"],
+      [4, 1, "2027-01-25", "Barbell basics"],
+    ]);
+    expect(made[0]).toMatchObject({ weekly: true, programVersion: 1, classType: "rec_bb" });
+  });
+
+  it("another class's, or one already queued, is copied for this class and does not follow it", async () => {
+    const host = hostWith();
+    const other = await next(host, { programId: "rec_kb", startDate: "2027-01-04" });
+    expect(other).toMatchObject({ madeProgram: true, published: false, title: "Swings" });
+    expect(other.programId).not.toBe("rec_kb");
+    expect(host.records.get("programs.program")?.get(other.programId)).toMatchObject({
+      classType: "rec_bb",
+      copiedFrom: "rec_kb",
+      kind: "class",
+    });
+    // The class's own, once it is in the queue, is copied the second time.
+    host.publish("programs.program", "rec_a");
+    const first = await next(host, { programId: "rec_a", startDate: "2027-02-01" });
+    const again = await next(host, { programId: "rec_a", startDate: "2027-03-01" });
+    expect(first.programId).toBe("rec_a");
+    expect(again.programId).not.toBe("rec_a");
+    expect(again.madeProgram).toBe(true);
+  });
+
+  it("only a class program is queued for a class", async () => {
+    const host = hostWith();
+    await expect(
+      next(host, { programId: "rec_client", startDate: "2027-01-04" }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+  });
+});
+
+describe("one program at a time", () => {
+  async function running(host: Host) {
+    host.publish("programs.program", "rec_a");
+    return next(host, { programId: "rec_a", startDate: "2027-01-04" });
+  }
+
+  it("refuses one that starts the week another does", async () => {
+    const host = hostWith();
+    await running(host);
+    await expect(next(host, { title: "Clash", startDate: "2027-01-04" })).rejects.toThrow(
+      /starts then/,
+    );
+  });
+
+  it("refuses one that starts while another runs, unless that one is ended the week before", async () => {
+    const host = hostWith();
+    const first = await running(host);
+    await expect(next(host, { title: "Early", startDate: "2027-01-18" })).rejects.toThrow(
+      /runs until 2027-01-31/,
+    );
+    const out = await next(host, { title: "Early", startDate: "2027-01-18", cutShort: true });
+    expect(out.shortened).toEqual({
+      assignmentId: first.assignmentId,
+      title: "Strong start for Barbell basics",
+      endDate: "2027-01-17",
+      was: "2027-01-31",
+    });
+    expect(host.records.get("programs.assignment")?.get(first.assignmentId)?.endDate).toBe(
+      "2027-01-17",
+    );
+    // The class runs the first on the 15th and the next on the 18th.
+    expect((await queue(host, "2027-01-15")).current?.assignmentId).toBe(first.assignmentId);
+    expect((await queue(host, "2027-01-18")).current?.assignmentId).toBe(out.assignmentId);
+  });
+
+  it("one that starts right after another needs nothing cut, and more than one can wait", async () => {
+    const host = hostWith();
+    await running(host);
+    const second = await next(host, { title: "Second", startDate: "2027-02-01", weeks: 4 });
+    const third = await next(host, { title: "Third", startDate: "2027-03-01", weeks: 4 });
+    expect(second.shortened).toBeNull();
+    expect(third.shortened).toBeNull();
+    const q = await queue(host, "2027-01-04");
+    expect(q.queue.map((e) => e.startDate)).toEqual(["2027-01-04", "2027-02-01", "2027-03-01"]);
+  });
+
+  it("one put in before a later one ends the day before that one starts", async () => {
+    const host = hostWith();
+    await next(host, { title: "Later", startDate: "2027-03-01" });
+    const out = await next(host, { title: "Before", startDate: "2027-02-01" });
+    expect(out).toMatchObject({ weeks: 4, endDate: "2027-02-28" });
+  });
+});
+
+describe("classRefresh: after publishing", () => {
+  it("a program that waited unpublished gets its sessions once it is published", async () => {
+    const host = hostWith();
+    const out = await next(host, { title: "Heavy triples", startDate: "2027-02-01", weeks: 2 });
+    // Nothing published yet: nothing to bring it up to.
+    expect(
+      await host.runTool("classRefresh", { programId: out.programId }, { caller: STAFF }),
+    ).toEqual({ programVersion: null, refreshed: [] });
+    const program = host.records.get("programs.program")?.get(out.programId) as unknown as {
+      layout: Layout;
+    };
+    program.layout = {
+      ...program.layout,
+      weeks: [{ sessions: [session("Triples", squat, 3)] }, { repeat: true, sessions: [] }],
+    };
+    host.publish("programs.program", out.programId);
+    const refreshed = await host.runTool<{
+      programVersion: number;
+      refreshed: { assignmentId: string; fromWeek: number; sessions: number; endDate: string }[];
+    }>("classRefresh", { programId: out.programId, date: "2027-01-10" }, { caller: STAFF });
+    expect(refreshed).toEqual({
+      programVersion: 1,
+      refreshed: [
+        {
+          assignmentId: out.assignmentId,
+          classTypeId: "rec_bb",
+          fromWeek: 1,
+          sessions: 2,
+          endDate: "2027-02-14",
+        },
+      ],
+    });
+    const made = sessionsOf(host, out.assignmentId);
+    expect(made.map((s) => [s.week, s.date, s.name])).toEqual([
+      [1, "2027-02-01", "Barbell basics · Triples"],
+      [2, "2027-02-08", "Barbell basics · Triples"],
+    ]);
+    expect(host.records.get("programs.assignment")?.get(out.assignmentId)).toMatchObject({
+      programVersion: 1,
+      sessionCount: 2,
+    });
+    // Called again on the same version, it changes nothing.
+    const again = await host.runTool<{ refreshed: unknown[] }>(
+      "classRefresh",
+      { programId: out.programId, date: "2027-01-10" },
+      { caller: STAFF },
+    );
+    expect(again.refreshed).toEqual([]);
+  });
+
+  it("a running program's weeks from this one on follow the new version; weeks already run stay", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_a");
+    const out = await next(host, { programId: "rec_a", startDate: "2027-01-04" });
+    const before = sessionsOf(host, out.assignmentId).map((s) => s.id);
+    // Rewritten to 12 reps and three weeks, and published again.
+    const program = host.records.get("programs.program")?.get("rec_a") as unknown as {
+      layout: Layout;
+    };
+    program.layout = { weeks: oneAWeek(12).weeks.slice(0, 3) };
+    host.publish("programs.program", "rec_a");
+    const refreshed = await host.runTool<{
+      refreshed: { fromWeek: number; sessions: number; endDate: string }[];
+    }>("classRefresh", { programId: "rec_a", date: "2027-01-13" }, { caller: STAFF });
+    expect(refreshed.refreshed).toEqual([
+      expect.objectContaining({ fromWeek: 2, sessions: 3, endDate: "2027-01-24" }),
+    ]);
+    const after = sessionsOf(host, out.assignmentId);
+    // Week 4 is gone; weeks 1 to 3 are the same records, so what was logged stays on them.
+    expect(after.map((s) => s.id)).toEqual(before.slice(0, 3));
+    expect(after.map((s) => [s.week, s.programVersion])).toEqual([
+      [1, 1],
+      [2, 2],
+      [3, 2],
+    ]);
+    const reps = (s: Record<string, unknown>) => JSON.stringify(s.plan).match(/"reps":(\d+)/)?.[1];
+    expect(after.map(reps)).toEqual(["10", "12", "12"]);
+  });
+
+  it("a longer version never runs into the next program", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_a");
+    const out = await next(host, { programId: "rec_a", startDate: "2027-01-04" });
+    await next(host, { title: "Second", startDate: "2027-02-01" });
+    const program = host.records.get("programs.program")?.get("rec_a") as unknown as {
+      layout: Layout;
+    };
+    program.layout = { weeks: [...oneAWeek(12).weeks, ...oneAWeek(12).weeks] };
+    host.publish("programs.program", "rec_a");
+    await host.runTool(
+      "classRefresh",
+      { programId: "rec_a", date: "2027-01-01" },
+      { caller: STAFF },
+    );
+    expect(host.records.get("programs.assignment")?.get(out.assignmentId)).toMatchObject({
+      endDate: "2027-01-31",
+      sessionCount: 4,
+    });
+  });
+});
+
+describe("classUnqueue: the way back", () => {
+  it("takes back a program that has not started, with the one cut short for it and the program made", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_a");
+    const first = await next(host, { programId: "rec_a", startDate: "2027-01-04" });
+    const out = await next(host, { title: "Early", startDate: "2027-01-18", cutShort: true });
+    const back = await host.runTool(
+      "classUnqueue",
+      {
+        assignmentId: out.assignmentId,
+        restore: { assignmentId: first.assignmentId, endDate: "2027-01-31" },
+        removeProgram: true,
+        date: "2027-01-05",
+      },
+      { caller: STAFF },
+    );
+    expect(back).toEqual({ removed: true, sessions: 0, programRemoved: true, restored: true });
+    expect(host.records.get("programs.assignment")?.get(out.assignmentId)?.state).toBe("cancelled");
+    expect(host.records.get("programs.assignment")?.get(first.assignmentId)?.endDate).toBe(
+      "2027-01-31",
+    );
+    expect(host.records.get("programs.program")?.has(out.programId)).toBe(false);
+    expect((await queue(host, "2027-01-20")).current?.assignmentId).toBe(first.assignmentId);
+  });
+
+  it("removes its sessions, and keeps a program that is published or queued elsewhere", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_a");
+    const out = await next(host, { programId: "rec_a", startDate: "2027-02-01" });
+    const back = await host.runTool(
+      "classUnqueue",
+      { assignmentId: out.assignmentId, removeProgram: true, date: "2027-01-05" },
+      { caller: STAFF },
+    );
+    expect(back).toEqual({ removed: true, sessions: 4, programRemoved: false, restored: false });
+    expect(sessionsOf(host, out.assignmentId)).toEqual([]);
+    expect(host.records.get("programs.program")?.has("rec_a")).toBe(true);
+  });
+
+  it("refuses a program that has started, and one already taken back", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_a");
+    const out = await next(host, { programId: "rec_a", startDate: "2027-01-04" });
+    await expect(
+      host.runTool(
+        "classUnqueue",
+        { assignmentId: out.assignmentId, date: "2027-01-04" },
+        { caller: STAFF },
+      ),
+    ).rejects.toThrow(/has started/);
+    await host.runTool(
+      "classUnqueue",
+      { assignmentId: out.assignmentId, date: "2027-01-01" },
+      { caller: STAFF },
+    );
+    await expect(
+      host.runTool(
+        "classUnqueue",
+        { assignmentId: out.assignmentId, date: "2027-01-01" },
+        { caller: STAFF },
+      ),
+    ).rejects.toThrow(/not a program waiting/);
+  });
+});
+
+describe("Same session every day", () => {
+  it("every class runs session 1, whatever number its timetable line names", () => {
+    const lines = [
+      { id: "mon", sessionNumber: null },
+      { id: "wed", sessionNumber: 2 },
+      { id: "fri", sessionNumber: 3 },
+    ].map((s) => ({
+      ...s,
+      title: s.id,
+      classType: "rec_bb",
+      weekdays: [s.id],
+      time: "06:00",
+      firstDate: null,
+      lastDate: null,
+      state: "active",
+    }));
+    expect(seriesRuns(lines, 1).map((r) => r.runs)).toEqual([true, false, false]);
+    expect(seriesRuns(lines, 1, true).map((r) => [r.number, r.runs])).toEqual([
+      [1, true],
+      [1, true],
+      [1, true],
+    ]);
+  });
+
+  it("a program with it on is queued with session 1 only, and all the class's classes run it", async () => {
+    const host = hostWith();
+    const program = host.records.get("programs.program")?.get("rec_three") as Record<
+      string,
+      unknown
+    >;
+    program.sameSession = true;
+    host.publish("programs.program", "rec_three");
+    const out = await next(host, { programId: "rec_three", startDate: "2027-01-04" });
+    expect(out.sessions).toBe(2);
+    expect(sessionsOf(host, out.assignmentId).map((s) => [s.week, s.number, s.name])).toEqual([
+      [1, 1, "Barbell basics · Squat"],
+      [2, 1, "Barbell basics · Squat"],
+    ]);
+    expect(host.records.get("programs.assignment")?.get(out.assignmentId)?.sameSession).toBe(true);
+    const q = await queue(host, "2027-01-06");
+    expect(q.series.map((s) => [s.seriesId, s.number, s.runs])).toEqual([
+      ["mon", 1, true],
+      ["wed", 1, true],
+      ["fri", 1, true],
+    ]);
+    expect(q.missing).toEqual([]);
+    // Wednesday's class, which names session 2, runs session 1.
+    const today = await host.runTool<{ sessions: { number: number; series: string[] }[] }>(
+      "classToday",
+      { classTypeId: "rec_bb", date: "2027-01-06" },
+      { caller: STAFF },
+    );
+    expect(today.sessions.map((s) => [s.number, s.series])).toEqual([[1, ["wed"]]]);
+  });
+
+  it("without it, each class runs its own number, and assign keeps every session", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_three");
+    const out = await next(host, { programId: "rec_three", startDate: "2027-01-04" });
+    expect(out.sessions).toBe(6);
+    const today = await host.runTool<{ sessions: { number: number; series: string[] }[] }>(
+      "classToday",
+      { classTypeId: "rec_bb", date: "2027-01-06" },
+      { caller: STAFF },
+    );
+    expect(today.sessions.map((s) => [s.number, s.series])).toEqual([[2, ["wed"]]]);
+  });
+
+  it("turned on and published again, a running program's weeks to come drop to session 1", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_three");
+    const out = await next(host, { programId: "rec_three", startDate: "2027-01-04" });
+    const program = host.records.get("programs.program")?.get("rec_three") as Record<
+      string,
+      unknown
+    >;
+    program.sameSession = true;
+    host.publish("programs.program", "rec_three");
+    await host.runTool(
+      "classRefresh",
+      { programId: "rec_three", date: "2027-01-12" },
+      { caller: STAFF },
+    );
+    expect(sessionsOf(host, out.assignmentId).map((s) => [s.week, s.number])).toEqual([
+      [1, 1],
+      [1, 2],
+      [1, 3],
+      [2, 1],
+    ]);
+    expect(host.records.get("programs.assignment")?.get(out.assignmentId)?.sameSession).toBe(true);
+  });
+
+  it("assign queues a program with it on the same way", async () => {
+    const host = hostWith();
+    const program = host.records.get("programs.program")?.get("rec_three") as Record<
+      string,
+      unknown
+    >;
+    program.sameSession = true;
+    host.publish("programs.program", "rec_three");
+    const out = await host.runTool<{ assignmentId: string; sessions: number }>(
+      "assign",
+      { programId: "rec_three", classTypeId: "rec_bb", startDate: "2027-01-04" },
+      { caller: STAFF },
+    );
+    expect(out.sessions).toBe(2);
+    expect(host.records.get("programs.assignment")?.get(out.assignmentId)?.sameSession).toBe(true);
+  });
+});

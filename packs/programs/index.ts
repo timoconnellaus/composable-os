@@ -23,6 +23,7 @@ import { programsDashboards } from "./dashboards.ts";
 import { EXERCISE_OPTIONS } from "./exercise-options.ts";
 import {
   LAYOUT_SCHEMA,
+  LIBRARY_SCHEMA,
   PROGRESSION_LEVELS_SCHEMA,
   SESSION_PLAN_SCHEMA,
   WARMUP_SCHEMA,
@@ -32,8 +33,11 @@ import {
   assign,
   bankUsage,
   classMove,
+  classNext,
   classQueue,
+  classRefresh,
   classToday,
+  classUnqueue,
   draft,
   exercisesUpsert,
   history,
@@ -42,6 +46,8 @@ import {
   levelPick,
   levelSet,
   levels,
+  libraryFind,
+  librarySave,
   logAdd,
   logRemove,
   logUpdate,
@@ -306,6 +312,15 @@ export default defineExtension({
             { value: "first", label: "Everyone at level 1" },
           ],
         },
+        // A class that does one session all week (stage 100, the owner, 2026-12-20): every class
+        // runs session 1, whatever number its timetable line names.
+        sameSession: {
+          type: "boolean",
+          label: "Same session every day",
+          description:
+            "A class program: every class of the week runs session 1, whatever number its " +
+            "timetable line names.",
+        },
         // Reuse (decision 39): the program it was copied from, and whether it is in the library.
         copiedFrom: { type: "relation", label: "Copied from", to: "programs.program" },
         library: {
@@ -357,6 +372,7 @@ export default defineExtension({
           "sessionsPerWeek",
           "where",
           "startLevel",
+          "sameSession",
         ],
       },
       // `x.programs.programSave` with a key: one live program per key, however many run at once.
@@ -397,6 +413,9 @@ export default defineExtension({
             "A class program in its class type's queue: each weekly class runs the session its " +
             "timetable line names, from the start week until the next program starts.",
         },
+        // The program's "Same session every day" as it was queued (stage 100): every class runs
+        // session 1.
+        sameSession: { type: "boolean", label: "Same session every day", readOnly: true },
         // An online program's (stage 93 step 19): its sessions are done in order on any day, and
         // how a person's starting level is set, as the assigned version had it.
         numbered: { type: "boolean", label: "Done in order", readOnly: true },
@@ -460,6 +479,7 @@ export default defineExtension({
           "numbered",
           "startLevel",
           "weekly",
+          "sameSession",
         ],
         write: [],
       },
@@ -473,6 +493,7 @@ export default defineExtension({
           "endDate",
           "state",
           "weekly",
+          "sameSession",
         ],
         when: { field: "kind", in: ["class"] },
       },
@@ -824,6 +845,46 @@ export default defineExtension({
       },
       signedIn: { read: ["name", "content"] },
     },
+    // The library (stage 100): a block or a whole session saved once and added to any program.
+    // What is added is the program's own from then on; changing the library changes no program.
+    libraryitem: {
+      label: "Library item",
+      plural: "Library",
+      icon: "library",
+      titleField: "name",
+      byHand: { label: "New block", fields: ["name", "kind", "content"] },
+      description:
+        "A block or a whole session saved to the gym's library, to add to any program. What is " +
+        "added is that program's own from then on: changing the library changes no program.",
+      place: { key: "programs", order: 29 },
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        kind: {
+          type: "select",
+          label: "Kind",
+          required: true,
+          default: "block",
+          options: [
+            { value: "block", label: "Block" },
+            { value: "session", label: "Session" },
+          ],
+        },
+        content: {
+          type: "document",
+          label: "Blocks",
+          required: true,
+          description:
+            "Its blocks, written as a program's: one for a block, a session's for a session.",
+          schema: LIBRARY_SCHEMA,
+          maxBytes: 131_072,
+        },
+        savedBy: { type: "user", label: "Saved by (coach)" },
+        savedByName: { type: "text", label: "Saved by", snapshotOf: "savedBy" },
+      },
+      // Two blocks, or two sessions, never share a name.
+      unique: [{ fields: ["kind", "name"] }],
+      indexes: [["kind"]],
+    },
     log: {
       label: "Logged set",
       plural: "Logged sets",
@@ -1145,6 +1206,11 @@ export default defineExtension({
     classMove,
     phaseList,
     phaseDelete,
+    librarySave,
+    libraryFind,
+    classNext,
+    classRefresh,
+    classUnqueue,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,

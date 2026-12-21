@@ -486,7 +486,9 @@ const BLOCK: DocumentObjectNode = {
         "How the load or reps change across the rounds, shown to everyone: Pyramid loading: " +
         "Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps",
     },
-    items: { type: "array", min: 1, max: 12, unique: "label", of: { type: "use", def: "item" } },
+    // A block may stand empty while it is being written (stage 100): one added by its name alone
+    // gets its exercises next.
+    items: { type: "array", max: 12, unique: "label", of: { type: "use", def: "item" } },
     notes: NOTES,
   },
 };
@@ -618,6 +620,20 @@ export const WARMUP_SCHEMA: DocumentSchema = {
         optional: true,
         of: { type: "use", def: "prescription" },
       },
+    },
+  },
+};
+
+/**
+ * A library item's content (`programs.libraryitem.content`, stage 100): `{ blocks }`, one block or
+ * a whole session's, written as a program's are.
+ */
+export const LIBRARY_SCHEMA: DocumentSchema = {
+  defs: DEFS,
+  root: {
+    type: "object",
+    fields: {
+      blocks: { type: "array", max: 10, unique: "label", of: { type: "use", def: "block" } },
     },
   },
 };
