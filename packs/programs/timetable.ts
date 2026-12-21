@@ -166,10 +166,11 @@ export function seriesRuns(
  * How many classes run each session of a queued class program from `from` for `days` days: each
  * live weekly class of its class type, on each date it makes a class, runs the session its number
  * names in the week that date falls in. What chart F weights a class program by, session by
- * session (a number the week lacks counts nowhere).
+ * session (a number the week lacks counts nowhere). A program with "Same session every day"
+ * (stage 100) counts every class at session 1, whatever number the class names.
  */
 export function classSessionCounts(
-  program: { startDate: string; endDate: string | null; layout: Layout },
+  program: { startDate: string; endDate: string | null; layout: Layout; sameSession?: boolean },
   series: readonly SeriesShape[],
   from: string,
   days = 28,
@@ -184,7 +185,7 @@ export function classSessionCounts(
     if (!week || !sessions) continue;
     for (const s of series) {
       if (!runsOn(s, date)) continue;
-      const number = sessionNumberOf(s);
+      const number = program.sameSession ? 1 : sessionNumberOf(s);
       if (number > sessions) continue;
       const key = `${week}:${number}`;
       const at = counts.get(key) ?? { week, number, classes: 0 };

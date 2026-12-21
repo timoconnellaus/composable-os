@@ -806,5 +806,21 @@ describe("the timetable's words and coverage", () => {
       { week: 2, number: 1, classes: 1 },
       { week: 2, number: 2, classes: 1 },
     ]);
+    // "Same session every day": every class counts at session 1, the Sunday one too, though it
+    // names a session the week lacks.
+    const same = classSessionCounts(
+      {
+        startDate: "2027-01-04",
+        endDate: "2027-01-17",
+        layout: handstands(),
+        sameSession: true,
+      },
+      [shape("tue", ["tue"], null), shape("thu", ["thu"], 2), shape("sun", ["sun"], 4)],
+      "2027-01-04",
+    );
+    expect(same).toEqual([
+      { week: 1, number: 1, classes: 3 },
+      { week: 2, number: 1, classes: 3 },
+    ]);
   });
 });
