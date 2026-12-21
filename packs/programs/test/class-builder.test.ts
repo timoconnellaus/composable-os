@@ -424,9 +424,10 @@ describe("a progression's levels (decision 51)", () => {
 
 describe("the exercise picker (issue #910)", () => {
   it("an exercise under both Recent and All is one choice, added once", () => {
-    const fromRecent = { kind: "exercise" as const, id: "ex_hollow", list: "recent" };
-    const fromAll = { kind: "exercise" as const, id: "ex_hollow", list: "all" };
-    const ladder = { kind: "progression" as const, id: "ex_hollow", list: "all" };
+    type Row = { kind: "exercise" | "progression"; id: string; list: string };
+    const fromRecent: Row = { kind: "exercise", id: "ex_hollow", list: "recent" };
+    const fromAll: Row = { kind: "exercise", id: "ex_hollow", list: "all" };
+    const ladder: Row = { kind: "progression", id: "ex_hollow", list: "all" };
     expect(pickerKey(fromRecent)).toBe(pickerKey(fromAll));
     const once = pickerTick([], fromRecent);
     // Ticked under Recent, it shows ticked under All, and pressing it there unticks it.
