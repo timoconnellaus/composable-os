@@ -1,8 +1,8 @@
 // The member's bookings on the gym's site (stage 96 step 8): each row's button is named with the
 // words it shows, then the class (WCAG 2.5.3), so a member who says what they see can press it.
 import { describe, expect, it } from "vitest";
-import { myBookingsProps } from "../blocks/bookings-timetable/my-bookings.tsx";
-import type { MyBooking } from "../client/index.ts";
+import { myBookingsProps } from "../../blocks/bookings-timetable/my-bookings.tsx";
+import type { MyBooking } from "../../client/index.ts";
 
 const booking = (id: string, state: string, title: string) =>
   ({
