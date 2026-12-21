@@ -154,6 +154,60 @@ describe("pgvector", () => {
     true,
   );
 
+  // Issue #923: on the HNSW index, pgvector 0.8 reads ef_search (40) candidates and then filters
+  // them unless its iterative scan is on. Half the rows are one object and all of them nearer
+  // than the other half, so the planner takes the index, and a filter to the other object found
+  // none of its rows among the 40.
+  it("fills a filtered query from the index when the nearest rows are another object's", async () => {
+    await rawSql.run("DELETE FROM core_vectors");
+    const store = pgvectorStore(db);
+    let seed = 923;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648 - 0.5;
+    };
+    const rows = 2000;
+    const vectors = Array.from({ length: rows }, () =>
+      Array.from({ length: VECTOR_DIMENSIONS }, () => Math.round(random() * 1e4) / 1e4),
+    );
+    const target = vectors[0] ?? [];
+    const cos = (v: number[]) => {
+      let dot = 0;
+      let a = 0;
+      let b = 0;
+      v.forEach((x, i) => {
+        const y = target[i] ?? 0;
+        dot += x * y;
+        a += x * x;
+        b += y * y;
+      });
+      return dot / Math.sqrt(a * b);
+    };
+    const nearest = vectors
+      .map((v, i) => ({ i, score: cos(v) }))
+      .sort((x, y) => y.score - x.score)
+      .map(({ i }) => i);
+    const near = new Set(nearest.slice(0, rows / 2));
+    const entries = vectors.map((v, i) =>
+      entry(`v${i}`, near.has(i) ? "person" : "organisation", v),
+    );
+    for (let at = 0; at < entries.length; at += 200) {
+      await store.upsert(entries.slice(at, at + 200));
+    }
+    await rawSql.run("ANALYZE core_vectors");
+    const plan = await rawSql.all<{ "QUERY PLAN": string }>(
+      "EXPLAIN SELECT vector_id FROM core_vectors WHERE object_type IN ('organisation') ORDER BY embedding <=> (SELECT embedding FROM core_vectors WHERE vector_id = 'person:v0'), vector_id LIMIT 10",
+    );
+    expect(plan.map((line) => line["QUERY PLAN"]).join("\n")).toContain("core_vectors_embedding");
+
+    const found = await store.query(target, { topK: 10, objects: ["organisation"] });
+    expect(found).toHaveLength(10);
+    expect(found.every((m) => m.object === "organisation")).toBe(true);
+    const scores = found.map((m) => m.score);
+    expect(scores).toEqual([...scores].sort((x, y) => y - x));
+    await rawSql.run("DELETE FROM core_vectors");
+  });
+
   it("keeps two clients' vectors in their own schemas: a query for one never returns the other's", async () => {
     const other = secondDatabase("other-client");
     await other.ready();
