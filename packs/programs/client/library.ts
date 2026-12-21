@@ -55,6 +55,28 @@ export function insertBlocks(
   };
 }
 
+/**
+ * What one add puts into a session: as many of the blocks as the session has room for, before
+ * the block at `at`. `left` is how many did not fit. Null when nothing goes in (no blocks to add,
+ * or a full session), so nothing is recorded as added.
+ */
+export function addInto(
+  session: Session,
+  at: number,
+  blocks: readonly Block[],
+  noLoads = false,
+): { session: Session; at: number; count: number; left: number } | null {
+  const fits = blocks.slice(0, roomFor(session));
+  if (!fits.length) return null;
+  const place = Math.max(0, Math.min(at, session.blocks.length));
+  return {
+    session: insertBlocks(session, place, fits, noLoads),
+    at: place,
+    count: fits.length,
+    left: blocks.length - fits.length,
+  };
+}
+
 /** A session without `count` of its blocks from `at`: what one Undo takes out. */
 export function removeBlocks(session: Session, at: number, count: number): Session {
   return {
@@ -92,14 +114,14 @@ export interface Added {
 }
 
 /** The adds still in place after one of them is taken out: those after it move up. */
-export function withoutAdded(adds: readonly Added[], gone: Added): Added[] {
+export function withoutAdded<A extends Added>(adds: readonly A[], gone: A): A[] {
   return adds
     .filter((a) => a !== gone)
     .map((a) => (a.at > gone.at ? { ...a, at: a.at - gone.count } : a));
 }
 
 /** The adds after another goes in at `at`: those at or after it move down. */
-export function withAdded(adds: readonly Added[], next: Added): Added[] {
+export function withAdded<A extends Added>(adds: readonly A[], next: A): A[] {
   return [...adds.map((a) => (a.at >= next.at ? { ...a, at: a.at + next.count } : a)), next];
 }
 

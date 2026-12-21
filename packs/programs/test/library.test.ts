@@ -3,7 +3,18 @@
 import { validateDocument } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
-import { addsKept, insertBlocks, removeBlocks, sameAs, setsApart } from "../client/library.ts";
+import {
+  addInto,
+  addsKept,
+  blankBlock,
+  insertBlocks,
+  MAX_SESSION_BLOCKS,
+  removeBlocks,
+  sameAs,
+  setsApart,
+  withAdded,
+  withoutAdded,
+} from "../client/library.ts";
 import programs from "../index.ts";
 import { type Block, LAYOUT_SCHEMA, type Layout, LIBRARY_SCHEMA } from "../layout.ts";
 import {
@@ -136,6 +147,73 @@ describe("the library's pure functions", () => {
       { at: 2, count: 1 },
     ];
     expect(addsKept(both, twice.blocks, twice.blocks)).toEqual(both);
+  });
+
+  it("blocks go in at a place and come out again, lettered where they stand, the session's own left as they were", () => {
+    const session = { name: "Day 1", blocks: lettered([legs(), core()]) };
+    const put = insertBlocks(session, 1, [block("Warm-up", [deadbug], 5, "Z")]);
+    expect(put.name).toBe("Day 1");
+    expect(put.blocks.map((b) => [b.label, b.name])).toEqual([
+      ["A", "Squats"],
+      ["B", "Warm-up"],
+      ["C", "Core finisher"],
+    ]);
+    // A place past the end is the end; before the start, the start.
+    expect(insertBlocks(session, 99, [block("Last", [swing])]).blocks.at(-1)?.name).toBe("Last");
+    expect(insertBlocks(session, -3, [block("First", [swing])]).blocks[0]?.name).toBe("First");
+    // What went in is its own: writing in it does not write in what it came from.
+    const source = [block("Warm-up", [deadbug], 5)];
+    const copyOf = insertBlocks(session, 0, source).blocks[0];
+    expect(copyOf).not.toBe(source[0]);
+    expect(copyOf?.items).not.toBe(source[0]?.items);
+    // Taken out again: the session as it was.
+    expect(removeBlocks(put, 1, 1)).toEqual(session);
+    expect(removeBlocks(put, 0, 2).blocks.map((b) => [b.label, b.name])).toEqual([
+      ["A", "Core finisher"],
+    ]);
+    expect(removeBlocks(session, 5, 1)).toEqual(session);
+  });
+
+  it("an add puts in what fits and says what did not; nothing to add, or no room, adds nothing", () => {
+    const eight = {
+      blocks: lettered(Array.from({ length: MAX_SESSION_BLOCKS - 2 }, () => legs())),
+    };
+    const four = [core(), core(), core(), core()];
+    const put = addInto(eight, 3, four);
+    expect(put).toMatchObject({ at: 3, count: 2, left: 2 });
+    expect(put?.session.blocks).toHaveLength(MAX_SESSION_BLOCKS);
+    expect(put?.session.blocks.slice(3, 5).map((b) => b.name)).toEqual([
+      "Core finisher",
+      "Core finisher",
+    ]);
+    expect(addInto(eight, 99, [core()])).toMatchObject({ at: 8, count: 1, left: 0 });
+    // A library item with no blocks: no add is made, so no row gets its Undo.
+    expect(addInto(eight, 0, [])).toBeNull();
+    const full = { blocks: lettered(Array.from({ length: MAX_SESSION_BLOCKS }, () => legs())) };
+    expect(addInto(full, 0, [core()])).toBeNull();
+  });
+
+  it("the adds still on their rows move with what goes in and comes out around them", () => {
+    const first = { at: 1, count: 2 };
+    const later = { at: 5, count: 1 };
+    // Another add before them moves both down; one at the end moves neither.
+    expect(withAdded([first, later], { at: 0, count: 3 })).toEqual([
+      { at: 4, count: 2 },
+      { at: 8, count: 1 },
+      { at: 0, count: 3 },
+    ]);
+    expect(withAdded([first], { at: 9, count: 1 })).toEqual([first, { at: 9, count: 1 }]);
+    // An add at another's own place goes in before it.
+    expect(withAdded([first], { at: 1, count: 1 })[0]).toEqual({ at: 2, count: 2 });
+    // One taken out: those after it move up, those before stay.
+    expect(withoutAdded([first, later], first)).toEqual([{ at: 3, count: 1 }]);
+    expect(withoutAdded([first, later], later)).toEqual([first]);
+  });
+
+  it("a new block takes its name, cut to 60 letters, and none when nothing is typed", () => {
+    expect(blankBlock("  Finisher ")).toEqual({ label: "", name: "Finisher", items: [] });
+    expect(blankBlock("   ")).toEqual({ label: "", items: [] });
+    expect(blankBlock("x".repeat(80)).name).toHaveLength(60);
   });
 
   it("letters blocks and their cards in order", () => {
@@ -437,7 +515,9 @@ describe("libraryFind", () => {
     const many = hostWith(library);
     for (let n = 0; n < 240; n++) {
       const key = String(n).padStart(3, "0");
-      many.records.get("bookings.classtype")?.set(`rec_c${key}`, { id: `rec_c${key}`, name: `Class ${key}` });
+      many.records
+        .get("bookings.classtype")
+        ?.set(`rec_c${key}`, { id: `rec_c${key}`, name: `Class ${key}` });
       many.records.get("programs.program")?.set(`rec_p${key}`, {
         id: `rec_p${key}`,
         title: `A program ${key}`,

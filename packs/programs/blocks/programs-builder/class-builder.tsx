@@ -13,6 +13,7 @@
 import { formatDay, monthName } from "@composable-os/client";
 import {
   type Added,
+  addInto,
   addSession,
   addsKept,
   addWeek,
@@ -24,8 +25,8 @@ import {
   emptyBlocks,
   emptyBlockWords,
   exercisesIn,
-  insertBlocks,
   type Layout,
+  MAX_SESSION_BLOCKS,
   makeWeekDifferent,
   moveBlock,
   moveCard,
@@ -54,6 +55,7 @@ import {
   undoStack,
   type WeekTile,
   weekTiles,
+  withAdded,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import {
@@ -418,38 +420,42 @@ export function ClassBuilder({
               ),
             ]
           : found.blocks;
-    const place = Math.min(at ?? blockCount, blockCount);
-    // A session holds ten blocks: what does not fit is not added.
-    const room = Math.max(0, 10 - blockCount);
-    if (!room) {
-      setSaid(t("gym.programs.palette.full"));
-      setToast(t("gym.programs.palette.full"));
+    // A library item with no blocks adds nothing, and records no add.
+    if (!blocks.length) return;
+    // A class program's sets are written without loads (ADR 1300).
+    const put = addInto(session, at ?? blockCount, blocks, true);
+    if (!put) {
+      const full = t("gym.programs.palette.full", { max: MAX_SESSION_BLOCKS });
+      setSaid(full);
+      setToast(full);
       return;
     }
-    const fits = blocks.slice(0, room);
-    // A class program's sets are written without loads (ADR 1300).
-    const next = insertBlocks(session, place, fits, true);
+    const { at: place, count } = put;
     const l = clone(layout);
     const target = l.weeks[written];
     if (!target) return;
-    target.sessions[sessionIndex] = next;
+    target.sessions[sessionIndex] = put.session;
     const pushed = pushEdit(base, { layout: l, title }, changeWords.added(found.name));
     setStack(pushed);
     copy.change(l);
-    const made: AddMade = {
-      at: place,
-      count: fits.length,
-      step: pushed.past.length,
-      name: found.name,
-    };
-    setAdds([...adds.map((a) => (a.at >= place ? { ...a, at: a.at + fits.length } : a)), made]);
-    setLit(fits.map((_, i) => place + i));
-    setAt(place + fits.length);
+    const made: AddMade = { at: place, count, step: pushed.past.length, name: found.name };
+    setAdds(withAdded(adds, made));
+    setLit(Array.from({ length: count }, (_, i) => place + i));
+    setAt(place + count);
     setQuery("");
-    setSaid(changeWords.added(found.name));
+    // Some of a session did not fit: the coach is told how much of it went in.
+    const cut = put.left
+      ? t("gym.programs.palette.cut", {
+          count,
+          total: count + put.left,
+          max: MAX_SESSION_BLOCKS,
+        })
+      : null;
+    setSaid(cut ?? changeWords.added(found.name));
+    if (cut) setToast(cut);
     if (!more) {
       setAdding(false);
-      restOn(place + fits.length);
+      restOn(place + count);
     } else if (typeof matchMedia === "function" && matchMedia("(pointer: fine)").matches)
       // On a phone this would bring the keyboard back up over the program.
       root.current?.querySelector<HTMLInputElement>("[data-palette] input")?.focus();
