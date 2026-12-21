@@ -54,6 +54,7 @@ const ok = {
   label: "Front desk",
   block: "desk-front",
   export: "FrontDesk",
+  width: "narrow",
   place: { key: "frontDesk", order: 10 },
   opens: ["day", "book"],
 };
@@ -258,6 +259,22 @@ describe("a pack's screens (ADR 0660)", () => {
   it("a place with no name of its own reads as its key's words", () => {
     expect(placeLabel("people")).toBe("People");
     expect(placeLabel("frontDesk")).toBe("Front desk");
+  });
+
+  it("names its page width, one of the three (ADR 1316)", () => {
+    for (const width of ["wide", "standard", "narrow"]) {
+      expect(issues({ front: { ...ok, width } })).toEqual([]);
+      expect(toManifest(pack({ front: { ...ok, width } })).screens?.front?.width).toBe(width);
+    }
+    // A screen that names none (a pack written before the rule) is told what to write.
+    const { width: _none, ...before } = ok;
+    const [missing, ...rest] = issues({ front: before });
+    expect(missing).toMatch(/^screens\.front\.width: A screen names its page width: "wide"/);
+    expect(rest).toEqual([]);
+    // A width from before the three, or any other word, is refused by the schema.
+    expect(issues({ front: { ...ok, width: "fluid" } }).join("\n")).toMatch(
+      /^screens\.front\.width: /,
+    );
   });
 
   it("refuses a bad key and fields it does not know", () => {

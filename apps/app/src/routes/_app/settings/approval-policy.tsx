@@ -40,6 +40,7 @@ import { FloorTable, GateMatrixTable } from "#/components/settings/gate-matrix";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/approval-policy")({
+  staticData: { pageWidth: "narrow" },
   component: ApprovalPolicyPage,
 });
 
@@ -95,7 +96,6 @@ function ApprovalPolicyPage() {
   return (
     <PageLayout
       title="Approval policy"
-      width="lg"
       back={{ to: "/settings", label: "Settings" }}
       description="How much the in-app assistant, external AI clients and automations may do before a person reviews it. People using the app are limited only by their role."
       footer={

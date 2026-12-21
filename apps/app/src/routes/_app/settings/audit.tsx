@@ -29,6 +29,7 @@ import { useDebounced } from "#/lib/use-debounced";
 import { useUsers } from "#/lib/users-adapter";
 
 export const Route = createFileRoute("/_app/settings/audit")({
+  staticData: { pageWidth: "standard" },
   validateSearch: (search: Record<string, unknown>): { pendingActionId?: string } =>
     typeof search.pendingActionId === "string" && /^pac_[\w-]{1,60}$/.test(search.pendingActionId)
       ? { pendingActionId: search.pendingActionId }
@@ -87,7 +88,7 @@ function AuditPage() {
   const { isAdmin } = Route.useRouteContext();
   if (!isAdmin) {
     return (
-      <PageLayout title="Audit log" width="xl" back={{ to: "/settings", label: "Settings" }}>
+      <PageLayout title="Audit log" back={{ to: "/settings", label: "Settings" }}>
         <EmptyState icon={LockIcon} title="Admins only" description="Ask an admin for access." />
       </PageLayout>
     );
@@ -180,7 +181,6 @@ function AuditLog() {
   return (
     <PageLayout
       title="Audit log"
-      width="xl"
       back={{ to: "/settings", label: "Settings" }}
       count={
         <PageCount

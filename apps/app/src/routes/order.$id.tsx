@@ -15,6 +15,7 @@ import {
 } from "@composable-os/ui/components/card";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { pageWidthClass } from "@composable-os/ui/components/page-layout";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   Table,
@@ -114,7 +115,7 @@ function GuestOrderPage() {
 
   return (
     <div className="flex min-h-svh justify-center px-4 py-8 sm:items-center sm:p-6">
-      <div className="w-full max-w-lg">
+      <div className={pageWidthClass("narrow")}>
         {!token || (result && !result.ok && result.error.code === "not_found") ? (
           <Shell title="Your order">
             <Alert data-testid="guest-invalid">

@@ -7,6 +7,8 @@
 // independently. Narrower: one scroll for the whole page. The header scrolls away and the tab bar
 // sticks to the top, showing the record's name once the header is out of view (it collapses to
 // name + tabs). The side panel shows first on Overview and is hidden on the other tabs.
+
+import { pageWidthClass, pageWidthStyle } from "@composable-os/ui/components/page-layout";
 import {
   RecordHeader,
   RecordLayout as RecordLayoutPart,
@@ -61,7 +63,9 @@ export interface RecordLayoutProps {
   record?: { object: string; id: string };
 }
 
-const MAX = "mx-auto w-full max-w-7xl";
+// A record page is a Standard page (docs/screen-standards.md, "Page widths"; ADR 1316): the one
+// constant the page frame uses, never a width written here.
+const MAX = pageWidthClass("standard");
 
 export function RecordLayout({
   title,
@@ -119,6 +123,7 @@ export function RecordLayout({
       value={tab}
       onValueChange={onTabChange}
       className="h-full min-h-0 gap-0 overflow-y-auto overscroll-y-contain md:overflow-hidden"
+      style={pageWidthStyle("standard")}
       data-testid="record-page"
       {...(record
         ? pointAt({ kind: "record", object: record.object, record: record.id, label: title })
@@ -176,7 +181,9 @@ export function RecordLayout({
             hasTitle={collapsed}
             title={title}
             titleProps={{ "data-testid": "record-compact-title", "aria-hidden": true }}
-            tabsProps={{ className: "mx-auto w-full max-w-[77rem]" }}
+            // The tabs start where the header's and the columns' content does: the page's width less
+            // their padding.
+            tabsProps={{ className: "mx-auto w-full max-w-[calc(var(--page-max)-3rem)]" }}
             tabs={
               <TabsList variant="line" className="h-10 w-full justify-start gap-4 p-0 max-md:h-11">
                 {tabsPending && (

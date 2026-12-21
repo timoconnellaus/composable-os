@@ -35,6 +35,7 @@ import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { type ObjectInfo, useSchemaObjects } from "#/lib/schema";
 
 export const Route = createFileRoute("/_app/settings/notification-routes")({
+  staticData: { pageWidth: "narrow" },
   component: NotificationRoutesPage,
 });
 
@@ -58,7 +59,6 @@ function NotificationRoutesPage() {
   return (
     <PageLayout
       title="Slack channel routes"
-      width="md"
       back={{ to: "/settings/notifications", label: "Notifications" }}
       description={
         <>

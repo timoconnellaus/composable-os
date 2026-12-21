@@ -728,8 +728,12 @@ permissions are `records:publish` (a coach who is a member publishing programs) 
 
 A **shipped pack** (in `packs/<id>/`, never one written in the app) may show its staff web blocks
 in the product's admin by declaring **screens** (`screens`, `ScreenSpec` in `contract.ts`, ADR
-0660): `screens: { desk: { label: "Front desk", block: "<id>-desk", export: "FrontDesk", place:
-{ key: "bookings", order: 10 }, opens: ["findPeople", "bookFor"] } }`. `place` suggests where the
+0660): `screens: { desk: { label: "Front desk", block: "<id>-desk", export: "FrontDesk", width:
+"narrow", place: { key: "bookings", order: 10 }, opens: ["findPeople", "bookFor"] } }`. `width` is
+the page's width by the screen's kind (ADR 1316; `docs/screen-standards.md`, Page widths): `wide`
+for a table, a list, a board, a timetable, a roster or a builder, `standard` for a record's or a
+detail page and a dashboard, `narrow` for settings, a form or a feed. Every screen names one, the
+check refuses a screen without it, and a block never centres a column at a width of its own. `place` suggests where the
 screen goes, as an object's does (step 8): a neutral key, never a heading of the pack's own. `block` is a web
 block of the same pack and `export` a component one of its files exports; the admin's build fails
 if either is missing. `opens` names the pack's own tools that decide who may open it, its main read and the write its

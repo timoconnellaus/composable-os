@@ -42,6 +42,7 @@ import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/assistant-routines")({
+  staticData: { pageWidth: "narrow" },
   component: AssistantRoutinesPage,
 });
 
@@ -285,7 +286,6 @@ function AssistantRoutinesPage() {
   return (
     <PageLayout
       title="My routines"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="What your assistant does on its own. You turned each of these on, and only you can see them."
     >

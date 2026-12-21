@@ -19,6 +19,7 @@ import {
   preloadScreen,
   readMyScreens,
   ScreenView,
+  screenWidth,
 } from "#/components/screens/screens";
 
 /** A record id as the host makes them: letters, digits, `_` and `-`. */
@@ -72,7 +73,9 @@ function ScreenPage() {
   }, [pack, screen]);
   if (!found || !isBuiltScreen(pack, screen)) return <NotFoundPage />;
   return (
-    <PageLayout title={found.label} header={!ownHeader}>
+    // The screen's width is its own (its pack's manifest says it), not the route's: one route
+    // draws every pack's screens.
+    <PageLayout title={found.label} width={screenWidth(pack, screen)} header={!ownHeader}>
       <div ref={held} className="contents">
         {/* Keyed by the screen and its record: moving between them closes one and opens the other. */}
         <ScreenView

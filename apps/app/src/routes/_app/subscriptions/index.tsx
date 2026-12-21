@@ -53,6 +53,7 @@ const EMPTY: Record<ListView, string> = {
 };
 
 export const Route = createFileRoute("/_app/subscriptions/")({
+  staticData: { pageWidth: "wide" },
   validateSearch: (search: Record<string, unknown>): { view?: SubscriptionsView } =>
     VIEWS.includes(search.view as SubscriptionsView) && search.view !== "all"
       ? { view: search.view as SubscriptionsView }
@@ -72,7 +73,6 @@ function SubscriptionsPage() {
   return (
     <PageLayout
       title="Subscriptions"
-      width="lg"
       description="What members pay for every period. The payment provider charges and retries; the state here follows what it confirms."
       tabs={
         <Tabs

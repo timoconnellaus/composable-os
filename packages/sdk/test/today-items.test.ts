@@ -35,7 +35,13 @@ function pack(todayItems: Record<string, unknown>) {
       both: tool({ audiences: ["staff", "customer"] }),
     },
     screens: {
-      front: { label: "Front desk", block: "desk-front", export: "Front", opens: ["day"] },
+      front: {
+        label: "Front desk",
+        block: "desk-front",
+        export: "Front",
+        width: "narrow",
+        opens: ["day"],
+      },
     },
     todayItems: todayItems as never,
   });

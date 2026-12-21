@@ -34,6 +34,7 @@ import {
   type Extension,
   HOST_MODULES,
   type HostModuleName,
+  PAGE_WIDTHS,
   STAGE_TYPES,
   SUPPORTED_CONTRACT_VERSIONS,
   TODAY_ITEM_COMPARES,
@@ -841,6 +842,8 @@ export const screenManifestSchema = z
     label: z.string().min(1).max(60),
     block: z.string().min(1).max(80),
     export: z.string().min(1).max(60),
+    // Optional here, so a manifest installed before ADR 1316 is still read: the check requires it.
+    width: z.enum(PAGE_WIDTHS).optional(),
     place: placeManifestSchema.optional(),
     nav: z
       .never({
@@ -1336,6 +1339,8 @@ export function toManifest(extension: Extension): ExtensionManifest {
                 label: screen.label,
                 block: screen.block,
                 export: screen.export,
+                // A pack compiled before ADR 1316 names no width: the check says what to write.
+                ...(screen.width !== undefined ? { width: screen.width } : {}),
                 // `nav` (before ADR 1000) is carried only so the check can refuse it by name.
                 ...("nav" in screen ? { nav: (screen as { nav?: unknown }).nav } : {}),
                 ...(screen.place
@@ -1732,6 +1737,12 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
         add(`${path}.writes.${i}`, `"${object}" must be an object of this pack (${m.id}.<object>)`);
       }
     });
+    if (screen.width === undefined) {
+      add(
+        `${path}.width`,
+        `A screen names its page width: ${PAGE_WIDTHS.map((w) => `"${w}"`).join(", ")} (wide for a table, a list, a board, a timetable, a roster or a builder; standard for a record's or a detail page and a dashboard; narrow for settings, a form or a feed)`,
+      );
+    }
     if (!screen.opens.length && !writes.length) {
       add(
         `${path}.opens`,

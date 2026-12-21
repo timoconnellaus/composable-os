@@ -1714,6 +1714,16 @@ export interface PlaceSuggestion {
 }
 
 /**
+ * The three page widths (docs/screen-standards.md, "Page widths"; ADR 1316). A page's kind decides
+ * which: `wide` fills the window (tables and lists, boards, timetables, rosters, builders and
+ * editors); `standard` is centred, at most 1280 px (record pages, dashboards, detail pages);
+ * `narrow` is centred, at most 768 px (settings and set-up pages, forms, wizards, feeds). On a
+ * phone all three are the full width.
+ */
+export const PAGE_WIDTHS = ["wide", "standard", "narrow"] as const;
+export type PageWidth = (typeof PAGE_WIDTHS)[number];
+
+/**
  * One staff screen of a shipped pack (stage 47, ADR 0660). The admin renders `export` of the web
  * block `block` with the pack's hooks, inside its shell; the host lists the screen for a viewer
  * only when they could call every tool in `opens` (`screens.mine`).
@@ -1725,6 +1735,12 @@ export interface ScreenSpec {
   block: string;
   /** The component the block exports that renders the screen: "Desk". */
   export: string;
+  /**
+   * The width of the screen's page in the admin, by the screen's kind (`PAGE_WIDTHS`): the page's
+   * header and body both take it, whether the page or the screen draws the header. Every screen
+   * says which; a block never sets a page width of its own.
+   */
+  width: PageWidth;
   /**
    * The place this screen is suggested for (ADR 1000), as an object's `place`. Left out, the
    * screen is reached only from a record (`record`) or a link.

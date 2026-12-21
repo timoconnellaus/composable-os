@@ -42,7 +42,7 @@ import {
   weeksWords,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FillBar } from "../programs-parts/fill-bar.tsx";
 import { Alert, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
@@ -508,7 +508,6 @@ export function ProgramEditor({
     // On a phone the design draws no sheet: it publishes at once.
     onClick: () => (phone ? void doPublish() : setSheet("publish")),
   };
-  const page = { "--page-max": "100%" } as CSSProperties;
 
   const detailsDialog = (
     <ProgramDetails
@@ -529,7 +528,7 @@ export function ProgramEditor({
 
   if (view === "history" && !phone)
     return (
-      <div style={page} className="relative" data-testid="program-builder" data-save={state}>
+      <div className="relative" data-testid="program-builder" data-save={state}>
         <HistoryView
           publishChanges={sheet === "publishChanges"}
           text={
@@ -598,7 +597,7 @@ export function ProgramEditor({
   if (view === "weeks" && !phone) {
     const grid = weeksGrid(layout, gridSession, names);
     return (
-      <div style={page} className="relative" data-testid="program-builder" data-save={state}>
+      <div className="relative" data-testid="program-builder" data-save={state}>
         <WeeksView
           cellOpen={Boolean(cell) && !filling}
           fill={Boolean(filling)}
@@ -675,7 +674,7 @@ export function ProgramEditor({
   );
   const assignStart = startDate || (startDays(todayIn(), forClasses)[0]?.value ?? "");
   return (
-    <div style={page} className="relative" data-testid="program-builder" data-save={state}>
+    <div className="relative" data-testid="program-builder" data-save={state}>
       <BuilderView
         {...(flag ? { [flag]: true } : {})}
         summary={status}

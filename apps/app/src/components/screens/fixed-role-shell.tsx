@@ -8,9 +8,12 @@
 // nothing it renders asks the host for anything the role is refused. Whether an account gets this shell is the host's answer
 // (`getSession`, read from the account); a page forced to show the full shell would have every
 // other call refused by the host anyway.
+
 import { Button } from "@composable-os/ui/components/button";
+import { pageWidthClass } from "@composable-os/ui/components/page-layout";
 import { SidebarProvider, useSidebar } from "@composable-os/ui/components/sidebar";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { cn } from "@composable-os/ui/lib/utils";
 import { Outlet, useRouteContext } from "@tanstack/react-router";
 import { SmartphoneIcon } from "lucide-react";
 import { useEffect } from "react";
@@ -82,7 +85,7 @@ export function FixedRoleHome() {
     );
   }
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-6 sm:px-6">
+    <div className={cn(pageWidthClass("narrow"), "grid gap-6 px-4 py-6 sm:px-6")}>
       <h1 className="text-xl font-semibold" data-page-title tabIndex={-1}>
         Nothing on today
       </h1>

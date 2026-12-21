@@ -40,7 +40,10 @@ import { OperationCallError } from "#/lib/operations";
 import { useMyPlaces } from "#/lib/places";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/settings/extensions")({ component: ExtensionsPage });
+export const Route = createFileRoute("/_app/settings/extensions")({
+  staticData: { pageWidth: "narrow" },
+  component: ExtensionsPage,
+});
 
 type Summary = CoreOutput<"extension.list">["items"][number];
 
@@ -58,7 +61,6 @@ function ExtensionsPage() {
   return (
     <PageLayout
       title="Installed features"
-      width="lg"
       back={{ to: "/settings", label: "Settings" }}
       description="Objects, fields and tools added as code. Each runs in a sandbox with only the permissions it declares."
     >

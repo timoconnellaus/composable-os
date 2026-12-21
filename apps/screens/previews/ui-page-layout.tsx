@@ -8,6 +8,7 @@ export default function Preview() {
     <div className="h-64">
       <PageLayout
         title="Timetable"
+        width="wide"
         description="This week's classes"
         back={
           <PageBack href="#home">

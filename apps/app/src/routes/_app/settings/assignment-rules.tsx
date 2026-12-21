@@ -36,6 +36,7 @@ import { type ObjectInfo, useSchemaObjects } from "#/lib/schema";
 import { useUsers } from "#/lib/users-adapter";
 
 export const Route = createFileRoute("/_app/settings/assignment-rules")({
+  staticData: { pageWidth: "narrow" },
   component: AssignmentRulesPage,
 });
 
@@ -52,7 +53,6 @@ function AssignmentRulesPage() {
   return (
     <PageLayout
       title="Assignment rules"
-      width="lg"
       back={{ to: "/settings", label: "Settings" }}
       description="Who owns a record created without an owner. The first rule that matches wins; rules run when a record is created, and when you choose Assign by rules in a list."
     >

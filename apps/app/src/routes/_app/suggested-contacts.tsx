@@ -36,6 +36,7 @@ import { formatDateTime, formatRelative } from "#/lib/format";
 import { errorMessage, preloadOp, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/suggested-contacts")({
+  staticData: { pageWidth: "narrow" },
   // Both lists, read on hover (in the browser): the page opens with them (ADR 1250).
   loader: async ({ context }) => {
     await Promise.all([
@@ -68,7 +69,6 @@ function SuggestedContactsPage() {
           noun="suggestions"
         />
       }
-      width="lg"
       description="People you email who aren't in your people yet, and job changes spotted in email. Nothing is added until you say so."
     >
       <section className="grid min-w-0 gap-3" aria-labelledby="senders">

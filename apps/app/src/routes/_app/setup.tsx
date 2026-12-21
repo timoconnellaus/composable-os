@@ -42,7 +42,10 @@ import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { browserTimeZone } from "#/lib/time-zones";
 import { useProductName } from "../../components/product-name.ts";
 
-export const Route = createFileRoute("/_app/setup")({ component: SetupPage });
+export const Route = createFileRoute("/_app/setup")({
+  staticData: { pageWidth: "narrow" },
+  component: SetupPage,
+});
 
 const STEPS = ["admin", "organisation", "ai", "policy", "connect", "sample"] as const;
 type Step = (typeof STEPS)[number];
@@ -89,7 +92,7 @@ function SetupPage() {
 
   if (!isAdmin) {
     return (
-      <PageLayout title="Setup" width="md">
+      <PageLayout title="Setup">
         <p className="text-sm text-muted-foreground">
           An admin sets it up. Ask one to finish setup.
         </p>
@@ -98,7 +101,7 @@ function SetupPage() {
   }
   if (status.isError) {
     return (
-      <PageLayout title={`Set up ${productName}`} width="md">
+      <PageLayout title={`Set up ${productName}`}>
         <ErrorState
           title="Setup could not be loaded"
           error={status.error}
@@ -109,7 +112,7 @@ function SetupPage() {
   }
   if (status.isPending || step === null) {
     return (
-      <PageLayout title={`Set up ${productName}`} width="md">
+      <PageLayout title={`Set up ${productName}`}>
         <Skeleton className="h-64 w-full" />
       </PageLayout>
     );
@@ -146,7 +149,6 @@ function SetupPage() {
   return (
     <PageLayout
       title={`Set up ${productName}`}
-      width="md"
       description={`Step ${index + 1} of ${STEPS.length}: ${STEP_TITLES[step]}`}
       actions={
         <Button variant="ghost" onClick={skip} disabled={finish.isPending} data-testid="setup-skip">

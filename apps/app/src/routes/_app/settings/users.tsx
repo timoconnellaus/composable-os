@@ -60,7 +60,10 @@ import { OperationCallError } from "#/lib/operations";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { ALL_USERS_INPUT } from "#/lib/users-adapter";
 
-export const Route = createFileRoute("/_app/settings/users")({ component: UsersPage });
+export const Route = createFileRoute("/_app/settings/users")({
+  staticData: { pageWidth: "standard" },
+  component: UsersPage,
+});
 
 type Role = "admin" | "member" | "viewer";
 
@@ -88,7 +91,6 @@ function UsersPage() {
   return (
     <PageLayout
       title="Users and roles"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="Everyone who can sign in. Admins invite people and set what each account may do."
     >
