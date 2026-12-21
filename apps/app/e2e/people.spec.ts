@@ -107,6 +107,13 @@ test("filter the people list", { tag: "@phone" }, async ({ page }) => {
   await createPerson(page, { given: "Grace", family: `Hopper${token}` });
   await createPerson(page, { given: "Alan", family: `Turing${token}` });
   await open(page, "/people");
+  // The page's title is one word on one line, never broken inside the word beside its count and
+  // view picker (360 px broke it into "PEOPL" and "E").
+  const title = page.locator("h1:visible");
+  const lines = await title.evaluate(
+    (h) => h.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(h).lineHeight),
+  );
+  expect(lines).toBeLessThan(1.5);
 
   // `/` opens the builder with a Name condition and focuses its value.
   const builder = page.getByRole("dialog", { name: "Filter builder" });
