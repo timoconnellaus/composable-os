@@ -292,6 +292,12 @@ test(
     );
     await next.getByLabel("Starts").fill(starts);
     await expect(byName(next, "part:programs.plan.startProblem")).toHaveCount(0);
+    // Enter in the Starts field queues nothing: it is the date's key there, not the list's.
+    await next.getByLabel("Starts").press("Enter");
+    await expect(next).toBeVisible();
+    expect(
+      (await op<Queue>(page.request, "x.programs.classQueue", { classTypeId: cls.id })).queue,
+    ).toHaveLength(1);
     // The program running now is listed with its dates: what tells two of one name apart.
     await next.getByRole("combobox").fill(title);
     await expect(next.getByRole("option").first()).toContainText(" to ");

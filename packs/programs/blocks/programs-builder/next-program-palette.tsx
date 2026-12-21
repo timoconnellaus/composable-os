@@ -194,9 +194,11 @@ export function NextProgramPalette({
               setRefused(null);
               setFrom(mondayOf(e.target.value));
             }}
-            // The arrows are the date's here, not the list's.
+            // The keys are the date's here, not the list's: Enter sets the date and queues nothing
+            // (the box would take it as a press on the highlighted program).
             onKeyDown={(e) => {
-              if (e.key !== "Escape" && e.key !== "Enter") e.stopPropagation();
+              if (e.key === "Enter") e.preventDefault();
+              if (e.key !== "Escape") e.stopPropagation();
             }}
           />
         </Field>
