@@ -12,6 +12,7 @@ import {
   addBlock,
   addSet,
   areaLabel,
+  BLOCK_STARTS,
   type Block,
   type BlockFormat,
   type BlockKind,
@@ -57,6 +58,7 @@ import {
   ActivityIcon,
   ArrowUpIcon,
   BarChart2Icon,
+  BookmarkIcon,
   ChevronDownIcon,
   EllipsisIcon,
   EyeIcon,
@@ -71,6 +73,7 @@ import {
   RotateCwIcon,
   TimerIcon,
   TrendingUpIcon,
+  Undo2Icon,
   XIcon,
 } from "lucide-react";
 import {
@@ -101,10 +104,14 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { Kbd } from "../ui-kbd/kbd.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui-popover/popover.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "../ui-sheet/sheet.tsx";
@@ -212,6 +219,8 @@ export interface ClassBuilderShown {
   chosen?: string[];
   /** "+ Block" open, with this kind's tooltip shown. */
   kinds?: boolean;
+  /** The Add box open, with this typed in it (stage 100). */
+  palette?: string;
   kindTip?: BlockKind;
   warmupOpen?: boolean;
   /** The whole program open at one session across the weeks (its number, from 1). */
@@ -402,6 +411,8 @@ export function SessionBody({
   onSession,
   onLongPress,
   empty,
+  gaps,
+  blockTools,
 }: {
   session: Session;
   layout: Layout;
@@ -419,6 +430,13 @@ export function SessionBody({
   onLongPress: () => void;
   /** What an empty session offers beside "+ Block" (Copy a session, or a new program's). */
   empty: ReactNode;
+  /**
+   * The places to add, before, between and after the blocks (stage 100): each opens its owner's
+   * Add box, which takes the place of "+ Block". Without them the session ends in "+ Block".
+   */
+  gaps?: SessionGaps | undefined;
+  /** What a block's row offers beside its name: Undo on one just added, Save to library, Remove. */
+  blockTools?: BlockTools | undefined;
 }) {
   const start = useShown();
   const [coachNotes, setCoachNotes] = useState<Set<string>>(new Set());
@@ -481,93 +499,114 @@ export function SessionBody({
             }}
           />
         ) : null}
+        {gaps ? <GapRow gaps={gaps} at={0} session={session} /> : null}
         {session.blocks.map((block, b) => {
           const rounds = roundsOf(block);
           const together = block.items.length > 1;
           return (
-            <section
+            <Fragment
               // biome-ignore lint/suspicious/noArrayIndexKey: a block is its place, its letter
               key={b}
-              className="flex flex-col gap-3 self-stretch"
-              data-testid="class-block"
-              data-letter={block.label}
             >
-              <BlockHeader
-                block={block}
-                onChange={(next, label) => onSession(withBlock(session, b, next), label)}
-              />
-              <div
-                className={cn(
-                  "flex flex-col gap-3 self-stretch",
-                  together && "border-l-4 border-primary pl-4 phone:pl-3",
-                )}
-                data-together={together || undefined}
+              <section
+                data-block={b}
+                className="flex scroll-mt-88 flex-col gap-3 self-stretch rounded-lg data-lit:ring-2 data-lit:ring-primary data-lit:ring-offset-8 data-lit:ring-offset-background"
+                data-testid="class-block"
+                data-letter={block.label}
+                data-lit={blockTools?.lit?.includes(b) || undefined}
               >
-                {block.items.map((item, i) => {
-                  const key = `${b}-${i}`;
-                  const at = { block: b, item: i };
-                  return (
-                    <CardView
-                      key={key}
-                      at={key}
-                      item={item}
-                      rounds={rounds}
-                      coachNote={coachNotes.has(key)}
-                      onCoachNote={() => setCoachNotes((was) => new Set(was).add(key))}
-                      longPress={longPress}
-                      onChange={(next, label) => onSession(withItem(session, at, next), label)}
-                      onRemove={() =>
-                        onSession(
-                          withoutItem(session, at),
-                          changeWords.removed(itemName(item, lookup)),
-                        )
-                      }
-                      onDuplicate={() =>
-                        onSession(withCopy(session, at), changeWords.added(itemName(item, lookup)))
-                      }
-                      onReplace={() => searchFor({ replace: at })}
-                      replacing={isAdding({ replace: at }) ? search({ replace: at }) : null}
-                      onAddLevel={(exercise) => {
-                        if (item.kind !== "levels") return;
-                        const card = cardFor(layout, exercise, others);
-                        const first = card.kind === "all" ? card.exercises[0] : undefined;
-                        if (!first) return;
-                        onSession(
-                          withItem(session, at, {
-                            ...item,
-                            levels: [
-                              ...item.levels,
-                              {
-                                mode: "one",
-                                level: item.levels.length + 1,
-                                exercise: first,
-                              },
-                            ],
-                          }),
-                          changeWords.added(exercise.name),
-                        );
-                      }}
-                    />
-                  );
-                })}
-              </div>
-              {isAdding({ block: b }) ? (
-                search({ block: b })
-              ) : (
-                <Button
-                  variant="ghost"
-                  className="self-start text-muted-foreground"
-                  onClick={() => searchFor({ block: b })}
+                <BlockHeader
+                  block={block}
+                  onChange={(next, label) => onSession(withBlock(session, b, next), label)}
+                  tools={blockTools}
+                  index={b}
+                  name={
+                    block.name ||
+                    (block.items[0] ? itemName(block.items[0], lookup) : "") ||
+                    t("gym.programs.palette.blockLetter", { letter: block.label })
+                  }
+                />
+                <div
+                  className={cn(
+                    "flex flex-col gap-3 self-stretch",
+                    together && "border-l-4 border-primary pl-4 phone:pl-3",
+                  )}
+                  data-together={together || undefined}
                 >
-                  <PlusIcon aria-hidden />
-                  {t("gym.programs.builder.addExercise")}
-                </Button>
-              )}
-            </section>
+                  {block.items.map((item, i) => {
+                    const key = `${b}-${i}`;
+                    const at = { block: b, item: i };
+                    return (
+                      <CardView
+                        key={key}
+                        at={key}
+                        item={item}
+                        rounds={rounds}
+                        coachNote={coachNotes.has(key)}
+                        onCoachNote={() => setCoachNotes((was) => new Set(was).add(key))}
+                        longPress={longPress}
+                        onChange={(next, label) => onSession(withItem(session, at, next), label)}
+                        onRemove={() =>
+                          onSession(
+                            withoutItem(session, at),
+                            changeWords.removed(itemName(item, lookup)),
+                          )
+                        }
+                        onDuplicate={() =>
+                          onSession(
+                            withCopy(session, at),
+                            changeWords.added(itemName(item, lookup)),
+                          )
+                        }
+                        onReplace={() => searchFor({ replace: at })}
+                        replacing={isAdding({ replace: at }) ? search({ replace: at }) : null}
+                        onAddLevel={(exercise) => {
+                          if (item.kind !== "levels") return;
+                          const card = cardFor(layout, exercise, others);
+                          const first = card.kind === "all" ? card.exercises[0] : undefined;
+                          if (!first) return;
+                          onSession(
+                            withItem(session, at, {
+                              ...item,
+                              levels: [
+                                ...item.levels,
+                                {
+                                  mode: "one",
+                                  level: item.levels.length + 1,
+                                  exercise: first,
+                                },
+                              ],
+                            }),
+                            changeWords.added(exercise.name),
+                          );
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+                {isAdding({ block: b }) ? (
+                  search({ block: b })
+                ) : (
+                  <Button
+                    variant="ghost"
+                    className="self-start text-muted-foreground"
+                    onClick={() => searchFor({ block: b })}
+                  >
+                    <PlusIcon aria-hidden />
+                    {t("gym.programs.builder.addExercise")}
+                  </Button>
+                )}
+              </section>
+              {gaps ? <GapRow gaps={gaps} at={b + 1} session={session} /> : null}
+            </Fragment>
           );
         })}
         {adding && "block" in adding && adding.block === "new" ? (
           search(adding)
+        ) : gaps ? (
+          session.blocks.length === 0 ? (
+            <div className="flex flex-wrap items-center gap-2 self-stretch">{empty}</div>
+          ) : null
         ) : (
           <div className="flex flex-wrap items-center gap-2 self-stretch">
             {blockMenu}
@@ -649,18 +688,84 @@ const FORMAT_FIELDS: Record<BlockKind, string[]> = {
   deathBy: ["from"],
 };
 
+/** The places to add in a session, and which of them the next add goes to. */
+export interface SessionGaps {
+  /** Where the next add goes: before the block at this place. Null: nowhere yet. */
+  at: number | null;
+  /** Whether the Add box is open. */
+  adding: boolean;
+  /** The keys that open the Add box, shown on the place the next add goes to. */
+  keys: string;
+  onOpen: (at: number) => void;
+}
+
+/** What a block's row offers beside its name. */
+export interface BlockTools {
+  /** The blocks just added, shown lit for a moment. */
+  lit?: readonly number[];
+  /** Takes out what one add put in, when this block is the first of it. */
+  undo?: (block: number) => (() => void) | null;
+  /** Saves the block to the library. */
+  onSave?: (block: number) => void;
+  onRemove?: (block: number) => void;
+}
+
+/** One place to add: a line across the session with Add in its middle. */
+function GapRow({ gaps, at, session }: { gaps: SessionGaps; at: number; session: Session }) {
+  const here = gaps.at === at;
+  const before = session.blocks[at - 1]?.label;
+  return (
+    <div
+      data-gap={at}
+      data-here={here || undefined}
+      className={cn(
+        "flex scroll-mt-88 items-center gap-3 self-stretch before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border",
+        here && "before:h-0.5 before:bg-foreground after:h-0.5 after:bg-foreground",
+      )}
+    >
+      <Button
+        variant="outline"
+        size="sm"
+        className={cn("max-md:h-11", here && "border-foreground")}
+        aria-label={
+          session.blocks.length === 0
+            ? t("gym.programs.palette.add")
+            : at === 0
+              ? t("gym.programs.palette.addBefore", { letter: session.blocks[0]?.label ?? "A" })
+              : t("gym.programs.palette.addAfter", { letter: before ?? "" })
+        }
+        onClick={() => gaps.onOpen(at)}
+      >
+        <PlusIcon aria-hidden />
+        {t("gym.programs.palette.add")}
+        {here && !gaps.adding ? <Kbd className="max-md:hidden">{gaps.keys}</Kbd> : null}
+      </Button>
+    </div>
+  );
+}
+
 function BlockHeader({
   block,
   onChange,
+  tools,
+  index = 0,
+  name = "",
 }: {
   block: Block;
   onChange: (next: Block, label: string) => void;
+  tools?: BlockTools | undefined;
+  /** The block's place in its session. */
+  index?: number;
+  /** What the block is called where its buttons name it. */
+  name?: string;
 }) {
   const [naming, setNaming] = useState(false);
   const facts = blockFacts(block);
   const format = block.format;
+  const undo = tools?.undo?.(index) ?? null;
+  const empty = block.items.length === 0;
   return (
-    <div className="flex items-center gap-3 self-stretch">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 self-stretch">
       <span className="text-lg leading-6 font-bold text-foreground">{block.label}</span>
       {naming ? (
         <Input
@@ -723,6 +828,89 @@ function BlockHeader({
         </Popover>
       ) : facts ? (
         <span className="ml-auto text-sm text-muted-foreground">{facts}</span>
+      ) : null}
+      {tools ? (
+        <div className={cn("flex items-center gap-1", !format && !facts && "ml-auto")}>
+          {undo ? (
+            <Button
+              data-undo
+              variant="outline"
+              size="sm"
+              className="max-md:h-11"
+              aria-label={t("gym.programs.palette.undoAdding", { name })}
+              onClick={undo}
+            >
+              <Undo2Icon aria-hidden />
+              {t("gym.programs.builder.undo")}
+            </Button>
+          ) : tools.onSave ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground max-md:hidden"
+              aria-label={t("gym.programs.library.saveNamed", { name })}
+              disabled={empty}
+              onClick={() => tools.onSave?.(index)}
+            >
+              <BookmarkIcon aria-hidden />
+              {t("gym.programs.library.save")}
+            </Button>
+          ) : null}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground max-md:size-11"
+                aria-label={t("gym.programs.palette.moreFor", { name })}
+              >
+                <EllipsisIcon aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" data-testid="block-menu">
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>{t("gym.programs.palette.kind")}</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent data-testid="block-kinds">
+                  {blockKinds().map((k) => {
+                    const Icon = KIND_ICONS[k.kind];
+                    return (
+                      <DropdownMenuItem
+                        key={k.kind}
+                        onSelect={() => {
+                          const next = {
+                            ...block,
+                            format: JSON.parse(JSON.stringify(BLOCK_STARTS[k.kind])) as BlockFormat,
+                          };
+                          onChange(
+                            next,
+                            changeWords.value(block.label, facts || "", blockFacts(next)),
+                          );
+                        }}
+                      >
+                        <Icon aria-hidden />
+                        {k.name}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              {tools.onSave ? (
+                <DropdownMenuItem
+                  className="md:hidden"
+                  disabled={empty}
+                  onSelect={() => tools.onSave?.(index)}
+                >
+                  {t("gym.programs.library.save")}
+                </DropdownMenuItem>
+              ) : null}
+              {tools.onRemove ? (
+                <DropdownMenuItem variant="destructive" onSelect={() => tools.onRemove?.(index)}>
+                  {t("gym.programs.palette.remove")}
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       ) : null}
     </div>
   );

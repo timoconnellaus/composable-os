@@ -59,12 +59,17 @@ import { MAX_PROGRESSION_LEVELS, progressionEntry } from "../layout.ts";
 import type {
   assign,
   bankUsage,
+  classNext,
   classQueue,
+  classRefresh,
   classToday,
+  classUnqueue,
   draft,
   exercisesUpsert,
   history,
   levelCounts,
+  libraryFind,
+  librarySave,
   logAdd,
   logRemove,
   logUpdate,
@@ -92,6 +97,7 @@ export { EXERCISE_OPTIONS } from "../exercise-options.ts";
 export * from "../training.ts";
 export * from "./builder.ts";
 export * from "./class-builder.ts";
+export * from "./library.ts";
 export * from "./logging.ts";
 export * from "./sheet.ts";
 export type {
@@ -160,6 +166,11 @@ export type ProgramsOperations = {
   "x.programs.phaseDelete": { kind: "mutation" } & Io<typeof phaseDelete>;
   "x.programs.exercisesUpsert": { kind: "mutation" } & Io<typeof exercisesUpsert>;
   "x.programs.progressionWrite": { kind: "mutation" } & Io<typeof progressionWrite>;
+  "x.programs.librarySave": { kind: "mutation" } & Io<typeof librarySave>;
+  "x.programs.libraryFind": { kind: "query" } & Io<typeof libraryFind>;
+  "x.programs.classNext": { kind: "mutation" } & Io<typeof classNext>;
+  "x.programs.classRefresh": { kind: "mutation" } & Io<typeof classRefresh>;
+  "x.programs.classUnqueue": { kind: "mutation" } & Io<typeof classUnqueue>;
   "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
   "record.list": { kind: "query"; input: ListInput; output: Page };
   /** A customer's read of what they may see (the class types, ADR 0447). */
@@ -251,6 +262,31 @@ export const SESSION = "programs.session";
 export const LOG = "programs.log";
 export const PHASE = "programs.phase";
 export const WARMUP = "programs.warmup";
+export const LIBRARY_ITEM = "programs.libraryitem";
+
+/** Something the Add box found (`x.programs.libraryFind`), with the blocks adding it puts in. */
+export type FoundToAdd = Omit<Out<"x.programs.libraryFind">["results"][number], "blocks"> & {
+  blocks: Block[];
+};
+/** A library item as the library's operations return it. */
+export interface LibraryItem {
+  id: string;
+  kind: "block" | "session";
+  name: string;
+  blocks: Block[];
+  savedByName: string | null;
+}
+/** What saving to the library answers (`x.programs.librarySave`). */
+export interface LibrarySaved {
+  outcome: "saved" | "updated" | "same" | "nameTaken";
+  item: LibraryItem | null;
+  same: LibraryItem | null;
+  identical: boolean;
+}
+/** A class's queue of programs (`x.programs.classQueue`). */
+export type ClassQueue = Out<"x.programs.classQueue">;
+export type ClassQueueEntry = ClassQueue["queue"][number];
+export type ClassNextOut = Out<"x.programs.classNext">;
 
 /** The library's progressions, as the builder reads them (one read, shared by its hooks). */
 const PROGRESSION_LIST = {
@@ -1521,6 +1557,15 @@ export const PROGRAMS_HOOKS_CALL = {
   useWarmups: ["record.list"],
   useAddToBank: ["x.programs.exercisesUpsert"],
   useSetSeriesSession: ["record.update"],
+  // The library and a class's next program (stage 100).
+  useLibrary: ["record.list"],
+  useLibraryFind: ["x.programs.libraryFind"],
+  useLibrarySave: ["x.programs.librarySave"],
+  useWriteLibraryItem: { anyOf: [["record.create"], ["record.update"]] },
+  useRemoveLibraryItem: ["record.delete"],
+  useClassNext: ["x.programs.classNext"],
+  useClassRefresh: ["x.programs.classRefresh"],
+  useClassUnqueue: ["x.programs.classUnqueue"],
 } as const;
 
 type ProgramsReact = {
@@ -1910,6 +1955,97 @@ function allProgramsHooks(
         isPending: upsert.isPending,
       };
     },
+    // The library and a class's next program (stage 100).
+    /** The library's blocks and sessions, by name. */
+    useLibrary() {
+      const page = useQuery(
+        api.query("record.list", {
+          object: LIBRARY_ITEM,
+          sort: { field: "name", direction: "asc" },
+          limit: 200,
+        }),
+      );
+      const items: LibraryItem[] = (page.data?.items ?? []).map((r) => ({
+        id: r.id,
+        kind: r.values.kind === "session" ? "session" : "block",
+        name: String(r.values.name ?? ""),
+        blocks: ((r.values.content as { blocks?: Block[] } | null)?.blocks ?? []) as Block[],
+        savedByName: typeof r.values.savedByName === "string" ? r.values.savedByName : null,
+      }));
+      return { items, isPending: page.isPending, error: page.error, refetch: page.refetch };
+    },
+    /** What the Add box finds for what is typed: the library, sessions and exercises. */
+    useLibraryFind(input: In<"x.programs.libraryFind">, enabled = true) {
+      const found = useQuery({ ...api.query("x.programs.libraryFind", input), enabled });
+      return {
+        results: found.data ? (found.data.results as unknown as FoundToAdd[]) : null,
+        isPending: found.isPending,
+        error: found.error,
+      };
+    },
+    /** A block or a session saved to the library, with the three answers when it is there. */
+    useLibrarySave() {
+      const save = useMutation(api.mutation("x.programs.librarySave"));
+      return {
+        mutateAsync: async (input: {
+          kind: "block" | "session";
+          name: string;
+          blocks: readonly Block[];
+          answer?: "update" | "new";
+          itemId?: string;
+        }) =>
+          (await save.mutateAsync({
+            ...input,
+            blocks: input.blocks as unknown as Record<string, unknown>[],
+          })) as unknown as LibrarySaved,
+        isPending: save.isPending,
+      };
+    },
+    /** A library item made (no id) or changed on the library's own screen: its name, its blocks. */
+    useWriteLibraryItem() {
+      const create = useMutation(api.mutation("record.create"));
+      const update = useMutation(api.mutation("record.update"));
+      return {
+        mutateAsync: async (input: {
+          id?: string;
+          kind?: "block" | "session";
+          name?: string;
+          blocks?: readonly Block[];
+        }) => {
+          const values = {
+            ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+            ...(input.blocks ? { content: { blocks: input.blocks } } : {}),
+          };
+          return input.id
+            ? update.mutateAsync({ object: LIBRARY_ITEM, id: input.id, values })
+            : create.mutateAsync({
+                object: LIBRARY_ITEM,
+                values: { kind: input.kind ?? "block", content: { blocks: [] }, ...values },
+              });
+        },
+        isPending: create.isPending || update.isPending,
+      };
+    },
+    /** A library item moved to the Trash. No program that used it changes. */
+    useRemoveLibraryItem() {
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        mutateAsync: (id: string) => remove.mutateAsync({ object: LIBRARY_ITEM, id }),
+        isPending: remove.isPending,
+      };
+    },
+    /** A class's next program put in its queue from a start week. */
+    useClassNext() {
+      return useMutation(api.mutation("x.programs.classNext"));
+    },
+    /** A queued class program brought up to its published version (after Publish). */
+    useClassRefresh() {
+      return useMutation(api.mutation("x.programs.classRefresh"));
+    },
+    /** A program that has not started taken out of its class's queue: the way back. */
+    useClassUnqueue() {
+      return useMutation(api.mutation("x.programs.classUnqueue"));
+    },
     /** The session number a weekly class runs (Programs' field on it); null runs 1. */
     useSetSeriesSession() {
       const update = useMutation(api.mutation("record.update"));
@@ -2098,6 +2234,8 @@ export interface ProgramSetup {
   startLevel: "pick" | "test" | "first" | null;
   library: boolean;
   copiedFrom: string | null;
+  /** A class program: every class of the week runs session 1 (stage 100). */
+  sameSession: boolean;
 }
 
 export function programSetupOf(values: Record<string, unknown>): ProgramSetup {
@@ -2110,6 +2248,7 @@ export function programSetupOf(values: Record<string, unknown>): ProgramSetup {
     startLevel: start === "pick" || start === "test" || start === "first" ? start : null,
     library: values.library === true,
     copiedFrom: typeof values.copiedFrom === "string" ? values.copiedFrom : null,
+    sameSession: values.sameSession === true,
   };
 }
 

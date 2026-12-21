@@ -1,0 +1,144 @@
+// The Add box and the library, as pure functions over a session (stage 100): blocks put in at a
+// place and taken out again, what an add puts in for each kind of result, and where the sets of
+// two that hold the same exercises differ. Nothing here knows who the program is for: a class's,
+// one person's and an online program's sessions are edited the same way.
+import type { Block, Item, Session } from "../layout.ts";
+import { itemPrescriptions, lettered, withoutLoads } from "../library.ts";
+import { cardSummary } from "./class-builder.ts";
+
+export {
+  alreadyIn,
+  exercisesOf,
+  type LibraryContent,
+  type LibraryKind,
+  type LibraryShape,
+  lettered,
+  MAX_LIBRARY_BLOCKS,
+  matchRank,
+  nameTaken,
+  sameExercises,
+  sameWritten,
+  withoutLoads,
+} from "../library.ts";
+
+/** The most blocks a session holds (the layout's limit). */
+export const MAX_SESSION_BLOCKS = 10;
+
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/** How many more blocks a session can take. */
+export const roomFor = (session: Session) =>
+  Math.max(0, MAX_SESSION_BLOCKS - session.blocks.length);
+
+/**
+ * Blocks put into a session before the block at `at` (its length: after the last), the session's
+ * own from then on, lettered in their new places. `noLoads` leaves their kilograms out, as a
+ * class program takes them.
+ */
+export function insertBlocks(
+  session: Session,
+  at: number,
+  blocks: readonly Block[],
+  noLoads = false,
+): Session {
+  const place = Math.max(0, Math.min(at, session.blocks.length));
+  const added = clone(noLoads ? withoutLoads(blocks) : [...blocks]);
+  return {
+    ...session,
+    blocks: lettered([...session.blocks.slice(0, place), ...added, ...session.blocks.slice(place)]),
+  };
+}
+
+/** A session without `count` of its blocks from `at`: what one Undo takes out. */
+export function removeBlocks(session: Session, at: number, count: number): Session {
+  return {
+    ...session,
+    blocks: lettered(session.blocks.filter((_, i) => i < at || i >= at + count)),
+  };
+}
+
+/** `count` blocks from `at` replaced by others ("Use that one"). */
+export function replaceBlocks(
+  session: Session,
+  at: number,
+  count: number,
+  blocks: readonly Block[],
+  noLoads = false,
+): Session {
+  return insertBlocks(removeBlocks(session, at, count), at, blocks, noLoads);
+}
+
+/** An empty block by its name: what the Add box's last row starts. */
+export function blankBlock(name: string): Block {
+  const trimmed = name.trim().slice(0, 60);
+  return { label: "", ...(trimmed ? { name: trimmed } : {}), items: [] };
+}
+
+/** A block of one card: what an exercise added on its own becomes. */
+export function blockOfCard(item: Item): Block {
+  return { label: "", items: [item] };
+}
+
+/** What was added by one add, as the places of its blocks: enough to take it out again. */
+export interface Added {
+  at: number;
+  count: number;
+}
+
+/** The adds still in place after one of them is taken out: those after it move up. */
+export function withoutAdded(adds: readonly Added[], gone: Added): Added[] {
+  return adds
+    .filter((a) => a !== gone)
+    .map((a) => (a.at > gone.at ? { ...a, at: a.at - gone.count } : a));
+}
+
+/** The adds after another goes in at `at`: those at or after it move down. */
+export function withAdded(adds: readonly Added[], next: Added): Added[] {
+  return [...adds.map((a) => (a.at >= next.at ? { ...a, at: a.at + next.count } : a)), next];
+}
+
+/** One exercise whose sets differ between what is being saved and what the library has. */
+export interface SetsApart {
+  exercise: string;
+  name: string;
+  here: string;
+  there: string;
+}
+
+/** Each exercise's sets as a card's summary reads them, by exercise, in the order written. */
+function setsOf(blocks: readonly Block[]): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const block of blocks) {
+    const inRounds = block.format?.kind === "rounds" || (block.rounds ?? 0) > 1;
+    for (const item of block.items) {
+      for (const p of itemPrescriptions(item)) {
+        const text = cardSummary(p, inRounds).text;
+        found.set(p.exercise, found.has(p.exercise) ? `${found.get(p.exercise)}, ${text}` : text);
+      }
+    }
+  }
+  return found;
+}
+
+/** The exercises whose sets differ between two that hold the same ones. */
+export function setsApart(
+  here: readonly Block[],
+  there: readonly Block[],
+  name: (exercise: string) => string,
+): SetsApart[] {
+  const other = setsOf(there);
+  return [...setsOf(here)]
+    .map(([exercise, sets]) => ({
+      exercise,
+      name: name(exercise),
+      here: sets,
+      there: other.get(exercise) ?? "",
+    }))
+    .filter((e) => e.here !== e.there);
+}
+
+/** The name a session is saved to the library under, until the coach changes it. */
+export function sessionSaveName(program: string, session: Pick<Session, "name">, number: number) {
+  const own = session.name?.trim();
+  return [program.trim(), own || String(number)].filter(Boolean).join(" ");
+}

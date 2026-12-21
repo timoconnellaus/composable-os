@@ -12,12 +12,16 @@
 
 import { formatDay, monthName } from "@composable-os/client";
 import {
+  type Added,
   addSession,
   addWeek,
+  blankBlock,
+  blockOfCard,
   changeWords,
   copySessionInto,
   duplicateSession,
   exercisesIn,
+  insertBlocks,
   type Layout,
   makeWeekDifferent,
   moveBlock,
@@ -30,6 +34,7 @@ import {
   putInPhase,
   redo,
   redoLabel,
+  removeBlocks,
   removeSession,
   removeWeek,
   renameSession,
@@ -77,6 +82,7 @@ import {
 } from "../ui-dialog/dialog.tsx";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -100,6 +106,7 @@ import {
   TooltipTrigger,
 } from "../ui-tooltip/tooltip.tsx";
 import { cn } from "../ui-utils/utils.ts";
+import { AddPalette, type ToAdd } from "./add-palette.tsx";
 import {
   type Dragged,
   type DropTarget,
@@ -108,6 +115,8 @@ import {
   useDrag,
 } from "./class-reorder.tsx";
 import {
+  type BlockTools,
+  cardFor,
   type ExerciseInfo,
   exerciseInfo,
   type LibraryActions,
@@ -125,7 +134,10 @@ export type ClassBuilderHooks = Pick<
   ProgramsHooks,
   | "useAddToBank"
   | "useBank"
+  | "useClassRefresh"
+  | "useClassTypes"
   | "useExercises"
+  | "useLibraryFind"
   | "useDeletePhase"
   | "usePhases"
   | "usePrograms"
@@ -152,6 +164,16 @@ interface Doc {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/** The keys that open the Add box, as this computer names them. */
+const COMMAND =
+  typeof navigator !== "undefined" && /Mac|iP/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+
+/** One add still on its row's Undo: where its blocks are, and the undo step that put them in. */
+interface AddMade extends Added {
+  step: number;
+  name: string;
+}
 
 type Mode = "session" | "reorder" | "whole";
 
@@ -241,7 +263,15 @@ export function ClassBuilder({
   };
   // Under the title, the class it runs for and when (its latest assignment): Handstands · Nov–Dec.
   const runs = (assignments.data?.items ?? [])[0];
-  const subtitle = runs ? monthsOf(runs.values) : null;
+  const classTypes = programs.useClassTypes();
+  const className = (classTypes.data?.items ?? []).find((c) => c.id === runs?.values.classType)
+    ?.values.name;
+  const subtitle = runs
+    ? [typeof className === "string" ? className : null, monthsOf(runs.values)]
+        .filter(Boolean)
+        .join(" · ") || null
+    : null;
+  const refresh = programs.useClassRefresh();
 
   const exercises = new Map<string, ExerciseInfo>();
   for (const r of [...(bankPage.data?.items ?? []), ...(own.data?.items ?? [])])
@@ -287,6 +317,15 @@ export function ClassBuilder({
   const [programName, setProgramName] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const springFrom = useRef<{ week: number; session: number } | null>(null);
+  // --- The Add box (stage 100) ---
+  /** Where the next add goes: before the block at this place. The arrow keys move it. */
+  const [at, setAt] = useState<number | null>(null);
+  const [adding, setAdding] = useState(start.palette !== undefined);
+  const [query, setQuery] = useState(start.palette ?? "");
+  /** What was added and can still be taken out on its row. */
+  const [adds, setAdds] = useState<AddMade[]>([]);
+  const [lit, setLit] = useState<number[]>([]);
+  const root = useRef<HTMLDivElement>(null);
 
   const week = Math.min(place.week, layout.weeks.length - 1);
   const written = sourceWeek(layout, week);
@@ -306,6 +345,9 @@ export function ClassBuilder({
   const edit = (next: Layout, label: string) => {
     setStack(pushEdit(base, { layout: next, title }, label));
     copy.change(next);
+    // Once something else is written, what was added is no longer taken out on its row.
+    setAdds([]);
+    setLit([]);
   };
   const rename = (next: string) => {
     if (!next.trim() || next === title) return;
@@ -317,6 +359,17 @@ export function ClassBuilder({
   const doUndo = () => {
     const s = undo(base);
     if (s === base) return;
+    // The step taken back was an add: its row's Undo goes with it, and the next add goes there.
+    const last = adds.find((a) => a.step === base.past.length);
+    setAdds(
+      last
+        ? adds
+            .filter((a) => a !== last)
+            .map((a) => (a.at > last.at ? { ...a, at: a.at - last.count } : a))
+        : [],
+    );
+    if (last) setAt(last.at);
+    setLit([]);
     setStack(s);
     apply(s.present);
     setToast(null);
@@ -324,6 +377,7 @@ export function ClassBuilder({
   const doRedo = () => {
     const s = redo(base);
     if (s === base) return;
+    setAdds([]);
     setStack(s);
     apply(s.present);
   };
@@ -333,8 +387,11 @@ export function ClassBuilder({
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
       const target = e.target as HTMLElement | null;
-      // Typing in a field undoes its own typing.
-      if (target?.closest("input, textarea, [contenteditable=true]")) return;
+      // Typing in a field undoes its own typing; the Add box's empty field has none to undo.
+      const field = target?.closest("input, textarea, [contenteditable=true]");
+      const emptySearch =
+        field instanceof HTMLInputElement && !field.value && field.closest("[data-palette]");
+      if (field && !emptySearch) return;
       e.preventDefault();
       if (e.shiftKey) keys.current.doRedo();
       else keys.current.doUndo();
@@ -356,6 +413,192 @@ export function ClassBuilder({
     target.sessions[sessionIndex] = next;
     edit(l, label);
   };
+
+  // --- Adding (stage 100) ---
+  const blockCount = session?.blocks.length ?? 0;
+  const openPalette = (i: number) => {
+    if (!adding) setQuery("");
+    setToast(null);
+    setAt(Math.min(i, blockCount));
+    setAdding(true);
+    // Already open: the press took the cursor out of its field.
+    root.current?.querySelector<HTMLInputElement>("[data-palette] input")?.focus();
+  };
+  /** The place's own button, so the keys carry on from where the last one went. */
+  const restOn = (i: number) =>
+    requestAnimationFrame(() =>
+      root.current
+        ?.querySelector<HTMLElement>(`[data-gap="${i}"] button`)
+        ?.focus({ preventScroll: true }),
+    );
+  const addFound = (found: ToAdd, more: boolean) => {
+    if (!session) return;
+    const blocks =
+      found.kind === "blank"
+        ? [blankBlock(found.name)]
+        : found.kind === "exercise"
+          ? [
+              blockOfCard(
+                cardFor(
+                  layout,
+                  {
+                    id: found.exercise.id,
+                    name: found.exercise.name,
+                    facts: "",
+                    type: null,
+                    measure: found.exercise.measure,
+                  },
+                  others,
+                ),
+              ),
+            ]
+          : found.blocks;
+    const place = Math.min(at ?? blockCount, blockCount);
+    // A session holds ten blocks: what does not fit is not added.
+    const room = Math.max(0, 10 - blockCount);
+    if (!room) {
+      setSaid(t("gym.programs.palette.full"));
+      setToast(t("gym.programs.palette.full"));
+      return;
+    }
+    const fits = blocks.slice(0, room);
+    // A class program's sets are written without loads (ADR 1300).
+    const next = insertBlocks(session, place, fits, true);
+    const l = clone(layout);
+    const target = l.weeks[written];
+    if (!target) return;
+    target.sessions[sessionIndex] = next;
+    const pushed = pushEdit(base, { layout: l, title }, changeWords.added(found.name));
+    setStack(pushed);
+    copy.change(l);
+    const made: AddMade = {
+      at: place,
+      count: fits.length,
+      step: pushed.past.length,
+      name: found.name,
+    };
+    setAdds([...adds.map((a) => (a.at >= place ? { ...a, at: a.at + fits.length } : a)), made]);
+    setLit(fits.map((_, i) => place + i));
+    setAt(place + fits.length);
+    setQuery("");
+    setSaid(changeWords.added(found.name));
+    if (!more) {
+      setAdding(false);
+      restOn(place + fits.length);
+    } else if (typeof matchMedia === "function" && matchMedia("(pointer: fine)").matches)
+      // On a phone this would bring the keyboard back up over the program.
+      root.current?.querySelector<HTMLInputElement>("[data-palette] input")?.focus();
+  };
+  /** Takes out everything one add put in. */
+  const undoAdd = (made: AddMade) => {
+    if (!session) return;
+    // The last thing done: it is undone, and ⌘Z has nothing of it left to take back.
+    if (made.step === base.past.length) {
+      doUndo();
+      if (!adding) restOn(made.at);
+      return;
+    }
+    const l = clone(layout);
+    const target = l.weeks[written];
+    if (!target) return;
+    target.sessions[sessionIndex] = removeBlocks(session, made.at, made.count);
+    setStack(pushEdit(base, { layout: l, title }, changeWords.removed(made.name)));
+    copy.change(l);
+    setAdds(
+      adds
+        .filter((a) => a !== made)
+        .map((a) => (a.at > made.at ? { ...a, at: a.at - made.count } : a)),
+    );
+    setLit([]);
+    setAt(made.at);
+    if (!adding) restOn(made.at);
+  };
+  const blockTools: BlockTools = {
+    lit,
+    undo: (b) => {
+      const made = adds.find((a) => a.at === b);
+      return made ? () => undoAdd(made) : null;
+    },
+    onRemove: (b) => {
+      if (!session) return;
+      const block = session.blocks[b];
+      const name = block?.name || block?.label || "";
+      editSession(removeBlocks(session, b, 1), changeWords.removed(name));
+      setAt(null);
+      setToast(changeWords.removed(name));
+    },
+  };
+  // Another week or session: nothing is half added there.
+  const placeKey = `${written}-${sessionIndex}-${mode}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the place is what changes it
+  useEffect(() => {
+    setAdding(false);
+    setAdds([]);
+    setLit([]);
+    setAt(null);
+  }, [placeKey]);
+  useEffect(() => {
+    if (!lit.length) return undefined;
+    const done = setTimeout(() => setLit([]), 2400);
+    return () => clearTimeout(done);
+  }, [lit]);
+  // Where the next one goes is kept in view under the Add box.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each add moves it
+  useEffect(() => {
+    if (!adding || at === null) return;
+    // What was just added is read under the box, its Undo with it; else the place itself.
+    const last = adds.at(-1);
+    const on =
+      (last ? root.current?.querySelector(`[data-block="${last.at}"]`) : null) ??
+      root.current?.querySelector(`[data-gap="${at}"]`);
+    on?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [adding, at, adds.length]);
+  // A press anywhere but the Add box, an Undo and the places to add closes it.
+  useEffect(() => {
+    if (!adding) return undefined;
+    const away = (e: MouseEvent) => {
+      const on = e.target as Element;
+      if (on.closest?.("[data-palette], [data-undo], [data-gap]")) return;
+      setAdding(false);
+    };
+    document.addEventListener("click", away, true);
+    return () => document.removeEventListener("click", away, true);
+  }, [adding]);
+  const addKeys = useRef({ openPalette, at, blockCount, adding, mode });
+  addKeys.current = { openPalette, at, blockCount, adding, mode };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const now = addKeys.current;
+      if (now.mode !== "session") return;
+      if (document.querySelector("[role=dialog], [role=menu]")) return;
+      if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        now.openPalette(now.at ?? now.blockCount);
+        return;
+      }
+      const down = e.key === "ArrowDown";
+      if (now.adding || (!down && e.key !== "ArrowUp")) return;
+      if (
+        (e.target as Element | null)?.closest?.(
+          "input, textarea, [contenteditable], [role=listbox], [role=combobox]",
+        )
+      )
+        return;
+      e.preventDefault();
+      const next =
+        now.at === null
+          ? down
+            ? 0
+            : now.blockCount
+          : Math.max(0, Math.min(now.blockCount, now.at + (down ? 1 : -1)));
+      setAt(next);
+      const gap = root.current?.querySelector<HTMLElement>(`[data-gap="${next}"]`);
+      gap?.querySelector("button")?.focus({ preventScroll: true });
+      gap?.scrollIntoView({ block: "center", behavior: "smooth" });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // --- Dragging ---
   const drag = useDrag({
@@ -438,8 +681,25 @@ export function ClassBuilder({
   const publishedLayout = current
     ? ((published.data?.values.layout as Layout | undefined) ?? null)
     : null;
+  const sameSession = copy.setup.sameSession;
+  const sameChanged =
+    Boolean(current && published.data) &&
+    (published.data?.values.sameSession === true) !== sameSession;
   const changes = current
-    ? publishChanges(publishedLayout, layout, lookup.name, (id) => phaseOf(id)?.name ?? id)
+    ? [
+        ...publishChanges(publishedLayout, layout, lookup.name, (id) => phaseOf(id)?.name ?? id),
+        ...(sameChanged
+          ? [
+              {
+                id: "sameSession",
+                where: t("gym.programs.sameSession"),
+                what: sameSession
+                  ? t("gym.programs.sameSession.on")
+                  : t("gym.programs.sameSession.off"),
+              },
+            ]
+          : []),
+      ]
     : [];
   const live = Boolean(current);
   const offerPublish = offered && (!live || changes.length > 0);
@@ -451,6 +711,8 @@ export function ClassBuilder({
       setPublishing(false);
       await versions.refetch?.();
       await published.refetch?.();
+      // A class that already runs it gets the new version's sessions from this week on.
+      await refresh.mutateAsync({ programId }).catch(() => undefined);
     } catch (error) {
       setSaid((error as { message?: string }).message ?? t("gym.programs.notPublished"));
     }
@@ -478,11 +740,8 @@ export function ClassBuilder({
     layout.weeks.length === 1 &&
     (layout.weeks[0]?.sessions ?? []).every((s) => s.blocks.length === 0);
   const sessionName = session?.name ?? t("gym.programs.sessionN", { n: sessionIndex + 1 });
-  const heading = isNew
-    ? t("gym.programs.newProgram")
-    : mode === "whole"
-      ? title
-      : `${t("gym.programs.weekN", { n: week + 1 })} · ${sessionName}`;
+  const heading = isNew ? t("gym.programs.newProgram") : title;
+  const sessionLine = `${t("gym.programs.weekN", { n: week + 1 })} · ${sessionName}`;
   const state = copy.state;
   const status =
     state === "refused" ? (
@@ -606,6 +865,12 @@ export function ClassBuilder({
         <DropdownMenuItem onSelect={() => setProgramName(true)}>
           {t("gym.programs.programName")}
         </DropdownMenuItem>
+        <DropdownMenuCheckboxItem
+          checked={sameSession}
+          onCheckedChange={(on) => void copy.setSetup({ sameSession: on === true })}
+        >
+          {t("gym.programs.sameSession")}
+        </DropdownMenuCheckboxItem>
         {session ? (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>{t("gym.programs.builder.warmup")}</DropdownMenuSubTrigger>
@@ -1037,8 +1302,13 @@ export function ClassBuilder({
   return (
     <TooltipProvider delayDuration={300}>
       <div
+        ref={root}
         style={page}
-        className="relative flex min-w-0 flex-col"
+        // Full screen (stage 100): the program is all there is to look at while it is written.
+        className={cn(
+          "fixed inset-0 z-40 flex min-w-0 flex-col overflow-y-auto bg-background [overflow-anchor:none]",
+          adding && "pb-[70dvh]",
+        )}
         data-testid="program-builder"
         data-save={state}
         data-mode={mode}
@@ -1062,9 +1332,7 @@ export function ClassBuilder({
             </PageBack>
           }
           actions={actions}
-          description={
-            isNew || mode === "whole" ? null : subtitle ? `${title} · ${subtitle}` : title
-          }
+          description={isNew ? null : subtitle}
           tabs={
             mode === "whole" ? null : (
               <div className="flex min-w-0 flex-col gap-3 pt-2">
@@ -1098,7 +1366,13 @@ export function ClassBuilder({
               programs={programs}
               exerciseName={lookup.name}
             />
-          ) : !session ? null : mode === "reorder" ? (
+          ) : null}
+          {mode === "session" && session && !isNew ? (
+            <h2 className="text-sm text-muted-foreground" data-testid="session-line">
+              {sessionLine}
+            </h2>
+          ) : null}
+          {mode === "whole" ? null : !session ? null : mode === "reorder" ? (
             <ReorderView
               session={session}
               lookup={lookup}
@@ -1109,6 +1383,8 @@ export function ClassBuilder({
           ) : (
             <SessionBody
               key={`${written}-${sessionIndex}`}
+              gaps={{ at, adding, keys: COMMAND, onOpen: openPalette }}
+              blockTools={blockTools}
               session={session}
               layout={layout}
               phone={phone}
@@ -1124,6 +1400,22 @@ export function ClassBuilder({
             />
           )}
         </div>
+        {adding && session && mode === "session" ? (
+          <AddPalette
+            programs={programs}
+            programId={programId}
+            week={written + 1}
+            session={sessionIndex + 1}
+            query={query}
+            onQuery={setQuery}
+            exerciseName={lookup.name}
+            onAdd={addFound}
+            onClose={() => {
+              setAdding(false);
+              if (at !== null) restOn(at);
+            }}
+          />
+        ) : null}
         {drag.chip}
         {phone && offerPublish && mode !== "reorder" ? (
           <div

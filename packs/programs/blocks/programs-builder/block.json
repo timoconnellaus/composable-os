@@ -21,7 +21,9 @@
     "x.programs.phaseList",
     "x.programs.exercisesUpsert",
     "x.programs.phaseDelete",
-    "x.programs.progressionWrite"
+    "x.programs.progressionWrite",
+    "x.programs.libraryFind",
+    "x.programs.classRefresh"
   ],
   "files": [
     "program-editor.tsx",
@@ -38,6 +40,8 @@
     "class-reorder.tsx",
     "whole-program.tsx",
     "phase-labels.tsx",
+    "palette-box.tsx",
+    "add-palette.tsx",
     "LICENSE"
   ],
   "dependsOn": [
@@ -71,7 +75,8 @@
     "ui-tooltip",
     "ui-checkbox",
     "ui-table",
-    "ui-pressable"
+    "ui-pressable",
+    "ui-kbd"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"
