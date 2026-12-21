@@ -72,6 +72,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Alert, AlertAction, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
   Dialog,
@@ -1335,24 +1336,26 @@ export function ClassBuilder({
           </div>
         ) : null}
         {notUpdated ? (
-          <div
-            className="fixed bottom-6 left-6 z-30 flex items-center gap-6 rounded-lg border border-destructive bg-background px-5 py-4 shadow-lg phone:inset-x-4 phone:bottom-36 phone:left-4"
-            role="alert"
+          <Alert
+            variant="destructive"
+            className="fixed bottom-6 left-6 z-30 w-auto max-w-md shadow-lg phone:inset-x-4 phone:bottom-36 phone:left-4"
             data-cos="part:programs.sessionsNotUpdated"
           >
-            <span className="text-sm font-medium text-foreground">
+            <AlertTitle className="line-clamp-none">
               {t("gym.programs.sessionsNotUpdated")}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              className="max-md:h-11"
-              disabled={refresh.isPending}
-              onClick={() => void doRefresh()}
-            >
-              {t("gym.programs.tryAgain")}
-            </Button>
-          </div>
+            </AlertTitle>
+            <AlertAction>
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-md:h-11"
+                disabled={refresh.isPending}
+                onClick={() => void doRefresh()}
+              >
+                {t("gym.programs.tryAgain")}
+              </Button>
+            </AlertAction>
+          </Alert>
         ) : null}
         {notice && !toast ? (
           <div
