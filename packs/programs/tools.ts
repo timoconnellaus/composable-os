@@ -196,7 +196,8 @@ async function gymToday(ctx: ExtensionContext): Promise<string> {
 /**
  * Refuses a class program's layout that holds a weekday or a load (ADRs 1290 and 1300, issue
  * #907), naming each: what `programSave` refuses, for the pack's other writes of one. The host
- * checks a layout's shape on every write, not by the program's kind.
+ * refuses them too, on every write (the layout's rules, ADR 1340); this says so before a tool's
+ * first write, so a tool of several writes never leaves half its work done.
  */
 function refuseClassFaults(layout: Layout, title: string | null): void {
   const problems = classProblems(layout);

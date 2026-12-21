@@ -38,6 +38,7 @@
 import type {
   DocumentNode,
   DocumentObjectNode,
+  DocumentRuleSpec,
   DocumentSchema,
   DocumentUnionNode,
 } from "@composable-os/sdk";
@@ -596,7 +597,8 @@ export const LAYOUT_SCHEMA: DocumentSchema = {
         of: {
           type: "object",
           fields: {
-            phase: { type: "ref", to: "programs.phase" },
+            // A phase a working copy names is not deleted (ADR 1340): `phaseDelete` replaces it.
+            phase: { type: "ref", to: "programs.phase", refuseDelete: true },
             from: { type: "number", min: 1, max: MAX_WEEKS, integer: true },
             to: { type: "number", min: 1, max: MAX_WEEKS, integer: true },
           },
@@ -606,6 +608,37 @@ export const LAYOUT_SCHEMA: DocumentSchema = {
     },
   },
 };
+
+/**
+ * What the host itself refuses in a program's layout (ADR 1340), for every caller: a class
+ * program's weekday and load on every write (what `classProblems` says, issue #907), and an empty
+ * block at publish (what `emptyBlocks` finds; a block may stand empty while it is written).
+ */
+export const LAYOUT_RULES: readonly DocumentRuleSpec[] = [
+  {
+    key: "classNoWeekday",
+    at: "session",
+    absent: "day",
+    when: { field: "kind", in: ["class"] },
+    on: "write",
+    message: "A class program's sessions are numbered 1, 2, 3, with no weekday",
+  },
+  {
+    key: "classNoLoad",
+    at: "set",
+    absent: "load",
+    when: { field: "kind", in: ["class"] },
+    on: "write",
+    message: "A class program carries no weights: use % of best or RPE",
+  },
+  {
+    key: "noEmptyBlock",
+    at: "block",
+    notEmpty: "items",
+    on: "publish",
+    message: "A block holds at least one exercise before it is published",
+  },
+];
 
 /** A saved warm-up's content (`programs.warmup.content`): its words and exercises. */
 export const WARMUP_SCHEMA: DocumentSchema = {
