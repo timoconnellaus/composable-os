@@ -898,6 +898,42 @@ export function weekProblems(layout: Layout): LayoutProblem[] {
   return problems;
 }
 
+/** A block that holds no exercise, by where it is (weeks and sessions counted from 1). */
+export interface EmptyBlock {
+  week: number;
+  session: number;
+  sessionName: string | null;
+  block: number;
+  label: string;
+  name: string | null;
+}
+
+/**
+ * The blocks of a program that hold no exercise (stage 100): a block may be empty while it is
+ * being written (the Add box starts one by its name), and a program with one is not published,
+ * so members and the wall never draw an empty block.
+ */
+export function emptyBlocks(layout: Layout): EmptyBlock[] {
+  return layout.weeks.flatMap((week, w) =>
+    week.sessions.flatMap((session, s) =>
+      session.blocks.flatMap((block, b) =>
+        block.items.length === 0
+          ? [
+              {
+                week: w + 1,
+                session: s + 1,
+                sessionName: session.name?.trim() || null,
+                block: b + 1,
+                label: block.label,
+                name: block.name?.trim() || null,
+              },
+            ]
+          : [],
+      ),
+    ),
+  );
+}
+
 /**
  * What a class program may not hold (ADRs 1290 and 1300): a session with a weekday (its classes
  * run sessions by number) and a set with a load in kilograms (what a person lifts is set when they

@@ -43,6 +43,8 @@ export {
   BLOCK_KINDS,
   classProblems,
   datedByDay,
+  type EmptyBlock,
+  emptyBlocks,
   phaseRunOf,
   sourceWeek,
   weekProblems,

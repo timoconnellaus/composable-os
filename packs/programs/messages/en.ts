@@ -458,6 +458,8 @@ export const WORDS: Record<string, string> = {
   "gym.programs.phase": "Phase",
   "gym.programs.programName": "Program name",
   "gym.programs.publishedAsVersion": "Published as version {version}",
+  "gym.programs.emptyBlock":
+    "Not published: block {block} in week {week}, {session} has no exercises",
   "gym.programs.publishedVersion": "Published · version {version}",
   "gym.programs.removeBlock": "Remove block {block}",
   "gym.programs.removeLevelN": "Remove level {level}",

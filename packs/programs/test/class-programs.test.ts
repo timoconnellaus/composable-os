@@ -6,9 +6,12 @@
 import { redactDocument, validateDocument } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
+import { emptyBlockWords } from "../client/class-builder.ts";
 import programs from "../index.ts";
 import {
   classProblems,
+  type EmptyBlock,
+  emptyBlocks,
   LAYOUT_SCHEMA,
   type Layout,
   SESSION_PLAN_SCHEMA,
@@ -781,6 +784,33 @@ describe("the timetable's words and coverage", () => {
       "Bodyweight",
     );
     expect(weekdayOf("2027-01-04")).toBe("mon");
+  });
+
+  it("names each block that holds no exercise: what Publish refuses (stage 100)", () => {
+    const layout = handstands();
+    expect(emptyBlocks(layout)).toEqual([]);
+    const session = layout.weeks[0]?.sessions[1];
+    session?.blocks.push({ label: "Z", name: " Core finisher ", items: [] });
+    const at = session?.blocks.length ?? 0;
+    expect(emptyBlocks(layout)).toEqual([
+      {
+        week: 1,
+        session: 2,
+        sessionName: session?.name?.trim() || null,
+        block: at,
+        label: "Z",
+        name: "Core finisher",
+      },
+    ]);
+    expect(emptyBlockWords(emptyBlocks(layout)[0] as EmptyBlock)).toMatch(
+      /^Not published: block Z \(Core finisher\) in week 1, .+ has no exercises$/,
+    );
+    // The schema takes it: a block is empty while it is being written.
+    expect(
+      validateDocument(LAYOUT_SCHEMA, {
+        weeks: [{ sessions: [{ blocks: [{ label: "A", items: [] }] }] }],
+      }).ok,
+    ).toBe(true);
   });
 
   it("counts the classes that run each session over four weeks (chart F)", () => {

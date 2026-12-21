@@ -10,6 +10,7 @@ import {
   type Block,
   type BlockFormat,
   type BlockKind,
+  type EmptyBlock,
   type Item,
   type Layout,
   type Level,
@@ -871,6 +872,15 @@ export function redoLabel<T>(stack: UndoStack<T>): string | null {
 }
 
 /** The words a change is named by in undo's tooltip and in Publish's list. */
+/** Why a program with an empty block is not published, in words that name the block. */
+export function emptyBlockWords(empty: EmptyBlock): string {
+  return t("gym.programs.emptyBlock", {
+    block: empty.name ? `${empty.label} (${empty.name})` : empty.label,
+    week: empty.week,
+    session: empty.sessionName ?? t("gym.programs.sessionN", { n: empty.session }),
+  });
+}
+
 export const changeWords = {
   /** `Compression lift 8 → 10`. */
   value: (what: string, from: string, to: string) => `${what} ${from} → ${to}`,

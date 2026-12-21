@@ -21,6 +21,8 @@ import {
   changeWords,
   copySessionInto,
   duplicateSession,
+  emptyBlocks,
+  emptyBlockWords,
   exercisesIn,
   insertBlocks,
   type Layout,
@@ -683,6 +685,13 @@ export function ClassBuilder({
     }
   };
   const doPublish = async () => {
+    // A block may be empty while it is written; a program with one is not published.
+    const empty = emptyBlocks(layout)[0];
+    if (empty) {
+      setSaid(emptyBlockWords(empty));
+      setPublishing(false);
+      return;
+    }
     try {
       await copy.saveNow();
       const out = await publish.mutateAsync({ object: "programs.program", id: programId });

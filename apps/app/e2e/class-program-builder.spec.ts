@@ -214,6 +214,26 @@ test(
     const running = async () =>
       (await op<Running>(page.request, "x.programs.classQueue", { classTypeId: cls.id })).queue[0]
         ?.programVersion;
+    // A block may be empty while it is written; a program with one is not published.
+    const emptyName = unique("Finisher ");
+    await builder.getByRole("button", { name: "Add after A" }).click();
+    await search.fill(emptyName);
+    await palette.getByRole("option").filter({ hasText: emptyName }).last().click();
+    await expect(palette).toHaveCount(0);
+    await builder.getByTestId("publish").first().click();
+    await page
+      .getByTestId("publish-changes")
+      .getByRole("button", { name: "Publish", exact: true })
+      .click();
+    await expect(builder.getByTestId("builder-said")).toContainText(`(${emptyName}) in week 1, `);
+    await expect(builder.getByTestId("builder-said")).toContainText("has no exercises");
+    expect(await running()).toBe(1);
+    await builder.getByRole("button", { name: `More for ${emptyName}` }).click();
+    await page.getByRole("menuitem", { name: "Remove" }).click();
+    // The menu gone and the block out before Publish is pressed again.
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(builder.getByRole("button", { name: `More for ${emptyName}` })).toHaveCount(0);
+    await saved(builder);
     let broken = true;
     await page.route("**/api/v1/op/x.programs.classRefresh", (route) =>
       broken

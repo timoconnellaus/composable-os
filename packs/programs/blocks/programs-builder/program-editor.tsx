@@ -20,6 +20,8 @@ import {
   type CopyRule,
   contentsOf,
   copyRulesOf,
+  emptyBlocks,
+  emptyBlockWords,
   endDay,
   equipmentLine,
   exercisesIn,
@@ -418,6 +420,13 @@ export function ProgramEditor({
   );
 
   const doPublish = async (note?: string) => {
+    // A block may be empty while it is written; a program with one is not published.
+    const empty = emptyBlocks(layout)[0];
+    if (empty) {
+      setSaid(emptyBlockWords(empty));
+      setSheet(null);
+      return;
+    }
     try {
       await copy.saveNow();
       const out = await publish.mutateAsync({
