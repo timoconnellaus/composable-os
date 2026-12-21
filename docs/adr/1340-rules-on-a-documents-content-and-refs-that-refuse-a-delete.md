@@ -124,6 +124,15 @@ two together.
 Programs declares `refuseDelete` on the layout's `phases[].phase` and `replacedBy: "replacedBy"` on
 `programs.phase`. `phaseDelete` now also writes the replacement onto the phase it names.
 
+**Two consequences for Programs, on record** (not choices: they follow from the rules above):
+
+- A class program that already holds a weekday or a load cannot have its layout written, or be
+  published, until every weekday and load in it is gone, in one write. Its other fields can still be
+  changed. `x.programs.classMove`, which numbers an old weekday program's sessions, is refused while
+  any load is left; its dry run lists them.
+- A class program's version from before ADR 1290 (sessions dated by weekday) cannot be restored:
+  the restore is a write, and the weekday rule refuses it.
+
 ## Alternatives rejected
 
 - **A hook in pack code before a write.** ADRs 0100 and 0404 rule it out: it cannot be dry-run, it

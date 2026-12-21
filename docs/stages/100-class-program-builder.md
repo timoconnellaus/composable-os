@@ -128,6 +128,10 @@ in the Gym product's Programs place.
   the host refuses them on every create and update that writes the layout or the kind, on a
   restore and at publish (the layout's rules `classNoWeekday` and `classNoLoad`, ADR 1340). The
   tools keep their own check first, so a tool of several writes never stops half way.
+  Consequences on record (ADR 1340): a class program that already holds a weekday or a load
+  cannot have its layout written or be published until all of them are gone in one write
+  (`classMove` is refused while any load is left), and a class version from before ADR 1290 cannot
+  be restored.
 - **#908** (deleting a phase): `phaseDelete` deletes nothing itself (decision 6); the owner
   agreed on 2026-12-22 that the person's own call deletes it. Since then the host refuses
   `record.delete` of a phase while a live program's working copy names it, naming the programs
