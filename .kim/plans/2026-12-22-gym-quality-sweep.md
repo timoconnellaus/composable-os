@@ -13,7 +13,7 @@ by an emailed code (fake outbox).
 
 - **axe** (wcag2a, 2aa, 21a, 21aa, 22aa) through Playwright on every screen. Staff screens (54
   routes from `places.mine` and the coach's menu) at 1280, 390 and 360, light and dark. Members'
-  blocks (15) at 1280 and 390 light, 1280 and 360 dark.
+  blocks (15) at 1280, 390 and 360, light and dark.
 - **Layout probe** at each of those: sideways scroll, text cut off by its box, text past the right
   edge, targets under 24 px without 24 px spacing (WCAG 2.5.8). Screenshots looked at by eye at 360.
 - **Keyboard:** 70 Tabs per screen at 1280 and 390 (staff and members): every stop named, visible,
@@ -104,7 +104,6 @@ Checks:
 
 - The member's check-in code block (`bookings-check-in-code`): it needs the client app's QR
   component, which the dev `/blocks` page does not give it.
-- Members' blocks were not swept at 390 dark or 360 light (the other two combinations were).
 - Member sheets and dialogs (cancel a booking, cancel a membership) were not opened by keyboard.
 - Native (phone app) blocks.
 
