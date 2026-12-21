@@ -7,6 +7,7 @@ import {
   addInto,
   addsKept,
   blankBlock,
+  editorKey,
   insertBlocks,
   libraryStep,
   MAX_SESSION_BLOCKS,
@@ -572,5 +573,32 @@ describe("libraryFind", () => {
       "Swing and snatch, Swing practice",
       "Two-hand swing",
     ]);
+  });
+});
+
+describe("the editor's keys (review 2, finding 5)", () => {
+  const press = {
+    key: "z",
+    command: true,
+    shift: false,
+    overlay: false,
+    enabled: true,
+    inField: false,
+    emptySearch: false,
+  };
+
+  it("Cmd Z and Cmd K do nothing while a dialog or a menu is open over the editor", () => {
+    expect(editorKey(press)).toBe("undo");
+    expect(editorKey({ ...press, overlay: true })).toBeNull();
+    expect(editorKey({ ...press, shift: true, overlay: true })).toBeNull();
+    expect(editorKey({ ...press, key: "k", overlay: true })).toBeNull();
+  });
+
+  it("Cmd Z in a field is the field's own, except in the Add box's empty search", () => {
+    expect(editorKey({ ...press, inField: true })).toBeNull();
+    expect(editorKey({ ...press, inField: true, emptySearch: true })).toBe("undo");
+    expect(editorKey({ ...press, shift: true })).toBe("redo");
+    expect(editorKey({ ...press, key: "k" })).toBe("open");
+    expect(editorKey({ ...press, command: false })).toBeNull();
   });
 });

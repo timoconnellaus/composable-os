@@ -244,3 +244,27 @@ export function libraryStep(
     state.sameName.trim().toLowerCase() === state.typed.trim().toLowerCase();
   return taken ? { asNew: true, send: false } : { asNew: true, send: true, answer: "new" };
 }
+
+/**
+ * What a key does in an editor with the Add box (the class builder, the Library editor): Cmd K
+ * opens the box, Cmd Z undoes and Shift Cmd Z redoes. Neither acts behind a dialog or a menu open
+ * over the editor (review 2, finding 5), and Cmd Z in a field undoes its own typing, except in the
+ * Add box's empty search.
+ */
+export function editorKey(press: {
+  key: string;
+  command: boolean;
+  shift: boolean;
+  /** A dialog or a menu is open over the editor. */
+  overlay: boolean;
+  enabled: boolean;
+  inField: boolean;
+  emptySearch: boolean;
+}): "open" | "undo" | "redo" | null {
+  if (!press.command || press.overlay) return null;
+  const key = press.key.toLowerCase();
+  if (key === "k") return press.enabled ? "open" : null;
+  if (key !== "z") return null;
+  if (press.inField && !press.emptySearch) return null;
+  return press.shift ? "redo" : "undo";
+}

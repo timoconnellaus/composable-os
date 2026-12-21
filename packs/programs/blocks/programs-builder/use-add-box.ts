@@ -12,6 +12,7 @@ import {
   blankBlock,
   blockOfCard,
   changeWords,
+  editorKey,
   type Layout,
   MAX_SESSION_BLOCKS,
   removeBlocks,
@@ -213,24 +214,25 @@ export function useAddBox(host: AddBoxHost) {
   keys.current = { undo, redo, open, at, count, enabled: host.enabled };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
       const now = keys.current;
-      const key = e.key.toLowerCase();
-      if (key === "k") {
-        if (!now.enabled || document.querySelector("[role=dialog], [role=menu]")) return;
-        e.preventDefault();
-        now.open(now.at ?? now.count);
-        return;
-      }
-      if (key !== "z") return;
       const target = e.target as HTMLElement | null;
       // Typing in a field undoes its own typing; the Add box's empty field has none to undo.
       const field = target?.closest?.("input, textarea, [contenteditable=true]");
-      const emptySearch =
-        field instanceof HTMLInputElement && !field.value && field.closest("[data-palette]");
-      if (field && !emptySearch) return;
+      const action = editorKey({
+        key: e.key,
+        command: e.metaKey || e.ctrlKey,
+        shift: e.shiftKey,
+        overlay: Boolean(document.querySelector("[role=dialog], [role=menu]")),
+        enabled: now.enabled,
+        inField: Boolean(field),
+        emptySearch: Boolean(
+          field instanceof HTMLInputElement && !field.value && field.closest("[data-palette]"),
+        ),
+      });
+      if (!action) return;
       e.preventDefault();
-      if (e.shiftKey) now.redo();
+      if (action === "open") now.open(now.at ?? now.count);
+      else if (action === "redo") now.redo();
       else now.undo();
     };
     window.addEventListener("keydown", onKey);
