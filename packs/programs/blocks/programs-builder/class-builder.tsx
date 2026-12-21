@@ -274,6 +274,8 @@ export function ClassBuilder({
   const [publishing, setPublishing] = useState(start.publishing ?? false);
   const [programName, setProgramName] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  /** Publish refused (a block with no exercises): shown where the status is until the next edit. */
+  const [refused, setRefused] = useState<{ words: string; layout: Layout } | null>(null);
   const springFrom = useRef<{ week: number; session: number } | null>(null);
   /** What is being saved to the library, and the blocks of the session it is (to use that one). */
   const [saving, setSaving] = useState<(Saving & { at: number }) | null>(null);
@@ -562,7 +564,9 @@ export function ClassBuilder({
     // A block may be empty while it is written; a program with one is not published.
     const empty = emptyBlocks(layout)[0];
     if (empty) {
-      setSaid(emptyBlockWords(empty));
+      const words = emptyBlockWords(empty);
+      setSaid(words);
+      setRefused({ words, layout });
       setPublishing(false);
       return;
     }
@@ -606,7 +610,13 @@ export function ClassBuilder({
   const sessionLine = `${t("gym.programs.weekN", { n: week + 1 })} · ${sessionName}`;
   const state = copy.state;
   const status =
-    state === "refused" ? (
+    refused && refused.layout === layout ? (
+      <span className="flex items-center gap-1.5" data-testid="save-state">
+        <FieldError className="text-sm" data-testid="publish-refused">
+          {refused.words}
+        </FieldError>
+      </span>
+    ) : state === "refused" ? (
       <span className="flex items-center gap-1.5" data-testid="save-state">
         <CloudOffIcon className="size-4 text-muted-foreground" aria-hidden />
         <FieldError className="flex items-center gap-1 text-sm">

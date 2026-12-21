@@ -277,8 +277,11 @@ test(
       .getByTestId("publish-changes")
       .getByRole("button", { name: "Publish", exact: true })
       .click();
-    await expect(builder.getByTestId("builder-said")).toContainText(`(${emptyName}) in week 1, `);
-    await expect(builder.getByTestId("builder-said")).toContainText("has no exercises");
+    // Said where everyone sees it, not only to a screen reader (review 2, finding 2).
+    const refusal = builder.getByTestId("publish-refused");
+    await expect(refusal).toBeVisible();
+    await expect(refusal).toContainText(`(${emptyName}) in week 1, `);
+    await expect(refusal).toContainText("has no exercises");
     expect(await running()).toBe(1);
     await builder.getByRole("button", { name: `More for ${emptyName}` }).click();
     await page.getByRole("menuitem", { name: "Remove" }).click();
