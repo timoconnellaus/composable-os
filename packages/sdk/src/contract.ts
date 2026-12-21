@@ -503,7 +503,9 @@ export interface ObjectSpec {
    * every live record without it. Beside a `customer` declaration it shares those records with
    * every signed-in customer while each still reads and writes their own as before (a class's
    * sessions beside a client's own); on its own it opens the records to read only (an exercise
-   * bank). Never read by the public. Only shipped extensions and an org's own may declare it.
+   * bank). An empty `read` opens the records' identity alone, which the fields other extensions
+   * add join with `readWith` (Bookings' weekly class, ADR 0402 amended 2026-12-22). Never read by
+   * the public. Only shipped extensions and an org's own may declare it.
    */
   signedIn?: SignedInSpec;
   /**

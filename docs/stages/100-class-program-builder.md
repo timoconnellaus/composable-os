@@ -130,8 +130,7 @@ in the Gym product's Programs place.
 - **#908** (deleting a phase): `phaseDelete` deletes nothing itself (decision 6). A plain
   `record.delete` of a phase in use, and a published version naming a deleted phase (restoring
   it is refused by the host's check of the layout's references), wait on the owner.
-- **#909** (a member's `classToday`): not changed. A member reads neither a weekly class nor a
-  class's weekly class, so the host would have to open one of them to members (the owner's call).
+- **#909** (a member's `classToday`): fixed by the owner's decision of 2026-12-22, below.
 - **#910** (the picker adds one exercise twice): an exercise under Recent and All is one choice.
 
 ## The second review's fixes (2026-12-22)
@@ -157,6 +156,24 @@ screens, and chosen at setup.
   amended): the wizard suggests the device's zone and offers no Skip until one is chosen;
   `setup.finish` is refused until then. A gym set up before this with no zone keeps counting in
   UTC; nothing asks its owner for one yet (the app asks only while setup is open).
+
+## A member's class session (2026-12-22, issue #909)
+
+The owner's decision: no copy of the session number on each class; members read the class's own
+link to its weekly class and that weekly class's session number, one source of truth (ADR 0402
+amended 2026-12-22).
+
+- A member reads, of a class they booked, its weekly class (`series`), and of an active weekly
+  class its id and Programs' session number alone (`signedIn` with no fields of its own, and the
+  platform's new `readWith` on the field Programs adds). Nothing else of the weekly class.
+- `classToday` for a member answers the session of each class they booked that day, or of the
+  class (`classId`) or weekly class (`seriesId`) named. A class they did not book, or no booking,
+  answers no session (before: the whole week's). Staff and the screen answer as before; staff may
+  name a class by `classId` too.
+- Programs reads `bookings.class` for it. The shared coach role's check (ADR 0990 amended) now lets
+  another part read an object Bookings limits only for changes.
+- The member's class screens still ask by class type; the hooks take `classId` for an app that
+  opens one class.
 
 ## The Coach role today (pinned by tests, not decided)
 
@@ -201,6 +218,8 @@ at all, are the owner's to decide.
 5. The journeys end to end, the docs pages and the pictures.
 6. The fixes from the owner's second pass and the code review.
 7. The gym's time zone: one zone, read by every caller, chosen at setup.
+8. A member's class session (#909): members read a booked class's weekly class and its session
+   number; `classToday` answers each class by it.
 
 ## Acceptance criteria
 
@@ -231,3 +250,5 @@ Built on the owner's instruction of 2026-12-21, on branch
 - **Step 6** — built — commit 222226b72 — The second pass and the code review's fixes: the rules above, the Coach role's tests, the shared Add box hook
 
 - **Step 7** — built — commit e16973d22; commit 280d57593; commit 39e9e3f85 — The gym's time zone: `settings.timezone`, Programs on the gym's day for every caller, the zone required at gym setup
+
+- **Step 8** — built — commit 7406e4c6b; commit 8ffb6271d — A member's class session (#909): `readWith`, what a member reads of a weekly class, `classToday` by the class's weekly class

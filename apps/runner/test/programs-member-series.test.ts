@@ -199,6 +199,20 @@ describe("what a member reads of a class's weekly class (issue #909, ADR 0402 am
         )
       ).code,
     ).toBe("invalid_input");
+    // Listed, the active weekly classes are their ids and session numbers alone (ADR 0402's note).
+    const listed = await run<{ items: { id: string; values: Record<string, unknown> }[] }>(
+      "my.list",
+      { object: SERIES, limit: 200 },
+      as(ada),
+    );
+    const ids = listed.items.map((s) => s.id);
+    expect(ids).toEqual(expect.arrayContaining([early.series, late.series]));
+    expect(ids).not.toContain(ended.series);
+    for (const s of listed.items) {
+      expect(Object.keys(s.values).filter((k) => s.values[k] !== null)).toEqual(
+        s.values["programs.sessionNumber"] === null ? [] : ["programs.sessionNumber"],
+      );
+    }
   });
 
   it("not the weekly class of a class they did not book, nor an ended one", async () => {

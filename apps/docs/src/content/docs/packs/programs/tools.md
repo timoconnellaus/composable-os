@@ -174,7 +174,7 @@ One session: its plan, the bank exercises it uses with the person's last numbers
 
 ### classToday
 
-A class type's sessions on a date (default today, the gym's day), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId: that one class's), with the classes whose number the week lacks in `missing`; a member, who does not read the timetable, gets every session of the week. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only.
+A class type's sessions on a date (default today, the gym's day), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId or classId: that one class's), with the classes whose number the week lacks in `missing`. A member gets the session of each class they booked that day (or of the class or weekly class named), read from its weekly class's session number, and none for a class they did not book. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only.
 
 |  |  |
 | --- | --- |
@@ -188,6 +188,7 @@ A class type's sessions on a date (default today, the gym's day), with their pla
 | `classTypeId` | string | yes | min length 1, max length 64 |   |
 | `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
 | `seriesId` | string |   | min length 1, max length 64 | One weekly class (bookings.series): the session it runs |
+| `classId` | string |   | min length 1, max length 64 | One dated class (bookings.class): the session its weekly class runs that day |
 
 #### Output
 

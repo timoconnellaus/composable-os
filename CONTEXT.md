@@ -3359,6 +3359,13 @@ state), live. Nothing of a record no record of theirs points to. Read with `my.l
 `my.get`. Not a way to buy: a customer buys only what they read as their own or as the public.
 _Avoid_: related, linked (any relation), shared (the signed-in scope's word)
 
+**Read with** (`readWith`)
+What a field one extension adds to another's object says about customers: they read it with that
+object's own signed-in scope or `customerVia`, on exactly the records that declaration opens (ADR
+0402, amended 2026-12-22). Programs' session number on Bookings' weekly class is read with its
+signed-in scope, which opens the weekly class's identity alone.
+_Avoid_: shared field, public field (the public never read it)
+
 **Sign-in address**
 The address a customer's account signs in with: the one the emailed code was sent to and
 verified on (`me.get`'s `signInEmail`). The only address a company may trust to link its own

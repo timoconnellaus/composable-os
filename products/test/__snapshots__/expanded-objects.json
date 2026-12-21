@@ -411,6 +411,15 @@
         "zone": "timezone"
       }
     },
+    "signedIn": {
+      "read": [],
+      "when": {
+        "field": "state",
+        "in": [
+          "active"
+        ]
+      }
+    },
     "states": {
       "field": "state",
       "initial": "active",
@@ -475,7 +484,8 @@
         "room",
         "staffMember",
         "notes",
-        "state"
+        "state",
+        "series"
       ]
     },
     "description": "One dated class: made by a series, or a one-off. Members book its places; its record page is its list.",

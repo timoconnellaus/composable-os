@@ -134637,7 +134637,7 @@
     },
     {
       "name": "x.programs.classToday",
-      "description": "A class type's sessions on a date (default today, the gym's day), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId: that one class's), with the classes whose number the week lacks in `missing`; a member, who does not read the timetable, gets every session of the week. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A class type's sessions on a date (default today, the gym's day), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId or classId: that one class's), with the classes whose number the week lacks in `missing`. A member gets the session of each class they booked that day (or of the class or weekly class named), read from its weekly class's session number, and none for a class they did not book. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -134660,6 +134660,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "One weekly class (bookings.series): the session it runs"
+          },
+          "classId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "One dated class (bookings.class): the session its weekly class runs that day"
           }
         },
         "required": [

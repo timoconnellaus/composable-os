@@ -2454,7 +2454,13 @@ of the same extension that declares a customer) points to through `field`, whate
 (a ticket's event after it ended): `WHERE id IN (SELECT <field> FROM rec_<from> WHERE <customer> =
 :me)`. Beside `public` or `signedIn` the customer reads both, a column only one lists empty on the
 other's records. `my.list` and `my.get` read it. Buying reads `buyableSource`, the scope without
-it: reading is not buying. The seam also adds `currency` (the deployment's) beside a sellable
+it: reading is not buying. **`readWith`** (ADR 0402 amended 2026-12-22, issue #909): a field one
+extension adds to another's object (`fields`) names that object's `signedIn` or `customerVia` it
+is read with, and the registry (`buildRegistry`, `packages/core/src/extensions/schema.ts`) adds it
+to that declaration's `read`, so it is read on exactly the records the declaration opens. A
+`signedIn` may have an empty `read`, a record's identity alone, for such fields to join (Bookings'
+weekly class, which Programs' session number joins). A runtime extension cannot declare it
+(`outside_audience`). The seam also adds `currency` (the deployment's) beside a sellable
 object's records, and `me.get` returns the account's verified sign-in address (`signInEmail`).
 
 **For a dependant** ([ADR 0540](adr/0540-the-family-link.md), `packages/core/src/visibility/guardians.ts`,

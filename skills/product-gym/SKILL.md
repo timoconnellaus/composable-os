@@ -149,7 +149,9 @@ The reasons are written elsewhere; read them, do not copy them here.
   program library and linked copies.
 - [ADR 1290](../../docs/adr/1290-class-programs-follow-the-timetable.md): a class program's
   sessions are numbered 1, 2, 3 (no weekday); each class in the timetable runs one of them, set on
-  its series, and a class type runs a queue of programs from a start week.
+  its series, and a class type runs a queue of programs from a start week. Amended 2026-12-22
+  (issue #909): a member reads the weekly class of a class they booked and its session number,
+  nothing else of it (ADR 0402 amended), so their class shows its own session, not the week's.
 - [ADR 1300](../../docs/adr/1300-the-class-program-builder.md): the class program builder: the
   gym's phases (Base, Build, Peak, Deload, Test), kinds of block, the set table, a coach's note no
   member sees, saved warm-ups.

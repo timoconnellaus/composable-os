@@ -867,7 +867,7 @@ One set someone did: the exercise, the target and what was done, how hard it fel
 
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
-| `sessionNumber` | `number` | Program session |   | min 1; max 14 | The session of its class type's program this class runs each week: 1, 2, 3. Empty runs session 1. A number the week does not have runs no session. |
+| `sessionNumber` | `number` | Program session |   | min 1; max 14; customers read it with `signedIn` | The session of its class type's program this class runs each week: 1, 2, 3. Empty runs session 1. A number the week does not have runs no session. |
 
 ## Views
 

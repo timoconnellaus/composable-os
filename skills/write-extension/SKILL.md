@@ -576,6 +576,12 @@ extension declares it; it never implements it. Each behaviour the platform has i
   not buying: a customer buys only what they may read as their own or as the public. Only a pack
   or the org's own extension may declare it. See Ticketing: `objects.event.customerVia`,
   `objects.tickettype.customerVia`, and the `myTickets` tool.
+- **`readWith`** on a field you add to another extension's object (`fields`): customers read it
+  with that object's own `signedIn` or `customerVia`, on exactly the records it opens (ADR 0402,
+  amended 2026-12-22), `readWith: ["signedIn"]`. Never on your own objects' fields (list those in
+  your declarations), and never the public's. The other object's `signedIn` may open records'
+  identity alone (`read: []`) for your field to join. A reviewed change: only a pack or the org's
+  own extension may declare it. See Programs: `fields["bookings.series"].sessionNumber`.
 - **A `timezone` field** (ADR 0460) for a record whose days belong to a place (an event in
   another country): an IANA name (`Asia/Bangkok`), refused when it is not one; left empty on a
   new record it is the deployment's zone. Keep instants in `datetime` fields (UTC) and the zone
