@@ -46,6 +46,7 @@ const fetchPeople = (input: ListPageRequest): Promise<ListPage<PersonRow>> =>
   callOp("person.list", input);
 
 export const Route = createFileRoute("/_app/people/")({
+  staticData: { pageWidth: "wide" },
   validateSearch: (search: Record<string, unknown>): ViewSearch =>
     parseViewSearch(personObject, search),
   loaderDeps: ({ search }) => ({ search }),
@@ -101,7 +102,6 @@ function PeoplePage() {
   return (
     <PageLayout
       title="People"
-      width="fluid"
       scroll={scrollFor(type)}
       count={
         <PageCount

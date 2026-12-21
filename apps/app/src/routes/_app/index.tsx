@@ -3,7 +3,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { TodayPage } from "#/components/today/today-page";
 
-export const Route = createFileRoute("/_app/")({ component: Today });
+export const Route = createFileRoute("/_app/")({
+  staticData: { pageWidth: "standard" },
+  component: Today,
+});
 
 function Today() {
   const { packRole, isAdmin } = Route.useRouteContext();

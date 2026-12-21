@@ -200,6 +200,7 @@ export function PageSample() {
     <PageLayout
       className="self-stretch"
       title="Today"
+      width="standard"
       description="Tuesday 8 December"
       scroll="none"
     >

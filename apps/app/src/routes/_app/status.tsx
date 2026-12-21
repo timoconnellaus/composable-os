@@ -14,6 +14,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { getSystemHealth } from "../../server/system.ts";
 
 export const Route = createFileRoute("/_app/status")({
+  staticData: { pageWidth: "narrow" },
   loader: () => getSystemHealth(),
   component: StatusPage,
 });
@@ -33,7 +34,6 @@ function StatusPage() {
   return (
     <PageLayout
       title="System status"
-      width="md"
       actions={
         <Button variant="outline" size="sm" onClick={() => router.invalidate()}>
           Refresh

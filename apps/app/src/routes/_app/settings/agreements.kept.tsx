@@ -17,6 +17,7 @@ import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/agreements/kept")({
+  staticData: { pageWidth: "narrow" },
   component: KeptPage,
 });
 
@@ -24,7 +25,6 @@ function KeptPage() {
   return (
     <PageLayout
       title="Kept after erase"
-      width="md"
       back={{ to: "/settings/agreements", label: "Agreements" }}
       description="When a person is erased, their health answers go at once; what they agreed to is kept, no longer theirs, as the business's evidence until the period below ends, then deleted."
     >

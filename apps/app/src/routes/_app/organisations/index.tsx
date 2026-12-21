@@ -51,6 +51,7 @@ const fetchOrganisations = (input: ListPageRequest): Promise<ListPage<Organisati
   callOp("organisation.list", input);
 
 export const Route = createFileRoute("/_app/organisations/")({
+  staticData: { pageWidth: "wide" },
   validateSearch: (search: Record<string, unknown>): ViewSearch =>
     parseViewSearch(organisationObject, search),
   loaderDeps: ({ search }) => ({ search }),
@@ -105,7 +106,6 @@ function OrganisationsPage() {
   return (
     <PageLayout
       title={title}
-      width="fluid"
       scroll={scrollFor(type)}
       count={
         <PageCount

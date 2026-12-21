@@ -47,6 +47,7 @@ const STATUS_FILTERS: Record<StatusFilter, { label: string; status: Conversation
 };
 
 export const Route = createFileRoute("/_app/inbox/")({
+  staticData: { pageWidth: "narrow" },
   validateSearch: (search: Record<string, unknown>): { view?: InboxView } =>
     VIEWS.includes(search.view as InboxView) && search.view !== "all"
       ? { view: search.view as InboxView }
@@ -65,7 +66,7 @@ function InboxPage() {
 
   if (!reads) {
     return (
-      <PageLayout title="Inbox" width="lg">
+      <PageLayout title="Inbox">
         <NoInboxAccess />
       </PageLayout>
     );
@@ -74,7 +75,6 @@ function InboxPage() {
   return (
     <PageLayout
       title="Inbox"
-      width="lg"
       description="Email and chat from the people you serve, one conversation each."
       actions={
         works ? (

@@ -50,6 +50,14 @@ app, a hand-written `<select>`, `<textarea>`, `<table>`, `<input>` or `<button>`
 error line (`role="alert"`, or words in the destructive colour) or an `aria-pressed` button
 (`scripts/check-shared-parts.mjs`), and a block whose `dependsOn` does not match its imports (`scripts/check-blocks.mjs`).
 
+## Page widths
+
+A page is wide, standard or narrow by its kind ([`docs/screen-standards.md`](../../docs/screen-standards.md),
+Page widths; ADR 1316). `PageLayout` takes the one `width` and has no default; its header, body
+and save bar all read it. A page outside the frame takes `pageWidthClass(width)` from
+`components/page-layout`. `pnpm lint` refuses a width written by hand in a web block or the app
+(`scripts/check-page-widths.mjs`).
+
 ## Charts
 
 A chart on a screen is drawn from the chart parts, as the design library draws it

@@ -85,7 +85,6 @@ export function DashboardPage({
   return (
     <PageLayout
       title={dashboard.title}
-      width="full"
       titleAddon={<SharedBadge shared={dashboard.shared} builtIn={dashboard.builtIn} />}
       description={dashboard.description ?? undefined}
       actions={

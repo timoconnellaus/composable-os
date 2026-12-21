@@ -37,7 +37,10 @@ import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/settings/voice")({ component: VoiceSettingsPage });
+export const Route = createFileRoute("/_app/settings/voice")({
+  staticData: { pageWidth: "narrow" },
+  component: VoiceSettingsPage,
+});
 
 const MODE_LABELS: Record<VoiceMode, string> = {
   push_to_talk: "Push to talk",

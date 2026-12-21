@@ -26,6 +26,7 @@ import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/routine-email")({
+  staticData: { pageWidth: "narrow" },
   component: RoutineEmailPage,
 });
 
@@ -34,7 +35,6 @@ function RoutineEmailPage() {
   return (
     <PageLayout
       title="Routine email"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="The fixed emails your packs send members on their own: confirmations, changes, cancellations and reminders."
     >

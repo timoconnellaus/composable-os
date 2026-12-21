@@ -10,6 +10,7 @@ import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/agreements/health")({
+  staticData: { pageWidth: "narrow" },
   component: HealthFormsPage,
 });
 
@@ -18,7 +19,6 @@ function HealthFormsPage() {
   return (
     <PageLayout
       title="Health forms"
-      width="md"
       back={{ to: "/settings/agreements", label: "Agreements" }}
       description="People who answered yes on their current health form. Open someone's Agreements tab to read the answers."
     >

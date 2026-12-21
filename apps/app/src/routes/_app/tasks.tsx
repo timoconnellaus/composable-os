@@ -53,6 +53,7 @@ type TasksTab = "mine" | "all";
 type TasksSearch = ViewSearch & { tab?: TasksTab };
 
 export const Route = createFileRoute("/_app/tasks")({
+  staticData: { pageWidth: "wide" },
   validateSearch: (search: Record<string, unknown>): TasksSearch => ({
     ...(search.tab === "all" ? { tab: "all" as const } : {}),
     ...parseViewSearch(taskObject, search),
@@ -86,7 +87,6 @@ function TasksPage() {
   return (
     <PageLayout
       title="Tasks"
-      width={tab === "all" ? "fluid" : "xl"}
       scroll={tab === "all" ? scrollFor(view.state.type) : "body"}
       count={
         tab === "all" ? (

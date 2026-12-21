@@ -1,10 +1,13 @@
 // Enrolling the business's tablet (stage 51 step 1, ADR 0780), on the desk origin only: an admin
 // enrolled a device in Settings, Devices and was given a code; typed here, this browser becomes
 // that device. The host sets its credential in a cookie this page never sees (HttpOnly).
+
 import { NetworkError } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { pageWidthClass } from "@composable-os/ui/components/page-layout";
+import { cn } from "@composable-os/ui/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { deskCall, deskRule } from "#/lib/desk-api";
@@ -43,7 +46,7 @@ function EnrolPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-md flex-col gap-6 p-6 sm:p-10">
+    <main className={cn(pageWidthClass("narrow"), "flex min-h-svh flex-col gap-6 p-4 sm:p-10")}>
       {enrolled ? (
         <section className="grid gap-3" aria-live="polite">
           <h1 className="text-2xl font-semibold">This device is enrolled as {enrolled}</h1>

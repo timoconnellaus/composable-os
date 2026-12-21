@@ -60,7 +60,6 @@ import {
   Undo2Icon,
 } from "lucide-react";
 import {
-  type CSSProperties,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useEffect,
@@ -1020,11 +1019,9 @@ export function ClassBuilder({
     </DropdownMenu>
   );
 
-  const page = { "--page-max": "100%" } as CSSProperties;
   return (
     <TooltipProvider delayDuration={300}>
       <div
-        style={page}
         className="relative flex min-w-0 flex-col"
         data-testid="program-builder"
         data-save={state}

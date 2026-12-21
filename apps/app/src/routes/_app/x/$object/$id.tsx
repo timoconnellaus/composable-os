@@ -41,6 +41,7 @@ import {
 } from "#/lib/schema";
 
 export const Route = createFileRoute("/_app/x/$object/$id")({
+  staticData: { pageWidth: "standard" },
   // A tab key (`bookings`), or a value from before named tabs, which opens the tab holding it.
   validateSearch: (search: Record<string, unknown>): { tab?: string } =>
     isRecordTabValue(search.tab) ? { tab: search.tab } : {},

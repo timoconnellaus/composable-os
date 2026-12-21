@@ -33,6 +33,7 @@ import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/devices")({
+  staticData: { pageWidth: "narrow" },
   component: DevicesPage,
 });
 
@@ -63,7 +64,6 @@ function DevicesPage() {
   return (
     <PageLayout
       title="Devices"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="The business's own tablets, each enrolled by an admin for one use. A desk signing tablet holds no sign-in: a member signs on it in a session someone on the staff starts."
       actions={

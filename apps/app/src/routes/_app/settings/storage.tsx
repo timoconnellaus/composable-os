@@ -41,7 +41,10 @@ import { PageLayout, SaveBar } from "#/components/layout/page-layout";
 import { formatDate, formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/settings/storage")({ component: StoragePage });
+export const Route = createFileRoute("/_app/settings/storage")({
+  staticData: { pageWidth: "narrow" },
+  component: StoragePage,
+});
 
 const TABLE_LABELS: Record<string, string> = {
   core_person: "People",
@@ -94,7 +97,6 @@ function StoragePage() {
   return (
     <PageLayout
       title="Storage"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="How full the database is, and how long history is kept."
       footer={
