@@ -173,10 +173,37 @@ test(
     await page.keyboard.press("ControlOrMeta+z");
     await expect(byName(builder, "part:programs.block")).toHaveCount(1);
     await expect(builder.locator("[data-undo]")).toHaveCount(0);
+    if (!onPhone) {
+      // The arrow keys are left to a group that moves between its own buttons with them.
+      await builder.evaluate((el) => {
+        const group = document.createElement("div");
+        group.id = "e2e-arrows";
+        group.setAttribute("role", "radiogroup");
+        group.innerHTML = '<button type="button" role="radio">One</button>';
+        el.append(group);
+      });
+      const radio = builder.locator("#e2e-arrows button");
+      await radio.focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(radio).toBeFocused();
+      await builder.evaluate(() => document.getElementById("e2e-arrows")?.remove());
+    }
     // Added again, to stay.
     await builder.getByRole("button", { name: "Add after A" }).click();
     await search.fill(coreName);
     await expect(palette.getByRole("option").first()).toContainText(coreName);
+    if (!onPhone) {
+      // A search that fails offers nothing left from the search before, only what is typed.
+      await page.route("**/api/v1/op/x.programs.libraryFind**", (route) =>
+        route.fulfill({ status: 500, contentType: "application/json", body: "{}" }),
+      );
+      await search.fill("zz failed search");
+      await expect(palette.getByRole("option")).toHaveCount(1, { timeout: 30_000 });
+      await expect(palette.getByRole("option")).toContainText("zz failed search");
+      await page.unroute("**/api/v1/op/x.programs.libraryFind**");
+      await search.fill(coreName);
+      await expect(palette.getByRole("option").first()).toContainText(coreName);
+    }
     await search.press("Enter");
     await expect(byName(builder, "part:programs.block")).toHaveCount(2);
     await saved(builder);

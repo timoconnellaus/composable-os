@@ -120,6 +120,8 @@ export function AddPalette({
   // What was found last stays while the next is asked for, so the list does not blink.
   const last = useRef<FoundToAdd[]>([]);
   if (found.results) last.current = found.results;
+  // A search that failed found nothing: the rows of the search before are not offered for it.
+  else if (found.error) last.current = [];
   const rows = last.current.map((f) => rowOf(f, exerciseName));
   const blank: Row | null = typed
     ? {

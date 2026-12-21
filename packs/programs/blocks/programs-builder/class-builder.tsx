@@ -168,6 +168,25 @@ const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const COMMAND =
   typeof navigator !== "undefined" && /Mac|iP/.test(navigator.platform) ? "⌘K" : "Ctrl K";
 
+/** What takes the arrow keys itself, so they do not move the place the next add goes. */
+const OWN_ARROWS = [
+  "input",
+  "textarea",
+  "select",
+  "[contenteditable]",
+  "[role=listbox]",
+  "[role=combobox]",
+  "[role=radiogroup]",
+  "[role=radio]",
+  "[role=tablist]",
+  "[role=toolbar]",
+  "[role=slider]",
+  "[role=grid]",
+  "[role=tree]",
+  "[role=menubar]",
+  "[data-radix-collection-item]",
+].join(", ");
+
 /** One add still on its row's Undo: where its blocks are, and the undo step that put them in. */
 interface AddMade extends Added {
   step: number;
@@ -553,12 +572,9 @@ export function ClassBuilder({
       }
       const down = e.key === "ArrowDown";
       if (now.adding || (!down && e.key !== "ArrowUp")) return;
-      if (
-        (e.target as Element | null)?.closest?.(
-          "input, textarea, [contenteditable], [role=listbox], [role=combobox]",
-        )
-      )
-        return;
+      // The arrows are left to whatever uses them itself: a field, a list, and a group whose
+      // arrows move between its own buttons (a toggle group, tabs, a slider).
+      if (e.defaultPrevented || (e.target as Element | null)?.closest?.(OWN_ARROWS)) return;
       e.preventDefault();
       const next =
         now.at === null
