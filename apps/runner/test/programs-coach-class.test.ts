@@ -59,6 +59,14 @@ const refused = async (call: Promise<unknown>) => {
   return r.inner ? `${r.code}: ${String(r.inner)}` : r.code;
 };
 
+/** The fixture's two weeks as a class program holds them: numbered sessions, no weekday, no load. */
+const classWeeks = (exercises: Parameters<typeof twoWeeks>[0]) =>
+  JSON.parse(
+    JSON.stringify(twoWeeks(exercises), (key, value) =>
+      key === "day" || key === "load" ? undefined : value,
+    ),
+  ) as ReturnType<typeof twoWeeks>;
+
 beforeAll(async () => {
   admin = await createAdmin();
   await installPrograms(admin);
@@ -73,7 +81,7 @@ beforeAll(async () => {
   classProgram = await create(admin, PROGRAM, {
     title: "Class",
     kind: "class",
-    layout: twoWeeks(bank),
+    layout: classWeeks(bank),
   });
   await run("record.publish", { object: PROGRAM, id: classProgram }, staff(admin));
   classType = await create(admin, CLASSTYPE, { name: "Handstands", order: 1 });
@@ -132,7 +140,7 @@ describe("the Coach role and class programs, the Plan and the library (stage 100
       await refused(
         run(
           "record.create",
-          { object: PROGRAM, values: { title: "Mine", kind: "class", layout: twoWeeks(bank) } },
+          { object: PROGRAM, values: { title: "Mine", kind: "class", layout: classWeeks(bank) } },
           c,
         ),
       ),
