@@ -2,10 +2,10 @@
 // next waiting with its start date, a program not yet published waiting with no sessions until
 // it is, taking one back, and "Same session every day".
 import { createTestHost } from "@composable-os/sdk/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import programs from "../index.ts";
 import type { Layout, Session } from "../layout.ts";
-import { seriesRuns } from "../timetable.ts";
+import { dateInZone, seriesRuns } from "../timetable.ts";
 
 const STAFF = { kind: "staff", userId: "usr_coach", name: "Coach Sam" } as const;
 const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
@@ -49,6 +49,8 @@ const series = (id: string, classType: string, weekdays: string[], sessionNumber
 function hostWith() {
   return createTestHost(programs, {
     validate: BOOKINGS,
+    // The organisation's time zone, which the gym's day is read in.
+    operations: { "settings.get": () => ({ timezone: "Australia/Sydney" }) },
     records: {
       "programs.exercise": [
         { id: squat, name: "Back squat", measure: "reps" },
@@ -514,6 +516,59 @@ describe("classUnqueue: the way back", () => {
       removableProgramId: out.programId,
       restored: false,
     });
+  });
+});
+
+describe("today is the gym's day, not UTC's", () => {
+  // Nine on Monday morning, 11 January 2027, in Sydney (UTC+11): still Sunday the 10th in UTC.
+  const MONDAY_MORNING = new Date("2027-01-10T22:00:00Z");
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("reads a moment's date in a time zone", () => {
+    expect(dateInZone(MONDAY_MORNING, "Australia/Sydney")).toBe("2027-01-11");
+    expect(dateInZone(MONDAY_MORNING, "UTC")).toBe("2027-01-10");
+    expect(dateInZone(MONDAY_MORNING, null)).toBe("2027-01-10");
+    expect(dateInZone(MONDAY_MORNING, "Nowhere/Never")).toBe("2027-01-10");
+  });
+
+  it("classRefresh on a Sydney Monday morning leaves last week's sessions as they were run", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_a");
+    const out = await next(host, { programId: "rec_a", startDate: "2027-01-04" });
+    const program = host.records.get("programs.program")?.get("rec_a") as unknown as {
+      layout: Layout;
+    };
+    program.layout = oneAWeek(12);
+    host.publish("programs.program", "rec_a");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(MONDAY_MORNING);
+    const refreshed = await host.runTool<{ refreshed: { fromWeek: number }[] }>(
+      "classRefresh",
+      { programId: "rec_a" },
+      { caller: STAFF },
+    );
+    // Week 2 begins this Monday; in UTC it is still week 1, which would be rewritten.
+    expect(refreshed.refreshed.map((r) => r.fromWeek)).toEqual([2]);
+    expect(sessionsOf(host, out.assignmentId).map((s) => [s.week, s.programVersion])).toEqual([
+      [1, 1],
+      [2, 2],
+      [3, 2],
+      [4, 2],
+    ]);
+  });
+
+  it("classUnqueue on a Sydney Monday morning refuses a program whose first week began today", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_a");
+    const out = await next(host, { programId: "rec_a", startDate: "2027-01-11" });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(MONDAY_MORNING);
+    await expect(
+      host.runTool("classUnqueue", { assignmentId: out.assignmentId }, { caller: STAFF }),
+    ).rejects.toThrow(/has started/);
+    expect(sessionsOf(host, out.assignmentId)).toHaveLength(4);
   });
 });
 

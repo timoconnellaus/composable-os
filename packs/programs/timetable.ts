@@ -56,6 +56,25 @@ export function weekdayOf(date: string): Weekday {
   return WEEKDAYS[i] as Weekday;
 }
 
+/**
+ * A moment's calendar date (`2027-01-11`) in a time zone: the gym's day, which at nine on a Monday
+ * morning in Sydney is not UTC's (still Sunday). An unknown zone reads as UTC.
+ */
+export function dateInZone(at: Date, zone: string | null | undefined): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone || "UTC",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(at);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  } catch {
+    return at.toISOString().slice(0, 10);
+  }
+}
+
 /** The Monday of a date's week. */
 export function mondayOf(date: string): string {
   return addDays(date, -WEEKDAYS.indexOf(weekdayOf(date)));

@@ -61,6 +61,7 @@ import {
 import { dataOf, layoutOf, PROGRAM_DATA, type ProgramData } from "./program-data.ts";
 import {
   currentOf,
+  dateInZone,
   mondayOf,
   numberedLayout,
   overlapsOf,
@@ -181,6 +182,16 @@ function addDays(day: string, days: number): string {
 }
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * Today in the gym's time zone: the organisation's (`settings.get`), as the host's own rules
+ * read it. What a class's queue counts its weeks from: in Sydney a Monday morning is still
+ * Sunday in UTC, and a week taken for last week's would rewrite sessions classes have just run.
+ */
+async function gymToday(ctx: ExtensionContext): Promise<string> {
+  const settings = await ctx.ops.call<{ timezone?: string | null }>("settings.get", {});
+  return dateInZone(new Date(), settings.timezone);
+}
 
 const and = (...filters: (Filter | null | undefined)[]): Filter | undefined => {
   const kept = filters.filter((f): f is Filter => Boolean(f));
@@ -4470,7 +4481,9 @@ export const classRefresh = defineTool({
     "nothing itself, so delete each with record.delete.",
   input: z.object({
     programId: id,
-    date: date.optional().describe("The day weeks are counted as run from; default today"),
+    date: date
+      .optional()
+      .describe("The day weeks are counted as run from; default today in the gym's time zone"),
   }),
   output: z.object({
     programVersion: z.number().nullable().describe("The published version; null when none"),
@@ -4490,9 +4503,9 @@ export const classRefresh = defineTool({
   risk: "bulk-write",
   permission: "programs:assign",
   async handler(input, ctx) {
-    const day = input.date ?? todayUtc();
     const version = await publishedOf(ctx, input.programId);
     if (!version) return { programVersion: null, refreshed: [], staleSessionIds: [] };
+    const day = input.date ?? (await gymToday(ctx));
     const entries = await list(ctx, ASSIGNMENT, {
       filter: and(
         { field: "program", op: "eq", value: input.programId },
@@ -4569,7 +4582,7 @@ export const classUnqueue = defineTool({
       .optional()
       .describe("The program cut short for it, and the last day it had"),
     removeProgram: z.boolean().default(false),
-    date: date.optional().describe("The day it is asked on; default today"),
+    date: date.optional().describe("The day it is asked on; default today in the gym's time zone"),
   }),
   output: z.object({
     removed: z.boolean(),
@@ -4585,11 +4598,11 @@ export const classUnqueue = defineTool({
   risk: "write",
   permission: "programs:assign",
   async handler(input, ctx) {
-    const day = input.date ?? todayUtc();
     const entry = await ctx.ops.call<RecordShape>("record.get", {
       object: ASSIGNMENT,
       id: input.assignmentId,
     });
+    const day = input.date ?? (await gymToday(ctx));
     const start = text(entry.values.startDate) ?? "";
     if (entry.values.weekly !== true || !liveQueued({ state: text(entry.values.state) })) {
       throw new OpsCallError("invalid_input", "This is not a program waiting in a class's queue", {

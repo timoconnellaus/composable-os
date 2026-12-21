@@ -13,6 +13,7 @@
     "record.publish",
     "record.restoreVersion",
     "access.mine",
+    "settings.get",
     "person.find",
     "x.programs.assign",
     "x.programs.draft",

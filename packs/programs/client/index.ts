@@ -9,7 +9,13 @@
 // where the builder shows it); who may publish is the host's (`usePublish` is offered from what
 // `user.me` says the account holds, and the host still decides); the dates, targets and last
 // numbers are the tools'. The editing functions below only move parts of a layout around.
-import { type ClientHolding, formatDay, type PackClient, packHooks } from "@composable-os/client";
+import {
+  type ClientHolding,
+  formatDay,
+  type PackClient,
+  packHooks,
+  todayIn,
+} from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type {
   Block,
@@ -224,6 +230,8 @@ export type ProgramsOperations = {
     input: { operations?: string[]; records?: { object: string; ids?: string[] }[] };
     output: { operations: string[]; records: RecordAccess[] };
   };
+  /** The organisation's general settings: its time zone is the zone the gym's day is read in. */
+  "settings.get": { kind: "query"; input: Record<string, never>; output: { timezone: string } };
 };
 
 /** What the host says the signed-in person may do with an object's records (`access.mine`). */
@@ -1534,6 +1542,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useSaveWarmup: ["record.create"],
   useProgramAssignments: ["record.list"],
   usePlanned: ["record.list"],
+  useGymToday: ["settings.get"],
   useExercises: ["record.list"],
   useCreateExercise: ["record.create"],
   useUpdateExercise: ["record.update"],
@@ -2053,6 +2062,14 @@ function allProgramsHooks(
         mutateAsync: (id: string) => remove.mutateAsync({ object: LIBRARY_ITEM, id }),
         isPending: remove.isPending,
       };
+    },
+    /**
+     * Today's date in the gym's time zone (the organisation's, `settings.get`), as the host's
+     * tools count a class's weeks; this device's day until the zone is read.
+     */
+    useGymToday(): string {
+      const settings = useQuery(api.query("settings.get", {}));
+      return todayIn(settings.data?.timezone);
     },
     /** A class's next program put in its queue from a start week. */
     useClassNext() {

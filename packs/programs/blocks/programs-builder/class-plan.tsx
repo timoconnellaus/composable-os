@@ -30,11 +30,11 @@ export type ClassPlanHooks = Pick<
   | "useClassQueue"
   | "useClassTypes"
   | "useClassUnqueue"
+  | "useGymToday"
   | "usePlanned"
   | "usePrograms"
 >;
 
-const today = () => new Date().toISOString().slice(0, 10);
 const weeksBetween = (a: string, b: string) =>
   Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000 / 7);
 
@@ -50,12 +50,14 @@ export function ClassPlan({
 }) {
   const phone = useIsMobile() ?? false;
   const weeks = phone ? 8 : 20;
-  // Two weeks back, so the program running now is seen from before today.
-  const [from, setFrom] = useState(() => addDays(mondayOf(today()), -14));
+  // The gym's day, not this device's or UTC's: the week the host's tools count as this one.
+  const thisWeek = mondayOf(programs.useGymToday());
+  // Two weeks back, so the program running now is seen from before today; then where it is moved.
+  const [moved, setFrom] = useState<string | null>(null);
+  const from = moved ?? addDays(thisWeek, -14);
   const classes = programs.useClassTypes();
   const items = classes.data?.items ?? [];
   const mondays = Array.from({ length: weeks }, (_, i) => addDays(from, 7 * i));
-  const thisWeek = mondayOf(today());
   const columns: CSSProperties = { gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` };
   const row = "grid grid-cols-[13rem_minmax(0,1fr)] max-md:grid-cols-1";
   const open = (programId: string) =>
@@ -78,7 +80,7 @@ export function ClassPlan({
             <Button
               variant="outline"
               size={phone ? "touch" : "default"}
-              onClick={() => setFrom(addDays(thisWeek, -14))}
+              onClick={() => setFrom(null)}
             >
               {t("gym.programs.plan.today")}
             </Button>
