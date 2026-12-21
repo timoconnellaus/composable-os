@@ -8,6 +8,7 @@ import {
   type ClassNextOut,
   type ClassQueueEntry,
   mondayOf,
+  nextRuns,
   type ProgramsHooks,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
@@ -81,19 +82,26 @@ export function NextProgramPalette({
   const next = programs.useClassNext();
   const list = programs.usePrograms();
   const classes = programs.useClassTypes();
-  const planned = programs.usePlanned();
-  // When each program runs, the next first: what tells two of one name apart.
+  const planned = programs.usePlanned(earliest);
+  // When each program runs next: what tells two of one name apart.
   const runs = new Map<string, string>();
-  for (const a of planned.data?.items ?? []) {
-    const id = String(a.values.program ?? "");
-    const start = String(a.values.startDate ?? "");
-    const end = a.values.endDate ? String(a.values.endDate) : "";
-    if (!id || !start || runs.has(id)) continue;
+  const coming = nextRuns(
+    (planned.data?.items ?? []).map((a) => ({
+      program: String(a.values.program ?? ""),
+      startDate: String(a.values.startDate ?? ""),
+      endDate: a.values.endDate ? String(a.values.endDate) : null,
+    })),
+    earliest,
+  );
+  for (const [id, run] of coming) {
     runs.set(
       id,
-      end
-        ? t("gym.programs.plan.dates", { from: formatDay(start), to: formatDay(end) })
-        : t("gym.programs.plan.fromDate", { from: formatDay(start) }),
+      run.endDate
+        ? t("gym.programs.plan.dates", {
+            from: formatDay(run.startDate),
+            to: formatDay(run.endDate),
+          })
+        : t("gym.programs.plan.fromDate", { from: formatDay(run.startDate) }),
     );
   }
   const classNames = new Map(

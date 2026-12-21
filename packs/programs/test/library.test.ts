@@ -563,8 +563,9 @@ describe("libraryFind", () => {
     expect(many.calls.length).toBeLessThanOrEqual(reads + 3);
     expect(out.results[0]).toMatchObject({ own: true, name: "Core day" });
     // A class past the first 200 still names its session (review 2, finding 8).
-    (many.records.get("programs.program")?.get("rec_p005") as { classType: string }).classType =
-      "rec_c230";
+    (
+      many.records.get("programs.program")?.get("rec_p005") as unknown as { classType: string }
+    ).classType = "rec_c230";
     const late = await find(many, { query: "program 005", programId: "rec_barbell" });
     expect(late.results[0]).toMatchObject({
       name: expect.stringContaining("A program 005"),

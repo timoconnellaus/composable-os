@@ -1850,7 +1850,12 @@ function allProgramsHooks(
      * When each class program runs: the assignments to classes that are not ended, the earliest
      * first. What tells two programs of one name apart where a program is chosen.
      */
-    usePlanned() {
+    /**
+     * Class programs' runs not over before `from` (this week's Monday), the earliest first: a
+     * program's first one here is its next run (`nextRuns`). Past 200, the rest are not read,
+     * and a program with no run read shows no dates, never a wrong one.
+     */
+    usePlanned(from?: string) {
       return useQuery(
         api.query("record.list", {
           object: "programs.assignment",
@@ -1858,6 +1863,16 @@ function allProgramsHooks(
             and: [
               { field: "classType", op: "is_not_null" },
               { field: "state", op: "in", value: ["generating", "active"] },
+              ...(from
+                ? [
+                    {
+                      or: [
+                        { field: "endDate", op: "is_null" },
+                        { field: "endDate", op: "gte", value: from },
+                      ],
+                    },
+                  ]
+                : []),
             ],
           },
           sort: { field: "startDate", direction: "asc" },

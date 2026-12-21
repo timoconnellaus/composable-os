@@ -1481,3 +1481,22 @@ export function pickerTick<R extends PickerRow>(ticked: readonly R[], row: R): R
     ? ticked.filter((r) => pickerKey(r) !== key)
     : [...ticked, row];
 }
+
+/**
+ * When each class program runs next (review 2, finding 8): of its runs (queue entries), the first
+ * not over before `from` (this week's Monday), whatever order they are given in. What tells two
+ * programs of one name apart in the Next program box.
+ */
+export function nextRuns(
+  runs: readonly { program: string; startDate: string; endDate: string | null }[],
+  from: string,
+): Map<string, { startDate: string; endDate: string | null }> {
+  const next = new Map<string, { startDate: string; endDate: string | null }>();
+  for (const r of runs) {
+    if (!r.program || !r.startDate || (r.endDate && r.endDate < from)) continue;
+    const had = next.get(r.program);
+    if (!had || r.startDate < had.startDate)
+      next.set(r.program, { startDate: r.startDate, endDate: r.endDate });
+  }
+  return next;
+}
