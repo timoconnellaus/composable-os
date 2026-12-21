@@ -18,6 +18,8 @@ import {
   moveCard,
   moveSession,
   newClassLayout,
+  pickerKey,
+  pickerTick,
   publishChanges,
   pushEdit,
   readAmount,
@@ -417,5 +419,20 @@ describe("a progression's levels (decision 51)", () => {
     expect(plain.kind === "all" && plain.exercises[0]?.sets).toEqual([
       { kind: "reps", reps: 8, rest: 90 },
     ]);
+  });
+});
+
+describe("the exercise picker (issue #910)", () => {
+  it("an exercise under both Recent and All is one choice, added once", () => {
+    const fromRecent = { kind: "exercise" as const, id: "ex_hollow", list: "recent" };
+    const fromAll = { kind: "exercise" as const, id: "ex_hollow", list: "all" };
+    const ladder = { kind: "progression" as const, id: "ex_hollow", list: "all" };
+    expect(pickerKey(fromRecent)).toBe(pickerKey(fromAll));
+    const once = pickerTick([], fromRecent);
+    // Ticked under Recent, it shows ticked under All, and pressing it there unticks it.
+    expect(once.some((r) => pickerKey(r) === pickerKey(fromAll))).toBe(true);
+    expect(pickerTick(once, fromAll)).toEqual([]);
+    // A progression of the same id is another choice.
+    expect(pickerTick(once, ladder)).toEqual([fromRecent, ladder]);
   });
 });

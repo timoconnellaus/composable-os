@@ -39,6 +39,8 @@ import {
   newPrescription,
   type Prescription,
   type ProgramsHooks,
+  pickerKey,
+  pickerTick,
   readAmount,
   relettered,
   restText,
@@ -214,7 +216,7 @@ export interface ClassBuilderShown {
   /** "+ Add exercise" searching where the card goes, with what is typed. */
   adding?: AddTo;
   query?: string;
-  /** The full picker open, with these rows ticked (their keys: `r:<id>` for Recent). */
+  /** The full picker open, with these rows ticked (their keys: an exercise's id, `p:<id>`). */
   picker?: AddTo;
   chosen?: string[];
   /** "+ Block" open, with this kind's tooltip shown. */
@@ -2301,7 +2303,19 @@ function ResultRow({
   );
 }
 
-type Chosen = { key: string; name: string; item: Item };
+type Chosen = { kind: "exercise" | "progression"; id: string; name: string; item: Item };
+const exerciseRow = (e: ExerciseInfo, cardOf: (e: ExerciseInfo) => Item): Chosen => ({
+  kind: "exercise",
+  id: e.id,
+  name: e.name,
+  item: cardOf(e),
+});
+const progressionRow = (p: ProgressionInfo): Chosen => ({
+  kind: "progression",
+  id: p.id,
+  name: p.name,
+  item: progressionCard(p),
+});
 
 /** The full picker: search, filter by kind, tick several, add them all. */
 function ExercisePicker({
@@ -2330,14 +2344,15 @@ function ExercisePicker({
   const [chosen, setChosen] = useState<Chosen[]>(() =>
     ticked
       ? [
-          ...recent.map((e) => ({ key: `r:${e.id}`, name: e.name, item: cardOf(e) })),
-          ...progressions.map((p) => ({
-            key: `p:${p.id}`,
-            name: p.name,
-            item: progressionCard(p),
-          })),
-          ...exercises.map((e) => ({ key: e.id, name: e.name, item: cardOf(e) })),
-        ].filter((c) => ticked.includes(c.key))
+          ...recent.map((e) => exerciseRow(e, cardOf)),
+          ...progressions.map(progressionRow),
+          ...exercises.map((e) => exerciseRow(e, cardOf)),
+        ]
+          .filter((c) => ticked.includes(pickerKey(c)))
+          .reduce<Chosen[]>(
+            (was, c) => (was.some((x) => x.id === c.id && x.kind === c.kind) ? was : [...was, c]),
+            [],
+          )
       : [],
   );
   const q = query.trim().toLowerCase();
@@ -2355,12 +2370,9 @@ function ExercisePicker({
     filter === "all" || filter === "progressions"
       ? progressions.filter((p) => !q || p.name.toLowerCase().includes(q))
       : [];
-  const toggle = (c: Chosen) =>
-    setChosen((was) =>
-      was.some((x) => x.key === c.key) ? was.filter((x) => x.key !== c.key) : [...was, c],
-    );
-  const row = (c: Chosen, facts: string, bars?: number) => (
-    <div key={c.key} className="flex min-h-14 items-center gap-3">
+  const toggle = (c: Chosen) => setChosen((was) => pickerTick(was, c));
+  const row = (c: Chosen, facts: string, bars?: number, list = "") => (
+    <div key={`${list}${pickerKey(c)}`} className="flex min-h-14 items-center gap-3">
       <span className="grid size-9 shrink-0 place-items-center rounded-full border border-border">
         <PlayIcon className="size-3.5" aria-hidden />
       </span>
@@ -2374,7 +2386,7 @@ function ExercisePicker({
       </span>
       <Checkbox
         aria-label={c.name}
-        checked={chosen.some((x) => x.key === c.key)}
+        checked={chosen.some((x) => pickerKey(x) === pickerKey(c))}
         onCheckedChange={() => toggle(c)}
       />
     </div>
@@ -2428,19 +2440,15 @@ function ExercisePicker({
               <span className="px-1 pt-1 text-sm font-medium text-foreground">
                 {t("gym.programs.builder.recent")}
               </span>
-              {recentShown.map((e) =>
-                row({ key: `r:${e.id}`, name: e.name, item: cardOf(e) }, e.facts),
-              )}
+              {recentShown.map((e) => row(exerciseRow(e, cardOf), e.facts, undefined, "recent:"))}
               <span className="px-1 pt-3 text-sm font-medium text-foreground">
                 {t("gym.programs.builder.all")}
               </span>
             </>
           ) : null}
-          {ladders.map((p) =>
-            row({ key: `p:${p.id}`, name: p.name, item: progressionCard(p) }, "", p.levels.length),
-          )}
+          {ladders.map((p) => row(progressionRow(p), "", p.levels.length))}
           {filter !== "progressions"
-            ? shown.map((e) => row({ key: e.id, name: e.name, item: cardOf(e) }, e.facts))
+            ? shown.map((e) => row(exerciseRow(e, cardOf), e.facts))
             : null}
         </div>
         <DialogFooter>
@@ -2450,7 +2458,7 @@ function ExercisePicker({
             onClick={async () => {
               const made = await add.mutateAsync(query);
               const e = { id: made.id, name: made.name, facts: "", type: null, measure: null };
-              toggle({ key: e.id, name: e.name, item: cardOf(e) });
+              toggle(exerciseRow(e, cardOf));
             }}
           >
             {t("gym.programs.builder.newExercise")}

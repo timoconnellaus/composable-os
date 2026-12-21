@@ -1457,3 +1457,27 @@ export function acrossTheWeeks(
     }),
   };
 }
+
+// --- The exercise picker ------------------------------------------------------------------------
+
+/** What a picker row adds: a bank exercise or a progression, by its id. */
+export interface PickerRow {
+  kind: "exercise" | "progression";
+  id: string;
+}
+
+/**
+ * A picker row's key: what it adds, never the list it is in. An exercise shown under both Recent
+ * and All is one row ticked in both places, so it is added once (issue #910).
+ */
+export function pickerKey(row: PickerRow): string {
+  return row.kind === "progression" ? `p:${row.id}` : row.id;
+}
+
+/** The rows ticked once `row` is ticked or unticked, in the order they were ticked. */
+export function pickerTick<R extends PickerRow>(ticked: readonly R[], row: R): R[] {
+  const key = pickerKey(row);
+  return ticked.some((r) => pickerKey(r) === key)
+    ? ticked.filter((r) => pickerKey(r) !== key)
+    : [...ticked, row];
+}
