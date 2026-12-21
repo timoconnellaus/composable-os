@@ -27,6 +27,14 @@ const programs = createProgramsHooks(
   }),
 );
 
+export const width = 1280;
+
+// A class program's builder fills the screen; here it fills a 1280 by 1340 frame (a transform
+// holds what is fixed).
 export default function Preview() {
-  return <ProgramEditor programs={programs} programId={PROGRAM_ID} />;
+  return (
+    <div className="-m-6 h-[1340px] w-[1280px] [transform:translateZ(0)]">
+      <ProgramEditor programs={programs} programId={PROGRAM_ID} />
+    </div>
+  );
 }

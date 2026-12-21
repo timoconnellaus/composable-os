@@ -108,6 +108,7 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | `sessionsPerWeek` | `number` | Sessions a week |   | min 1; max 7 | Online: how the sessions' suggested days are spread from the day a person joins. |
 | `where` | `select` | Where |   | one of `home`, `gym` |   |
 | `startLevel` | `select` | Starting level |   | one of `pick`, `test`, `first` | Online: how each person's starting level on a progression is set. A test on day 1 comes with assessments. |
+| `sameSession` | `boolean` | Same session every day |   |   | A class program: every class of the week runs session 1, whatever number its timetable line names. |
 | `copiedFrom` | `relation` | Copied from |   | to `programs.program` |   |
 | `library` | `boolean` | In the program library |   |   | A named program to start others from, or to give to several people as it is. |
 | `guidance` | `longText` | Guidance for coaches |   |   | For whoever runs it. Never shown to members. |
@@ -145,7 +146,8 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
       "layout",
       "sessionsPerWeek",
       "where",
-      "startLevel"
+      "startLevel",
+      "sameSession"
     ]
   },
   "unique": [
@@ -187,6 +189,7 @@ A published version of a program given to a person or to a class type from a sta
 | `endDate` | `date` | Ends |   |   |   |
 | `sessionCount` | `number` | Sessions |   | min 0; read-only |   |
 | `weekly` | `boolean` | Runs by session number |   | read-only | A class program in its class type's queue: each weekly class runs the session its timetable line names, from the start week until the next program starts. |
+| `sameSession` | `boolean` | Same session every day |   | read-only |   |
 | `numbered` | `boolean` | Done in order |   | read-only |   |
 | `startLevel` | `select` | Starting level |   | one of `pick`, `test`, `first`; read-only |   |
 | `state` | `select` | State |   | one of `generating`, `active`, `ended`, `cancelled` |   |
@@ -261,7 +264,8 @@ A published version of a program given to a person or to a class type from a sta
       "state",
       "numbered",
       "startLevel",
-      "weekly"
+      "weekly",
+      "sameSession"
     ],
     "write": []
   },
@@ -274,7 +278,8 @@ A published version of a program given to a person or to a class type from a sta
       "startDate",
       "endDate",
       "state",
-      "weekly"
+      "weekly",
+      "sameSession"
     ],
     "when": {
       "field": "kind",
@@ -694,6 +699,57 @@ A warm-up written once and reused by sessions of any program.
       "content"
     ]
   }
+}
+```
+
+</details>
+
+## Library item (`programs.libraryitem`)
+
+A block or a whole session saved to the gym's library, to add to any program. What is added is that program's own from then on: changing the library changes no program.
+
+|  |  |
+| --- | --- |
+| Plural | Library |
+| Title field | `name` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 29 |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique) |
+| Indexes | `kind` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `kind` | `select` | Kind | yes | one of `block`, `session`; default `"block"` |   |
+| `content` | `document` | Blocks | yes |   | Its blocks, written as a program's: one for a block, a session's for a session. |
+| `savedBy` | `user` | Saved by (coach) |   |   |   |
+| `savedByName` | `text` | Saved by |   |   |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New block",
+    "fields": [
+      "name",
+      "kind",
+      "content"
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "kind",
+        "name"
+      ]
+    }
+  ]
 }
 ```
 

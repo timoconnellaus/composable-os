@@ -14,6 +14,8 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | --- | --- | --- | --- | --- | --- |
 | `bank` | Exercise bank | [programs-bank](/reference/blocks/programs-bank/) (`ExerciseBank`) | `programs`, 10 |  writes `programs.exercise` |   |
 | `builder` | Programs | [programs-builder](/reference/blocks/programs-builder/) (`ProgramWorkspace`) | `programs`, 5 |  writes `programs.program` |   |
+| `plan` | Plan | [programs-builder](/reference/blocks/programs-builder/) (`ClassPlan`) | `programs`, 6 | [classQueue](/packs/programs/tools/#classqueue), [classNext](/packs/programs/tools/#classnext), [classUnqueue](/packs/programs/tools/#classunqueue) |   |
+| `library` | Library | [programs-builder](/reference/blocks/programs-builder/) (`LibraryScreen`) | `programs`, 7 |  writes `programs.libraryitem` |   |
 | `client` | Programs | [programs-coach-client](/reference/blocks/programs-coach-client/) (`CoachClient`) |   | [logAdd](/packs/programs/tools/#logadd), [logRemove](/packs/programs/tools/#logremove), [sessionComplete](/packs/programs/tools/#sessioncomplete) | `person`, tab `training` |
 
 ## Blocks
@@ -30,7 +32,7 @@ Web. The exercise bank (stage 41; its view stage 96, BankView from the design): 
 
 Web. The program builder (stage 96 step 11, redrawn as the sheet 2026-12-12; a class program's is the class builder, class-builder.tsx, stage 93 step 21): the designed screens over one program's working copy. [The block](/reference/blocks/programs-builder/).
 
-<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="1269" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="48" loading="lazy" decoding="async" />
 
 ### programs-class-today
 

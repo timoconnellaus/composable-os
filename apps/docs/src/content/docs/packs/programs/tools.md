@@ -1251,6 +1251,180 @@ Delete one of the gym's phases (decision 47). One that programs use needs the ph
 | `programs[].title` | string or null | yes |   |   |
 | `replacementId` | string or null | yes |   |   |
 
+### librarySave
+
+Save a block or a whole session of a program to the gym's library, to add to any program later. With no answer, when the library already has one of that kind with the same name (or, failing that, the same exercises), nothing is saved and it is returned as `same` with `identical` saying whether it is written the same: the caller then uses that one (adds its blocks to the program; no call needed), updates it (answer "update" with its itemId: its blocks are replaced, its name kept), or saves beside it (answer "new", under a name the library does not have; a taken name is returned as `nameTaken`). Changing the library changes no program: what was added from it is that program's own. Kilograms are kept as written. Example: { kind: "block", name: "Core finisher", blocks: [{ label: "A", items: [...] }] }
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `kind` | `"block"`, `"session"` | yes |   |   |
+| `name` | string | yes | min length 1, max length 120 |   |
+| `blocks` | array of map of any | yes | at least 1, at most 10 | One block for a block; a session's blocks for a session |
+| `answer` | `"update"`, `"new"` |   |   | What to do when the library already has it; left out, it is asked |
+| `itemId` | string |   | min length 1, max length 64 | The library item to update (answer "update") |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `outcome` | `"saved"`, `"updated"`, `"same"`, `"nameTaken"` | yes |   |   |
+| `item` | object or null | yes |   | The item saved or updated |
+| `item.id` | string | yes |   |   |
+| `item.kind` | `"block"`, `"session"` | yes |   |   |
+| `item.name` | string | yes |   |   |
+| `item.blocks` | array of map of any | yes |   | Its blocks, written as a program's |
+| `item.savedByName` | string or null | yes |   |   |
+| `same` | object or null | yes |   | The library's item it already is |
+| `same.id` | string | yes |   |   |
+| `same.kind` | `"block"`, `"session"` | yes |   |   |
+| `same.name` | string | yes |   |   |
+| `same.blocks` | array of map of any | yes |   | Its blocks, written as a program's |
+| `same.savedByName` | string or null | yes |   |   |
+| `identical` | boolean | yes |   | `same` is written the same, set for set |
+
+### libraryFind
+
+What can be added to a session of a program, found by what is typed: the library's blocks and sessions, the sessions written in programs (those of the program asked about first among what matches as well, its open session left out), and the bank's exercises. Matches a name that starts with the words, then a name (or, for a session, whose program it is) that has them, then one with such a block or exercise inside. With nothing typed: everything but the exercises. Each comes with the blocks adding it would put in; the caller adds them to its working copy, where they are that program's own. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `query` | string |   | max length 80, default `""` |   |
+| `programId` | string |   | min length 1, max length 64 | The program being written: its other sessions come first |
+| `week` | integer |   | ≥ 1, ≤ 52 | The open session's written week |
+| `session` | integer |   | ≥ 1, ≤ 14 | The open session's number |
+| `limit` | integer |   | ≥ 1, ≤ 100, default `40` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `results` | array of object | yes |   |   |
+| `results[].id` | string | yes |   | Unique in the answer |
+| `results[].type` | `"block"`, `"session"`, `"exercise"` | yes |   |   |
+| `results[].from` | `"library"`, `"program"`, `"bank"` | yes |   | The library, a session written in a program, or the exercise bank |
+| `results[].own` | boolean | yes |   | A session of the program asked about |
+| `results[].name` | string | yes |   |   |
+| `results[].about` | string or null | yes |   | A library item's exercises; whose program a session is from; null otherwise |
+| `results[].blocks` | array of map of any | yes |   | What adding it puts in the session; none for an exercise |
+| `results[].exercise` | object or null | yes |   | The bank exercise, for an exercise |
+| `results[].exercise.id` | string | yes |   |   |
+| `results[].exercise.name` | string | yes |   |   |
+| `results[].exercise.measure` | string or null | yes |   |   |
+
+### classNext
+
+Add a class's next program to its queue from a start week (a Monday): a new program with the name given (title; 8 weeks unless weeks says otherwise, in the gym's first phase, with as many sessions a week as the class's last program), or one already written (programId: used as it is when it is this class's own and in no queue, otherwise a copy made for this class, which does not follow its original). A class has one program at a time: one that starts the same week is refused; one still running that week is ended the week before only with cutShort; and the new one ends the day before a later one starts. A program not yet published waits in the queue with no sessions, and its classes run none, until it is published and x.programs.classRefresh is called. Returns what x.programs.classUnqueue needs to take it back.
+
+|  |  |
+| --- | --- |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Permission | `programs:assign` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classTypeId` | string | yes | min length 1, max length 64 |   |
+| `startDate` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `programId` | string |   | min length 1, max length 64 | A class program already written |
+| `title` | string |   | min length 1, max length 200 | A new program's name |
+| `weeks` | integer |   | ≥ 1, ≤ 52, default `8` | A new program's length |
+| `cutShort` | boolean |   |   | End the program running then the week before this one starts |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `assignmentId` | string | yes |   |   |
+| `programId` | string | yes |   |   |
+| `title` | string | yes |   |   |
+| `startDate` | string | yes |   |   |
+| `endDate` | string | yes |   |   |
+| `weeks` | number | yes |   |   |
+| `published` | boolean | yes |   | It has a published version, and its sessions are made |
+| `sessions` | number | yes |   |   |
+| `madeProgram` | boolean | yes |   | The program was made by this call: new, or a copy |
+| `shortened` | object or null | yes |   | The program cutShort ended early |
+| `shortened.assignmentId` | string | yes |   |   |
+| `shortened.title` | string or null | yes |   |   |
+| `shortened.endDate` | string | yes |   |   |
+| `shortened.was` | string or null | yes |   | Its last day before |
+
+### classRefresh
+
+Bring a class program's place in its class's queue up to its published version: called after publishing it. For each queue entry of the program that is running or to come, the sessions of this week and the weeks after are rewritten from the published version (made where there were none), the weeks already run are left as they were, and its last day follows the program's length, never past the day before the next program starts. An entry already on that version is left alone. Returns each entry it brought up to date, and the sessions of weeks to come that the new version no longer has (staleSessionIds): it deletes nothing itself, so delete each with record.delete.
+
+|  |  |
+| --- | --- |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Permission | `programs:assign` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes | min length 1, max length 64 |   |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day weeks are counted as run from; default today |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programVersion` | number or null | yes |   | The published version; null when none |
+| `refreshed` | array of object | yes |   |   |
+| `refreshed[].assignmentId` | string | yes |   |   |
+| `refreshed[].classTypeId` | string or null | yes |   |   |
+| `refreshed[].fromWeek` | number | yes |   | The first week rewritten |
+| `refreshed[].sessions` | number | yes |   |   |
+| `refreshed[].endDate` | string | yes |   |   |
+| `staleSessionIds` | array of string | yes |   | Sessions of weeks to come the new version no longer has: delete each |
+
+### classUnqueue
+
+Take a program that has not started out of its class's queue: the way back from x.programs.classNext. Its queue entry is cancelled, so no class runs its sessions. With restore, the program that was cut short for it gets its last day back. It deletes nothing itself: it answers with the sessions to delete (staleSessionIds) and, with removeProgram, the program when it has never been published and is in no other queue (removableProgramId); delete each with record.delete. Refused once its first week has begun, unless it was never published (it has made no sessions): a program that has started is ended, not taken back.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:assign` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `assignmentId` | string | yes | min length 1, max length 64 |   |
+| `restore` | object |   |   | The program cut short for it, and the last day it had |
+| `restore.assignmentId` | string | yes | min length 1, max length 64 |   |
+| `restore.endDate` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `removeProgram` | boolean |   | default `false` |   |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day it is asked on; default today |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `removed` | boolean | yes |   |   |
+| `staleSessionIds` | array of string | yes |   | Its sessions, which no class runs any more: delete each |
+| `removableProgramId` | string or null | yes |   | The program, when removeProgram was asked and nothing else uses it: delete it |
+| `restored` | boolean | yes |   |   |
+
 ## Automations
 
 None.

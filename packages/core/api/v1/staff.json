@@ -134460,7 +134460,7 @@
     },
     {
       "name": "x.programs.classRefresh",
-      "description": "Bring a class program's place in its class's queue up to its published version: called after publishing it. For each queue entry of the program that is running or to come, the sessions of this week and the weeks after are rewritten from the published version (made where there were none), the weeks already run are left as they were, and its last day follows the program's length, never past the day before the next program starts. An entry already on that version is left alone. Returns each entry it brought up to date. (Extension tool from Programs 0.1.0.)",
+      "description": "Bring a class program's place in its class's queue up to its published version: called after publishing it. For each queue entry of the program that is running or to come, the sessions of this week and the weeks after are rewritten from the published version (made where there were none), the weeks already run are left as they were, and its last day follows the program's length, never past the day before the next program starts. An entry already on that version is left alone. Returns each entry it brought up to date, and the sessions of weeks to come that the new version no longer has (staleSessionIds): it deletes nothing itself, so delete each with record.delete. (Extension tool from Programs 0.1.0.)",
       "risk": "bulk-write",
       "audiences": [
         "staff"
@@ -134529,11 +134529,19 @@
               ],
               "additionalProperties": false
             }
+          },
+          "staleSessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Sessions of weeks to come the new version no longer has: delete each"
           }
         },
         "required": [
           "programVersion",
-          "refreshed"
+          "refreshed",
+          "staleSessionIds"
         ],
         "additionalProperties": false
       },
@@ -134871,8 +134879,8 @@
     },
     {
       "name": "x.programs.classUnqueue",
-      "description": "Take a program that has not started out of its class's queue: the way back from x.programs.classNext. Its sessions are removed and its queue entry cancelled. With restore, the program that was cut short for it gets its last day back. With removeProgram, the program itself goes to the Trash, when it has never been published and is in no other queue. Refused once its first week has begun: a program that has started is ended, not taken back. (Extension tool from Programs 0.1.0.)",
-      "risk": "destructive",
+      "description": "Take a program that has not started out of its class's queue: the way back from x.programs.classNext. Its queue entry is cancelled, so no class runs its sessions. With restore, the program that was cut short for it gets its last day back. It deletes nothing itself: it answers with the sessions to delete (staleSessionIds) and, with removeProgram, the program when it has never been published and is in no other queue (removableProgramId); delete each with record.delete. Refused once its first week has begun, unless it was never published (it has made no sessions): a program that has started is ended, not taken back. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
       "audiences": [
         "staff"
       ],
@@ -134926,12 +134934,19 @@
           "removed": {
             "type": "boolean"
           },
-          "sessions": {
-            "type": "number",
-            "description": "Sessions removed"
+          "staleSessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its sessions, which no class runs any more: delete each"
           },
-          "programRemoved": {
-            "type": "boolean"
+          "removableProgramId": {
+            "description": "The program, when removeProgram was asked and nothing else uses it: delete it",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "restored": {
             "type": "boolean"
@@ -134939,8 +134954,8 @@
         },
         "required": [
           "removed",
-          "sessions",
-          "programRemoved",
+          "staleSessionIds",
+          "removableProgramId",
           "restored"
         ],
         "additionalProperties": false
@@ -136170,7 +136185,7 @@
     },
     {
       "name": "x.programs.libraryFind",
-      "description": "What can be added to a session of a program, found by what is typed: the library's blocks and sessions, the sessions written in programs (those of the program asked about first, its open session left out), and the bank's exercises. Matches a name that starts with the words, then a name (or, for a session, whose program it is) that has them, then one with such a block or exercise inside. With nothing typed: everything but the exercises. Each comes with the blocks adding it would put in; the caller adds them to its working copy, where they are that program's own. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "What can be added to a session of a program, found by what is typed: the library's blocks and sessions, the sessions written in programs (those of the program asked about first among what matches as well, its open session left out), and the bank's exercises. Matches a name that starts with the words, then a name (or, for a session, whose program it is) that has them, then one with such a block or exercise inside. With nothing typed: everything but the exercises. Each comes with the blocks adding it would put in; the caller adds them to its working copy, where they are that program's own. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
