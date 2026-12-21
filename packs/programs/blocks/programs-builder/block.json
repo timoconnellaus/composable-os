@@ -53,6 +53,7 @@
     "save-to-library.tsx",
     "session-reads.tsx",
     "library-screen.tsx",
+    "use-add-box.ts",
     "LICENSE"
   ],
   "dependsOn": [

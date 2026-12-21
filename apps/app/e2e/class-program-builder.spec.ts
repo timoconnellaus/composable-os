@@ -366,7 +366,7 @@ test(
 test("a coach makes a block on the Library screen", async ({ page }) => {
   test.setTimeout(120_000);
   const rowName = unique("Ring row ");
-  await op<Made>(page.request, "record.create", {
+  const row = await op<Made>(page.request, "record.create", {
     object: "programs.exercise",
     values: { name: rowName, measure: "reps" },
   });
@@ -395,6 +395,33 @@ test("a coach makes a block on the Library screen", async ({ page }) => {
     filter: { field: "name", op: "eq", value: blockName },
   });
   expect(held.items[0]?.values.content.blocks[0]?.items).toHaveLength(1);
+  // A library session is written with the same Add box: what is added has Undo on its row, and
+  // the keys take the last add back.
+  const dayName = unique("Pull day ");
+  await op(page.request, "x.programs.librarySave", {
+    kind: "session",
+    name: dayName,
+    blocks: [{ label: "A", name: "Rows", items: [card(row.id, 8, "A1")] }],
+  });
+  await page.goto(block("programs-builder", "LibraryScreen"));
+  await byName(library, "row:programs.libraryitem").filter({ hasText: dayName }).click();
+  await expect(editor.getByRole("heading", { name: dayName })).toBeVisible();
+  const add = byName(editor, "part:programs.addPalette");
+  await editor.getByRole("button", { name: "Add after A" }).click();
+  await add.getByRole("combobox").fill(blockName);
+  await expect(add.getByRole("option").first()).toContainText(blockName);
+  await add.getByRole("combobox").press("Shift+Enter");
+  await expect(byName(editor, "part:programs.block")).toHaveCount(2);
+  await add.getByRole("combobox").fill("Finisher");
+  await add.getByRole("combobox").press("Enter");
+  await expect(byName(editor, "part:programs.block")).toHaveCount(3);
+  await expect(editor.locator("[data-undo]")).toHaveCount(2);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(byName(editor, "part:programs.block")).toHaveCount(2);
+  await editor.getByRole("button", { name: `Undo adding ${blockName}` }).click();
+  await expect(byName(editor, "part:programs.block")).toHaveCount(1);
+  await saved(editor);
+  await editor.getByRole("link", { name: "Library" }).click();
   // Deleted, it leaves the list, and Undo brings it back (U20).
   await byName(library, "row:programs.libraryitem").filter({ hasText: blockName }).click();
   await editor.getByRole("button", { name: "More", exact: true }).click();

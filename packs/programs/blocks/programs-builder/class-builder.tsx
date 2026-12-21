@@ -12,13 +12,8 @@
 
 import { formatDay, monthName } from "@composable-os/client";
 import {
-  type Added,
-  addInto,
   addSession,
-  addsKept,
   addWeek,
-  blankBlock,
-  blockOfCard,
   changeWords,
   copySessionInto,
   duplicateSession,
@@ -26,7 +21,6 @@ import {
   emptyBlockWords,
   exercisesIn,
   type Layout,
-  MAX_SESSION_BLOCKS,
   makeWeekDifferent,
   moveBlock,
   moveCard,
@@ -55,7 +49,6 @@ import {
   undoStack,
   type WeekTile,
   weekTiles,
-  withAdded,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import {
@@ -113,7 +106,7 @@ import {
   TooltipTrigger,
 } from "../ui-tooltip/tooltip.tsx";
 import { cn } from "../ui-utils/utils.ts";
-import { AddPalette, type ToAdd } from "./add-palette.tsx";
+import { AddPalette } from "./add-palette.tsx";
 import {
   type Dragged,
   type DropTarget,
@@ -121,10 +114,11 @@ import {
   SpringBar,
   useDrag,
 } from "./class-reorder.tsx";
-import { type BlockTools, cardFor, SessionBody, useShown } from "./class-session.tsx";
+import { type BlockTools, SessionBody, useShown } from "./class-session.tsx";
 import { PhaseMenu, PhasePicker, phaseStripes, phaseTint, usePhaseList } from "./phase-labels.tsx";
 import { SaveToLibrary, type Saving } from "./save-to-library.tsx";
 import { useSessionReads } from "./session-reads.tsx";
+import { useAddBox } from "./use-add-box.ts";
 import { WholeProgram } from "./whole-program.tsx";
 
 /** The hooks the class builder calls (its working copy is the editor's, handed in). */
@@ -186,12 +180,6 @@ const OWN_ARROWS = [
   "[role=menubar]",
   "[data-radix-collection-item]",
 ].join(", ");
-
-/** One add still on its row's Undo: where its blocks are, and the undo step that put them in. */
-interface AddMade extends Added {
-  step: number;
-  name: string;
-}
 
 type Mode = "session" | "reorder" | "whole";
 
@@ -286,14 +274,6 @@ export function ClassBuilder({
   const [programName, setProgramName] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const springFrom = useRef<{ week: number; session: number } | null>(null);
-  // --- The Add box (stage 100) ---
-  /** Where the next add goes: before the block at this place. The arrow keys move it. */
-  const [at, setAt] = useState<number | null>(null);
-  const [adding, setAdding] = useState(start.palette !== undefined);
-  const [query, setQuery] = useState(start.palette ?? "");
-  /** What was added and can still be taken out on its row. */
-  const [adds, setAdds] = useState<AddMade[]>([]);
-  const [lit, setLit] = useState<number[]>([]);
   /** What is being saved to the library, and the blocks of the session it is (to use that one). */
   const [saving, setSaving] = useState<(Saving & { at: number }) | null>(null);
   /** Something said that Undo does not take back (saved to the library). */
@@ -323,8 +303,7 @@ export function ClassBuilder({
     setStack(pushEdit(base, { layout: next, title }, label));
     copy.change(next);
     // What was added stays to be taken out on its row until it is itself written in.
-    setAdds(addsKept(adds, session?.blocks ?? [], blocksAt(next)));
-    setLit([]);
+    box.edited(session?.blocks ?? [], blocksAt(next));
   };
   const rename = (next: string) => {
     if (!next.trim() || next === title) return;
@@ -333,49 +312,49 @@ export function ClassBuilder({
     );
     copy.rename(next.trim());
   };
-  const doUndo = () => {
-    const s = undo(base);
-    if (s === base) return;
-    // The step taken back was an add: its row's Undo goes with it, and the next add goes there.
-    const last = adds.find((a) => a.step === base.past.length);
-    setAdds(
-      last
-        ? adds
-            .filter((a) => a !== last)
-            .map((a) => (a.at > last.at ? { ...a, at: a.at - last.count } : a))
-        : addsKept(adds, session?.blocks ?? [], blocksAt(s.present.layout)),
-    );
-    if (last) setAt(last.at);
-    setLit([]);
-    setStack(s);
-    apply(s.present);
-    setToast(null);
-  };
-  const doRedo = () => {
-    const s = redo(base);
-    if (s === base) return;
-    setAdds([]);
-    setStack(s);
-    apply(s.present);
-  };
-  const keys = useRef({ doUndo, doRedo });
-  keys.current = { doUndo, doRedo };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
-      const target = e.target as HTMLElement | null;
-      // Typing in a field undoes its own typing; the Add box's empty field has none to undo.
-      const field = target?.closest("input, textarea, [contenteditable=true]");
-      const emptySearch =
-        field instanceof HTMLInputElement && !field.value && field.closest("[data-palette]");
-      if (field && !emptySearch) return;
-      e.preventDefault();
-      if (e.shiftKey) keys.current.doRedo();
-      else keys.current.doUndo();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // --- The Add box (stage 100): the add, Undo on its row and the keys are the shared hook's ---
+  const box = useAddBox({
+    root,
+    session: session ?? null,
+    layout,
+    others,
+    // A class program's sets are written without loads (ADR 1300).
+    noLoads: true,
+    enabled: mode === "session",
+    steps: base.past.length,
+    write: (next, label) => {
+      const l = clone(layout);
+      const target = l.weeks[written];
+      if (!target) return base.past.length;
+      target.sessions[sessionIndex] = next;
+      const pushed = pushEdit(base, { layout: l, title }, label);
+      setStack(pushed);
+      copy.change(l);
+      return pushed.past.length;
+    },
+    undo: () => {
+      const s = undo(base);
+      if (s === base) return null;
+      setStack(s);
+      apply(s.present);
+      setToast(null);
+      return blocksAt(s.present.layout);
+    },
+    redo: () => {
+      const s = redo(base);
+      if (s === base) return;
+      setStack(s);
+      apply(s.present);
+    },
+    say: (words, show) => {
+      setSaid(words);
+      if (show) setToast(words);
+    },
+    start: { query: start.palette },
+  });
+  const { at, setAt, adding, query, setQuery, adds, lit } = box;
+  const doUndo = box.undo;
+  const doRedo = box.redo;
   useEffect(() => {
     if (!toast) return undefined;
     const timer = setTimeout(() => setToast(null), 8000);
@@ -396,119 +375,14 @@ export function ClassBuilder({
     edit(l, label);
   };
 
-  // --- Adding (stage 100) ---
   const blockCount = session?.blocks.length ?? 0;
   const openPalette = (i: number) => {
-    // The box opened afresh: what was added before is no longer taken out on its row.
-    if (!adding) {
-      setQuery("");
-      setAdds([]);
-    }
     setToast(null);
-    setAt(Math.min(i, blockCount));
-    setAdding(true);
-    // Already open: the press took the cursor out of its field.
-    root.current?.querySelector<HTMLInputElement>("[data-palette] input")?.focus();
-  };
-  /** The place's own button, so the keys carry on from where the last one went. */
-  const restOn = (i: number) =>
-    requestAnimationFrame(() =>
-      root.current
-        ?.querySelector<HTMLElement>(`[data-gap="${i}"] button`)
-        ?.focus({ preventScroll: true }),
-    );
-  const addFound = (found: ToAdd, more: boolean) => {
-    if (!session) return;
-    const blocks =
-      found.kind === "blank"
-        ? [blankBlock(found.name)]
-        : found.kind === "exercise"
-          ? [
-              blockOfCard(
-                cardFor(
-                  layout,
-                  {
-                    id: found.exercise.id,
-                    name: found.exercise.name,
-                    facts: "",
-                    type: null,
-                    measure: found.exercise.measure,
-                  },
-                  others,
-                ),
-              ),
-            ]
-          : found.blocks;
-    // A library item with no blocks adds nothing, and records no add.
-    if (!blocks.length) return;
-    // A class program's sets are written without loads (ADR 1300).
-    const put = addInto(session, at ?? blockCount, blocks, true);
-    if (!put) {
-      const full = t("gym.programs.palette.full", { max: MAX_SESSION_BLOCKS });
-      setSaid(full);
-      setToast(full);
-      return;
-    }
-    const { at: place, count } = put;
-    const l = clone(layout);
-    const target = l.weeks[written];
-    if (!target) return;
-    target.sessions[sessionIndex] = put.session;
-    const pushed = pushEdit(base, { layout: l, title }, changeWords.added(found.name));
-    setStack(pushed);
-    copy.change(l);
-    const made: AddMade = { at: place, count, step: pushed.past.length, name: found.name };
-    setAdds(withAdded(adds, made));
-    setLit(Array.from({ length: count }, (_, i) => place + i));
-    setAt(place + count);
-    setQuery("");
-    // Some of a session did not fit: the coach is told how much of it went in.
-    const cut = put.left
-      ? t("gym.programs.palette.cut", {
-          count,
-          total: count + put.left,
-          max: MAX_SESSION_BLOCKS,
-        })
-      : null;
-    setSaid(cut ?? changeWords.added(found.name));
-    if (cut) setToast(cut);
-    if (!more) {
-      setAdding(false);
-      restOn(place + count);
-    } else if (typeof matchMedia === "function" && matchMedia("(pointer: fine)").matches)
-      // On a phone this would bring the keyboard back up over the program.
-      root.current?.querySelector<HTMLInputElement>("[data-palette] input")?.focus();
-  };
-  /** Takes out everything one add put in. */
-  const undoAdd = (made: AddMade) => {
-    if (!session) return;
-    // The last thing done: it is undone, and ⌘Z has nothing of it left to take back.
-    if (made.step === base.past.length) {
-      doUndo();
-      if (!adding) restOn(made.at);
-      return;
-    }
-    const l = clone(layout);
-    const target = l.weeks[written];
-    if (!target) return;
-    target.sessions[sessionIndex] = removeBlocks(session, made.at, made.count);
-    setStack(pushEdit(base, { layout: l, title }, changeWords.removed(made.name)));
-    copy.change(l);
-    setAdds(
-      adds
-        .filter((a) => a !== made)
-        .map((a) => (a.at > made.at ? { ...a, at: a.at - made.count } : a)),
-    );
-    setLit([]);
-    setAt(made.at);
-    if (!adding) restOn(made.at);
+    box.open(i);
   };
   const blockTools: BlockTools = {
     lit,
-    undo: (b) => {
-      const made = adds.find((a) => a.at === b);
-      return made ? () => undoAdd(made) : null;
-    },
+    undo: box.undoOn,
     onSave: (b) => {
       const block = session?.blocks[b];
       if (block) setSaving({ kind: "block", name: block.name ?? "", blocks: [block], at: b });
@@ -526,16 +400,8 @@ export function ClassBuilder({
   const placeKey = `${written}-${sessionIndex}-${mode}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the place is what changes it
   useEffect(() => {
-    setAdding(false);
-    setAdds([]);
-    setLit([]);
-    setAt(null);
+    box.reset();
   }, [placeKey]);
-  useEffect(() => {
-    if (!lit.length) return undefined;
-    const done = setTimeout(() => setLit([]), 2400);
-    return () => clearTimeout(done);
-  }, [lit]);
   // Where the next one goes is kept in view under the Add box.
   // biome-ignore lint/correctness/useExhaustiveDependencies: each add moves it
   useEffect(() => {
@@ -547,29 +413,14 @@ export function ClassBuilder({
       root.current?.querySelector(`[data-gap="${at}"]`);
     on?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [adding, at, adds.length]);
-  // A press anywhere but the Add box, an Undo and the places to add closes it.
-  useEffect(() => {
-    if (!adding) return undefined;
-    const away = (e: MouseEvent) => {
-      const on = e.target as Element;
-      if (on.closest?.("[data-palette], [data-undo], [data-gap]")) return;
-      setAdding(false);
-    };
-    document.addEventListener("click", away, true);
-    return () => document.removeEventListener("click", away, true);
-  }, [adding]);
-  const addKeys = useRef({ openPalette, at, blockCount, adding, mode });
-  addKeys.current = { openPalette, at, blockCount, adding, mode };
+  // The arrow keys move the place the next add goes.
+  const addKeys = useRef({ at, setAt, blockCount, adding, mode });
+  addKeys.current = { at, setAt, blockCount, adding, mode };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const now = addKeys.current;
       if (now.mode !== "session") return;
       if (document.querySelector("[role=dialog], [role=menu]")) return;
-      if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault();
-        now.openPalette(now.at ?? now.blockCount);
-        return;
-      }
       const down = e.key === "ArrowDown";
       if (now.adding || (!down && e.key !== "ArrowUp")) return;
       // The arrows are left to whatever uses them itself: a field, a list, and a group whose
@@ -582,7 +433,7 @@ export function ClassBuilder({
             ? 0
             : now.blockCount
           : Math.max(0, Math.min(now.blockCount, now.at + (down ? 1 : -1)));
-      setAt(next);
+      now.setAt(next);
       const gap = root.current?.querySelector<HTMLElement>(`[data-gap="${next}"]`);
       gap?.querySelector("button")?.focus({ preventScroll: true });
       gap?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -1439,10 +1290,10 @@ export function ClassBuilder({
             query={query}
             onQuery={setQuery}
             exerciseName={lookup.name}
-            onAdd={addFound}
+            onAdd={box.add}
             onClose={() => {
-              setAdding(false);
-              if (at !== null) restOn(at);
+              box.close();
+              if (at !== null) box.restOn(at);
             }}
           />
         ) : null}

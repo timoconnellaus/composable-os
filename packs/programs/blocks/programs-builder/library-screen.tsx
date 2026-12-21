@@ -9,10 +9,8 @@ import type { ScreenLinks } from "@composable-os/client";
 import {
   type Block,
   blankBlock,
-  blockOfCard,
   changeWords,
   exercisesIn,
-  insertBlocks,
   type Layout,
   type LibraryItem,
   lettered,
@@ -50,9 +48,10 @@ import { Input } from "../ui-input/input.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import { TooltipProvider } from "../ui-tooltip/tooltip.tsx";
-import { AddPalette, type ToAdd } from "./add-palette.tsx";
-import { type BlockTools, cardFor, SessionBody } from "./class-session.tsx";
+import { AddPalette } from "./add-palette.tsx";
+import { type BlockTools, SessionBody } from "./class-session.tsx";
 import { type SessionReadHooks, useSessionReads } from "./session-reads.tsx";
+import { useAddBox } from "./use-add-box.ts";
 
 export type LibraryHooks = SessionReadHooks &
   Pick<
@@ -369,11 +368,6 @@ function LibraryItemEditor({
   const [past, setPast] = useState<Step[]>([]);
   const [state, setState] = useState<"saved" | "saving" | "refused">("saved");
   const [renaming, setRenaming] = useState(false);
-  const [at, setAt] = useState<number | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [query, setQuery] = useState("");
-  /** The adds still on their row's Undo: where, how many, and the step that put them in. */
-  const [adds, setAdds] = useState<{ at: number; count: number; step: number }[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const chain = useRef<Promise<unknown>>(Promise.resolve());
   const session: Session = { blocks };
@@ -393,114 +387,43 @@ function LibraryItemEditor({
         () => setState("refused"),
       );
   };
-  const change = (next: Block[], label: string, keepAdds = false) => {
+  const put = (next: Block[], label: string) => {
     setPast([...past, { blocks, label }]);
     setBlocks(next);
-    if (!keepAdds) setAdds([]);
     store(next);
   };
-  const undo = () => {
-    const last = past.at(-1);
-    if (!last) return;
-    const made = adds.find((a) => a.step === past.length);
-    setAdds(
-      made
-        ? adds
-            .filter((a) => a !== made)
-            .map((a) => (a.at > made.at ? { ...a, at: a.at - made.count } : a))
-        : [],
-    );
-    if (made) setAt(made.at);
-    setPast(past.slice(0, -1));
-    setBlocks(last.blocks);
-    store(last.blocks);
+  // The add, Undo on its row and the keys are the shared hook's, as in a program's builder.
+  const box = useAddBox({
+    root,
+    session,
+    layout: layoutOf(blocks),
+    // The library keeps a block's loads: a program that takes none leaves them out as it adds.
+    noLoads: false,
+    enabled: isSession,
+    steps: past.length,
+    write: (next, label) => {
+      put(next.blocks, label);
+      return past.length + 1;
+    },
+    undo: () => {
+      const last = past.at(-1);
+      if (!last) return null;
+      setPast(past.slice(0, -1));
+      setBlocks(last.blocks);
+      store(last.blocks);
+      return last.blocks;
+    },
+  });
+  const { at, adding, query, setQuery } = box;
+  const undo = box.undo;
+  /** A change made in the session itself: an add stays on its row until its own block is changed. */
+  const change = (next: Block[], label: string) => {
+    put(next, label);
+    box.edited(blocks, next);
   };
-  const add = (found: ToAdd, more: boolean) => {
-    const put =
-      found.kind === "blank"
-        ? [blankBlock(found.name)]
-        : found.kind === "exercise"
-          ? [
-              blockOfCard(
-                cardFor(layoutOf(blocks), {
-                  id: found.exercise.id,
-                  name: found.exercise.name,
-                  facts: "",
-                  type: null,
-                  measure: found.exercise.measure,
-                }),
-              ),
-            ]
-          : found.blocks;
-    const place = Math.min(at ?? blocks.length, blocks.length);
-    const fits = put.slice(0, Math.max(0, 10 - blocks.length));
-    if (!fits.length) return;
-    const next = insertBlocks(session, place, fits).blocks;
-    setAdds([
-      ...adds.map((a) => (a.at >= place ? { ...a, at: a.at + fits.length } : a)),
-      { at: place, count: fits.length, step: past.length + 1 },
-    ]);
-    change(next, changeWords.added(found.name), true);
-    setAt(place + fits.length);
-    setQuery("");
-    if (!more) setAdding(false);
-  };
-  const keys = useRef({ undo, at, adding, count: blocks.length, isSession });
-  keys.current = { undo, at, adding, count: blocks.length, isSession };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector("[role=dialog], [role=menu]")) return;
-      const now = keys.current;
-      const field = (e.target as Element | null)?.closest?.("input, textarea, [contenteditable]");
-      const command = e.metaKey || e.ctrlKey;
-      if (command && e.key.toLowerCase() === "k" && now.isSession) {
-        e.preventDefault();
-        setAt(now.at ?? now.count);
-        setAdding(true);
-        return;
-      }
-      if (command && e.key.toLowerCase() === "z" && !e.shiftKey) {
-        // Typing in a field undoes its own typing; the Add box's empty field has none to undo.
-        const emptySearch =
-          field instanceof HTMLInputElement && !field.value && field.closest("[data-palette]");
-        if (field && !emptySearch) return;
-        e.preventDefault();
-        now.undo();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-  // A press anywhere but the Add box, an Undo and the places to add closes it.
-  useEffect(() => {
-    if (!adding) return undefined;
-    const away = (e: MouseEvent) => {
-      if ((e.target as Element).closest?.("[data-palette], [data-undo], [data-gap]")) return;
-      setAdding(false);
-    };
-    document.addEventListener("click", away, true);
-    return () => document.removeEventListener("click", away, true);
-  }, [adding]);
 
   const blockTools: BlockTools = {
-    undo: (b) => {
-      const made = adds.find((a) => a.at === b);
-      if (!made) return null;
-      return made.step === past.length
-        ? undo
-        : () => {
-            setAdds(
-              adds
-                .filter((a) => a !== made)
-                .map((a) => (a.at > made.at ? { ...a, at: a.at - made.count } : a)),
-            );
-            change(
-              removeBlocks(session, made.at, made.count).blocks,
-              t("gym.programs.palette.remove"),
-              true,
-            );
-          };
-    },
+    undo: box.undoOn,
     ...(isSession
       ? {
           onRemove: (b: number) => {
@@ -618,11 +541,7 @@ function LibraryItemEditor({
                     at,
                     adding,
                     keys: COMMAND,
-                    onOpen: (i) => {
-                      if (!adding) setQuery("");
-                      setAt(Math.min(i, blocks.length));
-                      setAdding(true);
-                    },
+                    onOpen: box.open,
                   }
                 : undefined
             }
@@ -634,8 +553,8 @@ function LibraryItemEditor({
             query={query}
             onQuery={setQuery}
             exerciseName={lookup.name}
-            onAdd={add}
-            onClose={() => setAdding(false)}
+            onAdd={box.add}
+            onClose={box.close}
           />
         ) : null}
         {renaming ? (
