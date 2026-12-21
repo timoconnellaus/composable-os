@@ -218,7 +218,11 @@ test("delete and restore a person", async ({ page }) => {
   await page.keyboard.type(token);
   await expect(tableRows(page)).toHaveCount(1);
   await page.keyboard.press("Escape");
-  await tableRows(page).first().getByRole("checkbox", { name: "Select row" }).click();
+  // The row's checkbox is named for the person it selects.
+  await tableRows(page)
+    .first()
+    .getByRole("checkbox", { name: new RegExp(`^Select .*${token}`) })
+    .click();
   const bulk = page.getByTestId("bulk-actions");
   await expect(bulk).toContainText("1 selected");
   await bulk.getByRole("button", { name: "Delete" }).click();
