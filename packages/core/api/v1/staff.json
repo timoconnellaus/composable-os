@@ -100783,6 +100783,39 @@
       "invalidates": []
     },
     {
+      "name": "settings.timezone",
+      "description": "Get the organisation's time zone (IANA, e.g. Australia/Sydney), the zone its days and weeks are counted in, and whether one was chosen: an organisation that never chose one counts in UTC. Nothing else from the settings. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "description": "The organisation's IANA time zone; UTC when none was chosen"
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "Whether the organisation chose its time zone"
+          }
+        },
+        "required": [
+          "timezone",
+          "chosen"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "settings.update",
       "description": "Change the org's general settings (admins). baseCurrency is the ISO 4217 code currency fields display in; changing it relabels amounts and does not convert them. orgName, logo (a data: URL), timezone and country describe the organisation; assistantName renames the in-app assistant. AI models are chosen in Settings → AI, not here.",
       "risk": "write",
@@ -100906,7 +100939,8 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "settings.get"
+        "settings.get",
+        "settings.timezone"
       ]
     },
     {

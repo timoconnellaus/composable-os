@@ -6148,6 +6148,34 @@
       "invalidates": []
     },
     {
+      "name": "settings.timezone",
+      "description": "Get the organisation's time zone (IANA, e.g. Australia/Sydney), the zone its days and weeks are counted in, and whether one was chosen: an organisation that never chose one counts in UTC. Nothing else from the settings. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "description": "The organisation's IANA time zone; UTC when none was chosen"
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "Whether the organisation chose its time zone"
+          }
+        },
+        "required": ["timezone", "chosen"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "stock.get",
       "description": "How many of a thing in stock there are (a variant of an item in a shop). Staff get on hand (sold ones gone), held (by orders being paid for), available (on hand less held) and the reorder level, and the last five movements. Customers and the public get only what the object shows: in stock or sold out, a low-stock warning, or the number available. Read-only; holds nothing.",
       "risk": "read",

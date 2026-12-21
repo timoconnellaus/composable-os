@@ -137,3 +137,13 @@ signed in alone, and a request carrying two kinds of session is refused. Their c
 outside path (no role, never queued, the risk floor, no raw database unless `hostInternal`); the
 seam gives them nothing on every object until stage 43's practitioner scope. Opening an operation
 to them is listed in `open-operations.json`; the first is `practitioner.me`.
+
+**Amended 2026-12-22** (stage 100, the gym's time zone): the owner approved opening the
+organisation's time zone, and nothing else of its settings, to customers and to every staff account
+(a pack role's included), so a member, a coach and a screen count the same day as the gym. The read
+is `settings.timezone`: `{ timezone, chosen }`, the zone (UTC when none was chosen) and whether one
+was. It is open to `staff` and `customer`, `hostInternal` (one row of `core_settings`, which the
+seam does not cover), listed in `open-operations.json`, and in `PACK_ROLE_CORE_READS`. An enrolled
+screen's tool calls as the extension (ADR 0781), so it reads it through the staff audience; the
+screen itself has its zone from `screen.current`, so no `device` operation was added. `settings.get`
+stays staff only, with `records:read`, and no pack role reaches it.

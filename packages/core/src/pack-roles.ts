@@ -129,13 +129,16 @@ export const PACK_ROLE_READS: readonly string[] = ["record.get", "record.list"];
  * The core reads every pack role reaches whatever it lists (stage 47, ADR 0660): `screens.mine`,
  * which answers with the screens the account itself may open, and `places.mine` (stage 79, ADR
  * 1000), its menu of them, so a coach, a door or a team account signed in to the admin gets its
- * own screens and nothing else. Neither reads a record. Nothing else is opened to pack roles.
+ * own screens and nothing else; and `settings.timezone`, the organisation's zone alone, its day.
+ * None reads a record. Nothing else is opened to pack roles.
  */
 export const PACK_ROLE_CORE_READS: readonly string[] = [
   "screens.mine",
   "places.mine",
   // What the account may do, for a screen to offer only that (ADR 1001).
   "access.mine",
+  // The organisation's time zone alone, so a coach counts the gym's day (ADR 0402, 2026-12-22).
+  "settings.timezone",
 ];
 
 /**

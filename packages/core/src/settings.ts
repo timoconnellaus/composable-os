@@ -140,3 +140,21 @@ export async function loadAiSettings(db: Kysely<CoreDatabase>): Promise<AiAdminS
     return { roles: {}, byok: [] };
   }
 }
+
+/**
+ * The organisation's time zone alone (`settings.timezone`), and whether one was chosen: an
+ * organisation that never chose one, or holds one no longer valid, counts in UTC.
+ */
+export async function loadTimezone(
+  db: Kysely<CoreDatabase>,
+): Promise<{ timezone: string; chosen: boolean }> {
+  const row = await db
+    .selectFrom("core_settings")
+    .select(["value"])
+    .where("key", "=", ORG_TIMEZONE_SETTING)
+    .executeTakeFirst();
+  const zone = parseJson(db, row?.value);
+  return typeof zone === "string" && isTimezone(zone)
+    ? { timezone: zone, chosen: true }
+    : { timezone: "UTC", chosen: false };
+}
