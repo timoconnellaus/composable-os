@@ -14,6 +14,7 @@ import { formatDay, monthName } from "@composable-os/client";
 import {
   type Added,
   addSession,
+  addsKept,
   addWeek,
   blankBlock,
   blockOfCard,
@@ -291,11 +292,13 @@ export function ClassBuilder({
     if (!same(next.layout, layout)) copy.change(next.layout);
     else if (next.title !== title) copy.rename(next.title);
   };
+  /** The open session's blocks in another state of the program. */
+  const blocksAt = (l: Layout) => l.weeks[written]?.sessions[sessionIndex]?.blocks ?? [];
   const edit = (next: Layout, label: string) => {
     setStack(pushEdit(base, { layout: next, title }, label));
     copy.change(next);
-    // Once something else is written, what was added is no longer taken out on its row.
-    setAdds([]);
+    // What was added stays to be taken out on its row until it is itself written in.
+    setAdds(addsKept(adds, session?.blocks ?? [], blocksAt(next)));
     setLit([]);
   };
   const rename = (next: string) => {
@@ -315,7 +318,7 @@ export function ClassBuilder({
         ? adds
             .filter((a) => a !== last)
             .map((a) => (a.at > last.at ? { ...a, at: a.at - last.count } : a))
-        : [],
+        : addsKept(adds, session?.blocks ?? [], blocksAt(s.present.layout)),
     );
     if (last) setAt(last.at);
     setLit([]);
@@ -371,7 +374,11 @@ export function ClassBuilder({
   // --- Adding (stage 100) ---
   const blockCount = session?.blocks.length ?? 0;
   const openPalette = (i: number) => {
-    if (!adding) setQuery("");
+    // The box opened afresh: what was added before is no longer taken out on its row.
+    if (!adding) {
+      setQuery("");
+      setAdds([]);
+    }
     setToast(null);
     setAt(Math.min(i, blockCount));
     setAdding(true);

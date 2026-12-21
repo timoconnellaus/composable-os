@@ -3,6 +3,7 @@
 import { validateDocument } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
+import { addsKept, insertBlocks, removeBlocks } from "../client/library.ts";
 import programs from "../index.ts";
 import { type Block, LAYOUT_SCHEMA, type Layout, LIBRARY_SCHEMA } from "../layout.ts";
 import {
@@ -116,6 +117,27 @@ const find = (host: ReturnType<typeof hostWith>, input: Record<string, unknown>)
   host.runTool<Found>("libraryFind", input, { caller: STAFF });
 
 describe("the library's pure functions", () => {
+  it("an add stays to be taken out on its row until its own block is written in", () => {
+    const session = { blocks: lettered([legs(), core()]) };
+    // Core finisher was added second; then a block goes in before it and the first is renamed.
+    const adds = [{ at: 1, count: 1 }];
+    const moved = insertBlocks(session, 0, [block("Warm-up", [deadbug], 5)]);
+    expect(addsKept(adds, session.blocks, moved.blocks)).toEqual([{ at: 2, count: 1 }]);
+    const renamed = lettered([{ ...legs(), name: "Legs day" }, core()]);
+    expect(addsKept(adds, session.blocks, renamed)).toEqual(adds);
+    // Its own block written in, or taken out: Undo no longer takes it out.
+    const written = lettered([legs(), { ...core(), name: "Core, longer" }]);
+    expect(addsKept(adds, session.blocks, written)).toEqual([]);
+    expect(addsKept(adds, session.blocks, removeBlocks(session, 1, 1).blocks)).toEqual([]);
+    // The same block twice: each add keeps its own.
+    const twice = { blocks: lettered([core(), legs(), core()]) };
+    const both = [
+      { at: 0, count: 1 },
+      { at: 2, count: 1 },
+    ];
+    expect(addsKept(both, twice.blocks, twice.blocks)).toEqual(both);
+  });
+
   it("letters blocks and their cards in order", () => {
     const out = lettered([block("One", [squat], 5, "C"), block("Two", [hollow, deadbug], 5, "F")]);
     expect(out.map((b) => b.label)).toEqual(["A", "B"]);

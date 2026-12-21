@@ -97,6 +97,34 @@ export function withAdded(adds: readonly Added[], next: Added): Added[] {
   return [...adds.map((a) => (a.at >= next.at ? { ...a, at: a.at + next.count } : a)), next];
 }
 
+/** A block as written, whatever its letter: the letters follow the places. */
+const unlettered = (block: Block) =>
+  JSON.stringify(block, (key, value) => (key === "label" ? undefined : value));
+
+/**
+ * The adds still to be taken out on their rows after a change to the session: one whose blocks
+ * are as they were added stays, at the place they are in now; one whose block was written in,
+ * removed or parted is no longer taken out by a press on Undo (the agreed mock-up's rule).
+ */
+export function addsKept<A extends Added>(
+  adds: readonly A[],
+  before: readonly Block[],
+  after: readonly Block[],
+): A[] {
+  const now = after.map(unlettered);
+  return adds.flatMap((add) => {
+    const run = before.slice(add.at, add.at + add.count).map(unlettered);
+    if (run.length !== add.count) return [];
+    let found = -1;
+    for (let j = 0; j + run.length <= now.length; j++) {
+      if (!run.every((b, i) => now[j + i] === b)) continue;
+      // The same block twice in a session: the nearer one is this add's.
+      if (found < 0 || Math.abs(j - add.at) < Math.abs(found - add.at)) found = j;
+    }
+    return found < 0 ? [] : [{ ...add, at: found }];
+  });
+}
+
 /** One exercise whose sets differ between what is being saved and what the library has. */
 export interface SetsApart {
   exercise: string;
