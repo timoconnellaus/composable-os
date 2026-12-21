@@ -216,3 +216,31 @@ export function sessionSaveName(program: string, session: Pick<Session, "name">,
   const own = session.name?.trim();
   return [program.trim(), own || String(number)].filter(Boolean).join(" ");
 }
+
+/** What the "Save to library" dialog does when a button is pressed. */
+export interface LibraryStep {
+  /** "Save as new" has been chosen: from now on the name is asked for, never the three answers. */
+  asNew: boolean;
+  /** Ask the host now; false: ask the coach for another name first. */
+  send: boolean;
+  answer?: "update" | "new";
+}
+
+/**
+ * The dialog's next step (review 2, finding 4): Save (the name form), "Update it" or "Save as new".
+ * "Save as new" under the name the other one has asks for a name first, and every Save after it
+ * is sent as new, so the host does not answer with the three choices again.
+ */
+export function libraryStep(
+  pressed: "save" | "update" | "new",
+  state: { asNew: boolean; typed: string; sameName: string | null },
+): LibraryStep {
+  if (pressed === "update") return { asNew: state.asNew, send: true, answer: "update" };
+  if (pressed === "save") {
+    return state.asNew ? { asNew: true, send: true, answer: "new" } : { asNew: false, send: true };
+  }
+  const taken =
+    state.sameName !== null &&
+    state.sameName.trim().toLowerCase() === state.typed.trim().toLowerCase();
+  return taken ? { asNew: true, send: false } : { asNew: true, send: true, answer: "new" };
+}

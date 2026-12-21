@@ -985,6 +985,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.library.saveAsNew": "Save as new",
   "gym.programs.library.saveAsNew.about": "Keeps both in the library",
   "gym.programs.library.nameTaken": "The library already has {name}. Choose another name.",
+  "gym.programs.library.nameNew": "Name the new {kind}. {name} is already in the library.",
   "gym.programs.library.notSaved": "Not saved to the library",
   "gym.programs.library.nameAndSave": "Name the {kind} and save it",
   "gym.programs.library.saved": "{name} saved to library",

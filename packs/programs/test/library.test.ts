@@ -8,6 +8,7 @@ import {
   addsKept,
   blankBlock,
   insertBlocks,
+  libraryStep,
   MAX_SESSION_BLOCKS,
   removeBlocks,
   sameAs,
@@ -326,6 +327,34 @@ describe("librarySave", () => {
       answer: "new",
     });
     expect(saved).toMatchObject({ outcome: "saved", item: { name: "Core finisher 2" } });
+  });
+
+  it("the dialog's Save as new asks for a name once, then saves as new (review 2, finding 4)", async () => {
+    const host = hostWith();
+    await save(host, { kind: "block", name: "Core finisher", blocks: [core()] });
+    // Save: the library has it, and the three answers are shown.
+    let state = { asNew: false, typed: "Core finisher", sameName: null as string | null };
+    let step = libraryStep("save", state);
+    const asked = await save(host, { kind: "block", name: state.typed, blocks: [core()] });
+    expect(asked.outcome).toBe("same");
+    // Save as new under its name: the coach is asked for a name, nothing is sent.
+    state = { ...state, asNew: step.asNew, sameName: "Core finisher" };
+    step = libraryStep("new", state);
+    expect(step).toEqual({ asNew: true, send: false });
+    // Another name, then Save: sent as new, so it is saved and not asked about again.
+    state = { asNew: step.asNew, typed: "Core finisher 2", sameName: null };
+    step = libraryStep("save", state);
+    expect(step).toEqual({ asNew: true, send: true, answer: "new" });
+    const saved = await save(host, {
+      kind: "block",
+      name: state.typed,
+      blocks: [core()],
+      ...(step.answer ? { answer: step.answer } : {}),
+    });
+    expect(saved).toMatchObject({ outcome: "saved", item: { name: "Core finisher 2" } });
+    // What the old dialog sent (no answer) is asked about again: the same exercises are there.
+    const again = await save(host, { kind: "block", name: "Core finisher 3", blocks: [core()] });
+    expect(again.outcome).toBe("same");
   });
 
   it("saves a block under its name, lettered from A, with who saved it", async () => {

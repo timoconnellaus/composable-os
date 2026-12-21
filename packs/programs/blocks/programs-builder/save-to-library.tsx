@@ -8,6 +8,7 @@ import {
   type Block,
   type LibraryItem,
   type LibraryKind,
+  libraryStep,
   type ProgramsHooks,
   sameAs,
   setsApart,
@@ -23,7 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import {
@@ -67,10 +68,19 @@ export function SaveToLibrary({
   const [asNew, setAsNew] = useState(false);
   const typed = name.trim();
   const kind = t(`gym.programs.library.kind.${saving.kind}`);
-  const ask = async (chosen?: "update" | "new") => {
+  /** A name other than the library's one is asked for ("Save as new" under its name). */
+  const [naming, setNaming] = useState<string | null>(null);
+  const ask = async (pressed: "save" | "update" | "new") => {
     if (!typed || save.isPending) return;
     // Once it is to be a new one it stays so: the name is asked for, never the three answers again.
-    const answer = chosen ?? (asNew ? "new" : undefined);
+    const step = libraryStep(pressed, { asNew, typed, sameName: same?.item.name ?? null });
+    setAsNew(step.asNew);
+    if (!step.send) {
+      setNaming(same?.item.name ?? typed);
+      setSame(null);
+      return;
+    }
+    const answer = step.answer;
     setProblem(null);
     try {
       const out = await save.mutateAsync({
@@ -94,15 +104,7 @@ export function SaveToLibrary({
     }
   };
   /** "Save as new": under the name the other has, a name of its own is asked for first. */
-  const saveAsNew = () => {
-    setAsNew(true);
-    if (same && same.item.name.trim().toLowerCase() === typed.toLowerCase()) {
-      setProblem(t("gym.programs.library.nameTaken", { name: same.item.name }));
-      setSame(null);
-      return;
-    }
-    void ask("new");
-  };
+  const saveAsNew = () => void ask("new");
   const stands = same ? sameAs(saving.blocks, same.item.blocks) : "identical";
   // The sets are set side by side only where the two hold the same exercises.
   const apart =
@@ -181,7 +183,7 @@ export function SaveToLibrary({
             className="contents"
             onSubmit={(e) => {
               e.preventDefault();
-              void ask();
+              void ask("save");
             }}
           >
             <DialogHeader>
@@ -203,7 +205,13 @@ export function SaveToLibrary({
                   setProblem(null);
                 }}
               />
-              {problem ? <FieldError>{problem}</FieldError> : null}
+              {problem ? (
+                <FieldError>{problem}</FieldError>
+              ) : naming ? (
+                <FieldDescription>
+                  {t("gym.programs.library.nameNew", { kind, name: naming })}
+                </FieldDescription>
+              ) : null}
             </Field>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>

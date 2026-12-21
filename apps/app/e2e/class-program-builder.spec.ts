@@ -240,7 +240,9 @@ test(
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toContainText(`${legsName} is the same.`);
     await dialog.getByRole("button", { name: /^Save as new/ }).click();
-    await expect(dialog).toContainText(`The library already has ${legsName}. Choose another name.`);
+    await expect(dialog).toContainText(
+      `Name the new block. ${legsName} is already in the library.`,
+    );
     const secondName = `${legsName} two`;
     await dialog.getByLabel("Name").fill(secondName);
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
