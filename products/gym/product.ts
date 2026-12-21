@@ -110,6 +110,10 @@ export const gym = defineProduct({
         icon: "dumbbell",
         holds: [
           { screen: "programs/builder" },
+          // The classes' programs along the weeks, and the blocks and sessions saved to add to
+          // any program (stage 100).
+          { screen: "programs/plan" },
+          { screen: "programs/library" },
           { screen: "programs/bank" },
           { list: "programs.assignment", label: "Who has what" },
           // Until the Progressions library is drawn and agreed (stage 93 step 2), its list.
@@ -306,6 +310,8 @@ export const gym = defineProduct({
       // Phases and saved warm-ups are kept in the class program builder (ADR 1300).
       "programs.phase",
       "programs.warmup",
+      // The library has its own screen (stage 100).
+      "programs.libraryitem",
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",

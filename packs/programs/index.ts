@@ -1238,6 +1238,24 @@ export default defineExtension({
       writes: ["programs.program"],
       page: { object: "programs.program" },
     },
+    // The classes' programs along the weeks, and where a class's next one is added (stage 100).
+    plan: {
+      label: "Plan",
+      block: "programs-builder",
+      export: "ClassPlan",
+      place: { key: "programs", order: 6 },
+      opens: ["classQueue", "classNext", "classUnqueue"],
+    },
+    // The blocks and sessions saved to add to any program, made and changed on their own screen
+    // (stage 100). It is a library item's page, so a link to one opens it here.
+    library: {
+      label: "Library",
+      block: "programs-builder",
+      export: "LibraryScreen",
+      place: { key: "programs", order: 7 },
+      writes: ["programs.libraryitem"],
+      page: { object: "programs.libraryitem" },
+    },
     client: {
       label: "Programs",
       block: "programs-coach-client",

@@ -413,6 +413,7 @@ export function SessionBody({
   empty,
   gaps,
   blockTools,
+  single = false,
 }: {
   session: Session;
   layout: Layout;
@@ -437,6 +438,8 @@ export function SessionBody({
   gaps?: SessionGaps | undefined;
   /** What a block's row offers beside its name: Undo on one just added, Save to library, Remove. */
   blockTools?: BlockTools | undefined;
+  /** It is one block (the library's): once there is one, no other is offered. */
+  single?: boolean;
 }) {
   const start = useShown();
   const [coachNotes, setCoachNotes] = useState<Set<string>>(new Set());
@@ -607,7 +610,7 @@ export function SessionBody({
           session.blocks.length === 0 ? (
             <div className="flex flex-wrap items-center gap-2 self-stretch">{empty}</div>
           ) : null
-        ) : (
+        ) : single && session.blocks.length > 0 ? null : (
           <div className="flex flex-wrap items-center gap-2 self-stretch">
             {blockMenu}
             {session.blocks.length === 0 ? empty : null}

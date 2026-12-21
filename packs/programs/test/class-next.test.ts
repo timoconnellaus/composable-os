@@ -462,6 +462,18 @@ describe("classUnqueue: the way back", () => {
       ),
     ).rejects.toThrow(/not a program waiting/);
   });
+
+  it("takes back one that was never published, even in its first week", async () => {
+    const host = hostWith();
+    const out = await next(host, { title: "Not written yet", startDate: "2027-06-07" });
+    expect(out.published).toBe(false);
+    const back = await host.runTool(
+      "classUnqueue",
+      { assignmentId: out.assignmentId, removeProgram: true, date: "2027-06-09" },
+      { caller: STAFF },
+    );
+    expect(back).toEqual({ removed: true, sessions: 0, programRemoved: true, restored: false });
+  });
 });
 
 describe("Same session every day", () => {

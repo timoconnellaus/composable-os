@@ -40,20 +40,22 @@ import {
   renameSession,
   reorderInPhase,
   repeatWeekAgain,
+  replaceBlocks,
   type Session,
   sessionPills,
+  sessionSaveName,
   sourceWeek,
   type UndoStack,
   undo,
   undoLabel,
   undoStack,
-  type WarmupContent,
   type WeekTile,
   weekTiles,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import {
   ArrowUpDownIcon,
+  BookmarkIcon,
   CheckIcon,
   CloudOffIcon,
   CopyIcon,
@@ -114,19 +116,10 @@ import {
   SpringBar,
   useDrag,
 } from "./class-reorder.tsx";
-import {
-  type BlockTools,
-  cardFor,
-  type ExerciseInfo,
-  exerciseInfo,
-  type LibraryActions,
-  type Lookup,
-  type ProgressionInfo,
-  type SavedWarmup,
-  SessionBody,
-  useShown,
-} from "./class-session.tsx";
+import { type BlockTools, cardFor, SessionBody, useShown } from "./class-session.tsx";
 import { PhaseMenu, PhasePicker, phaseStripes, phaseTint, usePhaseList } from "./phase-labels.tsx";
+import { SaveToLibrary, type Saving } from "./save-to-library.tsx";
+import { useSessionReads } from "./session-reads.tsx";
 import { WholeProgram } from "./whole-program.tsx";
 
 /** The hooks the class builder calls (its working copy is the editor's, handed in). */
@@ -138,6 +131,7 @@ export type ClassBuilderHooks = Pick<
   | "useClassTypes"
   | "useExercises"
   | "useLibraryFind"
+  | "useLibrarySave"
   | "useDeletePhase"
   | "usePhases"
   | "usePrograms"
@@ -207,35 +201,9 @@ export function ClassBuilder({
   const title = copy.title;
 
   // --- What it reads ---
-  const bankPage = programs.useBank();
-  const progressionPage = programs.useProgressionPage();
-  const progressions: ProgressionInfo[] = (progressionPage.data?.items ?? []).map((r) => {
-    const ladder = (r.values.ladder as {
-      levels?: { exercise: string; label?: string; moveOn?: string }[];
-    } | null) ?? { levels: [] };
-    const levels = ladder.levels ?? [];
-    return {
-      id: r.id,
-      name: String(r.values.name ?? ""),
-      levels: levels.map((l) => l.exercise),
-      labels: levels.map((l) => l.label ?? ""),
-      moveOn: levels.map((l) => l.moveOn ?? ""),
-    };
-  });
-  const writeProgression = programs.useWriteProgression();
-  const saveWarmup = programs.useSaveWarmup();
+  const { progressions, warmups, library, lookup } = useSessionReads(programs, exercisesIn(layout));
   const assignments = programs.useProgramAssignments(programId);
-  const own = programs.useExercises([
-    ...exercisesIn(layout),
-    ...progressions.flatMap((p) => p.levels),
-  ]);
   const phases = usePhaseList(programs);
-  const warmupPage = programs.useWarmups();
-  const warmups: SavedWarmup[] = (warmupPage.data?.items ?? []).map((r) => ({
-    id: r.id,
-    name: String(r.values.name ?? ""),
-    content: (r.values.content as WarmupContent | null) ?? {},
-  }));
   const versions = programs.useVersions(programId);
   const offered = programs.usePublishOffered(programId);
   const publish = programs.usePublish();
@@ -249,18 +217,6 @@ export function ClassBuilder({
     .filter((r) => r.id !== programId)
     .map((r) => r.values.layout as Layout | null)
     .filter((l): l is Layout => Boolean(l?.weeks));
-  const library: LibraryActions = {
-    writeProgression: async (input) => {
-      const out = await writeProgression.mutateAsync(input);
-      await progressionPage.refetch?.();
-      return out.progressionId;
-    },
-    saveWarmup: async (name, content) => {
-      const made = await saveWarmup.mutateAsync({ name, content });
-      await warmupPage.refetch?.();
-      return made.id;
-    },
-  };
   // Under the title, the class it runs for and when (its latest assignment): Handstands · Nov–Dec.
   const runs = (assignments.data?.items ?? [])[0];
   const classTypes = programs.useClassTypes();
@@ -273,17 +229,6 @@ export function ClassBuilder({
     : null;
   const refresh = programs.useClassRefresh();
 
-  const exercises = new Map<string, ExerciseInfo>();
-  for (const r of [...(bankPage.data?.items ?? []), ...(own.data?.items ?? [])])
-    exercises.set(r.id, exerciseInfo(r));
-  const lookup: Lookup = {
-    exercise: (id) => exercises.get(id),
-    progression: (id) => progressions.find((p) => p.id === id),
-    name: (id) =>
-      id.startsWith("progression:")
-        ? (progressions.find((p) => `progression:${p.id}` === id)?.name ?? "")
-        : (exercises.get(id)?.name ?? ""),
-  };
   const phaseOf = (id: string | null) => phases.find((p) => p.id === id);
 
   // --- Where the coach is, and what is open (the app opens it at the start: `ClassBuilderShown`) ---
@@ -325,6 +270,10 @@ export function ClassBuilder({
   /** What was added and can still be taken out on its row. */
   const [adds, setAdds] = useState<AddMade[]>([]);
   const [lit, setLit] = useState<number[]>([]);
+  /** What is being saved to the library, and the blocks of the session it is (to use that one). */
+  const [saving, setSaving] = useState<(Saving & { at: number }) | null>(null);
+  /** Something said that Undo does not take back (saved to the library). */
+  const [notice, setNotice] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
 
   const week = Math.min(place.week, layout.weeks.length - 1);
@@ -404,6 +353,11 @@ export function ClassBuilder({
     const timer = setTimeout(() => setToast(null), 8000);
     return () => clearTimeout(timer);
   }, [toast]);
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   /** A change of the open session (in its written week). */
   const editSession = (next: Session, label: string) => {
@@ -518,6 +472,10 @@ export function ClassBuilder({
     undo: (b) => {
       const made = adds.find((a) => a.at === b);
       return made ? () => undoAdd(made) : null;
+    },
+    onSave: (b) => {
+      const block = session?.blocks[b];
+      if (block) setSaving({ kind: "block", name: block.name ?? "", blocks: [block], at: b });
     },
     onRemove: (b) => {
       if (!session) return;
@@ -1227,6 +1185,26 @@ export function ClassBuilder({
           <PlusIcon aria-hidden />
         </Button>
       </li>
+      <li className="ml-auto shrink-0">
+        <Button
+          variant="ghost"
+          size={phone ? "touch" : "sm"}
+          className="text-muted-foreground"
+          disabled={!session?.blocks.some((b) => b.items.length > 0)}
+          onClick={() =>
+            session &&
+            setSaving({
+              kind: "session",
+              name: sessionSaveName(title, session, sessionIndex + 1),
+              blocks: session.blocks,
+              at: 0,
+            })
+          }
+        >
+          <BookmarkIcon aria-hidden />
+          {t("gym.programs.library.saveSession")}
+        </Button>
+      </li>
     </ul>
   );
 
@@ -1452,6 +1430,38 @@ export function ClassBuilder({
               {t("gym.programs.builder.undo")}
             </Pressable>
           </div>
+        ) : null}
+        {notice && !toast ? (
+          <div
+            className="fixed right-6 bottom-6 z-30 rounded-lg border border-border bg-background px-5 py-4 text-sm font-medium text-foreground shadow-lg phone:inset-x-4 phone:right-4 phone:bottom-20"
+            role="status"
+            data-testid="notice"
+          >
+            {notice}
+          </div>
+        ) : null}
+        {saving && session ? (
+          <SaveToLibrary
+            programs={programs}
+            saving={saving}
+            exerciseName={lookup.name}
+            onSaved={(name, updated) => {
+              setSaving(null);
+              setNotice(
+                updated
+                  ? t("gym.programs.library.updated", { name })
+                  : t("gym.programs.library.saved", { name }),
+              );
+            }}
+            onUse={(item) => {
+              editSession(
+                replaceBlocks(session, saving.at, saving.blocks.length, item.blocks, true),
+                changeWords.added(item.name),
+              );
+              setSaving(null);
+            }}
+            onClose={() => setSaving(null)}
+          />
         ) : null}
         <span className="sr-only" aria-live="polite" data-testid="builder-said">
           {said ?? ""}

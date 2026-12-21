@@ -23,7 +23,11 @@
     "x.programs.phaseDelete",
     "x.programs.progressionWrite",
     "x.programs.libraryFind",
-    "x.programs.classRefresh"
+    "x.programs.classRefresh",
+    "x.programs.classQueue",
+    "x.programs.classNext",
+    "x.programs.classUnqueue",
+    "x.programs.librarySave"
   ],
   "files": [
     "program-editor.tsx",
@@ -42,6 +46,11 @@
     "phase-labels.tsx",
     "palette-box.tsx",
     "add-palette.tsx",
+    "class-plan.tsx",
+    "next-program-palette.tsx",
+    "save-to-library.tsx",
+    "session-reads.tsx",
+    "library-screen.tsx",
     "LICENSE"
   ],
   "dependsOn": [
@@ -76,7 +85,8 @@
     "ui-checkbox",
     "ui-table",
     "ui-pressable",
-    "ui-kbd"
+    "ui-kbd",
+    "ui-label"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"

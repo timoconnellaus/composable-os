@@ -4546,8 +4546,8 @@ export const classUnqueue = defineTool({
     "x.programs.classNext. Its sessions are removed and its queue entry cancelled. With " +
     "restore, the program that was cut short for it gets its last day back. With " +
     "removeProgram, the program itself goes to the Trash, when it has never been published and " +
-    "is in no other queue. Refused once its first week has begun: a program that has started " +
-    "is ended, not taken back.",
+    "is in no other queue. Refused once its first week has begun, unless it was never published " +
+    "(it has made no sessions): a program that has started is ended, not taken back.",
   input: z.object({
     assignmentId: id,
     restore: z
@@ -4577,7 +4577,8 @@ export const classUnqueue = defineTool({
         assignmentId: input.assignmentId,
       });
     }
-    if (start <= day) {
+    // One that was never published has made no session: nothing of it has run, whatever its week.
+    if (start <= day && num(entry.values.programVersion) !== null) {
       throw new OpsCallError(
         "invalid_input",
         "This program has started: a program that has started is ended, not taken back",

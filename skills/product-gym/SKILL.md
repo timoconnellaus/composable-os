@@ -72,6 +72,9 @@ the sidebar with its settings link, then the places across the business. The own
   a row for each time, each with its own days), Equipment (the register and faults); Class settings.
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
+  Plan (`programs/plan`, stage 100: the classes' programs along the weeks, with "Next program" where
+  a class's last one ends), the Library (`programs/library`, stage 100: blocks and sessions saved
+  to add to any program from the builder's Add box; a block is made there), the
   exercise bank, who has what, and Progressions (their list until the library screen is drawn;
   each person's levels and level changes are left out of the menu, and so are the gym's phases and
   saved warm-ups, kept in the class program builder). The builder is "the sheet" (the owner,
