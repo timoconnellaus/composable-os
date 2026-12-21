@@ -32,6 +32,7 @@ by an emailed code (fake outbox).
 | Page header (every list) | phone layout | 360, 390 | Long titles broke inside a word (PEOPL / E, Shipments one letter a line) | Fixed `8b8f7d581`, in `packages/ui` |
 | Class list (Today) | phone layout | 360, 390 | A class's button ran off the screen, its booked count out of view | Fixed `357457e79` |
 | Equipment faults | words | all | An untitled fault read "Floor matsfault" | Fixed `28041ec60` |
+| Jobs visits (not the gym's) | words | all | An untitled visit read "Smith kitchenvisit" | Fixed `4a59da030` |
 | Lists with relation columns, pickers | speed | all | One `record.get` per row for each related title | Fixed `9d0695f34` |
 | Saved views with one condition | speed | all | The filter was written back as a group of one, so the list was read twice | Fixed `85b4adf30` |
 | Every list | name | all | Each row's checkbox was "Select row" | Fixed `81c84bc29` |
@@ -85,10 +86,25 @@ Added or extended, each run alone through `/Users/tim/.cos/heavy`:
 - e2e, own server on port 5292: `people.spec.ts` desktop 5 passed, 1 skipped; phone 3 passed.
   `checklists-today.spec.ts` 1 passed. `knowledge.spec.ts` 3 passed. `modern-ui.spec.ts` 7 passed,
   1 skipped. `programs.spec.ts:524` (the member's history) passed.
-- `bookings.spec.ts`: all 9 fail in setup, before any screen. The spec's fixture pass
-  (`bkfixture.pass`) is refused because `bookings.booking`'s `paidBy` lists only Memberships'.
-  This branch does not touch the spec, the contract or the pack's `paidBy`; I did not run it on
-  `main` to confirm.
+- `bookings.spec.ts`: 9 passed on this branch (port 5305, fresh e2e database). The first run's 9
+  failures were my local set-up, not the code: I had run `dev-setup` with `COS_DEV_PACKS` set to the
+  gym's packs (for the sweep's dev server), which makes Bookings and Memberships release packs, not
+  the org extensions the spec installs its fixture pass against. The base `b9d2baef5` failed the
+  same way under that set-up (port 5302) and passed 9 of 9 once `dev-setup` ran plain (port 5304).
+
+Second round, after `dev-setup` ran plain, each on a fresh port and its own e2e database:
+
+- The shared Dialog, AlertDialog and Sheet change (`892fa625e`): `memberships.spec.ts` 6 passed,
+  `my-account.spec.ts` 6 passed, `assistant-dock.spec.ts` (the assistant is a Sheet; one test checks
+  Cmd-J gives focus back) desktop 9 passed and phone 1 passed, `people.spec.ts` phone 3 passed.
+- `blocks/test/return-focus.dom.test.tsx` (happy-dom), 7 passed: a dialog, a sheet and an alert
+  dialog opened from state give focus back to the button; a caller's own `onCloseAutoFocus` is
+  called and may send focus elsewhere; one that does not prevent it still gets focus back; a dialog
+  open from its first render with nothing focused opens and closes without throwing and focuses
+  nothing; an opener that has left the page is not focused. With the hook's focus call removed,
+  the 4 return tests fail.
+- `packs/jobs/test/jobs.test.ts` 32 passed, `products` `s89-4.test.ts` 12 passed and
+  `expanded-objects.test.ts` 1 passed (snapshot updated).
 
 Checks:
 
@@ -96,7 +112,7 @@ Checks:
   knowledge: passed, except the runner's, which fails only while `apps/runner/.dev.vars` exists
   (the known local quirk); with it moved aside the runner passed.
 - `pnpm lint`: passed (209 checks).
-- `pnpm cos ext check` for bookings, programs, knowledge, dailychecks and equipment: ok.
+- `pnpm cos ext check` for bookings, programs, knowledge, dailychecks, equipment and jobs: ok.
 - Not run: `pnpm cos ext test` for the packs (a whole pack's suite; tonight's rule is one test file
   at a time), and the full `pnpm test`.
 
@@ -122,5 +138,3 @@ Checks:
    of its own.
 5. **Row buttons named "Open X".** I recommend dropping the `aria-label` so the row's own text
    names it, as long as that text starts with the class or record name.
-6. **Jobs pack:** an untitled visit reads "…visit" with no space, the same fault as equipment's.
-   Not the gym's, so not fixed. I recommend the same one-character fix.
