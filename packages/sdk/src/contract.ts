@@ -143,6 +143,14 @@ interface FieldBase {
   snapshotOf?: string;
   /** The host's own bookkeeping, never shown on the generic pages (ADR 0023). */
   internal?: boolean;
+  /**
+   * A field added to another extension's object (`fields`): customers read it with that object's
+   * own declaration named here, `signedIn` or `customerVia`, of exactly the records it lets them
+   * read (ADR 0402, amended 2026-12-22). The object's owner says which records; this field joins
+   * the fields. Nothing when the object declares no such declaration. Never the public's. Only
+   * shipped extensions and an org's own may declare it.
+   */
+  readWith?: readonly ("signedIn" | "customerVia")[];
 }
 
 export type SelectOption =

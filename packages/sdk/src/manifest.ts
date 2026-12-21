@@ -219,6 +219,13 @@ export const fieldManifestSchema = z.object({
   // generic record pages, lists or forms (ADR 0023, amended 2026-11-30). Operations, MCP and a
   // pack's blocks still read it.
   internal: z.boolean().optional(),
+  // A field added to another extension's object: customers read it with that object's own
+  // signedIn or customerVia declaration, of the records it opens (ADR 0402, amended 2026-12-22).
+  readWith: z
+    .array(z.enum(["signedIn", "customerVia"]))
+    .min(1)
+    .max(2)
+    .optional(),
   // Number fields' bounds (stage 41).
   min: z.number().finite().optional(),
   max: z.number().finite().optional(),
@@ -440,7 +447,9 @@ const objectManifestSchema = z.object({
     .strict()
     .optional(),
   public: readDeclarationSchema.optional(),
-  signedIn: readDeclarationSchema.optional(),
+  // Signed-in customers may be given a record's identity alone (no fields of the object's own):
+  // fields other extensions add join it with `readWith` (ADR 0402, amended 2026-12-22).
+  signedIn: readDeclarationSchema.extend({ read: z.array(z.string().max(40)).max(100) }).optional(),
   customerVia: z
     .object({
       from: z.string().max(81),
@@ -3245,6 +3254,19 @@ function validateWhole(
     });
   }
 
+  // A field of one's own object is read with the object's own declarations: readWith is for a
+  // field added to another extension's object.
+  for (const [name, object] of Object.entries(m.objects)) {
+    for (const [fieldName, field] of Object.entries(object.fields)) {
+      if (field.readWith) {
+        contract(
+          `objects.${name}.fields.${fieldName}.readWith`,
+          "Only a field added to another extension's object takes readWith: name your own object's fields in its declarations",
+        );
+      }
+    }
+  }
+
   for (const [target, fields] of Object.entries(m.fields)) {
     const path = `fields.${target}`;
     if (!known.has(target)) {
@@ -3262,6 +3284,9 @@ function validateWhole(
       if (field.type === "slug") {
         // A slug is unique in its object's own table (ADR 0442): an object's address is its own.
         contract(`${path}.${fieldName}`, "Only fields of your own objects can be a slug");
+      }
+      if (field.readWith && new Set(field.readWith).size !== field.readWith.length) {
+        contract(`${path}.${fieldName}.readWith`, "readWith lists a declaration twice");
       }
     }
     const base = options.baseFields?.(target) ?? coreFormulaRefs(target);

@@ -1548,6 +1548,17 @@ const SYSTEM_FIELDS: FieldDefinition[] = [
   },
 ];
 
+/**
+ * The fields other extensions added to an object that customers read with its `key` declaration
+ * (`readWith`, ADR 0402 amended 2026-12-22), by their registry names: they join the fields the
+ * object's owner lists, of the same records.
+ */
+function readWith(foreign: readonly FieldState[], key: "signedIn" | "customerVia"): string[] {
+  return foreign
+    .filter((f) => f.definition.readWith?.includes(key))
+    .map((f) => registryFieldName(f.extensionId, f.object, f.localName));
+}
+
 /** Builds the registry's extension objects (and extended core objects) from schema state. */
 export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition> {
   const map = new Map<string, ObjectDefinition>();
@@ -1667,8 +1678,22 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.owner ? { ownerField: object.definition.owner } : {}),
       ...(object.definition.customer ? { customer: object.definition.customer } : {}),
       ...(object.definition.public ? { public: object.definition.public } : {}),
-      ...(object.definition.signedIn ? { signedIn: object.definition.signedIn } : {}),
-      ...(object.definition.customerVia ? { customerVia: object.definition.customerVia } : {}),
+      ...(object.definition.signedIn
+        ? {
+            signedIn: {
+              ...object.definition.signedIn,
+              read: [...object.definition.signedIn.read, ...readWith(foreign, "signedIn")],
+            },
+          }
+        : {}),
+      ...(object.definition.customerVia
+        ? {
+            customerVia: {
+              ...object.definition.customerVia,
+              read: [...object.definition.customerVia.read, ...readWith(foreign, "customerVia")],
+            },
+          }
+        : {}),
       ...(object.definition.access ? { access: object.definition.access } : {}),
       ...(publishable
         ? {

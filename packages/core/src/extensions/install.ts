@@ -620,6 +620,20 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
       message: `A runtime extension cannot declare a screen view. ${why}`,
     });
   }
+  // A field added to another extension's object that customers read with it (ADR 0402, amended
+  // 2026-12-22): a reviewed change, as the declaration it joins is.
+  for (const [target, fields] of Object.entries(manifest.fields ?? {})) {
+    for (const [local, field] of Object.entries(fields)) {
+      if (field.readWith?.length) {
+        issues.push({
+          stage: "contract",
+          code: "outside_audience",
+          path: `fields.${target}.${local}.readWith`,
+          message: `A runtime extension cannot make a field of ${target} readable by customers. ${why}`,
+        });
+      }
+    }
+  }
   for (const [name, object] of Object.entries(manifest.objects)) {
     // Live topics (ADR 1030) say who hears that a record changed: a reviewed declaration, as a
     // device role is, never code written in the app.
