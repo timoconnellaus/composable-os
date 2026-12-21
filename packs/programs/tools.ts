@@ -4233,7 +4233,7 @@ export const classNext = defineTool({
     "as many sessions a week as the class's last program), or one already written (programId: " +
     "used as it is when it is this class's own and in no queue, otherwise a copy made for this " +
     "class, which does not follow its original). A class has one program at a time: one that " +
-    "starts the same week is refused; one still running that week is ended the week before only " +
+    "starts the same week is refused, and so is one that starts before this week; one still running that week is ended the week before only " +
     "with cutShort; and the new one ends the day before a later one starts. A program not yet " +
     "published waits in the queue with no sessions, and its classes run none, until it is " +
     "published and x.programs.classRefresh is called. Returns what x.programs.classUnqueue " +
@@ -4249,6 +4249,9 @@ export const classNext = defineTool({
         .boolean()
         .optional()
         .describe("End the program running then the week before this one starts"),
+      date: date
+        .optional()
+        .describe("The day it is asked on; default today in the gym's time zone"),
     })
     .refine((v) => Boolean(v.programId) !== Boolean(v.title), {
       message: "Name a program already written (programId) or a new one (title), not both",
@@ -4282,6 +4285,16 @@ export const classNext = defineTool({
     const className = await classTypeName(ctx, input.classTypeId);
     if (className === null) {
       throw new OpsCallError("not_found", "No such class", { classTypeId: input.classTypeId });
+    }
+    // Never a week already gone: its classes have run, and a program that has started is not
+    // taken back. This week, already begun, is the earliest.
+    const thisWeek = mondayOf(input.date ?? (await gymToday(ctx)));
+    if (input.startDate < thisWeek) {
+      throw new OpsCallError(
+        "invalid_input",
+        "A program cannot start before this week: choose this week or a later one",
+        { startDate: input.startDate, earliest: thisWeek },
+      );
     }
     const queue = (await queueOf(ctx, input.classTypeId)).map(queued).filter(liveQueued);
     const sameStart = queue.find((q) => q.startDate === input.startDate);

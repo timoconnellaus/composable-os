@@ -12,6 +12,7 @@ import {
   type ClassNextOut,
   type ClassQueueEntry,
   mondayOf,
+  offeredStart,
   type ProgramsHooks,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
@@ -195,9 +196,9 @@ function ClassRow({
   const endOf = (q: ClassQueueEntry) => (q.endDate ? addDays(q.endDate, 1) : null);
   const last = queue.at(-1);
   const lastEnd = last ? endOf(last) : null;
-  // The next one starts the week after the last ends; a class with none, this week.
-  const nextFrom = last ? lastEnd : thisWeek;
-  const offer = nextFrom && nextFrom < until ? (nextFrom < from ? from : nextFrom) : null;
+  // The next one starts the week after the last ends; a class with none, this week. Never a
+  // week already gone, whatever the plan shows.
+  const offer = last && !lastEnd ? null : offeredStart(lastEnd, thisWeek, from, until);
   const undo = async () => {
     if (!added) return;
     try {
@@ -296,6 +297,7 @@ function ClassRow({
           classTypeId={classTypeId}
           className={name}
           starts={choosing}
+          earliest={thisWeek}
           queue={queue}
           onAdded={(out) => {
             setChoosing(null);

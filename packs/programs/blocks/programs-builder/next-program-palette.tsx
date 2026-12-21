@@ -29,7 +29,11 @@ interface Choice extends PaletteResult {
 export function startProblem(
   queue: readonly ClassQueueEntry[],
   from: string,
+  /** This week's Monday: no program starts before it. */
+  earliest?: string,
 ): { words: string; stops: boolean; cutShort: boolean } | null {
+  if (earliest && from < earliest)
+    return { words: t("gym.programs.plan.beforeThisWeek"), stops: true, cutShort: false };
   const same = queue.find((q) => q.startDate === from);
   if (same)
     return {
@@ -55,6 +59,7 @@ export function NextProgramPalette({
   classTypeId,
   className,
   starts,
+  earliest,
   queue,
   onAdded,
   onClose,
@@ -64,6 +69,8 @@ export function NextProgramPalette({
   className: string;
   /** The Monday after the one before it ends. */
   starts: string;
+  /** This week's Monday (the gym's): no program starts before it. */
+  earliest: string;
   queue: readonly ClassQueueEntry[];
   onAdded: (out: ClassNextOut) => void;
   onClose: () => void;
@@ -103,7 +110,7 @@ export function NextProgramPalette({
         "",
     ),
   }));
-  const said = startProblem(named, from);
+  const said = startProblem(named, from, earliest);
   const results: Choice[] = (list.data?.items ?? [])
     .filter((p) => p.values.kind === "class")
     .map((p) => {
@@ -177,6 +184,7 @@ export function NextProgramPalette({
           <Input
             id="next-starts"
             type="date"
+            min={earliest}
             className="h-8 w-auto max-md:h-11"
             value={from}
             aria-invalid={stops || undefined}

@@ -951,6 +951,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.plan.nextFor": "Next program for {name}",
   "gym.programs.plan.starts": "Starts",
   "gym.programs.plan.startsThen": "{name} starts that week",
+  "gym.programs.plan.beforeThisWeek": "A program can't start before this week",
   "gym.programs.plan.endsBefore": "{name} will end on {date}",
   "gym.programs.plan.nWeeks": "{n} weeks",
   "gym.programs.plan.program": "Program",

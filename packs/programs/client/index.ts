@@ -51,6 +51,7 @@ export {
 export {
   classSessionCounts,
   mondayOf,
+  offeredStart,
   PHASE_COLOURS,
   type PhaseColour,
   runsOn,

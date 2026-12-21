@@ -80,6 +80,22 @@ export function mondayOf(date: string): string {
   return addDays(date, -WEEKDAYS.indexOf(weekdayOf(date)));
 }
 
+/**
+ * The Monday a class's next program is offered from on a plan showing `from` up to `until`: the
+ * week after its last program ends (`after`; none: this week), never a week before this one, and
+ * the first week shown when that is later. Null when it is past what is shown.
+ */
+export function offeredStart(
+  after: string | null,
+  thisWeek: string,
+  from: string,
+  until: string,
+): string | null {
+  const earliest = [after ?? thisWeek, thisWeek, from].sort().at(-1) as string;
+  const monday = mondayOf(earliest) === earliest ? earliest : addDays(mondayOf(earliest), 7);
+  return monday < until ? monday : null;
+}
+
 /** The week of a program started on `start` that `date` falls in, 1 the first; null before it. */
 export function weekOfProgram(start: string, date: string): number | null {
   const days = Math.round(dayNumber(date) - dayNumber(start));

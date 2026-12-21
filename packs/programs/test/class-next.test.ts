@@ -5,7 +5,7 @@ import { createTestHost } from "@composable-os/sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import programs from "../index.ts";
 import type { Layout, Session } from "../layout.ts";
-import { dateInZone, seriesRuns } from "../timetable.ts";
+import { dateInZone, offeredStart, seriesRuns } from "../timetable.ts";
 
 const STAFF = { kind: "staff", userId: "usr_coach", name: "Coach Sam" } as const;
 const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
@@ -119,8 +119,13 @@ function deleteNamed(
   if (out.removableProgramId) host.records.get("programs.program")?.delete(out.removableProgramId);
 }
 
+/** Asked on a day before every start date here, unless the test names the day. */
 const next = (host: Host, input: Record<string, unknown>) =>
-  host.runTool<Next>("classNext", { classTypeId: "rec_bb", ...input }, { caller: STAFF });
+  host.runTool<Next>(
+    "classNext",
+    { classTypeId: "rec_bb", date: "2026-12-01", ...input },
+    { caller: STAFF },
+  );
 
 type Queue = {
   current: { assignmentId: string; title: string | null } | null;
@@ -255,6 +260,57 @@ describe("classNext: a program already written", () => {
     await expect(
       next(host, { programId: "rec_client", startDate: "2027-01-04" }),
     ).rejects.toMatchObject({ code: "invalid_input" });
+  });
+});
+
+describe("classNext: never a week already gone", () => {
+  it("refuses a start before this week, and takes this week though it has begun", async () => {
+    const host = hostWith();
+    // Asked on Wednesday 13 January 2027: last Monday is gone, this week's is not.
+    await expect(
+      next(host, { title: "Too late", startDate: "2027-01-04", date: "2027-01-13" }),
+    ).rejects.toThrow(/cannot start before this week/);
+    expect(rows(host, "programs.assignment")).toHaveLength(0);
+    expect(rows(host, "programs.program").map((p) => p.title)).not.toContain("Too late");
+    const out = await next(host, {
+      title: "This week",
+      startDate: "2027-01-11",
+      date: "2027-01-13",
+    });
+    expect(out.startDate).toBe("2027-01-11");
+  });
+
+  it("the plan never offers a week already gone", () => {
+    const thisWeek = "2026-12-21";
+    // The plan opens two weeks back; a class whose last program ended in October is offered
+    // this week, not the first week shown.
+    expect(offeredStart("2026-10-26", thisWeek, "2026-12-07", "2027-04-26")).toBe(thisWeek);
+    // A class with no program: this week.
+    expect(offeredStart(null, thisWeek, "2026-12-07", "2027-04-26")).toBe(thisWeek);
+    // The week after the last one ends, when that is to come.
+    expect(offeredStart("2027-01-25", thisWeek, "2026-12-07", "2027-04-26")).toBe("2027-01-25");
+    // The plan moved on: the first week shown. Moved back: nothing is offered in the past.
+    expect(offeredStart("2027-01-25", thisWeek, "2027-03-01", "2027-07-19")).toBe("2027-03-01");
+    expect(offeredStart("2026-10-26", thisWeek, "2026-08-03", "2026-12-21")).toBeNull();
+  });
+
+  it("reads this week in the gym's time zone when no day is given", async () => {
+    const host = hostWith();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // Nine on Monday morning, 11 January 2027, in Sydney: the week of the 4th is gone there,
+    // though in UTC it is still Sunday the 10th.
+    vi.setSystemTime(new Date("2027-01-10T22:00:00Z"));
+    try {
+      await expect(
+        host.runTool(
+          "classNext",
+          { classTypeId: "rec_bb", title: "Last week", startDate: "2027-01-04" },
+          { caller: STAFF },
+        ),
+      ).rejects.toThrow(/cannot start before this week/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

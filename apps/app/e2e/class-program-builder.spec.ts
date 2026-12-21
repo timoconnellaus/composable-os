@@ -218,6 +218,13 @@ test(
     // The program is two weeks long: the next one starts the Monday after.
     const starts = addDays(monday, 14);
     await expect(next.getByLabel("Starts")).toHaveValue(starts);
+    // A week already gone is refused in the Starts field, and nothing is queued for it.
+    await next.getByLabel("Starts").fill(addDays(monday, -7));
+    await expect(byName(next, "part:programs.plan.startProblem")).toHaveText(
+      "A program can't start before this week",
+    );
+    await next.getByLabel("Starts").fill(starts);
+    await expect(byName(next, "part:programs.plan.startProblem")).toHaveCount(0);
     // The program running now is listed with its dates: what tells two of one name apart.
     await next.getByRole("combobox").fill(title);
     await expect(next.getByRole("option").first()).toContainText(" to ");
