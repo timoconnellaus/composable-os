@@ -555,6 +555,44 @@ describe("classRefresh: after publishing", () => {
     expect(after.map(reps)).toEqual(["10", "12", "12"]);
   });
 
+  it("Try again after a delete that failed finds the sessions still to delete (review 2, finding 3)", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_three");
+    const out = await next(host, { programId: "rec_three", startDate: "2027-01-04" });
+    // Version 2 drops session 3 from both weeks.
+    const program = host.records.get("programs.program")?.get("rec_three") as unknown as {
+      layout: Layout;
+    };
+    program.layout = {
+      weeks: threeAWeek().weeks.map((w) => ({ ...w, sessions: w.sessions.slice(0, 2) })),
+    };
+    host.publish("programs.program", "rec_three");
+    at("2027-01-05");
+    type Refreshed = { refreshed: unknown[]; staleSessionIds: string[] };
+    const first = await host.runTool<Refreshed>(
+      "classRefresh",
+      { programId: "rec_three" },
+      { caller: STAFF },
+    );
+    expect(first.staleSessionIds).toHaveLength(2);
+    // The first delete goes through; the second fails on the network.
+    deleteNamed(host, { staleSessionIds: first.staleSessionIds.slice(0, 1) });
+    const again = await host.runTool<Refreshed>(
+      "classRefresh",
+      { programId: "rec_three" },
+      { caller: STAFF },
+    );
+    expect(again.refreshed).toEqual([]);
+    expect(again.staleSessionIds).toEqual(first.staleSessionIds.slice(1));
+    deleteNamed(host, again);
+    expect(sessionsOf(host, out.assignmentId).map((s) => [s.week, s.number])).toEqual([
+      [1, 1],
+      [1, 2],
+      [2, 1],
+      [2, 2],
+    ]);
+  });
+
   it("a longer version never runs into the next program", async () => {
     const host = hostWith();
     host.publish("programs.program", "rec_a");

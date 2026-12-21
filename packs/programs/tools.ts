@@ -4169,6 +4169,37 @@ const liveQueued = (q: { state: string | null }) =>
  * no longer has removed. Weeks before `fromWeek` are left as they were run. With "Same session
  * every day" a week has session 1 only.
  */
+/**
+ * The sessions of an entry that the version no longer has, in weeks from `fromWeek` on: what
+ * `fillWeekly` names as stale, read again for an entry already on the version.
+ */
+async function staleOf(
+  ctx: ExtensionContext,
+  assignmentId: string,
+  version: { values: Record<string, unknown> },
+  weeks: number,
+  fromWeek: number,
+): Promise<string[]> {
+  const same = version.values.sameSession === true;
+  const wanted = new Set<string>();
+  for (const [w, week] of weeksAsRun(version.values.layout as Layout)
+    .slice(0, weeks)
+    .entries()) {
+    const sessions = same ? week.sessions.slice(0, 1) : week.sessions;
+    for (const position of sessions.keys()) wanted.add(`${assignmentId}:${w + 1}:${position}`);
+  }
+  const existing = await all(
+    ctx,
+    SESSION,
+    { field: "assignment", op: "eq", value: assignmentId },
+    { field: "date", direction: "asc" },
+    10_000,
+  );
+  return existing.items
+    .filter((s) => !wanted.has(text(s.values.key) ?? s.id) && (num(s.values.week) ?? 0) >= fromWeek)
+    .map((s) => s.id);
+}
+
 async function fillWeekly(
   ctx: ExtensionContext,
   assignment: {
@@ -4552,9 +4583,10 @@ export const classRefresh = defineTool({
     "sessions of this week and the weeks after are rewritten from the published version (made " +
     "where there were none), the weeks already run are left as they were, and its last day " +
     "follows the program's length, never past the day before the next program starts. An entry " +
-    "already on that version is left alone. Returns each entry it brought up to date, and the " +
-    "sessions of weeks to come that the new version no longer has (staleSessionIds): it deletes " +
-    "nothing itself, so delete each with record.delete.",
+    "already on that version is not rewritten. Returns each entry it brought up to date, and the " +
+    "sessions of weeks to come that the new version no longer has (staleSessionIds), also for " +
+    "an entry already on it, so a call again finishes deletes that failed: it deletes nothing " +
+    "itself, so delete each with record.delete.",
   input: z.object({
     programId: id,
   }),
@@ -4596,7 +4628,6 @@ export const classRefresh = defineTool({
       const classTypeId = text(entry.values.classType);
       const ends = text(entry.values.endDate);
       if (!classTypeId || (ends && ends < day)) continue;
-      if (num(entry.values.programVersion) === version.version) continue;
       const after = (await queueOf(ctx, classTypeId))
         .map(queued)
         .filter((q) => liveQueued(q) && q.startDate > start)
@@ -4605,6 +4636,13 @@ export const classRefresh = defineTool({
       const weeks = Math.max(1, Math.min(length, room));
       const endDate = addDays(start, weeks * 7 - 1);
       const fromWeek = Math.max(1, weekOfProgram(start, day) ?? 1);
+      // Already on the version (an earlier call rewrote it): nothing is rewritten, but sessions of
+      // weeks to come it no longer has are named again, so a delete that failed is finished on
+      // the next call (Try again after Publish, review 2 finding 3).
+      if (num(entry.values.programVersion) === version.version) {
+        staleSessionIds.push(...(await staleOf(ctx, entry.id, version, weeks, fromWeek)));
+        continue;
+      }
       const className = await classTypeName(ctx, classTypeId);
       const filled = await fillWeekly(
         ctx,
