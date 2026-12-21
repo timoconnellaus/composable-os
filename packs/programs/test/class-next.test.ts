@@ -273,6 +273,7 @@ describe("classNext: a program already written", () => {
     };
     source.layout = { weeks: [...oneAWeek(12).weeks, ...oneAWeek(12).weeks.slice(0, 1)] };
     source.guidance = "Not agreed yet";
+    (source as unknown as { title: string }).title = "Swings, renamed";
     const out = await next(host, { programId: "rec_kb", startDate: "2027-01-04" });
     expect(out.madeProgram).toBe(true);
     const copy = host.records.get("programs.program")?.get(out.programId) as unknown as {
@@ -281,6 +282,9 @@ describe("classNext: a program already written", () => {
     };
     expect(JSON.stringify(copy.layout)).toBe(JSON.stringify(oneAWeek(10)));
     expect(copy.guidance ?? null).toBeNull();
+    // Its title is the published version's too (review 2, finding 8).
+    expect(out.title).toBe("Swings");
+    expect((copy as unknown as { title: string }).title).toBe("Swings");
     // Its length is the published version's too: four weeks, not five.
     expect(out.weeks).toBe(4);
     // One never published is copied as it is written.

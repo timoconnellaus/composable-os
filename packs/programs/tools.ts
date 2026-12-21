@@ -4443,6 +4443,8 @@ export const classNext = defineTool({
         // never published has only its working copy.
         const v = (await publishedOf(ctx, source.id))?.values ?? source.values;
         written = (v.layout ?? written) as Layout;
+        // Its title too is the version's, not a change still being written (review 2, finding 8).
+        title = text(v.title) ?? title;
         refuseClassFaults(written, title);
         const copy = await ctx.ops.call<RecordShape>("record.create", {
           object: PROGRAM,
