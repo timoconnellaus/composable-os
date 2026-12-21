@@ -128,8 +128,6 @@ export const recordGroups = defineOperation({
         sql<number | null>`SUM(s)`.as("total"),
       ])
       .groupBy("g")
-      // In the group's value order, no group first: without it Postgres answers in its plan's.
-      .orderBy(sql`g NULLS FIRST`)
       .execute()) as { g: string | null; n: number; total: number | null }[];
     const read = rows.reduce((total, row) => total + Number(row.n), 0);
     return {
