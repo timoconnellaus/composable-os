@@ -1564,8 +1564,8 @@ export const PROGRAMS_HOOKS_CALL = {
   useWriteLibraryItem: { anyOf: [["record.create"], ["record.update"]] },
   useRemoveLibraryItem: ["record.delete"],
   useClassNext: ["x.programs.classNext"],
-  useClassRefresh: ["x.programs.classRefresh"],
-  useClassUnqueue: ["x.programs.classUnqueue"],
+  useClassRefresh: ["x.programs.classRefresh", "record.delete"],
+  useClassUnqueue: ["x.programs.classUnqueue", "record.delete"],
 } as const;
 
 type ProgramsReact = {
@@ -2040,11 +2040,35 @@ function allProgramsHooks(
     },
     /** A queued class program brought up to its published version (after Publish). */
     useClassRefresh() {
-      return useMutation(api.mutation("x.programs.classRefresh"));
+      const refresh = useMutation(api.mutation("x.programs.classRefresh"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        // The tool names the sessions the new version no longer has; the person's own call
+        // deletes them (a tool's delete would wait for an approval).
+        mutateAsync: async (input: In<"x.programs.classRefresh">) => {
+          const out = await refresh.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          return out;
+        },
+        isPending: refresh.isPending || remove.isPending,
+      };
     },
     /** A program that has not started taken out of its class's queue: the way back. */
     useClassUnqueue() {
-      return useMutation(api.mutation("x.programs.classUnqueue"));
+      const unqueue = useMutation(api.mutation("x.programs.classUnqueue"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        // The tool takes it out of the queue and names what is left to delete; the person's own
+        // call deletes it (a tool's delete would wait for an approval).
+        mutateAsync: async (input: In<"x.programs.classUnqueue">) => {
+          const out = await unqueue.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          if (out.removableProgramId)
+            await remove.mutateAsync({ object: PROGRAM, id: out.removableProgramId });
+          return out;
+        },
+        isPending: unqueue.isPending || remove.isPending,
+      };
     },
     /** The session number a weekly class runs (Programs' field on it); null runs 1. */
     useSetSeriesSession() {

@@ -115,6 +115,8 @@ export function PaletteBox<T extends PaletteResult>({
   typed,
   partsOf,
   another = false,
+  pending = false,
+  onEarlyEnter,
   onAdd,
   onClose,
   children,
@@ -131,6 +133,12 @@ export function PaletteBox<T extends PaletteResult>({
   partsOf?: (result: T) => T[];
   /** Whether the box can stay open for another. */
   another?: boolean;
+  /**
+   * What is typed is still being looked for, so the rows are the last search's. Enter then adds
+   * none of them: it is handed to `onEarlyEnter`, to act once the results are in.
+   */
+  pending?: boolean;
+  onEarlyEnter?: (more: boolean) => void;
   onAdd: (found: T, more: boolean) => void;
   onClose: () => void;
   /** Set between the field and the results. */
@@ -158,6 +166,12 @@ export function PaletteBox<T extends PaletteResult>({
   useEffect(() => {
     if (!there) setSelected(first);
   }, [there, first]);
+  // Other results: the keys start from the best of them, not from a row left over from the last.
+  const found = results.map((r) => r.id).join(" ");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what was found is what changes it
+  useEffect(() => {
+    setSelected(first);
+  }, [found]);
   /** Whether Shift was down with the Enter that picks the row. */
   const more = useRef(false);
   const parts = (f: T) => partsOf?.(f) ?? [];
@@ -242,6 +256,11 @@ export function PaletteBox<T extends PaletteResult>({
         className="fixed inset-x-0 top-0 z-50 h-auto rounded-none border-b shadow-xl md:top-4 md:mx-auto md:max-w-xl md:rounded-lg md:border"
         onKeyDown={(e) => {
           if (e.key === "Escape") onClose();
+          if (e.key === "Enter" && pending && onEarlyEnter) {
+            e.preventDefault();
+            onEarlyEnter(another && e.shiftKey);
+            return;
+          }
           more.current = e.key === "Enter" && e.shiftKey;
           // The right arrow opens a session on its blocks and the left one closes it, once the
           // cursor is at the end of what is typed.

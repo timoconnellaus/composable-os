@@ -90,6 +90,15 @@ export function LibraryScreen({
   };
   const library = programs.useLibrary();
   const item = open ? library.items.find((i) => i.id === open) : undefined;
+  // One just made is not in the list read before it was: the list is read again, once.
+  const asked = useRef<string | null>(null);
+  const [looked, setLooked] = useState<string | null>(null);
+  const missing = Boolean(open) && !item && !library.isPending;
+  useEffect(() => {
+    if (!missing || !open || asked.current === open) return;
+    asked.current = open;
+    void Promise.resolve(library.refetch?.()).then(() => setLooked(open));
+  }, [missing, open, library.refetch]);
   if (open && item)
     return (
       <LibraryItemEditor
@@ -104,7 +113,7 @@ export function LibraryScreen({
         }}
       />
     );
-  if (open && library.isPending) return null;
+  if (open && (library.isPending || looked !== open)) return null;
   return <LibraryList programs={programs} items={library.items} onOpen={go} />;
 }
 

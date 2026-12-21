@@ -105,6 +105,18 @@ type Next = {
   madeProgram: boolean;
   shortened: { assignmentId: string; endDate: string; was: string | null } | null;
 };
+/**
+ * What the person's own call does with a tool's answer: the tools delete nothing themselves (the
+ * host holds a tool's delete for approval), and name what is to delete.
+ */
+function deleteNamed(
+  host: Host,
+  out: { staleSessionIds?: string[]; removableProgramId?: string | null },
+) {
+  for (const id of out.staleSessionIds ?? []) host.records.get("programs.session")?.delete(id);
+  if (out.removableProgramId) host.records.get("programs.program")?.delete(out.removableProgramId);
+}
+
 const next = (host: Host, input: Record<string, unknown>) =>
   host.runTool<Next>("classNext", { classTypeId: "rec_bb", ...input }, { caller: STAFF });
 
@@ -305,7 +317,7 @@ describe("classRefresh: after publishing", () => {
     // Nothing published yet: nothing to bring it up to.
     expect(
       await host.runTool("classRefresh", { programId: out.programId }, { caller: STAFF }),
-    ).toEqual({ programVersion: null, refreshed: [] });
+    ).toEqual({ programVersion: null, refreshed: [], staleSessionIds: [] });
     const program = host.records.get("programs.program")?.get(out.programId) as unknown as {
       layout: Layout;
     };
@@ -329,6 +341,7 @@ describe("classRefresh: after publishing", () => {
           endDate: "2027-02-14",
         },
       ],
+      staleSessionIds: [],
     });
     const made = sessionsOf(host, out.assignmentId);
     expect(made.map((s) => [s.week, s.date, s.name])).toEqual([
@@ -361,10 +374,15 @@ describe("classRefresh: after publishing", () => {
     host.publish("programs.program", "rec_a");
     const refreshed = await host.runTool<{
       refreshed: { fromWeek: number; sessions: number; endDate: string }[];
+      staleSessionIds: string[];
     }>("classRefresh", { programId: "rec_a", date: "2027-01-13" }, { caller: STAFF });
     expect(refreshed.refreshed).toEqual([
       expect.objectContaining({ fromWeek: 2, sessions: 3, endDate: "2027-01-24" }),
     ]);
+    // Week 4's session is named to delete, not deleted by the tool.
+    expect(refreshed.staleSessionIds).toEqual(before.slice(3));
+    expect(sessionsOf(host, out.assignmentId)).toHaveLength(4);
+    deleteNamed(host, refreshed);
     const after = sessionsOf(host, out.assignmentId);
     // Week 4 is gone; weeks 1 to 3 are the same records, so what was logged stays on them.
     expect(after.map((s) => s.id)).toEqual(before.slice(0, 3));
@@ -405,7 +423,7 @@ describe("classUnqueue: the way back", () => {
     host.publish("programs.program", "rec_a");
     const first = await next(host, { programId: "rec_a", startDate: "2027-01-04" });
     const out = await next(host, { title: "Early", startDate: "2027-01-18", cutShort: true });
-    const back = await host.runTool(
+    const back = await host.runTool<{ removableProgramId: string | null }>(
       "classUnqueue",
       {
         assignmentId: out.assignmentId,
@@ -415,7 +433,15 @@ describe("classUnqueue: the way back", () => {
       },
       { caller: STAFF },
     );
-    expect(back).toEqual({ removed: true, sessions: 0, programRemoved: true, restored: true });
+    expect(back).toEqual({
+      removed: true,
+      staleSessionIds: [],
+      removableProgramId: out.programId,
+      restored: true,
+    });
+    // The tool names the program; it is the person's own call that deletes it.
+    expect(host.records.get("programs.program")?.has(out.programId)).toBe(true);
+    deleteNamed(host, back);
     expect(host.records.get("programs.assignment")?.get(out.assignmentId)?.state).toBe("cancelled");
     expect(host.records.get("programs.assignment")?.get(first.assignmentId)?.endDate).toBe(
       "2027-01-31",
@@ -424,16 +450,26 @@ describe("classUnqueue: the way back", () => {
     expect((await queue(host, "2027-01-20")).current?.assignmentId).toBe(first.assignmentId);
   });
 
-  it("removes its sessions, and keeps a program that is published or queued elsewhere", async () => {
+  it("names its sessions to delete, and keeps a program that is published or queued elsewhere", async () => {
     const host = hostWith();
     host.publish("programs.program", "rec_a");
     const out = await next(host, { programId: "rec_a", startDate: "2027-02-01" });
-    const back = await host.runTool(
+    const made = sessionsOf(host, out.assignmentId).map((s) => s.id);
+    const back = await host.runTool<{ staleSessionIds: string[] }>(
       "classUnqueue",
       { assignmentId: out.assignmentId, removeProgram: true, date: "2027-01-05" },
       { caller: STAFF },
     );
-    expect(back).toEqual({ removed: true, sessions: 4, programRemoved: false, restored: false });
+    expect(back).toEqual({
+      removed: true,
+      staleSessionIds: made,
+      removableProgramId: null,
+      restored: false,
+    });
+    expect(made).toHaveLength(4);
+    // Out of the queue, so no class runs them, whether or not they are deleted yet.
+    expect((await queue(host, "2027-02-03")).current).toBeNull();
+    deleteNamed(host, back);
     expect(sessionsOf(host, out.assignmentId)).toEqual([]);
     expect(host.records.get("programs.program")?.has("rec_a")).toBe(true);
   });
@@ -472,7 +508,12 @@ describe("classUnqueue: the way back", () => {
       { assignmentId: out.assignmentId, removeProgram: true, date: "2027-06-09" },
       { caller: STAFF },
     );
-    expect(back).toEqual({ removed: true, sessions: 0, programRemoved: true, restored: false });
+    expect(back).toEqual({
+      removed: true,
+      staleSessionIds: [],
+      removableProgramId: out.programId,
+      restored: false,
+    });
   });
 });
 
@@ -554,11 +595,13 @@ describe("Same session every day", () => {
     >;
     program.sameSession = true;
     host.publish("programs.program", "rec_three");
-    await host.runTool(
+    const refreshed = await host.runTool<{ staleSessionIds: string[] }>(
       "classRefresh",
       { programId: "rec_three", date: "2027-01-12" },
       { caller: STAFF },
     );
+    expect(refreshed.staleSessionIds).toHaveLength(2);
+    deleteNamed(host, refreshed);
     expect(sessionsOf(host, out.assignmentId).map((s) => [s.week, s.number])).toEqual([
       [1, 1],
       [1, 2],

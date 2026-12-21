@@ -3955,8 +3955,8 @@ const listed = (names: readonly string[], most = 4) =>
 export const libraryFind = defineTool({
   description:
     "What can be added to a session of a program, found by what is typed: the library's blocks " +
-    "and sessions, the sessions written in programs (those of the program asked about first, " +
-    "its open session left out), and the bank's exercises. Matches a name that starts with the " +
+    "and sessions, the sessions written in programs (those of the program asked about first " +
+    "among what matches as well, its open session left out), and the bank's exercises. Matches a name that starts with the " +
     "words, then a name (or, for a session, whose program it is) that has them, then one with " +
     "such a block or exercise inside. With nothing typed: everything but the exercises. Each " +
     "comes with the blocks adding it would put in; the caller adds them to its working copy, " +
@@ -4082,7 +4082,7 @@ export const libraryFind = defineTool({
     // This program's sessions lead; then the best match, a library block before a session before
     // another program's session before an exercise.
     ranked.sort(
-      (a, b) => Number(b.found.own) - Number(a.found.own) || a.rank - b.rank || a.order - b.order,
+      (a, b) => a.rank - b.rank || Number(b.found.own) - Number(a.found.own) || a.order - b.order,
     );
     return { results: ranked.slice(0, input.limit).map((r) => r.found) };
   },
@@ -4111,7 +4111,7 @@ async function fillWeekly(
   version: { version: number; values: Record<string, unknown> },
   weeks: number,
   fromWeek: number,
-): Promise<number> {
+): Promise<{ count: number; stale: string[] }> {
   const layout = version.values.layout as Layout;
   const same = version.values.sameSession === true;
   const programTitle = text(version.values.title) ?? "Program";
@@ -4133,6 +4133,7 @@ async function fillWeekly(
   );
   const wanted = new Set<string>();
   const creates: Record<string, unknown>[] = [];
+  const stale: string[] = [];
   let kept = 0;
   for (const [w, week] of runWeeks.entries()) {
     const sessions = same ? week.sessions.slice(0, 1) : week.sessions;
@@ -4184,7 +4185,9 @@ async function fillWeekly(
       kept += 1;
       continue;
     }
-    await ctx.ops.call("record.delete", { object: SESSION, id: record.id });
+    // A week to come that the new version no longer has: named for whoever asked to delete. A
+    // tool deletes nothing itself (the host holds a tool's delete for a person's approval).
+    stale.push(record.id);
   }
   for (let start = 0; start < creates.length; start += SESSIONS_PER_BATCH) {
     await ctx.ops.call("record.createMany", {
@@ -4192,7 +4195,7 @@ async function fillWeekly(
       records: creates.slice(start, start + SESSIONS_PER_BATCH),
     });
   }
-  return kept + creates.length;
+  return { count: kept + creates.length, stale };
 }
 
 /** A program's published version, or null when it has never been published. */
@@ -4418,19 +4421,21 @@ export const classNext = defineTool({
       },
     });
     const sessions = version
-      ? await fillWeekly(
-          ctx,
-          {
-            id: assignment.id,
-            programId,
-            classTypeId: input.classTypeId,
-            classTypeName: className,
-            startDate: input.startDate,
-          },
-          version,
-          weeks,
-          1,
-        )
+      ? (
+          await fillWeekly(
+            ctx,
+            {
+              id: assignment.id,
+              programId,
+              classTypeId: input.classTypeId,
+              classTypeName: className,
+              startDate: input.startDate,
+            },
+            version,
+            weeks,
+            1,
+          )
+        ).count
       : 0;
     await ctx.ops.call("record.update", {
       object: ASSIGNMENT,
@@ -4460,7 +4465,9 @@ export const classRefresh = defineTool({
     "sessions of this week and the weeks after are rewritten from the published version (made " +
     "where there were none), the weeks already run are left as they were, and its last day " +
     "follows the program's length, never past the day before the next program starts. An entry " +
-    "already on that version is left alone. Returns each entry it brought up to date.",
+    "already on that version is left alone. Returns each entry it brought up to date, and the " +
+    "sessions of weeks to come that the new version no longer has (staleSessionIds): it deletes " +
+    "nothing itself, so delete each with record.delete.",
   input: z.object({
     programId: id,
     date: date.optional().describe("The day weeks are counted as run from; default today"),
@@ -4476,13 +4483,16 @@ export const classRefresh = defineTool({
         endDate: z.string(),
       }),
     ),
+    staleSessionIds: z
+      .array(z.string())
+      .describe("Sessions of weeks to come the new version no longer has: delete each"),
   }),
   risk: "bulk-write",
   permission: "programs:assign",
   async handler(input, ctx) {
     const day = input.date ?? todayUtc();
     const version = await publishedOf(ctx, input.programId);
-    if (!version) return { programVersion: null, refreshed: [] };
+    if (!version) return { programVersion: null, refreshed: [], staleSessionIds: [] };
     const entries = await list(ctx, ASSIGNMENT, {
       filter: and(
         { field: "program", op: "eq", value: input.programId },
@@ -4493,6 +4503,7 @@ export const classRefresh = defineTool({
       limit: 50,
     });
     const refreshed = [];
+    const staleSessionIds: string[] = [];
     const length = (version.values.layout as Layout).weeks.length;
     for (const entry of entries.items) {
       const start = text(entry.values.startDate) ?? "";
@@ -4509,7 +4520,7 @@ export const classRefresh = defineTool({
       const endDate = addDays(start, weeks * 7 - 1);
       const fromWeek = Math.max(1, weekOfProgram(start, day) ?? 1);
       const className = await classTypeName(ctx, classTypeId);
-      const sessions = await fillWeekly(
+      const filled = await fillWeekly(
         ctx,
         {
           id: entry.id,
@@ -4522,6 +4533,8 @@ export const classRefresh = defineTool({
         weeks,
         fromWeek,
       );
+      const sessions = filled.count;
+      staleSessionIds.push(...filled.stale);
       const programTitle = text(version.values.title) ?? "Program";
       await ctx.ops.call("record.update", {
         object: ASSIGNMENT,
@@ -4536,17 +4549,18 @@ export const classRefresh = defineTool({
       });
       refreshed.push({ assignmentId: entry.id, classTypeId, fromWeek, sessions, endDate });
     }
-    return { programVersion: version.version, refreshed };
+    return { programVersion: version.version, refreshed, staleSessionIds };
   },
 });
 
 export const classUnqueue = defineTool({
   description:
     "Take a program that has not started out of its class's queue: the way back from " +
-    "x.programs.classNext. Its sessions are removed and its queue entry cancelled. With " +
-    "restore, the program that was cut short for it gets its last day back. With " +
-    "removeProgram, the program itself goes to the Trash, when it has never been published and " +
-    "is in no other queue. Refused once its first week has begun, unless it was never published " +
+    "x.programs.classNext. Its queue entry is cancelled, so no class runs its sessions. With " +
+    "restore, the program that was cut short for it gets its last day back. It deletes nothing " +
+    "itself: it answers with the sessions to delete (staleSessionIds) and, with removeProgram, " +
+    "the program when it has never been published and is in no other queue " +
+    "(removableProgramId); delete each with record.delete. Refused once its first week has begun, unless it was never published " +
     "(it has made no sessions): a program that has started is ended, not taken back.",
   input: z.object({
     assignmentId: id,
@@ -4559,11 +4573,16 @@ export const classUnqueue = defineTool({
   }),
   output: z.object({
     removed: z.boolean(),
-    sessions: z.number().describe("Sessions removed"),
-    programRemoved: z.boolean(),
+    staleSessionIds: z
+      .array(z.string())
+      .describe("Its sessions, which no class runs any more: delete each"),
+    removableProgramId: z
+      .string()
+      .nullable()
+      .describe("The program, when removeProgram was asked and nothing else uses it: delete it"),
     restored: z.boolean(),
   }),
-  risk: "destructive",
+  risk: "write",
   permission: "programs:assign",
   async handler(input, ctx) {
     const day = input.date ?? todayUtc();
@@ -4592,9 +4611,6 @@ export const classUnqueue = defineTool({
       { field: "date", direction: "asc" },
       10_000,
     );
-    for (const session of sessions.items) {
-      await ctx.ops.call("record.delete", { object: SESSION, id: session.id });
-    }
     await ctx.ops.call("record.update", {
       object: ASSIGNMENT,
       id: entry.id,
@@ -4627,7 +4643,7 @@ export const classUnqueue = defineTool({
         restored = true;
       }
     }
-    let programRemoved = false;
+    let removableProgramId: string | null = null;
     const programId = text(entry.values.program);
     if (input.removeProgram && programId) {
       const others = await list(ctx, ASSIGNMENT, {
@@ -4638,10 +4654,14 @@ export const classUnqueue = defineTool({
         limit: 1,
       });
       if (!others.items.length && !(await publishedOf(ctx, programId))) {
-        await ctx.ops.call("record.delete", { object: PROGRAM, id: programId });
-        programRemoved = true;
+        removableProgramId = programId;
       }
     }
-    return { removed: true, sessions: sessions.items.length, programRemoved, restored };
+    return {
+      removed: true,
+      staleSessionIds: sessions.items.map((s) => s.id),
+      removableProgramId,
+      restored,
+    };
   },
 });

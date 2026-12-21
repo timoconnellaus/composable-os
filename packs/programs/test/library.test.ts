@@ -341,6 +341,21 @@ describe("libraryFind", () => {
     expect(none.results).toEqual([]);
   });
 
+  it("what is named by what is typed comes before a session that only holds it, this program's too", async () => {
+    const host = hostWith(library);
+    const out = await find(host, {
+      query: "back sq",
+      programId: "rec_barbell",
+      week: 1,
+      session: 2,
+    });
+    expect(out.results.map((r) => [r.type, r.own, r.name])).toEqual([
+      ["exercise", false, "Back squat"],
+      ["session", false, "Full body"],
+      ["session", true, "Squat day"],
+    ]);
+  });
+
   it("with no program named, sessions of every kind of program are offered", async () => {
     const host = hostWith();
     const out = await find(host, { query: "swing" });
