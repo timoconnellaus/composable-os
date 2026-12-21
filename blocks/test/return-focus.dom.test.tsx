@@ -102,6 +102,42 @@ function Page({
   );
 }
 
+/** A dialog open from its first render, with nothing focused: opened from code. */
+function Opened() {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button type="button">Elsewhere</button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogTitle>Welcome</DialogTitle>
+          <DialogDescription>Opened on load.</DialogDescription>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** A New button that leaves the page once it has opened the dialog (a menu's item does). */
+function Gone() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {open ? null : (
+        <button type="button" onClick={() => setOpen(true)}>
+          New
+        </button>
+      )}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogTitle>New person</DialogTitle>
+          <DialogDescription>A name is enough.</DialogDescription>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 const button = (name: string) =>
   [...document.querySelectorAll("button")].find((b) => b.textContent === name) as HTMLElement;
 
@@ -154,20 +190,6 @@ describe("focus when a dialog closes", () => {
   });
 
   it("opened from code with nothing focused: opens, closes, and pulls focus onto nothing", async () => {
-    function Opened() {
-      const [open, setOpen] = useState(true);
-      return (
-        <>
-          <button type="button">Elsewhere</button>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent>
-              <DialogTitle>Welcome</DialogTitle>
-              <DialogDescription>Opened on load.</DialogDescription>
-            </DialogContent>
-          </Dialog>
-        </>
-      );
-    }
     (document.activeElement as HTMLElement | null)?.blur();
     expect(() => render(<Opened />)).not.toThrow();
     await settle();
@@ -178,24 +200,6 @@ describe("focus when a dialog closes", () => {
   });
 
   it("an opener that has left the page is not focused, and nothing throws", async () => {
-    function Gone() {
-      const [open, setOpen] = useState(false);
-      return (
-        <>
-          {open ? null : (
-            <button type="button" onClick={() => setOpen(true)}>
-              New
-            </button>
-          )}
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent>
-              <DialogTitle>New person</DialogTitle>
-              <DialogDescription>A name is enough.</DialogDescription>
-            </DialogContent>
-          </Dialog>
-        </>
-      );
-    }
     render(<Gone />);
     const opener = button("New");
     await openFrom("New");
