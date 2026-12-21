@@ -118,7 +118,8 @@ export function ChecklistHistory({
                   <Button
                     type="button"
                     variant="outline"
-                    aria-label={`Open ${d.template.name} on ${dateLabel(d.date, locale)}`}
+                    aria-label={`${open?.run === d.run ? "Close" : "Open"} ${d.template.name} on ${dateLabel(d.date, locale)}`}
+                    aria-expanded={open?.run === d.run}
                     onClick={() => setOpen(open?.run === d.run ? null : d)}
                   >
                     {open?.run === d.run ? "Close" : "Open"}
