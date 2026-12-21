@@ -95,12 +95,14 @@ in the Gym product's Programs place.
 - **Undo on a row.** A block added from the Add box keeps Undo on its row until that block is itself
   changed, the Add box is opened afresh, or the coach leaves the session (the agreed mock-up's
   rule). A change to another block does not take it away.
-- **Today is the gym's day.** `classRefresh`, `classUnqueue`, `classNext` and the Plan count weeks
-  from today in the organisation's time zone (`settings.get`), not UTC. The pack is granted
-  `settings.get` for this. The older tools (`classQueue`, `classToday`, `today`, `standing`, a
-  class's set in `logAdd`) count it the same way for staff and automations since 2026-12-22. A
-  member's call, a screen's (`screenClass`) and a coach's (the Coach role has no `records:read`)
-  cannot read the time zone and keep UTC's day; a member's screens pass their own date.
+- **Today is the gym's day.** Every Programs tool that counts "today" (`classRefresh`,
+  `classUnqueue`, `classNext`, `classQueue`, `classToday`, `today`, `standing`, a class's set in
+  `logAdd`, `screenClass`) counts it in the organisation's time zone, for every caller: staff, a
+  coach, a member and a wall screen (2026-12-22, the owner: one gym zone). The pack reads it
+  through `settings.timezone`, the zone alone (ADR 0402 amended 2026-12-22), in place of its
+  `settings.get` grant; nothing falls back to UTC's day except a gym that never chose a zone. The
+  Plan, the program editor's start dates, and a member's Training, Progress and history wait for
+  the zone before they offer a week or a day.
 - **No start in the past.** `classNext` refuses a start before this week, and the Plan offers none.
 - **The next program in the box says when it runs**, so two programs of one name can be told apart
   once one is planned. Two unplanned programs of one name and class still read alike.
@@ -142,6 +144,19 @@ in the Gym product's Programs place.
   or menu; a refused Undo of a library delete says why.
 - The Next program box shows each program's next run; `libraryFind` names classes past 200; the
   copy `classNext` makes takes its title from the published version.
+
+## The gym's time zone (2026-12-22)
+
+The owner's decision: one zone for the gym (the organisation's), read by members, coaches and
+screens, and chosen at setup.
+
+- `settings.timezone` in the host: `{ timezone, chosen }`, open to staff (every pack role too)
+  and customers; a screen's tool reads it as the extension. Nothing else of the settings.
+- Programs reads the gym's day from it for every caller (the rule above).
+- The Gym requires a time zone before setup closes (`setupRequires: ["timezone"]`, ADR 0167
+  amended): the wizard suggests the device's zone and offers no Skip until one is chosen;
+  `setup.finish` is refused until then. A gym set up before this with no zone keeps counting in
+  UTC; nothing asks its owner for one yet (the app asks only while setup is open).
 
 ## The Coach role today (pinned by tests, not decided)
 
@@ -185,6 +200,7 @@ at all, are the owner's to decide.
 4. "Save to library" and the Library screen.
 5. The journeys end to end, the docs pages and the pictures.
 6. The fixes from the owner's second pass and the code review.
+7. The gym's time zone: one zone, read by every caller, chosen at setup.
 
 ## Acceptance criteria
 
@@ -213,3 +229,5 @@ Built on the owner's instruction of 2026-12-21, on branch
 - **Step 5** — built — commit 988e39277; commit 3b5509b67 — The end-to-end journeys, the docs pages, the builder's picture
 
 - **Step 6** — built — commit 222226b72 — The second pass and the code review's fixes: the rules above, the Coach role's tests, the shared Add box hook
+
+- **Step 7** — built — commit e16973d22; commit 280d57593; commit 39e9e3f85 — The gym's time zone: `settings.timezone`, Programs on the gym's day for every caller, the zone required at gym setup

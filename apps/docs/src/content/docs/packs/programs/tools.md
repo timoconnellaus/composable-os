@@ -46,7 +46,7 @@ Give a published program to a person or to a class type from a start date: pins 
 
 ### today
 
-A person's own sessions on a date (default today: the gym's day for staff, UTC's for a member, so pass the person's local date); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only.
+A person's own sessions on a date (default today, the gym's day); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -174,7 +174,7 @@ One session: its plan, the bank exercises it uses with the person's last numbers
 
 ### classToday
 
-A class type's sessions on a date (default today: the gym's day for staff, UTC's for a member), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId: that one class's), with the classes whose number the week lacks in `missing`; a member, who does not read the timetable, gets every session of the week. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only.
+A class type's sessions on a date (default today, the gym's day), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId: that one class's), with the classes whose number the week lacks in `missing`; a member, who does not read the timetable, gets every session of the week. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only.
 
 |  |  |
 | --- | --- |
@@ -819,7 +819,7 @@ A class's program on a screen on the wall: with no class type, the class types w
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The business's date (the screen's today); left out, today in UTC until it sets it |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The business's date (the screen's today); left out, the gym's day |
 | `classTypeId` | string |   | min length 1, max length 64 | The class type; left out, the screen's list of them |
 | `seriesId` | string |   | min length 1, max length 64 | The weekly class (bookings.series) on now: its session |
 | `page` | integer |   | ≥ 0, ≤ 40, default `0` | The page showing: 0 is the first |
@@ -1437,6 +1437,6 @@ None.
 
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
-- [`settings.get`](/reference/operations/settings/#settingsget)
+- [`settings.timezone`](/reference/operations/settings/#settingstimezone)
 
 Host modules it asks for: `ops`, `ai`.

@@ -14,7 +14,7 @@
     "record.restore",
     "record.restoreVersion",
     "access.mine",
-    "settings.get",
+    "settings.timezone",
     "person.find",
     "x.programs.assign",
     "x.programs.draft",

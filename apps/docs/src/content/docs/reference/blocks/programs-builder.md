@@ -34,7 +34,7 @@ Through its hooks; the host decides what each caller may do.
 - [`record.restore`](/reference/operations/record/#recordrestore)
 - [`record.restoreVersion`](/reference/operations/record/#recordrestoreversion)
 - [`access.mine`](/reference/operations/access/#accessmine)
-- [`settings.get`](/reference/operations/settings/#settingsget)
+- [`settings.timezone`](/reference/operations/settings/#settingstimezone)
 - [`person.find`](/reference/operations/person/#personfind)
 - [`x.programs.assign`](/packs/programs/tools/#assign)
 - [`x.programs.draft`](/packs/programs/tools/#draft)

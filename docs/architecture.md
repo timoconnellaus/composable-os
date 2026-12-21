@@ -102,7 +102,9 @@ gatekeepers.
   update that would break a runtime extension; history in `core_update_runs`; an update needs the admin's confirmation that the database
   provider's backup was taken, and a rollback after migrations that it was restored.
 - **Setup wizard** ([ADR 0167](adr/0167-first-run-setup-wizard.md)): `/setup` on the first admin
-  visit; `setup.*` and `sample.*` operations.
+  visit; `setup.*` and `sample.*` operations. A product's `setupRequires` (the Gym's `["timezone"]`,
+  ADR 0167 amended 2026-12-22) is what must be chosen before it closes: `setup.status` names what
+  is not yet (`needs`), `setup.finish` is refused until then and the wizard offers no Skip.
 - **Demo data** (`packages/demo-data`, the framework; `products/<id>/demo/`, a product's dataset;
   `packages/core/src/operations/demo.ts`): a dataset is a product's demo, listed in the build's
   catalogue's `demos` (stage 92 Part A), keyed by the product's id (the demo gym, `gym`; stage 91 Part G), a list of
@@ -2488,6 +2490,11 @@ may be granted (`FIXED_ROLE_CORE_GRANTS`, ADR 0600 amended).
 **Time zones** ([ADR 0460](adr/0460-time-zones-on-records.md)). A `timezone` field type (an IANA
 name the runtime knows; the deployment's zone when left empty on create), and date-relative
 triggers that count days in a record's own zone (`zoneField`), scanned hourly by cos-runner's cron.
+The organisation's own zone (`org_timezone`, UTC when none was chosen) is read alone by
+`settings.timezone` (`{ timezone, chosen }`), open to every staff account, a pack role's included,
+and to customers ([ADR 0402](adr/0402-staff-and-customers.md), amended 2026-12-22): the business's
+day for whoever asks (the Programs pack's tools count "today" in it for staff, coaches, members and
+the wall screens). `settings.get` stays staff only.
 A `country` field type and the checked `region` and `postcode` formats of a text field
 ([ADR 0023, note of 2026-12-01](adr/0023-extension-contract.md)): codes and formats are checked in
 the host (`packages/core/src/fields/places.ts`), the business's country fills an empty country on
