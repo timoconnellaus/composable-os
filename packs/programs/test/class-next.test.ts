@@ -120,13 +120,20 @@ function deleteNamed(
   if (out.removableProgramId) host.records.get("programs.program")?.delete(out.removableProgramId);
 }
 
-/** Asked on a day before every start date here, unless the test names the day. */
-const next = (host: Host, input: Record<string, unknown>) =>
-  host.runTool<Next>(
-    "classNext",
-    { classTypeId: "rec_bb", date: "2026-12-01", ...input },
-    { caller: STAFF },
-  );
+/** The clock at one in the afternoon in Sydney on `day` (the same date in UTC). */
+const at = (day: string) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(`${day}T02:00:00Z`));
+};
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Asked on a day before every start date here, unless the test names the day (`date`). */
+const next = (host: Host, { date = "2026-12-01", ...input }: Record<string, unknown>) => {
+  at(date as string);
+  return host.runTool<Next>("classNext", { classTypeId: "rec_bb", ...input }, { caller: STAFF });
+};
 
 type Queue = {
   current: { assignmentId: string; title: string | null } | null;
@@ -348,6 +355,30 @@ describe("classNext: never a week already gone", () => {
     expect(out.startDate).toBe("2027-01-11");
   });
 
+  it("a caller cannot say what today is: a date passed in moves nothing (review 2, finding 1)", async () => {
+    const host = hostWith();
+    at("2027-01-13");
+    await expect(
+      host.runTool(
+        "classNext",
+        { classTypeId: "rec_bb", title: "Back then", startDate: "2027-01-04", date: "2027-01-04" },
+        { caller: STAFF },
+      ),
+    ).rejects.toThrow();
+    expect(rows(host, "programs.assignment")).toHaveLength(0);
+    // A program that began on the 11th has started by the 13th, whatever date is passed.
+    host.publish("programs.program", "rec_a");
+    const out = await next(host, { programId: "rec_a", startDate: "2027-01-11" });
+    at("2027-01-13");
+    await expect(
+      host.runTool(
+        "classUnqueue",
+        { assignmentId: out.assignmentId, date: "2027-01-01" },
+        { caller: STAFF },
+      ),
+    ).rejects.toThrow(/has started/);
+  });
+
   it("the plan never offers a week already gone", () => {
     const thisWeek = "2026-12-21";
     // The plan opens two weeks back; a class whose last program ended in October is offered
@@ -452,10 +483,11 @@ describe("classRefresh: after publishing", () => {
       weeks: [{ sessions: [session("Triples", squat, 3)] }, { repeat: true, sessions: [] }],
     };
     host.publish("programs.program", out.programId);
+    at("2027-01-10");
     const refreshed = await host.runTool<{
       programVersion: number;
       refreshed: { assignmentId: string; fromWeek: number; sessions: number; endDate: string }[];
-    }>("classRefresh", { programId: out.programId, date: "2027-01-10" }, { caller: STAFF });
+    }>("classRefresh", { programId: out.programId }, { caller: STAFF });
     expect(refreshed).toEqual({
       programVersion: 1,
       refreshed: [
@@ -479,9 +511,10 @@ describe("classRefresh: after publishing", () => {
       sessionCount: 2,
     });
     // Called again on the same version, it changes nothing.
+    at("2027-01-10");
     const again = await host.runTool<{ refreshed: unknown[] }>(
       "classRefresh",
-      { programId: out.programId, date: "2027-01-10" },
+      { programId: out.programId },
       { caller: STAFF },
     );
     expect(again.refreshed).toEqual([]);
@@ -498,10 +531,11 @@ describe("classRefresh: after publishing", () => {
     };
     program.layout = { weeks: oneAWeek(12).weeks.slice(0, 3) };
     host.publish("programs.program", "rec_a");
+    at("2027-01-13");
     const refreshed = await host.runTool<{
       refreshed: { fromWeek: number; sessions: number; endDate: string }[];
       staleSessionIds: string[];
-    }>("classRefresh", { programId: "rec_a", date: "2027-01-13" }, { caller: STAFF });
+    }>("classRefresh", { programId: "rec_a" }, { caller: STAFF });
     expect(refreshed.refreshed).toEqual([
       expect.objectContaining({ fromWeek: 2, sessions: 3, endDate: "2027-01-24" }),
     ]);
@@ -531,11 +565,8 @@ describe("classRefresh: after publishing", () => {
     };
     program.layout = { weeks: [...oneAWeek(12).weeks, ...oneAWeek(12).weeks] };
     host.publish("programs.program", "rec_a");
-    await host.runTool(
-      "classRefresh",
-      { programId: "rec_a", date: "2027-01-01" },
-      { caller: STAFF },
-    );
+    at("2027-01-01");
+    await host.runTool("classRefresh", { programId: "rec_a" }, { caller: STAFF });
     expect(host.records.get("programs.assignment")?.get(out.assignmentId)).toMatchObject({
       endDate: "2027-01-31",
       sessionCount: 4,
@@ -549,13 +580,13 @@ describe("classUnqueue: the way back", () => {
     host.publish("programs.program", "rec_a");
     const first = await next(host, { programId: "rec_a", startDate: "2027-01-04" });
     const out = await next(host, { title: "Early", startDate: "2027-01-18", cutShort: true });
+    at("2027-01-05");
     const back = await host.runTool<{ removableProgramId: string | null }>(
       "classUnqueue",
       {
         assignmentId: out.assignmentId,
         restore: { assignmentId: first.assignmentId, endDate: "2027-01-31" },
         removeProgram: true,
-        date: "2027-01-05",
       },
       { caller: STAFF },
     );
@@ -581,9 +612,10 @@ describe("classUnqueue: the way back", () => {
     host.publish("programs.program", "rec_a");
     const out = await next(host, { programId: "rec_a", startDate: "2027-02-01" });
     const made = sessionsOf(host, out.assignmentId).map((s) => s.id);
+    at("2027-01-05");
     const back = await host.runTool<{ staleSessionIds: string[] }>(
       "classUnqueue",
-      { assignmentId: out.assignmentId, removeProgram: true, date: "2027-01-05" },
+      { assignmentId: out.assignmentId, removeProgram: true },
       { caller: STAFF },
     );
     expect(back).toEqual({
@@ -604,24 +636,15 @@ describe("classUnqueue: the way back", () => {
     const host = hostWith();
     host.publish("programs.program", "rec_a");
     const out = await next(host, { programId: "rec_a", startDate: "2027-01-04" });
+    at("2027-01-04");
     await expect(
-      host.runTool(
-        "classUnqueue",
-        { assignmentId: out.assignmentId, date: "2027-01-04" },
-        { caller: STAFF },
-      ),
+      host.runTool("classUnqueue", { assignmentId: out.assignmentId }, { caller: STAFF }),
     ).rejects.toThrow(/has started/);
-    await host.runTool(
-      "classUnqueue",
-      { assignmentId: out.assignmentId, date: "2027-01-01" },
-      { caller: STAFF },
-    );
+    at("2027-01-01");
+    await host.runTool("classUnqueue", { assignmentId: out.assignmentId }, { caller: STAFF });
+    at("2027-01-01");
     await expect(
-      host.runTool(
-        "classUnqueue",
-        { assignmentId: out.assignmentId, date: "2027-01-01" },
-        { caller: STAFF },
-      ),
+      host.runTool("classUnqueue", { assignmentId: out.assignmentId }, { caller: STAFF }),
     ).rejects.toThrow(/not a program waiting/);
   });
 
@@ -629,9 +652,10 @@ describe("classUnqueue: the way back", () => {
     const host = hostWith();
     const out = await next(host, { title: "Not written yet", startDate: "2027-06-07" });
     expect(out.published).toBe(false);
+    at("2027-06-09");
     const back = await host.runTool(
       "classUnqueue",
-      { assignmentId: out.assignmentId, removeProgram: true, date: "2027-06-09" },
+      { assignmentId: out.assignmentId, removeProgram: true },
       { caller: STAFF },
     );
     expect(back).toEqual({
@@ -884,9 +908,10 @@ describe("Same session every day", () => {
     >;
     program.sameSession = true;
     host.publish("programs.program", "rec_three");
+    at("2027-01-12");
     const refreshed = await host.runTool<{ staleSessionIds: string[] }>(
       "classRefresh",
-      { programId: "rec_three", date: "2027-01-12" },
+      { programId: "rec_three" },
       { caller: STAFF },
     );
     expect(refreshed.staleSessionIds).toHaveLength(2);

@@ -4309,9 +4309,6 @@ export const classNext = defineTool({
         .boolean()
         .optional()
         .describe("End the program running then the week before this one starts"),
-      date: date
-        .optional()
-        .describe("The day it is asked on; default today in the gym's time zone"),
     })
     .refine((v) => Boolean(v.programId) !== Boolean(v.title), {
       message: "Name a program already written (programId) or a new one (title), not both",
@@ -4348,7 +4345,7 @@ export const classNext = defineTool({
     }
     // Never a week already gone: its classes have run, and a program that has started is not
     // taken back. This week, already begun, is the earliest.
-    const thisWeek = mondayOf(input.date ?? (await gymToday(ctx)));
+    const thisWeek = mondayOf(await gymToday(ctx));
     if (input.startDate < thisWeek) {
       throw new OpsCallError(
         "invalid_input",
@@ -4560,9 +4557,6 @@ export const classRefresh = defineTool({
     "nothing itself, so delete each with record.delete.",
   input: z.object({
     programId: id,
-    date: date
-      .optional()
-      .describe("The day weeks are counted as run from; default today in the gym's time zone"),
   }),
   output: z.object({
     programVersion: z.number().nullable().describe("The published version; null when none"),
@@ -4584,7 +4578,7 @@ export const classRefresh = defineTool({
   async handler(input, ctx) {
     const version = await publishedOf(ctx, input.programId);
     if (!version) return { programVersion: null, refreshed: [], staleSessionIds: [] };
-    const day = input.date ?? (await gymToday(ctx));
+    const day = await gymToday(ctx);
     const entries = await list(ctx, ASSIGNMENT, {
       filter: and(
         { field: "program", op: "eq", value: input.programId },
@@ -4661,7 +4655,6 @@ export const classUnqueue = defineTool({
       .optional()
       .describe("The program cut short for it, and the last day it had"),
     removeProgram: z.boolean().default(false),
-    date: date.optional().describe("The day it is asked on; default today in the gym's time zone"),
   }),
   output: z.object({
     removed: z.boolean(),
@@ -4681,7 +4674,7 @@ export const classUnqueue = defineTool({
       object: ASSIGNMENT,
       id: input.assignmentId,
     });
-    const day = input.date ?? (await gymToday(ctx));
+    const day = await gymToday(ctx);
     const start = text(entry.values.startDate) ?? "";
     if (entry.values.weekly !== true || !liveQueued({ state: text(entry.values.state) })) {
       throw new OpsCallError("invalid_input", "This is not a program waiting in a class's queue", {
