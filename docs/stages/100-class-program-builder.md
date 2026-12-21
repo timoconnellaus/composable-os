@@ -105,8 +105,9 @@ in the Gym product's Programs place.
 - **The next program in the box says when it runs**, so two programs of one name can be told apart
   once one is planned. Two unplanned programs of one name and class still read alike.
 - **Publish refuses an empty block**, in both builders, and names the block. An empty block may be
-  built while editing. The host itself does not refuse it: a publish made straight through
-  `record.publish` is not checked (that needs a platform behaviour).
+  built while editing. Since 2026-12-22 the host refuses it too, at `record.publish` and
+  `record.schedulePublish`, whoever publishes (the layout's rule `noEmptyBlock`, ADR 1340); the
+  builders keep their own check and message.
 - **A failed update of the class's sessions after Publish is shown**, with Try again. The update is
   still the builder's call, not the host's.
 - **Save to library.** "Save as new" under a name the library has asks for another name once, then
@@ -122,9 +123,10 @@ in the Gym product's Programs place.
 ## Open issues worked on after the build (2026-12-22)
 
 - **#907** (a weekday or a load in a class program): the pack's own writes refuse one or write none
-  (`draft` for a class, `programCopy`, `classNext`). A direct `record.create`, `record.update` or
-  `record.publish` is not checked: that needs a host behaviour that checks a layout by the
-  program's kind (platform work, waiting on the owner).
+  (`draft` for a class, `programCopy`, `classNext`). Since 2026-12-22 (the owner: "Yes, do it")
+  the host refuses them on every create and update that writes the layout or the kind, on a
+  restore and at publish (the layout's rules `classNoWeekday` and `classNoLoad`, ADR 1340). The
+  tools keep their own check first, so a tool of several writes never stops half way.
 - **#908** (deleting a phase): `phaseDelete` deletes nothing itself (decision 6). A plain
   `record.delete` of a phase in use, and a published version naming a deleted phase (restoring
   it is refused by the host's check of the layout's references), wait on the owner.
@@ -202,3 +204,5 @@ Built on the owner's instruction of 2026-12-21, on branch
 - **Step 5** — built — commit 988e39277; commit 3b5509b67 — The end-to-end journeys, the docs pages, the builder's picture
 
 - **Step 6** — built — commit 222226b72 — The second pass and the code review's fixes: the rules above, the Coach role's tests, the shared Add box hook
+
+- **Step 7** — built — commit 714999edb; commit 89234ebc8; commit eff7aa81e — The host's rules on a program's layout (ADR 1340, issue #907 and Publish's empty block): every write and publish checked, whoever calls

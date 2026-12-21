@@ -2502,6 +2502,16 @@ a fault is refused with its path, a size limit is checked first, refs must name 
 Declared paths are read-only columns of the `rec_*` view. `private` object nodes are removed at the
 seam from what customers and the public read, and `holders` nodes (or keys) from what they read
 without access to the record (stage 42, ADR 0477).
+A field's `rules` ([ADR 1340](adr/1340-rules-on-a-documents-content-and-refs-that-refuse-a-delete.md),
+`packages/sdk/src/document-rules.ts`, `packages/core/src/records/document-rules.ts`) are checks of
+its content the host runs itself: each over every value of one of the schema's definitions, a key
+that must be absent or a list that must not be empty, on every create and update that writes the
+document or the field its `when` names, or only at `record.publish` and `record.schedulePublish`
+(which check every rule). A refusal is `invalid_input` with `reason: "document_rule"`, the rule and
+the path. A `ref` with `refuseDelete` keeps the record it names out of the Trash while a live
+working copy names it (`record.delete` names the records, by a text search of the documents then
+confirmed against the schema); an object's `replacedBy` relation names what takes a deleted
+record's place, and `record.restoreVersion` writes it where a version names the deleted record.
 
 **Rich text and slugs** ([ADR 0440](adr/0440-rich-text-is-data.md),
 [ADR 0442](adr/0442-what-the-public-reads-of-content.md), `packages/sdk/src/rich-text.ts`,

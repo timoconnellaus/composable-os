@@ -83,6 +83,16 @@ Read these before writing. They are the source of truth; this skill only gives t
    "<boolean key>" }`) on an object customers must not read, and `paths` for values a list,
    filter or dashboard needs as columns. See Programs: `packs/programs/layout.ts`. What people
    record (one row per set) stays records.
+   A rule about the document's content that its schema cannot say (it depends on another field of
+   the record, or holds only when the record is published) is a **`rules`** entry on the field,
+   checked by the host (ADR 1340), never a check in a tool or a screen alone: `{ key, at: "<a def of
+   the schema>", absent: "<key>" | notEmpty: "<list key>", when?: { field: "<select>", in: [...] },
+   on: "write" | "publish", message }`. Programs' `LAYOUT_RULES`: a class program's set has no
+   `load` (on write, when `kind` is class), and a block's `items` are not empty (at publish). A
+   `ref` the record it names must not be deleted while a live working copy names it declares
+   `refuseDelete: true`; the object it names may declare `replacedBy: "<a relation to itself>"`,
+   which your code sets before the delete, so a restored version that names the deleted record
+   names its replacement (Programs' phase).
 
    **Take an archetype when the object has a familiar shape** (ADR 1140, stage 89). An archetype
    is an SDK function returning the parts of an object of one shape, already right: its fields,
