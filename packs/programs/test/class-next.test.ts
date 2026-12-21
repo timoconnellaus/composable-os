@@ -8,7 +8,7 @@ import type { Layout, Session } from "../layout.ts";
 import { dateInZone, offeredStart, seriesRuns } from "../timetable.ts";
 
 const STAFF = { kind: "staff", userId: "usr_coach", name: "Coach Sam" } as const;
-const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
+const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series", "bookings.class"] };
 const squat = "rec_squat";
 const press = "rec_press";
 

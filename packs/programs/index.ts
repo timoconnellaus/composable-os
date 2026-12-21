@@ -115,7 +115,8 @@ export default defineExtension({
     // class program is assigned to, its name on the assignment. bookings.series: the weekly
     // classes of a class type and the session number each runs (Programs' own field on it, stage
     // 93 step 20); written only by the one-off move (`classMove`), which sets that number.
-    read: ["person", "bookings.classtype", "bookings.series"],
+    // bookings.class: a dated class's weekly class, the session classToday answers for it.
+    read: ["person", "bookings.classtype", "bookings.series", "bookings.class"],
     write: ["bookings.series"],
     // settings.timezone: the organisation's time zone alone, for the gym's day each tool counts
     // today from, for every caller (stage 100; ADR 0402 amended 2026-12-22).
@@ -136,6 +137,9 @@ export default defineExtension({
         description:
           "The session of its class type's program this class runs each week: 1, 2, 3. Empty " +
           "runs session 1. A number the week does not have runs no session.",
+        // A member reads it with the weekly class's identity (Bookings' signedIn), so the
+        // session their class runs is answered from it (issue #909, ADR 0402 amended 2026-12-22).
+        readWith: ["signedIn"],
       },
     },
   },

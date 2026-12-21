@@ -31,7 +31,7 @@ import {
 
 const STAFF = { kind: "staff", userId: "usr_coach", name: "Coach Sam" } as const;
 const TV = { caller: { kind: "device", deviceId: "dev_tv", name: "Floor" } as never };
-const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
+const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series", "bookings.class"] };
 
 const press = "rec_press";
 const hollow = "rec_hollow";

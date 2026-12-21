@@ -30,7 +30,7 @@ import {
 } from "../library.ts";
 
 const STAFF = { kind: "staff", userId: "usr_coach", name: "Coach Sam" } as const;
-const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
+const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series", "bookings.class"] };
 
 const hollow = "rec_hollow";
 const deadbug = "rec_deadbug";

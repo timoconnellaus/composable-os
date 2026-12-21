@@ -81,6 +81,7 @@ const ASSIGNMENT = "programs.assignment";
 const SESSION = "programs.session";
 const LOG = "programs.log";
 const SERIES = "bookings.series";
+const CLASS = "bookings.class";
 const WARMUP = "programs.warmup";
 const PHASE = "programs.phase";
 const LIBRARY = "programs.libraryitem";
@@ -189,8 +190,88 @@ function addDays(day: string, days: number): string {
  * zone counts in UTC, as the host does.
  */
 async function gymToday(ctx: ExtensionContext): Promise<string> {
-  const zone = await ctx.ops.call<{ timezone: string }>("settings.timezone", {});
-  return dateInZone(new Date(), zone.timezone);
+  return dateInZone(new Date(), await gymZone(ctx));
+}
+
+/** The gym's time zone (`settings.timezone`). */
+async function gymZone(ctx: ExtensionContext): Promise<string> {
+  return (await ctx.ops.call<{ timezone: string }>("settings.timezone", {})).timezone;
+}
+
+/**
+ * The weekly class a dated class (`bookings.class`) was made by, or null for a one-off or one
+ * whose link the caller does not read (a member reads it of a class they booked). Refused when
+ * the class is not of `classTypeId`.
+ */
+async function seriesOfClass(
+  ctx: ExtensionContext,
+  classId: string,
+  classTypeId: string,
+): Promise<string | null> {
+  const found = await get(ctx, CLASS, classId);
+  if (text(found.values.classType) !== classTypeId) {
+    throw new OpsCallError("invalid_input", "That class is not of this class type", { classId });
+  }
+  return text(found.values.series);
+}
+
+/**
+ * The weekly classes of a member's classes of a class type on `day` (the gym's): the classes
+ * they booked, whose weekly class their booking lets them read (issue #909). A class they only
+ * see on the timetable names none.
+ */
+async function memberSeriesOn(
+  ctx: ExtensionContext,
+  classTypeId: string,
+  day: string,
+): Promise<string[]> {
+  const zone = await gymZone(ctx);
+  const page = await list(ctx, CLASS, {
+    filter: and(
+      { field: "classType", op: "eq", value: classTypeId },
+      { field: "startsAt", op: "gte", value: `${addDays(day, -1)}T00:00:00.000Z` },
+      { field: "startsAt", op: "lt", value: `${addDays(day, 2)}T00:00:00.000Z` },
+    ),
+    sort: { field: "startsAt", direction: "asc" },
+    limit: 100,
+  });
+  const ids = page.items
+    .filter((c) => {
+      const starts = text(c.values.startsAt);
+      return starts !== null && dateInZone(new Date(starts), zone) === day;
+    })
+    .map((c) => text(c.values.series))
+    .filter((id): id is string => Boolean(id));
+  return [...new Set(ids)];
+}
+
+/**
+ * A member's weekly classes by id, each with the session number it runs: its identity and that
+ * number are all a member reads of one (Bookings' signedIn, Programs' readWith). One they cannot
+ * read (an ended weekly class) is left out.
+ */
+async function memberSeries(ctx: ExtensionContext, ids: readonly string[]): Promise<SeriesShape[]> {
+  const found: SeriesShape[] = [];
+  for (const id of ids) {
+    try {
+      const record = await get(ctx, SERIES, id);
+      found.push({
+        id: record.id,
+        title: null,
+        classType: null,
+        weekdays: [],
+        time: null,
+        firstDate: null,
+        lastDate: null,
+        state: null,
+        sessionNumber: num(record.values[SESSION_NUMBER]),
+      });
+    } catch (error) {
+      if (error instanceof OpsCallError && error.code === "not_found") continue;
+      throw error;
+    }
+  }
+  return found;
 }
 
 /**
@@ -985,14 +1066,15 @@ async function classTypeName(ctx: ExtensionContext, classTypeId: string): Promis
 /**
  * The sessions a class type's classes run on a date, from its queue (stage 93 step 20): the week
  * of the current program the date is in, and of it the numbers the weekly classes running that day
- * name (one weekly class, when `seriesId` is given). For a member, who does not read the
- * timetable's lines, every session of the week. Null when no queued program runs that day.
+ * name (one weekly class, when `seriesId` or `classId` is given). For a member, who reads a weekly
+ * class's identity and session number alone, the sessions of the classes they booked that day
+ * (issue #909). Null when no queued program runs that day.
  */
 async function queuedOn(
   ctx: ExtensionContext,
   classTypeId: string,
   day: string,
-  seriesId?: string,
+  pick: { seriesId?: string | undefined; classId?: string | undefined } = {},
 ): Promise<{
   assignment: RecordShape;
   week: number;
@@ -1000,6 +1082,10 @@ async function queuedOn(
   missing: { seriesId: string; title: string | null; number: number }[];
   inWeek: number;
 } | null> {
+  // The weekly class asked for: named, or the one that made the dated class named (a class of
+  // another class type is refused whether or not a program runs).
+  const fromClass = pick.classId ? await seriesOfClass(ctx, pick.classId, classTypeId) : null;
+  const wanted = pick.seriesId ?? fromClass ?? undefined;
   const current = currentOf((await queueOf(ctx, classTypeId)).map(queued), day);
   if (!current) return null;
   const week = weekOfProgram(current.startDate, day) as number;
@@ -1012,13 +1098,22 @@ async function queuedOn(
     limit: 20,
   });
   const inWeek = page.items.length;
-  const series = (await seriesFor(ctx, classTypeId)).filter((s) =>
-    seriesId ? s.id === seriesId : runsOn(s, day),
-  );
-  if (seriesId && !isCustomer(ctx) && !series.length) {
-    throw new OpsCallError("not_found", "This class type has no such weekly class", { seriesId });
+  let series: SeriesShape[];
+  if (isCustomer(ctx)) {
+    // A member reads a weekly class's identity and session number alone (issue #909): the ones
+    // named, or those of the classes they booked that day. None named or booked answers none.
+    const ids = wanted ? [wanted] : pick.classId ? [] : await memberSeriesOn(ctx, classTypeId, day);
+    series = await memberSeries(ctx, ids);
+  } else {
+    series = (await seriesFor(ctx, classTypeId)).filter((s) =>
+      wanted ? s.id === wanted : runsOn(s, day),
+    );
+    if (wanted && !series.length) {
+      throw new OpsCallError("not_found", "This class type has no such weekly class", {
+        seriesId: wanted,
+      });
+    }
   }
-  const known = !isCustomer(ctx);
   const runs = seriesRuns(series, inWeek, current.record.values.sameSession === true);
   const sessions = page.items
     .map((record) => {
@@ -1028,7 +1123,7 @@ async function queuedOn(
         series: runs.filter((r) => r.runs && r.number === n).map((r) => r.series.id),
       };
     })
-    .filter((s) => !known || s.series.length > 0);
+    .filter((s) => s.series.length > 0);
   return {
     assignment: current.record,
     week,
@@ -1046,14 +1141,18 @@ export const classToday = defineTool({
     "every item, typed targets, and the bank exercises. What a coach runs a class from and a " +
     "member reads before it. A class program in the class type's queue (stage 93 step 20) " +
     "answers from the week of the program running that day: the session each weekly class " +
-    "running that day names (seriesId: that one class's), with the classes whose number the " +
-    "week lacks in `missing`; a member, who does not read the timetable, gets every session of " +
-    "the week. Each session's `date` is the date asked. Notes for coaches only are left out for " +
-    "members. Read-only.",
+    "running that day names (seriesId or classId: that one class's), with the classes whose " +
+    "number the week lacks in `missing`. A member gets the session of each class they booked " +
+    "that day (or of the class or weekly class named), read from its weekly class's session " +
+    "number, and none for a class they did not book. Each session's `date` is the date asked. " +
+    "Notes for coaches only are left out for members. Read-only.",
   input: z.object({
     classTypeId: id,
     date: date.optional(),
     seriesId: id.optional().describe("One weekly class (bookings.series): the session it runs"),
+    classId: id
+      .optional()
+      .describe("One dated class (bookings.class): the session its weekly class runs that day"),
   }),
   output: z.object({
     date: z.string(),
@@ -1071,7 +1170,10 @@ export const classToday = defineTool({
     // A member's own last numbers and levels on a class's exercises are theirs; a coach's call
     // is about no one, so a progression item shows every level it covers.
     const person = isCustomer(ctx) ? null : false;
-    const queuedToday = await queuedOn(ctx, input.classTypeId, day, input.seriesId);
+    const queuedToday = await queuedOn(ctx, input.classTypeId, day, {
+      seriesId: input.seriesId,
+      classId: input.classId,
+    });
     if (queuedToday) {
       const typeName = await classTypeName(ctx, input.classTypeId);
       const sessions = [];
@@ -2483,7 +2585,7 @@ export const screenClass = defineTool({
     let found: SessionOut | undefined;
     let label = "";
     if (queuedTypes.has(input.classTypeId)) {
-      const q = await queuedOn(ctx, input.classTypeId, on, input.seriesId);
+      const q = await queuedOn(ctx, input.classTypeId, on, { seriesId: input.seriesId });
       const first = q?.sessions[0];
       if (q && first) {
         found = { ...sessionOf(first.record), date: on };

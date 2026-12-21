@@ -586,6 +586,10 @@ export default defineExtension({
         // Never less than the longest window a class type opens booking (ADR 0500, 0505).
         horizonAtLeast: { object: "classtype", field: "opensDays" },
       },
+      // A signed-in member reads an active weekly class's identity alone (the owner, 2026-12-22,
+      // ADR 0402 amended): never its coach, places, times or room. A field another pack adds to it
+      // for members (Programs' session number) joins it with `readWith`.
+      signedIn: { read: [], when: { field: "state", in: ["active"] } },
       indexes: [["state"], ["classType"]],
     },
     // A booked time a coach works (the scheduled archetype, ADR 1140): its title, times, zone,
@@ -709,11 +713,13 @@ export default defineExtension({
         read: CLASS_READ,
         when: { field: "state", in: ["scheduled"] },
       },
-      // A booking's member reads their class whatever its state (a cancelled one says so).
+      // A booking's member reads their class whatever its state (a cancelled one says so), and
+      // the weekly class that made it (`series`, the owner, 2026-12-22, ADR 0402 amended): which
+      // of its program's sessions the class runs is read on it.
       customerVia: {
         from: "bookings.booking",
         field: "class",
-        read: CLASS_READ,
+        read: [...CLASS_READ, "series"],
       },
       indexes: [
         ["startsAt"],
