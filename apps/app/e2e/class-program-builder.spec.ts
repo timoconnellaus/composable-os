@@ -50,7 +50,7 @@ test(
   },
   async ({ page }, testInfo) => {
     const onPhone = testInfo.project.name === "phone";
-    test.setTimeout(240_000);
+    test.setTimeout(120_000);
     const create = (object: string, values: Record<string, unknown>) =>
       op<Made>(page.request, "record.create", { object, values });
     // An exercise bank, a class, and its program: two sessions a week, published and running.
@@ -194,6 +194,22 @@ test(
     expect(item.values.content.blocks[0]?.items[0]?.exercises[0]?.sets[0]?.reps).toBe(5);
     // Nothing on these screens says "copy" or "commit".
     await expect(builder).not.toContainText(/\bcommit/i);
+
+    // Saved again, to keep both: "Save as new" asks for a name of its own once, then saves, with
+    // no second round of the three answers.
+    if (onPhone) {
+      await builder.getByRole("button", { name: `More for ${legsName}` }).click();
+      await page.getByRole("menuitem", { name: "Save to library" }).click();
+    } else await builder.getByRole("button", { name: `Save ${legsName} to library` }).click();
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog).toContainText(`${legsName} is the same.`);
+    await dialog.getByRole("button", { name: /^Save as new/ }).click();
+    await expect(dialog).toContainText(`The library already has ${legsName}. Choose another name.`);
+    const secondName = `${legsName} two`;
+    await dialog.getByLabel("Name").fill(secondName);
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(byName(builder, "part:programs.notice")).toContainText(secondName);
 
     // Every class runs the same session: an option of the program.
     await builder.getByRole("button", { name: "More", exact: true }).click();

@@ -3,7 +3,7 @@
 import { validateDocument } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
-import { addsKept, insertBlocks, removeBlocks } from "../client/library.ts";
+import { addsKept, insertBlocks, removeBlocks, sameAs, setsApart } from "../client/library.ts";
 import programs from "../index.ts";
 import { type Block, LAYOUT_SCHEMA, type Layout, LIBRARY_SCHEMA } from "../layout.ts";
 import {
@@ -199,7 +199,57 @@ describe("the library's pure functions", () => {
   });
 });
 
+describe("what the already-there dialog says of the two", () => {
+  const names = (id: string) => id;
+  it("sets differ only between exercises both hold", () => {
+    // The same exercises, ten reps here and twelve there.
+    expect(setsApart([core()], [block("Core finisher", [hollow, deadbug], 12)], names)).toEqual([
+      expect.objectContaining({ exercise: hollow }),
+      expect.objectContaining({ exercise: deadbug }),
+    ]);
+    // Different exercises under one name: no exercise is listed against an empty column.
+    expect(
+      setsApart([block("Core finisher", [deadbug])], [block("Core finisher", [hollow])], names),
+    ).toEqual([]);
+    // One in common, with the same sets: nothing differs in sets.
+    expect(setsApart([core()], [block("Core finisher", [hollow])], names)).toEqual([]);
+  });
+
+  it("says identical, different sets, written differently, or different exercises", () => {
+    expect(sameAs([core()], [core()])).toBe("identical");
+    expect(sameAs([core()], [block("Core finisher", [hollow, deadbug], 12)])).toBe("sets");
+    expect(sameAs([core()], [block("Midline", [hollow, deadbug])])).toBe("written");
+    expect(sameAs([block("Core finisher", [deadbug])], [block("Core finisher", [hollow])])).toBe(
+      "exercises",
+    );
+  });
+});
+
 describe("librarySave", () => {
+  it("Save as new under a taken name asks for another name once, then saves", async () => {
+    const host = hostWith();
+    await save(host, { kind: "block", name: "Core finisher", blocks: [core()] });
+    // The same block again: the library has it.
+    const asked = await save(host, { kind: "block", name: "Core finisher", blocks: [core()] });
+    expect(asked.outcome).toBe("same");
+    // As new, under the name it has: another name is needed.
+    const taken = await save(host, {
+      kind: "block",
+      name: "core finisher",
+      blocks: [core()],
+      answer: "new",
+    });
+    expect(taken.outcome).toBe("nameTaken");
+    // As new under a name of its own: saved, though the exercises are the same as the other's.
+    const saved = await save(host, {
+      kind: "block",
+      name: "Core finisher 2",
+      blocks: [core()],
+      answer: "new",
+    });
+    expect(saved).toMatchObject({ outcome: "saved", item: { name: "Core finisher 2" } });
+  });
+
   it("saves a block under its name, lettered from A, with who saved it", async () => {
     const host = hostWith();
     expect(host.issues).toEqual([]);

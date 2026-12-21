@@ -9,6 +9,7 @@ import {
   type LibraryItem,
   type LibraryKind,
   type ProgramsHooks,
+  sameAs,
   setsApart,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
@@ -62,10 +63,14 @@ export function SaveToLibrary({
   const [name, setName] = useState(saving.name);
   const [same, setSame] = useState<{ item: LibraryItem; identical: boolean } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** "Save as new" was chosen: it is saved beside the other, under a name of its own. */
+  const [asNew, setAsNew] = useState(false);
   const typed = name.trim();
   const kind = t(`gym.programs.library.kind.${saving.kind}`);
-  const ask = async (answer?: "update" | "new") => {
+  const ask = async (chosen?: "update" | "new") => {
     if (!typed || save.isPending) return;
+    // Once it is to be a new one it stays so: the name is asked for, never the three answers again.
+    const answer = chosen ?? (asNew ? "new" : undefined);
     setProblem(null);
     try {
       const out = await save.mutateAsync({
@@ -88,7 +93,20 @@ export function SaveToLibrary({
       setProblem((error as { message?: string }).message ?? t("gym.programs.library.notSaved"));
     }
   };
-  const apart = same ? setsApart(saving.blocks, same.item.blocks, exerciseName) : [];
+  /** "Save as new": under the name the other has, a name of its own is asked for first. */
+  const saveAsNew = () => {
+    setAsNew(true);
+    if (same && same.item.name.trim().toLowerCase() === typed.toLowerCase()) {
+      setProblem(t("gym.programs.library.nameTaken", { name: same.item.name }));
+      setSame(null);
+      return;
+    }
+    void ask("new");
+  };
+  const stands = same ? sameAs(saving.blocks, same.item.blocks) : "identical";
+  // The sets are set side by side only where the two hold the same exercises.
+  const apart =
+    same && stands === "sets" ? setsApart(saving.blocks, same.item.blocks, exerciseName) : [];
   const choice =
     "flex flex-col items-start rounded-md border border-border px-3 py-2.5 text-left hover:bg-muted";
   return (
@@ -99,11 +117,13 @@ export function SaveToLibrary({
             <DialogHeader>
               <DialogTitle>{t("gym.programs.library.alreadyThere", { kind })}</DialogTitle>
               <DialogDescription>
-                {same.identical
+                {stands === "identical"
                   ? t("gym.programs.library.isTheSame", { name: same.item.name })
-                  : apart.length
+                  : stands === "sets"
                     ? t("gym.programs.library.differentSets", { name: same.item.name })
-                    : t("gym.programs.library.isDifferent", { name: same.item.name })}
+                    : stands === "written"
+                      ? t("gym.programs.library.sameExercises", { name: same.item.name })
+                      : t("gym.programs.library.isDifferent", { name: same.item.name })}
               </DialogDescription>
             </DialogHeader>
             {apart.length ? (
@@ -145,7 +165,7 @@ export function SaveToLibrary({
                   </span>
                 </Pressable>
               )}
-              <Pressable className={choice} press={{ onClick: () => void ask("new") }}>
+              <Pressable className={choice} press={{ onClick: saveAsNew }}>
                 <span className="font-medium text-foreground">
                   {t("gym.programs.library.saveAsNew")}
                 </span>

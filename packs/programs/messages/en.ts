@@ -972,6 +972,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.library.alreadyThere": "This {kind} is already in the library",
   "gym.programs.library.isTheSame": "{name} is the same.",
   "gym.programs.library.differentSets": "{name} has the same exercises, with different sets.",
+  "gym.programs.library.sameExercises": "{name} has the same exercises.",
   "gym.programs.library.isDifferent": "{name} has the same name, with different exercises.",
   "gym.programs.library.inTheLibrary": "In the library",
   "gym.programs.library.thisOne": "This {kind}",

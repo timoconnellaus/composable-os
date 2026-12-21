@@ -3,7 +3,13 @@
 // two that hold the same exercises differ. Nothing here knows who the program is for: a class's,
 // one person's and an online program's sessions are edited the same way.
 import type { Block, Item, Session } from "../layout.ts";
-import { itemPrescriptions, lettered, withoutLoads } from "../library.ts";
+import {
+  itemPrescriptions,
+  lettered,
+  sameExercises,
+  sameWritten,
+  withoutLoads,
+} from "../library.ts";
 import { cardSummary } from "./class-builder.ts";
 
 export {
@@ -148,7 +154,10 @@ function setsOf(blocks: readonly Block[]): Map<string, string> {
   return found;
 }
 
-/** The exercises whose sets differ between two that hold the same ones. */
+/**
+ * The exercises both hold whose sets differ. An exercise only one of them holds is not a
+ * difference of sets (the two then hold different exercises, which `sameExercises` says).
+ */
 export function setsApart(
   here: readonly Block[],
   there: readonly Block[],
@@ -156,13 +165,28 @@ export function setsApart(
 ): SetsApart[] {
   const other = setsOf(there);
   return [...setsOf(here)]
+    .filter(([exercise]) => other.has(exercise))
     .map(([exercise, sets]) => ({
       exercise,
       name: name(exercise),
       here: sets,
-      there: other.get(exercise) ?? "",
+      there: other.get(exercise) as string,
     }))
     .filter((e) => e.here !== e.there);
+}
+
+/** How what is being saved stands to the library's one it was matched with. */
+export type SameAs = "identical" | "sets" | "written" | "exercises";
+
+/**
+ * What the "already in the library" dialog says of the two: written the same; the same exercises
+ * with different sets; the same exercises and sets, written differently (its name, its rounds);
+ * or different exercises under the one name.
+ */
+export function sameAs(here: readonly Block[], there: readonly Block[]): SameAs {
+  if (sameWritten(there, here)) return "identical";
+  if (!sameExercises(there, here)) return "exercises";
+  return setsApart(here, there, (id) => id).length ? "sets" : "written";
 }
 
 /** The name a session is saved to the library under, until the coach changes it. */
