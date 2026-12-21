@@ -3752,19 +3752,26 @@ export const phaseList = defineTool({
 
 export const phaseDelete = defineTool({
   description:
-    "Delete one of the gym's phases (decision 47). One that programs use needs the phase that " +
-    "replaces it (replacementId): every working copy using it then names the replacement, and " +
-    "the phase goes to the Trash. Published versions keep what they were published with. " +
-    "Refused, naming the programs, when it is in use and no replacement is given.",
+    "Make ready to delete one of the gym's phases (decision 47). One that programs use needs " +
+    "the phase that replaces it (replacementId): every working copy using it then names the " +
+    "replacement. It deletes nothing itself: delete the phase it names (deletePhaseId) with " +
+    "record.delete on programs.phase, which puts it in the Trash. Published versions keep what " +
+    "they were published with. Refused, naming the programs, when it is in use and no " +
+    "replacement is given.",
   input: z.object({
     phaseId: id,
     replacementId: id.optional().describe("The phase that takes its place in every program"),
   }),
   output: z.object({
-    deleted: z.boolean(),
+    deletePhaseId: z
+      .string()
+      .describe("The phase to delete now, with record.delete: no working copy names it"),
     programs: z.array(z.object({ programId: z.string(), title: z.string().nullable() })),
     replacementId: z.string().nullable(),
   }),
+  // The tool deletes nothing (issue #908): the host holds a tool's delete for a person's approval,
+  // so the screen's delete would wait while the screen said it was done. The person's own call
+  // deletes the phase (`useDeletePhase`). Still destructive: it rewrites programs' working copies.
   risk: "destructive",
   async handler(input, ctx) {
     if (input.replacementId === input.phaseId) {
@@ -3798,8 +3805,11 @@ export const phaseDelete = defineTool({
         },
       });
     }
-    await ctx.ops.call("record.delete", { object: PHASE, id: input.phaseId });
-    return { deleted: true, programs: named, replacementId: input.replacementId ?? null };
+    return {
+      deletePhaseId: input.phaseId,
+      programs: named,
+      replacementId: input.replacementId ?? null,
+    };
   },
 });
 

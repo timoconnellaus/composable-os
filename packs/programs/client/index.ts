@@ -1572,7 +1572,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useClassQueue: ["x.programs.classQueue"],
   usePhases: ["x.programs.phaseList"],
   useSavePhase: { anyOf: [["record.create"], ["record.update"]] },
-  useDeletePhase: ["x.programs.phaseDelete"],
+  useDeletePhase: ["x.programs.phaseDelete", "record.delete"],
   useWarmups: ["record.list"],
   useAddToBank: ["x.programs.exercisesUpsert"],
   useSetSeriesSession: ["record.update"],
@@ -1966,7 +1966,18 @@ function allProgramsHooks(
     },
     /** A phase deleted; one in use names the phase that replaces it. */
     useDeletePhase() {
-      return useMutation(api.mutation("x.programs.phaseDelete"));
+      const ready = useMutation(api.mutation("x.programs.phaseDelete"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        // The tool puts the replacement in every working copy and names the phase; the person's
+        // own call deletes it (a tool's delete would wait for an approval, issue #908).
+        mutateAsync: async (input: In<"x.programs.phaseDelete">) => {
+          const out = await ready.mutateAsync(input);
+          await remove.mutateAsync({ object: PHASE, id: out.deletePhaseId });
+          return out;
+        },
+        isPending: ready.isPending || remove.isPending,
+      };
     },
     /** The saved warm-ups, by name. */
     useWarmups() {

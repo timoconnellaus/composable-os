@@ -720,7 +720,7 @@ describe("the gym's phases and saved warm-ups (step 21)", () => {
       { caller: STAFF },
     );
     expect(list.phases.find((p) => p.id === "rec_base")?.programs).toBe(1);
-    const out = await host.runTool<{ programs: { programId: string }[] }>(
+    const out = await host.runTool<{ programs: { programId: string }[]; deletePhaseId: string }>(
       "phaseDelete",
       { phaseId: "rec_base", replacementId: "rec_build" },
       { caller: STAFF },
@@ -730,7 +730,11 @@ describe("the gym's phases and saved warm-ups (step 21)", () => {
       (host.records.get("programs.program")?.get("rec_hs") ?? {}) as unknown as { layout: Layout }
     ).layout;
     expect(layout.phases).toEqual([{ phase: "rec_build", from: 1, to: 2 }]);
-    expect(host.records.get("programs.phase")?.has("rec_base")).toBe(false);
+    // The tool deletes nothing (issue #908): the host would hold its delete for an approval. It
+    // names the phase, and the person's own call deletes it.
+    expect(out.deletePhaseId).toBe("rec_base");
+    expect(host.calls.map((c) => c.operation)).not.toContain("record.delete");
+    expect(host.records.get("programs.phase")?.has("rec_base")).toBe(true);
   });
 
   it("a saved warm-up is reused by reference, and copied into each session assigned", async () => {
