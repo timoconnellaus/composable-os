@@ -10,6 +10,7 @@ import {
   sameWritten,
   withoutLoads,
 } from "../library.ts";
+import { t } from "../messages/en.ts";
 import { cardSummary } from "./class-builder.ts";
 
 export {
@@ -267,4 +268,18 @@ export function editorKey(press: {
   if (key !== "z") return null;
   if (press.inField && !press.emptySearch) return null;
   return press.shift ? "redo" : "undo";
+}
+
+/**
+ * Undo of a library item's delete (review 2, finding 6): null once it is back, else what to tell
+ * the person, the host's words when it gives them (a name taken while it was in the Trash).
+ */
+export async function undoDelete(restore: () => Promise<unknown>): Promise<string | null> {
+  try {
+    await restore();
+    return null;
+  } catch (error) {
+    const said = (error as { message?: unknown } | null)?.message;
+    return typeof said === "string" && said.trim() ? said : t("gym.programs.library.notRestored");
+  }
 }

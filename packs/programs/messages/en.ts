@@ -996,6 +996,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.library.sessions": "Sessions",
   "gym.programs.library.empty": "No blocks or sessions yet",
   "gym.programs.library.deleted": "{name} deleted",
+  "gym.programs.library.notRestored": "Couldn't bring it back.",
   "gym.programs.library.aBlock": "Block",
   "gym.programs.library.aSession": "Session",
 };

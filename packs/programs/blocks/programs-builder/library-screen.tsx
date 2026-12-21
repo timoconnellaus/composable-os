@@ -17,6 +17,7 @@ import {
   type ProgramsHooks,
   removeBlocks,
   type Session,
+  undoDelete,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import {
@@ -91,7 +92,7 @@ export function LibraryScreen({
   const library = programs.useLibrary();
   const restore = programs.useRestoreLibraryItem();
   /** The item just deleted, while its Undo is offered (U20). */
-  const [gone, setGone] = useState<{ id: string; name: string } | null>(null);
+  const [gone, setGone] = useState<{ id: string; name: string; refused?: string } | null>(null);
   useEffect(() => {
     if (!gone) return undefined;
     const timer = setTimeout(() => setGone(null), 8000);
@@ -141,20 +142,26 @@ export function LibraryScreen({
           data-cos="part:programs.library.deleted"
         >
           <span className="text-sm font-medium text-foreground">
-            {t("gym.programs.library.deleted", { name: gone.name })}
+            {gone.refused ?? t("gym.programs.library.deleted", { name: gone.name })}
           </span>
-          <Pressable
-            className="text-sm font-medium text-foreground underline underline-offset-2"
-            press={{
-              onClick: () =>
-                void restore
-                  .mutateAsync(gone.id)
-                  .then(() => library.refetch?.())
-                  .then(() => setGone(null)),
-            }}
-          >
-            {t("gym.programs.builder.undo")}
-          </Pressable>
+          {gone.refused ? null : (
+            <Pressable
+              className="text-sm font-medium text-foreground underline underline-offset-2"
+              press={{
+                onClick: async () => {
+                  const refused = await undoDelete(() => restore.mutateAsync(gone.id));
+                  if (refused) {
+                    setGone({ ...gone, refused });
+                    return;
+                  }
+                  await library.refetch?.();
+                  setGone(null);
+                },
+              }}
+            >
+              {t("gym.programs.builder.undo")}
+            </Pressable>
+          )}
         </div>
       ) : null}
     </>

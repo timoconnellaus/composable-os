@@ -14,6 +14,7 @@ import {
   removeBlocks,
   sameAs,
   setsApart,
+  undoDelete,
   withAdded,
   withoutAdded,
 } from "../client/library.ts";
@@ -600,5 +601,20 @@ describe("the editor's keys (review 2, finding 5)", () => {
     expect(editorKey({ ...press, shift: true })).toBe("redo");
     expect(editorKey({ ...press, key: "k" })).toBe("open");
     expect(editorKey({ ...press, command: false })).toBeNull();
+  });
+});
+
+describe("Undo of a library item's delete (review 2, finding 6)", () => {
+  it("is back: nothing to say", async () => {
+    expect(await undoDelete(async () => ({ id: "rec_item" }))).toBeNull();
+  });
+
+  it("refused (its name taken meanwhile): says the host's words, and nothing is left unhandled", async () => {
+    const taken =
+      "This Library item cannot come back from the Trash: another Library item now has the same Name. Change or remove that one first, then restore this one.";
+    await expect(
+      undoDelete(() => Promise.reject(Object.assign(new Error(taken), { code: "conflict" }))),
+    ).resolves.toBe(taken);
+    await expect(undoDelete(() => Promise.reject({}))).resolves.toBe("Couldn't bring it back.");
   });
 });
