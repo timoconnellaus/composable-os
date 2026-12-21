@@ -85,8 +85,7 @@
     "ui-checkbox",
     "ui-table",
     "ui-pressable",
-    "ui-kbd",
-    "ui-label"
+    "ui-kbd"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"

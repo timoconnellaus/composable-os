@@ -56,7 +56,7 @@ export function ClassPlan({
   const open = (programId: string) =>
     links ? links.go(links.screen("builder", programId)) : onOpen?.(programId);
   return (
-    <div className="flex min-w-0 flex-col" data-testid="class-plan">
+    <div className="flex min-w-0 flex-col" data-cos="part:programs.plan">
       <PageHeader
         title={t("gym.programs.plan.title")}
         count={false}
@@ -213,7 +213,7 @@ function ClassRow({
   return (
     <div
       className={cn(rowClass, "border-b border-border max-md:py-2")}
-      data-testid="plan-class"
+      data-cos="row:programs.plan.class"
       data-class={name}
     >
       <span className="flex min-w-0 items-center truncate pr-2 text-sm font-medium text-foreground">
@@ -253,7 +253,7 @@ function ClassRow({
                         to: formatDay(q.endDate),
                       })
                     : titleOf(q),
-                  "data-testid": "plan-program",
+                  "data-cos": "part:programs.plan.program",
                 }}
               >
                 <span className="truncate font-semibold">{titleOf(q)}</span>
@@ -302,7 +302,7 @@ function ClassRow({
         <div
           className="fixed right-6 bottom-6 z-30 flex items-center gap-6 rounded-lg border border-border bg-background px-5 py-4 shadow-lg phone:inset-x-4 phone:right-4"
           role="status"
-          data-testid="toast"
+          data-cos="part:programs.plan.toast"
         >
           <span className="text-sm font-medium text-foreground">
             {refused ??

@@ -4727,6 +4727,17 @@ that names where it was copied from, and one can be given to several people as i
 grouped automatically (ADR 1280).
 _Avoid_: templates, folders
 
+### Library
+
+(Programs; a **library block**, a **library session**)
+
+The blocks and sessions saved to use again in any program ("Save to library" on a block or a
+session, or made on the Library screen), each kept by name: `programs.libraryitem`. Adding one to a
+program puts its exercises there as they are at that moment; a later change to the library's one
+does not change programs that already hold it. Not the **Program library**, which holds whole
+programs (stage 100).
+_Avoid_: template, snippet, copy
+
 ### Assignment
 
 (Programs)

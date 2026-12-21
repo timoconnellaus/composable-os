@@ -93,7 +93,7 @@ export function SaveToLibrary({
     "flex flex-col items-start rounded-md border border-border px-3 py-2.5 text-left hover:bg-muted";
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
-      <DialogContent className="sm:max-w-md" data-testid="save-to-library">
+      <DialogContent className="sm:max-w-md" data-cos="dialog:x.programs.librarySave">
         {same ? (
           <>
             <DialogHeader>
@@ -107,7 +107,7 @@ export function SaveToLibrary({
               </DialogDescription>
             </DialogHeader>
             {apart.length ? (
-              <Table data-testid="sets-apart">
+              <Table data-cos="part:programs.setsApart">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead>{t("gym.programs.palette.exercise")}</TableHead>

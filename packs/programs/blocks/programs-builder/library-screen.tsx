@@ -138,7 +138,7 @@ function NameDialog({
   const typed = name.trim();
   return (
     <Dialog open onOpenChange={(o) => (o ? null : onClose())}>
-      <DialogContent className="sm:max-w-md" data-testid="library-name">
+      <DialogContent className="sm:max-w-md" data-cos="dialog:programs.libraryitem.new">
         <form
           className="contents"
           onSubmit={async (e) => {
@@ -225,7 +225,7 @@ function LibraryList({
       <section
         className="flex flex-col gap-2"
         aria-label={heading}
-        data-testid={`library-${kind}s`}
+        data-cos={`list:programs.libraryitem.${kind}`}
       >
         <h2 className="text-sm font-medium text-muted-foreground">{heading}</h2>
         <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
@@ -233,7 +233,7 @@ function LibraryList({
             <li key={item.id}>
               <Pressable
                 className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted"
-                press={{ onClick: () => onOpen(item.id), "data-testid": "library-item" }}
+                press={{ onClick: () => onOpen(item.id), "data-cos": "row:programs.libraryitem" }}
               >
                 <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 <span className="flex min-w-0 flex-1 flex-col md:flex-row md:items-baseline md:gap-3">
@@ -253,7 +253,7 @@ function LibraryList({
     );
   };
   return (
-    <div className="flex min-w-0 flex-col" data-testid="library">
+    <div className="flex min-w-0 flex-col" data-cos="part:programs.library">
       <PageHeader
         title={t("gym.programs.library")}
         count={false}
@@ -471,7 +471,7 @@ function LibraryItemEditor({
       <div
         ref={root}
         className="flex min-w-0 flex-col"
-        data-testid="library-item-editor"
+        data-cos="record:programs.libraryitem"
         data-save={state}
       >
         <PageHeader
@@ -479,7 +479,7 @@ function LibraryItemEditor({
           titleAddon={
             <span
               className="flex items-center gap-1 text-sm text-muted-foreground"
-              data-testid="save-state"
+              data-cos="part:programs.library.saveState"
             >
               {state === "saved" ? <CheckIcon className="size-4" aria-hidden /> : null}
               {state === "saved"

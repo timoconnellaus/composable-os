@@ -1346,7 +1346,7 @@ export function ClassBuilder({
             />
           ) : null}
           {mode === "session" && session && !isNew ? (
-            <h2 className="text-sm text-muted-foreground" data-testid="session-line">
+            <h2 className="text-sm text-muted-foreground" data-cos="part:programs.sessionLine">
               {sessionLine}
             </h2>
           ) : null}
@@ -1435,7 +1435,7 @@ export function ClassBuilder({
           <div
             className="fixed right-6 bottom-6 z-30 rounded-lg border border-border bg-background px-5 py-4 text-sm font-medium text-foreground shadow-lg phone:inset-x-4 phone:right-4 phone:bottom-20"
             role="status"
-            data-testid="notice"
+            data-cos="part:programs.notice"
           >
             {notice}
           </div>

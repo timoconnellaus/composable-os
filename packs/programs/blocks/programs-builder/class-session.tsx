@@ -514,7 +514,7 @@ export function SessionBody({
               <section
                 data-block={b}
                 className="flex scroll-mt-88 flex-col gap-3 self-stretch rounded-lg data-lit:ring-2 data-lit:ring-primary data-lit:ring-offset-8 data-lit:ring-offset-background"
-                data-testid="class-block"
+                data-cos="part:programs.block"
                 data-letter={block.label}
                 data-lit={blockTools?.lit?.includes(b) || undefined}
               >
@@ -870,10 +870,10 @@ function BlockHeader({
                 <EllipsisIcon aria-hidden />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" data-testid="block-menu">
+            <DropdownMenuContent align="end" data-cos="part:programs.block.menu">
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>{t("gym.programs.palette.kind")}</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent data-testid="block-kinds">
+                <DropdownMenuSubContent data-cos="part:programs.block.kinds">
                   {blockKinds().map((k) => {
                     const Icon = KIND_ICONS[k.kind];
                     return (

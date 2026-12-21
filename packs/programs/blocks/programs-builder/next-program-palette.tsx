@@ -13,8 +13,8 @@ import {
 import { t } from "@composable-os/pack-programs/messages";
 import { ClipboardListIcon, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Field, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
 import { paletteWords } from "./add-palette.tsx";
 import { PaletteBox, type PaletteResult } from "./palette-box.tsx";
 
@@ -155,29 +155,31 @@ export function NextProgramPalette({
       onClose={onClose}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-2 text-sm">
-        <Label htmlFor="next-starts">{t("gym.programs.plan.starts")}</Label>
-        <Input
-          id="next-starts"
-          type="date"
-          className="h-8 w-auto max-md:h-11"
-          value={from}
-          aria-invalid={stops || undefined}
-          // A program starts on a Monday: another day is the Monday of its week.
-          onChange={(e) => {
-            if (!e.target.value) return;
-            setRefused(null);
-            setFrom(mondayOf(e.target.value));
-          }}
-          // The arrows are the date's here, not the list's.
-          onKeyDown={(e) => {
-            if (e.key !== "Escape" && e.key !== "Enter") e.stopPropagation();
-          }}
-        />
+        <Field orientation="horizontal" className="w-auto items-center gap-3">
+          <FieldLabel htmlFor="next-starts">{t("gym.programs.plan.starts")}</FieldLabel>
+          <Input
+            id="next-starts"
+            type="date"
+            className="h-8 w-auto max-md:h-11"
+            value={from}
+            aria-invalid={stops || undefined}
+            // A program starts on a Monday: another day is the Monday of its week.
+            onChange={(e) => {
+              if (!e.target.value) return;
+              setRefused(null);
+              setFrom(mondayOf(e.target.value));
+            }}
+            // The arrows are the date's here, not the list's.
+            onKeyDown={(e) => {
+              if (e.key !== "Escape" && e.key !== "Enter") e.stopPropagation();
+            }}
+          />
+        </Field>
         {refused || said ? (
           <span
             role={stops ? "alert" : undefined}
             className={stops ? "text-destructive" : "text-muted-foreground"}
-            data-testid="start-problem"
+            data-cos="part:programs.plan.startProblem"
           >
             {refused ?? said?.words}
           </span>

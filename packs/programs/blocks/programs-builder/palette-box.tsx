@@ -248,7 +248,7 @@ export function PaletteBox<T extends PaletteResult>({
     <TooltipProvider delayDuration={300}>
       <Command
         data-palette
-        data-testid="add-palette"
+        data-cos="part:programs.addPalette"
         label={label}
         shouldFilter={false}
         value={selected}

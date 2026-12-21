@@ -21,6 +21,7 @@ import {
   openIntegrations,
   sentMail,
 } from "./integration-helpers.ts";
+import { byName } from "./names.ts";
 
 async function op<T>(request: APIRequestContext, name: string, input: unknown): Promise<T> {
   const response = await request.post(`/api/v1/op/${name}`, {
@@ -322,17 +323,17 @@ test("a coach builds a class program and publishes it", async ({ page }) => {
   await expect(builder.getByTestId("session-pill")).toHaveCount(1);
   // Its first exercise found by typing in the Add box (stage 100), then its block made rounds.
   await builder.getByRole("button", { name: "Add", exact: true }).click();
-  const palette = builder.getByTestId("add-palette");
+  const palette = byName(builder, "part:programs.addPalette");
   // Enter straight after typing: it waits for what is found, and adds the exercise.
   await palette.getByRole("combobox").fill(rowName);
   await palette.getByRole("combobox").press("Enter");
   const card = builder.getByTestId("class-card").first();
   await expect(card).toContainText(rowName);
-  await expect(builder.getByTestId("class-block").first()).toContainText("A");
+  await expect(byName(builder, "part:programs.block").first()).toContainText("A");
   await builder.getByRole("button", { name: `More for ${rowName}` }).click();
   await page.getByRole("menuitem", { name: "Kind" }).click();
   await page.getByRole("menuitem", { name: "Rounds" }).click();
-  await expect(builder.getByTestId("class-block").first()).toContainText("3 rounds");
+  await expect(byName(builder, "part:programs.block").first()).toContainText("3 rounds");
   // The card shows its sets, never a summary to open.
   await expect(card.getByTestId("set-table")).toBeVisible();
   // A class program carries no load (ADR 1300), not even for a lifted exercise.
