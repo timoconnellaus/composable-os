@@ -4232,7 +4232,7 @@ export const classNext = defineTool({
     "the name given (title; 8 weeks unless weeks says otherwise, in the gym's first phase, with " +
     "as many sessions a week as the class's last program), or one already written (programId: " +
     "used as it is when it is this class's own and in no queue, otherwise a copy made for this " +
-    "class, which does not follow its original). A class has one program at a time: one that " +
+    "class of its published version (of its working copy when it was never published), which does not follow its original). A class has one program at a time: one that " +
     "starts the same week is refused, and so is one that starts before this week; one still running that week is ended the week before only " +
     "with cutShort; and the new one ends the day before a later one starts. A program not yet " +
     "published waits in the queue with no sessions, and its classes run none, until it is " +
@@ -4349,7 +4349,11 @@ export const classNext = defineTool({
       if (own) {
         programId = source.id;
       } else {
-        const v = source.values;
+        // The copy is of what the source's classes run, its published version: changes still
+        // being written in its working copy are not the program, and do not travel with it. One
+        // never published has only its working copy.
+        const v = (await publishedOf(ctx, source.id))?.values ?? source.values;
+        written = (v.layout ?? written) as Layout;
         const copy = await ctx.ops.call<RecordShape>("record.create", {
           object: PROGRAM,
           values: {

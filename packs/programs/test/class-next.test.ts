@@ -255,6 +255,37 @@ describe("classNext: a program already written", () => {
     expect(again.madeProgram).toBe(true);
   });
 
+  it("the copy is of the published version, never of changes still being written", async () => {
+    const host = hostWith();
+    // Swings is published at 10 reps; then 12 reps and a week more are being written, unpublished.
+    host.publish("programs.program", "rec_kb");
+    const source = host.records.get("programs.program")?.get("rec_kb") as unknown as {
+      layout: Layout;
+      guidance?: string;
+    };
+    source.layout = { weeks: [...oneAWeek(12).weeks, ...oneAWeek(12).weeks.slice(0, 1)] };
+    source.guidance = "Not agreed yet";
+    const out = await next(host, { programId: "rec_kb", startDate: "2027-01-04" });
+    expect(out.madeProgram).toBe(true);
+    const copy = host.records.get("programs.program")?.get(out.programId) as unknown as {
+      layout: Layout;
+      guidance: string | null;
+    };
+    expect(JSON.stringify(copy.layout)).toBe(JSON.stringify(oneAWeek(10)));
+    expect(copy.guidance ?? null).toBeNull();
+    // Its length is the published version's too: four weeks, not five.
+    expect(out.weeks).toBe(4);
+    // One never published is copied as it is written.
+    const draft = await next(host, { programId: "rec_three", startDate: "2027-02-01" });
+    const again = await next(host, { programId: "rec_three", startDate: "2027-03-01" });
+    expect(draft.madeProgram).toBe(false);
+    expect(again.madeProgram).toBe(true);
+    const second = host.records.get("programs.program")?.get(again.programId) as unknown as {
+      layout: Layout;
+    };
+    expect(JSON.stringify(second.layout)).toBe(JSON.stringify(threeAWeek()));
+  });
+
   it("only a class program is queued for a class", async () => {
     const host = hostWith();
     await expect(
