@@ -127,6 +127,8 @@ test("a coach writes a class program from the Add box, saves to the library and 
   // The keys open the box again where the last one went; Shift+Enter adds and keeps it open.
   await page.keyboard.press("ControlOrMeta+k");
   await expect(palette).toBeVisible();
+  // The box opened afresh: the block added before is no longer taken out on its row.
+  await expect(builder.locator("[data-undo]")).toHaveCount(0);
   await search.fill(pressName);
   await expect(palette.getByRole("option").first()).toContainText(pressName);
   await search.press("Shift+Enter");
@@ -140,12 +142,20 @@ test("a coach writes a class program from the Add box, saves to the library and 
   await expect(byName(builder, "part:programs.block")).toHaveCount(4);
   await expect(byName(builder, "part:programs.block").nth(3)).toContainText(pushName);
 
-  // The keys undo the last add; Undo on a row takes that add out.
+  // Undo stays on the row of each block added since the box opened, through a change to another
+  // block; a change to the block itself takes its Undo away.
+  await expect(builder.locator("[data-undo]")).toHaveCount(2);
+  await builder.getByRole("button", { name: "Name of block A" }).click();
+  await builder.getByRole("textbox", { name: "Name of block A" }).fill("Legs first");
+  await page.keyboard.press("Enter");
+  await expect(builder.locator("[data-undo]")).toHaveCount(2);
+  // The keys undo the last thing done (the name), then the last add; Undo on a row takes its add out.
+  await page.keyboard.press("ControlOrMeta+z");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(byName(builder, "part:programs.block")).toHaveCount(3);
   await builder.getByRole("button", { name: `Undo adding ${pressName}` }).click();
   await expect(byName(builder, "part:programs.block")).toHaveCount(2);
-  await builder.getByRole("button", { name: `Undo adding ${coreName}` }).click();
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(byName(builder, "part:programs.block")).toHaveCount(1);
   await expect(builder.locator("[data-undo]")).toHaveCount(0);
   // Added again, to stay.
@@ -199,6 +209,9 @@ test("a coach writes a class program from the Add box, saves to the library and 
   // The program is two weeks long: the next one starts the Monday after.
   const starts = addDays(monday, 14);
   await expect(next.getByLabel("Starts")).toHaveValue(starts);
+  // The program running now is listed with its dates: what tells two of one name apart.
+  await next.getByRole("combobox").fill(title);
+  await expect(next.getByRole("option").first()).toContainText(" to ");
   const nextTitle = unique("Phase two ");
   await next.getByRole("combobox").fill(nextTitle);
   await next.getByRole("combobox").press("Enter");
@@ -212,6 +225,16 @@ test("a coach writes a class program from the Add box, saves to the library and 
   await expect(byName(row, "part:programs.plan.program")).toHaveCount(1);
   const after = await op<Queue>(page.request, "x.programs.classQueue", { classTypeId: cls.id });
   expect(after.queue).toHaveLength(1);
+  // The program made for it goes with it: none is left to be listed twice under one name.
+  await expect
+    .poll(async () => {
+      const left = await op<{ items: unknown[] }>(page.request, "record.list", {
+        object: "programs.program",
+        filter: { field: "title", op: "eq", value: nextTitle },
+      });
+      return left.items.length;
+    })
+    .toBe(0);
 });
 
 test("a coach makes a block on the Library screen", async ({ page }) => {
