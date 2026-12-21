@@ -375,6 +375,12 @@ describe("the coach role (ADR 0889)", () => {
         "record.version",
         // Assigning a program to a client it looks after (ADR 1001).
         "x.programs.assign",
+        // The class queue's tools (stage 100) ask for programs:assign, which the role holds, so
+        // they are on its list; each ends at what the role cannot read (programs-coach-class.test.ts).
+        // Whether they should be on it at all is the owner's decision.
+        "x.programs.classNext",
+        "x.programs.classRefresh",
+        "x.programs.classUnqueue",
         // The bank's usage counts, read as the bank is (stage 96 step 11).
         "x.programs.bankUsage",
         // Adding to the bank in bulk (stage 93 step 1, ADR 1270): a change to an exercise already

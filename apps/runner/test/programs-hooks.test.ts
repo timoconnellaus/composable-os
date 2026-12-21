@@ -242,6 +242,13 @@ describe("the hooks against the host", () => {
       [
         // The class program builder's (stage 93 step 21): "Create" adds to the bank, saved
         // warm-ups, a phase renamed, and a series' session number (each still the host's to refuse).
+        // Stage 100's, typed by operations the role already holds (programs:assign, record.list,
+        // record.create and record.update); the host refuses a coach each one's call on a class
+        // program or the library (programs-coach-class.test.ts).
+        "useClassNext",
+        "useLibrary",
+        "usePlanned",
+        "useWriteLibraryItem",
         "useAddToBank",
         "useSavePhase",
         "useSetSeriesSession",
