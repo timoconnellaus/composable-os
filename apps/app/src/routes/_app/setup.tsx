@@ -149,9 +149,17 @@ function SetupPage() {
       width="md"
       description={`Step ${index + 1} of ${STEPS.length}: ${STEP_TITLES[step]}`}
       actions={
-        <Button variant="ghost" onClick={skip} disabled={finish.isPending} data-testid="setup-skip">
-          Skip setup
-        </Button>
+        // Not while the product requires something not chosen yet (the gym's time zone).
+        status.data.needs.length === 0 ? (
+          <Button
+            variant="ghost"
+            onClick={skip}
+            disabled={finish.isPending}
+            data-testid="setup-skip"
+          >
+            Skip setup
+          </Button>
+        ) : undefined
       }
     >
       <ol className="mb-4 flex flex-wrap gap-1.5" aria-label="Setup steps">
@@ -250,7 +258,8 @@ function OrganisationStep({
   onBack?: (() => void) | undefined;
 }) {
   const settings = useOp("settings.get", {});
-  const update = useOpMutation("settings.update", { invalidates: ["settings."] });
+  // The time zone saved here may be what the product requires before setup closes.
+  const update = useOpMutation("settings.update", { invalidates: ["settings.", "setup."] });
   const [name, setName] = useState<string | null>(null);
   const [logo, setLogo] = useState<string | null | undefined>(undefined);
   const [currency, setCurrency] = useState<string | null>(null);

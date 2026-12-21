@@ -344,4 +344,7 @@ export const gym = defineProduct({
   },
   // The set-up records every gym starts with (stage 91): its demo files under them.
   setup,
+  // The gym's time zone is chosen before setup closes (the owner, 2026-12-22): classes, programs
+  // and the screens on the wall count the gym's day in it.
+  setupRequires: ["timezone"],
 });

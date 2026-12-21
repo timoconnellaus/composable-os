@@ -78,11 +78,12 @@ describe("settings.timezone", () => {
 
   it("takes no input, so no caller asks it for another setting", async () => {
     for (const input of [{ key: "base_currency" }, { keys: ["org_name"] }, { field: "logo" }]) {
-      expect((await refusal(invoke("settings.timezone", input, context(coach)))).code).toBe(
-        "invalid_input",
-      );
       expect(
-        (await refusal(invoke("settings.timezone", input, { principal: customer, db }))).code,
+        (await refusal(invoke("settings.timezone", input as never, context(coach)))).code,
+      ).toBe("invalid_input");
+      expect(
+        (await refusal(invoke("settings.timezone", input as never, { principal: customer, db })))
+          .code,
       ).toBe("invalid_input");
     }
   });

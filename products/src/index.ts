@@ -64,6 +64,8 @@ export {
   type Product,
   type ProductTheme,
   placeForSuggestion,
+  SETUP_REQUIREMENTS,
+  type SetupRequirement,
   sliceOfPlace,
   tabItems,
 } from "./product.ts";

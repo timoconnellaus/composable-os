@@ -161,6 +161,10 @@ The reasons are written elsewhere; read them, do not copy them here.
 `product.ts` names what the mockups drew that has nothing behind it yet, and leaves it to stage 80:
 **Overdue** in Payments, **Mine** and **Unassigned** in Inbox, and Reports' own pages.
 
+A gym set up before 2026-12-22 that never chose a time zone counts in UTC until an admin sets one
+in Settings → General: nothing asks for it yet (the app asks only while setup is open). A bespoke
+copy (`cos product copy gym`) does not carry `setupRequires` yet.
+
 ## Where things live
 
 - `products/gym/product.ts`: packs, menu, words, theme.
@@ -169,6 +173,11 @@ The reasons are written elsewhere; read them, do not copy them here.
   `equipment:location-from-place`, which carries each item's old free-text place into its
   Location (Equipment 0.2.0, `fieldOptions.carry`) once. An equipment item's **Location** is a
   pick-or-add list (the owner, 2026-12-11): never call it a place, which is a menu section.
+- `setupRequires: ["timezone"]` in `product.ts` (the owner, 2026-12-22): the gym's time zone is
+  chosen before setup closes. The setup wizard offers the device's zone on its Organisation step
+  and has no Skip until a zone is chosen; the host refuses `setup.finish` until then. Everything
+  that counts "today" for a gym (Programs for staff, coaches, members and the wall screens) reads
+  that one zone (`settings.timezone`).
 - `products/gym/demo/`: the demo gym (its class program and client programs in `training.ts`).
 - `products/gym/scenarios/`: scenario tests.
 - `products/released.json`: the release's packs per product; a pack a product drops is retired here.

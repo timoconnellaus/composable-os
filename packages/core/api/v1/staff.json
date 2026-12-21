@@ -100945,7 +100945,7 @@
     },
     {
       "name": "setup.finish",
-      "description": "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up later; Settings → General can reopen it). Human admins only.",
+      "description": "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up later; Settings → General can reopen it). Refused while the product requires something not chosen yet (setup.status `needs`: the time zone). Human admins only.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -101004,6 +101004,16 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
             "description": "Records 'Install sample data' created that still exist"
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "timezone"
+              ]
+            },
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
           }
         },
         "required": [
@@ -101011,7 +101021,8 @@
           "step",
           "data",
           "open",
-          "sampleRecords"
+          "sampleRecords",
+          "needs"
         ],
         "additionalProperties": false
       },
@@ -101069,6 +101080,16 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
             "description": "Records 'Install sample data' created that still exist"
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "timezone"
+              ]
+            },
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
           }
         },
         "required": [
@@ -101076,7 +101097,8 @@
           "step",
           "data",
           "open",
-          "sampleRecords"
+          "sampleRecords",
+          "needs"
         ],
         "additionalProperties": false
       },
@@ -101156,6 +101178,16 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
             "description": "Records 'Install sample data' created that still exist"
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "timezone"
+              ]
+            },
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
           }
         },
         "required": [
@@ -101163,7 +101195,8 @@
           "step",
           "data",
           "open",
-          "sampleRecords"
+          "sampleRecords",
+          "needs"
         ],
         "additionalProperties": false
       },
@@ -101221,6 +101254,16 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
             "description": "Records 'Install sample data' created that still exist"
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "timezone"
+              ]
+            },
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
           }
         },
         "required": [
@@ -101228,7 +101271,8 @@
           "step",
           "data",
           "open",
-          "sampleRecords"
+          "sampleRecords",
+          "needs"
         ],
         "additionalProperties": false
       },
@@ -134593,7 +134637,7 @@
     },
     {
       "name": "x.programs.classToday",
-      "description": "A class type's sessions on a date (default today: the gym's day for staff, UTC's for a member), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId: that one class's), with the classes whose number the week lacks in `missing`; a member, who does not read the timetable, gets every session of the week. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A class type's sessions on a date (default today, the gym's day), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId: that one class's), with the classes whose number the week lacks in `missing`; a member, who does not read the timetable, gets every session of the week. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -142282,7 +142326,7 @@
     },
     {
       "name": "x.programs.today",
-      "description": "A person's own sessions on a date (default today: the gym's day for staff, UTC's for a member, so pass the person's local date); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A person's own sessions on a date (default today, the gym's day); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"

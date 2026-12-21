@@ -24,6 +24,7 @@ import {
   PRODUCT_THEMES,
   type Product,
   type ProductTheme,
+  SETUP_REQUIREMENTS,
 } from "@composable-os/products";
 import { productById } from "@composable-os/products/built";
 import { clientScopesHeld, currentClientScope } from "./client-scope.ts";
@@ -102,6 +103,15 @@ export function parseBespokeProduct(value: unknown): Product | string {
   // Its theme, when it names one, is a product theme: never a client's brand (ADR 1041).
   if (product.theme !== undefined && !isProductTheme(product.theme)) {
     return `its theme is not a product theme (${PRODUCT_THEMES.join(", ")})`;
+  }
+  if (
+    product.setupRequires !== undefined &&
+    !(
+      isStrings(product.setupRequires) &&
+      product.setupRequires.every((r) => (SETUP_REQUIREMENTS as readonly string[]).includes(r))
+    )
+  ) {
+    return `its setupRequires is not a list of ${SETUP_REQUIREMENTS.join(", ")}`;
   }
   return product as unknown as Product;
 }
