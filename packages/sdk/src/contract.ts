@@ -124,13 +124,25 @@ interface FieldBase {
    * How a value reads to a person (ADR 0023, amended 2026-11-30): `timeOfDay` or `weekday` on a
    * number (`timeOfDay` also on a text holding `HH:MM`, which the host checks), `order` or
    * `record` (with `refersTo`) on a text holding an id, `region` or `postcode` (with
-   * `countryField`). Storage, validation and filters are the type's.
+   * `countryField`), `address` (with `addressFields`). Storage, validation and filters are the
+   * type's.
    */
   format?: FieldFormat;
   /** With `format: "record"`: the objects whose record the id names. */
   refersTo?: readonly string[];
   /** With a `region` or `postcode` format: this object's `country` field. */
   countryField?: string;
+  /**
+   * With `format: "address"` (ADR 1690): this object's fields that hold the address's other
+   * parts. The field itself is the first line, and the staff app draws them all as one address.
+   */
+  addressFields?: {
+    line2?: string;
+    city?: string;
+    region?: string;
+    postalCode?: string;
+    country?: string;
+  };
   /**
    * A datetime field: the `timezone` field of this object its times are entered and shown in
    * (ADR 0460, amended 2026-12-08). Needed only when the object has two or more; with one, its

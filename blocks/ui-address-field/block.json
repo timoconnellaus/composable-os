@@ -11,6 +11,7 @@
     "ui-field",
     "ui-input",
     "ui-place-inputs",
+    "ui-places",
     "ui-utils"
   ],
   "packages": {}

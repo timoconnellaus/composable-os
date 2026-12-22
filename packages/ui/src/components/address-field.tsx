@@ -7,7 +7,12 @@ import {
   OPTIONAL,
 } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { CountryPicker, PostcodeInput, RegionInput } from "@composable-os/ui/components/place-inputs";
+import {
+  CountryPicker,
+  PostcodeInput,
+  RegionInput,
+} from "@composable-os/ui/components/place-inputs";
+import { COUNTRIES_WITH_ZONES } from "@composable-os/ui/lib/places";
 import { cn } from "@composable-os/ui/lib/utils";
 import * as React from "react";
 
@@ -48,10 +53,22 @@ interface AddressRules {
   /** The ISO codes an address here may be in. */
   countries: readonly string[];
   regionNamesOf(country: string | null | undefined): Readonly<Record<string, string>> | null;
-  postcodeRuleOf(
-    country: string | null | undefined,
-  ): { digits: boolean; example: string } | null;
+  postcodeRuleOf(country: string | null | undefined): { digits: boolean; example: string } | null;
   postcodeProblem(country: string | null | undefined, postcode: string): string | null;
+}
+
+/**
+ * The rules of a client app, which does not hold the host's: `countries` (every country when
+ * none is given), with a state and a postcode typed as they are. The host checks them when the
+ * address is sent.
+ */
+function openAddressRules(countries?: readonly string[]): AddressRules {
+  return {
+    countries: countries?.length ? countries : COUNTRIES_WITH_ZONES,
+    regionNamesOf: () => null,
+    postcodeRuleOf: () => null,
+    postcodeProblem: () => null,
+  };
 }
 
 interface AddressSuggestion {
@@ -101,9 +118,15 @@ function AddressField({
   lookup,
   need,
   businessCountry,
+  without = [],
   disabled,
   className,
 }: {
+  /**
+   * Parts this address does not have where it is kept (a record with no second line): they are
+   * not asked for. A second line a suggestion has then goes in front of the first.
+   */
+  without?: readonly Exclude<keyof AddressValue, "line1">[];
   /** What the address is, when the screen does not say so above it: "Where should we post it?" */
   legend?: string | undefined;
   value: AddressValue;
@@ -224,9 +247,11 @@ function AddressField({
       found.country && rules.countries.includes(found.country)
         ? found.country
         : latest.current.country;
+    const first = found.line1 ?? suggestion.main;
+    const second = found.line2 ?? "";
     const next: AddressValue = {
-      line1: found.line1 ?? suggestion.main,
-      line2: found.line2 ?? "",
+      line1: second && without.includes("line2") ? `${second}, ${first}` : first,
+      line2: without.includes("line2") ? "" : second,
       city: found.city ?? "",
       region: found.region ?? "",
       postalCode: found.postalCode ?? "",
@@ -347,79 +372,81 @@ function AddressField({
             </span>
           </div>
         </Field>
-        <Field className="gap-1" need={part}>
-          <FieldLabel>Address, second line</FieldLabel>
-          <Input
-            autoComplete="address-line2"
-            maxLength={200}
-            value={value.line2}
-            disabled={disabled}
-            onChange={(event) => set({ line2: event.target.value })}
-          />
-        </Field>
-        <div className="grid gap-3 sm:grid-cols-3">
+        {without.includes("line2") ? null : (
           <Field className="gap-1" need={part}>
-            <FieldLabel>{cityLabel(value.country)}</FieldLabel>
+            <FieldLabel>Address, second line</FieldLabel>
             <Input
-              autoComplete="address-level2"
+              autoComplete="address-line2"
               maxLength={200}
-              value={value.city}
+              value={value.line2}
               disabled={disabled}
-              onChange={(event) => set({ city: event.target.value })}
+              onChange={(event) => set({ line2: event.target.value })}
             />
           </Field>
-          <Field className="gap-1" need={part}>
-            <FieldLabel>State or region</FieldLabel>
-            <RegionInput
-              country={value.country || null}
-              regions={rules.regionNamesOf(value.country)}
-              value={value.region || null}
-              onValueChange={(region) => set({ region: region ?? "" })}
-              disabled={disabled}
-            />
-          </Field>
-          <Field className="gap-1" need={part}>
-            <FieldLabel>Postcode</FieldLabel>
-            <PostcodeInput
-              value={value.postalCode || null}
-              onValueChange={(postalCode) => set({ postalCode: postalCode ?? "" })}
-              digits={postcodeRule?.digits ?? false}
-              example={postcodeRule?.example}
-              problem={
-                value.postalCode ? rules.postcodeProblem(value.country, value.postalCode) : null
-              }
-              disabled={disabled}
-            />
-          </Field>
+        )}
+        <div className="grid gap-3 sm:grid-cols-3">
+          {without.includes("city") ? null : (
+            <Field className="gap-1" need={part}>
+              <FieldLabel>{cityLabel(value.country)}</FieldLabel>
+              <Input
+                autoComplete="address-level2"
+                maxLength={200}
+                value={value.city}
+                disabled={disabled}
+                onChange={(event) => set({ city: event.target.value })}
+              />
+            </Field>
+          )}
+          {without.includes("region") ? null : (
+            <Field className="gap-1" need={part}>
+              <FieldLabel>State or region</FieldLabel>
+              <RegionInput
+                country={value.country || null}
+                regions={rules.regionNamesOf(value.country)}
+                value={value.region || null}
+                onValueChange={(region) => set({ region: region ?? "" })}
+                disabled={disabled}
+              />
+            </Field>
+          )}
+          {without.includes("postalCode") ? null : (
+            <Field className="gap-1" need={part}>
+              <FieldLabel>Postcode</FieldLabel>
+              <PostcodeInput
+                value={value.postalCode || null}
+                onValueChange={(postalCode) => set({ postalCode: postalCode ?? "" })}
+                digits={postcodeRule?.digits ?? false}
+                example={postcodeRule?.example}
+                problem={
+                  value.postalCode ? rules.postcodeProblem(value.country, value.postalCode) : null
+                }
+                disabled={disabled}
+              />
+            </Field>
+          )}
         </div>
-        <Field
-          className="gap-1"
-          {...(required ? { need: "required", missing: "Choose a country" } : {})}
-        >
-          <FieldLabel>Country</FieldLabel>
-          <CountryPicker
-            countries={rules.countries}
-            value={value.country || null}
-            // A state is its country's: a change of country does not keep it.
-            onValueChange={(country) =>
-              set((country ?? "") === value.country ? {} : { country: country ?? "", region: "" })
-            }
-            businessCountry={businessCountry}
-            allowEmpty={!required}
-            disabled={disabled}
-          />
-        </Field>
+        {without.includes("country") ? null : (
+          <Field
+            className="gap-1"
+            {...(required ? { need: "required", missing: "Choose a country" } : {})}
+          >
+            <FieldLabel>Country</FieldLabel>
+            <CountryPicker
+              countries={rules.countries}
+              value={value.country || null}
+              // A state is its country's: a change of country does not keep it.
+              onValueChange={(country) =>
+                set((country ?? "") === value.country ? {} : { country: country ?? "", region: "" })
+              }
+              businessCountry={businessCountry}
+              allowEmpty={!required}
+              disabled={disabled}
+            />
+          </Field>
+        )}
       </FieldGroup>
     </FieldSet>
   );
-}
-
-/** One line for an address: "Level 1, 2 George St, Sydney NSW 2000, AU". */
-function formatAddress(address: Partial<{ [K in keyof AddressValue]: string | null }>): string {
-  const place = [address.city, [address.region, address.postalCode].filter(Boolean).join(" ")]
-    .filter(Boolean)
-    .join(" ");
-  return [address.line1, address.line2, place, address.country].filter(Boolean).join(", ");
 }
 
 export {
@@ -429,5 +456,5 @@ export {
   type AddressSuggestion,
   type AddressValue,
   EMPTY_ADDRESS,
-  formatAddress,
+  openAddressRules,
 };

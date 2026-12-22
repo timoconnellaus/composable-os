@@ -56,7 +56,10 @@ describe("address.suggest and address.pick", () => {
     const ctx = context(admin, { addresses: fake() });
     const found = await suggest("12 smith", ctx);
     expect(found.status).toBe("ok");
-    expect(found.suggestions.map((s) => s.main)).toEqual(["12 Smith Street", "Unit 5, 12 Smith Road"]);
+    expect(found.suggestions.map((s) => s.main)).toEqual([
+      "12 Smith Street",
+      "Unit 5, 12 Smith Road",
+    ]);
     const picked = await run<Picked>(
       "address.pick",
       { id: found.suggestions[0]?.id, session: SESSION },
@@ -99,7 +102,9 @@ describe("address.suggest and address.pick", () => {
     });
     const ctx = context(admin, { addresses: fake() });
     expect((await suggest("down the road", ctx)).status).toBe("unavailable");
-    expect(await run<Picked>("address.pick", { id: "not-one-of-ours", session: SESSION }, ctx)).toEqual({
+    expect(
+      await run<Picked>("address.pick", { id: "not-one-of-ours", session: SESSION }, ctx),
+    ).toEqual({
       status: "unavailable",
       address: null,
     });
@@ -139,7 +144,10 @@ describe("address.suggest and address.pick", () => {
 
   it("holds the day's limit, gives outside callers half, and tells the admins once", async () => {
     const lookup = fake({ dailyLimit: 4 });
-    const visitor = outside(PUBLIC, { addresses: lookup, clientAddress: { key: "v", shared: false } });
+    const visitor = outside(PUBLIC, {
+      addresses: lookup,
+      clientAddress: { key: "v", shared: false },
+    });
     const staff = context(admin, { addresses: lookup });
     expect((await suggest("12 smith", visitor)).status).toBe("ok");
     expect((await suggest("12 smith", visitor)).status).toBe("ok");
@@ -206,7 +214,11 @@ describe("the Google provider", () => {
         ],
       });
     });
-    const found = await provider.suggest({ input: "12 smith", session: SESSION, countries: ["AU"] });
+    const found = await provider.suggest({
+      input: "12 smith",
+      session: SESSION,
+      countries: ["AU"],
+    });
     expect(found).toEqual([
       { id: "ChIJ_abc-123", main: "12 Smith St", detail: "Richmond VIC, Australia" },
     ]);
@@ -235,14 +247,16 @@ describe("the Google provider", () => {
     expect(second?.url).toBe(
       `https://places.googleapis.com/v1/places/ChIJ_abc-123?sessionToken=${SESSION}`,
     );
-    expect((second?.init.headers as Record<string, string>)["x-goog-fieldmask"]).toBe(
+    expect(((second?.init.headers ?? {}) as Record<string, string>)["x-goog-fieldmask"]).toBe(
       "addressComponents",
     );
   });
 
   it("answers null, never throws, when Google refuses, is down or answers oddly", async () => {
     const refused = googleAddressProvider("k", async () => new Response("no", { status: 403 }));
-    expect(await refused.suggest({ input: "12 smith", session: SESSION, countries: [] })).toBeNull();
+    expect(
+      await refused.suggest({ input: "12 smith", session: SESSION, countries: [] }),
+    ).toBeNull();
     expect(await refused.pick("ChIJ_abc", SESSION)).toBeNull();
     const down = googleAddressProvider("k", async () => {
       throw new Error("network");

@@ -1465,6 +1465,7 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.format ? { format: def.format } : {}),
     ...(def.refersTo ? { refersTo: [...def.refersTo] } : {}),
     ...(def.countryField ? { countryField: def.countryField } : {}),
+    ...(def.addressFields ? { addressFields: { ...def.addressFields } } : {}),
     ...(def.zoneField ? { zoneField: def.zoneField } : {}),
     ...(def.snapshotOf ? { snapshotOf: def.snapshotOf } : {}),
     ...(field.type === "formula"

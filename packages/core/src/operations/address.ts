@@ -23,11 +23,7 @@
 // What is typed is never written down: not in the audit log (`redact`), a log line or the count.
 import { sql } from "kysely";
 import { z } from "zod";
-import {
-  ADDRESS_TOKEN,
-  type AddressLookup,
-  PUBLIC_ADDRESS_SHARE,
-} from "../addresses/lookup.ts";
+import { ADDRESS_TOKEN, type AddressLookup, PUBLIC_ADDRESS_SHARE } from "../addresses/lookup.ts";
 import { isCountryCode } from "../fields/places.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";

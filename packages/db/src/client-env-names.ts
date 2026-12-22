@@ -211,9 +211,13 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   STREAM_FAKE: SHARED("a test flag"),
   // The address lookup (ADR 1690): one key for the host, and Google keeps nothing of a client
   // between calls; each client's day count is in its own database, its rate count under its own key.
-  GOOGLE_MAPS_API_KEY: SHARED("the host's key for a lookup that keeps nothing of a client between calls"),
+  GOOGLE_MAPS_API_KEY: SHARED(
+    "the host's key for a lookup that keeps nothing of a client between calls",
+  ),
   ADDRESS_LOOKUP_FAKE: SHARED("a test flag"),
-  ADDRESS_LOOKUP_DAILY_LIMIT: SHARED("a number: the same day limit for every client, counted in each client's own database"),
+  ADDRESS_LOOKUP_DAILY_LIMIT: SHARED(
+    "a number: the same day limit for every client, counted in each client's own database",
+  ),
   COS_TEST_ENVIRONMENT: SHARED(
     "a test flag (local development; ADR 1060): read only where no client scope is held, a client's comes from its stamp",
   ),

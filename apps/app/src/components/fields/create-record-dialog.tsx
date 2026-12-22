@@ -24,6 +24,7 @@ import { type ObjectInfo, recordErrorMessage } from "#/lib/schema";
 import { useRecordZones } from "#/lib/use-record-zones";
 import { callOperation } from "#/server/call-operation";
 import { FieldEditor } from "./field-widgets.tsx";
+import { addressMembers, addressPartsOf, RecordAddress } from "./record-address.tsx";
 
 /** The submit button's words: the job ("Give a ticket"), or "Create" for a "New …" label. */
 /** The field types whose value is picked from a set: a missed one says "Choose …". */
@@ -71,6 +72,7 @@ export function CreateRecordDialog({
     return field ? [field] : [];
   });
   const narrow = form?.narrow ?? {};
+  const addressLines = addressMembers(fields);
   // Declared defaults show in the form; a default an admin's setting chooses is left to the host.
   const initial = () =>
     Object.fromEntries(
@@ -160,67 +162,78 @@ export function CreateRecordDialog({
             <DialogTitle>{form?.label ?? `New ${object.label.toLowerCase()}`}</DialogTitle>
             {form?.help && <DialogDescription>{form.help}</DialogDescription>}
           </DialogHeader>
-          {fields.map((field) => (
-            <Field
-              key={field.name}
-              className="grid gap-1.5"
-              // Each field's need is the object's own setting (screen standard E2). A tick box is
-              // neither, and a title the object names itself may be left blank.
-              need={
-                field.type === "checkbox"
-                  ? undefined
-                  : field.required && !(namedFrom && field.name === object.titleField)
-                    ? "required"
-                    : "optional"
-              }
-              missing={missingWords(field.label, PICKED.has(field.type) ? "choose" : "add")}
-              empty={blank(values[field.name])}
-            >
-              <FieldLabel htmlFor={`new-${field.name}`}>{field.label}</FieldLabel>
-              <FieldEditor
-                id={`new-${field.name}`}
-                object={object.name}
+          {fields.map((field) =>
+            // An address is drawn once, as the one address field, in its first line's place.
+            addressLines.has(field.name) ? null : addressPartsOf(field) ? (
+              <RecordAddress
+                key={field.name}
                 field={field}
-                value={values[field.name] ?? null}
                 values={values}
-                onChange={(value) =>
-                  setValues((v) => {
-                    // A choice another field narrowed is cleared when that field changes.
-                    const cleared = Object.entries(narrow)
-                      .filter(([, by]) => Object.values(by).includes(field.name))
-                      .map(([dependent]) => [dependent, null]);
-                    // A changed zone keeps the clock time of each time it governs (COS-59).
-                    const kept =
-                      field.fieldType === "timezone"
-                        ? keepClockTimes(object.fields, v, field.name, value, zones.fallback)
-                        : {};
-                    return {
-                      ...v,
-                      ...Object.fromEntries(cleared),
-                      ...kept,
-                      [field.name]: value,
-                    };
-                  })
-                }
-                where={
-                  narrow[field.name]
-                    ? Object.fromEntries(
-                        Object.entries(narrow[field.name] ?? {}).map(([theirs, ours]) => [
-                          theirs,
-                          values[ours] ?? null,
-                        ]),
-                      )
-                    : undefined
-                }
-                {...(field.type === "datetime" ? { zone: zones.zoneOf(field) } : {})}
+                required={field.required}
+                onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
               />
-              {namedFrom && field.name === object.titleField && (
-                <p className="text-xs text-muted-foreground">
-                  Leave blank to name it after the {namedFrom}.
-                </p>
-              )}
-            </Field>
-          ))}
+            ) : (
+              <Field
+                key={field.name}
+                className="grid gap-1.5"
+                // Each field's need is the object's own setting (screen standard E2). A tick box is
+                // neither, and a title the object names itself may be left blank.
+                need={
+                  field.type === "checkbox"
+                    ? undefined
+                    : field.required && !(namedFrom && field.name === object.titleField)
+                      ? "required"
+                      : "optional"
+                }
+                missing={missingWords(field.label, PICKED.has(field.type) ? "choose" : "add")}
+                empty={blank(values[field.name])}
+              >
+                <FieldLabel htmlFor={`new-${field.name}`}>{field.label}</FieldLabel>
+                <FieldEditor
+                  id={`new-${field.name}`}
+                  object={object.name}
+                  field={field}
+                  value={values[field.name] ?? null}
+                  values={values}
+                  onChange={(value) =>
+                    setValues((v) => {
+                      // A choice another field narrowed is cleared when that field changes.
+                      const cleared = Object.entries(narrow)
+                        .filter(([, by]) => Object.values(by).includes(field.name))
+                        .map(([dependent]) => [dependent, null]);
+                      // A changed zone keeps the clock time of each time it governs (COS-59).
+                      const kept =
+                        field.fieldType === "timezone"
+                          ? keepClockTimes(object.fields, v, field.name, value, zones.fallback)
+                          : {};
+                      return {
+                        ...v,
+                        ...Object.fromEntries(cleared),
+                        ...kept,
+                        [field.name]: value,
+                      };
+                    })
+                  }
+                  where={
+                    narrow[field.name]
+                      ? Object.fromEntries(
+                          Object.entries(narrow[field.name] ?? {}).map(([theirs, ours]) => [
+                            theirs,
+                            values[ours] ?? null,
+                          ]),
+                        )
+                      : undefined
+                  }
+                  {...(field.type === "datetime" ? { zone: zones.zoneOf(field) } : {})}
+                />
+                {namedFrom && field.name === object.titleField && (
+                  <p className="text-xs text-muted-foreground">
+                    Leave blank to name it after the {namedFrom}.
+                  </p>
+                )}
+              </Field>
+            ),
+          )}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel

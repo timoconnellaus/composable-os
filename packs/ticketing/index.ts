@@ -109,7 +109,18 @@ export default defineExtension({
           countryField: "taxCountry",
         },
         taxCity: { type: "text", label: "City (for tax)" },
-        taxAddress: { type: "text", label: "Street address (for tax)" },
+        // Drawn as the one address field (ADR 1690), with the tax fields above as its parts.
+        taxAddress: {
+          type: "text",
+          label: "Street address (for tax)",
+          format: "address",
+          addressFields: {
+            city: "taxCity",
+            region: "taxRegion",
+            postalCode: "taxPostcode",
+            country: "taxCountry",
+          },
+        },
         description: { type: "longText", label: "Description" },
         image: { type: "url", label: "Image" },
         status: {

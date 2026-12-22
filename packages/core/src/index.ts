@@ -37,6 +37,7 @@ export {
   loadAccountingSettings,
   loadMapping,
 } from "./accounting/settings.ts";
+export * from "./addresses/lookup.ts";
 export * from "./adjudicator/agreement.ts";
 export * from "./adjudicator/review.ts";
 export * from "./adjudicator/reviewers.ts";
@@ -203,7 +204,6 @@ export * from "./ids.ts";
 // The shared inbox's writers (stage 36, ADR 0740): the host's own code writes conversations and
 // their messages (the inbound hook, chat, the fake provider's development route).
 export { messageStatements, newConversationStatement } from "./inbox/index.ts";
-export * from "./addresses/lookup.ts";
 export * from "./intake/links.ts";
 export * from "./intake/runtime.ts";
 export * from "./integrations/catalogue.ts";

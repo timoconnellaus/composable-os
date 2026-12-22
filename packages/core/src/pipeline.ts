@@ -11,6 +11,7 @@ import { type CrmDb, databaseOf, jsonColumn, type ReviewSource } from "@composab
 import { ruleCode } from "@composable-os/db/errors";
 import { checkGrant } from "@composable-os/sdk";
 import { type Compilable, type CompiledQuery, sql } from "kysely";
+import type { AddressLookup } from "./addresses/lookup.ts";
 import { ADJUDICATOR_PRINCIPAL } from "./adjudicator/review.ts";
 import type { AiEnv } from "./ai/client.ts";
 import { embeddingQueueStatement, SELF_ENQUEUEING } from "./ai/embedding.ts";
@@ -79,7 +80,6 @@ import {
 } from "./gate.ts";
 import { guessCounter, tellAdmins } from "./guesses.ts";
 import { findProvisionalIds, newId } from "./ids.ts";
-import type { AddressLookup } from "./addresses/lookup.ts";
 import type { IntakeRuntime } from "./intake/runtime.ts";
 import type { BlobStore, IntegrationRuntime } from "./integrations/runtime.ts";
 import type { HostMail } from "./invites.ts";

@@ -36,11 +36,16 @@ import {
   refusalWords,
 } from "@composable-os/pack-shop/client";
 import { type FormEvent, useEffect, useState } from "react";
+import {
+  AddressField,
+  type AddressLookup,
+  type AddressRules,
+  openAddressRules,
+} from "../ui-address-field/address-field.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -85,27 +90,12 @@ function wholeAddress(form: AddressForm): PostalAddress | null {
   return out;
 }
 
-// Each field's need is the host's (deliveryAddressSchema): a name and a first line are all it
-// asks for; `missing` is what a required one says when it is left empty (screen standard E2).
-const ADDRESS_FIELDS: {
-  key: keyof AddressForm;
-  label: string;
-  autoComplete: string;
-  missing?: string;
-}[] = [
-  { key: "name", label: "Name", autoComplete: "name", missing: "Add a name" },
-  { key: "line1", label: "Address", autoComplete: "address-line1", missing: "Add an address" },
-  { key: "line2", label: "Address, second line", autoComplete: "address-line2" },
-  { key: "city", label: "Town or city", autoComplete: "address-level2" },
-  { key: "region", label: "State", autoComplete: "address-level1" },
-  { key: "postcode", label: "Postcode", autoComplete: "postal-code" },
-];
-
 /**
  * Checkout. `signedIn`: the buyer is a signed-in customer (no email asked). `returnUrl`: the
  * page the provider sends them back to, on one of the deployment's allowed sites; it gets the
  * order (and a guest's token) from `onStarted`, called before they leave. `agreements`: for what
- * must be agreed to first, shown inline; without it, the refusal is only named.
+ * must be agreed to first, shown inline; without it, the refusal is only named. `addresses`: the
+ * host's lookup for the post address.
  */
 export function Checkout({
   shop,
@@ -114,7 +104,16 @@ export function Checkout({
   returnUrl,
   onStarted,
   basketHref = "/basket",
+  addresses,
+  rules,
 }: {
+  /**
+   * The host's address lookup (`addressLookupOf(api)` from `@composable-os/client`): the address
+   * suggests as it is typed. Left out, it is typed in full.
+   */
+  addresses?: AddressLookup | undefined;
+  /** The host's rules for states and postcodes, where the app holds them; else any are typed. */
+  rules?: AddressRules | undefined;
   shop: CheckoutHooks;
   agreements?: CheckoutAgreements;
   signedIn: boolean;
@@ -308,37 +307,33 @@ export function Checkout({
             Where should we post it?
           </FieldLegend>
           <FieldGroup className="gap-3">
-            {ADDRESS_FIELDS.map((f) => (
-              <Field
-                key={f.key}
-                className="gap-1"
-                need={f.missing ? "required" : "optional"}
-                missing={f.missing ?? ""}
-              >
-                <FieldLabel htmlFor={`address-${f.key}`}>{f.label}</FieldLabel>
-                <Input
-                  id={`address-${f.key}`}
-                  autoComplete={f.autoComplete}
-                  value={form[f.key]}
-                  onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
-                />
-              </Field>
-            ))}
-            <Field
-              need="required"
-              missing="Add a country, as two letters"
-              className="max-w-40 gap-1"
-            >
-              <FieldLabel htmlFor="address-country">Country</FieldLabel>
+            <Field className="gap-1" need="required" missing="Add a name">
+              <FieldLabel htmlFor="address-name">Name</FieldLabel>
               <Input
-                id="address-country"
-                autoComplete="country"
-                maxLength={2}
-                value={form.country}
-                onChange={(e) => setForm({ ...form, country: e.target.value.toUpperCase() })}
+                id="address-name"
+                autoComplete="name"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
-              <FieldDescription>Two letters, e.g. AU.</FieldDescription>
             </Field>
+            {/* The one address field (ADR 1690). What the host asks for is a first line and a
+                country (deliveryAddressSchema); it looks only where this delivery posts to. */}
+            <AddressField
+              need="required"
+              value={{
+                line1: form.line1,
+                line2: form.line2,
+                city: form.city,
+                region: form.region,
+                postalCode: form.postcode,
+                country: form.country,
+              }}
+              onValueChange={({ postalCode, ...parts }) =>
+                setForm({ ...form, ...parts, postcode: postalCode })
+              }
+              rules={rules ?? openAddressRules(option.countries)}
+              lookup={addresses}
+            />
           </FieldGroup>
         </FieldSet>
       ) : null}

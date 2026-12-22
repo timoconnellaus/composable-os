@@ -133,7 +133,9 @@ export function partsFromGoogle(components: unknown): AddressParts | null {
       long.sublocality_level_1 ??
       long.administrative_area_level_2 ??
       null,
-    region: state ? (regionCodeOf(country, state) ?? long.administrative_area_level_1 ?? state) : null,
+    region: state
+      ? (regionCodeOf(country, state) ?? long.administrative_area_level_1 ?? state)
+      : null,
     postalCode: long.postal_code ?? null,
     country,
   };
@@ -175,7 +177,10 @@ export function googleAddressProvider(key: string, fetcher: typeof fetch = fetch
           placePrediction?: {
             placeId?: unknown;
             text?: { text?: unknown };
-            structuredFormat?: { mainText?: { text?: unknown }; secondaryText?: { text?: unknown } };
+            structuredFormat?: {
+              mainText?: { text?: unknown };
+              secondaryText?: { text?: unknown };
+            };
           };
         }[]) {
           const place = suggestion?.placePrediction;
@@ -259,7 +264,10 @@ export function fakeAddressProvider(): AddressProvider {
   return {
     attribution: null,
     async suggest({ input, countries }) {
-      const words = input.toLowerCase().split(/[\s,]+/).filter(Boolean);
+      const words = input
+        .toLowerCase()
+        .split(/[\s,]+/)
+        .filter(Boolean);
       if (words.includes("down")) return null;
       return FAKE_ADDRESSES.filter((a) => {
         if (countries.length && !countries.includes(a.country ?? "")) return false;

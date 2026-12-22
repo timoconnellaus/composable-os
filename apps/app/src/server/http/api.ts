@@ -20,8 +20,9 @@
 // Every call goes through `coreInvoker`, which is `invoke()`. A customer's or the public's call
 // gets an outside context: a principal and the database for the pipeline, never a staff user.
 // The screens this build holds, for screens.mine (stage 47).
-import { addressLookupEntry } from "../addresses.ts";
+
 import { callerAddress, stampCallerAddress } from "@composable-os/core";
+import { addressLookupEntry } from "../addresses.ts";
 import "../built-screens.ts";
 import {
   addressKey,

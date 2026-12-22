@@ -1,6 +1,7 @@
 // Cards that show and edit extension fields with the field widgets: one card of fields with an
 // Edit mode (saved through record.update), the details cards of extension records, and the
 // "extension fields on a core record" cards, one per extension.
+
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
@@ -24,6 +25,7 @@ import {
 import { stateMoves } from "#/lib/states";
 import { useRecordZones } from "#/lib/use-record-zones";
 import { FieldDisplay, FieldEditor } from "./field-widgets.tsx";
+import { addressMembers, addressPartsOf, RecordAddress } from "./record-address.tsx";
 
 export interface FieldsCardProps {
   title: string;
@@ -60,6 +62,8 @@ export function FieldsCard({
   const [draft, setDraft] = useState<Record<string, unknown>>({});
   const update = useOpMutation("record.update", { invalidates: ["record.", "schema."] });
   const editable = fields.filter((f) => !f.readOnly);
+  // The other parts of an address among the editable fields: its first line draws them.
+  const addressLines = addressMembers(editable);
   // The state field offers only where the record may move from here (ADR 1050, ADR 0425): the
   // moves staff make by an edit. Never a free choice of every state; the host refuses the rest.
   const moves = stateMoves(info, values);
@@ -117,25 +121,35 @@ export function FieldsCard({
       <CardContent>
         {editing ? (
           <form className="grid gap-3" onSubmit={save}>
-            {fields.map((field) => (
-              <Field key={field.name} className="grid gap-1.5">
-                <FieldLabel htmlFor={`f-${field.name}`}>{field.label}</FieldLabel>
-                {moves && field.name === moves.field && moves.to.length < 2 ? (
-                  <FieldDisplay field={field} value={values[field.name]} {...zoneProps(field)} />
-                ) : (
-                  <FieldEditor
-                    id={`f-${field.name}`}
-                    object={object}
-                    field={field}
-                    value={field.readOnly ? values[field.name] : draft[field.name]}
-                    values={{ ...values, ...draft }}
-                    onChange={(value) => change(field, value)}
-                    only={moves && field.name === moves.field ? moves.to : undefined}
-                    {...zoneProps(field)}
-                  />
-                )}
-              </Field>
-            ))}
+            {fields.map((field) =>
+              // An address is edited once, as the one address field, in its first line's place.
+              addressLines.has(field.name) ? null : addressPartsOf(field) && !field.readOnly ? (
+                <RecordAddress
+                  key={field.name}
+                  field={field}
+                  values={{ ...values, ...draft }}
+                  onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+                />
+              ) : (
+                <Field key={field.name} className="grid gap-1.5">
+                  <FieldLabel htmlFor={`f-${field.name}`}>{field.label}</FieldLabel>
+                  {moves && field.name === moves.field && moves.to.length < 2 ? (
+                    <FieldDisplay field={field} value={values[field.name]} {...zoneProps(field)} />
+                  ) : (
+                    <FieldEditor
+                      id={`f-${field.name}`}
+                      object={object}
+                      field={field}
+                      value={field.readOnly ? values[field.name] : draft[field.name]}
+                      values={{ ...values, ...draft }}
+                      onChange={(value) => change(field, value)}
+                      only={moves && field.name === moves.field ? moves.to : undefined}
+                      {...zoneProps(field)}
+                    />
+                  )}
+                </Field>
+              ),
+            )}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
                 Cancel
