@@ -162,6 +162,61 @@ describe("making a record by hand (ADR 1050)", () => {
   });
 });
 
+describe("weekly times asked as rows (ADR 1050, amended 2026-12-17)", () => {
+  const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  const lesson = (byHand: Record<string, unknown>, options = days) =>
+    validateManifest(
+      toManifest(
+        defineExtension({
+          id: "school",
+          version: "1.0.0",
+          contractVersion: 1,
+          tools: { grant },
+          objects: {
+            lesson: {
+              label: "Lesson",
+              plural: "Lessons",
+              titleField: "name",
+              fields: {
+                name: { type: "text", label: "Name", required: true },
+                on: {
+                  type: "multiSelect",
+                  label: "Days",
+                  required: true,
+                  options: options.map((value) => ({ value, label: value })),
+                },
+                at: { type: "text", label: "Starts", format: "timeOfDay", required: true },
+                minutes: { type: "number", label: "Minutes", required: true },
+              },
+              byHand: { label: "New lesson", fields: ["name", "on", "at", "minutes"], ...byHand },
+            } as never,
+          },
+        }),
+      ),
+    )
+      .issues.filter((i) => i.path.includes("byHand.times"))
+      .map((i) => `${i.path}: ${i.message}`);
+  const times = { weekdays: "on", time: "at", length: "minutes" };
+
+  it("takes the days, the time and the minutes the form asks", () => {
+    expect(lesson({ times })).toEqual([]);
+  });
+
+  it("refuses a field the form does not ask or of another kind, and a tool", () => {
+    expect(lesson({ times: { weekdays: "at", time: "name", length: "nope" } })).toEqual([
+      'objects.lesson.byHand.times.weekdays: "at" must be a multiSelect of the seven days, mon, tue, wed, thu, fri, sat, sun',
+      'objects.lesson.byHand.times.time: "name" must be a text field with format "timeOfDay"',
+      'objects.lesson.byHand.times.length: "nope" is not a field the form asks',
+    ]);
+    expect(lesson({ times }, days.slice(0, 5))).toHaveLength(1);
+    expect(
+      lesson({ times, tool: { name: "grant", input: { name: "kindId" }, made: "passId" } }),
+    ).toEqual([
+      "objects.lesson.byHand.times: Each row is a record of its own: a form a tool backs has no `times`",
+    ]);
+  });
+});
+
 describe("a region or postcode asked by hand (ADR 0023, note of 2026-12-01)", () => {
   const place = (fields: string[]) =>
     validateManifest(

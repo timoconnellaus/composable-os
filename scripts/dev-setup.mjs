@@ -206,7 +206,22 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   const { ensureContainer, prepareDevPostgres } = await import("./dev-postgres.mjs");
   ensureContainer();
   const schema = process.env.CI ? null : devSchemaName(root, "dev");
-  if (schema) await prepareDevPostgres({ url: devPostgresUrl(process.env), schema });
+  if (schema) {
+    const url = devPostgresUrl(process.env);
+    const { built } = await prepareDevPostgres({ url, schema });
+    // A schema built now opens on the setup wizard (core_setup is `pending` in the baseline's
+    // seeds). Local dev starts past it, as if the admin chose "Skip setup" (Settings → General
+    // reopens it); COS_DEV_WIZARD=1 keeps it, to work on the wizard itself.
+    if (built && process.env.COS_DEV_WIZARD !== "1") {
+      const { runSql } = await import("./dev-postgres.mjs");
+      await runSql({
+        url,
+        schema,
+        sql: "UPDATE core_setup SET status = 'skipped', completed_at = now() WHERE id = 1 AND status = 'pending'",
+      });
+      console.log("setup wizard skipped (COS_DEV_WIZARD=1 keeps it)");
+    }
+  }
   console.log(`local dev on Postgres${schema ? `: schema ${schema}` : ""}`);
 }
 
@@ -239,6 +254,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       "display.ts",
       "exercise-options.ts",
       "timetable.ts",
+      "library.ts",
     ].map((file) => [file, readFileSync(join(root, "packs/programs", file), "utf8")]),
   );
   // And Courses (stage 42), which requires Programs, the same way, for its e2e specs.
@@ -360,14 +376,38 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
     "shop",
     "jobs",
   ];
+  const { host } = await import("../hosts/active.ts");
+  const { loadCatalogue } = await import("../packages/product/src/node.ts");
+  const catalogue = await loadCatalogue();
+  // - Product-shaped (COS_DEV_PRODUCT=gym pnpm dev): the app and the runner run that product (its
+  //   COS_PRODUCT and label, vite.config.ts) and the runner installs its packs at boot, as a
+  //   deployed client of it does. Remembered in .wrangler/cos-product, so a later plain `pnpm dev`
+  //   in this checkout stays on it; COS_DEV_PRODUCT=none goes back to the fixture.
+  const productFile = join(root, "apps/app/.wrangler/cos-product");
+  // The e2e suite's server (COS_E2E_DEV_SERVER) and CI never take a remembered product.
+  const e2e = process.env.COS_E2E_DEV_SERVER === "1" || Boolean(process.env.CI);
+  const askedProduct = process.env.COS_DEV_PRODUCT?.trim();
+  const devProduct =
+    askedProduct === "none"
+      ? ""
+      : askedProduct ||
+        (!e2e && existsSync(productFile) ? readFileSync(productFile, "utf8").trim() : "");
+  if (devProduct && !catalogue.products[devProduct]) {
+    throw new Error(
+      `COS_DEV_PRODUCT=${devProduct}: no such product (${Object.keys(catalogue.products).join(", ")})`,
+    );
+  }
+  if (!e2e) {
+    mkdirSync(dirname(productFile), { recursive: true });
+    writeFileSync(productFile, devProduct);
+  }
+  if (devProduct) console.log(`local product: ${devProduct} (COS_DEV_PRODUCT=none to leave it)`);
   const chosenPacks = (process.env.COS_DEV_PACKS ?? "")
     .split(",")
     .map((p) => p.trim())
     .filter(Boolean);
-  const { host } = await import("../hosts/active.ts");
-  const { loadCatalogue } = await import("../packages/product/src/node.ts");
-  const productPacks =
-    (await loadCatalogue()).products[host.defaultProduct ?? ""]?.packs ?? host.packs;
+  if (!chosenPacks.length && devProduct) chosenPacks.push(...catalogue.products[devProduct].packs);
+  const productPacks = catalogue.products[host.defaultProduct ?? ""]?.packs ?? host.packs;
   const devPacks = chosenPacks.length
     ? chosenPacks
     : productPacks.filter((id) => !DEV_ORG_PACKS.includes(id));
@@ -375,7 +415,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   mkdirSync(dirname(packsFile), { recursive: true });
   writeFileSync(packsFile, devPacks.join(","));
   console.log(
-    `local runner: COS_PACKS=${devPacks.join(",")}${chosenPacks.length ? " (COS_DEV_PACKS)" : ""}`,
+    `local runner: COS_PACKS=${devPacks.join(",")}${process.env.COS_DEV_PACKS?.trim() ? " (COS_DEV_PACKS)" : devProduct ? ` (${devProduct})` : ""}`,
   );
   const asOrgExtension = (id) => !devPacks.includes(id);
   const text = JSON.stringify({

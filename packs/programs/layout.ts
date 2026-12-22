@@ -22,8 +22,8 @@
 // (a ref the host checks is a live `programs.exercise`) with typed sets (reps, time or a hold,
 // with load in kilograms or as a percentage of the person's one-rep max, tempo and rest), a
 // free-text note in the coach's words, and optionally its target as
-// the coach writes it (8-12 sec, legs as straight as possible), shown as written. An item may have
-// a name (L sit to planche); a block its rounds and its loading as the coach writes them. A note
+// the coach writes it (20-30 sec, knees soft), shown as written. An item may have
+// a name (Squat to lunge); a block its rounds and its loading as the coach writes them. A note
 // on a session, block, item or level is for coaches only unless marked `members: true`; the host
 // removes the others from what a member reads.
 //
@@ -38,6 +38,7 @@
 import type {
   DocumentNode,
   DocumentObjectNode,
+  DocumentRuleSpec,
   DocumentSchema,
   DocumentUnionNode,
 } from "@composable-os/sdk";
@@ -172,8 +173,7 @@ const PRESCRIPTION: DocumentObjectNode = {
       type: "text",
       max: 300,
       optional: true,
-      description:
-        "The coach's wording beside the numbers, which members see: legs as straight as possible",
+      description: "The coach's wording beside the numbers, which members see: knees soft",
     },
     eachSide: { type: "boolean", optional: true, description: "Done on each side: 8 each side" },
     byRound: {
@@ -195,7 +195,7 @@ const PRESCRIPTION: DocumentObjectNode = {
       optional: true,
       description:
         "The prescription as the coach writes it, shown as written on the wall and to members: " +
-        "8-12 sec (legs as straight as possible), 3 reps with a 5 sec hold each rep. The sets " +
+        "20-30 sec (knees soft), 4 reps with a 6 sec hold each rep. The sets " +
         "stay the numbers a set is logged against. Empty: no target shown here (a level that is " +
         "only a choice of set-up, the movement's own target applying).",
     },
@@ -331,7 +331,7 @@ const ITEM: DocumentUnionNode = {
           type: "text",
           max: 80,
           optional: true,
-          description: "The movement's name, shown above it: L sit to planche",
+          description: "The movement's name, shown above it: Squat to lunge",
         },
         exercises: EXERCISES(1),
         notes: NOTES,
@@ -347,7 +347,7 @@ const ITEM: DocumentUnionNode = {
           type: "text",
           max: 80,
           optional: true,
-          description: "The movement's name, shown above it: L sit to planche",
+          description: "The movement's name, shown above it: Squat to lunge",
         },
         exercises: {
           ...EXERCISES(1),
@@ -474,8 +474,8 @@ const BLOCK: DocumentObjectNode = {
       max: 160,
       optional: true,
       description:
-        "The rounds as the coach writes them, shown as written: Approx 4-7 rounds, 1-3 rounds " +
-        "depending on time. `rounds` stays the number a set is counted against.",
+        "The rounds as the coach writes them, shown as written: About 3-5 rounds, 2-4 rounds " +
+        "if time allows. `rounds` stays the number a set is counted against.",
     },
     loading: {
       type: "text",
@@ -483,10 +483,12 @@ const BLOCK: DocumentObjectNode = {
       multiline: true,
       optional: true,
       description:
-        "How the load or reps change across the rounds, shown to everyone: Pyramid loading: " +
-        "Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps",
+        "How the load or reps change across the rounds, shown to everyone: Wave loading: " +
+        "Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 4 reps",
     },
-    items: { type: "array", min: 1, max: 12, unique: "label", of: { type: "use", def: "item" } },
+    // A block may stand empty while it is being written (stage 100): one added by its name alone
+    // gets its exercises next.
+    items: { type: "array", max: 12, unique: "label", of: { type: "use", def: "item" } },
     notes: NOTES,
   },
 };
@@ -594,7 +596,8 @@ export const LAYOUT_SCHEMA: DocumentSchema = {
         of: {
           type: "object",
           fields: {
-            phase: { type: "ref", to: "programs.phase" },
+            // A phase a working copy names is not deleted (ADR 1340): `phaseDelete` replaces it.
+            phase: { type: "ref", to: "programs.phase", refuseDelete: true },
             from: { type: "number", min: 1, max: MAX_WEEKS, integer: true },
             to: { type: "number", min: 1, max: MAX_WEEKS, integer: true },
           },
@@ -604,6 +607,37 @@ export const LAYOUT_SCHEMA: DocumentSchema = {
     },
   },
 };
+
+/**
+ * What the host itself refuses in a program's layout (ADR 1340), for every caller: a class
+ * program's weekday and load on every write (what `classProblems` says, issue #907), and an empty
+ * block at publish (what `emptyBlocks` finds; a block may stand empty while it is written).
+ */
+export const LAYOUT_RULES: readonly DocumentRuleSpec[] = [
+  {
+    key: "classNoWeekday",
+    at: "session",
+    absent: "day",
+    when: { field: "kind", in: ["class"] },
+    on: "write",
+    message: "A class program's sessions are numbered 1, 2, 3, with no weekday",
+  },
+  {
+    key: "classNoLoad",
+    at: "set",
+    absent: "load",
+    when: { field: "kind", in: ["class"] },
+    on: "write",
+    message: "A class program carries no weights: use % of best or RPE",
+  },
+  {
+    key: "noEmptyBlock",
+    at: "block",
+    notEmpty: "items",
+    on: "publish",
+    message: "A block holds at least one exercise before it is published",
+  },
+];
 
 /** A saved warm-up's content (`programs.warmup.content`): its words and exercises. */
 export const WARMUP_SCHEMA: DocumentSchema = {
@@ -618,6 +652,20 @@ export const WARMUP_SCHEMA: DocumentSchema = {
         optional: true,
         of: { type: "use", def: "prescription" },
       },
+    },
+  },
+};
+
+/**
+ * A library item's content (`programs.libraryitem.content`, stage 100): `{ blocks }`, one block or
+ * a whole session's, written as a program's are.
+ */
+export const LIBRARY_SCHEMA: DocumentSchema = {
+  defs: DEFS,
+  root: {
+    type: "object",
+    fields: {
+      blocks: { type: "array", max: 10, unique: "label", of: { type: "use", def: "block" } },
     },
   },
 };
@@ -880,6 +928,42 @@ export function weekProblems(layout: Layout): LayoutProblem[] {
       });
   });
   return problems;
+}
+
+/** A block that holds no exercise, by where it is (weeks and sessions counted from 1). */
+export interface EmptyBlock {
+  week: number;
+  session: number;
+  sessionName: string | null;
+  block: number;
+  label: string;
+  name: string | null;
+}
+
+/**
+ * The blocks of a program that hold no exercise (stage 100): a block may be empty while it is
+ * being written (the Add box starts one by its name), and a program with one is not published,
+ * so members and the wall never draw an empty block.
+ */
+export function emptyBlocks(layout: Layout): EmptyBlock[] {
+  return layout.weeks.flatMap((week, w) =>
+    week.sessions.flatMap((session, s) =>
+      session.blocks.flatMap((block, b) =>
+        block.items.length === 0
+          ? [
+              {
+                week: w + 1,
+                session: s + 1,
+                sessionName: session.name?.trim() || null,
+                block: b + 1,
+                label: block.label,
+                name: block.name?.trim() || null,
+              },
+            ]
+          : [],
+      ),
+    ),
+  );
 }
 
 /**
