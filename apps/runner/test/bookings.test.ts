@@ -865,3 +865,116 @@ describe("a private room", () => {
     await run("record.update", { object: ROOM, id: floor, values: { exclusive: true } }, staff());
   });
 });
+
+// Stage 102 (ADR 1350): streams, and a class added inside one.
+describe("streams", () => {
+  const STREAM = "bookings.stream";
+  interface StreamsOut {
+    streams: {
+      id: string;
+      name: string | null;
+      colour: string | null;
+      classes: { id: string; name: string | null; times: { weekdays: string[]; time: string }[] }[];
+    }[];
+    unstreamed: { id: string; name: string | null }[];
+  }
+  const streamsView = () => run<StreamsOut>("x.bookings.streams", {}, staff());
+  const firstDate = new Date(Date.now() + DAY).toISOString().slice(0, 10);
+  const add = (input: Record<string, unknown>, ctx: InvocationContext = staff()) =>
+    run<{ result: string; classTypeId: string; seriesIds: string[] }>(
+      "x.bookings.classAdd",
+      { places: 14, firstDate, ...input },
+      ctx,
+    );
+
+  it("a class is added in its stream with a weekly class for each time, and its stream is read with it", async () => {
+    const stream = await create(STREAM, {
+      name: unique("Gymnastics"),
+      colour: "sky",
+      icon: "person",
+    });
+    const name = unique("Ring skills");
+    const out = await add({
+      name,
+      streamId: stream,
+      times: [
+        { weekdays: ["mon", "wed", "fri", "sun"], time: "06:00", length: 60 },
+        { weekdays: ["tue", "thu", "sat"], time: "18:00", length: 45 },
+      ],
+    });
+    expect(out.result).toBe("added");
+    expect(out.seriesIds).toHaveLength(2);
+    expect((await get(CLASS_TYPE, out.classTypeId)).values).toMatchObject({ name, stream });
+    // Each time is its own weekly class, on, with no coach, in the organisation's zone.
+    const first = await get(SERIES, out.seriesIds[0] as string);
+    expect(first.values).toMatchObject({
+      title: name,
+      classType: out.classTypeId,
+      weekdays: ["mon", "wed", "fri", "sun"],
+      time: "06:00",
+      length: 60,
+      places: 14,
+      firstDate,
+      state: "active",
+    });
+    expect(first.values.staffMember ?? null).toBeNull();
+    // The set-up view: the stream with the class and both its times, earliest first.
+    const view = await streamsView();
+    const mine = view.streams.find((s) => s.id === stream);
+    expect(mine).toMatchObject({ colour: "sky" });
+    expect(mine?.classes).toMatchObject([
+      {
+        id: out.classTypeId,
+        name,
+        times: [
+          { weekdays: ["mon", "wed", "fri", "sun"], time: "06:00" },
+          { weekdays: ["tue", "thu", "sat"], time: "18:00" },
+        ],
+      },
+    ]);
+    // The host makes its classes; the public reads each with its stream's name and look.
+    for (const id of out.seriesIds) {
+      await run("recurring.generate", { object: SERIES, id }, staff({ actor: "automation" }));
+    }
+    const shown = await run<{ classes: { classType: string; stream: unknown }[] }>(
+      "x.bookings.timetable",
+      { from: new Date().toISOString(), classType: out.classTypeId, limit: 5 },
+      guest,
+    );
+    expect(shown.classes.length).toBeGreaterThan(0);
+    expect(shown.classes[0]?.stream).toMatchObject({ id: stream, colour: "sky", icon: "person" });
+    // The same name again is refused and makes nothing.
+    expect(
+      await refusal(add({ name, times: [{ weekdays: ["mon"], time: "07:00", length: 60 }] })),
+    ).toMatchObject({ inner: "invalid_input", details: { details: { reason: "name_taken" } } });
+    // A stream removed leaves its class on, in no stream, for staff and the public.
+    await run("record.delete", { object: STREAM, id: stream }, staff());
+    const after = await streamsView();
+    expect(after.streams.some((s) => s.id === stream)).toBe(false);
+    expect(after.unstreamed.some((c) => c.id === out.classTypeId)).toBe(true);
+    const plain = await run<{ classes: { stream: unknown }[] }>(
+      "x.bookings.timetable",
+      { from: new Date().toISOString(), classType: out.classTypeId, limit: 5 },
+      guest,
+    );
+    expect(plain.classes[0]?.stream).toBeNull();
+  });
+
+  it("two streams cannot share a name, and neither a member nor the public sets classes up", async () => {
+    const name = unique("Strength stream");
+    await create(STREAM, { name });
+    expect(await refusal(create(STREAM, { name }))).toMatchObject({ code: expect.any(String) });
+    const who = await member("streams");
+    const times = [{ weekdays: ["mon"], time: "06:00", length: 60 }];
+    for (const outside of [as(who), guest]) {
+      expect(
+        await refusal(
+          run("x.bookings.classAdd", { name: "Nope", times, places: 1, firstDate }, outside),
+        ),
+      ).toMatchObject({ code: expect.any(String) });
+      expect(await refusal(run("x.bookings.streams", {}, outside))).toMatchObject({
+        code: expect.any(String),
+      });
+    }
+  });
+});
