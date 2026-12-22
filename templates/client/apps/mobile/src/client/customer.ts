@@ -493,6 +493,14 @@ export type Operations = {
     output: { offers: { id: string; planObject: string; planId: string; freeUntil: string; chargedNow: boolean; askUs: boolean }[] };
   };
   /**
+   * One subscription's payments, newest first: each paid period with when the host recorded it paid, what was paid and what of it was refunded since, in minor units. While a payment is failing (past due), `failing` says since when, the period's price that is owed and when what the subscription gives stops if it stays unpaid; null otherwise. The provider retries on its own schedule: its next try and the card are not the host's. A signed-in customer asks about a subscription they pay for only; another's is not found. Read-only.
+   */
+  "subscription.payments": {
+    kind: "query";
+    input: { id: string; limit?: number };
+    output: { payments: ({ orderId: string; paidAt: string; amount: number; refunded: number; currency: string; periodStart: (string) | (null); periodEnd: (string) | (null) })[]; failing: ({ since: string; accessUntil: string; amount: number; currency: string }) | (null) };
+  };
+  /**
    * Open the payment provider's customer portal for the signed-in customer: the card they pay with, their billing details and past invoices. Cancelling and plan changes are not there (subscription.cancel). The address is short-lived and opens in its own page, never a frame.
    */
   "subscription.portal": {
@@ -582,16 +590,17 @@ export const operations = {
   "quote.accept": { kind: "mutation", invalidates: [] },
   "quote.decline": { kind: "mutation", invalidates: [] },
   "stock.get": { kind: "query", invalidates: [] },
-  "subscription.cancel": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
-  "subscription.change": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
-  "subscription.coolOff": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
+  "subscription.cancel": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal"] },
+  "subscription.change": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal"] },
+  "subscription.coolOff": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal"] },
   "subscription.coolingOff": { kind: "query", invalidates: [] },
   "subscription.get": { kind: "query", invalidates: [] },
   "subscription.list": { kind: "query", invalidates: [] },
   "subscription.offer.mine": { kind: "query", invalidates: [] },
+  "subscription.payments": { kind: "query", invalidates: [] },
   "subscription.portal": { kind: "query", invalidates: [] },
-  "subscription.resume": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
-  "subscription.start": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
+  "subscription.resume": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal"] },
+  "subscription.start": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.payments","subscription.portal"] },
   "waitlist.position": { kind: "query", invalidates: [] },
 } as const;
 
