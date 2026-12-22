@@ -3,14 +3,11 @@
 // what it gives stops (`failing_since` plus PAST_DUE_GRACE_DAYS, as access.ts counts it). Nothing
 // is stored for this: both are facts the host already holds. The card, the provider's next try
 // and its number of tries stay the provider's.
-import { sql } from "kysely";
 import type { HandlerContext } from "../operation.ts";
 import { loadSubscriptionRow } from "./events.ts";
 import { PAST_DUE_GRACE_DAYS } from "./sweep.ts";
 
 const DAY = 86_400_000;
-/** When the provider says it was paid; the host's own moment for an order it has none for. */
-const PAID_AT = sql<string>`coalesce(o.provider_paid_at, o.paid_at, o.created_at)`;
 
 export interface SubscriptionPayment {
   orderId: string;
@@ -39,25 +36,19 @@ export async function subscriptionPayments(
   limit: number,
 ): Promise<SubscriptionPayments> {
   await ctx.records.get("subscription", id);
+  // The period orders through the seam too: a customer's own orders only (the payer's).
   const [row, orders] = await Promise.all([
     loadSubscriptionRow(ctx.db, id),
-    ctx.db
-      .selectFrom("core_order as o")
-      .select([
-        "o.id",
-        "o.paid",
-        "o.refunded",
-        "o.currency",
-        "o.period_start",
-        "o.period_end",
-        PAID_AT.as("paid_at"),
-      ])
-      .where("o.subscription_id", "=", id)
-      .where("o.paid", ">", 0)
-      .orderBy(PAID_AT, "desc")
-      .orderBy("o.id", "desc")
-      .limit(limit)
-      .execute(),
+    ctx.records.list("order", {
+      filter: {
+        and: [
+          { field: "subscriptionId", op: "eq", value: id },
+          { field: "paid", op: "gt", value: 0 },
+        ],
+      },
+      sort: { field: "createdAt", direction: "desc" },
+      limit,
+    }),
   ]);
   const failing =
     (row.state === "past_due" || row.state === "unpaid") && row.failing_since
@@ -71,14 +62,14 @@ export async function subscriptionPayments(
         }
       : null;
   return {
-    payments: orders.map((o) => ({
-      orderId: o.id,
-      paidAt: instant(o.paid_at),
-      amount: o.paid,
-      refunded: o.refunded,
-      currency: o.currency,
-      periodStart: o.period_start ? instant(o.period_start) : null,
-      periodEnd: o.period_end ? instant(o.period_end) : null,
+    payments: orders.items.map(({ id: orderId, values: o }) => ({
+      orderId,
+      paidAt: instant(o.paidAt ?? o.createdAt),
+      amount: Number(o.paid),
+      refunded: Number(o.refunded ?? 0),
+      currency: String(o.currency),
+      periodStart: o.periodStart ? instant(o.periodStart) : null,
+      periodEnd: o.periodEnd ? instant(o.periodEnd) : null,
     })),
     failing,
   };

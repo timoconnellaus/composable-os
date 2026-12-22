@@ -24,7 +24,7 @@ subscription has `failing_since`, from which access is counted (`PAST_DUE_GRACE_
 
 1. **`subscription.payments`** (built): a read for staff and for a signed-in customer, of one
    subscription, through the visibility seam (a customer's own only; another's is not found). It
-   returns the paid periods newest first (the order, when the provider took it, what was paid and
+   returns the paid periods newest first (the order, when the host recorded it paid, what was paid and
    what was refunded since) and, while the subscription is past due or unpaid, `failing`: since
    when, one period's price, and when what it gives stops. Nothing new is stored. The provider's
    next try and its count of tries stay the provider's and are not shown.
