@@ -151,11 +151,28 @@ designed already and none is deleted.
 
 ## Decided while building
 
-Nothing yet.
+- **Step 1's design (2026-12-22), not built yet.** Read from `packages/core/src/stock/`:
+  the total on hand is capacity's counter (`core_capacity`), guarded by the database, and every
+  ledger row already names a place (`core_stock_movement.place`, always `default` today).
+  1. **A level for each place, kept by the database.** A new table
+     `core_stock_level (object_type, record_id, place, on_hand)` with `on_hand >= 0`, moved by a
+     trigger on every ledger insert, so no writer of the ledger changes (a sale, a receipt, a
+     correction, a count) and no statement budget moves. The migration fills it from the ledger.
+     Going below zero at a place is refused by the database with a rule code of its own.
+  2. **An object says what its places are:** `stock: { places: "<object>" }`, a record of which
+     is a place. An object that says nothing keeps the one `default` place, so Shop is unchanged.
+     The host refuses a movement at a place that is not a live record of that object.
+  3. **A movement names its place.** `stock.opening` and `stock.adjust` take `place`;
+     `stockMoves` takes `place`, a relation on the moving record (or on the record it goes
+     `through`) to the place; a `set` sets that place's level, not the total.
+  4. **Reads.** `stock.get` answers the total as today and each place's level; `stock.movements`
+     takes a place.
+  5. The total stays the database's guard for what unpaid orders hold. A sale still takes from
+     `default`; selling from a named place is stage 78 step 15's.
 
 ## Status
 
-- **Step 1** — not built — Stock in several places, in the host
+- **Step 1** — built — branch `timoconnellaus/stock-pack` — Stock in several places, in the host (ADR 1387). Built: migration 1960 (`core_stock_level`, a level for each record at each place kept by a trigger on the ledger; a named place refused below nothing; opening stock once at each place); `stock: { places }`; `place` on `stock.opening`, `stock.adjust`, `stock.movements` and in `stock.get`'s answer; `stockMoves.place`, a count setting one place. Tests: `packages/core/test/stock.test.ts`, `packages/core/test/stock-moves.test.ts`. Not built: low-stock notices for a place; selling from a named place
 
 - **Step 2** — not built — needs: step 1 — The pack's data and tools
 

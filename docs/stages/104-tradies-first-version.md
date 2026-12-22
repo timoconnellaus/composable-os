@@ -161,7 +161,7 @@ missing. A screen counts as done only once it has been used in the running app.
 | What it needs | State | What is missing |
 | --- | --- | --- |
 | The screens drawn (counting, entering a count, differences, finished; the office's list) | Done | `.kim/mockups/trade/crew-app-storeperson-stocktake/` and `stocktakes/` |
-| Stock the host keeps from a ledger, and a count that sets it (`stock`, `stockMoves`) | Part | Built for one place. Stock in several places (a warehouse and each van) was designed in stage 37 step 14 and never built |
+| Stock the host keeps from a ledger, and a count that sets it (`stock`, `stockMoves`) | Part | Stock in several places is built and tested on the branch `timoconnellaus/stock-pack` (stage 105 step 1, ADR 1387, draft pull request 1033): each place holds its own number and a stocktake sets one place. Not reviewed, not merged |
 | A Stock pack: parts, stock places, counts, a stocktake and its differences | Not done | Decided in ADR 1130 (stage 78 steps 14 to 16), not built. Shop has items sold to customers; Equipment has things a business keeps and looks after, not counted stock |
 | The spec for the pack | Part | Written: [stage 105](105-stock-and-stocktakes.md). The owner has not read it |
 | Counting on site with poor signal | Not done | Settled in the spec: counts are kept on the phone and sent when signal returns. Not built |
@@ -433,10 +433,11 @@ Where the branch stands, for whoever builds next.
   reads, ADR 1385), booking a waiting job from it with undo, and its journey test in the running
   app; the spec for stock and stocktakes ([stage 105](105-stock-and-stocktakes.md)).
 - **Next, in order:**
-  1. Stage 105 step 1, stock in several places in the host. It is platform work: branch from
-     `main`, migrations from 1960.
-  2. Stage 105 step 2, the Stock pack's data and tools, on a branch of its own, then a fresh
-     security review.
+  1. Built: stage 105 step 1, stock in several places in the host, on the branch
+     `timoconnellaus/stock-pack` (worktree `../stock-pack`, draft pull request 1033, from
+     `main`). It wants CI green and a fresh security review before it merges.
+  2. Stage 105 step 2, the Stock pack's data and tools (`packs/stock`), on that same branch,
+     then a fresh security review.
   3. The new job form typed in by the office, when pull request 964 is on `main` (it was open and
      blocked at 8:40 pm).
   4. For the owner to say: whether a tradie moves their own visit from the phone.
