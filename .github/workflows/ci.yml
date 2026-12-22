@@ -202,13 +202,13 @@ jobs:
       # typecheck jobs would have run for it, on this runner.
       - if: needs.changes.outputs.docs_site == 'true'
         uses: ./.github/actions/setup
-      # A documents-only change reaches neither core nor the products, so it cannot make the
-      # generated files stale: skip that check, which needs a Postgres this job does not start
-      # (as the lint job does, ADR 1170).
+      # `pnpm lint` checks the generated files (the API contract, the products' snapshot), which
+      # needs the Postgres the Lint job starts. This job runs in place of that one, so nothing
+      # else in a documents-only run would check them: it starts the database and checks them too.
+      - if: needs.changes.outputs.docs_site == 'true'
+        run: node scripts/postgres.mjs --throwaway
       - if: needs.changes.outputs.docs_site == 'true'
         run: pnpm lint
-        env:
-          COS_SKIP_GENERATED: "1"
       - if: needs.changes.outputs.docs_site == 'true'
         run: pnpm --filter @composable-os/docs check
       - if: needs.changes.outputs.docs_site == 'true'
