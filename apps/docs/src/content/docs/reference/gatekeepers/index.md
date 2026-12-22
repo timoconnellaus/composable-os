@@ -10,6 +10,7 @@ Extension code runs with no network of its own. External access goes only throug
 
 | Gatekeeper | Host module | Worker | What it is |
 | --- | --- | --- | --- |
+| [accounting](/reference/gatekeepers/accounting/) |   |   | The accounting contract every accounting gatekeeper implements: its types, input checks, action descriptions, a fake accounting system and the conformance suite, run as a module of the connections process. |
 | [configurator-ui](/reference/gatekeepers/configurator-ui/) |   |   | The authoring API gatekeeper resource-configurator modules import (type-only stubs from cloudflare-os packages/configurator-ui). The upstream sandbox runtime and frame build are not vendored. |
 | [email](/reference/gatekeepers/email/) | `email` |   | Inbound email: the mailbox rules, the parser and the agent-facing types, run as a module of the connections process (mail arrives through Amazon SES receiving). Vendored from cloudflare-os. |
 | [email-send](/reference/gatekeepers/email-send/) | `email-send` |   | Email sending through Amazon SES: the message rules, the SES transport, the calendar file, the agreement copy and the sender configurator, run as a module of the connections process. |

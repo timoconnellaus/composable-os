@@ -929,6 +929,16 @@
     "packages/ui/src/components/popover.tsx#PopoverTrigger": "no look of its own",
     "packages/ui/src/components/pressable.tsx#Pressable": "no look of its own (a pressed layer of a generated part)",
     "packages/ui/src/components/radar-chart.tsx#RadarMark": "drawn inside LegendKey (a radar line's mark in the chart's key)",
+    "packages/ui/src/components/review.tsx#CommentGroups": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#CommentListRow": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#CommentThread": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#NameChain": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#ReviewComposer": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#ReviewOutline": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#ReviewPin": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#ReviewPinButton": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#ReviewToggle": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#StateBadge": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
     "packages/ui/src/components/select.tsx#Select": "no look of its own",
     "packages/ui/src/components/select.tsx#SelectGroup": "no look of its own",
     "packages/ui/src/components/select.tsx#SelectValue": "no look of its own",
@@ -940,6 +950,8 @@
     "packages/ui/src/components/sheet.tsx#SheetHeader": "drawn inside Sheet",
     "packages/ui/src/components/sheet.tsx#SheetTitle": "drawn inside Sheet",
     "packages/ui/src/components/sheet.tsx#SheetTrigger": "no look of its own",
+    "packages/ui/src/components/side-dock.tsx#DockPanel": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/side-dock.tsx#SideDock": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)",
     "packages/ui/src/components/sidebar.tsx#SidebarContent": "drawn inside Sidebar",
     "packages/ui/src/components/sidebar.tsx#SidebarFooter": "drawn inside Sidebar",
     "packages/ui/src/components/sidebar.tsx#SidebarGroup": "drawn inside Sidebar",
@@ -970,6 +982,8 @@
     "packages/ui/src/components/week.tsx#CrewWeek": "the trade file's part (design/apps/trade.figcraft), not the library's",
     "packages/ui/src/components/week.tsx#WeekDay": "the trade file's part (design/apps/trade.figcraft), not the library's",
     "packages/ui/src/components/week.tsx#WeekDays": "the trade file's part (design/apps/trade.figcraft), not the library's",
-    "packages/ui/src/components/week.tsx#WeekHead": "the trade file's part (design/apps/trade.figcraft), not the library's"
+    "packages/ui/src/components/week.tsx#WeekHead": "the trade file's part (design/apps/trade.figcraft), not the library's",
+    "packages/ui/src/components/weekly-times.tsx#WeekdayButtons": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/weekly-times.tsx#WeeklyTimes": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)"
   }
 }

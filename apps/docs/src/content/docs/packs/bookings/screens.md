@@ -83,7 +83,7 @@ Web. Today's classes on a wall screen (stage 83 step 5; decision 17): from the b
 
 ### bookings-staff-timetable
 
-Web. The staff timetable (stage 96 step 7): the week's classes, a band each for the morning and the afternoon and evening, drawn by the generated StaffTimetableView (frame 10150; on a phone, one day of it, 16465). [The block](/reference/blocks/bookings-staff-timetable/).
+Web. The small card beside a class pressed on the desk's week (the owner, 2026-12-17): what is changed most, who coaches that date, without leaving the week. [The block](/reference/blocks/bookings-staff-timetable/).
 
 <img class="cos-screen" src="/screens/bookings-staff-timetable.png" alt="bookings-staff-timetable, drawn with dummy data" width="1280" height="487" loading="lazy" decoding="async" />
 

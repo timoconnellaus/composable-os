@@ -43,6 +43,7 @@ import { CreateOrganisationDialog } from "../components/organisations/create-org
 import { CreatePersonDialog } from "../components/people/create-person-dialog.tsx";
 import { usePagePoint } from "../components/places/page-point.ts";
 import { PlaceTabs, usePlaceTabsShown } from "../components/places/place-tabs.tsx";
+import { ReviewButton, ReviewProvider } from "../components/review/review-mode.tsx";
 import { FixedRoleLayout } from "../components/screens/fixed-role-shell.tsx";
 import { readMyScreens } from "../components/screens/screens.tsx";
 import { ShortcutSheet } from "../components/shortcut-sheet.tsx";
@@ -167,17 +168,19 @@ function FullLayout() {
       <AssistantProvider>
         <ThreadProvider>
           <VoiceProvider>
-            <a
-              href="#main"
-              className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm shadow focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-            >
-              Skip to content
-            </a>
-            <SidebarProvider className="h-dvh overflow-hidden">
-              <FullFrame />
-              <AssistantPanel canApprove={user.role !== "viewer"} />
-            </SidebarProvider>
-            <AppOverlays />
+            <ReviewProvider role={user.role}>
+              <a
+                href="#main"
+                className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm shadow focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+              >
+                Skip to content
+              </a>
+              <SidebarProvider className="h-dvh overflow-hidden">
+                <FullFrame />
+                <AssistantPanel canApprove={user.role !== "viewer"} />
+              </SidebarProvider>
+              <AppOverlays />
+            </ReviewProvider>
           </VoiceProvider>
         </ThreadProvider>
       </AssistantProvider>
@@ -337,6 +340,7 @@ function FullFrame() {
       end={
         isMobile
           ? {
+              review: <ReviewButton />,
               notificationBell: <NotificationBell />,
               drawerFoot: (
                 <div className="flex flex-col gap-2 border-t border-sidebar-border p-2">
@@ -355,6 +359,7 @@ function FullFrame() {
               ),
               build: <BuildLink />,
               askAI: <AssistantButton />,
+              review: <ReviewButton />,
               notificationBell: <NotificationBell />,
               userMenu,
             }

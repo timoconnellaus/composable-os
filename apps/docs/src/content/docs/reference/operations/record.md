@@ -442,7 +442,7 @@ Restore a record of an extension object from Trash (within 30 days of its deleti
 
 ## record.restoreVersion
 
-Copy a published version's content back into the record's working copy, as an ordinary edit (validated, audited, undoable by editing again). No version changes and nothing is published: publish afterwards to make it what readers are given. A content field the object no longer has is left out and listed in `skipped`. Returns the record.
+Copy a published version's content back into the record's working copy, as an ordinary edit (validated, audited, undoable by editing again). No version changes and nothing is published: publish afterwards to make it what readers are given. A content field the object no longer has is left out and listed in `skipped`. A record the version names that was deleted with a replacement (its object's replacedBy) is written as the replacement and listed in `replaced`. Returns the record.
 
 |  |  |
 | --- | --- |
@@ -470,6 +470,11 @@ Copy a published version's content back into the record's working copy, as an or
 | `record.createdAt` | string or null | yes |   |   |
 | `record.updatedAt` | string or null | yes |   |   |
 | `skipped` | array of string | yes |   |   |
+| `replaced` | array of object | yes |   | Refs to deleted records written as their replacements (ADR 1340) |
+| `replaced[].field` | string | yes |   |   |
+| `replaced[].path` | array of string or number | yes |   |   |
+| `replaced[].from` | string | yes |   | The deleted record the version names |
+| `replaced[].to` | string | yes |   | Its replacement, written in its place |
 
 ## record.schedulePublish
 
@@ -604,6 +609,33 @@ Update field values of a record. On extension objects any writable field; on cor
 | `warnings[].id` | string | yes |   |   |
 | `warnings[].account` | string or null | yes |   |   |
 | `warnings[].message` | string | yes |   |   |
+
+## record.usedBy
+
+The live records that hold one record out of the Trash (ADR 1340): those naming it by a document ref that refuses its delete, each with where it does: its working copy (working), its current published version (current) or a published version a live record still runs (running, a class's or a person's program). Titles are given for the records the caller may read. What record.delete would refuse, asked before any write. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80, pattern `^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)?$` | Object: an extension object (`<extension>.<object>`) or a core object |
+| `id` | string | yes | min length 1, max length 64 | Record id |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `usedBy` | array of object | yes |   |   |
+| `usedBy[].object` | string | yes |   |   |
+| `usedBy[].id` | string | yes |   |   |
+| `usedBy[].title` | string or null | yes |   |   |
+| `usedBy[].where` | array of `"working"`, `"current"`, `"running"` | yes |   |   |
 
 ## record.version
 

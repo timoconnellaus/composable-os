@@ -425,5 +425,6 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`me.family`](/reference/operations/me/#mefamily)
 - [`notification.send`](/reference/operations/notification/#notificationsend)
 - [`fieldOptions.list`](/reference/operations/fieldoptions/#fieldoptionslist)
+- [`settings.get`](/reference/operations/settings/#settingsget)
 
 Host modules it asks for: `ops`.
