@@ -12249,7 +12249,8 @@
         "numbered",
         "startLevel",
         "weekly",
-        "sameSession"
+        "sameSession",
+        "assignedByName"
       ],
       "write": []
     },

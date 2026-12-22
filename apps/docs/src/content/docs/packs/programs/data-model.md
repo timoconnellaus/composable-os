@@ -277,7 +277,8 @@ A published version of a program given to a person or to a class type from a sta
       "numbered",
       "startLevel",
       "weekly",
-      "sameSession"
+      "sameSession",
+      "assignedByName"
     ],
     "write": []
   },

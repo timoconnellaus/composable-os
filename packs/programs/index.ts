@@ -500,6 +500,8 @@ export default defineExtension({
           "startLevel",
           "weekly",
           "sameSession",
+          // Who gave them the program: `today` names them on a day with nothing planned.
+          "assignedByName",
         ],
         write: [],
       },

@@ -288,7 +288,7 @@ Log one set done on a session: the item (A1), the exercise when the item has mor
 
 ### logRemove
 
-Take back a set logged by mistake (un-tick it): the set with this number of a session's item and exercise. A member takes back their own; a coach a client's (on a class session, naming them). A set that is not logged changes nothing, so a retried call is safe. The row goes to the Trash, where staff can restore it. For staff the Trash is an extension's delete, so the org's approval policy may hold it for a person: `waiting` counts those. Returns how many rows were taken back.
+Take back a set logged by mistake (un-tick it): the set with this number of a session's item and exercise. A member takes back their own; a coach a client's (on a class session, naming them). A set that is not logged changes nothing, so a retried call is safe. The row goes to the Trash, where staff can restore it. A queued class session runs on several days of its week, each day's class its own set: only one day's is taken back (the date given, else the latest day the set was logged), and another day's is kept. For staff the Trash is an extension's delete, so the org's approval policy may hold it for a person: `waiting` counts those. Returns how many rows were taken back.
 
 |  |  |
 | --- | --- |
@@ -305,6 +305,7 @@ Take back a set logged by mistake (un-tick it): the set with this number of a se
 | `exerciseId` | string | yes | min length 1, max length 64 |   |
 | `setNumber` | integer | yes | ≥ 1, ≤ 30 |   |
 | `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | A queued class session (weekly): the class's date; left out, the latest day it was logged |
 
 #### Output
 

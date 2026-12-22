@@ -1553,7 +1553,10 @@ export const logRemove = defineTool({
     "Take back a set logged by mistake (un-tick it): the set with this number of a session's " +
     "item and exercise. A member takes back their own; a coach a client's (on a class session, " +
     "naming them). A set that is not logged changes nothing, so a retried call is safe. The " +
-    "row goes to the Trash, where staff can restore it. For staff the Trash is an " +
+    "row goes to the Trash, where staff can restore it. A queued class session runs on several " +
+    "days of its week, each day's class its own set: only one day's is taken back (the date " +
+    "given, else the latest day the set was logged), and another day's is kept. For staff the " +
+    "Trash is an " +
     "extension's delete, so the org's approval policy may hold it for a person: `waiting` " +
     "counts those. Returns how many rows were taken back.",
   input: z.object({
@@ -1562,6 +1565,11 @@ export const logRemove = defineTool({
     exerciseId: id,
     setNumber: z.number().int().min(1).max(30),
     personId: personInput,
+    date: date
+      .optional()
+      .describe(
+        "A queued class session (weekly): the class's date; left out, the latest day it was logged",
+      ),
   }),
   output: z.object({
     removed: z.number().int(),
@@ -1577,7 +1585,7 @@ export const logRemove = defineTool({
     if (!isCustomer(ctx) && !person) {
       throw new OpsCallError("invalid_input", "A class session: name the person (personId)");
     }
-    const rows = await setRows(
+    const found = await setRows(
       ctx,
       {
         sessionId: input.sessionId,
@@ -1587,6 +1595,11 @@ export const logRemove = defineTool({
       },
       person,
     );
+    // A queued class session's set is one day's class's (as `logAdd` keys it), never every day's:
+    // the day given, else the latest day it was logged.
+    const days = found.map((r) => text(r.values.date) ?? "").sort();
+    const on = record.values.weekly === true ? (input.date ?? days.at(-1)) : undefined;
+    const rows = on === undefined ? found : found.filter((r) => text(r.values.date) === on);
     let removed = 0;
     let waiting = 0;
     for (const row of rows) {

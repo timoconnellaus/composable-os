@@ -558,6 +558,55 @@ describe("a class type's queue (step 20)", () => {
     expect(read.logged).toHaveLength(1);
   });
 
+  it("takes back a set of one day's class only: another day's set of the session is kept", async () => {
+    const host = hostWith();
+    await queued(host, "rec_bw", "rec_bodyweight", "2027-01-04");
+    const today = await host.runTool<Today>(
+      "classToday",
+      { classTypeId: "rec_bodyweight", date: "2027-01-06" },
+      { caller: STAFF },
+    );
+    const sessionId = today.sessions[0]?.id as string;
+    const set = { sessionId, item: "A1", setNumber: 1, personId: "per_ada" };
+    const log = (date: string, reps: number) =>
+      host.runTool<{ id: string; exercise: string }>(
+        "logAdd",
+        { ...set, actual: { reps }, date },
+        { caller: STAFF },
+      );
+    const monday = await log("2027-01-04", 9);
+    await log("2027-01-06", 10);
+    // Wednesday's set is un-ticked: Monday's, the same set of the same session, stays.
+    expect(
+      await host.runTool(
+        "logRemove",
+        { ...set, exerciseId: monday.exercise, date: "2027-01-06" },
+        { caller: STAFF },
+      ),
+    ).toEqual({ removed: 1, waiting: 0 });
+    const left = [...(host.records.get("programs.log")?.values() ?? [])] as unknown as {
+      date: string;
+    }[];
+    expect(left.map((r) => r.date)).toEqual(["2027-01-04"]);
+    // With no date, the latest day's set is the one taken back: Friday's here, Monday's kept.
+    await log("2027-01-08", 11);
+    expect(
+      await host.runTool("logRemove", { ...set, exerciseId: monday.exercise }, { caller: STAFF }),
+    ).toEqual({ removed: 1, waiting: 0 });
+    const kept = [...(host.records.get("programs.log")?.values() ?? [])] as unknown as {
+      date: string;
+    }[];
+    expect(kept.map((r) => r.date)).toEqual(["2027-01-04"]);
+    // A day with no such set changes nothing.
+    expect(
+      await host.runTool(
+        "logRemove",
+        { ...set, exerciseId: monday.exercise, date: "2027-01-06" },
+        { caller: STAFF },
+      ),
+    ).toEqual({ removed: 0, waiting: 0 });
+  });
+
   it("the TV shows a queued class's session, with no coach's note", async () => {
     const host = hostWith();
     await queued(host, "rec_hs", "rec_handstands", "2027-01-04");
