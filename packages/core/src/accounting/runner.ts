@@ -42,6 +42,7 @@ import { notifyStatements } from "../notifications/send.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { addLocalDays, localParts, parseLocalDate } from "../time/local.ts";
+import { queueDocuments, UNCOUNTED_DOCUMENT_EVENTS } from "./documents.ts";
 import { dateField, KIND_METHOD, SENDABLE_KINDS, type SendableKind } from "./outbox.ts";
 import {
   type AccountingMapKind,
@@ -139,6 +140,8 @@ export interface RunResult {
   requeued: number;
   /** Days the daily pass built. */
   days: number;
+  /** Document events (an invoice issued, a payment) an entry was queued for (step 6). */
+  documents?: number;
   /** Sending stopped for a transient refusal, or an entry waits to retry. */
   paused: boolean;
   /** The run reached its bound: the next minute carries on. */
@@ -238,7 +241,9 @@ export async function accountingDue(db: Db, now: string): Promise<boolean> {
              AND p.state = 'unknown' AND (p.next_attempt_at IS NULL OR p.next_attempt_at <= ?1))
           OR EXISTS (SELECT 1 FROM core_accounting_post p WHERE p.connection_id = s.connection_id
              AND p.state = 'held' AND p.error_code = 'pending_review'
-             AND p.pending_action_id IS NOT NULL)) AS due
+             AND p.pending_action_id IS NOT NULL)
+          OR (s.start_date IS NOT NULL AND EXISTS (${UNCOUNTED_DOCUMENT_EVENTS}
+             AND inv.issued_on >= s.start_date))) AS due
        FROM core_accounting_settings s WHERE s.id = 1`,
       [now],
     ),
@@ -1163,6 +1168,25 @@ export async function runAccounting(deps: RunnerDeps): Promise<RunResult> {
     return { state: "blocked", blocked: "lock", ...EMPTY };
   }
   await setBlocked(db, now, settings, null);
+
+  // Documents (step 6): the invoices, payments, credit notes and refunds the document event log
+  // holds since the last run, queued before the sends so they go in this one. A failure here
+  // holds nothing else up: entries already queued still go, and the events are read again.
+  if (settings.startDate) {
+    try {
+      const documents = await queueDocuments({
+        db,
+        connectionId: settings.connectionId,
+        startDate: settings.startDate,
+        zone: timezone,
+        now,
+      });
+      run.result.documents = documents.queued;
+      if (documents.more) run.result.more = true;
+    } catch (error) {
+      console.error("accounting: documents could not be queued", messageOf(error).slice(0, 300));
+    }
+  }
 
   await run.staleClaims();
   await run.decidedInApprovals();

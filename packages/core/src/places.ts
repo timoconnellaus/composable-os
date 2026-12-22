@@ -14,6 +14,8 @@
 //   as packs do): Today, Inbox, People and Organisations first, then the packs' places, then
 //   Payments, Reports and Settings.
 // - A place left with no tab is dropped.
+// - Today's page is built from what packs declare (ADR 1410): a screen suggested as a part of
+//   Today (`onToday`) joins the tab holding Today's page, unless the preset mentions the screen.
 // - With slices (stage 86 Part B, ADR 1080), `buildSlices` groups the caller's places: the landing
 //   place (Today), each slice with the places the caller has in it (a slice with none is dropped),
 //   and the places across every slice. A place the product puts in no slice (one an addition
@@ -71,6 +73,11 @@ export interface Offer {
   pack: string;
   /** The place it suggests, and its position there. None: in no menu unless a preset holds it. */
   suggests: { key: string; order: number } | null;
+  /**
+   * A screen suggested as a part of Today's page (ADR 1410), and its position there. Left out or
+   * null: no part of Today unless a preset's Today names it.
+   */
+  onToday?: { lead: boolean; order: number } | null;
   /** The caller passes its gate. */
   passes: boolean;
 }
@@ -253,6 +260,46 @@ function tabOf(parts: PlacePart[], label: string | undefined): PlaceTab {
   return { key: first.ref, label: named, parts, keywords };
 }
 
+/** The core page whose tab is Today's page: the parts of that tab are the page's parts. */
+const TODAY_PAGE: CorePageId = "today";
+
+/**
+ * Today's page from what packs declare (ADR 1410): the screens suggested as parts of Today
+ * (`onToday`) that the caller passes join the tab holding Today's page, after the parts it
+ * already has: the leading ones first, each half in the packs' order. A screen the product's menu
+ * mentions (`held`: in a place, or left to search) is where the product put it, never added here.
+ * A caller without Today's page has no such tab, so nothing is added.
+ */
+function withTodayParts(
+  places: MyPlace[],
+  offers: ReadonlyMap<string, Offer>,
+  held: ReadonlySet<string>,
+): MyPlace[] {
+  const suggested = [...offers.values()]
+    .filter((o) => o.passes && o.onToday && !held.has(o.part.ref))
+    .sort((a, b) => {
+      const x = a.onToday as { lead: boolean; order: number };
+      const y = b.onToday as { lead: boolean; order: number };
+      return (
+        Number(y.lead) - Number(x.lead) ||
+        x.order - y.order ||
+        a.part.label.localeCompare(b.part.label)
+      );
+    });
+  if (!suggested.length) return places;
+  let done = false;
+  return places.map((place) => ({
+    ...place,
+    tabs: place.tabs.map((tab) => {
+      if (done || !tab.parts.some((p) => p.kind === "core" && p.ref === TODAY_PAGE)) return tab;
+      done = true;
+      const has = new Set(tab.parts.map((p) => p.ref));
+      const parts = [...tab.parts, ...suggested.map((o) => o.part).filter((p) => !has.has(p.ref))];
+      return { ...tabOf(parts, tab.label), key: tab.key };
+    }),
+  }));
+}
+
 /** A neutral place, named by its key's words. */
 function neutralPlace(key: string): MyPlace {
   return {
@@ -316,9 +363,13 @@ export function buildPlaces({ menu: preset, role, packRole, offers }: BuildPlace
     for (const offer of offers.values()) {
       if (offer.passes && offer.suggests) suggest(offer.suggests.key, offer);
     }
-    return neutralOrder([...suggested.keys()], firstOrder)
-      .map((key) => ({ ...neutralPlace(key), tabs: sortedTabs(key) }))
-      .filter((p) => p.tabs.length > 0);
+    return withTodayParts(
+      neutralOrder([...suggested.keys()], firstOrder)
+        .map((key) => ({ ...neutralPlace(key), tabs: sortedTabs(key) }))
+        .filter((p) => p.tabs.length > 0),
+      offers,
+      new Set(),
+    );
   }
 
   // Everything the preset mentions, whether or not this caller sees it: never placed again.
@@ -379,7 +430,7 @@ export function buildPlaces({ menu: preset, role, packRole, offers }: BuildPlace
   for (const key of neutralOrder(appended, firstOrder)) {
     places.push({ ...neutralPlace(key), tabs: sortedTabs(key) });
   }
-  return places;
+  return withTodayParts(places, offers, mentioned);
 }
 
 /**

@@ -227,6 +227,7 @@ function offersOf(
       part: { kind: "screen", ref, label: screen.label, route: screen.route },
       pack: screen.pack,
       suggests: screen.place,
+      onToday: screen.onToday,
       passes: true,
     });
   }

@@ -37,7 +37,11 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   reminder goes, whether only staff book it, a drop-in price, and the set-up and pack-down
   minutes counted in its coach's pay.
 - **Series** (`bookings.series`): a class type on chosen weekdays at a local time, with its coach,
-  room and places. The host makes its classes ahead of time.
+  room and places. The host makes its classes ahead of time. "New weekly class" asks the days and
+  times as rows, one per time with its own days, and makes a series for each row: a class at 6 am
+  and 6 pm is two. A member reads a weekly class's identity alone, and the weekly class of a class
+  they booked: never its coach, places, times or room. Programs' session number on it is theirs to
+  read too, so their class's session is answered from it.
 - **Class** (`bookings.class`): one dated class, made by a series or by hand. It has places, a
   coach and a room. Its times, zone, class type, coach's shift and room are the scheduled
   archetype's, as an appointment's and a job's visit are.
@@ -133,7 +137,8 @@ classes and a service's appointments are tabs of their own (`classes`, `appointm
 
 **On Today** the pack's Today's classes screen (`bookings-today`, stage 96) leads the page for
 whoever may read the day: today's classes still to run and done, each with its coach and how many
-are booked, from the day view. It is placed in no menu.
+are booked, from the day view. It is placed in no menu: the screen says it leads Today
+(`onToday`, ADR 1410) and the host puts it there.
 
 ## Main flows
 

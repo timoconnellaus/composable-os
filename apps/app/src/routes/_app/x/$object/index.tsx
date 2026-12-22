@@ -325,9 +325,12 @@ function ObjectList({ info }: { info: ObjectInfo }) {
         object={info}
         open={creating}
         onOpenChange={setCreating}
-        onCreated={(id) => {
+        onCreated={(ids) => {
           setCreating(false);
-          navigate({ to: "/x/$object/$id", params: { object: info.name, id } });
+          // Several made at once are seen together, in the list.
+          const [id] = ids;
+          if (ids.length === 1 && id)
+            navigate({ to: "/x/$object/$id", params: { object: info.name, id } });
         }}
       />
     </PageLayout>

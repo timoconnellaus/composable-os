@@ -1,6 +1,7 @@
 // The gatekeeper modules the connections process offers (stage 73). A provider whose module is not
 // here yet still runs as its Worker until its step moves it.
 import type { Gatekeeper } from "./gatekeeper.ts";
+import { accountingFakeGatekeeper } from "./modules/accounting.ts";
 import { googleGatekeeper, microsoftGatekeeper } from "./modules/calendar.ts";
 import { emailGatekeeper } from "./modules/email.ts";
 import { emailSendGatekeeper } from "./modules/email-send.ts";
@@ -13,6 +14,7 @@ import { secretKey } from "./seal.ts";
 import { connectionsBinding, inProcessTransport } from "./transport.ts";
 
 export const GATEKEEPERS: readonly Gatekeeper[] = [
+  accountingFakeGatekeeper,
   emailGatekeeper,
   emailSendGatekeeper,
   fakeGatekeeper,

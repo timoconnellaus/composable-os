@@ -52,7 +52,7 @@ what they did, set by set, against what was planned, and that record is data the
   UI: a pack's own screens are blocks in the company's client app (ADR 0401).
 - **In Ghetto's prototype,** two shapes that do not meet. Class programs are sessions with a
   warm-up and lettered blocks (A, B) of items (A1, A2), each item with up to five levels, and
-  targets written as shorthand (`x 5 (5050)`); they have versions and a shared draft, no weeks and
+  targets written as shorthand (`x 6 (4040)`); they have versions and a shared draft, no weeks and
   no dates. Client programs are sessions of exercises from a small library with typed sets (kg,
   reps, seconds) and a log of target against actual with effort. The prototype tried the class
   shape for clients and dropped it because it had no typed sets.
@@ -114,7 +114,7 @@ The manifest was written on paper first. What it could not express is this list.
   notes) → **items** (a label such as A1).
 - An item names one or more **exercises from the bank**, each with **typed sets**: reps or seconds
   or a hold, load, tempo, rest. Beside the numbers, a free-text note keeps the coach's wording
-  ("legs as straight as possible").
+  ("knees soft").
 - An item may have **levels**, up to five and possibly sparse (only 1 and 5). Each level is one
   exercise, several done together, or alternatives. Without levels an item is for everyone.
 - A note is for coaches only unless marked as shown to members.
@@ -423,7 +423,7 @@ changed:
   or exact bank name, never guessed; `dryRun`; `key` with `importText`'s rule (one program per
   key, updated, unchanged or a conflict left alone); `programId` to change one. And
   `x.programs.programGet` (staff, `read`): the same data back, with the exercises' names.
-- **Added to the layout:** a block's `roundsText` ("Approx 4-7 rounds"), optional, shown to
+- **Added to the layout:** a block's `roundsText` ("About 3-5 rounds"), optional, shown to
   members; the builder edits it beside Rounds and the session blocks (web and native) show it.
 - **Kept:** the draft from a brief (`draft.ts`), and the past-session shape (`source: import`,
   written only by the door now; its rules proved in `apps/app/test/import-door.test.ts`).
