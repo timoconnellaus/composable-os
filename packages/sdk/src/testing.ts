@@ -201,7 +201,11 @@ export interface TestHost {
   publish(object: string, id: string): number;
 }
 
+/** Reads whose last word is not a read's verb (`agreement.person`: a Person's agreements). */
+const NAMED_READS: ReadonlySet<string> = new Set(["agreement.person"]);
+
 function riskOf(operation: string): string {
+  if (NAMED_READS.has(operation)) return "read";
   const verb = operation.split(".").at(-1) ?? "";
   if (
     /^(get|list|search|listForRecord|listMine|sql|global|count|unreadCount|version|versions)$/.test(
