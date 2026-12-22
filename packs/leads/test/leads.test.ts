@@ -6,7 +6,7 @@
 import deals from "@composable-os/pack-deals";
 import { toManifest } from "@composable-os/sdk";
 import { createTestHost, ExtensionToolError, type TestHost } from "@composable-os/sdk/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import extension from "../index.ts";
 
 const dealsObjects = Object.keys(toManifest(deals).objects).map((name) => `deals.${name}`);
@@ -17,6 +17,7 @@ function hostWith(
     lifecycle?: string | null;
     fail?: (operation: string, input: Record<string, unknown>) => boolean;
     openDeal?: boolean;
+    timezone?: string;
   } = {},
 ) {
   let host: TestHost | null = null;
@@ -43,6 +44,7 @@ function hostWith(
       ],
     },
     operations: {
+      "settings.get": () => ({ timezone: options.timezone ?? "UTC" }),
       "extensionSettings.list": () => ({
         items: [{ values: { openDealAfterConvert: options.openDeal ?? true } }],
       }),
@@ -66,6 +68,10 @@ function hostWith(
 const dealsOf = (host: TestHost) => [...(host.records.get("deals.deal")?.values() ?? [])];
 // The people on a deal are its parties (ADR 1141).
 const partiesOf = (host: TestHost) => [...(host.records.get("party")?.values() ?? [])];
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("leads extension (test host)", () => {
   it("passes the contract checks with Deals installed", () => {
@@ -131,6 +137,22 @@ describe("leads extension (test host)", () => {
     const lead = host.records.get("leads.lead")?.get("lead_1");
     expect(lead).toMatchObject({ status: "converted", deal: result.dealId });
     expect(lead?.convertedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("dates the conversion by the business's day, not UTC's", async () => {
+    // 9:30 on the morning of 1 March in Sydney is still 28 February in UTC. The dashboard's
+    // "Converted this month" counts from the business's month start, so a UTC date would leave
+    // this lead out of March.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-02-28T22:30:00Z") });
+    const sydney = hostWith({ timezone: "Australia/Sydney" });
+    await sydney.runTool("convert", { leadId: "lead_1" });
+    expect(sydney.records.get("leads.lead")?.get("lead_1")?.convertedAt).toBe("2027-03-01");
+
+    // And the evening of 28 February in Los Angeles is already 1 March in UTC.
+    vi.setSystemTime(new Date("2027-03-01T05:00:00Z"));
+    const losAngeles = hostWith({ timezone: "America/Los_Angeles" });
+    await losAngeles.runTool("convert", { leadId: "lead_1" });
+    expect(losAngeles.records.get("leads.lead")?.get("lead_1")?.convertedAt).toBe("2027-02-28");
   });
 
   it("finishes after an injected failure without a second deal", async () => {
