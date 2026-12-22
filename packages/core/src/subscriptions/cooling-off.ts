@@ -532,6 +532,22 @@ const waitingRefusal = (row: SubscriptionRow) =>
     { subscription: row.id, rule: "cooling_off", reason: "waiting" },
   );
 
+/**
+ * An ask written and not yet answered is being made by another call right now: a second caller
+ * (the member and staff at once, a button pressed twice) is refused, with the words the row's
+ * own unique key gives when both write the first ask, so the provider is asked once. An answer
+ * never written (the call died) is the sweep's after `COOL_OFF_SWEEP_AFTER_MS`, with the same
+ * key; from then a person may ask again too.
+ */
+const beingAsked = (now: string, askedAt: string | null): boolean =>
+  askedAt !== null && at(now) - at(askedAt) < COOL_OFF_SWEEP_AFTER_MS;
+
+const askedRefusal = (row: SubscriptionRow) =>
+  new ConflictError(
+    "A cooling off was asked for this membership a moment ago, so nothing more was asked.",
+    { subscription: row.id, rule: "cooling_off", reason: "asked" },
+  );
+
 /** The refund-owed rows a cooling off writes are marked so (core_sellable_refund_due.entered). */
 export const COOLED_OFF = "cooled_off";
 
@@ -604,6 +620,10 @@ export async function coolOff(
     if (existing.call_outcome === "sent") return result("asked", "sent");
     // A cancel waiting for a person at the gatekeeper: one at a time, for everyone.
     if (await anyWaiting(ctx.db, row.id, ctx.now)) throw waitingRefusal(row);
+    // Another call is asking the provider now: this one asks nothing.
+    if (existing.call_outcome === null && beingAsked(ctx.now, existing.last_asked_at)) {
+      throw askedRefusal(row);
+    }
     if (at(ctx.now) >= at(existing.deadline_at)) {
       throw new ConflictError(
         "This cooling off's time has passed: it lapses, and the membership can be cancelled as usual.",
@@ -701,6 +721,10 @@ async function finishLapsed(
   if (await anyWaiting(ctx.db, row.id, ctx.now)) throw waitingRefusal(row);
   // Asked and taken by the provider: its event finishes it.
   if (own.finish_state === "sent") return out("lapsed", "sent");
+  // Another staff call is asking the provider to finish it now: this one asks nothing.
+  if (own.finish_state === "asked" && beingAsked(ctx.now, own.finish_asked_at)) {
+    throw askedRefusal(row);
+  }
   const askCount = own.ask_count + 1;
   ctx.write(
     ctx.db

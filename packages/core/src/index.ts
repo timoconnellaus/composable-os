@@ -392,6 +392,7 @@ export { NEUTRAL_PLACE_ICONS } from "./places.ts";
 export * from "./practitioners/accounts.ts";
 export * from "./principals.ts";
 export {
+  BUILD_OFF_MESSAGE,
   currentProduct,
   currentProductTheme,
   PRESET_VAR,
@@ -400,6 +401,7 @@ export {
   parseBespokeProduct,
   productDefinitionKey,
   productDefinitionOf,
+  productHasBuild,
   productIdOf,
   setDeployedProduct,
 } from "./product.ts";

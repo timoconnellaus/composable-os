@@ -8,6 +8,7 @@
 // A product names what packs offer; it declares nothing. The check (check.ts) holds it to what
 // the release's packs really declare.
 import type { CorePageId } from "./core-pages.ts";
+import type { PlatformPageId } from "./platform-pages.ts";
 import type { SetupEntry } from "./setup.ts";
 
 /**
@@ -114,6 +115,13 @@ export interface Menu {
    */
   settings?: Record<string, MenuPlaceSettings>;
   /**
+   * Settings → Platform (ADR 1430): the pages of the machinery this product's admins see there,
+   * in this order, each an id of `PLATFORM_PAGES`. Left out: every page, in the catalogue's order.
+   * An empty list: no Platform section. A page left out is not shown or offered by search; its
+   * address still opens for an admin, and no permission changes.
+   */
+  platform?: readonly PlatformPageId[];
+  /**
    * What a pack of the product offers that the menu puts in no place, reached by links and
    * search only: `<pack>/<screen>` or `<pack>.<object>`.
    */
@@ -195,6 +203,13 @@ export interface Product {
    * `checkHistory` refuses a released part in neither `features` nor this.
    */
   retiredFeatures?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Whether a business of this product has Build (ADR 1420; the builder, ADR 1090): the frame's
+   * Build link, the page at `/build`, the builder's chat and the `build.*` operations. Left out:
+   * it has. `false` turns all of it off, in the host: the business keeps what it has published,
+   * and saved views and dashboards are made on their own screens and by the Assistant.
+   */
+  build?: boolean;
 }
 
 /** Declares a product. The check, not this, holds it to the packs. */

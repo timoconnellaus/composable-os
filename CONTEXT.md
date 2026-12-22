@@ -18,7 +18,8 @@ tabs, each role's menu, record tabs and Settings by place, ADR 1000) and its **w
 (ADR 1160) adds its **product setup**, the switchable parts it turns on (`features`), the order of
 its objects' bindings (`bindings`), a demo dataset and **scenarios**; its staff `theme` (ADR 1041 as
 amended 2026-12-11: a mode of the library's Brand, `Gym` or `Tradies`, never a client's own brand)
-is what its staff app wears on the web and the phone. `gym` and `crm` ship, each
+is what its staff app wears on the web and the phone; `build: false` (ADR 1420) turns **Build** off
+for its businesses, as the gym does. `gym` and `crm` ship, each
 held by `checkProduct` to every pack the release carries; a pack a product drops is **retired**,
 never silently removed (`products/released.json`). A client names its product once
 (`COS_PRODUCT`, `cos client add --product`) and its **additions** apart; the host derives its
@@ -598,7 +599,9 @@ operator.
 The full-screen page (`/build`) where a business's owner and admins (`extensions:manage`) change
 how their app is designed (its screens; later its records, menu and words) by talking to the
 **builder**: one chat per business, kept as rows in its schema (stage 72 step 3, ADR 1313), that
-its admins share, one turn at a time, on model role `build`. The frame draws the Build link, so no product's menu can remove it. Running the business (prices,
+its admins share, one turn at a time, on model role `build`. The frame draws the Build link, so no product's menu can remove it; a product may turn Build off
+whole (`build: false`, ADR 1420, as the gym does), and then the host refuses the link, the page,
+the chat and every `build.*` operation, while saved views and dashboards stay. Running the business (prices,
 settings, records, automations) is not the builder's: that is the app's screens and the Assistant.
 _Avoid_: designer, studio, setup (Setup is the first-visit wizard)
 
@@ -1460,6 +1463,8 @@ command, which can overwrite but never read, and opened only into that client's 
 The one hostname of a host that serves many clients where every gatekeeper's OAuth redirects and
 webhooks arrive (`COS_CALLBACK_HOSTNAME`), no client's. What a callback carries is checked by the
 gatekeeper against what that client's connection stored, so it can only reach that connection.
+Which client's gatekeeper is asked is named by the callback's state, with a MAC under that client's
+own secret (`CALLBACK_STATE_SECRET`, ADR 1600); the name routes and authorises nothing.
 
 **Fleet's domain** (stage 66; ADRs 0618, 0619)
 The domain a fleet deployment's own hostnames are under (`composableos.app` for live): each
@@ -1710,6 +1715,15 @@ The host decides each person's menu: the places their role sees, holding only wh
 _Avoid_: section, group, nav group (a pack names no section of its own), module, the "Extensions"
 list
 
+**Platform page** (ADR 1430)
+One page of Settings → Platform, the machinery an admin reaches from Settings (Installed features,
+Automations, AI, Storage, Updates and the rest): written once in `PLATFORM_PAGES` with its title,
+description, address and icon. A product's menu names the ones its admins see, in order
+(`menu.platform`; left out, all of them), and `places.mine` gives them to an admin. A page a
+product leaves out is hidden from Settings and search; it still opens by its address and no
+permission changes.
+_Avoid_: platform card (in code and docs), admin page, system setting
+
 **Preset**
 The menu of one kind of business, in code (ADR 1000, stage 79 step 3): its places in order, what
 each holds, which role sees which, and the order and labels of a record page's tabs. Since stage 81
@@ -1726,7 +1740,7 @@ _Avoid_: template, theme, layout, menu configuration
 
 **Builder** (stage 87, ADR 1090)
 Where a business's admins change the design of their app, and the only place in the app that
-does: the full-screen Build page, reached from a Build link the frame always draws for `extensions:manage`, with a chat beside the real app running on
+does: the full-screen Build page, reached from a Build link the frame always draws for `extensions:manage` (unless the business's product turns Build off, ADR 1420), with a chat beside the real app running on
 the draft. The chat (model role `build`, rows in the business's schema) is one per business, shared by its
 admins, acting as the admin whose message it answers. It builds anything new (the business's own
 extensions, records, screens, views, dashboards, packs, menu and words) and never edits what is

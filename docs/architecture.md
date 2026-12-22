@@ -422,7 +422,10 @@ client's id.
   `NATIVE_REDIRECT_URIS` is a registry setting, with `cos … import`'s loopback redirects always
   added (issue #879, ADR 0616's note of 2026-12-11). Gatekeeper callbacks arrive on the deployment's
   one callback hostname (`COS_CALLBACK_HOSTNAME`, `@composable-os/db/callbacks`), no client's;
-  the gatekeeper checks the state or endpoint against what that client's connection stored. The
+  the gatekeeper checks the state or endpoint against what that client's connection stored. An
+  OAuth return's state names its client with a MAC under that client's own derived secret
+  (`CALLBACK_STATE_SECRET`), which the runner's door checks before it hands the request to that
+  client's gatekeeper (`connections/callback-door.ts`, ADR 1600, proposed). The
   payments, text, inbound webhook and email-receiving gatekeepers hold one deployment's
   credentials or state for every account, so they are left out of every client's environment
   until each is made per client. Email sending is per client (ADR 0616, "Email sending per
@@ -952,7 +955,8 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   business only. The calendars (step 8, `connections/modules/calendar.ts`) are our own small
   read-only gatekeepers: OAuth with PKCE, the tokens sealed under the account, a refused refresh
   marks the connection expired until its person reconnects; each is offered only where the host
-  has its provider's app (`GOOGLE_CALENDAR_*`, `MICROSOFT_CALENDAR_*`). Gmail, Drive, Docs, Sheets,
+  has its provider's app (`GOOGLE_CALENDAR_*`, `MICROSOFT_CALENDAR_*`; on a host of many clients
+  the operator's one app, in the connections process's own settings, ADR 1600). Gmail, Drive, Docs, Sheets,
   Slides, Chat, BigQuery, Outlook mail, SharePoint and OneDrive went with the vendored Workers
   (decision 29). An inbound request passes through web
   unchanged; a verified event is stored with its id in one transaction with the `connection-event`
@@ -1228,7 +1232,12 @@ step 5; `mcp/transport.ts`) with an MCP SDK v2 server per request
 
 Build ([ADR 1090](adr/1090-the-builder.md), [spec](stages/87-the-builder.md)): a business's owner
 and admins change its app's design by talking to the builder at `/build`, a full-screen page outside the
-app's frame, reached from a Build link the frame draws for `extensions:manage`.
+app's frame, reached from a Build link the frame draws for `extensions:manage`. A product may turn
+Build off whole (`build: false`, [ADR 1420](adr/1420-a-product-may-turn-build-off.md); the gym
+does): `productHasBuild()` (`packages/core/src/product.ts`) is read by the pipeline (every `build.*`
+operation refused), the builder's chat and `/api/build/*` (404), the session (`build`, from which
+the frame draws the link and `/build` is found or not) and the Assistant's instructions. Saved
+views and dashboards (`view.*`, `dashboard.*`) are not Build's and are unaffected.
 
 - **The chat.** `BuildChat` (`apps/app/src/server/build/chat.ts`), one per client, as rows in its
   schema (`core_build_message`, `core_build_turn`, `core_build_notice`, migration 1782; stage 72
@@ -1674,7 +1683,8 @@ packages/
   ui/                  shared shadcn/ui components and the view-spec renderer
   config/              shared tsconfig, biome and vitest presets
   pdf/                 the PDF writer, no dependencies: a safe core (standard fonts, every text a hex
-                       string), a table layout, the agreement, invoice and receipt renderers (ADRs 0645, 0737)
+                       string, JPEG pictures), a table layout, the agreement, invoice, receipt and
+                       job report renderers (ADRs 0645, 0737, 1670)
   agent-core/, agent-a2ui/, agent-voice/
                        the assistant's general machinery, MIT, no CRM imports (ADR 0350; agent-core is
                        real since stage 17 W1, the others are placeholders for later waves)
@@ -4149,7 +4159,12 @@ the page (`components/places/place-tabs.tsx`, links to today's routes, so URLs d
 list opened on a saved view by `?view=` applies that view), the approvals count on the place
 holding Approvals and the duplicates count on the place holding Duplicates, and no entry for the
 machinery (Assistant: the header's Ask AI; Automations, Trash, System status: their addresses and
-search; Installed features: Settings, all in Settings → Platform). The fixed-role shell draws the
+search; Installed features: Settings, all in Settings → Platform). Settings → Platform is the
+product's too ([ADR 1430](adr/1430-settings-platform-pages-from-the-product.md)): its 13 pages are
+written once (`PLATFORM_PAGES` in `products/src/platform-pages.ts`), a menu names the ones it shows
+(`menu.platform`; left out, all of them), `places.mine` gives them to an admin (`platform`) with
+the addresses a product leaves out (`platformLeftOut`, which search does not offer), and the
+settings page draws that answer. A page left out is hidden, never forbidden. The fixed-role shell draws the
 same places (`PlacesSidebar`, step 12): a coach's are the preset's coach menu, each holding only
 what the role may open and no record list, and the route guard opens only the routes its places
 give.
@@ -4289,6 +4304,7 @@ client's copy of its block exports what the release declares, says which copy is
 | Bookings | `recurring`, `capacity` and `claims` with a waitlist, `unique`, `staffed` (a class is its coach's shift, stage 45), `occupies` (a class takes a room marked "one booking at a time", stage 49 step 2, [ADR 0765](adr/0765-occupies-the-claim-on-a-thing.md)), `states` with windows, staff-only rules and a requested cancel, `allowance` (spender, `waived`), `public`, `customer` with `guardians`, `customerVia`, `bookings.classtype` its own (it requires no other pack, stage 78, ADR 0980) | stage 31a: steps 1 to 6 built (the behaviours, the pack's spine, [ADR 0504](adr/0504-the-bookings-pack.md); spending with the Memberships pack's memberships and passes, and the waitlist with promotion, [ADR 0520](adr/0520-a-waitlist-on-a-claimant.md); parents booking for their children, [ADR 0540](adr/0540-the-family-link.md)); step 7, attendance, moves and cancelling a class; step 8, drop-ins with `sellable.moves`, [ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md)); step 9, messages, the reminder, the dashboard and the coach's app screen, [ADR 0572](adr/0572-bookings-messages-the-dashboard-and-the-coachs-app-screen.md); step 10 to come. Stage 29 step 5: feedback after a class (`bookings.feedback`, a personal link to a Forms form, [ADR 0724](adr/0724-the-receipt-and-the-form-link-slot.md)) |
 | Rostering | `recurring` (duty series, a horizon from its setting), `staffed` (a duty shift is its person's shift), `states`, a pack role (`rostering.team`), grantable and restricted permissions, the roster's rules (`staffing`), the host's tool-only `staffing.*` operations | stage 45: step 4 built (duties, duty series and shifts, the team role, the roster's tools, settings, [ADR 0626](adr/0626-the-rostering-pack-and-bookings-additions.md)); step 6 built (pay periods: `rostering:pay`, restricted and a person's only, who is counted, totals, the not-worked mark, lock, reopen and export, [ADR 0627](adr/0627-pay-periods-the-basis-the-totals-the-lock-and-the-export.md)); step 5 built (each person's private calendar feed: `feed`, `feedRotate`, `feedRevoke`, [ADR 0628](adr/0628-the-staff-calendar-feed-and-the-shared-calendar-writer.md)); step 7 built (the screens as blocks over `@composable-os/pack-rostering/client`, my calendar among them, role clients with grants, `cos rostering import`, [ADR 0629](adr/0629-the-rosters-screens-role-clients-with-grants-and-the-roster-import.md)); checklists (4b) built (a duty's checklist, [ADR 0650](adr/0650-checklists-templates-runs-ticks-and-a-done-run-kept-unchanged.md)) |
 | Daily checklists | no objects: screens and tools over the host's tool-only day-run operations (`checklist.today`, `.day`, `.dayTick`, `.dayDone`, `.days`), tools open to every staff account (`anyStaff`) or held to `checklists:write` (`corePermission`) | built (checklists on their own, [ADR 0651](adr/0651-checklists-on-their-own-a-schedule-a-run-a-day-and-who-may-do-it.md), [ADR 0652](adr/0652-a-tool-for-every-staff-account-and-a-tool-held-to-a-core-permission.md)): Today's checklists (web and the app) and Checklist history; requires nothing |
+| Invoicing | no objects: the Invoices screen and two reads (`x.invoicing.invoices`, `x.invoicing.invoice`) over the host's `invoice.list`, `invoice.get` and `invoice.settings.get`; the screen calls the host's `invoice.issue`, `invoice.send` and `invoice.recordPayment` as the person at it | in progress (stage 35 step 10): To send, Unpaid and Paid, one invoice as its sheet, a payment recorded; the price list, editor, quotes and credit notes not built; requires nothing |
 | Forms | `publishable` with a slug and no public half, `intake` (form and submission), `states` (moves into and out of spam only by `personApproves` tools), a status, dates, cap and address a person approves, an old address that redirects, a setting a person approves, a low-rating automation, routine mail (the receipt) | stage 29: step 3 built (forms and submissions, the inbox's tools, views among them "Asked to hear from us", the hourly cap setting, the low-rating notice, the staff form kind, [ADR 0726](adr/0726-the-forms-pack-forms-submissions-and-who-reads-them.md)); step 5 built (personal links, answered with `link` or `linkId`, and the receipt, ADRs 0723 and 0724); step 4 built (the form page `/f/<slug>` and `/form` on the host and through the binding, the `forms-form` and `forms-native-form` blocks and the headless entry, ADR 0728); Leads as a destination, erase, and the screens and dashboard to come |
 | Shop | `sellable.goods` (sold where its item says) with `stock` and a reorder level told to `shop:stock`, `sellable.delivery` with seeded options and a shipment `grants`, `publishable` items, `public` with a list of conditions and `via` alone, a buyer's `customer` read of their shipments, prices a person approves, supplier fields on Organisation, a pack role (`shop.stockroom`), grantable permissions | stage 37: step 5 built (items, variants, delivery options, shipments, supplier fields, the stockroom role, the country setting, views, the Shop dashboard, the stock and shipment tools, [ADR 0689](adr/0689-the-shop-pack-and-public-reads-through-a-public-record.md)); purchase orders, receipts, counts and write-offs, recorded returns and routine mail, blocks and screens, and the import to come |
 | Equipment | `unique` (an item's tag), `states` whose moves only the pack's tools make (out of service by `takeOut` and `reportFault`, `personApproves`; back by `putBack`, `humanOnly`; retired by `retire`; a fault's triage), grantable and restricted permissions (`equipment:report`, `equipment:manage`) | stage 59: step 1 built (the interval rule in `recurring`, [ADR 0860](adr/0860-the-interval-rule-in-recurring.md)); step 3 built (items, faults, the tag, out of service and back, the staff tools, [ADR 0862](adr/0862-the-equipment-pack.md)); step 5 built (the member's report, the listed items members read, My reports, the notice of a member's report); overseers, service plans, maintenance and inspections, the other automations, the dashboard and the blocks to come |
