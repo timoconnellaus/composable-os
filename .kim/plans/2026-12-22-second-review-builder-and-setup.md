@@ -78,3 +78,16 @@ Nothing found loses data, opens a permission, or shows one client or member anot
   pull request.
 - The builder's and the setup screen's look. The owner passes screens.
 - Native twins.
+
+## Where this stands, 8:25 PM
+
+- **The gym base** is pull request #960, at 9ba4baa8f: `main` merged through #963, the builder's
+  renumbering in, mergeable. Its CI run sat in the queue from 8:10 PM and began at 8:20 PM. The run
+  before it (83af26524) had passed every job that finished; `main` moved under it twice, each time
+  a conflict in the docs pictures' list, a redraw and a new run. It is squash-merged when green.
+- **The gym's setup** is merged onto the gym base locally (branch `timoconnellaus/gym-setup-landing`,
+  two conflicts settled: the shell keeps both `build` and the setup screen, `product.ts` checks
+  both). Its own tests, the products test, the API contract and the client template's check pass
+  locally. Its pull request is opened once #960 is on `main`.
+- #964 (the side panel and weekly times on their own) is held by its session until #960 is in or
+  8:55 PM, whichever is first; if it goes first, #960 takes one more merge of `main`.
