@@ -9,6 +9,7 @@ import { accessMineOperations } from "./access-mine.ts";
 import { accountingOperations } from "./accounting.ts";
 import { ackOperations } from "./ack.ts";
 import { activityOperations } from "./activity.ts";
+import { addressOperations } from "./address.ts";
 import { adjudicatorOperations } from "./adjudicator.ts";
 import { affiliationOperations } from "./affiliation.ts";
 import { agentOperations } from "./agent.ts";
@@ -256,6 +257,7 @@ export const coreOperations = [
   ...personCodeOperations,
   ...orderOperations,
   ...discountOperations,
+  ...addressOperations,
   ...subscriptionOperations,
   ...subscriptionOfferOperations,
   ...myOperations,

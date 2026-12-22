@@ -168,6 +168,12 @@ are reserved. Rename with `renamedFrom: "<old name>"`; without it a missing fiel
 | `formula` | none (computed in the view) | its result type | its result type's ops | the value |
 | `document` | TEXT (JSON) | one JSON value checked against the field's `schema` | none: declare `paths` | the JSON |
 
+A street address is one thing a person types once (ADR 1690): the text field holding its first
+line takes `format: "address"` and `addressFields: { line2, city, region, postalCode, country }`,
+each naming the field of the same object that holds that part (leave out what the object does
+not keep). The staff app then draws the one address field for all of them, with the host's
+suggestions. Each part keeps its own type and format.
+
 Where something is, a value with a known set, is never a plain `text` field (ADR 0023, note of
 2026-12-01): a country is a `country` field (left empty on a new record, the business's country
 when Settings → General has one), and a state or a postcode of it is a `text` field with

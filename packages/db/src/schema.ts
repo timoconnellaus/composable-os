@@ -894,6 +894,14 @@ export interface CoreConnectionActionTable {
   updated_at: string;
 }
 
+/** Migration 2010 (ADR 1690): address lookups made in a day, for everyone and for outside callers. */
+export interface CoreAddressLookupDayTable {
+  /** YYYY-MM-DD. */
+  day: string;
+  who: "all" | "outside";
+  lookups: Generated<number>;
+}
+
 /** Migration 1790: an inbound event a gatekeeper verified, kept with its id until delivered. */
 export interface CoreConnectionEventTable {
   connection_id: string;
@@ -5601,6 +5609,7 @@ export interface CoreDatabase {
   core_record_link: CoreRecordLinkTable;
   core_connection_action: CoreConnectionActionTable;
   core_connection_event: CoreConnectionEventTable;
+  core_address_lookup_day: CoreAddressLookupDayTable;
   core_notification_preference: CoreNotificationPreferenceTable;
   core_notification_delivery: CoreNotificationDeliveryTable;
   core_assistant_conversation: CoreAssistantConversationTable;

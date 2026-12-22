@@ -637,6 +637,7 @@ async function invokeOnce<O extends AnyOperation>(
       : {}),
     ...(ctx.personCodes ? { personCodes: ctx.personCodes } : {}),
     ...(ctx.intake ? { intake: ctx.intake } : {}),
+    ...(op.name.startsWith("address.") && ctx.addresses ? { addresses: ctx.addresses } : {}),
     ...(ctx.guesses ? { guesses: ctx.guesses } : {}),
     pipeline: {
       crm: ctx.db,

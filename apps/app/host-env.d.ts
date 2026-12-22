@@ -19,6 +19,7 @@ interface HostEnv {
   DB: CrmDb;
   /** The fleet's bucket on S3 (the local S3 in development), stage 68 step 9. */
   BLOBS: Bucket;
+  ADDRESS_LOOKUP_RATE_LIMIT: ProcessRateLimit;
   CODE_MODE_RATE_LIMIT: ProcessRateLimit;
   CUSTOMER_CODE_ADDRESS_RATE_LIMIT: ProcessRateLimit;
   CUSTOMER_CODE_NEW_RATE_LIMIT: ProcessRateLimit;

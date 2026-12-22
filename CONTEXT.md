@@ -3676,6 +3676,16 @@ record, the business's country (Settings → General) when one is set. A text fi
 against the country's list or format where the host keeps one (ADR 0023, note of 2026-12-01).
 _Avoid_: nation, locale; "state" for the field (it is a region of any country)
 
+**Address field** and **address lookup**
+The one part a street address is typed in (`AddressField`, ADR 1690): its first line suggests
+addresses as it is typed and choosing one fills the rest; every part can be typed by hand. Its
+value is one shape (`line1`, `line2`, `city`, `region`, `postalCode`, `country`). The **address
+lookup** is the host's two operations behind it, `address.suggest` and `address.pick`, which ask
+the host's provider (Google Places, or the fake) with a key only the host holds. A record's
+address is a text field with `format: "address"` and `addressFields` naming its other parts.
+_Avoid_: autocomplete (the browser's own filling-in is another thing), geocoding (no coordinates
+are asked for or kept)
+
 **Signed-in scope** (`signedIn`)
 What an object declares every signed-in customer may read, whoever's record it is (ADR 0447):
 fields, of the records meeting a condition (a class's sessions), or of every live record (the

@@ -13,6 +13,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`accounting`](/reference/operations/accounting/)
 - [`ack`](/reference/operations/ack/)
 - [`activity`](/reference/operations/activity/)
+- [`address`](/reference/operations/address/)
 - [`adjudicator`](/reference/operations/adjudicator/)
 - [`affiliation`](/reference/operations/affiliation/)
 - [`agent`](/reference/operations/agent/)

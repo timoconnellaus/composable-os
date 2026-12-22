@@ -11,6 +11,8 @@
 // (screen standard E2, ADR 1317): a control with the browser's `required` (the Field's
 // need="required" is the setting, and its Form does the checking), and a need written by hand
 // ("(optional)", "(required)" or an asterisk in a label's words), which the Field's `need` writes.
+// And a street address typed into a box of the screen's own (ADR 1690), where AddressField is the
+// one part: found by the browser's name for a street address, or a control named as one.
 // A hand-written need is refused in a phone block too (native-base's Field takes the same `need`).
 //
 //   node scripts/check-shared-parts.mjs            fails on a hand-written element
@@ -53,6 +55,11 @@ export const PARTS = {
   // the browser then checks it its own way, before the Form can go to the field and say its words.
   "required attribute":
     'Field with need="required" and missing="…" around the control, in a Form (ui-field; @composable-os/ui/components/field)',
+  // An address typed into a box of the screen's own (ADR 1690): found by the browser's name for
+  // a street address on a control, or by a control named or hinted "Street address" or "Address
+  // line". Wherever a person types a street address, they type it in the one address field.
+  "address box":
+    "AddressField (ui-address-field; @composable-os/ui/components/address-field): one field for every address, with the host's suggestions; a record's address is a text field with format \"address\"",
   // "(optional)", "(required)" or an asterisk written into a label's words.
   "need mark":
     'Field with need="optional" (it writes "(optional)" after the label; a required field has no mark), or native-base\'s Field with the same need',
@@ -113,6 +120,16 @@ const CONTROLS = new Set([
   "RadioGroup",
   "SearchSelect",
 ]);
+
+/** The browser's names for a street address's lines: a control that takes one is an address box. */
+const STREET = new Set(["street-address", "address-line1", "address-line2", "address-line3"]);
+/** A control named or hinted as a street address. */
+const STREET_WORDS = /\b(street address|address line|address, second line)\b/i;
+const addressBox = (element, file) =>
+  STREET.has(literal(element, "autoComplete", file) ?? "") ||
+  ["aria-label", "placeholder"].some((name) =>
+    STREET_WORDS.test(literal(element, name, file) ?? ""),
+  );
 
 /** A need written by hand: the words, or an asterisk alone or ending a label. */
 const NEED_WORDS = /\((?:optional|required)\)/i;
@@ -202,6 +219,8 @@ export function handWritten(source, fileName = "screen.tsx") {
         found.push({ line, element: "pressed button" });
       if (CONTROLS.has(tag) && has(element, "required", file))
         found.push({ line, element: "required attribute" });
+      if (CONTROLS.has(tag) && addressBox(element, file))
+        found.push({ line, element: "address box" });
     }
     // Words as they are written: a JSX text, a string, or the fixed part of a template.
     const words = ts.isJsxText(node)

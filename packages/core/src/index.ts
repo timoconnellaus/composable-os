@@ -43,6 +43,7 @@ export {
   loadAccountingSettings,
   loadMapping,
 } from "./accounting/settings.ts";
+export * from "./addresses/lookup.ts";
 export * from "./adjudicator/agreement.ts";
 export * from "./adjudicator/review.ts";
 export * from "./adjudicator/reviewers.ts";

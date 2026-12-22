@@ -872,6 +872,7 @@
     "blocks/native-base/sheet.tsx#SheetPanel": "drawn inside Sheet (Native / Sheet's link)",
     "blocks/native-base/tab-bar.tsx#TabBarTab": "drawn inside TabBar (one tab; Native / Tab links to TabBar as an entry of its tabs)",
     "blocks/native-base/trend-line.tsx#TrendLine": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "packages/ui/src/components/address-field.tsx#AddressField": "made of Field, Input and the place inputs, each with a part of its own; its list of suggestions has no part in the library yet (ADR 1690)",
     "packages/ui/src/components/alert-dialog.tsx#AlertDialog": "no look of its own",
     "packages/ui/src/components/alert-dialog.tsx#AlertDialogAction": "drawn inside AlertDialog (its Button)",
     "packages/ui/src/components/alert-dialog.tsx#AlertDialogCancel": "drawn inside AlertDialog (its Button)",

@@ -84,6 +84,10 @@ describe("default closed (criterion 1)", () => {
       "screen.pairStart",
     ]);
     expect([...openTo("customer")].sort()).toEqual([
+      // ADR 1690: the address field's suggestions and the parts of a picked address, where a
+      // customer types an address. Nothing of the business is read.
+      "address.pick",
+      "address.suggest",
       // Stage 44 step 5 (ADR 0644 amended): the words of what a visitor is asked, no Person read.
       "agreement.guestVersions",
       // Stage 32b (ADR 0493): a customer's own pass or membership, its uses spent and left.
@@ -196,6 +200,9 @@ describe("default closed (criterion 1)", () => {
     ]);
     // Stage 25: a guest starts, opens and pays an order. Stage 26: places left (ADR 0433).
     expect([...openTo("public")].sort()).toEqual([
+      // ADR 1690: the same two for a visitor, on a public form or the shop checkout.
+      "address.pick",
+      "address.suggest",
       // Stage 44 step 5 (ADR 0644 amended): the words of what a visitor is asked to agree to.
       "agreement.guestVersions",
       "capacity.get",
@@ -503,6 +510,9 @@ describe("the closed handler context (ADR 0413)", () => {
     expect(listed.filter((op) => op.hostInternal).map((op) => op.name)).toEqual([
       // Stage 42 (ADR 0478): it reads the sources of access (a student's enrolments).
       "access.check",
+      // ADR 1690: the day's count of lookups, in the business's own core table.
+      "address.pick",
+      "address.suggest",
       // Stage 44 step 5 (ADR 0644 amended): the versions a guest may be asked, from core tables.
       "agreement.guestVersions",
       // Stage 32b (ADR 0493): it reads a holder's counters once the seam shows the holder.
