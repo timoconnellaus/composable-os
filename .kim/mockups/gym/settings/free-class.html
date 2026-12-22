@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en" data-brand="Gym" class="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Member settings, free class</title>
+<meta name="kim-frame" content="1280x800">
+<link rel="stylesheet" href="../../shared/css/a4536ab9586388bb.css">
+<link rel="stylesheet" href="../../shared/css/a58bb3260c40fd39.css">
+<style>
+/* Member settings → Free class: the gym turns the page on and picks which classes are included.
+   Each person gets one; that is not a setting. Not built: drawn for the owner to see first. */
+html,body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-sans);font-size:14px;line-height:1.45}
+*{box-sizing:border-box}
+.shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+nav{border-right:1px solid var(--border);padding:16px 12px;display:grid;gap:2px;align-content:start;background:var(--muted)}
+nav .group{font-size:12px;color:var(--muted-foreground);padding:10px 10px 4px}
+nav a{display:block;padding:7px 10px;border-radius:6px;color:inherit;text-decoration:none}
+nav a[aria-current]{background:var(--background);font-weight:500;border:1px solid var(--border)}
+.page{padding:24px 32px 96px;max-width:760px;display:grid;gap:24px;align-content:start}
+h1{font-size:22px;margin:0;letter-spacing:-.02em;font-weight:600}
+h2{font-size:14px;font-weight:600;margin:0}
+.muted{color:var(--muted-foreground);margin:0}
+.card{border:1px solid var(--border);border-radius:var(--radius);background:var(--card)}
+.line{display:flex;gap:16px;align-items:center;padding:14px 16px;border-top:1px solid var(--border)}
+.line:first-child{border-top:0}
+.line .what{flex:1;min-width:0}
+.line .name{font-weight:500;display:block}
+.line .meta{font-size:13px;color:var(--muted-foreground)}
+.switch{width:40px;height:24px;border-radius:999px;border:0;background:var(--input);position:relative;cursor:pointer;flex:none;padding:0}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .12s}
+.switch[aria-checked=true]{background:var(--primary)}
+.switch[aria-checked=true]::after{left:18px}
+.switch:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.addr{display:flex;gap:8px;align-items:center;font-size:13px}
+.addr code{font:inherit;background:var(--muted);border-radius:6px;padding:4px 8px}
+.btn{font:inherit;font-weight:500;height:36px;padding:0 14px;border-radius:calc(var(--radius) - 2px);border:1px solid var(--input);background:var(--background);color:inherit;cursor:pointer}
+.btn.primary{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}
+.bar{position:fixed;left:220px;right:0;bottom:0;border-top:1px solid var(--border);background:var(--background);padding:12px 32px;display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.bar .msg{margin-right:auto;color:var(--muted-foreground)}
+.off .when-on{opacity:.45;pointer-events:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+  <nav aria-label="Member settings">
+    <span class="group">Member settings</span>
+    <a href="#">Sources</a>
+    <a href="#">Pipelines</a>
+    <a href="#" aria-current="page">Free class</a>
+    <a href="#">Messages</a>
+  </nav>
+  <div class="page">
+    <h1>Free class</h1>
+
+    <div class="card">
+      <div class="line" data-name="free class switch">
+        <div class="what"><span class="name" id="onLabel">Offer a free first class on the website</span><span class="meta">Each person gets one, with no card.</span></div>
+        <button class="switch" id="on" role="switch" aria-checked="true" aria-labelledby="onLabel"></button>
+      </div>
+      <div class="line when-on" data-name="page address">
+        <div class="what"><span class="name">The page</span><span class="addr"><code>ironbarkfitness.example/free-class</code></span></div>
+        <button class="btn" type="button" id="copy">Copy link</button>
+      </div>
+    </div>
+
+    <section class="when-on" style="display:grid;gap:10px">
+      <div>
+        <h2>Classes included</h2>
+        <p class="muted">A visitor picks from these, when a place is free in the next 14 days.</p>
+      </div>
+      <div class="card" id="types" data-name="classes included"></div>
+    </section>
+
+    <section class="when-on" style="display:grid;gap:10px">
+      <h2>Where they start</h2>
+      <div class="card"><div class="line"><div class="what"><span class="name">Enquiries, Trial booked</span><span class="meta">A new person's card starts here. Someone already on Enquiries moves here.</span></div><button class="btn" type="button">Change</button></div></div>
+    </section>
+  </div>
+</div>
+<div class="bar"><span class="msg" id="msg" role="status"></span><button class="btn" type="button" id="cancel">Cancel</button><button class="btn primary" type="button" id="save">Save</button></div>
+
+<script>
+// Dummy data: the gym's class types, and which a visitor may book free.
+const TYPES = [
+  { name: "Intro to Lifting", meta: "Wed and Sat", on: true },
+  { name: "Beginners Strength", meta: "Tue and Thu", on: true },
+  { name: "Mobility", meta: "Mon, Wed and Fri", on: true },
+  { name: "Strength", meta: "Every day", on: false },
+  { name: "Conditioning", meta: "Mon to Fri", on: false },
+  { name: "Open Gym", meta: "Every day", on: false },
+];
+const $ = (id) => document.getElementById(id);
+function draw() {
+  $("types").innerHTML = TYPES.map((t, i) => `<div class="line"><div class="what"><span class="name" id="t${i}">${t.name}</span><span class="meta">${t.meta}</span></div><button class="switch" role="switch" aria-checked="${t.on}" aria-labelledby="t${i}" data-i="${i}"></button></div>`).join("");
+}
+$("types").addEventListener("click", (e) => {
+  const s = e.target.closest(".switch");
+  if (!s) return;
+  const t = TYPES[Number(s.dataset.i)];
+  t.on = !t.on;
+  $("msg").textContent = "";
+  draw();
+});
+$("on").addEventListener("click", () => {
+  const on = $("on").getAttribute("aria-checked") !== "true";
+  $("on").setAttribute("aria-checked", String(on));
+  $("shell").classList.toggle("off", !on);
+  $("msg").textContent = "";
+});
+$("copy").addEventListener("click", () => { $("msg").textContent = "Link copied"; });
+$("save").addEventListener("click", () => {
+  const on = $("on").getAttribute("aria-checked") === "true";
+  const n = TYPES.filter((t) => t.on).length;
+  $("msg").textContent = !on ? "Saved. The free class page is off." : n ? `Saved. ${n} ${n === 1 ? "class" : "classes"} included.` : "Pick at least one class, or turn the page off.";
+});
+draw();
+</script>
+</body>
+</html>

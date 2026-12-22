@@ -151,6 +151,43 @@ The decisions and their reasons are ADR 1370's. This section says what is built 
 Block **DL** in [`parallel-work.md`](../parallel-work.md): migrations 1950 to 1969, ADRs 1370 to
 1379. ADR 1370 is this spec's.
 
+## The free class page (decided 2026-12-22, drawn, not built)
+
+The owner decided how it works; it is built only after he has seen the mock-ups
+(`.kim/mockups/gym/members-website/free-class-phone.html`, `.kim/mockups/gym/settings/free-class.html`).
+
+- **What a visitor does.** On the gym's website they pick a class, leave their first name and
+  mobile number (last name optional), answer the offers question (Yes or No, neither chosen
+  for them), agree to the gym's terms and waiver, and book. No card and no account.
+- **One free class per person.** The gym does not choose the number.
+- **Which classes.** The gym picks the class types that are included, in Member settings → Free
+  class, and turns the page on or off there. Only those classes with a place free in the next 14
+  days are listed.
+- **How "one per person" is checked.** By the mobile number, put in its full form first
+  (`0412 345 678` and `+61 412 345 678` are one number), against the people on file. The host
+  refuses the booking when a person with that number has had a free class before, or has ever
+  booked or come to a class, or holds or has held a membership or a pass: the free class is for
+  a first visit. A person on file who only enquired (a card, no visit) may book: the booking is
+  theirs and their card moves. Nobody with that number: a new person is made, as an enquiry
+  they made themselves, and a card starts on the step the gym's set-up names.
+- **What a visitor sees when they have had one.** Nothing is booked, and the message is at the
+  mobile field: "We can't book a free class for this number. The free class is for a first
+  visit. If you've been before, see passes and memberships." with a link to them. It does not
+  say what the gym holds about the number, so a stranger typing someone's number learns only
+  that it cannot book.
+- **A full class.** A class with no place left is listed as Full and cannot be picked. When the
+  last place goes while the visitor fills the form, nothing is booked and they are taken back
+  to the list with "That class just filled. Pick another."
+- **Offers by text.** The answer goes on the consent register with the question's words. A yes
+  from the terms follows the business's setting, off by default (`recordFromTerms`).
+- **After booking.** They see the class, the day and time and where to go, and get the booking's
+  usual confirmation and reminder. The card moves by the booking's own signal; when they are
+  ticked off at the class it moves again.
+- **The host's part, designed on its own.** A free place is a price rule, and prices are the
+  host's (ADR 0401). It gets a short design note and a security review before any build: the
+  free place itself, opened to the public; the form door's checks (Turnstile, a cap per number
+  and per address); and that a number is never confirmed as known.
+
 ## Suggested build order
 
 1. **The Pipelines pack.** Objects, the open-card rule, tools, starters, tests.
@@ -207,14 +244,15 @@ Working in parallel).
   and the host needs to know which (the `stages` behaviour's won and lost).
 - **"New cards go to" offers staff only**, not "the coach of their trial class".
 
-- **The free trial page is not built (step 8).** A visitor booking a class free, a set number of
-  times each, is a price rule, and prices are the host's (ADR 0401): today the host never makes an
-  order free and a visitor's booking is a paid one (`order.startHeld`). It needs its own decision
-  and review: a free place the host gives a new person up to the business's number, opened to the
-  public with the form door's checks (Turnstile, caps), a mark on a class type for beginners, the
-  setting and its page, and the form with the offers question and the terms summary, none of which
-  was drawn. Until then a class booked by any way in (the desk booking someone, a paid single
-  class) moves the card through the same signal, and an enquiry form asks the offers question.
+- **The free class page is not built (step 8).** How it works was decided on 2026-12-22 (the
+  section above) and it is drawn as mock-ups; the build waits for the owner to see them, and the
+  host's free price rule for its own design note and security review. Until then a class booked
+  by any way in (the desk booking someone, a paid single class) moves the card through the same
+  signal, and an enquiry form asks the offers question.
+- **A card the website's enquiry form makes gets no text without a yes** (the review's note):
+  it arrives through an automation, which is not a person's word. The step's screen says a new
+  enquiry's first text goes without one, which is true only of a person staff add. The owner's
+  call: let the form door say an enquiry is the person's own.
 - **Someone already on file, added to a board by hand, gets no text without a yes** (after the
   review, the safe default). Only a new person a staff member adds as an enquiry does. The
   owner may decide otherwise for the hand-added case.
