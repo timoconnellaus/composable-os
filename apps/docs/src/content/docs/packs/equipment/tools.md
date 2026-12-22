@@ -253,7 +253,7 @@ Retire an item for good (worn out, replaced, sold, lost), with why: it leaves th
 
 ### triage
 
-Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, not a fault or a duplicate, with why (what fixed it, or which report it repeats). A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. A closed fault stays closed. It does not put the item back in service: that is putBack.
+Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, not a fault or a duplicate, with why (what fixed it, or which report it repeats); closing as fixed may name the repair that fixed it (maintenanceId). A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. A closed fault stays closed. It does not put the item back in service: that is putBack.
 
 |  |  |
 | --- | --- |
@@ -269,6 +269,7 @@ Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, n
 | `faultId` | string | yes | min length 1, max length 64 |   |
 | `action` | `"acknowledge"`, `"fixed"`, `"not_a_fault"`, `"duplicate"` | yes |   |   |
 | `why` | string |   | min length 3, max length 1000 | Why it is closed. Needed to close one; optional to acknowledge |
+| `maintenanceId` | string |   | min length 1, max length 64 | With fixed: the repair (a maintenance on the same item) that fixed it |
 
 #### Output
 
@@ -406,6 +407,321 @@ Report a problem with a piece of equipment, as a signed-in member: which item (o
 | `state` | `"reported"`, `"acknowledged"`, `"fixed"`, `"not_a_fault"`, `"duplicate"` or null | yes |   |   |
 | `message` | string | yes |   |   |
 
+### myMaintenance
+
+The maintenance assigned to you that is still due (services, inspections, safety tests and repairs), soonest first, each with its item, when it is due by and whether it is overdue or carries a checklist. At most 100.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `equipment:work` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].title` | string or null | yes |   |   |
+| `items[].itemId` | string or null | yes |   |   |
+| `items[].kind` | string or null | yes |   |   |
+| `items[].state` | string | yes |   |   |
+| `items[].startsAt` | string or null | yes |   | ISO 8601, UTC: show it in `zone` |
+| `items[].dueBy` | string or null | yes |   | ISO 8601, UTC: show it in `zone` |
+| `items[].dueOn` | string or null | yes |   | The day it is due by, in `zone` (YYYY-MM-DD) |
+| `items[].overdue` | boolean | yes |   | Still due after its due-by time |
+| `items[].assignee` | string or null | yes |   |   |
+| `items[].hasChecklist` | boolean | yes |   |   |
+| `items[].outcome` | string or null | yes |   |   |
+| `items[].cost` | number or null | yes |   |   |
+| `items[].reference` | string or null | yes |   |   |
+| `items[].notes` | string or null | yes |   |   |
+| `items[].zone` | string | yes |   |   |
+| `truncated` | boolean | yes |   |   |
+
+### maintenance
+
+One maintenance: its item, kind, window, who does it, its state, and once finished its outcome, cost, the supplier's reference and notes. How an inspection's checklist went is not here (inspection).
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `equipment:work` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `maintenanceId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `title` | string or null | yes |   |   |
+| `itemId` | string or null | yes |   |   |
+| `kind` | string or null | yes |   |   |
+| `state` | string | yes |   |   |
+| `startsAt` | string or null | yes |   | ISO 8601, UTC: show it in `zone` |
+| `dueBy` | string or null | yes |   | ISO 8601, UTC: show it in `zone` |
+| `dueOn` | string or null | yes |   | The day it is due by, in `zone` (YYYY-MM-DD) |
+| `overdue` | boolean | yes |   | Still due after its due-by time |
+| `assignee` | string or null | yes |   |   |
+| `hasChecklist` | boolean | yes |   |   |
+| `outcome` | string or null | yes |   |   |
+| `cost` | number or null | yes |   |   |
+| `reference` | string or null | yes |   |   |
+| `notes` | string or null | yes |   |   |
+| `zone` | string | yes |   |   |
+
+### finishMaintenance
+
+Finish a maintenance assigned to you: how it went (passed, passed with faults, failed), and its cost, the supplier's reference and notes if any. Only while it is due. An inspection is refused until its checklist is marked done (inspectionDone). Report each problem found as a fault. A person's act: the assistant or an automation may ask, and it waits for a person to approve it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `equipment:work` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `maintenanceId` | string | yes | min length 1, max length 64 |   |
+| `outcome` | `"passed"`, `"passed_with_faults"`, `"failed"` | yes |   | How it went. Report each problem found as a fault (reportFault). |
+| `cost` | number |   | ≥ 0, ≤ 100000000 | In the base currency |
+| `reference` | string |   | max length 200 | The supplier's invoice number |
+| `notes` | string |   | max length 5000 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `maintenanceId` | string | yes |   |   |
+| `state` | `"done"` | yes |   |   |
+| `outcome` | `"passed"`, `"passed_with_faults"`, `"failed"` | yes |   |   |
+
+### finishMaintenanceFor
+
+Finish any maintenance, whoever it is assigned to (a supplier's technician did it, or its person is away): how it went, its cost, the supplier's reference and notes. A manager's (equipment:manage). Only while it is due; an inspection is refused until its checklist is marked done. The assistant or an automation may ask, and it waits for a person to approve.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `equipment:manage` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+| Button on | `equipment.maintenance` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `maintenanceId` | string | yes | min length 1, max length 64 |   |
+| `outcome` | `"passed"`, `"passed_with_faults"`, `"failed"` | yes |   | How it went. Report each problem found as a fault (reportFault). |
+| `cost` | number |   | ≥ 0, ≤ 100000000 | In the base currency |
+| `reference` | string |   | max length 200 | The supplier's invoice number |
+| `notes` | string |   | max length 5000 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `maintenanceId` | string | yes |   |   |
+| `state` | `"done"` | yes |   |   |
+| `outcome` | `"passed"`, `"passed_with_faults"`, `"failed"` | yes |   |   |
+
+### closeMaintenance
+
+Close a maintenance that is still due without it being done: missed (it did not happen in time) or cancelled (it is not needed). A manager's (equipment:manage). The plan's next date does not move. The assistant or an automation may ask, and it waits for a person to approve it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `equipment:manage` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `maintenanceId` | string | yes | min length 1, max length 64 |   |
+| `as` | `"missed"`, `"cancelled"` | yes |   |   |
+| `why` | string | yes | min length 3, max length 500 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `maintenanceId` | string | yes |   |   |
+| `state` | `"missed"`, `"cancelled"` | yes |   |   |
+
+### inspection
+
+An inspection's checklist and how it is going: each step, its tick (who ticked it, and for whom), what was missed, and corrections; before it opens, its steps. Its person and the equipment managers only; `canTick` says whether you may tick it now. A person's own read.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `equipment:work` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `maintenanceId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+A value of type map of any.
+
+### tick
+
+Tick one step of your inspection's checklist: done (with a note where the step asks for one), not done (with why), or clear your tick. Every tick is kept; the latest counts. From when the maintenance starts until 2 hours after it is due by. An equipment manager may tick someone's for them, saying why (forWhy): it is kept as ticked by them for that person. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `equipment:work` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `note`, `why`, `forWhy` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `maintenanceId` | string | yes | min length 1, max length 64 |   |
+| `step` | integer | yes | ≥ 0, ≤ 49 |   |
+| `state` | `"done"`, `"not_done"`, `"clear"` | yes |   |   |
+| `note` | string |   | max length 1000 |   |
+| `why` | string |   | max length 500 |   |
+| `forWhy` | string |   | max length 500 |   |
+
+#### Output
+
+A value of type map of any.
+
+### inspectionDone
+
+Mark your inspection's checklist done, once every required step is ticked. Done is final: it never changes again. Then finish the maintenance with how it went (finishMaintenance). An equipment manager may mark someone's done for them, saying why. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `equipment:work` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `forWhy` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `maintenanceId` | string | yes | min length 1, max length 64 |   |
+| `forWhy` | string |   | max length 500 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `run` | string | yes |   |   |
+| `state` | `"done"` | yes |   |   |
+
+### inspectionRuns
+
+How inspections went, by checklist and date: every run from `from` to `to` (local dates, at most 62 days), with its maintenance, its person, whether it is open, done, missed or cancelled, the steps ticked, those missed, and ticks made for the person by someone else. The equipment managers, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `equipment:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `from` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `to` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `template` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+A value of type map of any.
+
+### inspectionCorrect
+
+Add a correction beside a closed inspection checklist (done, missed or cancelled): a note kept with it, never a change to its ticks. The equipment managers, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `equipment:manage` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `text` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `run` | string | yes | min length 1, max length 64 |   |
+| `text` | string | yes | min length 1, max length 1000 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `run` | string | yes |   |   |
+
+### costs
+
+What maintenance has cost, per item, for finished maintenance due from `from` to `to` (dates, both included; without them, everything): each item with its purchase cost, how many were done and their total cost, the most costly first. Narrow it to one item or one supplier. Costs are recorded, never paid. Read-only; every staff member's (decision 8).
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `equipment:report` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `from` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `to` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `itemId` | string |   | min length 1, max length 64 |   |
+| `supplierId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].itemId` | string | yes |   |   |
+| `items[].name` | string or null | yes |   |   |
+| `items[].tag` | string or null | yes |   |   |
+| `items[].purchaseCost` | number or null | yes |   |   |
+| `items[].maintenanceDone` | number | yes |   |   |
+| `items[].maintenanceCost` | number | yes |   |   |
+| `total` | number | yes |   | The maintenance cost of the items listed |
+| `truncated` | boolean | yes |   |   |
+
 ## Automations
 
 ### memberReport
@@ -417,6 +733,33 @@ Report a problem with a piece of equipment, as a signed-in member: which item (o
 | Trigger | record on equipment.fault (created) |
 | Steps | `tell` Tell the keeper, or the admins |
 
+### maintenanceOverdue
+
+**Tell of overdue maintenance.** A day after a maintenance was due by, when it is still due, tells whoever does it and the admins.
+
+|  |  |
+| --- | --- |
+| Trigger | dateRelative on equipment.maintenance, field dueBy |
+| Steps | `tell` Tell its person and the admins |
+
+### warrantyEnding
+
+**Tell of a warranty ending.** 30 days before an item's warranty ends, tells the admins. Not for a retired item.
+
+|  |  |
+| --- | --- |
+| Trigger | dateRelative on equipment.item, field warrantyUntil |
+| Steps | `tell` Tell the admins |
+
+### renewalDue
+
+**Tell of a renewal due.** 30 days before an item's renewal date (a van's registration), tells its keeper, or the admins when it has none. Not for a retired item.
+
+|  |  |
+| --- | --- |
+| Trigger | dateRelative on equipment.item, field renewalDue |
+| Steps | `tell` Tell the keeper, or the admins |
+
 ## Core operations it may call
 
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
@@ -426,5 +769,10 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`notification.send`](/reference/operations/notification/#notificationsend)
 - [`fieldOptions.list`](/reference/operations/fieldoptions/#fieldoptionslist)
 - [`settings.get`](/reference/operations/settings/#settingsget)
+- [`checklist.forRecord`](/reference/operations/checklist/#checklistforrecord)
+- [`checklist.tick`](/reference/operations/checklist/#checklisttick)
+- [`checklist.complete`](/reference/operations/checklist/#checklistcomplete)
+- [`checklist.runs`](/reference/operations/checklist/#checklistruns)
+- [`checklist.correct`](/reference/operations/checklist/#checklistcorrect)
 
 Host modules it asks for: `ops`.
