@@ -137,6 +137,11 @@ export function DockPanel(props: DockPanelProps) {
           const field = focus ? document.getElementById(focus) : null;
           (field ?? (e.currentTarget as HTMLElement | null))?.focus();
         }}
+        // Another panel opened as this one closed: focus stays in it. Sent back to what opened
+        // this one, it would be outside the new panel, which closes when focus leaves it.
+        onCloseAutoFocus={(e) => {
+          if (document.querySelector('[role="dialog"][data-state="open"]')) e.preventDefault();
+        }}
       >
         <SheetHeader className="border-b">
           <SheetTitle className="text-lg">{title}</SheetTitle>
