@@ -12,7 +12,7 @@ Each tool is called as `x.jobs.<tool>`. Its description is the one a model reads
 
 ### enquire
 
-Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is named), for a customer (a Person id) and at a site (an existing site's id, or a new site's address, made for the same customer). A plain project names no site and the Projects pipeline. Pass requestId to make it safe to send again. Opens the new job.
+Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is named), for a customer (a Person id) and at a site (an existing site's id, or a new site's address, made for the same customer). A plain project names no site and the Projects pipeline. When another business ordered the work, name it (organisationId) and give its order: its own number and its spending limit. Pass requestId to make it safe to send again. Opens the new job.
 
 |  |  |
 | --- | --- |
@@ -39,7 +39,15 @@ Takes an enquiry: a new job at the first stage of its pipeline (Trades unless an
 | `site.hazards` | string |   | max length 2000 |   |
 | `pipelineId` | string |   | min length 1, max length 64 |   |
 | `billing` | `"fixed"`, `"time_and_materials"` |   |   |   |
+| `workTypeId` | string |   | min length 1, max length 64 | The type of work (a visit type): it gives the way the job is priced |
+| `pricing` | `"callout"`, `"fixed"`, `"quote"` |   |   | The way this job is priced, where it is not the type of work's own |
+| `outOfHours` | boolean |   |   | The work is done out of hours |
+| `urgent` | boolean |   |   | First in its group in every list of jobs |
 | `description` | string |   | max length 5000 |   |
+| `order` | object |   |   | The ordering business's work order; needs organisationId |
+| `order.number` | string |   | max length 100 |   |
+| `order.spendingLimit` | number |   | ≥ 0, ≤ 10000000 | In the base currency, before tax |
+| `order.received` | `"typed"`, `"phone"`, `"email"` |   |   |   |
 | `requestId` | string |   | min length 8, max length 64 | A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice |
 
 #### Output
@@ -47,6 +55,7 @@ Takes an enquiry: a new job at the first stage of its pipeline (Trades unless an
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `jobId` | string | yes |   |   |
+| `orderId` | string or null | yes |   |   |
 | `siteId` | string or null | yes |   |   |
 | `stageId` | string or null | yes |   |   |
 | `existing` | boolean | yes |   | True when this request had already made the job |
@@ -83,6 +92,10 @@ One job for the office: its stage, customer, site, billing basis, the facts the 
 | `organisation` | string or null | yes |   |   |
 | `owner` | string or null | yes |   |   |
 | `billing` | string or null | yes |   |   |
+| `pricing` | `"callout"`, `"fixed"`, `"quote"` or null | yes |   | The way it is priced, where one is set |
+| `workType` | string or null | yes |   | Its type of work (a visit type's id) |
+| `outOfHours` | boolean | yes |   |   |
+| `urgent` | boolean | yes |   |   |
 | `site` | object or null | yes |   |   |
 | `site.id` | string | yes |   |   |
 | `site.name` | string or null | yes |   |   |
@@ -384,6 +397,7 @@ The caller's own visits from today for the next days (7 by default, at most 14),
 | `visits[].job` | object or null | yes |   |   |
 | `visits[].job.id` | string | yes |   |   |
 | `visits[].job.title` | string or null | yes |   |   |
+| `visits[].job.urgent` | boolean | yes |   |   |
 | `visits[].client` | object or null | yes |   | Who lets the crew in: the job's tenant, else its customer; name and phone only |
 | `visits[].client.as` | `"tenant"`, `"customer"` | yes |   |   |
 | `visits[].client.label` | string | yes |   |   |
@@ -709,6 +723,102 @@ Voids a draft or approved line: it no longer counts. A line on an invoice is ref
 | `taxCode` | string or null | yes |   |   |
 | `state` | `"draft"`, `"approved"`, `"billed"`, `"void"` or null | yes |   |   |
 
+### setPricing
+
+Says how a job is priced: by the call-out fee then the hourly rate, at its type of work's fixed price, or by a quote first. Naming a type of work takes that type's own way unless another is named; out of hours takes the out-of-hours call-out where the business has one. Keeps how the job is charged in step (call-out: time and materials; fixed price and quote: fixed). Refused once the customer has accepted the work. Writes no price and shows none: priceJob does that. Safe to send again.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:manage` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+| `workTypeId` | string |   | min length 1, max length 64 | The type of work (a visit type) |
+| `pricing` | `"callout"`, `"fixed"`, `"quote"` |   |   |   |
+| `outOfHours` | boolean |   |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes |   |   |
+| `pricing` | `"callout"`, `"fixed"`, `"quote"` or null | yes |   |   |
+| `billing` | string or null | yes |   |   |
+| `workType` | string or null | yes |   |   |
+| `outOfHours` | boolean | yes |   |   |
+
+### priceJob
+
+Writes a job's starting price from the way it is priced, as one draft line. Call-out then by the hour: the business's call-out fee (the out-of-hours one for a job out of hours), as a labour line that says what it includes. Fixed price: the type of work's price from the price list, or the amount given for this job, as an estimate line; refused (fixed_price_needed) where there is neither. Quote first: nothing is written, since the quote carries the price. A job has one such line: sent again, this answers the one it has. The amount is an integer in minor units (cents), before tax.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:prices` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+| `amount` | number |   | ≥ 0, ≤ 10000000 | A fixed price for this job alone, in the base currency before tax |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes |   |   |
+| `pricing` | `"callout"`, `"fixed"`, `"quote"` | yes |   |   |
+| `lineId` | string or null | yes |   | The line holding the price; null where none is |
+| `existing` | boolean | yes |   | True when the job already had the line |
+| `amount` | integer or null | yes |   |   |
+| `includesMinutes` | number or null | yes |   | The minutes of labour a call-out includes; null for the other ways |
+| `outOfHours` | boolean | yes |   |   |
+
+### jobPrice
+
+What a job comes to so far, by the way it is priced. Call-out then by the hour: its labour and material lines, with the call-out fee and the minutes of labour it includes. Fixed price and quote first: its estimate and variation lines, with the price list's price for its type of work. Agreed is what is approved or billed, draft what is not yet approved; unpriced counts lines with no price (a material the crew recorded). Amounts are integers in minor units (cents), before tax. At most 200 lines counted. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `jobs:prices` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes |   |   |
+| `pricing` | `"callout"`, `"fixed"`, `"quote"` or null | yes |   |   |
+| `billing` | `"fixed"`, `"time_and_materials"` | yes |   |   |
+| `outOfHours` | boolean | yes |   |   |
+| `callOut` | object or null | yes |   |   |
+| `callOut.fee` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `callOut.includesMinutes` | number | yes |   |   |
+| `callOut.outOfHours` | boolean | yes |   |   |
+| `callOut.lineId` | string or null | yes |   | The job's call-out line, once priceJob wrote it |
+| `fixed` | object or null | yes |   |   |
+| `fixed.priceList` | integer or null | yes |   | The type of work's price, if it has one |
+| `fixed.lineId` | string or null | yes |   | The job's fixed price line, once written |
+| `agreed` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `draft` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `total` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Agreed and draft together |
+| `unpriced` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `truncated` | boolean | yes |   |   |
+
 ### proposeVariation
 
 Proposes extra work on a job (a variation): what, why and who asked, with its lines (what and how many; the office prices them). It is approved before the work is done. By someone with a place on the job, or the office. Pass requestId to make it safe to send again.
@@ -893,6 +1003,44 @@ Starts the page on the business's phone where the customer, or whoever is there 
 | `url` | string | yes |   | The page to open on the phone, or show as a QR code; it opens once |
 | `endsAt` | string | yes |   | When the page ends unless answered first (15 minutes) |
 
+### visitsToArrange
+
+What the office still has to book. toMove: booked visits in the next 60 days with nobody on them (their crew was taken off, or is away), soonest first. toArrange: open jobs at a site with no visit booked, on the way, on site or done, oldest first; missed says the last visit was missed, accepted that the customer has accepted the work. At most 200 of each (truncated says when there were more). Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `jobs:schedule` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `toMove` | array of object | yes |   |   |
+| `toMove[].visitId` | string | yes |   |   |
+| `toMove[].jobId` | string or null | yes |   |   |
+| `toMove[].title` | string or null | yes |   |   |
+| `toMove[].starts` | string or null | yes |   |   |
+| `toMove[].ends` | string or null | yes |   |   |
+| `toMove[].arrivalWindow` | string or null | yes |   |   |
+| `toMove[].wholeDay` | boolean | yes |   |   |
+| `toArrange` | array of object | yes |   |   |
+| `toArrange[].jobId` | string | yes |   |   |
+| `toArrange[].title` | string or null | yes |   |   |
+| `toArrange[].site` | string or null | yes |   |   |
+| `toArrange[].customer` | string or null | yes |   |   |
+| `toArrange[].organisation` | string or null | yes |   |   |
+| `toArrange[].stage` | string or null | yes |   |   |
+| `toArrange[].accepted` | boolean | yes |   |   |
+| `toArrange[].missed` | boolean | yes |   |   |
+| `toArrange[].since` | string or null | yes |   | When the job was made |
+| `truncated` | boolean | yes |   |   |
+
 ### unbilled
 
 What is owed and not yet billed, by job: on a fixed-price job its approved estimate and variation lines, on a time and materials job its approved labour and material lines. A billed line is not listed; one on a draft invoice says so. Each line's amount and each job's total are integers in minor units of the base currency (cents), before tax. One job with jobId, else every job, at most 500 lines (truncated says when there were more). Read-only.
@@ -972,5 +1120,6 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`agreement.record.office`](/reference/operations/agreement/#agreementrecordoffice)
 - [`agreement.record.acceptances`](/reference/operations/agreement/#agreementrecordacceptances)
 - [`record.contacts`](/reference/operations/record/#recordcontacts)
+- [`extensionSettings.list`](/reference/operations/extensionsettings/#extensionsettingslist)
 
 Host modules it asks for: `ops`.

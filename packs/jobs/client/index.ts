@@ -35,6 +35,7 @@ import type {
   myJob,
   myVisits,
   removeCrew,
+  visitsToArrange,
 } from "../tools.ts";
 import { CREW_MEMBER_OBJECT, CREW_TEAM_OBJECT } from "./crews.ts";
 import type { JobsSettings, SettingValue } from "./settings.ts";
@@ -84,6 +85,7 @@ export type JobsOperations = {
   "x.jobs.jobSummary": { kind: "query" } & Io<typeof jobSummary>;
   "x.jobs.bookVisit": { kind: "mutation" } & Io<typeof bookVisit>;
   "x.jobs.bookDays": { kind: "mutation" } & Io<typeof bookDays>;
+  "x.jobs.visitsToArrange": { kind: "query" } & Io<typeof visitsToArrange>;
   "x.jobs.moveVisit": { kind: "mutation" } & Io<typeof moveVisit>;
   "x.jobs.cancelVisit": { kind: "mutation" } & Io<typeof cancelVisit>;
   "x.jobs.assignCrew": { kind: "mutation" } & Io<typeof assignCrew>;
@@ -105,6 +107,7 @@ export type BookVisitInput = In<"x.jobs.bookVisit">;
 export type BookVisitAnswer = Out<"x.jobs.bookVisit">;
 export type BookDaysInput = In<"x.jobs.bookDays">;
 export type BookDaysAnswer = Out<"x.jobs.bookDays">;
+export type VisitsToArrange = Out<"x.jobs.visitsToArrange">;
 export type MoveVisitInput = In<"x.jobs.moveVisit">;
 export type MoveVisitAnswer = Out<"x.jobs.moveVisit">;
 export type JobSummary = Out<"x.jobs.jobSummary">;
@@ -209,6 +212,36 @@ export interface WorkOrder {
   urgent: boolean;
   /** The way it is priced, where one is set: what its row says in place of a price. */
   pricing: Pricing | null;
+}
+
+/** What the ordering business sent for a job (jobs.order): its number and its spending limit. */
+export const ORDER_OBJECT = "jobs.order";
+export interface OrderDetails {
+  id: string;
+  job: string | null;
+  number: string | null;
+  /** In the base currency's major units, before tax; null when the business gave none. */
+  spendingLimit: number | null;
+  received: string | null;
+}
+
+/** A work order's details as record.list answers them. */
+export function orderDetailsOf(record: ListedRecord): OrderDetails {
+  const v = record.values;
+  return {
+    id: record.id,
+    job: refOf(v.job),
+    number: typeof v.number === "string" && v.number.length ? v.number : null,
+    spendingLimit: typeof v.spendingLimit === "number" ? v.spendingLimit : null,
+    received: typeof v.received === "string" ? v.received : null,
+  };
+}
+
+/** Each job's work order details, by the job's id. */
+export function ordersByJob(records: ListedRecord[]): Map<string, OrderDetails> {
+  const out = new Map<string, OrderDetails>();
+  for (const order of records.map(orderDetailsOf)) if (order.job) out.set(order.job, order);
+  return out;
 }
 
 /** One stage's open jobs on the work orders list. */
@@ -517,6 +550,8 @@ export const JOBS_HOOKS_CALL = {
   useJobSummary: ["x.jobs.jobSummary"],
   useBookVisit: ["x.jobs.bookVisit"],
   useBookDays: ["x.jobs.bookDays"],
+  useVisitsToArrange: ["x.jobs.visitsToArrange"],
+  useOrders: ["record.list"],
   useCrews: ["record.list"],
   useCrewMembers: ["record.list"],
   useMoveVisit: ["x.jobs.moveVisit"],
@@ -584,6 +619,20 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     /** Book a job for whole days, one visit a day; refused whole when any day clashes. */
     useBookDays() {
       return useMutation(api.mutation("x.jobs.bookDays"));
+    },
+    /** What is still to book: visits with nobody on them, and jobs with no visit. */
+    useVisitsToArrange() {
+      return useQuery(api.query("x.jobs.visitsToArrange", {}));
+    },
+    /** The work orders' details (their number and spending limit), newest first. */
+    useOrders() {
+      return useQuery(
+        api.query("record.list", {
+          object: ORDER_OBJECT,
+          sort: { field: "createdAt", direction: "desc" },
+          limit: 200,
+        }),
+      );
     },
     /** The crews: the rows of the schedule. */
     useCrews() {

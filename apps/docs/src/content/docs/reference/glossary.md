@@ -4477,7 +4477,10 @@ A piece of work for a customer, or an internal project (`jobs.job`), moving thro
 its pipeline (seeded Trades and Projects). Charged at a **fixed price** (its accepted estimate and
 approved variations) or by **time and materials** (the labour and materials used). Its
 **accepted**, **signed off** and **invoiced** facts are the host's: the Accepted, Signed off and
-Invoiced stages need them, and only the act they record sets them (ADR 0750). A plain project is a
+Invoiced stages need them, and only the act they record sets them (ADR 0750). A trade's job also
+says how it is priced, one of three ways (the call-out fee then by the hour, its type of work's
+fixed price, or a quote first; ADR 1382), and may be marked urgent, which puts it first in its
+group in a list. A plain project is a
 job with no site or visits. Not an **agent**'s job (`core_agent_job` in code).
 _Avoid_: ticket, work order, project record (say job)
 
@@ -4490,6 +4493,16 @@ missed or cancelled, each move a tool's. A crew place is one person's place on i
 (`jobs.assignment`): a **shift** at the visit's time, copied by the host (times that follow), so the
 crew moves with its visit and nobody is in two places at once; cancelled with its visit.
 _Avoid_: appointment (Bookings'), booking, job (the visit is part of one)
+
+### Work order
+
+(the Jobs pack; stage 104, ADR 1382)
+
+What another business sent when it ordered a job (`jobs.order`, one for a job): its own number
+for the work and its spending limit, the most that may be spent before it is asked. The business
+is the job's organisation and its people are the job's parties. A job with none is a customer's
+own job. The crew does not read it.
+_Avoid_: purchase order (the business's own order to a supplier), ticket
 
 ### Crew
 

@@ -1,0 +1,5 @@
+/* A quiet card on a board: a dashed edge and a label that says how long, so it does not rest on colour. */
+.c-card.c-is-quiet { border-style: dashed; border-width: 2px; padding: calc(0.625rem - 1px) calc(0.75rem - 1px); border-color: color-mix(in oklab, var(--foreground) 60%, var(--border)); }
+.c-quiet { align-self: flex-start; display: inline-flex; align-items: center; padding: 0.0625rem 0.5rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.6875rem; font-weight: 600; line-height: 1.1rem; color: var(--foreground); background: var(--muted); white-space: nowrap; }
+.c-quiet-note { margin: 0; display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; }
+.c-quiet-set { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.875rem; }

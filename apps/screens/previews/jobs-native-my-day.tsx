@@ -30,7 +30,7 @@ const visit = (
   placeId: `p${id}`,
   lead: true,
   crewNotes: null,
-  job: { id: `j${id}`, title },
+  job: { id: `j${id}`, title, urgent: false },
   site: { id: `s${id}`, name: null, address, hazards: null },
   client: null,
 });

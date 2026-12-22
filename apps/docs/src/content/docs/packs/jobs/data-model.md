@@ -123,6 +123,10 @@ A piece of work for a customer, or an internal project, moving through the stage
 | `stage` | `relation` | Stage |   | to `jobs.stage` | Defaults to the pipeline's first stage. What a stage requires applies on entering it. |
 | `status` | `select` | Status |   | one of `open`, `won`, `lost`; read-only | Open, won or lost: the type of the job's stage. |
 | `billing` | `select` | Charged | yes | one of `fixed`, `time_and_materials`; default `"fixed"` | Fixed price: the accepted estimate plus approved variations, with time and materials as cost only. Time and materials: the labour and materials used. |
+| `pricing` | `select` | Priced by |   | one of `callout`, `fixed`, `quote`; read-only | The call-out fee then the hourly rate, the type of work's fixed price, or a quote first. Starts as the type of work's own way; the office changes it on one job with setPricing. |
+| `workType` | `relation` | Type of work |   | to `jobs.visittype`; read-only | What the job is, from the price list: it gives the way the job is priced and, at a fixed price, the price. Set by enquire and setPricing. |
+| `outOfHours` | `boolean` | Out of hours |   | read-only | The work is done out of hours: its call-out is the out-of-hours one where the business has out-of-hours prices. Set by enquire and setPricing. |
+| `urgent` | `boolean` | Urgent |   | default `false` | First in its group in every list of jobs, and marked for the crew. The office sets it when the job is taken or at any time after. |
 | `defaultRate` | `relation` | Default rate |   | to `jobs.rate` | The charge-out rate its labour is priced at unless changed. |
 | `owner` | `user` | Owner |   |   |   |
 | `description` | `longText` | Description |   |   |   |
@@ -144,6 +148,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 - `site` → `jobs.site`
 - `pipeline` → `jobs.pipeline`
 - `stage` → `jobs.stage`
+- `workType` → `jobs.visittype`
 - `defaultRate` → `jobs.rate`
 
 ### Behaviour declarations
@@ -988,6 +993,50 @@ The price of a type of work that is charged at a fixed price (a gas appliance se
 
 </details>
 
+## Work order (`jobs.order`)
+
+What another business sent when it ordered a job (an agency, a strata manager, a builder): its own number for the work and the most it lets be spent without asking. One for a job. The business itself is the job's organisation, and its people are the job's parties. The crew does not read it.
+
+|  |  |
+| --- | --- |
+| Plural | Work orders |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `job` | `relation` | Job | yes | to `jobs.job` |   |
+| `number` | `text` | Their number |   |   | The ordering business's own reference, quoted on the invoice. |
+| `spendingLimit` | `currency` | Spending limit |   | min 0; max 10000000 | The most the work may cost before the ordering business is asked, in the base currency, before tax. Empty: it gave none. |
+| `received` | `select` | How it came |   | one of `typed`, `phone`, `email`; default `"typed"` |   |
+
+### Relations
+
+- `job` → `jobs.job`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "job"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
 ## Crew (`jobs.crewteam`)
 
 The people who usually go out together, named for their vehicle (Van 2) or, for someone who works alone, for the person. The schedule has a row for each. A visit is still booked to people: a crew only says who is offered together.
@@ -1133,6 +1182,7 @@ A charge-out rate for labour (standard, after hours, an apprentice's).
 | Kind | Key | On | In the tab | Label |
 | --- | --- | --- | --- | --- |
 | tab | `jobVisits` | `jobs.job` | `visits` | Visits |
+| tab | `jobOrder` | `jobs.job` | `order` | Work order |
 | tab | `jobLines` | `jobs.job` | `lines` | Lines |
 | tab | `jobVariations` | `jobs.job` | `variations` | Variations |
 | tab | `visitCrew` | `jobs.visit` | `crew` | Crew |

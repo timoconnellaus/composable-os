@@ -664,25 +664,49 @@ export class ConnectionHost {
   }
 
   async supportedResources(): Promise<
-    { urlPattern: string; title: string; description: string; grantable: boolean; vendor: string }[]
+    {
+      urlPattern: string;
+      title: string;
+      description: string;
+      grantable: boolean;
+      vendor: string;
+      reads: string[];
+    }[]
   > {
     const meta = await this.#meta();
     const account = await this.#requireAccount();
-    const list = await this.#parts.gatekeeper(meta.vendor).supportedResources(account);
+    const gatekeeper = this.#parts.gatekeeper(meta.vendor);
+    const list = await gatekeeper.supportedResources(account);
     return list.map((r) => ({
       urlPattern: r.urlPattern,
       title: r.title,
       description: r.description ?? "",
       grantable: r.grantable !== false,
       vendor: meta.vendor,
+      reads: [...(gatekeeper.configureReads ?? [])],
     }));
   }
 
-  async configure(pattern: string, method: string, args: unknown[]): Promise<unknown> {
+  /**
+   * A configurator method. With `readsOnly` (connection.configureRead, a read that no floor holds
+   * and no audit row records), only one the gatekeeper names in `configureReads`: a method that
+   * saves something is refused here, before the gatekeeper is called.
+   */
+  async configure(
+    pattern: string,
+    method: string,
+    args: unknown[],
+    readsOnly = false,
+  ): Promise<unknown> {
     const meta = await this.#meta();
     if (!isCallableName(method)) throw new Error("Not a configurator method");
     const gatekeeper = this.#parts.gatekeeper(meta.vendor);
     if (!gatekeeper.configure) throw new Error(`The ${meta.vendor} gatekeeper has no configurator`);
+    if (readsOnly && !(gatekeeper.configureReads ?? []).includes(method)) {
+      throw new Error(
+        `${method} is not a method that only reads: call it through connection.configure`,
+      );
+    }
     return toJson(await gatekeeper.configure(await this.#requireAccount(), pattern, method, args));
   }
 
