@@ -50,7 +50,9 @@ import {
   type DocumentSchema,
   documentPathNode,
 } from "./document.ts";
+import { checkDocumentRules } from "./document-rules.ts";
 import { FIELD_TYPES, type FieldTypeName, formulaTypeOf } from "./field-types.ts";
+import { checkFileFields } from "./file-fields.ts";
 import { checkFormula, type FormulaFieldRef, PUBLISHED_FORMULA_FIELDS } from "./formula/compile.ts";
 import { checkObjectIntake, intakeManifestSchema } from "./intake.ts";
 import { journeySignalIssues, journeySignalsManifestSchema } from "./journey-signals.ts";
@@ -193,6 +195,8 @@ export const fieldManifestSchema = z.object({
   board: z.boolean().optional(),
   // Stage 54 step 2 (ADR 0811): only those granted this restricted permission of the pack read it.
   restricted: z.string().max(80).optional(),
+  // A file field (ADR 0834, amended 2026-12-16): an agent may read its bytes on a test environment.
+  agentReads: z.literal("testEnvironment").optional(),
   to: z.string().max(80).optional(),
   many: z.boolean().optional(),
   expression: z.string().max(2000).optional(),
@@ -218,6 +222,13 @@ export const fieldManifestSchema = z.object({
   // generic record pages, lists or forms (ADR 0023, amended 2026-11-30). Operations, MCP and a
   // pack's blocks still read it.
   internal: z.boolean().optional(),
+  // A field added to another extension's object: customers read it with that object's own
+  // signedIn or customerVia declaration, of the records it opens (ADR 0402, amended 2026-12-22).
+  readWith: z
+    .array(z.enum(["signedIn", "customerVia"]))
+    .min(1)
+    .max(2)
+    .optional(),
   // Number fields' bounds (stage 41).
   min: z.number().finite().optional(),
   max: z.number().finite().optional(),
@@ -225,6 +236,8 @@ export const fieldManifestSchema = z.object({
   // Document fields (ADR 0445): the schema is checked by checkDocumentSchema, with its paths.
   schema: z.record(z.string(), z.unknown()).optional(),
   maxBytes: z.number().int().optional(),
+  // Rules on its content the host checks on write or at publish (ADR 1340): checkDocumentRules.
+  rules: z.array(z.unknown()).optional(),
   paths: z
     .record(
       z.string().max(40),
@@ -439,7 +452,9 @@ const objectManifestSchema = z.object({
     .strict()
     .optional(),
   public: readDeclarationSchema.optional(),
-  signedIn: readDeclarationSchema.optional(),
+  // Signed-in customers may be given a record's identity alone (no fields of the object's own):
+  // fields other extensions add join it with `readWith` (ADR 0402, amended 2026-12-22).
+  signedIn: readDeclarationSchema.extend({ read: z.array(z.string().max(40)).max(100) }).optional(),
   customerVia: z
     .object({
       from: z.string().max(81),
@@ -516,6 +531,21 @@ const objectManifestSchema = z.object({
         .strict()
         .optional(),
       staffRead: z.boolean().optional(),
+      // The records that run its versions (ADR 1340, amended 2026-12-22).
+      pinnedBy: z
+        .object({
+          object: z.string().max(40),
+          field: z.string().max(40),
+          version: z.string().max(40),
+          live: z
+            .object({
+              field: z.string().max(40),
+              in: z.array(z.string().max(100)).min(1).max(20),
+            })
+            .strict(),
+        })
+        .strict()
+        .optional(),
       staffNames: z
         .array(
           z.union([
@@ -540,6 +570,8 @@ const objectManifestSchema = z.object({
     .array(z.tuple([z.string().max(40), z.string().max(40)]))
     .max(8)
     .optional(),
+  // The relation to itself naming what takes a deleted record's place (ADR 1340).
+  replacedBy: z.string().max(40).optional(),
   titleDefault: z
     .object({
       from: z.array(z.string().max(40)).min(1).max(8),
@@ -566,6 +598,14 @@ const objectManifestSchema = z.object({
           name: z.string().max(60),
           input: z.record(z.string().max(40), z.string().max(60)),
           made: z.string().max(60),
+        })
+        .strict()
+        .optional(),
+      times: z
+        .object({
+          weekdays: z.string().max(40),
+          time: z.string().max(40),
+          length: z.string().max(40),
         })
         .strict()
         .optional(),
@@ -640,6 +680,16 @@ export const toolManifestSchema = z.object({
   live: z.literal(true).optional(),
   /** Every successful call of this read is audited, a person's included (ADR 0756). */
   auditReads: z.literal(true).optional(),
+  /** Refused by the host outside a test environment (ADR 1332). */
+  testOnly: z.literal(true).optional(),
+  /** A read the host runs again until its answer has something, or the time is up (ADR 1332). */
+  waits: z
+    .object({
+      until: z.string().min(1).max(40),
+      maxSeconds: z.number().min(1).max(60),
+      everySeconds: z.number().min(0.25).max(10),
+    })
+    .optional(),
   inputSchema: jsonSchemaObject,
   outputSchema: jsonSchemaObject,
 });
@@ -846,6 +896,14 @@ export const screenManifestSchema = z
     // Optional here, so a manifest installed before ADR 1316 is still read: the check requires it.
     width: z.enum(PAGE_WIDTHS).optional(),
     place: placeManifestSchema.optional(),
+    // A part of Today's page (ADR 1410): see `TodayPartSuggestion`.
+    onToday: z
+      .object({
+        lead: z.boolean().optional(),
+        order: z.number().int().min(0).max(10_000).optional(),
+      })
+      .strict()
+      .optional(),
     nav: z
       .never({
         error:
@@ -1110,7 +1168,7 @@ function checkDocumentField(
   contract: (path: string, message: string) => void,
 ): void {
   if (field.type === "image" || field.type === "video") {
-    for (const key of ["schema", "maxBytes", "paths"] as const) {
+    for (const key of ["schema", "maxBytes", "paths", "rules"] as const) {
       if (field[key] !== undefined) {
         contract(
           `${path}.${key}`,
@@ -1123,7 +1181,7 @@ function checkDocumentField(
   }
   if (field.type === "richText") {
     // One fixed schema (ADR 0440): a field declares at most its size.
-    for (const key of ["schema", "paths"] as const) {
+    for (const key of ["schema", "paths", "rules"] as const) {
       if (field[key] !== undefined) {
         contract(`${path}.${key}`, `A richText field has the platform's schema and no ${key}`);
       }
@@ -1138,7 +1196,7 @@ function checkDocumentField(
     return;
   }
   if (field.type !== "document") {
-    for (const key of ["schema", "maxBytes", "paths"] as const) {
+    for (const key of ["schema", "maxBytes", "paths", "rules"] as const) {
       if (field[key] !== undefined) {
         contract(`${path}.${key}`, `Only document and richText fields take ${key}`);
       }
@@ -1178,6 +1236,24 @@ function checkDocumentField(
     if (!problems.length) {
       const reached = documentPathNode(field.schema as unknown as DocumentSchema, spec);
       if (typeof reached === "string") contract(`${at}.path`, reached);
+    }
+  }
+  if (field.rules !== undefined && !problems.length) {
+    // A rule's `when` names a select field of the object, by its values (ADR 1340).
+    const selects = new Map(
+      Object.entries(fields)
+        .filter(([, f]) => f.type === "select")
+        .map(([n, f]) => [
+          n,
+          (f.options ?? []).map((o) => (typeof o === "string" ? o : String(o.value))),
+        ]),
+    );
+    for (const [at, message] of checkDocumentRules(
+      field.schema as unknown as DocumentSchema,
+      field.rules,
+      selects,
+    )) {
+      contract(`${path}.rules${at ? `.${at}` : ""}`, message);
     }
   }
 }
@@ -1285,6 +1361,8 @@ export function toManifest(extension: Extension): ExtensionManifest {
           ...(tool.redactResult?.length ? { redactResult: [...tool.redactResult] } : {}),
           ...(tool.live ? { live: true as const } : {}),
           ...(tool.auditReads ? { auditReads: true as const } : {}),
+          ...(tool.testOnly ? { testOnly: true as const } : {}),
+          ...(tool.waits ? { waits: { ...tool.waits } } : {}),
           ...(tool.customerFields
             ? {
                 customerFields: Object.fromEntries(
@@ -1349,6 +1427,16 @@ export function toManifest(extension: Extension): ExtensionManifest {
                       place: {
                         key: screen.place.key,
                         ...(screen.place.order !== undefined ? { order: screen.place.order } : {}),
+                      },
+                    }
+                  : {}),
+                ...(screen.onToday
+                  ? {
+                      onToday: {
+                        ...(screen.onToday.lead !== undefined ? { lead: screen.onToday.lead } : {}),
+                        ...(screen.onToday.order !== undefined
+                          ? { order: screen.onToday.order }
+                          : {}),
                       },
                     }
                   : {}),
@@ -1771,6 +1859,13 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
       }
       if (!FIELD_NAME_RE.test(as)) add(`${path}.record.as`, `"${as}" must be a camelCase prop`);
       if (screen.record.tab === undefined) add(`${path}.record.tab`, missingTabMessage(object));
+    }
+    // A part of Today is about the day, never one record: it is given no record to show.
+    if (screen.onToday && (screen.record || screen.page)) {
+      add(
+        `${path}.onToday`,
+        "A screen on Today is about the day: a record screen or a record's page is never a part of it",
+      );
     }
     if (screen.page) {
       const { object } = screen.page;
@@ -2559,6 +2654,16 @@ function validateWhole(
       }
       if (pair[0] === pair[1]) contract(`${path}.differ.${i}`, "name two different fields");
     });
+    if (object.replacedBy !== undefined) {
+      const by = object.fields[object.replacedBy];
+      const self = `${m.id}.${name}`;
+      if (by?.type !== "relation" || by.to !== self || by.many) {
+        contract(
+          `${path}.replacedBy`,
+          `"${object.replacedBy}" is not a relation of ${name} to one ${self}`,
+        );
+      }
+    }
     for (const field of object.titleDefault?.from ?? []) {
       if (object.fields[field]?.type !== "relation") {
         contract(`${path}.titleDefault`, `"${field}" is not a relation field of ${name}`);
@@ -2769,6 +2874,35 @@ function validateWhole(
           `${path}.content`,
           `"${fieldName}" is ${field.type === "formula" ? "a formula" : "read-only"}: content is what staff edit`,
         );
+      }
+    }
+    // The records that run its versions (ADR 1340, amended 2026-12-22): one of this extension's
+    // objects, its relation here, a number field for the version and a select for when it runs.
+    if (p.pinnedBy) {
+      const pin = p.pinnedBy;
+      const holder = m.objects[pin.object];
+      const at = `${path}.pinnedBy`;
+      if (!holder) {
+        contract(`${at}.object`, `"${pin.object}" is not an object of this extension`);
+      } else {
+        const link = holder.fields[pin.field];
+        if (link?.type !== "relation" || (link.to !== name && link.to !== `${m.id}.${name}`)) {
+          contract(
+            `${at}.field`,
+            `pinnedBy.field must name a relation of ${pin.object} to ${name}`,
+          );
+        }
+        if (holder.fields[pin.version]?.type !== "number") {
+          contract(`${at}.version`, `pinnedBy.version must name a number field of ${pin.object}`);
+        }
+        const live = holder.fields[pin.live.field];
+        const values = new Set((live?.options ?? []).map((o) => o.value));
+        if (live?.type !== "select" || pin.live.in.some((v) => !values.has(v))) {
+          contract(
+            `${at}.live`,
+            `pinnedBy.live must name a select field of ${pin.object} and values it has`,
+          );
+        }
       }
     }
     // The address and the date a reader is shown (stage 28, ADR 0441, ADR 0442).
@@ -3059,6 +3193,7 @@ function validateWhole(
 
   // Restricted fields (ADR 0811): an author's words only a named grant reads.
   checkRestrictedFields(m, contract);
+  checkFileFields(m, contract);
 
   // Fields a customer sets only when they make the record (ADR 0507): each one of its write list.
   for (const [name, object] of Object.entries(m.objects)) {
@@ -3233,6 +3368,19 @@ function validateWhole(
     });
   }
 
+  // A field of one's own object is read with the object's own declarations: readWith is for a
+  // field added to another extension's object.
+  for (const [name, object] of Object.entries(m.objects)) {
+    for (const [fieldName, field] of Object.entries(object.fields)) {
+      if (field.readWith) {
+        contract(
+          `objects.${name}.fields.${fieldName}.readWith`,
+          "Only a field added to another extension's object takes readWith: name your own object's fields in its declarations",
+        );
+      }
+    }
+  }
+
   for (const [target, fields] of Object.entries(m.fields)) {
     const path = `fields.${target}`;
     if (!known.has(target)) {
@@ -3250,6 +3398,9 @@ function validateWhole(
       if (field.type === "slug") {
         // A slug is unique in its object's own table (ADR 0442): an object's address is its own.
         contract(`${path}.${fieldName}`, "Only fields of your own objects can be a slug");
+      }
+      if (field.readWith && new Set(field.readWith).size !== field.readWith.length) {
+        contract(`${path}.${fieldName}.readWith`, "readWith lists a declaration twice");
       }
     }
     const base = options.baseFields?.(target) ?? coreFormulaRefs(target);
@@ -3400,6 +3551,30 @@ function validateWhole(
         `tools.${name}.auditReads`,
         "auditReads is for a read tool: every call of a tool that writes is audited already",
       );
+    }
+    // A read the host waits on (ADR 1332): a read, its `until` a key of its answer, and an input
+    // that takes the caller's `waitSeconds`.
+    if (tool.waits) {
+      const out = (tool.outputSchema.properties ?? {}) as Record<string, unknown>;
+      const inp = (tool.inputSchema.properties ?? {}) as Record<string, unknown>;
+      if (tool.risk !== "read") {
+        contract(`tools.${name}.waits`, "waits is for a read tool: the host runs it again");
+      }
+      if (!Object.hasOwn(out, tool.waits.until)) {
+        contract(
+          `tools.${name}.waits.until`,
+          `"${tool.waits.until}" is not a key of the tool's answer`,
+        );
+      }
+      if (!Object.hasOwn(inp, "waitSeconds")) {
+        contract(
+          `tools.${name}.waits`,
+          "A tool the host waits on takes the input key waitSeconds (an optional number), so a caller may shorten the wait",
+        );
+      }
+      if (tool.waits.everySeconds > tool.waits.maxSeconds) {
+        contract(`tools.${name}.waits.everySeconds`, "everySeconds is longer than maxSeconds");
+      }
     }
     // Answer keys the host never keeps (ADR 0628): each a key of the tool's answer.
     for (const field of tool.redactResult ?? []) {

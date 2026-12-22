@@ -1,0 +1,45 @@
+{
+  "name": "Start a new stream",
+  "description": "Makes a stream called Skills, then adds its first class from inside it.",
+  "steps": [
+    {
+      "click": "Add stream"
+    },
+    {
+      "type": "Skills",
+      "into": "Name"
+    },
+    {
+      "click": "Sky blue"
+    },
+    {
+      "click": "Add class",
+      "in": "css:[data-slot=dock-panel]",
+      "pause": 1200
+    },
+    {
+      "type": "Front levers",
+      "into": "Name"
+    },
+    {
+      "click": "Wednesday",
+      "pause": 500
+    },
+    {
+      "click": "Add class",
+      "in": "Front levers",
+      "pause": 2200
+    }
+  ],
+  "video": {
+    "seconds": 17.5,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-17T21:22:52.701Z",
+    "flow": "d608f772024ee458fe45f1f9399c281a1aa1547e2542671b5e0df8d245f6e591",
+    "files": {
+      "mockups/gym/classes-changes/set-up-a-class-click-through.html": "381062f668d93a96746e70d776a9c2199174a09e9d6fc98794163b01415a758c",
+      "mockups/gym/classes-changes/set-up-a-class-click-through.js": "2731b4a6837c7bdd21cd14c57f82732973d9490d3828875703e86d7b7b07f4d7"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "name": "Save a block that is already there",
+  "description": "Saves Squat strength, is told the library has one with the same exercises, and updates that one.",
+  "before": [
+    {
+      "click": "Barbell basics"
+    },
+    {
+      "click": "Edit Strong start"
+    }
+  ],
+  "steps": [
+    {
+      "click": "Save Squat strength to library",
+      "pause": 1500
+    },
+    {
+      "click": "Save",
+      "in": "css:[role=dialog]",
+      "pause": 3000
+    },
+    {
+      "click": "Update it",
+      "in": "css:[role=dialog]",
+      "pause": 2500
+    }
+  ],
+  "video": {
+    "seconds": 12,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-17T22:49:06.902Z",
+    "flow": "8d829bc88e62170d535ed3acd42fc2eab888e86b35e3fe60b53608e7d0d0370b",
+    "files": {
+      "mockups/gym/class-programs/build-a-class-program.html": "c9c55b6418d1a990e5df8f60f4211e2ce58043b91edb8817235fc5efbb86eb85",
+      "mockups/gym/class-programs/build-a-class-program.js": "d2ce62ed82508fc7e9230ebaf45317f15796c8d0db722b24c5850bb4269e9bb1"
+    }
+  }
+}

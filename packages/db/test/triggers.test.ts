@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CrmDb } from "../src/handle.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { freshSchema, testPool } from "../testing/postgres.ts";
-import { baselineStatements } from "../testing/postgres-baseline.ts";
+import { baselineStatements, migrationFiles } from "../testing/postgres-baseline.ts";
 import atSwitch from "./sqlite-at-switch.json";
 
 /**
@@ -46,6 +46,10 @@ beforeAll(async () => {
   drop = fresh.drop;
   db = createPostgresCrmDb({ connection: pool, schema: fresh.schema });
   await db.batch(baselineStatements().map((statement) => CompiledQuery.raw(statement)));
+  // The migrations after the baseline, whose guards are tested here too (migration 1910).
+  for (const migration of migrationFiles()) {
+    await db.batch(migration.queries.map((statement) => CompiledQuery.raw(statement)));
+  }
 });
 
 afterAll(async () => {
@@ -172,6 +176,29 @@ describe("the write guards", () => {
     ] as const) {
       await raises(code, `INSERT INTO core_record_file_guard (rule, ok) VALUES ('${rule}', false)`);
     }
+  });
+
+  it("a record's file stays with it: only its object's and field's names change (migration 1910)", async () => {
+    await run(`INSERT INTO core_record_file (id, uploaded_by, key, name, type, bytes, sha256,
+        created_at, object_type, record_id, field, attached_at)
+      VALUES ('fil_t1', 'user_t', 'files/fil_t1', 'a.jpg', 'image/jpeg', 3, repeat('a', 64), now(),
+        'x.shot', 'r1', 'picture', now())`);
+    await run(
+      "UPDATE core_record_file SET object_type = 'x.snap', field = 'image' WHERE id = 'fil_t1'",
+    );
+    for (const change of ["record_id = 'r2'", "note_id = 'act_1'", "name = 'b.jpg'"]) {
+      await raises(
+        "core_record_file_fixed",
+        `UPDATE core_record_file SET ${change} WHERE id = 'fil_t1'`,
+      );
+    }
+    // A file belongs to a note or a record, never both, and is attached when it belongs to one.
+    await expect(
+      run(`INSERT INTO core_record_file (id, uploaded_by, key, name, type, bytes, sha256,
+          created_at, object_type, record_id, field)
+        VALUES ('fil_t2', 'user_t', 'files/fil_t2', 'a.jpg', 'image/jpeg', 3, repeat('a', 64), now(),
+          'x.shot', 'r3', 'picture')`),
+    ).rejects.toThrow(/core_record_file_owner/);
   });
 
   it("core_recurrence_guard compares an occurrence's version and a series' sum", async () => {

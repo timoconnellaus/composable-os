@@ -165,6 +165,7 @@ function fieldDetails(f) {
   if (f.readOnly) out.push("read-only");
   if (f.personApproves) out.push("a person's to change");
   if (f.unique) out.push("unique");
+  if (f.readWith?.length) out.push(`customers read it with ${f.readWith.map(code).join(", ")}`);
   return out.join("; ");
 }
 
