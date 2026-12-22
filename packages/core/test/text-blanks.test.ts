@@ -50,7 +50,12 @@ const pack = () =>
         label: "Visit",
         plural: "Visits",
         titleField: "title",
-        parties: { roles: [{ value: "tenant", label: "Tenant" }, { value: "agent", label: "Agent" }] },
+        parties: {
+          roles: [
+            { value: "tenant", label: "Tenant" },
+            { value: "agent", label: "Agent" },
+          ],
+        },
         fields: {
           title: { type: "text", label: "Title" },
           startsAt: { type: "datetime", label: "Starts" },
@@ -118,11 +123,19 @@ const send = (personId: string, words: string, record?: { object: string; id: st
     context(member, { integrations }),
   );
 
-type Blank = { key: string; name: string; group: string; value: string | null; problem: string | null };
+type Blank = {
+  key: string;
+  name: string;
+  group: string;
+  value: string | null;
+  problem: string | null;
+};
 const blanks = async (personId: string, record: { object: string; id: string }, user = member) =>
-  ((await invokeByName("text.blanks", { personId, about: record }, context(user))) as {
-    items: Blank[];
-  }).items;
+  (
+    (await invokeByName("text.blanks", { personId, about: record }, context(user))) as {
+      items: Blank[];
+    }
+  ).items;
 
 const bodies = (personId: string) =>
   rawSql.all<{ body: string }>(
@@ -265,14 +278,16 @@ describe("a sent text", () => {
       "Hi Amy, about Toilet cistern runs: can we come Thursday 10 December between 8 and 10 am?";
     expect(handed).toHaveLength(1);
     expect(handed[0]).toMatchObject({ method: "sendPerson", purpose: "person-text" });
-    expect((handed[0]?.args[0] as { text: string }).text).toBe(text);
+    expect((handed[0]?.args[0] as { text: string } | undefined)?.text).toBe(text);
     expect(await bodies(amy.id)).toEqual([{ body: text }]);
   });
 
   it("with no blank goes exactly as it did: a detail is filled and any other {word} is left", async () => {
     const amy = await person();
     await send(amy.id, "Hi {first name}, see {the fridge}");
-    expect((handed[0]?.args[0] as { text: string }).text).toBe("Hi Amy, see {the fridge}");
+    expect((handed[0]?.args[0] as { text: string } | undefined)?.text).toBe(
+      "Hi Amy, see {the fridge}",
+    );
   });
 });
 
@@ -333,9 +348,9 @@ describe("whose record it is", () => {
     const amy = await person();
     const other = await person("Ben");
     const record = await visit(amy.id);
-    await expect(send(other.id, "About {what needs fixing}", about(record.id))).rejects.toMatchObject(
-      { code: "conflict" },
-    );
+    await expect(
+      send(other.id, "About {what needs fixing}", about(record.id)),
+    ).rejects.toMatchObject({ code: "conflict" });
     await expect(blanks(other.id, about(record.id))).rejects.toMatchObject({ code: "conflict" });
     expect(handed).toEqual([]);
   });
@@ -356,12 +371,12 @@ describe("whose record it is", () => {
       );
     }
     await send(tenant.id, "Hi {first name}, we come {day of the visit}", about(record.id));
-    expect((handed[0]?.args[0] as { text: string }).text).toBe(
+    expect((handed[0]?.args[0] as { text: string } | undefined)?.text).toBe(
       "Hi Tess, we come Thursday 10 December",
     );
-    await expect(send(agent.id, "We come {day of the visit}", about(record.id))).rejects.toMatchObject(
-      { code: "conflict" },
-    );
+    await expect(
+      send(agent.id, "We come {day of the visit}", about(record.id)),
+    ).rejects.toMatchObject({ code: "conflict" });
     expect(handed).toHaveLength(1);
   });
 });

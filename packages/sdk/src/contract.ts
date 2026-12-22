@@ -15,10 +15,10 @@ import type { DocumentObjectNode, DocumentPathSpec, DocumentSchema } from "./doc
 import type { FieldTypeName } from "./field-types.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
-import type { MessageBlanksObjectSpec } from "./message-blanks.ts";
 import type { AgreeSpec, LocatedSpec } from "./located.ts";
 import type { FieldFormat } from "./manifest.ts";
 import type { MeasureSpec } from "./measures.ts";
+import type { MessageBlanksObjectSpec } from "./message-blanks.ts";
 import type { MineSpec } from "./mine.ts";
 import type { OccupiesSpec } from "./occupies.ts";
 import type { PartiesSpec } from "./parties.ts";
