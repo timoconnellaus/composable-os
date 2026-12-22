@@ -221,6 +221,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "extensions/schema.ts": [1, WHY.part],
   "entitlements.ts": [2, WHY.org],
   "filter.ts": [1, WHY.part],
+  // Stage 54 (ADR 1721): the count behind a declared intake's hourly cap.
+  "intake/answer.ts": [1, WHY.intake],
   "intake/person.ts": [3, WHY.intake],
   "intake/submit.ts": [2, WHY.intake],
   "integrations/outbound-check.ts": [2, WHY.org],
