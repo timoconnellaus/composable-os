@@ -182,6 +182,10 @@ describe("places.mine with the fixture's menu and packs", () => {
     // The work orders (stage 96 step 2) first, by the Jobs pack's place.
     expect(jobs?.tabs.map((t) => t.parts[0]?.route)).toEqual([
       "/s/jobs/workOrders",
+      // Texts and its saved messages (stage 98). The Schedule is not here: it reads the roster,
+      // and the fixture has no Rostering (ADR 1385).
+      "/s/jobs/texts",
+      "/s/jobs/savedMessages",
       "/x/jobs.job",
       "/x/jobs.visit",
       "/x/jobs.site",

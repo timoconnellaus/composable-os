@@ -1561,6 +1561,18 @@ export default defineExtension({
   // list, the open jobs by stage. Gated by the office's read of a job (jobSummary, staff who manage
   // jobs); the host refuses anything else the screen asks.
   screens: {
+    // The office's schedule (stage 104 step 7): the week by crew, with booking and moving. The
+    // week is the roster's, so the screen is given Rostering's hooks too and is listed only where
+    // Rostering is installed (`uses`, ADR 1385). Gated by booking and moving a visit.
+    schedule: {
+      label: "Schedule",
+      block: "jobs-schedule",
+      export: "Schedule",
+      width: "wide",
+      place: { key: "jobs", order: 3 },
+      opens: ["bookVisit", "moveVisit"],
+      uses: ["rostering"],
+    },
     workOrders: {
       label: "Work orders",
       block: "jobs-work-orders",

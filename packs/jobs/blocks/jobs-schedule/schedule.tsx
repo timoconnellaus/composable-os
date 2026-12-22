@@ -1,0 +1,250 @@
+// The Schedule (stage 104 step 7): the office's page for booking. It joins the block's parts: the
+// week by crew, "Book a visit" (which job and which day, then the Book sheet), a visit pressed to
+// move it or change who goes, and a note of what was just booked or moved with its undo.
+//
+// The week is the roster's (Rostering's hooks), the visits and crews are Jobs': the page is given
+// both. Which jobs wait for a visit is the host's answer (x.jobs.visitsToArrange); the page works
+// nothing out.
+
+import { formatClockRange, formatDay } from "@composable-os/client";
+import { type JobsHooks, workingDaysFrom } from "@composable-os/pack-jobs/client";
+import type { RosteringHooks } from "@composable-os/pack-rostering/client";
+import { useState } from "react";
+import { Alert, AlertAction, AlertTitle } from "../ui-alert/alert.tsx";
+import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
+import { OptionCard } from "../ui-option-card/option-card.tsx";
+import { RadioGroup } from "../ui-radio-group/radio-group.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
+import { BookVisit } from "./book.tsx";
+import { ScheduleWeek } from "./week.tsx";
+
+type Jobs = Pick<
+  JobsHooks,
+  | "useVisits"
+  | "useVisitTypes"
+  | "useJobSummary"
+  | "useBookVisit"
+  | "useMoveVisit"
+  | "useCancelVisit"
+  | "useAssignCrew"
+  | "useRemoveCrew"
+  | "useVisitsToArrange"
+> &
+  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers" | "useBookDays">>;
+type Rostering = Pick<RosteringHooks, "useMe" | "useWeek" | "usePeople">;
+
+/** How many working days ahead a visit can be booked for from here. */
+const DAYS_AHEAD = 15;
+
+/** What was just done, said on the page until the next thing is done or it is undone. */
+interface Done {
+  words: string;
+  undo: () => Promise<unknown>;
+}
+
+/** A job waiting for a visit, as the "Book a visit" sheet lists it. */
+export interface WaitingJob {
+  jobId: string;
+  title: string;
+  /** Who it is for and where. */
+  line: string;
+}
+
+/** The jobs waiting for a visit, each with who it is for and where. */
+export function waitingJobs(
+  toArrange: readonly {
+    jobId: string;
+    title: string | null;
+    customer: string | null;
+    organisation: string | null;
+    site: string | null;
+  }[],
+): WaitingJob[] {
+  return toArrange.map((job) => ({
+    jobId: job.jobId,
+    title: job.title ?? "Job",
+    line: [job.customer ?? job.organisation, job.site].filter(Boolean).join(" · "),
+  }));
+}
+
+/** The host's words for a refusal, else the error's own. */
+function refusalOf(error: unknown): string {
+  const e = error as { message?: unknown } | null;
+  return typeof e?.message === "string" && e.message ? e.message : "That did not work. Try again.";
+}
+
+/** The office's schedule: the week by crew, with booking and moving. */
+export function Schedule({
+  jobs,
+  rostering,
+  links,
+}: {
+  jobs: Jobs;
+  rostering: Rostering;
+  /** The app's links: a job opens on its own page. */
+  links?: { record: (object: string, id: string) => string; go: (href: string) => void };
+}) {
+  const me = rostering.useMe();
+  const waiting = jobs.useVisitsToArrange();
+  const [choosing, setChoosing] = useState(false);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(null);
+  const [booking, setBooking] = useState<{ jobId: string; date: string } | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  // The week is read again after a booking, a move or an undo: it opens on that visit's week.
+  const [shown, setShown] = useState<{ from?: string; turn: number }>({ turn: 0 });
+
+  const zone = me.data?.zone ?? "UTC";
+  const today = me.data?.today ?? "";
+  const days = today ? workingDaysFrom(today, DAYS_AHEAD, zone) : [];
+  const date = day ?? days[0]?.date ?? today;
+  const list = waitingJobs(waiting.data?.toArrange ?? []);
+  const chosen = list.find((j) => j.jobId === jobId) ?? null;
+
+  const again = (from?: string) => {
+    setShown((s) => ({ ...(from ? { from } : s.from ? { from: s.from } : {}), turn: s.turn + 1 }));
+    void waiting.refetch?.();
+  };
+  const said = (words: string, undo: () => Promise<unknown>, from?: string) => {
+    setRefusal(null);
+    setDone({ words, undo });
+    again(from);
+  };
+  const undo = async () => {
+    if (!done) return;
+    try {
+      await done.undo();
+      setDone(null);
+      again();
+    } catch (error) {
+      setRefusal(refusalOf(error));
+    }
+  };
+  const when = (startsAt: string, endsAt: string, at: string) =>
+    `${formatDay(startsAt.slice(0, 10), { weekday: "short", year: false })}, ${formatClockRange(startsAt, endsAt, at)}`;
+
+  return (
+    <>
+      {done && (
+        <Alert>
+          <AlertTitle>{done.words}</AlertTitle>
+          <AlertAction>
+            <Button variant="outline" size="sm" onClick={() => void undo()}>
+              Undo
+            </Button>
+          </AlertAction>
+        </Alert>
+      )}
+      {refusal && <FieldError>{refusal}</FieldError>}
+      <ScheduleWeek
+        key={shown.turn}
+        rostering={rostering}
+        jobs={jobs}
+        {...(shown.from ? { from: shown.from } : {})}
+        onBook={() => setChoosing(true)}
+        onArrange={() => setChoosing(true)}
+        {...(links ? { onOpenJob: (id: string) => links.go(links.record("jobs.job", id)) } : {})}
+        onMoved={(moved) =>
+          said(
+            `Visit moved to ${when(moved.startsAt, moved.endsAt, moved.zone)}`,
+            moved.undo,
+            moved.startsAt.slice(0, 10),
+          )
+        }
+      />
+      <ItemSheet
+        open={choosing}
+        onOpenChange={setChoosing}
+        title="Book a visit"
+        footer={
+          <>
+            <Button
+              disabled={!chosen || !date}
+              onClick={() => {
+                if (!chosen || !date) return;
+                setBooking({ jobId: chosen.jobId, date });
+                setChoosing(false);
+              }}
+            >
+              Choose a time
+            </Button>
+            <Button variant="outline" onClick={() => setChoosing(false)}>
+              Cancel
+            </Button>
+          </>
+        }
+      >
+        {waiting.error ? (
+          <FieldError>{refusalOf(waiting.error)}</FieldError>
+        ) : waiting.isPending ? (
+          <p aria-busy="true">Loading the jobs…</p>
+        ) : list.length === 0 ? (
+          <EmptyState title="No jobs are waiting for a visit." />
+        ) : (
+          <>
+            <Field>
+              <FieldLabel>Day</FieldLabel>
+              <Select value={date} onValueChange={setDay}>
+                <SelectTrigger aria-label="Day">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {days.map((d) => (
+                    <SelectItem key={d.date} value={d.date}>
+                      {formatDay(d.date, { weekday: "short", year: false })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel>Job</FieldLabel>
+              <RadioGroup value={jobId ?? ""} onValueChange={setJobId} aria-label="Job">
+                {list.map((job) => (
+                  <OptionCard
+                    key={job.jobId}
+                    value={job.jobId}
+                    title={job.title}
+                    line={job.line}
+                    kind={job.jobId === jobId ? "chosen" : "open"}
+                    onClick={() => setJobId(job.jobId)}
+                  />
+                ))}
+              </RadioGroup>
+            </Field>
+          </>
+        )}
+      </ItemSheet>
+      {booking && (
+        <BookVisit
+          jobs={jobs}
+          rostering={rostering}
+          jobId={booking.jobId}
+          date={booking.date}
+          zone={zone}
+          open
+          onOpenChange={(open) => !open && setBooking(null)}
+          onBooked={(booked) => {
+            setBooking(null);
+            setJobId(null);
+            said(
+              `Visit booked for ${when(booked.startsAt, booked.endsAt, booked.zone)}`,
+              booked.undo,
+              booking.date,
+            );
+          }}
+        />
+      )}
+    </>
+  );
+}

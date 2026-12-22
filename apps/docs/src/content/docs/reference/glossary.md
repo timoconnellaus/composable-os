@@ -2061,7 +2061,9 @@ built into the admin and shown to whoever could call every tool in its gate (`sc
 Runtime extensions declare none. A fixed-role account's admin shows its places (`places.mine`),
 holding only the screens and core pages it may open and no record list; a record's link (a
 notice's) opens the record screen it is listed on that object, if any (ADR 0708: a procedure's
-reader, a class's list). Not a **Paired screen** (the TV on a wall).
+reader, a class's list). A screen that reads another pack names it (`uses`), is given that pack's
+hooks too, and is listed only where that pack is installed (ADR 1385: Jobs' Schedule reads the
+roster). Not a **Paired screen** (the TV on a wall).
 _Avoid_: page (an admin page is the host's own), view (a view is a saved spec), app screen (the
 app's screens are native blocks, not declared screens)
 

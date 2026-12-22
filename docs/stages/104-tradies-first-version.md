@@ -145,10 +145,10 @@ missing. A screen counts as done only once it has been used in the running app.
 | A visit moved, cancelled, its crew changed (`moveVisit`, `cancelVisit`, `assignCrew`) | Done | |
 | The tradie's own visits, and on the way, on site, done (`myVisits`, `markOnTheWay`, `markOnSite`, `markDone`) | Done | |
 | The week by crew, the day by crew, the Book sheet and the Move sheet, as blocks | Part | Seen as pictures only, never in the running app |
-| The schedule as a place in the office's menu | Not done | Jobs declares no schedule screen. The week reads the roster as well as Jobs, and the staff app gives a screen only its own pack's hooks: the platform has to let a screen name the other packs it reads |
-| One Schedule page that joins them: week and day, "Book a visit" choosing the job, a visit pressed to move it, what was just booked with its undo | Not done | The blocks are separate parts today |
+| The schedule as a place in the office's menu | Part | Built: Jobs declares the Schedule screen, and a screen can now name the other packs it reads (ADR 1385). Not yet opened in the running app |
+| One Schedule page that joins them: the week, "Book a visit" choosing the job and the day, a visit pressed to move it, what was just booked or moved with its undo | Part | Built (`Schedule`, `jobs-schedule/schedule.tsx`) and looked at as a picture. The day by crew is not on it. Not yet used in the running app. The block's docs picture still shows the day: the Book sheet's generated view has an unused value the preview app's type check refuses, which is the generator's to fix |
 | A new customer and job typed in by the office | Not done | `enquire` makes all three and no screen calls it: the pack's client has no hook for it. The designed form (beside the page, with the shared name part) waits on pull request 964 |
-| The jobs waiting to be booked, where the office picks one | Part | `visitsToArrange` answers it; no screen shows it |
+| The jobs waiting to be booked, where the office picks one | Part | "Book a visit" on the Schedule lists them. The "To arrange" screen of its own is not built |
 | The tradie's day on the phone (`jobs-native-my-day`) | Part | The block is built and pictured. It has never run in a phone app |
 | A Tradies phone app a tradie signs in to | Not done | A client's phone app is made from the template in the product's repository; none exists for Tradies |
 | A tradie moving their own visit from the phone | Not done | Moving is the office's (`jobs:schedule`). A one-person business holds every permission, so the tools allow it; the phone has no Move |
@@ -445,6 +445,11 @@ Where the branch stands, for whoever builds next.
   uses; never a tick box.
 - **For the owner to see as a mock-up:** one bar across the days of a job booked for whole days,
   on the week by crew. Nothing draws it yet; the week says "All day · day 2 of 5" on each day.
+- **A platform change sits on this branch and belongs on `main`:** a screen names the other
+  packs it reads (`uses`, ADR 1385: the SDK, `screens.mine`, the admin's build and its screen
+  loader). It goes up as a pull request of its own.
+- **Two tests that the texting work left stale are brought up to date:** the build's list of
+  screens (Texts, Saved messages) and the pack-role walk (`text.thread`, ADR 1320 as amended).
 - **Next on this Mac, in order:**
   1. When pull request 964 is on `main` (the panel beside a page and the weekly hours editor),
      take `main` in. Then the new job form with Price and Urgent on it, and typing a work order
@@ -494,7 +499,7 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 6** — not built — needs: step 5, stage 39 step 6, stage 35 step 8 — The customer's link
 
-- **Step 7** — in progress — branch `timoconnellaus/tradies-build` — The schedule by crew. Built (ADR 1381): the crew and its members (`jobs.crewteam`, `jobs.crewmember`); `bookVisit` taking a crew; `bookDays` for whole days (one visit a day under one span, all or none); `visitsToArrange` (booked visits nobody is on, and open jobs at a site with no visit); the client's rows, columns and bars (`packs/jobs/client/crews.ts`); the week with a row a crew and the day with a column a crew (`blocks/jobs-schedule`), a whole day saying which day of its booking it is; the Book sheet offering crews and whole days. Tests: `packs/jobs/test/crews.test.ts`, `apps/runner/test/jobs.test.ts`. Not built: one bar across a booking's days (needs a bar in the shared week grid, a screen for the owner to see); the "To arrange" screen over `visitsToArrange` (its drawn groups are by what was texted, so it waits for step 4); "Who is told" on Book and Move (waits for blanks a pack declares); crews following usual hours (step 8); dragging a visit
+- **Step 7** — in progress — branch `timoconnellaus/tradies-build` — The schedule by crew. Built (ADR 1381): the crew and its members (`jobs.crewteam`, `jobs.crewmember`); `bookVisit` taking a crew; `bookDays` for whole days (one visit a day under one span, all or none); `visitsToArrange` (booked visits nobody is on, and open jobs at a site with no visit); the client's rows, columns and bars (`packs/jobs/client/crews.ts`); the week with a row a crew and the day with a column a crew (`blocks/jobs-schedule`), a whole day saying which day of its booking it is; the Book sheet offering crews and whole days and saying whether each crew is free; the Schedule screen in the office's menu (`schedule.tsx`: the week, "Book a visit" from the jobs waiting, moving, and the note with its undo), given the roster's hooks by `uses` (ADR 1385). Tests: `packs/jobs/test/crews.test.ts`, `apps/runner/test/jobs.test.ts`, `packages/core/test/screens.test.ts`. Not built: one bar across a booking's days (needs a bar in the shared week grid, a screen for the owner to see); the "To arrange" screen over `visitsToArrange` (its drawn groups are by what was texted, so it waits for step 4); "Who is told" on Book and Move (waits for blanks a pack declares); crews following usual hours (step 8); dragging a visit
 
 - **Step 8** — not built — needs: the weekly hours editor on main — Usual hours
 

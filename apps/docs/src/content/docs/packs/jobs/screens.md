@@ -12,6 +12,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
+| `schedule` | Schedule | [jobs-schedule](/reference/blocks/jobs-schedule/) (`Schedule`) | `jobs`, 3 | [bookVisit](/packs/jobs/tools/#bookvisit), [moveVisit](/packs/jobs/tools/#movevisit) |   |
 | `workOrders` | Work orders | [jobs-work-orders](/reference/blocks/jobs-work-orders/) (`WorkOrders`) | `jobs`, 5 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
 | `texts` | Texts | [jobs-texts](/reference/blocks/jobs-texts/) (`JobsTexts`) | `jobs`, 6 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
 | `savedMessages` | Saved messages | [jobs-texts](/reference/blocks/jobs-texts/) (`JobsSavedMessages`) | `jobs`, 90 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |

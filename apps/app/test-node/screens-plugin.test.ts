@@ -104,6 +104,9 @@ describe("the screens registry (ADR 0660)", () => {
       "courses/builder",
       "dailychecks/history",
       "dailychecks/today",
+      "jobs/savedMessages",
+      "jobs/schedule",
+      "jobs/texts",
       "jobs/workOrders",
       "knowledge/procedures",
       "knowledge/reader",
@@ -133,9 +136,18 @@ describe("the screens registry (ADR 0660)", () => {
       expect(screen.file).toContain(join("packs", screen.pack, "blocks", screen.block));
       expect(screen.createHooks).toMatch(/^create[A-Z]\w*Hooks$/);
     }
-    // One lazy import per screen; nothing else.
+    // One lazy import per screen, and one more for each other pack a screen reads; nothing else.
     const source = registrySource(screens);
-    expect(source.match(/import\(/g)).toHaveLength(screens.length * 2);
+    const used = screens.reduce((sum, s) => sum + s.used.length, 0);
+    expect(source.match(/import\(/g)).toHaveLength(screens.length * 2 + used);
+    // Jobs' schedule reads the roster (`uses`, ADR 1385): it is given Rostering's hooks by name.
+    const schedule = screens.find((s) => `${s.pack}/${s.key}` === "jobs/schedule");
+    expect(schedule?.used.map((u) => [u.pack, u.createHooks, u.calls])).toEqual([
+      ["rostering", "createRosteringHooks", "ROSTERING_HOOKS_CALL"],
+    ]);
+    expect(source).toContain(
+      'uses: { "rostering": { createHooks: used[0]["createRosteringHooks"], calls: used[0]["ROSTERING_HOOKS_CALL"] } }',
+    );
     expect(source).not.toMatch(/^import /m);
   });
 

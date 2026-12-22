@@ -79,6 +79,18 @@ describe("a pack's screens (ADR 0660)", () => {
     expect("screens" in toManifest(pack({}))).toBe(false);
   });
 
+  it("may name other packs whose hooks it is given, never itself or one twice (ADR 1385)", () => {
+    expect(issues({ front: { ...ok, uses: ["rostering"] } })).toEqual([]);
+    expect(
+      toManifest(pack({ front: { ...ok, uses: ["rostering"] } })).screens?.front?.uses,
+    ).toEqual(["rostering"]);
+    expect(issues({ front: { ...ok, uses: ["desk", "Roster", "shop", "shop"] } })).toEqual([
+      "screens.front.uses.0: A screen is always given its own pack's hooks",
+      'screens.front.uses.1: "Roster" is not a pack\'s id',
+      'screens.front.uses.3: "shop" is named twice',
+    ]);
+  });
+
   it("refuses an empty gate, another pack's tool, and an unknown one", () => {
     expect(issues({ front: { ...ok, opens: [] } })).toEqual([
       "screens.front.opens: A screen names at least one tool (opens) or object (writes) that gates it",
