@@ -417,7 +417,7 @@ For a session lesson: the signed-in student's own Programs session for it, once 
 |  |  |
 | --- | --- |
 | Trigger | record on courses.progress (created) |
-| Steps | `findPrograms` Find the course's session programs and the student's assignments; `assign` Assign each program not yet assigned |
+| Steps | `findPrograms` Find the course's session programs and the student's assignments; `today` Read today's date where the business is; `assign` Assign each program not yet assigned |
 
 ## Dashboards
 
@@ -437,5 +437,6 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`order.settings.get`](/reference/operations/order/#ordersettingsget)
 - [`query.sql`](/reference/operations/query/#querysql)
 - [`x.programs.assign`](/packs/programs/tools/#assign)
+- [`settings.get`](/reference/operations/settings/#settingsget)
 
 Host modules it asks for: `ops`, `ai`.
