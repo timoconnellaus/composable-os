@@ -175,7 +175,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 31 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`recurring`](/reference/behaviours/#recurring) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`recurring`](/reference/behaviours/#recurring), [`signedIn`](/reference/behaviours/#signedin) |
 | Indexes | `state`; `classType` |
 
 ### Fields
@@ -211,6 +211,11 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
   "byHand": {
     "label": "New weekly class",
     "help": "Makes the class on these days every week, eight weeks ahead.",
+    "times": {
+      "weekdays": "weekdays",
+      "time": "time",
+      "length": "length"
+    },
     "fields": [
       "classType",
       "weekdays",
@@ -276,6 +281,15 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
     "horizonAtLeast": {
       "object": "classtype",
       "field": "opensDays"
+    }
+  },
+  "signedIn": {
+    "read": [],
+    "when": {
+      "field": "state",
+      "in": [
+        "active"
+      ]
     }
   }
 }
@@ -417,7 +431,8 @@ One dated class: made by a series, or a one-off. Members book its places; its re
       "room",
       "staffMember",
       "notes",
-      "state"
+      "state",
+      "series"
     ]
   },
   "states": {
@@ -506,7 +521,7 @@ One person's place in one class.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 32 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agreements`](/reference/behaviours/#agreements), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer) |
+| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agreements`](/reference/behaviours/#agreements), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
 | Indexes | `class, state`; `person, state`; `state` |
 
 ### Fields
@@ -939,6 +954,16 @@ One person's place in one class.
       "write": true,
       "madeBy": "madeBy"
     }
+  },
+  "calendarEntry": {
+    "starts": "class.startsAt",
+    "ends": "class.endsAt",
+    "title": "classType.name",
+    "place": "class.room.name",
+    "live": [
+      "booked",
+      "attended"
+    ]
   }
 }
 ```

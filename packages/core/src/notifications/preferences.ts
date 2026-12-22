@@ -3,7 +3,7 @@
 // connections email and Slack go out through, escalation of unread approvals, the digest hour) and
 // the admin channel routes (deal won → #sales). Every reader tolerates a missing or broken value:
 // it falls back to "deliver nothing externally", never to something louder.
-import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumnOr } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { jsonList } from "../records/common.ts";
@@ -48,18 +48,10 @@ export const DEFAULT_PREFERENCES: UserNotificationPreferences = {
 };
 
 /** A JSON column holding an object or an array (`jsonb`). */
-function parseJson(text: unknown): unknown {
-  if (text == null) return undefined;
-  try {
-    return jsonColumn<unknown>(text);
-  } catch {
-    return undefined;
-  }
-}
 
 /** Parses a stored channels value, dropping unknown types and channels. */
 export function parsePreferenceChannels(text: unknown): NotificationPreferences {
-  const raw = parseJson(text);
+  const raw = jsonColumnOr<unknown>(text, undefined);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const out: NotificationPreferences = {};
   for (const [type, channels] of Object.entries(raw as Record<string, unknown>)) {
@@ -164,7 +156,7 @@ export async function loadDeliverySettings(db: Kysely<CoreDatabase>): Promise<De
 }
 
 export function parseDeliverySettings(text: unknown): DeliverySettings {
-  const raw = parseJson(text);
+  const raw = jsonColumnOr<unknown>(text, undefined);
   const merged =
     raw && typeof raw === "object" && !Array.isArray(raw)
       ? { ...DEFAULT_DELIVERY_SETTINGS, ...(raw as object) }
@@ -218,7 +210,7 @@ export type NotificationRoute = z.infer<typeof notificationRouteSchema>;
 
 /** The routes; a broken value means no routes. Invalid entries are dropped one by one. */
 export function parseRoutes(text: unknown): NotificationRoute[] {
-  const raw = parseJson(text);
+  const raw = jsonColumnOr<unknown>(text, undefined);
   if (!Array.isArray(raw)) return [];
   const out: NotificationRoute[] = [];
   for (const item of raw.slice(0, MAX_ROUTES)) {
@@ -267,7 +259,7 @@ export async function loadDeliveryState(db: Kysely<CoreDatabase>): Promise<Deliv
     .select("value")
     .where("key", "=", NOTIFICATION_DELIVERY_STATE_SETTING)
     .executeTakeFirst();
-  const parsed = stateSchema.safeParse(parseJson(row?.value) ?? {});
+  const parsed = stateSchema.safeParse(jsonColumnOr<unknown>(row?.value, undefined) ?? {});
   return parsed.success
     ? { notify: parsed.data.notify, escalate: parsed.data.escalate, digest: parsed.data.digest }
     : { ...EMPTY_DELIVERY_STATE };

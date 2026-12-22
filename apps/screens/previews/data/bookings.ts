@@ -12,6 +12,7 @@ function staffClass(c: Partial<StaffClass> & Pick<StaffClass, "id" | "title">): 
     endsAt: at("10:00"),
     timeZone: TIME_ZONE,
     staffMember: "Sam Rivera",
+    staffMemberId: "stf_1",
     room: "Studio 1",
     places: 16,
     booked: 0,

@@ -10,9 +10,12 @@
 // exactly those records and nothing a person added.
 
 import { jsonColumn } from "@composable-os/db";
+import { SETUP_REQUIREMENTS, type SetupRequirement } from "@composable-os/products";
 import { z } from "zod";
 import { ConflictError } from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { currentProduct } from "../product.ts";
+import { loadTimezone } from "../settings.ts";
 
 export const SETUP_STEPS = ["admin", "organisation", "ai", "policy", "connect", "sample"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
@@ -29,7 +32,26 @@ const setupOutput = z.object({
     .number()
     .int()
     .describe("Records 'Install sample data' created that still exist"),
+  needs: z
+    .array(z.enum(SETUP_REQUIREMENTS))
+    .describe(
+      "What the product requires the owner to choose before setup closes and is not chosen yet " +
+        "(timezone: the organisation's time zone); setup.finish is refused until it is empty",
+    ),
 });
+
+/**
+ * What the product requires before setup closes (`setupRequires`) and is not chosen yet: the
+ * gym's time zone (stage 100), which its days are counted in.
+ */
+async function setupNeeds(ctx: Pick<HandlerContext, "db">): Promise<SetupRequirement[]> {
+  const required = currentProduct()?.setupRequires ?? [];
+  const needs: SetupRequirement[] = [];
+  if (required.includes("timezone") && !(await loadTimezone(ctx.db)).chosen) {
+    needs.push("timezone");
+  }
+  return needs;
+}
 
 async function loadSetup(ctx: Pick<HandlerContext, "db">) {
   const row = await ctx.db
@@ -55,6 +77,7 @@ async function loadSetup(ctx: Pick<HandlerContext, "db">) {
     data,
     open: status === "pending" || status === "in_progress",
     sampleRecords: Number(samples?.n ?? 0),
+    needs: await setupNeeds(ctx),
   };
 }
 
@@ -124,7 +147,8 @@ export const setupFinish = defineOperation({
   name: "setup.finish",
   description:
     "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up " +
-    "later; Settings → General can reopen it). Human admins only.",
+    "later; Settings → General can reopen it). Refused while the product requires something not " +
+    "chosen yet (setup.status `needs`: the time zone). Human admins only.",
   input: z.object({ outcome: z.enum(["completed", "skipped"]) }),
   output: setupOutput,
   permission: "settings:manage",
@@ -133,6 +157,12 @@ export const setupFinish = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const before = await loadSetup(ctx);
+    // The product's requirements are chosen first, whichever way it closes (stage 100).
+    if (before.needs.includes("timezone")) {
+      throw new ConflictError("Choose the organisation's time zone before closing setup", {
+        needs: before.needs,
+      });
+    }
     writeSetup(ctx, { status: input.outcome, step: before.step, data: before.data });
     ctx.recordChange({
       object: "settings",

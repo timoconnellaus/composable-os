@@ -39,6 +39,7 @@ import { notificationList, unreadCount } from "../operations/notification.ts";
 import { staffingUncovered } from "../operations/staffing.ts";
 import { staffAuthority } from "../pack-roles.ts";
 import type { Actor, Origin } from "../principals.ts";
+import { inProductWords } from "../product.ts";
 import { jsonList } from "../records/common.ts";
 import { touchesRoster } from "../staffing/approvals.ts";
 import { uncoveredShifts } from "../staffing/due.ts";
@@ -236,7 +237,7 @@ async function mayApprove(viewer: Viewer): Promise<{ waiting: Waiting[]; more: b
       .execute()) {
       try {
         known.set(row.id, {
-          manifest: jsonColumn(row.manifest) as ExtensionManifest,
+          manifest: inProductWords(jsonColumn(row.manifest)) as ExtensionManifest,
           source: row.source as "shipped",
         });
       } catch {

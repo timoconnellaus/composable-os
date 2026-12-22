@@ -70,6 +70,7 @@ import {
   writeOriginRefusal,
   writeOriginResponse,
 } from "./same-origin-writes.ts";
+import { withStaffHeaders } from "./staff-headers.ts";
 import { handleSupportRoute, isSupportRoute } from "./support.ts";
 
 export { EMBEDDING_CRON, MAINTENANCE_CRON };
@@ -236,7 +237,7 @@ export async function hostFetch(
     // its schema's handle, stage 67 step 12), held for the request as a many-client host's is, so
     // what reads `requestEnv()` (TanStack Start's middleware and server functions) reads it too.
     const clientEnv = single.env;
-    return runInClientEnv(clientEnv, () => dispatch(request, clientEnv, ctx, parts));
+    return staffAnswer(request, clientEnv, ctx, parts);
   }
   // The deployment's callback address first: no client's, and decided before any client is.
   if (isCallbackHostname(env as never, new URL(request.url).hostname)) {
@@ -258,7 +259,21 @@ export async function hostFetch(
   if (writeOriginRefusal(request, clientEnv as unknown as WriteOriginEnv, env as WriteOriginHost)) {
     return writeOriginResponse();
   }
-  return runInClientEnv(clientEnv, () => dispatch(request, clientEnv, ctx, parts));
+  return staffAnswer(request, clientEnv, ctx, parts);
+}
+
+/**
+ * A request to a client's staff or desk address, answered on its environment with the headers
+ * every such answer carries (ADR 1520, staff-headers.ts).
+ */
+async function staffAnswer(
+  request: Request,
+  clientEnv: Env,
+  ctx: ExecutionContext,
+  parts: AppParts,
+): Promise<Response> {
+  const response = await runInClientEnv(clientEnv, () => dispatch(request, clientEnv, ctx, parts));
+  return withStaffHeaders(request, response);
 }
 
 /**

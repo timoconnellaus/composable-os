@@ -52,9 +52,8 @@ export const stageMetrics = defineTool({
   risk: "read",
   input: z.object({
     pipelineId: z.string().min(1).describe("The pipeline (deals.pipeline record id)"),
-    since: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}/)
+    since: z.iso
+      .date()
       .optional()
       .describe("Only count stage entries on or after this date (YYYY-MM-DD)"),
   }),

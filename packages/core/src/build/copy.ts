@@ -10,12 +10,12 @@
 // (`withIds`, `idsMapped`); the draft keeps the copy's (`copy_ids`), so the next change applied to
 // the copy names the copy's record.
 
-import type { CrmDb } from "@composable-os/db";
+import { type CrmDb, jsonColumnOr } from "@composable-os/db";
 import { toOperationError } from "../errors.ts";
 import { isCoreObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import type { ActingUser, Actor, Origin } from "../principals.ts";
-import { type BuildChangeRow, type ChangeResult, idsMapped, parseJson, withIds } from "./draft.ts";
+import { type BuildChangeRow, type ChangeResult, idsMapped, withIds } from "./draft.ts";
 import { extensionCall, extensionChangeInput, installedIn } from "./extension.ts";
 import { makePreviewViewers, type PreviewViewer } from "./preview.ts";
 
@@ -200,7 +200,7 @@ export async function rebuildCopyHeld(
       continue;
     }
     if (row.kind !== "operation" || !row.operation) continue;
-    const result = parseJson<ChangeResult | null>(row.result, null) ?? {
+    const result = jsonColumnOr<ChangeResult | null>(row.result, null) ?? {
       output: null,
       made: [],
       writes: [],
@@ -209,7 +209,7 @@ export async function rebuildCopyHeld(
       ctx,
       preview,
       draftId,
-      { operation: row.operation, input: parseJson(row.input, {}), result },
+      { operation: row.operation, input: jsonColumnOr(row.input, {}), result },
       ids,
     );
     if (!applied.ok) failed.push({ id: row.id, words: row.words, message: applied.message });
@@ -241,10 +241,10 @@ export function copyRecorded(
 
 /** The copy's id map the draft holds. */
 export function copyIdsOf(draft: { copy_ids?: string | null }): Map<string, string> {
-  return new Map(Object.entries(parseJson<Record<string, string>>(draft.copy_ids, {})));
+  return new Map(Object.entries(jsonColumnOr<Record<string, string>>(draft.copy_ids, {})));
 }
 
 /** The sample rows the draft holds. */
 export function samplesOf(draft: { samples?: string | null }): BuildSample[] {
-  return parseJson<BuildSample[]>(draft.samples, []);
+  return jsonColumnOr<BuildSample[]>(draft.samples, []);
 }

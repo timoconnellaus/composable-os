@@ -106,6 +106,9 @@ const MEMBER_ELSE = [
   "programs/bank",
   "programs/builder",
   "programs/client",
+  // The class plan and the library of blocks and sessions (stage 100).
+  "programs/library",
+  "programs/plan",
 ];
 
 let owner: ActingUser;
@@ -147,6 +150,7 @@ describe("screens.mine (ADR 0660)", () => {
       label: "Sign at the desk",
       place: { key: "people", order: 80 },
       nav: { group: "People", order: 80 },
+      onToday: null,
       route: "/s/core/desk",
       record: null,
       writes: [],
@@ -158,11 +162,18 @@ describe("screens.mine (ADR 0660)", () => {
       label: "Front desk",
       place: { key: "bookings", order: 10 },
       nav: { group: "Bookings", order: 10 },
+      onToday: null,
       route: "/s/bookings/desk",
       record: null,
       writes: [],
       page: null,
     });
+    // Suggested as a part of Today's page (ADR 1410): leading it, and in no menu.
+    expect(screens.find((s) => s.pack === "bookings" && s.key === "today")).toMatchObject({
+      place: null,
+      onToday: { lead: true, order: 10 },
+    });
+    expect(screens.find((s) => s.pack === "bookings" && s.key === "desk")?.onToday).toBeNull();
     expect(screens.find((s) => s.pack === "memberships")).toMatchObject({
       place: null,
       nav: null,
@@ -411,6 +422,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
       label: "What they hold",
       place: null,
       nav: null,
+      onToday: null,
       route: "/s/memberships/holdings",
       record: { object: "person", as: "personId" },
       writes: [],

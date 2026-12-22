@@ -33,6 +33,7 @@ import {
 } from "../judge/questions/widget-shape.ts";
 import type { ModelRunner } from "../models.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { inProductWords } from "../product.ts";
 
 const dashboardId = z.string().min(1).max(64).describe("Dashboard id (dsh_…)");
 
@@ -98,7 +99,7 @@ export async function shippedDashboards(db: Kysely<CoreDatabase>): Promise<Shipp
     .execute();
   const out: ShippedDashboard[] = [{ ...OVERVIEW_DASHBOARD, home: false }];
   for (const row of rows) {
-    const manifest = jsonColumn(row.manifest) as {
+    const manifest = inProductWords(jsonColumn(row.manifest)) as {
       dashboards?: Record<string, { title: string; description?: string; home?: boolean }>;
     };
     for (const [name, declared] of Object.entries(manifest.dashboards ?? {})) {

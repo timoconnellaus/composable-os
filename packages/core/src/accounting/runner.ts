@@ -42,7 +42,9 @@ import { notifyStatements } from "../notifications/send.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { addLocalDays, localParts, parseLocalDate } from "../time/local.ts";
+import { queueDocuments, UNCOUNTED_DOCUMENT_EVENTS } from "./documents.ts";
 import { dateField, KIND_METHOD, SENDABLE_KINDS, type SendableKind } from "./outbox.ts";
+import { OPEN_SENT_INVOICES, READBACK_EVERY_HOURS, readBooksPayments } from "./readback.ts";
 import {
   type AccountingMapKind,
   type AccountingSettings,
@@ -139,6 +141,10 @@ export interface RunResult {
   requeued: number;
   /** Days the daily pass built. */
   days: number;
+  /** Document events (an invoice issued, a payment) an entry was queued for (step 6). */
+  documents?: number;
+  /** Payments the books show that the host did not send, new in this run (decision 5). */
+  paidInBooks?: number;
   /** Sending stopped for a transient refusal, or an entry waits to retry. */
   paused: boolean;
   /** The run reached its bound: the next minute carries on. */
@@ -238,7 +244,12 @@ export async function accountingDue(db: Db, now: string): Promise<boolean> {
              AND p.state = 'unknown' AND (p.next_attempt_at IS NULL OR p.next_attempt_at <= ?1))
           OR EXISTS (SELECT 1 FROM core_accounting_post p WHERE p.connection_id = s.connection_id
              AND p.state = 'held' AND p.error_code = 'pending_review'
-             AND p.pending_action_id IS NOT NULL)) AS due
+             AND p.pending_action_id IS NOT NULL)
+          OR (s.start_date IS NOT NULL AND EXISTS (${UNCOUNTED_DOCUMENT_EVENTS}
+             AND inv.issued_on >= s.start_date))
+          OR ((s.readback_at IS NULL
+               OR s.readback_at <= CAST(?1 AS timestamptz) - interval '${READBACK_EVERY_HOURS} hours')
+             AND EXISTS (${OPEN_SENT_INVOICES} AND p.connection_id = s.connection_id))) AS due
        FROM core_accounting_settings s WHERE s.id = 1`,
       [now],
     ),
@@ -513,6 +524,10 @@ function resolve(value: unknown, r: Resolving): unknown {
   }
   return Object.fromEntries(Object.entries(object).map(([k, v]) => [k, resolve(v, r)]));
 }
+
+/** Why a customer's contact waits for a person (decision 8). */
+export const CONTACT_MATCH_TEXT =
+  "a customer like this one may already be in the books: choose the contact, or make a new one";
 
 /** The note an entry moved past the lock date carries (decision 7). */
 function lockNote(date: string, lockDate: string): string {
@@ -969,6 +984,21 @@ class Run {
       currency,
       lockDate,
     ).request;
+    if (post.kind === "contact" && request.ref === undefined) {
+      // A customer the books may already hold (decision 8): linked, asked of a person, or new.
+      let found: string | null | "held";
+      try {
+        found = await this.#contactInBooks(post, request);
+      } catch {
+        // The books could not be asked: nothing is written, and it is tried again next run.
+        return false;
+      }
+      if (found === "held") return true;
+      if (found) {
+        request.ref = found;
+        kept.ref = found;
+      }
+    }
     const claimed = await this.#exec<{ attempts: number }>(
       `UPDATE core_accounting_post SET state = 'sending', request = ?2, carries_date = ?3,
          attempts = attempts + 1, next_attempt_at = ?4, error_code = NULL, error_text = NULL,
@@ -984,6 +1014,94 @@ class Run {
     const outcome = await this.#write(post, request);
     await this.#fault?.("sent", post.id);
     return this.#record(post, attempts, outcome);
+  }
+
+  /**
+   * Finds a customer's contact in the books before one is made (stage 61 decision 8). The ref of
+   * the contact to link (a person chose it, or exactly one holds the same tax number or email);
+   * `null` to make a new one (nothing like it, or a person said so); `"held"` when a person must
+   * choose (several with the email, or only the name is alike), with the candidates kept for
+   * Match contacts. An archived contact is never linked by itself. A contact the host made
+   * earlier is found by its reference when it is written, and nothing is written twice.
+   */
+  async #contactInBooks(
+    post: PostRow,
+    request: Record<string, unknown>,
+  ): Promise<string | null | "held"> {
+    const [source] = await this.#exec<{ source_kind: string; source_id: string }>(
+      "SELECT source_kind, source_id FROM core_accounting_post WHERE id = ?1",
+      [post.id],
+    );
+    // A bill-to that is no person or organisation here has nothing to match again later.
+    if (!source || (source.source_kind !== "person" && source.source_kind !== "organisation")) {
+      return null;
+    }
+    const [decided] = await this.#exec<{ state: string; chosen_ref: string | null }>(
+      `SELECT state, chosen_ref FROM core_accounting_match
+       WHERE connection_id = ?1 AND reason = 'unsure' AND object = ?2 AND object_id = ?3
+       ORDER BY created_at DESC LIMIT 1`,
+      [this.#connectionId, source.source_kind, source.source_id],
+    );
+    if (decided?.state === "linked") return decided.chosen_ref;
+    if (decided?.state === "created") return null;
+    if (decided?.state === "open") {
+      await this.#hold(post, "contact_match", CONTACT_MATCH_TEXT);
+      return "held";
+    }
+    type Candidate = {
+      ref: string;
+      name: string;
+      email?: string | null;
+      taxNumber?: string | null;
+      archived?: boolean;
+      reference?: string | null;
+    };
+    const find = async (query: Record<string, unknown>) =>
+      (((await this.ask("findContacts", [query])).value ?? []) as Candidate[]).filter(
+        // One the host made for another customer is that customer's, never this one's.
+        (c) => !c.reference || c.reference === post.reference,
+      );
+    const exact = (list: Candidate[]) => {
+      const live = list.filter((c) => !c.archived);
+      return live.length === 1 && list.length === 1 ? (live[0] as Candidate).ref : null;
+    };
+    const candidates = new Map<string, Candidate>();
+    for (const key of ["taxNumber", "email"] as const) {
+      if (typeof request[key] !== "string" || !request[key]) continue;
+      const list = await find({ [key]: request[key] });
+      const one = exact(list);
+      if (one) return one;
+      for (const c of list) candidates.set(c.ref, c);
+    }
+    if (candidates.size === 0 && typeof request.name === "string" && request.name) {
+      for (const c of await find({ name: request.name })) candidates.set(c.ref, c);
+    }
+    if (candidates.size === 0) return null;
+    await this.#exec(
+      `INSERT INTO core_accounting_match (id, connection_id, reason, object, object_id, post_id,
+         candidates, state, created_at)
+       VALUES (?1, ?2, 'unsure', ?3, ?4, ?5, ?6, 'open', ?7)
+       ON CONFLICT DO NOTHING`,
+      [
+        newId("accountingMatch"),
+        this.#connectionId,
+        source.source_kind,
+        source.source_id,
+        post.id,
+        JSON.stringify(
+          [...candidates.values()].slice(0, 10).map((c) => ({
+            ref: c.ref,
+            name: c.name,
+            email: c.email ?? null,
+            taxNumber: c.taxNumber ?? null,
+            archived: c.archived === true,
+          })),
+        ),
+        this.#now,
+      ],
+    );
+    await this.#hold(post, "contact_match", CONTACT_MATCH_TEXT);
+    return "held";
   }
 
   async #write(post: PostRow, request: Record<string, unknown>): Promise<Outcome> {
@@ -1163,6 +1281,48 @@ export async function runAccounting(deps: RunnerDeps): Promise<RunResult> {
     return { state: "blocked", blocked: "lock", ...EMPTY };
   }
   await setBlocked(db, now, settings, null);
+
+  // Documents (step 6): the invoices, payments, credit notes and refunds the document event log
+  // holds since the last run, queued before the sends so they go in this one. A failure here
+  // holds nothing else up: entries already queued still go, and the events are read again.
+  if (settings.startDate) {
+    try {
+      const documents = await queueDocuments({
+        db,
+        connectionId: settings.connectionId,
+        startDate: settings.startDate,
+        zone: timezone,
+        now,
+      });
+      run.result.documents = documents.queued;
+      if (documents.more) run.result.more = true;
+    } catch (error) {
+      console.error("accounting: documents could not be queued", messageOf(error).slice(0, 300));
+    }
+  }
+
+  // Paid in the books (decision 5), twice a day: only read, and a failure waits for the next run.
+  try {
+    const last = await db
+      .selectFrom("core_accounting_settings")
+      .select("readback_at")
+      .where("id", "=", 1)
+      .executeTakeFirst();
+    const since = last?.readback_at ? new Date(last.readback_at).getTime() : 0;
+    if (Date.parse(now) - since >= READBACK_EVERY_HOURS * 3_600_000) {
+      run.result.paidInBooks = await readBooksPayments({
+        db,
+        connectionId: settings.connectionId,
+        ask: (method, args) => run.ask(method, args),
+        now,
+      });
+    }
+  } catch (error) {
+    console.error(
+      "accounting: the books' payments could not be read",
+      messageOf(error).slice(0, 300),
+    );
+  }
 
   await run.staleClaims();
   await run.decidedInApprovals();

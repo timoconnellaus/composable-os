@@ -39,7 +39,17 @@ const BEFORE_OPPORTUNITY = new Set([
   "other",
 ]);
 
-const today = () => new Date().toISOString().slice(0, 10);
+/**
+ * Today's date (YYYY-MM-DD) in `zone`, the organisation's time zone. The sandbox's SDK carries no
+ * date helpers, so this reads the calendar date from Intl (en-CA writes a date as YYYY-MM-DD).
+ */
+const todayIn = (zone: string) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
 
 export const convert = defineTool({
@@ -157,11 +167,14 @@ export const convert = defineTool({
       }
     }
 
-    // 4. Last: the lead is converted, so a run that stopped earlier can be run again.
+    // 4. Last: the lead is converted, so a run that stopped earlier can be run again. The date
+    // is the business's day (the organisation's time zone), the day the dashboard's "Converted
+    // this month" counts from, not UTC's.
+    const { timezone } = await ctx.ops.call<{ timezone: string }>("settings.get", {});
     await ctx.ops.call("record.update", {
       object: "leads.lead",
       id: lead.id,
-      values: { status: "converted", deal: deal.id, convertedAt: today() },
+      values: { status: "converted", deal: deal.id, convertedAt: todayIn(timezone) },
     });
     ctx.log.info("lead converted", { leadId: lead.id, dealId: deal.id, created });
 

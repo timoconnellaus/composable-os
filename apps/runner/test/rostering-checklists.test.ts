@@ -1174,7 +1174,9 @@ describe("a step's ticks are capped (second review, item 6)", () => {
     expect(counted.queries).toBeLessThan(CEILING);
     statementsOfFullHistory = counted.queries;
     expect(statementsOfFullHistory).toBeGreaterThan(0);
-  });
+    // 51 ticks one after another: 11 s on CI's fast machines and over the suite's 20 s on
+    // GitHub's (22 Dec 2026), so this test has its own limit, as the other long ones here do.
+  }, 120_000);
 });
 
 // --- What one call reads -----------------------------------------------------------------------------

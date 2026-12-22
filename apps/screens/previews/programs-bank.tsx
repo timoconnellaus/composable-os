@@ -10,6 +10,7 @@ import { bankPage, staffAccess } from "./data/programs.ts";
 const programs = createProgramsHooks(
   react,
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
+    "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "record.list": bankPage,
     "access.mine": staffAccess,
     // How many programs use each: a sample count, the same few for every exercise.
