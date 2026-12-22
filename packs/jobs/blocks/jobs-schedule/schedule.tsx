@@ -121,6 +121,9 @@ export function Schedule({
   const [refusal, setRefusal] = useState<string | null>(null);
   const [view, setView] = useState<"week" | "day">("week");
   const [adding, setAdding] = useState(false);
+  // The job just typed in: listed first in "Book a visit" until it is booked, wherever it falls
+  // in the jobs that are waiting (the newest is last, and a long list is cut).
+  const [added, setAdded] = useState<WaitingJob | null>(null);
   // The week is read again after a booking, a move or an undo: it opens on that visit's week.
   const [shown, setShown] = useState<{ from?: string; turn: number }>({ turn: 0 });
 
@@ -128,7 +131,8 @@ export function Schedule({
   const today = me.data?.today ?? "";
   const days = today ? workingDaysFrom(today, DAYS_AHEAD, zone) : [];
   const date = day ?? days[0]?.date ?? today;
-  const list = waitingJobs(waiting.data?.toArrange ?? []);
+  const listed = waitingJobs(waiting.data?.toArrange ?? []);
+  const list = added ? [added, ...listed.filter((j) => j.jobId !== added.jobId)] : listed;
   const chosen = list.find((j) => j.jobId === jobId) ?? null;
 
   const again = (from?: string) => {
@@ -197,10 +201,14 @@ export function Schedule({
             setRefusal(null);
             setDone({ words: `Job added for ${job.customer}` });
             // Straight on to booking it: the sheet opens with the new job chosen.
-            void Promise.resolve(waiting.refetch?.()).then(() => {
-              setJobId(job.jobId);
-              setChoosing(true);
+            setAdded({
+              jobId: job.jobId,
+              title: job.title || "Job",
+              line: [job.customer, job.site].filter(Boolean).join(" · "),
             });
+            setJobId(job.jobId);
+            setChoosing(true);
+            void waiting.refetch?.();
           }}
         />
       )}
@@ -307,6 +315,7 @@ export function Schedule({
           onBooked={(booked) => {
             setBooking(null);
             setJobId(null);
+            setAdded(null);
             said(
               [
                 `Visit booked for ${visitWhen(booked.startsAt, booked.endsAt, booked.zone)}`,

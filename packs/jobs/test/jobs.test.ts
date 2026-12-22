@@ -4,7 +4,12 @@
 // record operations and moves a record only from a current read. apps/runner/test/jobs.test.ts
 // and jobs-rostering.test.ts run the same pack in the real host: the facts, the crew moving with
 // its visit, the clash, the crew's reach, what is unbilled, the CSV, and what an AI may do.
-import { type ExtensionManifest, toManifest, validateManifest } from "@composable-os/sdk";
+import {
+  checkGrant,
+  type ExtensionManifest,
+  toManifest,
+  validateManifest,
+} from "@composable-os/sdk";
 import { createTestHost, ExtensionToolError } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import extension from "../index.ts";
@@ -279,11 +284,25 @@ describe("enquire", () => {
   });
 
   /** A host that makes a person with a record as the real one does, refusing someone on file. */
-  const withPeople = (onFile: { id: string; name: string; mobile: string }[] = []) => {
+  const withPeople = (
+    onFile: { id: string; name: string; mobile: string; email?: string }[] = [],
+    records: Rows = {},
+  ) => {
     let made = 0;
-    const built = hostWith({}, undefined, {
+    const built = hostWith(records, undefined, {
       "person.createWith": (input) => {
-        const person = input.person as { phones?: { number: string }[] };
+        const person = input.person as {
+          phones?: { number: string }[];
+          emails?: { email: string }[];
+        };
+        // An email someone holds is refused whatever the caller says.
+        const holders = onFile.filter((p) => person.emails?.some((e) => e.email === p.email));
+        if (holders.length) {
+          throw Object.assign(new Error("Someone already has that email address"), {
+            code: "conflict",
+            details: { rule: "person_exists", people: holders },
+          });
+        }
         const same = onFile.filter((p) => person.phones?.some((ph) => ph.number === p.mobile));
         if (same.length && input.allowDuplicates !== true) {
           throw Object.assign(new Error("This may be someone already on file"), {
@@ -353,6 +372,116 @@ describe("enquire", () => {
     expect(rowsOf(host, SITE)).toHaveLength(0);
     await host.runTool("enquire", { ...input, confirmNew: true });
     expect(rowsOf(host, JOB)).toHaveLength(1);
+  });
+
+  it("a new customer is made with their job, so a refused job leaves nobody and no site", async () => {
+    const host = withPeople();
+    const made: string[] = [];
+    const out = await host.runTool<{ jobId: string }>("enquire", {
+      title: "Power point not working",
+      customer: { firstName: "Mel", mobile: "0400 000 001" },
+      site: { line1: "9 Example Rd" },
+    });
+    for (const id of host.records.get(JOB)?.keys() ?? []) made.push(id);
+    // The job is the record the person was made with (the fake names it after its object).
+    expect(out.jobId).toBe(`${JOB}_new1`);
+    expect(made).toEqual([out.jobId]);
+    // A way to price and a billing basis that disagree: nothing is made at all.
+    await expect(
+      host.runTool("enquire", {
+        title: "x",
+        customer: { firstName: "Sam", mobile: "0400 000 002" },
+        site: { line1: "1 Example Rd" },
+        pricing: "fixed",
+        billing: "time",
+      }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    expect(rowsOf(host, "person")).toHaveLength(1);
+    expect(rowsOf(host, SITE)).toHaveLength(1);
+  });
+
+  it("the same request again makes no second customer, site or job", async () => {
+    const host = withPeople();
+    const input = {
+      title: "Power point not working",
+      customer: { firstName: "Mel", mobile: "0400 000 001" },
+      site: { line1: "9 Example Rd" },
+      requestId: "req-00000002",
+    };
+    const out = await host.runTool<{ jobId: string; siteId: string }>("enquire", input);
+    const again = await host.runTool<{ jobId: string; siteId: string; existing: boolean }>(
+      "enquire",
+      input,
+    );
+    expect(again).toMatchObject({ jobId: out.jobId, siteId: out.siteId, existing: true });
+    expect(rowsOf(host, "person")).toHaveLength(1);
+    expect(rowsOf(host, SITE)).toHaveLength(1);
+    expect(rowsOf(host, JOB)).toHaveLength(1);
+  });
+
+  it("a job whose site was never made is given it when the request comes again", async () => {
+    // The write stopped half way: the customer and the job are there, the site is not.
+    const host = withPeople([], {
+      [JOB]: [
+        {
+          id: "job_half",
+          title: "Power point not working",
+          customer: "per_9",
+          requestKey: "enquire:usr_admin:req-00000003",
+        },
+      ],
+    });
+    const out = await host.runTool<{ jobId: string; siteId: string; existing: boolean }>(
+      "enquire",
+      {
+        title: "Power point not working",
+        customer: { firstName: "Mel", mobile: "0400 000 001" },
+        site: { line1: "9 Example Rd" },
+        requestId: "req-00000003",
+      },
+    );
+    expect(out).toMatchObject({ jobId: "job_half", existing: true });
+    expect(rowOf(host, SITE, out.siteId)).toMatchObject({
+      line1: "9 Example Rd",
+      customer: "per_9",
+    });
+    expect(rowOf(host, JOB, "job_half")).toMatchObject({ site: out.siteId });
+    expect(rowsOf(host, "person")).toHaveLength(0);
+  });
+
+  it("someone who holds the email typed is refused, confirmed or not", async () => {
+    const host = withPeople([
+      { id: "per_1", name: "Mel Tran", mobile: "0400 000 001", email: "mel@example.com" },
+    ]);
+    const input = {
+      title: "Power point not working",
+      customer: { firstName: "Mel", email: "mel@example.com" },
+      site: { line1: "9 Example Rd" },
+    };
+    for (const confirmNew of [false, true]) {
+      await expect(host.runTool("enquire", { ...input, confirmNew })).rejects.toMatchObject({
+        code: "conflict",
+        details: { rule: "person_exists", people: [{ id: "per_1" }] },
+      });
+    }
+    expect(rowsOf(host, JOB)).toHaveLength(0);
+    expect(rowsOf(host, SITE)).toHaveLength(0);
+  });
+
+  it("may ask the host for a person with a job, and writes no person any other way", () => {
+    const { permissions } = hostWith().host.manifest;
+    const ask = (operation: string, object?: string) =>
+      checkGrant("jobs", permissions, {
+        operation,
+        risk: "write" as const,
+        object: object ?? null,
+      });
+    // The host checks the grant with the operation's object, a person.
+    expect(ask("person.createWith", "person").ok).toBe(true);
+    expect(ask("record.create", JOB).ok).toBe(true);
+    for (const operation of ["person.create", "person.update", "person.updateMany"]) {
+      expect(ask(operation, "person").ok).toBe(false);
+    }
   });
 
   it("a new customer needs a mobile or an email, and is not given with a customer id", async () => {

@@ -320,9 +320,30 @@ export const enquire = defineTool({
       existing,
       open: { object: JOB, id: job.id } as const,
     });
+    const siteValues = input.site && {
+      ...Object.fromEntries(
+        Object.entries(input.site).filter(([, v]) => v !== undefined && v !== ""),
+      ),
+      name: input.site.name ?? input.site.line1,
+    };
+    // A new site is made after its job, never before: a job that is refused leaves no site (or
+    // customer) behind, and a job whose site was not made is given it when the request comes again.
+    const sited = async (job: HostRecord): Promise<HostRecord> => {
+      if (!siteValues || text(job.values.site)) return job;
+      const customer = text(job.values.customer);
+      const site = await ctx.ops.call<HostRecord>("record.create", {
+        object: SITE,
+        values: { ...siteValues, ...(customer ? { customer } : {}) },
+      });
+      return ctx.ops.call<HostRecord>("record.update", {
+        object: JOB,
+        id: job.id,
+        values: { site: site.id },
+      });
+    };
     if (key) {
       const found = await byKey(ctx, JOB, key);
-      if (found) return done(found, true);
+      if (found) return done(await sited(found), true);
     }
     // Before anything is made: a way to price and a billing basis that disagree make nothing.
     const priced = await pricedAs(ctx, input, null);
@@ -332,66 +353,45 @@ export const enquire = defineTool({
         `A job priced by ${priced.pricing} is charged as ${priced.billing}: leave billing out`,
       );
     }
-    let siteId = input.siteId ?? null;
-    let customerId = input.customerId ?? null;
-    const siteValues = input.site && {
-      ...Object.fromEntries(
-        Object.entries(input.site).filter(([, v]) => v !== undefined && v !== ""),
-      ),
-      name: input.site.name ?? input.site.line1,
+    const values = {
+      title: input.title,
+      ...(input.organisationId ? { organisation: input.organisationId } : {}),
+      ...(input.siteId ? { site: input.siteId } : {}),
+      ...(input.pipelineId ? { pipeline: input.pipelineId } : {}),
+      ...(input.billing ? { billing: input.billing } : {}),
+      ...priced.values,
+      ...(input.urgent ? { urgent: true } : {}),
+      ...(input.description ? { description: input.description } : {}),
+      ...(key ? { requestKey: key } : {}),
     };
-    // A new customer is made with the first record that names them, in one write after the
-    // host's check for someone already on file: their site when there is a new one, else the job.
-    const withPerson = (object: string, values: Record<string, unknown>) =>
-      ctx.ops.call<{ personId: string; id: string }>("person.createWith", {
-        person,
-        object,
-        field: "customer",
-        values,
-        allowDuplicates: input.confirmNew === true,
-      });
-    if (siteValues) {
-      if (person) {
-        const made = await withPerson(SITE, siteValues);
-        customerId = made.personId;
-        siteId = made.id;
-      } else {
-        const site = await ctx.ops.call<HostRecord>("record.create", {
-          object: SITE,
-          values: { ...siteValues, ...(customerId ? { customer: customerId } : {}) },
-        });
-        siteId = site.id;
-      }
-    }
+    let job: HostRecord;
     try {
-      const values = {
-        title: input.title,
-        ...(input.organisationId ? { organisation: input.organisationId } : {}),
-        ...(siteId ? { site: siteId } : {}),
-        ...(input.pipelineId ? { pipeline: input.pipelineId } : {}),
-        ...(input.billing ? { billing: input.billing } : {}),
-        ...priced.values,
-        ...(input.urgent ? { urgent: true } : {}),
-        ...(input.description ? { description: input.description } : {}),
-        ...(key ? { requestKey: key } : {}),
-      };
-      if (person && !customerId) {
-        const made = await withPerson(JOB, values);
-        return done(await get(ctx, JOB, made.id), false);
+      if (person) {
+        // A new customer is made with their job, in one write after the host's check for
+        // someone already on file: refused, neither is made.
+        const made = await ctx.ops.call<{ personId: string; id: string }>("person.createWith", {
+          person,
+          object: JOB,
+          field: "customer",
+          values,
+          allowDuplicates: input.confirmNew === true,
+        });
+        job = await get(ctx, JOB, made.id);
+      } else {
+        job = await ctx.ops.call<HostRecord>("record.create", {
+          object: JOB,
+          values: { ...values, ...(input.customerId ? { customer: input.customerId } : {}) },
+        });
       }
-      const job = await ctx.ops.call<HostRecord>("record.create", {
-        object: JOB,
-        values: { ...values, ...(customerId ? { customer: customerId } : {}) },
-      });
-      return done(job, false);
     } catch (error) {
       // The same request at once: the other call made it.
       if (key && isConflict(error)) {
         const found = await byKey(ctx, JOB, key);
-        if (found) return done(found, true);
+        if (found) return done(await sited(found), true);
       }
       throw error;
     }
+    return done(await sited(job), false);
   },
 });
 

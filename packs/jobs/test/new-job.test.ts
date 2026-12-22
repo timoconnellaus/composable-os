@@ -47,8 +47,10 @@ describe("who the host says they may be", () => {
   it("reads the refusal as the staff app gives it and as a plain client does", () => {
     const lifted = { details: { rule: "possible_duplicates", people } };
     const nested = { details: { code: "conflict", details: { rule: "person_exists", people } } };
-    expect(peopleOnFile(lifted)).toEqual([{ id: "per_1", name: "Mel Tran" }]);
-    expect(peopleOnFile(nested)).toEqual([{ id: "per_1", name: "Mel Tran" }]);
+    const mel = { id: "per_1", name: "Mel Tran", reasons: ["Same phone number"] };
+    expect(peopleOnFile(lifted)).toEqual([{ ...mel, holds: false }]);
+    // Someone who holds the email typed: the host adds nobody new with it.
+    expect(peopleOnFile(nested)).toEqual([{ ...mel, holds: true }]);
   });
 
   it("another refusal names nobody", () => {

@@ -74,12 +74,22 @@ export function newJobInput(
   };
 }
 
+/** Someone the host says a new customer may already be. */
+export interface PersonOnFile {
+  id: string;
+  name: string;
+  /** Why the host says so, in its words ("Same phone number"). */
+  reasons: string[];
+  /** They hold the email typed: the host adds nobody new with it, whatever the office says. */
+  holds: boolean;
+}
+
 /**
  * Who the host says a new customer may already be, from its refusal (`possible_duplicates`, or
  * `person_exists` for an email someone holds). The staff app lifts a tool's own details; a
  * plain client leaves them one level down. Nobody: the refusal was about something else.
  */
-export function peopleOnFile(error: unknown): { id: string; name: string }[] {
+export function peopleOnFile(error: unknown): PersonOnFile[] {
   const outer = (error as { details?: unknown } | null)?.details as
     | { rule?: unknown; people?: unknown; details?: unknown }
     | undefined;
@@ -87,11 +97,14 @@ export function peopleOnFile(error: unknown): { id: string; name: string }[] {
   const details = Array.isArray(outer?.people) ? outer : inner;
   if (details?.rule !== "possible_duplicates" && details?.rule !== "person_exists") return [];
   const people = Array.isArray(details.people) ? details.people : [];
+  const holds = details.rule === "person_exists";
   return people
     .filter((p): p is Record<string, unknown> => !!p && typeof p === "object")
     .map((p) => ({
       id: String(p.id ?? p.personId ?? ""),
       name: String(p.title ?? p.name ?? p.displayName ?? ""),
+      reasons: Array.isArray(p.reasons) ? p.reasons.map(String).filter(Boolean) : [],
+      holds,
     }))
     .filter((p) => p.id);
 }

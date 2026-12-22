@@ -11,6 +11,7 @@ import {
   type JobsHooks,
   type NewJobForm,
   newJobInput,
+  type PersonOnFile,
   PRICING,
   PRICING_LABELS,
   type Pricing,
@@ -67,7 +68,7 @@ export function NewJob({
   zone: string;
   onClose: () => void;
   /** The job was made: the page says so and offers to book it. */
-  onAdded: (job: { jobId: string; title: string; customer: string }) => void;
+  onAdded: (job: { jobId: string; title: string; customer: string; site: string }) => void;
 }) {
   const id = useId();
   const types = jobs.useVisitTypes();
@@ -79,7 +80,7 @@ export function NewJob({
   }));
   // One id for the whole form: sent again after a refusal, it never makes a second job.
   const [requestId] = useState(() => `new-${crypto.randomUUID()}`);
-  const [maybe, setMaybe] = useState<{ id: string; name: string }[]>([]);
+  const [maybe, setMaybe] = useState<PersonOnFile[]>([]);
   const [refusal, setRefusal] = useState<string | null>(null);
   const set = (next: Partial<NewJobForm>) => setForm((now) => ({ ...now, ...next }));
 
@@ -94,7 +95,12 @@ export function NewJob({
     try {
       const made = await enquire.mutateAsync(newJobInput({ ...form, pricing }, requestId, as));
       const who = as && "customerId" in as ? maybe.find((p) => p.id === as.customerId)?.name : "";
-      onAdded({ jobId: made.jobId, title: form.work.trim(), customer: who || name });
+      onAdded({
+        jobId: made.jobId,
+        title: form.work.trim(),
+        customer: who || name,
+        site: form.address.line1.trim(),
+      });
     } catch (error) {
       const people = peopleOnFile(error);
       if (people.length) setMaybe(people);
@@ -110,9 +116,12 @@ export function NewJob({
         onClose={onClose}
         footer={
           <div className="flex flex-wrap gap-2">
-            <Button disabled={enquire.isPending} onClick={() => void send({ confirmNew: true })}>
-              Add {form.firstName.trim()} as someone new
-            </Button>
+            {/* Someone who holds the email typed is never added again: the host refuses it. */}
+            {!maybe.some((person) => person.holds) && (
+              <Button disabled={enquire.isPending} onClick={() => void send({ confirmNew: true })}>
+                Add {form.firstName.trim()} as someone new
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setMaybe([])}>
               Back
             </Button>
@@ -122,7 +131,12 @@ export function NewJob({
         <ul className="grid gap-2" data-cos="list:jobs.newJob.onFile">
           {maybe.map((person) => (
             <li key={person.id} className="flex items-center gap-3 text-sm">
-              <span className="min-w-0 flex-1 break-words">{person.name || "No name"}</span>
+              <span className="grid min-w-0 flex-1 break-words">
+                {person.name || "No name"}
+                {person.reasons.length > 0 && (
+                  <span className="text-muted-foreground">{person.reasons.join(" · ")}</span>
+                )}
+              </span>
               <Button
                 size="sm"
                 variant="outline"
