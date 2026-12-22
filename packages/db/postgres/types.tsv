@@ -3102,3 +3102,10 @@ core_text_message	occurred_at	-	timestamptz	judgment	migration 1890 (stage 98 st
 core_text_message	delivered_at	-	timestamptz	judgment	migration 1890 (stage 98 step 1): no SQLite column
 core_text_message	created_at	-	timestamptz	judgment	migration 1890 (stage 98 step 1): no SQLite column
 core_text_message	updated_at	-	timestamptz	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_record_link	id	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	object	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	record_id	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	token_hash	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	created_at	-	timestamptz	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	created_by	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	revoked_at	-	timestamptz	judgment	migration 1970 (ADR 1640): no SQLite column

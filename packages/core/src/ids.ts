@@ -169,6 +169,8 @@ export const ID_PREFIXES = {
   invoice: "inv",
   invoiceLine: "inl",
   creditNote: "cn",
+  /** A customer's link to one record (migration 1970, ADR 1640). */
+  recordLink: "rln",
   creditNoteLine: "cnl",
   /** What an issued credit note gives back on one payment (stage 35 step 5, ADR 0735). */
   creditNoteRefund: "cnr",
