@@ -79,15 +79,33 @@ Nothing found loses data, opens a permission, or shows one client or member anot
 - The builder's and the setup screen's look. The owner passes screens.
 - Native twins.
 
-## Where this stands, 8:25 PM
+## Pick-up note, 8:50 PM
 
-- **The gym base** is pull request #960, at 9ba4baa8f: `main` merged through #963, the builder's
-  renumbering in, mergeable. Its CI run sat in the queue from 8:10 PM and began at 8:20 PM. The run
-  before it (83af26524) had passed every job that finished; `main` moved under it twice, each time
-  a conflict in the docs pictures' list, a redraw and a new run. It is squash-merged when green.
-- **The gym's setup** is merged onto the gym base locally (branch `timoconnellaus/gym-setup-landing`,
-  two conflicts settled: the shell keeps both `build` and the setup screen, `product.ts` checks
-  both). Its own tests, the products test, the API contract and the client template's check pass
-  locally. Its pull request is opened once #960 is on `main`.
-- #964 (the side panel and weekly times on their own) is held by its session until #960 is in or
-  8:55 PM, whichever is first; if it goes first, #960 takes one more merge of `main`.
+**The gym base, pull request #960** (`timoconnellaus/overnight-programs-issues`, head 017beaf53):
+reviewed and passed; every fix is pushed. CI is running on 017beaf53 (9 jobs passed, 5 running at
+8:49 PM).
+
+- Green and mergeable: `gh pr merge 960 --squash`, then tell the #964 session the commit.
+- #964 (the side panel and weekly times on their own) may merge first; its session was told to go
+  ahead. Then #960 conflicts: in the worktree `review-builder-and-setup`, on the branch
+  `timoconnellaus/review-builder-and-setup`, merge `origin/main`; take main's side of the side
+  dock, dock panel, weekly times and item sheet files; for `screens.json` and any picture take
+  ours, then `pnpm --filter @composable-os/screens shoot`, then
+  `pnpm --filter @composable-os/docs generate`; push with
+  `git push origin HEAD:refs/heads/timoconnellaus/overnight-programs-issues`.
+- After a redraw, check each picture's size in `screens.json` against its file: this machine under
+  load measured two short (rostering-pay, shop-checkout), which fails the docs test.
+- Before each push, the new commits and messages are scanned for secrets, private hosts and names.
+
+**The gym's setup** (`timoconnellaus/gym-setup-landing`, pushed, no pull request yet): the setup
+branch bf07601fa merged onto the gym base, two conflicts settled, its targeted tests passing
+locally. Reviewed and passed.
+
+- Once #960 is on `main`: merge `origin/main` into this branch (the same changes arrive squashed,
+  so expect none or only the pictures' list), redraw and regenerate if the check says stale, push,
+  open the pull request against `main`, wait for green, squash-merge.
+- Its description should say: one setup screen (Your gym) in a frame without the menu, Get started
+  on Today, `setup.dismissGetStarted`, `setupRequires` now holds the name too; a gym already set up
+  is asked only for what it lacks.
+
+Merging only: no release, tag, publish, deploy or migration run.
