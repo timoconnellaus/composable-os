@@ -76,7 +76,8 @@ export function PublishDialog({
     setError(null);
     try {
       const published = await callOp("build.publish", { through });
-      await invalidateOps(client, "build.");
+      // Not awaited: the reads refetch behind the notice, the preview's refill among them (#880).
+      void invalidateOps(client, "build.");
       if (published.failed) {
         setError(
           `${published.published} published. "${published.failed.words}" failed on your live data: ${published.failed.message} It and the changes after it stay in the draft.`,
