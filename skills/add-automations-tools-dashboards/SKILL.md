@@ -245,6 +245,9 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
   an undeclared write or notification is flagged; the declarations are what people approve.
 - **Side effects go inside `step.do`.** `run` is replayed from the start on every resume, and
   only a `step.do` result is stored; a write outside it would happen again.
+- **"Today" is the organisation's day, never UTC's.** `new Date().toISOString().slice(0, 10)` is
+  yesterday for a Sydney business until mid-morning. Read the zone with `settings.get` (list it in
+  `permissions.operations`) and take the date from `todayIn(timezone)` (Lifecycle does).
 - **Tests are required.** At least one per tool and one per automation, with `createTestHost`,
   and every automation test asserts `run.undeclared` is empty.
 
