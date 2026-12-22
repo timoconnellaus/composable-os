@@ -5,6 +5,22 @@ import { type ClientOptions, createClient } from "@composable-os/client";
 /** Every operation's input, output and kind. */
 export type Operations = {
   /**
+   * The parts of an address a person picked from address.suggest: its lines, city, region, postcode and country, in the shape every address is stored in. Give the same session as the suggest calls. A null address with a status other than ok means the parts are typed by hand. Read-only: it saves nothing.
+   */
+  "address.pick": {
+    kind: "query";
+    input: { id: string; session: string; language?: string };
+    output: { status: ("ok") | ("off") | ("limited") | ("unavailable"); address: ({ line1: (string) | (null); line2: (string) | (null); city: (string) | (null); region: (string) | (null); postalCode: (string) | (null); country: (string) | (null) }) | (null) };
+  };
+  /**
+   * Addresses that match what a person has typed so far, for an address field: up to five, each with an id to give address.pick. An empty list with a status other than ok means the address is typed by hand (no lookup on this host, too many lookups for now, or the provider could not answer); it is never an error. Suggestions are for showing while the person types and are not to be kept. Read-only.
+   */
+  "address.suggest": {
+    kind: "query";
+    input: { input: string; session: string; countries?: string[]; language?: string };
+    output: { status: ("ok") | ("off") | ("limited") | ("unavailable"); suggestions: { id: string; main: string; detail: string }[]; attribution: (string) | (null) };
+  };
+  /**
    * The words a visitor buying without an account is asked to agree to: each version named (by the versionId of an agreements_due refusal from a buying call), as it will be recorded: its title, body, tick label, health questions and how it is agreed to. Only the version in effect of a live document attached somewhere and asked of everyone; any other id (an older version, one scheduled for later) is left out. The business's text, never anyone's personal data. Read-only.
    */
   "agreement.guestVersions": {
@@ -528,6 +544,8 @@ export type Operations = {
 
 /** What the runtime needs: each operation's kind, and what a mutation makes stale. */
 export const operations = {
+  "address.pick": { kind: "query", invalidates: [] },
+  "address.suggest": { kind: "query", invalidates: [] },
   "agreement.guestVersions": { kind: "query", invalidates: [] },
   "allowance.get": { kind: "query", invalidates: [] },
   "allowance.list": { kind: "query", invalidates: [] },
