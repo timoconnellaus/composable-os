@@ -3,7 +3,7 @@
 // anything signs in: a file, a column or a value the import does not read, a key twice, a key
 // another file names that is not there. Reading only: nothing here calls a host.
 // Every name, number and address here is invented.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -129,9 +129,12 @@ describe("the made-up folder", () => {
 });
 
 describe("what the folder may hold", () => {
-  it("names a file the import does not read, and never opens it", () => {
+  it("counts the files the import does not read, and never says their names", () => {
     expect(problemsOf({ "invoices.csv": "" })).toEqual([
-      "invoices.csv: not a file this import reads (it reads: work-types.csv, businesses.csv, customers.csv, sites.csv, jobs.csv, parts.csv)",
+      "the folder: 1 file here is not one this import reads (it reads: work-types.csv, businesses.csv, customers.csv, sites.csv, jobs.csv, parts.csv)",
+    ]);
+    expect(problemsOf({ "Mira Tannock.pdf": "", "customer.csv": "", constructor: "" })).toEqual([
+      "the folder: 3 files here are not ones this import reads (it reads: work-types.csv, businesses.csv, customers.csv, sites.csv, jobs.csv, parts.csv)",
     ]);
   });
 
@@ -146,13 +149,65 @@ describe("what the folder may hold", () => {
   });
 
   it("refuses a header with a column the file does not have, one named twice, or one missing", () => {
-    expect(problemsOf({ "parts.csv": lines("key,name,price,name", "P-1,Tape,4,Tape") })).toEqual([
-      'parts.csv:1: "price" is not a column of parts.csv (its columns: key, name, code, unit)',
+    expect(
+      problemsOf({ "parts.csv": lines("key,name,price,name,,cost", "P-1,Tape,4,Tape") }),
+    ).toEqual([
+      "parts.csv:1: column 3 of the header is not a column of parts.csv (its columns: key, name, code, unit)",
       "parts.csv:1: the header names name twice",
+      "parts.csv:1: column 5 of the header has no name",
+      "parts.csv:1: column 6 of the header is not a column of parts.csv (its columns: key, name, code, unit)",
     ]);
     expect(problemsOf({ "parts.csv": lines("name,code", "Tape,T-1") })).toEqual([
       "parts.csv:1: the header must name key",
     ]);
+  });
+
+  it("says nothing a customer's row holds when a file was saved without its header", () => {
+    const said = problemsOf({
+      "customers.csv": lines(
+        "C-1,Mira,Tannock,0491 570 156,mira@example.com",
+        "C-2,Oskar,,0491 570 157,",
+      ),
+    }).join("\n");
+    expect(said).toContain(
+      "customers.csv:1: column 2 of the header is not a column of customers.csv",
+    );
+    for (const word of ["mira", "Mira", "Tannock", "0491", "570", "example.com", "C-1"]) {
+      expect(said).not.toContain(word);
+    }
+  });
+
+  it("passes over the empty columns a spreadsheet saves at the end", () => {
+    const folder = readTradeFolder({ "parts.csv": lines("key,name,,", "P-1,Tape,,") });
+    expect(folder.problems).toEqual([]);
+    expect(folder.parts).toEqual([{ line: 2, key: "P-1", name: "Tape" }]);
+  });
+
+  it("refuses a file with a quote that is never closed, whole", () => {
+    const folder = readTradeFolder({
+      "parts.csv": lines("key,name", "P-1,Box", 'P-2,"Tape', "P-3,Lid"),
+    });
+    expect(tradeProblemLines(folder.problems)).toEqual([
+      'parts.csv:3: a quote (") opens on this line and is never closed, so the file cannot be read',
+    ]);
+    expect(folder.parts).toEqual([]);
+  });
+
+  it("counts lines through a quoted value on several lines, and through CRLF", () => {
+    const folder = readTradeFolder({
+      "parts.csv": 'key,name,code\r\nP-1,"Tape, ""wide""\r\nblack",T-1\r\nP-2,,T-2\r\n',
+    });
+    expect(tradeProblemLines(folder.problems)).toEqual(["parts.csv:4: no name"]);
+    expect(folder.parts).toEqual([
+      { line: 2, key: "P-1", name: 'Tape, "wide"\r\nblack', code: "T-1" },
+    ]);
+  });
+
+  it("reads a file with exactly as many rows as one file holds", () => {
+    const rows = Array.from({ length: TRADE_ROWS_MAX }, (_, i) => `P-${i},Part`);
+    const folder = readTradeFolder({ "parts.csv": lines("key,name", ...rows) });
+    expect(folder.problems).toEqual([]);
+    expect(folder.parts).toHaveLength(TRADE_ROWS_MAX);
   });
 
   it("refuses a file with more rows than one file holds, whole", () => {
@@ -347,21 +402,82 @@ describe("each file's values", () => {
   });
 });
 
+describe("limits and forms", () => {
+  it("customers: at most 20 tags of at most 50 characters, a mobile with digits in it", () => {
+    const many = Array.from({ length: 21 }, (_, i) => `t${i}`).join(";");
+    expect(
+      problemsOf({
+        "customers.csv": lines(
+          "key,first_name,mobile,email,tags,business_key",
+          `C-1,Mira,0491 570 156,,${many},`,
+          `C-2,Oskar,0491 570 157,,${"x".repeat(51)},`,
+          "C-3,Pell,+(1) - .. ,,,",
+          `C-4,Rhea,,${"a".repeat(250)}@example.com,,`,
+          "C-5,Sol,0491 570 158,,,B 9",
+          `C-6,${"x".repeat(101)},0491 570 159,,,`,
+        ),
+        "sites.csv": undefined,
+        "jobs.csv": undefined,
+      }),
+    ).toEqual([
+      "customers.csv:2: tags holds more than 20",
+      "customers.csv:3: a tag is longer than 50 characters",
+      "customers.csv:4: mobile is not a phone number",
+      "customers.csv:5: email is not an email address",
+      "customers.csv:6: business_key must be 1 to 200 letters, digits or . _ : -",
+      "customers.csv:7: first_name is longer than 100 characters",
+    ]);
+  });
+
+  it("businesses: a phone with digits in it", () => {
+    expect(
+      problemsOf({
+        "businesses.csv": lines(
+          "key,name,phone",
+          "B-1,Harbour Lane Property,......",
+          "B-2,Tallow Street Strata,call us",
+        ),
+      }),
+    ).toEqual([
+      "businesses.csv:2: phone is not a phone number",
+      "businesses.csv:3: phone is not a phone number",
+    ]);
+  });
+
+  it("a customer's business_key needs businesses.csv in the folder", () => {
+    expect(problemsOf({ "businesses.csv": undefined, "jobs.csv": undefined })).toEqual([
+      "customers.csv:4: business_key names a row of businesses.csv, which is not in the folder",
+    ]);
+  });
+
+  it("work types: minutes in digits only", () => {
+    expect(
+      problemsOf({
+        "work-types.csv": lines("name,minutes", "A,0x3C", "B,1e2", "C,60.0", "D,1440", "E,15"),
+      }),
+    ).toEqual([
+      "work-types.csv:2: minutes must be a whole number from 15 to 1440",
+      "work-types.csv:3: minutes must be a whole number from 15 to 1440",
+      "work-types.csv:4: minutes must be a whole number from 15 to 1440",
+    ]);
+  });
+});
+
 describe("what a problem says", () => {
   it("never repeats what a cell holds: no name, number or address", () => {
     const secret = [
       "Zephyrine",
       "Quillfeather",
-      "0491 570 199",
+      "0491 570 110",
       "zq@example.com",
       "77 Hidden Lane",
     ];
     const folder = readTradeFolder({
       "customers.csv": lines(
         "key,first_name,last_name,mobile,email,business_key",
-        `C-1,Zephyrine,Quillfeather,0491 570 199 ext,zq@example.com extra,B-404`,
-        `C-1,Zephyrine,Quillfeather,0491 570 199,zq@example.com,`,
-        `C 2 Zephyrine,Zephyrine,${"Quillfeather".repeat(20)},0491 570 199,,`,
+        `C-1,Zephyrine,Quillfeather,0491 570 110 ext,zq@example.com extra,B-404`,
+        `C-1,Zephyrine,Quillfeather,0491 570 110,zq@example.com,`,
+        `C 2 Zephyrine,Zephyrine,${"Quillfeather".repeat(20)},0491 570 110,,`,
       ),
       "sites.csv": lines(
         "key,customer_key,line1,country",
@@ -376,7 +492,7 @@ describe("what a problem says", () => {
 });
 
 describe("the folder on disk", () => {
-  it("passes over dot files and names anything else that is not one of its files", () => {
+  it("passes over dot files, opens only its own files and keeps the rest by name alone", () => {
     const files = made();
     expect(Object.keys(files)).toEqual([
       "businesses.csv",
@@ -394,14 +510,21 @@ describe("the folder on disk", () => {
       writeFileSync(join(dir, "parts.csv"), "key,name\nP-1,Tape\n");
       writeFileSync(join(dir, "notes.txt"), "never read");
       mkdirSync(join(dir, "jobs.csv"));
-      expect(readTradeDisk(dir)).toEqual({
-        "jobs.csv/": "",
-        "notes.txt": "",
-        "parts.csv": "key,name\nP-1,Tape\n",
-      });
-      expect(
-        tradeProblemLines(readTradeFolder(readTradeDisk(dir)).problems).map((l) => l.split(":")[0]),
-      ).toEqual(["jobs.csv/", "notes.txt"]);
+      symlinkSync(join(dir, "nowhere"), join(dir, "sites.csv"));
+      writeFileSync(join(dir, "__proto__"), "x");
+      const files = readTradeDisk(dir);
+      expect(Object.keys(files)).toEqual([
+        "__proto__",
+        "jobs.csv/",
+        "notes.txt",
+        "parts.csv",
+        "sites.csv/",
+      ]);
+      expect(files["parts.csv"]).toBe("key,name\nP-1,Tape\n");
+      expect(files["notes.txt"]).toBe("");
+      expect(tradeProblemLines(readTradeFolder(files).problems)).toEqual([
+        "the folder: 4 files here are not ones this import reads (it reads: work-types.csv, businesses.csv, customers.csv, sites.csv, jobs.csv, parts.csv)",
+      ]);
     } finally {
       rmSync(dir, { recursive: true });
     }

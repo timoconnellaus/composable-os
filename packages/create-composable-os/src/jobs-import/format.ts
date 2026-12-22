@@ -188,6 +188,8 @@ const KEY = /^[A-Za-z0-9._:-]{1,200}$/;
 // Loose on purpose: the host has the last word on an address. One @, a dot after it, no spaces.
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^[0-9+() .-]{6,30}$/;
+const isPhone = (value: string) => PHONE.test(value) && value.replace(/\D/g, "").length >= 6;
+const isEmail = (value: string) => value.length <= 254 && EMAIL.test(value);
 const COUNTRY = /^[A-Za-z]{2}$/;
 const SAME_AS = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -201,6 +203,27 @@ const columnName = (cell: string) =>
     .toLowerCase()
     .replace(/[\s-]+/g, "_");
 
+/**
+ * The line a quote opens on and is never closed, or 0. Read as the shared reader reads quotes, so
+ * a file it would fold into one long row is refused whole.
+ */
+function openQuoteLine(text: string): number {
+  let quoted = false;
+  let line = 1;
+  let opened = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === "\n") line += 1;
+    if (c !== '"') continue;
+    if (quoted && text[i + 1] === '"') i += 1;
+    else {
+      quoted = !quoted;
+      if (quoted) opened = line;
+    }
+  }
+  return quoted ? opened : 0;
+}
+
 interface Table {
   /** Each row's cells by column name (trimmed), with its line. */
   rows: { line: number; cell: (column: string) => string }[];
@@ -208,6 +231,14 @@ interface Table {
 
 /** A file's rows by column, or null when its header cannot be read. Adds what is wrong. */
 function tableOf(name: TradeFile, text: string, problems: TradeProblem[]): Table | null {
+  const open = openQuoteLine(text);
+  if (open) {
+    problems.push({
+      file: `${name}:${open}`,
+      message: 'a quote (") opens on this line and is never closed, so the file cannot be read',
+    });
+    return null;
+  }
   const table = parseCsv(text.replace(/^\uFEFF/, ""));
   const header = table[0];
   if (!header) {
@@ -217,15 +248,18 @@ function tableOf(name: TradeFile, text: string, problems: TradeProblem[]): Table
   const at = `${name}:${header.line}`;
   const { all, required } = COLUMNS[name];
   const names = header.cells.map(columnName);
+  // A spreadsheet saves empty columns at the end as empty header cells: not columns.
+  while (names.length && !names[names.length - 1]) names.pop();
   let bad = false;
   names.forEach((column, i) => {
     if (!column) {
       problems.push({ file: at, message: `column ${i + 1} of the header has no name` });
       bad = true;
     } else if (!all.includes(column)) {
+      // By its place, never its words: a file saved without its header has a customer here.
       problems.push({
         file: at,
-        message: `"${column}" is not a column of ${name} (its columns: ${all.join(", ")})`,
+        message: `column ${i + 1} of the header is not a column of ${name} (its columns: ${all.join(", ")})`,
       });
       bad = true;
     } else if (names.indexOf(column) !== i) {
@@ -386,15 +420,15 @@ function filled<T extends object>(row: T): T {
  */
 export function readTradeFolder(files: Readonly<Record<string, string>>): TradeFolder {
   const problems: TradeProblem[] = [];
-  for (const name of Object.keys(files).sort()) {
-    if (!isTradeFile(name)) {
-      problems.push({
-        file: name,
-        message: `not a file this import reads (it reads: ${TRADE_FILES.join(", ")})`,
-      });
-    }
+  // Counted, never named: a file's name can be a customer's.
+  const others = Object.keys(files).filter((name) => !isTradeFile(name)).length;
+  if (others) {
+    problems.push({
+      file: "the folder",
+      message: `${others === 1 ? "1 file here is not one" : `${others} files here are not ones`} this import reads (it reads: ${TRADE_FILES.join(", ")})`,
+    });
   }
-  const present = TRADE_FILES.filter((name) => files[name] !== undefined);
+  const present = TRADE_FILES.filter((name) => typeof files[name] === "string");
   if (!present.length) {
     problems.push({
       file: "the folder",
@@ -409,7 +443,7 @@ export function readTradeFolder(files: Readonly<Record<string, string>>): TradeF
     (cell, problem, text, line) => {
       const minutes = cell("minutes");
       const n = Number(minutes);
-      if (minutes && !(Number.isInteger(n) && n >= 15 && n <= 1440)) {
+      if (minutes && !(/^\d{1,4}$/.test(minutes) && n >= 15 && n <= 1440)) {
         problem("minutes must be a whole number from 15 to 1440");
       }
       return filled({
@@ -427,9 +461,9 @@ export function readTradeFolder(files: Readonly<Record<string, string>>): TradeF
     problems,
     (cell, problem, text, line) => {
       const email = cell("email");
-      if (email && !EMAIL.test(email)) problem("email is not an email address");
+      if (email && !isEmail(email)) problem("email is not an email address");
       const phone = cell("phone");
-      if (phone && !PHONE.test(phone)) problem("phone is not a phone number");
+      if (phone && !isPhone(phone)) problem("phone is not a phone number");
       return filled({
         line,
         key: keyOf(cell("key"), "key", problem),
@@ -449,8 +483,8 @@ export function readTradeFolder(files: Readonly<Record<string, string>>): TradeF
       const mobile = cell("mobile");
       const email = cell("email");
       if (!mobile && !email) problem("no mobile and no email: a customer needs one of them");
-      if (email && !EMAIL.test(email)) problem("email is not an email address");
-      if (mobile && !(PHONE.test(mobile) && mobile.replace(/\D/g, "").length >= 6)) {
+      if (email && !isEmail(email)) problem("email is not an email address");
+      if (mobile && !isPhone(mobile)) {
         problem("mobile is not a phone number");
       }
       const tags = cell("tags")

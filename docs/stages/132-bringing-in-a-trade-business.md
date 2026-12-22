@@ -12,8 +12,9 @@ roster import, the nearest command to this one); stage
 `packs/stockkeeping/index.ts`.
 
 Status: **plan, not agreed.** Written on 2026-12-23 at the coordinator's request, with the file
-format, so the build can start against made-up data. The owner has not read it. Nothing here is
-built.
+format, so the build can start against made-up data. The owner has not read it. Step 2 (the folder's
+reader and checker, which reads files and calls nothing) is built at the coordinator's request
+ahead of that; nothing else is.
 
 ## Goal
 
@@ -267,11 +268,13 @@ in parallel).
 - **Step 1** — not built — needs: this plan agreed
 - **Step 2** — built — PR #1055 — The folder's reader and checker
   (`packages/create-composable-os/src/jobs-import/`: `format.ts` reads and checks the six files,
-  `disk.ts` reads them off the disk), the made-up folder and a test for every refusal
-  (`test/jobs-import.test.ts`). No command yet, no host call, no ADR, no migration. Beyond the
-  format above it refuses a row with more values than the header has columns, more than 20 tags
-  on a customer, and text longer than its column holds; a key is told apart by its case, a work
-  type's name is not
+  `disk.ts` reads them off the disk), the made-up folder and its tests
+  (`test/jobs-import.test.ts`). Built before the plan is agreed, at the coordinator's request. No
+  command yet, no host call, no ADR, no migration. Beyond the format above it refuses a file with
+  a quote that is never closed, a row with more values than the header has columns, more than 20
+  tags on a customer, and text longer than its column holds; it counts the files it does not read
+  and never names them, and names a header's column by its place, so a problem never repeats a
+  customer's details; a key is told apart by its case, a work type's name is not
 - **Step 3** — not built — needs: steps 1, 2
 - **Step 4** — not built — needs: step 3
 - **Step 5** — not built — needs: step 4
