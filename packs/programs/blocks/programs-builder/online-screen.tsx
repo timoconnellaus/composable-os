@@ -40,6 +40,7 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 import { DockPanel, SideDock } from "../ui-side-dock/side-dock.tsx";
+import { Switch } from "../ui-switch/switch.tsx";
 import {
   Table,
   TableBody,
@@ -49,6 +50,7 @@ import {
   TableRow,
 } from "../ui-table/table.tsx";
 import { type BuilderHooks, ProgramEditor } from "./program-editor.tsx";
+import { SalesEditor } from "./sales-editor.tsx";
 
 export type OnlineHooks = BuilderHooks &
   Pick<
@@ -56,10 +58,14 @@ export type OnlineHooks = BuilderHooks &
     | "useCoursesOffering"
     | "useCreateProgram"
     | "useKeyDateSet"
+    | "useLibraryPictures"
     | "useOnlineProgram"
     | "useOnlinePrograms"
     | "useOnlineSettings"
     | "useOnlineStartWaiting"
+    | "useReviewShown"
+    | "useSalesPage"
+    | "useSaveSalesPage"
   >;
 
 type OnlineList = NonNullable<ReturnType<ProgramsHooks["useOnlinePrograms"]>["data"]>;
@@ -76,6 +82,7 @@ export function OnlineScreen({ programs }: { programs: OnlineHooks }) {
   const offering = programs.useCoursesOffering();
   const [open, setOpen] = useState<string | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
+  const [selling, setSelling] = useState<string | null>(null);
   const [making, setMaking] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   // What was just set, shown at once: a read begun before the change may still answer after it.
@@ -98,6 +105,19 @@ export function OnlineScreen({ programs }: { programs: OnlineHooks }) {
     return () => clearTimeout(done);
   }, [said]);
 
+  if (selling) {
+    return (
+      <SalesEditor
+        key={selling}
+        programs={programs}
+        programId={selling}
+        onDone={() => {
+          setSelling(null);
+          void offering.refetch?.();
+        }}
+      />
+    );
+  }
   if (writing) {
     return (
       <ProgramEditor
@@ -137,9 +157,9 @@ export function OnlineScreen({ programs }: { programs: OnlineHooks }) {
       .then(reread);
   };
   const offeredLine = (p: Online) => {
-    const courses = offering.data.get(p.id) ?? [];
+    const courses = (offering.data.get(p.id) ?? []).filter((c) => c.offered);
     return courses.length
-      ? t("gym.programs.online.soldAs", { course: courses.map((c) => c.title).join(", ") })
+      ? t("gym.programs.online.isOffered")
       : t("gym.programs.online.notOffered");
   };
   const others = program ? all.filter((p) => p.id !== program.id) : [];
@@ -222,15 +242,13 @@ export function OnlineScreen({ programs }: { programs: OnlineHooks }) {
             >
               {t("gym.programs.clients.editProgram")}
             </Button>
-            <section className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold">{t("gym.programs.online.offered")}</h3>
-              <p className="text-sm">{offeredLine(program)}</p>
-              {(offering.data.get(program.id) ?? []).length ? null : (
-                <p className="text-sm text-muted-foreground">
-                  {t("gym.programs.online.offeredHow")}
-                </p>
-              )}
-            </section>
+            <Offered
+              programs={programs}
+              programId={program.id}
+              onPage={() => setSelling(program.id)}
+              onChanged={() => void offering.refetch?.()}
+              onProblem={setSaid}
+            />
             <section className="flex flex-col gap-3">
               <h3 id="online-starts" className="text-sm font-semibold">
                 {t("gym.programs.online.starts")}
@@ -625,5 +643,112 @@ function NewOnline({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * How a program is offered: with the memberships that include online programs, and on its own at
+ * a price, which is its course on sale (Courses). The host refuses a sale of a program that is
+ * not published; this says so first.
+ */
+function Offered({
+  programs,
+  programId,
+  onPage,
+  onChanged,
+  onProblem,
+}: {
+  programs: Pick<OnlineHooks, "useSalesPage" | "useSaveSalesPage">;
+  programId: string;
+  onPage: () => void;
+  onChanged: () => void;
+  onProblem: (words: string) => void;
+}) {
+  const page = programs.useSalesPage(programId);
+  const save = programs.useSaveSalesPage();
+  const data = page.data;
+  const [sold, setSold] = useState<boolean | null>(null);
+  const [price, setPrice] = useState<string | null>(null);
+  const [need, setNeed] = useState<string | null>(null);
+  const isSold = sold ?? data?.course?.sold ?? false;
+  const priceNow = price ?? (data?.course?.price ? String(data.course.price) : "");
+  const amount = Number(priceNow);
+  const write = async (to: { sold: boolean; price?: number }) => {
+    if (!data) return;
+    try {
+      await save.mutateAsync({ page: data, words: data.words, ...to });
+      await page.refetch();
+      onChanged();
+    } catch (error) {
+      setSold(null);
+      onProblem((error as { message?: string }).message ?? t("gym.programs.online.notSaved"));
+    }
+  };
+  const sell = (on: boolean) => {
+    setNeed(null);
+    if (!on) {
+      setSold(false);
+      void write({ sold: false });
+      return;
+    }
+    if (!data?.program.published) {
+      setNeed(t("gym.programs.online.publishFirst"));
+      return;
+    }
+    setSold(true);
+    // It goes on sale once it has a price.
+    if (priceNow && Number.isFinite(amount) && amount > 0)
+      void write({ sold: true, price: amount });
+  };
+  return (
+    <section className="flex flex-col gap-3" data-cos="part:programs.online.offered">
+      <h3 className="text-sm font-semibold">{t("gym.programs.online.offered")}</h3>
+      <p className="text-sm text-muted-foreground">
+        {data?.course?.offered
+          ? t("gym.programs.online.withMemberships")
+          : data?.course
+            ? t("gym.programs.online.publishFirst")
+            : t("gym.programs.online.notOffered")}
+      </p>
+      {data?.course ? (
+        <Field orientation="horizontal" className="justify-between">
+          <FieldLabel htmlFor="online-sold" className="font-normal">
+            {t("gym.programs.online.soldOnItsOwn")}
+          </FieldLabel>
+          <Switch
+            id="online-sold"
+            checked={isSold}
+            disabled={!data || save.isPending}
+            onCheckedChange={sell}
+          />
+        </Field>
+      ) : null}
+      {need ? <FieldError>{need}</FieldError> : null}
+      {isSold && data?.course ? (
+        <Field>
+          <FieldLabel htmlFor="online-price">{t("gym.programs.online.price")}</FieldLabel>
+          <Input
+            id="online-price"
+            inputMode="decimal"
+            className="w-28"
+            value={priceNow}
+            onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, "").slice(0, 9))}
+            onBlur={() => {
+              if (!priceNow || !Number.isFinite(amount) || amount <= 0) {
+                setNeed(t("gym.programs.online.priceNeeded"));
+                return;
+              }
+              setNeed(null);
+              if (amount !== data?.course?.price || !data?.course?.sold) {
+                void write({ sold: true, price: amount });
+              }
+            }}
+          />
+        </Field>
+      ) : null}
+      <Button variant="outline" className="self-start" disabled={!data} onClick={onPage}>
+        {data?.course ? t("gym.programs.online.salesPage") : t("gym.programs.online.makeSalesPage")}
+      </Button>
+    </section>
   );
 }

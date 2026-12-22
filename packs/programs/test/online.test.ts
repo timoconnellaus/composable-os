@@ -1,7 +1,16 @@
 // When a person starts an online program (stage 101): their first day, one date for everyone, or
 // so long before or after a date of theirs.
 import { describe, expect, it } from "vitest";
-import { onlineStart, programsNamedIn, startRuleOf, startSettingsOf } from "../online.ts";
+import type { Layout } from "../layout.ts";
+import {
+  exerciseIdsOf,
+  onlineStart,
+  previewOf,
+  programsNamedIn,
+  salesOutline,
+  startRuleOf,
+  startSettingsOf,
+} from "../online.ts";
 
 const TODAY = "2027-01-13";
 
@@ -112,5 +121,80 @@ describe("when a person starts an online program", () => {
         sections: [{ lessons: [{ kind: "session", program: "p1" }, { program: "p2" }] }],
       }),
     ).toEqual(["p1", "p2"]);
+  });
+});
+
+describe("the outline of the course that sells a program (stage 101)", () => {
+  const reps = (n: number) => ({ kind: "reps" as const, reps: n });
+  const layout = {
+    weeks: [
+      {
+        sessions: [
+          {
+            name: "Pull",
+            day: 1,
+            blocks: [
+              {
+                label: "A",
+                items: [
+                  {
+                    kind: "all",
+                    label: "A1",
+                    exercises: [{ exercise: "ex_row", sets: [reps(8), reps(8), reps(8)] }],
+                  },
+                  {
+                    kind: "all",
+                    label: "A2",
+                    exercises: [{ exercise: "ex_hang", sets: [{ kind: "time", seconds: 30 }] }],
+                  },
+                ],
+              },
+            ],
+          },
+          { day: 3, blocks: [] },
+        ],
+      },
+      { sessions: [] },
+    ],
+  } as unknown as Layout;
+  const names: Record<string, string> = { ex_row: "Ring row", ex_hang: "Dead hang" };
+  const options = {
+    exerciseName: (id: string) => names[id],
+    weekWord: (n: number) => `Week ${n}`,
+    sessionWord: (n: number) => `Session ${n}`,
+  };
+
+  it("is a section for each week with sessions and a lesson for each session, named as the program names it", () => {
+    const outline = salesOutline("prog_1", layout, options);
+    expect(outline.sections).toHaveLength(1);
+    expect(outline.sections[0]).toMatchObject({ key: "week-1", title: "Week 1" });
+    expect(outline.sections[0]?.lessons).toEqual([
+      {
+        kind: "session",
+        key: "w1-s1",
+        title: "Pull",
+        about: "Ring row, Dead hang",
+        program: "prog_1",
+        week: 1,
+        session: 0,
+      },
+      // A session with no name of its own is its number.
+      { kind: "session", key: "w1-s2", title: "Session 2", program: "prog_1", week: 1, session: 1 },
+    ]);
+    expect(programsNamedIn(outline)).toEqual(["prog_1"]);
+    expect(previewOf(outline)).toBeNull();
+    expect(exerciseIdsOf(layout)).toEqual(["ex_row", "ex_hang"]);
+  });
+
+  it("marks the session to try and writes what it holds, an exercise and its sets to a line", () => {
+    const outline = salesOutline("prog_1", layout, { ...options, preview: "w1-s1" });
+    const [first, second] = outline.sections[0]?.lessons ?? [];
+    expect(first?.preview).toBe(true);
+    expect(first?.sample?.split("\n")).toHaveLength(2);
+    expect(first?.sample).toContain("Ring row");
+    expect(first?.sample).toContain("Dead hang");
+    expect(second?.preview).toBeUndefined();
+    expect(second?.sample).toBeUndefined();
+    expect(previewOf(outline)).toBe("w1-s1");
   });
 });

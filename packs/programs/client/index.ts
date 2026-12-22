@@ -72,9 +72,10 @@ import type {
   clientUndo,
 } from "../client-tools.ts";
 import { dayKeys, groupName } from "../clients.ts";
-import { MAX_PROGRESSION_LEVELS, progressionEntry } from "../layout.ts";
-import type { StartRule } from "../online.ts";
-import { programsNamedIn } from "../online.ts";
+import { MAX_PROGRESSION_LEVELS, progressionEntry, weeksAsRun } from "../layout.ts";
+import { t } from "../messages/en.ts";
+import type { SalesOutline, StartRule } from "../online.ts";
+import { exerciseIdsOf, previewOf, programsNamedIn, salesOutline } from "../online.ts";
 import type { keyDateSet, onlineList, onlineStartWaiting, startsMine } from "../online-tools.ts";
 import type {
   assign,
@@ -127,6 +128,7 @@ export { EXERCISE_OPTIONS } from "../exercise-options.ts";
 export {
   type OnlineStarts,
   programsNamedIn,
+  type SalesOutline,
   type StartRule,
   startRuleOf,
 } from "../online.ts";
@@ -281,6 +283,18 @@ export type ProgramsOperations = {
     input: { object: string; id: string; note?: string };
     output: VersionSummary;
   };
+  /** A published record taken down: a course no longer sold (stage 101). */
+  "record.unpublish": {
+    kind: "mutation";
+    input: { object: string; id: string };
+    output: unknown;
+  };
+  /** The media library's pictures, to choose a sales page's banner from. */
+  "media.list": {
+    kind: "query";
+    input: { filter?: unknown; limit?: number };
+    output: { items: { id: string; values: Record<string, unknown> }[]; nextCursor: string | null };
+  };
   "record.restoreVersion": {
     kind: "mutation";
     input: { object: string; id: string; version: number };
@@ -326,6 +340,45 @@ export type PlannedSession = TodayOut["sessions"][number];
 export type SessionDetail = Out<"x.programs.sessionGet">;
 export type LoggedSet = SessionDetail["logged"][number];
 export type SessionExercise = SessionDetail["exercises"][number];
+/** A sales page's words as the coach writes them (stage 101). Every one may be empty. */
+export interface SalesWords {
+  /** The banner picture: a picture of the media library. */
+  cover: string | null;
+  summary: string;
+  whoFor: string;
+  /** What they can do by the end, one to a line. */
+  byTheEnd: string;
+  equipment: string;
+  minutes: number | null;
+  coachName: string;
+  coachAbout: string;
+  /** The session to try before buying: its lesson's key. */
+  preview: string | null;
+  showReviews: boolean;
+}
+export interface SalesPageData {
+  program: {
+    id: string;
+    title: string;
+    published: boolean;
+    weeks: number;
+    sessionsPerWeek: number;
+  };
+  /** The course that sells it; null until the page is first saved. */
+  course: {
+    id: string;
+    slug: string | null;
+    /** Published: on the gym's online list, and given by a membership that includes it. */
+    offered: boolean;
+    /** Bought on its own at its price as well. */
+    sold: boolean;
+    price: number | null;
+  } | null;
+  words: SalesWords;
+  /** The course's outline as the program is now, with one session marked to try. */
+  outline: (preview: string | null) => SalesOutline;
+  reviews: { id: string; by: string; stars: number; words: string | null; hidden: boolean }[];
+}
 export type StartsMine = Out<"x.programs.startsMine">;
 export type HistoryOut = Out<"x.programs.history">;
 export type ProgressOut = Out<"x.programs.progress">;
@@ -345,6 +398,9 @@ export const PHASE = "programs.phase";
 export const WARMUP = "programs.warmup";
 export const LIBRARY_ITEM = "programs.libraryitem";
 export const CLIENT = "programs.client";
+/** Courses' records, where the host has Courses: what sells an online program, and its reviews. */
+export const COURSE = "courses.course";
+export const REVIEW = "courses.review";
 
 /** Something the Add box found (`x.programs.libraryFind`), with the blocks adding it puts in. */
 export type FoundToAdd = Omit<Out<"x.programs.libraryFind">["results"][number], "blocks"> & {
@@ -1668,6 +1724,11 @@ export const PROGRAMS_HOOKS_CALL = {
   useKeyDateSet: ["x.programs.keyDateSet"],
   useStartsMine: ["x.programs.startsMine"],
   useCoursesOffering: ["record.list"],
+  // An online program's sales page (stage 101): the course that sells it, written from the program.
+  useSalesPage: ["record.get", "record.list"],
+  useSaveSalesPage: ["record.create", "record.update", "record.publish", "record.unpublish"],
+  useLibraryPictures: ["media.list"],
+  useReviewShown: ["record.update"],
 } as const;
 
 type ProgramsReact = {
@@ -2471,12 +2532,15 @@ function allProgramsHooks(
     useCoursesOffering() {
       const found = useQuery(
         api.query("record.list", {
-          object: "courses.course",
+          object: COURSE,
           sort: { field: "title", direction: "asc" },
           limit: 200,
         }),
       );
-      const by = new Map<string, { id: string; title: string; price: number | null }[]>();
+      const by = new Map<
+        string,
+        { id: string; title: string; price: number | null; offered: boolean }[]
+      >();
       for (const course of found.data?.items ?? []) {
         for (const programId of programsNamedIn(course.values.outline)) {
           const list = by.get(programId) ?? [];
@@ -2485,11 +2549,215 @@ function allProgramsHooks(
             id: course.id,
             title: String(course.values.title ?? course.title ?? ""),
             price: typeof price === "number" ? price : (price?.amount ?? null),
+            offered: course.values.publishState === "published",
           });
           by.set(programId, list);
         }
       }
-      return { isPending: found.isPending, data: by };
+      return { isPending: found.isPending, data: by, refetch: found.refetch };
+    },
+    /**
+     * An online program's sales page as the coach writes it: the course that sells it (none
+     * until the page is first saved), its words, the sessions one can be chosen from to try
+     * before buying, and the reviews members wrote of it, hidden ones too.
+     */
+    useSalesPage(programId: string | null): {
+      isPending: boolean;
+      data: SalesPageData | null;
+      refetch: () => Promise<unknown>;
+    } {
+      const program = useQuery({
+        ...api.query("record.get", { object: PROGRAM, id: programId ?? "" }),
+        enabled: Boolean(programId),
+      });
+      const courses = useQuery({
+        ...api.query("record.list", {
+          object: COURSE,
+          sort: { field: "title", direction: "asc" },
+          limit: 200,
+        }),
+        enabled: Boolean(programId),
+      });
+      const course =
+        (courses.data?.items ?? []).find((c) =>
+          programsNamedIn(c.values.outline).includes(programId ?? ""),
+        ) ?? null;
+      const reviews = useQuery({
+        ...api.query("record.list", {
+          object: REVIEW,
+          filter: { field: "course", op: "eq", value: course?.id ?? "" },
+          sort: { field: "createdAt", direction: "desc" },
+          limit: 100,
+        }),
+        enabled: Boolean(course),
+      });
+      const layout = (program.data?.values.layout as Layout | undefined) ?? { weeks: [] };
+      const ids = exerciseIdsOf(layout);
+      const exercises = useQuery({
+        ...api.query("record.list", {
+          object: EXERCISE,
+          filter: { field: "id", op: "in", value: ids },
+          limit: 200,
+        }),
+        enabled: ids.length > 0,
+      });
+      const refetch = () =>
+        Promise.all([program.refetch?.(), courses.refetch?.(), reviews.refetch?.()]);
+      if (!programId || !program.data || courses.isPending) {
+        return { isPending: Boolean(programId), data: null, refetch };
+      }
+      const names = new Map(
+        (exercises.data?.items ?? []).map((e) => [e.id, String(e.values.name ?? "")]),
+      );
+      const v = course?.values ?? {};
+      const str = (value: unknown) => (typeof value === "string" ? value : "");
+      const price = v.price as { amount?: number } | number | null | undefined;
+      const words: SalesWords = {
+        cover: (v.cover as { media?: string } | null | undefined)?.media ?? null,
+        summary: str(v.summary),
+        whoFor: str(v.whoFor),
+        byTheEnd: str(v.byTheEnd),
+        equipment: str(v.equipment),
+        minutes: typeof v.minutes === "number" ? v.minutes : null,
+        coachName: str(v.coachName),
+        coachAbout: str(v.coachAbout),
+        preview: previewOf(v.outline),
+        showReviews: v.showReviews === true,
+      };
+      const title = String(program.data.values.title ?? program.data.title ?? "");
+      const outline = (preview: string | null) =>
+        salesOutline(programId, layout, {
+          exerciseName: (id) => names.get(id),
+          weekWord: (n) => t("gym.programs.sales.week", { n }),
+          sessionWord: (n) => t("gym.programs.sessionNumber", { n }),
+          preview,
+        });
+      return {
+        isPending: false,
+        refetch,
+        data: {
+          program: {
+            id: programId,
+            title,
+            published: program.data.values.publishState === "published",
+            weeks: weeksAsRun(layout).length,
+            sessionsPerWeek: weeksAsRun(layout)[0]?.sessions.length ?? 0,
+          },
+          course: course
+            ? {
+                id: course.id,
+                slug: str(course.values.slug) || null,
+                offered: course.values.publishState === "published",
+                sold:
+                  course.values.publishState === "published" &&
+                  (typeof price === "number" ? price : (price?.amount ?? 0)) > 0 &&
+                  !(
+                    typeof course.values.onSaleUntil === "string" &&
+                    course.values.onSaleUntil < new Date().toISOString()
+                  ),
+                price: typeof price === "number" ? price : (price?.amount ?? null),
+              }
+            : null,
+          words,
+          outline,
+          reviews: (reviews.data?.items ?? []).map((r) => ({
+            id: r.id,
+            by: str(r.values.by),
+            stars: Number(r.values.stars) || 0,
+            words: str(r.values.words) || null,
+            hidden: r.values.status === "hidden",
+          })),
+        },
+      };
+    },
+    /**
+     * The sales page saved: the course that sells the program is made the first time, and its
+     * outline is written again from the program as it is now. It is published whenever its
+     * program is, so its new words show. `sold` opens or closes its sale on its own.
+     */
+    useSaveSalesPage() {
+      const create = useMutation(api.mutation("record.create"));
+      const update = useMutation(api.mutation("record.update"));
+      const publish = useMutation(api.mutation("record.publish"));
+      const unpublish = useMutation(api.mutation("record.unpublish"));
+      return {
+        mutateAsync: async (input: {
+          page: SalesPageData;
+          words: SalesWords;
+          price?: number | undefined;
+          sold?: boolean | undefined;
+          /** Only the working copy: nothing shown to buyers changes until the page is done. */
+          draft?: boolean | undefined;
+        }): Promise<{ courseId: string }> => {
+          const { page, words } = input;
+          const values = {
+            title: page.program.title,
+            summary: words.summary.trim() || null,
+            cover: words.cover ? { media: words.cover } : null,
+            whoFor: words.whoFor.trim() || null,
+            byTheEnd: words.byTheEnd.trim() || null,
+            equipment: words.equipment.trim() || null,
+            minutes: words.minutes,
+            coachName: words.coachName.trim() || null,
+            coachAbout: words.coachName.trim() ? words.coachAbout.trim() || null : null,
+            showReviews: words.showReviews,
+            outline: page.outline(words.preview),
+            ...(input.price !== undefined ? { price: input.price } : {}),
+            // Taken off sale: its window closed a day ago, which the host refuses an order by.
+            ...(input.sold === undefined
+              ? {}
+              : {
+                  onSaleUntil: input.sold
+                    ? null
+                    : new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+                }),
+          };
+          const courseId = page.course
+            ? (await update.mutateAsync({ object: COURSE, id: page.course.id, values })).id
+            : (
+                await create.mutateAsync({
+                  object: COURSE,
+                  values: {
+                    ...values,
+                    price: input.price ?? 0,
+                    // Not bought on its own until the gym says so.
+                    ...(input.sold ? {} : { onSaleUntil: new Date(0).toISOString() }),
+                  },
+                })
+              ).id;
+          if (input.draft) return { courseId };
+          // Offered once its program is published: on the gym's online list, and given by a
+          // membership that includes online programs. Bought on its own only while `sold`.
+          if (page.program.published) await publish.mutateAsync({ object: COURSE, id: courseId });
+          else if (page.course?.offered) {
+            await unpublish.mutateAsync({ object: COURSE, id: courseId });
+          }
+          return { courseId };
+        },
+        isPending: create.isPending || update.isPending || publish.isPending || unpublish.isPending,
+      };
+    },
+    /** The media library's pictures, to choose a banner from. */
+    useLibraryPictures() {
+      return useQuery(
+        api.query("media.list", {
+          filter: { field: "kind", op: "eq", value: "image" },
+          limit: 100,
+        }),
+      );
+    },
+    /** A member's review hidden from the page, or shown again. */
+    useReviewShown() {
+      const update = useMutation(api.mutation("record.update"));
+      return {
+        mutateAsync: (input: { reviewId: string; shown: boolean }) =>
+          update.mutateAsync({
+            object: REVIEW,
+            id: input.reviewId,
+            values: { status: input.shown ? "shown" : "hidden" },
+          }),
+        isPending: update.isPending,
+      };
     },
     /** The session number a weekly class runs (Programs' field on it); null runs 1. */
     useSetSeriesSession() {

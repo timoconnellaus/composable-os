@@ -5,6 +5,9 @@
 // a number of days or weeks before or after a date: when they joined the gym, when they got the
 // program, when they finished another program, or a date kept for them (a competition).
 import type { DocumentSchema } from "@composable-os/sdk";
+import { displayRx, setsLine } from "./display.ts";
+import { type Block, type Layout, phaseRunOf, weeksAsRun } from "./layout.ts";
+import { exercisesOf, itemPrescriptions } from "./library.ts";
 import { addDays } from "./timetable.ts";
 
 /** A program's start rule as it is saved (`programs.program.startRule`). */
@@ -157,4 +160,127 @@ export function programsNamedIn(document: unknown): string[] {
   };
   walk(document);
   return [...found];
+}
+
+// --- The sales page's outline (stage 101) ---------------------------------------------------------
+
+/** A course's outline as the sales page writes it: a section for each week, a lesson a session. */
+export interface SalesOutline {
+  sections: {
+    key: string;
+    title: string;
+    lessons: {
+      kind: "session";
+      key: string;
+      title: string;
+      about?: string;
+      /** The session to try before buying: an exercise and its sets to a line. */
+      sample?: string;
+      preview?: boolean;
+      program: string;
+      week: number;
+      session: number;
+    }[];
+  }[];
+}
+
+/** The key of a session's lesson: its week (1 the first) and its place in it (1 the first). */
+export const sessionLessonKey = (week: number, number: number) => `w${week}-s${number}`;
+
+/**
+ * The outline of the course that sells a program: its weeks as they run, each session a lesson
+ * named as the program names it, with the session's exercises in the line everyone reads. The
+ * session to try before buying (`preview`, a lesson's key) is marked a free preview.
+ */
+export function salesOutline(
+  programId: string,
+  layout: Layout,
+  options: {
+    exerciseName: (id: string) => string | null | undefined;
+    phaseName?: (id: string) => string | null | undefined;
+    weekWord: (n: number) => string;
+    sessionWord: (n: number) => string;
+    preview?: string | null | undefined;
+  },
+): SalesOutline {
+  return {
+    sections: weeksAsRun(layout)
+      .map((week, w) => {
+        const run = phaseRunOf(layout, w + 1);
+        const phase = run ? options.phaseName?.(run.phase) : null;
+        return {
+          key: `week-${w + 1}`,
+          title: [options.weekWord(w + 1), phase].filter(Boolean).join(" · ").slice(0, 200),
+          lessons: week.sessions.map((session, n) => {
+            const key = sessionLessonKey(w + 1, n + 1);
+            const about = exercisesOf(session.blocks ?? [])
+              .map((id) => options.exerciseName(id))
+              .filter(Boolean)
+              .join(", ")
+              .slice(0, 400);
+            const sample =
+              options.preview === key
+                ? sessionSample(session.blocks ?? [], options.exerciseName)
+                : "";
+            return {
+              kind: "session" as const,
+              key,
+              title: (session.name?.trim() || options.sessionWord(n + 1)).slice(0, 200),
+              ...(about ? { about } : {}),
+              ...(sample ? { sample } : {}),
+              ...(options.preview === key ? { preview: true } : {}),
+              program: programId,
+              week: w + 1,
+              session: n,
+            };
+          }),
+        };
+      })
+      .filter((section) => section.lessons.length),
+  };
+}
+
+/**
+ * A session as someone reads it before buying: each exercise and its sets to a line ("Tuck
+ * lever, 3 × 20 s"), in the session's order. A levelled movement is its first level's.
+ */
+export function sessionSample(
+  blocks: readonly Block[],
+  exerciseName: (id: string) => string | null | undefined,
+): string {
+  const lines: string[] = [];
+  for (const block of blocks) {
+    for (const item of block.items) {
+      if (item.kind === "progression") {
+        // Each person does their own level of it: named as the coach named it, at its first.
+        const sets = setsLine(item.levels[0]?.sets ?? []);
+        if (item.name) lines.push([item.name, sets].filter(Boolean).join(", ").slice(0, 160));
+        continue;
+      }
+      const first = itemPrescriptions(item)[0];
+      if (!first) continue;
+      const name = exerciseName(first.exercise);
+      if (!name) continue;
+      const sets = first.rx !== undefined ? displayRx(first.rx) : setsLine(first.sets);
+      lines.push([name, sets].filter(Boolean).join(", ").slice(0, 160));
+    }
+  }
+  return lines.slice(0, 12).join("\n").slice(0, 2000);
+}
+
+/** The lesson marked to try before buying in an outline this page wrote, or null. */
+export function previewOf(outline: unknown): string | null {
+  const sections = (outline as Partial<SalesOutline> | null)?.sections;
+  for (const section of Array.isArray(sections) ? sections : []) {
+    for (const lesson of section.lessons ?? []) if (lesson.preview) return lesson.key;
+  }
+  return null;
+}
+
+/** Every bank exercise a program's weeks name, each once, in a steady order. */
+export function exerciseIdsOf(layout: Layout): string[] {
+  const ids = weeksAsRun(layout).flatMap((w) =>
+    w.sessions.flatMap((x) => exercisesOf(x.blocks ?? [])),
+  );
+  return [...new Set(ids)].sort();
 }

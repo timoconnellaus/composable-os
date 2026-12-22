@@ -7,7 +7,7 @@
 // they are on and where each session falls are the host's (`x.programs.clients`); this holds no
 // rules.
 
-import { addDays, formatDay, plural } from "@composable-os/client";
+import { formatDay, plural } from "@composable-os/client";
 import {
   dayName,
   mondayOf,
