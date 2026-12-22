@@ -655,7 +655,7 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   base currency, [ADR 0101](adr/0101-base-currency.md)).
 - **Products** (stage 81, ADR 1002; the menu is stage 79's preset, ADR 1000): what one kind of
   business runs, as a typed value in `products/<id>/product.ts` (`defineProduct`,
-  `@composable-os/products`): its `packs`, its `menu`, its `words` and its staff `theme` (ADR 1041
+  `@composable-os/products`): its `packs`, its `menu`, its `glossary` (its own words for the platform's terms, filled when a label is read: ADR 1400) and its staff `theme` (ADR 1041
   as amended 2026-12-11: one of `PRODUCT_THEMES`, `Gym` or `Tradies`, modes of the library's Brand;
   left out, the default look). The server renders the staff app with the theme of the product the
   request runs under as `data-brand` on `<html>` (`apps/app/src/components/product-theme.tsx`), and

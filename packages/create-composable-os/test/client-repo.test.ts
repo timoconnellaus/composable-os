@@ -523,6 +523,36 @@ describe("a bespoke product's menu", () => {
     expect(pinned()).toBe(hash);
   });
 
+  it("pins the product's own words, changed freely, and refuses a word for no term (ADR 1400)", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    expect((await cos("product", "copy", "gym")).code).toBe(0);
+    // This business says "client" where the gym says "member".
+    writeFileSync(
+      join(dir, "product.ts"),
+      read(dir, "product.ts")
+        .replace('"one": "member"', '"one": "client"')
+        .replace('"other": "members"', '"other": "clients"'),
+    );
+    const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
+    expect(deployed.code, deployed.output).toBe(0);
+    expect(definitionOf(pinned()).glossary).toEqual({
+      business: { one: "gym", other: "gyms" },
+      customer: { one: "client", other: "clients" },
+      staffmember: { one: "coach", other: "coaches" },
+    });
+    writeFileSync(
+      join(dir, "product.ts"),
+      read(dir, "product.ts").replace('"staffmember": {', '"coach": {'),
+    );
+    world.cf.calls.length = 0;
+    const refused = await cos("deploy", "--skip-build", "--no-typecheck");
+    expect(refused.code).toBe(1);
+    expect(refused.output).toContain('"coach" is not a term');
+    expect(refused.output).toContain("nothing was deployed");
+    expect(world.cf.calls).toEqual([]);
+  });
+
   it("refuses a menu naming a pack product.ts does not list, with no call to Cloudflare", async () => {
     await publish("1.0.0");
     const dir = await created();
