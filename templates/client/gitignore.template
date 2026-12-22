@@ -3,6 +3,8 @@ dist
 .wrangler
 .dev.vars
 .tanstack
+# cos review's sign-in and the pictures it saves (ADR 1325): never committed.
+.cos/
 .expo
 # The native projects the app's build makes from app.config.ts (expo prebuild): never committed.
 /apps/mobile/android
