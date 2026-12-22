@@ -994,6 +994,103 @@ Reverse a payment recorded on an invoice in error (invoice.recordPayment): a sec
 | `invoice.money.owedBack` | number | yes |   | What credit notes give back that has not gone back yet, nor waits for approval |
 | `invoice.money.orderState` | string | yes |   |   |
 
+## invoice.send
+
+Send an invoice to its bill-to by email, with its PDF attached. A draft is issued first, in the same step and by the same rules as invoice.issue (its number, its bill-to as printed, its order). An invoice already issued or sent is emailed again: this is also how it is sent again. It goes to the bill-to's email as printed at issue; no other address can be given. A void or fully credited invoice is refused. `email` in the answer says whether the email went, waits for a person, or did not go and why; an invoice whose email did not go stays issued. An AI assistant can ask; a person approves. Returns the invoice.
+
+|  |  |
+| --- | --- |
+| Permission | `invoices:send` |
+| Risk | `outbound` |
+| Audiences | `staff` |
+| Actors | `human`, `assistant`, `mcp` |
+| Also | always reviewed when called by `assistant`, `mcp` (`alwaysReview`); reviewed by a person when its own rule says so for the input (`reviewWhen`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The invoice's id (inv_…) |
+| `version` | integer | yes | ≥ 0, ≤ 9007199254740991 | The version you read (from get): required, so what is approved is what was asked; one changed since is refused |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `state` | `"draft"`, `"issued"`, `"sent"`, `"part_paid"`, `"paid"`, `"credited"`, `"void"` | yes |   |   |
+| `number` | string or null | yes |   | Given when sent or issued; null on a draft |
+| `currency` | string | yes |   |   |
+| `taxMode` | `"exclusive"`, `"inclusive"` | yes |   |   |
+| `billTo` | object | yes |   |   |
+| `billTo.personId` | string or null | yes |   |   |
+| `billTo.organisationId` | string or null | yes |   |   |
+| `billTo.printed` | object or null | yes |   | As printed, fixed when sent or issued |
+| `billTo.printed.name` | string or null | yes |   |   |
+| `billTo.printed.address` | string or null | yes |   |   |
+| `billTo.printed.taxNumber` | string or null | yes |   |   |
+| `billTo.printed.email` | string or null | yes |   |   |
+| `siteAddress` | string or null | yes |   |   |
+| `about` | object or null | yes |   |   |
+| `about.object` | string | yes |   |   |
+| `about.id` | string | yes |   |   |
+| `title` | string or null | yes |   |   |
+| `notes` | string or null | yes |   |   |
+| `lines` | array of object | yes |   |   |
+| `lines[].id` | string | yes |   |   |
+| `lines[].position` | number | yes |   |   |
+| `lines[].description` | string | yes |   |   |
+| `lines[].quantity` | number | yes |   |   |
+| `lines[].unit` | string or null | yes |   |   |
+| `lines[].unitPrice` | number | yes |   | For one, in minor units, as the document's amounts are typed |
+| `lines[].taxRate` | object or null | yes |   |   |
+| `lines[].taxRate.key` | string | yes |   |   |
+| `lines[].taxRate.label` | string | yes |   |   |
+| `lines[].taxRate.rate` | number | yes |   |   |
+| `lines[].discount` | object or null | yes |   |   |
+| `lines[].discount.kind` | `"amount"`, `"percent"` | yes |   |   |
+| `lines[].discount.value` | number | yes |   |   |
+| `lines[].discount.reason` | string | yes |   |   |
+| `lines[].discount.amount` | number | yes |   | What it took off, in minor units |
+| `lines[].net` | number | yes |   |   |
+| `lines[].tax` | number | yes |   |   |
+| `lines[].total` | number | yes |   |   |
+| `lines[].source` | `"record"`, `"custom"`, `"deduction"` | yes |   |   |
+| `lines[].item` | object or null | yes |   |   |
+| `lines[].item.object` | string | yes |   |   |
+| `lines[].item.id` | string | yes |   |   |
+| `netTotal` | number | yes |   |   |
+| `taxTotal` | number | yes |   |   |
+| `total` | number | yes |   |   |
+| `taxByRate` | array of object | yes |   |   |
+| `taxByRate[].key` | string | yes |   |   |
+| `taxByRate[].label` | string | yes |   |   |
+| `taxByRate[].rate` | number | yes |   |   |
+| `taxByRate[].net` | number | yes |   |   |
+| `taxByRate[].tax` | number | yes |   |   |
+| `taxByRate[].total` | number | yes |   |   |
+| `version` | number | yes |   | Moves with every write |
+| `createdAt` | string | yes |   |   |
+| `updatedAt` | string | yes |   |   |
+| `kind` | `"standard"`, `"deposit"`, `"final"` | yes |   |   |
+| `quoteId` | string or null | yes |   |   |
+| `orderId` | string or null | yes |   |   |
+| `paymentTermsDays` | number | yes |   |   |
+| `issuedOn` | string or null | yes |   |   |
+| `dueOn` | string or null | yes |   | Set on a draft, or worked out at issue from the terms |
+| `allowPartPayments` | boolean | yes |   |   |
+| `remindersPaused` | boolean | yes |   |   |
+| `money` | object or null |   |   | Once issued (invoice.get): its order's money |
+| `money.paid` | number | yes |   |   |
+| `money.credited` | number | yes |   | What credit notes took off what was owed |
+| `money.refunded` | number | yes |   | What has gone back, confirmed or recorded |
+| `money.balance` | number | yes |   | What is still owed: total less paid less credited |
+| `money.owedBack` | number | yes |   | What credit notes give back that has not gone back yet, nor waits for approval |
+| `money.orderState` | string | yes |   |   |
+| `email` | object | yes |   |   |
+| `email.status` | `"sent"`, `"waiting"`, `"not_sent"` | yes |   | sent: handed to the email provider. waiting: held for a person's approval. not_sent: it did not go; reason says why |
+| `email.reason` | string or null | yes |   | Why it was not sent, in plain words; null otherwise |
+
 ## invoice.settings.get
 
 The invoice settings: the business's details and bank details as printed on documents, its tax rates (key, label, rate in hundredths of a percent, retired) and the default, whether amounts are typed with or without tax, payment terms, quote validity, deposit invoices' terms, the reminder schedule, the threshold over which a recorded payment tells the admins, the PDF footer, how long documents are kept, and each numbering series (prefix, next number, version). Read-only.

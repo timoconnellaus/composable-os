@@ -3969,6 +3969,14 @@ acceptance** (step 6, [ADR 0736](adr/0736-accepting-a-quote-is-an-agreement-acce
 approves) numbers the quote, fixes its bill-to as printed and its valid-until, logs `sent` and keeps
 only the SHA-256 of a new 256-bit token for its link (`core_quote.token_hash`, migration 1032),
 refused while no quote terms are attached at the platform's `quote` point (`no_wording`).
+**Sending by email** (step 7's sending part, [ADR 1630](adr/1630-quotes-and-invoices-by-email.md),
+`invoices/send.ts`, `invoices/document.ts`): once its batch has committed, `quote.send` emails the
+quote to the bill-to as printed with its PDF and its link, and `invoice.send` (`invoices:send`; an
+AI asks, a person approves) issues a draft, emails the invoice with its PDF and marks it sent;
+called again it sends again. Both go through `callAsHost` with purpose `invoices`, the only queue
+the email gatekeeper draws and attaches a document's PDF for, from values it checks
+(`documentPdfValues`); the answer's `email` says whether it went, waits for a person or did not go.
+Reminders are not built.
 `quote.accept` and `quote.decline` are public (reviewed), never queued, rate limited per address
 with wrong tokens counting, `actors: ["human"]`, never staff's: a wrong quote, a wrong token or a
 quote no longer sent is one `not_found`, and only a matching token hears `quote_expired`. Accepting

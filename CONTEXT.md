@@ -3257,6 +3257,7 @@ once sent it has its number and nothing it says changes (a new quote replaces it
 holds the link accepts it as its customer by agreeing to the business's quote terms (an
 **Acceptance** at the platform's `quote` point, channel `link`, with the quote as shown as its
 context) or declines it. A quote asking for a deposit issues its deposit invoice as it is accepted.
+Sending also emails it to the bill-to as printed, with its PDF and the link (ADR 1630).
 States: draft, sent, then accepted, declined, expired (past valid-until) or withdrawn (by staff, or
 by sending the quote that revises it). ADR 0736.
 _Avoid_: estimate (Jobs' estimate lines are what a quote is made from)
@@ -3269,6 +3270,8 @@ and snapshot, and a mistake is put right with a credit note (ADR 0730). Its orde
 it) is due on the invoice's due date and never expires, takes no deal, keeps the document's tax,
 and is moved only through the invoice: paid online or by `invoice.recordPayment`, credited or
 voided (ADR 0731). Its state follows its order: issued, part paid, paid; or credited, void.
+Sending it (`invoice.send`) issues a draft if need be, emails it to the bill-to as printed with its
+PDF, and marks it sent (ADR 1630).
 _Avoid_: bill, the provider's invoice (`core_order.invoice_ref`, a subscription period's, is not
 one of these)
 
