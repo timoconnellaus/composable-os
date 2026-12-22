@@ -4,7 +4,7 @@
 // the rows, so nothing here writes. A job booked for whole days is one visit a day, sharing a
 // span, and is drawn as one bar across the days that follow each other.
 
-import { addDays, dateIn, formatDay, momentAt } from "@composable-os/client";
+import { addDays, dateIn, formatClockRange, formatDay, momentAt } from "@composable-os/client";
 import type { DayVisit, ListedRecord, Run, ScheduleShift, Visit } from "./index.ts";
 
 export const CREW_TEAM_OBJECT = "jobs.crewteam";
@@ -330,6 +330,15 @@ const either = (items: readonly string[]) =>
   items.length < 2
     ? (items[0] ?? "")
     : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
+
+/**
+ * When a visit is, for the note after it is booked or moved: "Thu 5 Jun, 7:00 am to 9:00 am". The
+ * day is the business's: 7 am in Sydney is still the day before in UTC.
+ */
+export function visitWhen(startsAt: string, endsAt: string, zone: string): string {
+  const day = formatDay(dateIn(startsAt, zone), { weekday: "short", year: false });
+  return `${day}, ${formatClockRange(startsAt, endsAt, zone)}`;
+}
 
 /** One day a crew is asked about before booking (`x.jobs.crewDays`). */
 export interface CrewDay {

@@ -16,7 +16,7 @@ async function op<T>(request: APIRequestContext, name: string, input: unknown) {
   return body.data as T;
 }
 
-test("the office books a waiting job from the Schedule, undoes it, books it again and moves it", async ({
+test("the office books a waiting job from the Schedule, undoes it, books it again, sees it on the day and moves it", async ({
   page,
   browser,
   baseURL,
@@ -89,6 +89,15 @@ test("the office books a waiting job from the Schedule, undoes it, books it agai
     // offered. The page says where it went, and its undo puts it back.
     await bookIt();
     await expect(note).toBeVisible({ timeout: 30_000 });
+    await expect(chips).toHaveCount(1);
+
+    // The Day tab opens on that visit's day, with the visit in the column of who goes.
+    await screen.getByRole("tab", { name: "Day" }).click();
+    await expect(screen.getByText(new RegExp(title)).locator("visible=true").first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(screen.getByText(tradie.name).locator("visible=true").first()).toBeVisible();
+    await screen.getByRole("tab", { name: "Week" }).click();
     await expect(chips).toHaveCount(1);
     await chips.first().click();
     await page

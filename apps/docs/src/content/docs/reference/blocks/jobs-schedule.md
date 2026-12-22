@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [jobs](/packs/jobs/screens/) |
 | Add it | `cos add jobs-schedule` |
 | Files | `day.tsx`, `day-view.tsx`, `book.tsx`, `book-view.tsx`, `move.tsx`, `move-view.tsx`, `week.tsx`, `week-view.tsx`, `schedule.tsx`, `LICENSE` |
-| Depends on | [jobs-parts](/reference/blocks/jobs-parts/), [ui-alert](/reference/blocks/ui-alert/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-messages](/reference/blocks/ui-messages/), [ui-option-card](/reference/blocks/ui-option-card/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-party-card](/reference/blocks/ui-party-card/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-record](/reference/blocks/ui-record/), [ui-schedule](/reference/blocks/ui-schedule/), [ui-select](/reference/blocks/ui-select/), [ui-separator](/reference/blocks/ui-separator/), [ui-timeline](/reference/blocks/ui-timeline/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-told-card](/reference/blocks/ui-told-card/), [ui-utils](/reference/blocks/ui-utils/), [ui-week](/reference/blocks/ui-week/) |
+| Depends on | [jobs-parts](/reference/blocks/jobs-parts/), [ui-alert](/reference/blocks/ui-alert/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-messages](/reference/blocks/ui-messages/), [ui-option-card](/reference/blocks/ui-option-card/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-party-card](/reference/blocks/ui-party-card/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-record](/reference/blocks/ui-record/), [ui-schedule](/reference/blocks/ui-schedule/), [ui-select](/reference/blocks/ui-select/), [ui-separator](/reference/blocks/ui-separator/), [ui-tabs](/reference/blocks/ui-tabs/), [ui-timeline](/reference/blocks/ui-timeline/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-told-card](/reference/blocks/ui-told-card/), [ui-utils](/reference/blocks/ui-utils/), [ui-week](/reference/blocks/ui-week/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-jobs`, `@composable-os/pack-rostering` |
 
 ## Operations it calls
@@ -34,6 +34,7 @@ Through its hooks; the host decides what each caller may do.
 - [`x.jobs.assignCrew`](/packs/jobs/tools/#assigncrew)
 - [`x.jobs.removeCrew`](/packs/jobs/tools/#removecrew)
 - [`x.jobs.bookDays`](/packs/jobs/tools/#bookdays)
+- [`x.jobs.crewDays`](/packs/jobs/tools/#crewdays)
 - [`x.jobs.visitsToArrange`](/packs/jobs/tools/#visitstoarrange)
 
 Source: [packs/jobs/blocks/jobs-schedule](https://github.com/timoconnellaus/composable-os/tree/main/packs/jobs/blocks/jobs-schedule).

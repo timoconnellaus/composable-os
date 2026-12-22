@@ -14,6 +14,7 @@ import {
   dayBars,
   leftOffWords,
   notWorkingWords,
+  visitWhen,
   workingDaysFrom,
 } from "../client/crews.ts";
 import type { DayVisit, Run, Visit } from "../client/index.ts";
@@ -284,6 +285,12 @@ describe("who a booking left off, in words (stage 104 step 8)", () => {
   // 7 am in Sydney on Thursday 5 and Thursday 12 June 2031.
   const thu5 = "2031-06-04T21:00:00.000Z";
   const thu12 = "2031-06-11T21:00:00.000Z";
+  it("a visit's day in the note is the business's, not UTC's", () => {
+    // 7 am to 9 am on Thursday 5 June in Sydney, which starts on Wednesday in UTC.
+    const said = visitWhen(thu5, "2031-06-04T23:00:00.000Z", ZONE);
+    expect(said.startsWith("Thu 5 Jun, ")).toBe(true);
+    expect(visitWhen(thu5, "2031-06-04T23:00:00.000Z", "UTC").startsWith("Wed 4 Jun, ")).toBe(true);
+  });
   it("a crew's line says who does not work the days asked for, before booking", () => {
     const people = [
       { account: "usr_dale", name: "Dale Nguyen" },

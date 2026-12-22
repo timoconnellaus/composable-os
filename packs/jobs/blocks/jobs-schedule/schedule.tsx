@@ -1,13 +1,13 @@
 // The Schedule (stage 104 step 7): the office's page for booking. It joins the block's parts: the
-// week by crew, "Book a visit" (which job and which day, then the Book sheet), a visit pressed to
+// week by crew and the day by crew (the Week and Day tabs), "Book a visit" (which job and which day, then the Book sheet), a visit pressed to
 // move it or change who goes, and a note of what was just booked or moved with its undo.
 //
 // The week is the roster's (Rostering's hooks), the visits and crews are Jobs': the page is given
 // both. Which jobs wait for a visit is the host's answer (x.jobs.visitsToArrange); the page works
 // nothing out.
 
-import { formatClockRange, formatDay } from "@composable-os/client";
-import { type JobsHooks, workingDaysFrom } from "@composable-os/pack-jobs/client";
+import { dateIn, formatDay } from "@composable-os/client";
+import { type JobsHooks, visitWhen, workingDaysFrom } from "@composable-os/pack-jobs/client";
 import type { RosteringHooks } from "@composable-os/pack-rostering/client";
 import { useState } from "react";
 import { Alert, AlertAction, AlertTitle } from "../ui-alert/alert.tsx";
@@ -24,7 +24,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui-select/select.tsx";
+import { Tabs, TabsList, TabsTrigger } from "../ui-tabs/tabs.tsx";
 import { BookVisit } from "./book.tsx";
+import { ScheduleDay } from "./day.tsx";
 import { ScheduleWeek } from "./week.tsx";
 
 type Jobs = Pick<
@@ -39,7 +41,7 @@ type Jobs = Pick<
   | "useRemoveCrew"
   | "useVisitsToArrange"
 > &
-  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers" | "useBookDays">>;
+  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers" | "useBookDays" | "useCrewDays">>;
 type Rostering = Pick<RosteringHooks, "useMe" | "useWeek" | "usePeople">;
 
 /** How many working days ahead a visit can be booked for from here. */
@@ -101,6 +103,7 @@ export function Schedule({
   const [booking, setBooking] = useState<{ jobId: string; date: string } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [view, setView] = useState<"week" | "day">("week");
   // The week is read again after a booking, a move or an undo: it opens on that visit's week.
   const [shown, setShown] = useState<{ from?: string; turn: number }>({ turn: 0 });
 
@@ -130,8 +133,12 @@ export function Schedule({
       setRefusal(refusalOf(error));
     }
   };
-  const when = (startsAt: string, endsAt: string, at: string) =>
-    `${formatDay(startsAt.slice(0, 10), { weekday: "short", year: false })}, ${formatClockRange(startsAt, endsAt, at)}`;
+  const moved = (to: { startsAt: string; endsAt: string; zone: string; undo: Done["undo"] }) =>
+    said(
+      `Visit moved to ${visitWhen(to.startsAt, to.endsAt, to.zone)}`,
+      to.undo,
+      dateIn(to.startsAt, to.zone),
+    );
 
   return (
     <>
@@ -146,24 +153,42 @@ export function Schedule({
         </Alert>
       )}
       {refusal && <FieldError>{refusal}</FieldError>}
-      <ScheduleWeek
-        // A booking in another week opens that week; in the week shown, it is read again.
-        key={shown.from ?? "today"}
-        turn={shown.turn}
-        rostering={rostering}
-        jobs={jobs}
-        {...(shown.from ? { from: shown.from } : {})}
-        onBook={() => setChoosing(true)}
-        onArrange={() => setChoosing(true)}
-        {...(links ? { onOpenJob: (id: string) => links.go(links.record("jobs.job", id)) } : {})}
-        onMoved={(moved) =>
-          said(
-            `Visit moved to ${when(moved.startsAt, moved.endsAt, moved.zone)}`,
-            moved.undo,
-            moved.startsAt.slice(0, 10),
-          )
-        }
-      />
+      <Tabs
+        // In line with the heading under it (the page's own inset).
+        className="md:px-6 md:pt-4 max-md:px-4 max-md:pt-3"
+        value={view}
+        onValueChange={(value) => setView(value === "day" ? "day" : "week")}
+      >
+        <TabsList aria-label="Week or day">
+          <TabsTrigger value="week">Week</TabsTrigger>
+          <TabsTrigger value="day">Day</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {view === "day" ? (
+        <ScheduleDay
+          // A booking or a move on another day opens that day; on the day shown, it is read again.
+          key={shown.from ?? "today"}
+          turn={shown.turn}
+          rostering={rostering}
+          jobs={jobs}
+          {...(shown.from ? { from: shown.from } : {})}
+          onBook={() => setChoosing(true)}
+          onMoved={moved}
+        />
+      ) : (
+        <ScheduleWeek
+          // A booking in another week opens that week; in the week shown, it is read again.
+          key={shown.from ?? "today"}
+          turn={shown.turn}
+          rostering={rostering}
+          jobs={jobs}
+          {...(shown.from ? { from: shown.from } : {})}
+          onBook={() => setChoosing(true)}
+          onArrange={() => setChoosing(true)}
+          {...(links ? { onOpenJob: (id: string) => links.go(links.record("jobs.job", id)) } : {})}
+          onMoved={moved}
+        />
+      )}
       <ItemSheet
         open={choosing}
         onOpenChange={setChoosing}
@@ -241,7 +266,7 @@ export function Schedule({
             setJobId(null);
             said(
               [
-                `Visit booked for ${when(booked.startsAt, booked.endsAt, booked.zone)}`,
+                `Visit booked for ${visitWhen(booked.startsAt, booked.endsAt, booked.zone)}`,
                 booked.leftOff,
               ]
                 .filter(Boolean)

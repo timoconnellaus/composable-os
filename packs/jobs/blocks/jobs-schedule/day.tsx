@@ -31,7 +31,7 @@ import {
   visitOf,
 } from "@composable-os/pack-jobs/client";
 import { type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FieldError } from "../ui-field/field.tsx";
 import { HourRow, NowLine, RunHead, VisitBlock } from "../ui-schedule/schedule.tsx";
 import { DayByPersonView } from "./day-view.tsx";
@@ -198,11 +198,14 @@ export function ScheduleDay({
   rostering,
   jobs,
   from,
+  turn,
   onBook,
   onOpen,
   onMoved,
 }: {
   rostering: Hooks;
+  /** Counts what the page did to the day (a booking, an undo): the day is read again on each. */
+  turn?: number;
   /** With the Jobs hooks, a visit pressed opens the Move a visit sheet. */
   jobs?: Pick<JobsHooks, "useVisits" | "useMoveVisit"> &
     Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers">>;
@@ -228,6 +231,12 @@ export function ScheduleDay({
   );
   const teams = jobs?.useCrews?.();
   const members = jobs?.useCrewMembers?.();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the page says so, not when the queries change
+  useEffect(() => {
+    if (!turn) return;
+    void week.refetch?.();
+    void visits?.refetch?.();
+  }, [turn]);
   if (me.isPending) return <p aria-busy="true">Loading the day…</p>;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (week.error) return <FieldError>{rosterRefusal(week.error).message}</FieldError>;
