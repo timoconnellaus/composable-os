@@ -384,6 +384,14 @@ export default defineExtension({
           "startLevel",
           "sameSession",
         ],
+        // The versions live assignments run (a class's running or queued program, a person's):
+        // a phase one of them names is not deleted (#908, ADR 1340 amended 2026-12-22).
+        pinnedBy: {
+          object: "assignment",
+          field: "program",
+          version: "programVersion",
+          live: { field: "state", in: ["generating", "active"] },
+        },
       },
       // `x.programs.programSave` with a key: one live program per key, however many run at once.
       unique: [{ fields: ["importKey"] }],

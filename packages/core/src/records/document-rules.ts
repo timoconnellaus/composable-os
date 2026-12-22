@@ -3,8 +3,9 @@
 //
 //   assertDocumentRules   a document field's `rules`, on create and update (on: write) and at
 //                         publish (every rule), each only where its `when` holds
-//   assertNotInUse        record.delete of a record a live working copy names by a `refuseDelete`
-//                         ref is refused, naming those records
+//   assertNotInUse        record.delete of a record a live working copy, or a published version
+//                         still in use (current, or pinned by a live record), names by a
+//                         `refuseDelete` ref is refused, naming those records
 //   replacedRefs          record.restoreVersion: a ref to a deleted record of an object that
 //                         declares `replacedBy` is written as its replacement
 
@@ -120,8 +121,9 @@ function guardingFields(to: string): { object: ObjectDefinition; field: FieldDef
 const IN_USE_NAMED = 5;
 
 /**
- * Refuses putting `id` in the Trash while the working copy of a live record names it by a ref
- * that declares `refuseDelete` (ADR 1340). The live rows whose document text holds the id are read
+ * Refuses putting `id` in the Trash while the working copy of a live record, or one of its
+ * published versions still in use (its current one, or one a live `pinnedBy` record runs), names
+ * it by a ref that declares `refuseDelete` (ADR 1340, amended 2026-12-22). The live rows whose document text holds the id are read
  * (whoever the caller is: what they cannot see still holds it), then confirmed against the
  * schema's refs. The refusal names, by title, the records the caller may read.
  */
@@ -151,6 +153,45 @@ export async function assertNotInUse(
         (r) => r.to === object.name && r.id === id && r.refuseDelete,
       );
       if (named && !(holder.name === object.name && row.id === id)) {
+        users.push({ object: holder, id: String(row.id) });
+      }
+    }
+  }
+  // The published versions still in use (ADR 1340, amended 2026-12-22): a live record's current
+  // version, and those its `pinnedBy` records run while live (a class running or queued, a
+  // person's program). Older versions are history and hold nothing.
+  for (const { object: holder, field } of guardingFields(object.name)) {
+    const schema = schemaOf(field);
+    if (!schema || !holder.publishable?.content.includes(field.name)) continue;
+    const pin = holder.publishable.pinnedBy;
+    const pinner = pin ? getObject(pin.object) : undefined;
+    const column = (o: ObjectDefinition | undefined, name: string) => {
+      const f = o?.fields.find((x) => x.name === name);
+      return f ? viewColumnOf(f) : null;
+    };
+    const link = pin ? column(pinner, pin.field) : null;
+    const version = pin ? column(pinner, pin.version) : null;
+    const live = pin ? column(pinner, pin.live.field) : null;
+    const pinned =
+      pin && pinner && link && version && live
+        ? sql` OR EXISTS (SELECT 1 FROM ${sql.table(pinner.source)} AS p WHERE ${sql.ref(`p.${link}`)} = v.record_id AND ${sql.ref(`p.${version}`)} = v.version AND ${sql.ref(`p.${live}`)} IN (${sql.join(pin.live.in)}))`
+        : sql``;
+    const rows = await sql<{ id: string; content: unknown }>`
+      SELECT v.record_id AS id, v.content AS content
+      FROM core_publish_version AS v JOIN ${sql.table(holder.source)} AS r ON r.id = v.record_id
+      WHERE v.object_type = ${holder.name}
+        AND strpos(CAST(v.content AS text), ${JSON.stringify(id)}) > 0
+        AND (v.current${pinned})
+    `.execute(ctx.db);
+    for (const row of rows.rows) {
+      const content = (
+        typeof row.content === "string" ? JSON.parse(row.content) : row.content
+      ) as Record<string, unknown> | null;
+      const named = documentRefs(schema, content?.[field.name]).some(
+        (r) => r.to === object.name && r.id === id && r.refuseDelete,
+      );
+      const already = users.some((u) => u.object === holder && u.id === String(row.id));
+      if (named && !already && !(holder.name === object.name && row.id === id)) {
         users.push({ object: holder, id: String(row.id) });
       }
     }
