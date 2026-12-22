@@ -107,8 +107,17 @@ customer's own (`self`) with channel `link`, as stage 39 records one. See "Step 
   `invoice.fromQuote` and the final invoice's deduction lines are not in this step (step 2's note
   named it; "Step 6 in detail" does not)
 
-- **Step 7** — not built — needs: step 1, step 2, step 6 — Sending (the PDF and the email added to
-  `quote.send`), the `invoice` attachment, reminders
+- **Step 7** — in progress — branch `cloud/s6-send-quote-invoice` — Sending (the PDF and the email added to
+  `quote.send`), the `invoice` attachment, reminders. Built on the branch (ADR 1630, ADR 0737
+  amended, no migration): the email gatekeeper's `invoice` attachment and the host mail purpose
+  `invoices` (the real module and the fake outbox); `documentPdfValues`; `quote.send`'s email
+  with the PDF and the link; `invoice.send` (issues a draft, emails the PDF, marks it sent and
+  logs `sent`; called again it sends again, so there is no separate `invoice.resend`); the
+  deposit invoice's email at acceptance. Not built: reminders (`invoice.sendReminders`,
+  `invoice.setDueDate`, `invoice.pauseReminders`, the cron), a credit note's email, a receipt
+  for a recorded payment, and emailing a quote again when its first email did not go (revise
+  it and send the revision; step 8's `newQuoteLink` now makes a `quote.resend` possible). The
+  invoice's email carries its link (step 8's record links, ADR 1640)
 
 - **Step 8** — in progress — branch `cloud/s7-customer-page` — Public and customer surfaces (token reads and
   `me.quotes.*`; accept and decline by token are step 6's). Built on the branch (migration 1970,
