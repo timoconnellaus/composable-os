@@ -35,8 +35,7 @@ import {
 } from "../ui-alert-dialog/alert-dialog.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
-import { FieldNeed } from "../ui-field-need/field-need.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { ItemButton, ItemContent, ItemTitle } from "../ui-item/item.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { MessageWriter } from "../ui-message-writer/message-writer.tsx";
@@ -111,16 +110,10 @@ function FollowUpSheet({
   const saved = texts.useSavedTexts?.();
   const preview = pipelines.useFollowUpPreview(kind === "text" ? words : "");
   const wordsId = useId();
+  const formId = useId();
   const minutes = Number(after);
   const written = kind === "text" ? words : task;
   const tooLong = kind === "text" && !!preview.data?.tooLong;
-  const why = !written.trim()
-    ? kind === "task"
-      ? "Say what the task is"
-      : "Write the message"
-    : tooLong
-      ? "Shorten the text"
-      : "";
 
   return (
     <ItemSheet
@@ -130,147 +123,144 @@ function FollowUpSheet({
       className="sm:max-w-120"
       footer={
         <>
-          {why && (
+          {tooLong && (
             <p className="text-[0.8125rem] text-muted-foreground" data-cos="part:pipelines.missing">
-              {why}
+              Shorten the text
             </p>
           )}
-          <Button
-            disabled={!!why || saving}
-            onClick={() =>
-              onAdd({
-                after: minutes,
-                kind,
-                words: written.trim(),
-                ...(kind === "task" && assigneeId ? { assigneeId } : {}),
-              })
-            }
-          >
+          <Button type="submit" form={formId} disabled={tooLong || saving}>
             Add follow-up
           </Button>
         </>
       }
     >
-      <Field>
-        <FieldLabel>
-          When <FieldNeed need="required" />
-        </FieldLabel>
-        <Select value={after} onValueChange={setAfter}>
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {FOLLOW_UP_AFTER.map((w) => (
-              <SelectItem key={w.minutes} value={String(w.minutes)}>
-                {w.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-      <Field>
-        <FieldLabel>
-          What <FieldNeed need="required" />
-        </FieldLabel>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          value={kind}
-          onValueChange={(next) => next && setKind(next === "task" ? "task" : "text")}
-        >
-          <ToggleGroupItem value="text">Text</ToggleGroupItem>
-          <ToggleGroupItem value="task">Task</ToggleGroupItem>
-        </ToggleGroup>
-      </Field>
-      {kind === "text" ? (
-        <>
-          <Field>
-            <FieldLabel htmlFor={wordsId}>
-              Text <FieldNeed need="required" />
-            </FieldLabel>
-            <MessageWriter
-              alone
-              fieldId={wordsId}
-              value={words}
-              onValueChange={setWords}
-              label="Text"
-              placeholder="Write the text"
-              count={measureText(preview.data?.text ?? words)}
-              most={TEXTS_MOST}
-              many
-              onTakeOut={() => setWords(withoutOddCharacters(words))}
-              details={saved?.data?.details ?? [{ key: "first name" }]}
-              saved={(saved?.data?.items ?? []).map((s) => ({
-                id: s.id,
-                name: s.name,
-                words: s.words,
-              }))}
-            />
-          </Field>
-          <p
-            className="text-[0.8125rem] text-muted-foreground"
-            data-cos="part:pipelines.followUp.whoGetsIt"
+      <Form
+        id={formId}
+        className="grid gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onAdd({
+            after: minutes,
+            kind,
+            words: written.trim(),
+            ...(kind === "task" && assigneeId ? { assigneeId } : {}),
+          });
+        }}
+      >
+        <Field>
+          <FieldLabel>When</FieldLabel>
+          <Select value={after} onValueChange={setAfter}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {FOLLOW_UP_AFTER.map((w) => (
+                <SelectItem key={w.minutes} value={String(w.minutes)}>
+                  {w.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field>
+          <FieldLabel>What</FieldLabel>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            value={kind}
+            onValueChange={(next) => next && setKind(next === "task" ? "task" : "text")}
           >
-            {whoGetsIt({ kind, after: minutes }, offers, packWords)}.
-          </p>
-          {preview.data && (
-            <section className="grid gap-2">
-              <h2 className="text-sm font-medium">As a person gets it</h2>
-              <p
-                className="rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-line"
-                data-cos="part:pipelines.followUp.preview"
+            <ToggleGroupItem value="text">Text</ToggleGroupItem>
+            <ToggleGroupItem value="task">Task</ToggleGroupItem>
+          </ToggleGroup>
+        </Field>
+        {kind === "text" ? (
+          <>
+            <Field need="required" missing="Write the text" empty={!words.trim()}>
+              <FieldLabel htmlFor={wordsId}>Text</FieldLabel>
+              <MessageWriter
+                alone
+                fieldId={wordsId}
+                value={words}
+                onValueChange={setWords}
+                label="Text"
+                placeholder="Write the text"
+                count={measureText(preview.data?.text ?? words)}
+                most={TEXTS_MOST}
+                many
+                onTakeOut={() => setWords(withoutOddCharacters(words))}
+                details={saved?.data?.details ?? [{ key: "first name" }]}
+                saved={(saved?.data?.items ?? []).map((s) => ({
+                  id: s.id,
+                  name: s.name,
+                  words: s.words,
+                }))}
+              />
+            </Field>
+            <p
+              className="text-[0.8125rem] text-muted-foreground"
+              data-cos="part:pipelines.followUp.whoGetsIt"
+            >
+              {whoGetsIt({ kind, after: minutes }, offers, packWords)}.
+            </p>
+            {preview.data && (
+              <section className="grid gap-2">
+                <h2 className="text-sm font-medium">As a person gets it</h2>
+                <p
+                  className="rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-line"
+                  data-cos="part:pipelines.followUp.preview"
+                >
+                  {preview.data.text}
+                </p>
+                {preview.data.missing.length > 0 && (
+                  <FieldError>
+                    There is no {preview.data.missing.join(" or ")} to put in this text.
+                  </FieldError>
+                )}
+              </section>
+            )}
+          </>
+        ) : (
+          <>
+            <Field need="required" missing="Say what the task is">
+              <FieldLabel>Task</FieldLabel>
+              <Textarea rows={1} value={task} onChange={(e) => setTask(e.target.value)} />
+            </Field>
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setTask((t) => `${t}${t && !t.endsWith(" ") ? " " : ""}{first name}`)
+                }
               >
-                {preview.data.text}
-              </p>
-              {preview.data.missing.length > 0 && (
-                <FieldError>
-                  There is no {preview.data.missing.join(" or ")} to put in this text.
-                </FieldError>
-              )}
-            </section>
-          )}
-        </>
-      ) : (
-        <>
-          <Field>
-            <FieldLabel>
-              Task <FieldNeed need="required" />
-            </FieldLabel>
-            <Textarea rows={1} value={task} onChange={(e) => setTask(e.target.value)} />
-          </Field>
-          <div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setTask((t) => `${t}${t && !t.endsWith(" ") ? " " : ""}{first name}`)}
-            >
-              <PlusIcon />
-              First name
-            </Button>
-          </div>
-          <Field>
-            <FieldLabel>
-              For <FieldNeed need="required" />
-            </FieldLabel>
-            <Select
-              none="Whoever looks after the card"
-              value={assigneeId}
-              onValueChange={setAssigneeId}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {staff.map((u) => (
-                  <SelectItem key={u.id} value={u.id}>
-                    {u.name || "No name"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        </>
-      )}
+                <PlusIcon />
+                First name
+              </Button>
+            </div>
+            <Field>
+              <FieldLabel>For</FieldLabel>
+              <Select
+                none="Whoever looks after the card"
+                value={assigneeId}
+                onValueChange={setAssigneeId}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {staff.map((u) => (
+                    <SelectItem key={u.id} value={u.id}>
+                      {u.name || "No name"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </>
+        )}
+      </Form>
     </ItemSheet>
   );
 }

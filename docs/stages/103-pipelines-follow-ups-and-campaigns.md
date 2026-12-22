@@ -231,6 +231,8 @@ Working in parallel).
 
 - **Step 10** — built — commit 92cc73750 — One pack for every product (ADR 1370 as amended 2026-12-22): what moves a card is a record (`pipelines.move`) naming journey signals, followed by one automation on the new `signal` trigger; `journey.signals` lists what installed packs declare; Bookings declares `appointmentBooked`. The pack ships no board, source or starter: the gym's are setup entries in `products/gym/setup.ts` (six moves, four pipelines to start from, six sources), and its words are `products/gym/product.ts`'s. A plan is marked marketing or not by a person (migration 1952). `apps/runner/test/pipelines-second-product.test.ts` sets up a second product with its own pack's signal and no change to the pack
 
+- **Step 12** — in progress — branch `timoconnellaus/pipelines-form-fields` — The six Pipelines screens follow the one rule for a form's fields (ADR 1317): only an optional field is marked, a required one carries its missing words inside a `Form`, and no button waits for a missing field. One way to reach a new enquiry is asked at Mobile. `packs/pipelines/test/blocks.dom.test.tsx` presses the source and enquiry forms
+
 ## Deviations
 
 - **Pipeline settings are reached from a board, not from Member settings.** A slice's settings
