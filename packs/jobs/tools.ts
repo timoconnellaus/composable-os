@@ -33,11 +33,13 @@ import {
   CALL_OUT_ITEM,
   callOutOf,
   callOutWords,
+  coveredMinutes,
   depositAmount,
   depositAs,
   depositFromSettings,
   FIXED_PRICE_ITEM,
   jobSums,
+  labourWords,
   lineKey,
   minor,
   overDepositLimit,
@@ -642,6 +644,13 @@ async function crewFor(
   return [...out.values()];
 }
 
+/** A visit ends after it starts: bookDays asks the same of each day. */
+function endsAfterStart(starts: string, ends: string | undefined) {
+  if (ends !== undefined && Date.parse(ends) <= Date.parse(starts)) {
+    throw new OpsCallError("invalid_input", "A visit ends after it starts");
+  }
+}
+
 /** A visit cancelled because its booking was refused: the refusal is what the caller hears. */
 const unbook = (ctx: ExtensionContext, visitId: string) =>
   ctx.ops
@@ -675,7 +684,7 @@ async function bookOne(
   key: string | null,
 ) {
   let visit = key ? await byKey(ctx, VISIT, key, VISIT_OPEN) : null;
-  const existing = visit !== null;
+  let existing = visit !== null;
   if (!visit) {
     let ends = at.ends;
     if (!ends) {
@@ -683,21 +692,29 @@ async function bookOne(
       const minutes = num(type.values.defaultMinutes) ?? 60;
       ends = new Date(Date.parse(at.starts) + minutes * 60_000).toISOString();
     }
-    visit = await ctx.ops.call<HostRecord>("record.create", {
-      object: VISIT,
-      values: {
-        job: at.jobId,
-        visitType: at.visitTypeId,
-        starts: at.starts,
-        ends,
-        ...(at.zone ? { zone: at.zone } : {}),
-        ...(at.arrivalWindow ? { arrivalWindow: at.arrivalWindow } : {}),
-        ...(at.crewNotes ? { crewNotes: at.crewNotes } : {}),
-        ...(at.wholeDay ? { wholeDay: true } : {}),
-        ...(at.span ? { span: at.span } : {}),
-        ...(key ? { requestKey: key } : {}),
-      },
-    });
+    try {
+      visit = await ctx.ops.call<HostRecord>("record.create", {
+        object: VISIT,
+        values: {
+          job: at.jobId,
+          visitType: at.visitTypeId,
+          starts: at.starts,
+          ends,
+          ...(at.zone ? { zone: at.zone } : {}),
+          ...(at.arrivalWindow ? { arrivalWindow: at.arrivalWindow } : {}),
+          ...(at.crewNotes ? { crewNotes: at.crewNotes } : {}),
+          ...(at.wholeDay ? { wholeDay: true } : {}),
+          ...(at.span ? { span: at.span } : {}),
+          ...(key ? { requestKey: key } : {}),
+        },
+      });
+    } catch (error) {
+      // The same request at once: the other call made it, and it is not this call's to cancel.
+      const other = key && isConflict(error) ? await byKey(ctx, VISIT, key, VISIT_OPEN) : null;
+      if (!other) throw error;
+      visit = other;
+      existing = true;
+    }
   }
   const places: z.infer<typeof placeOut>[] = [];
   try {
@@ -705,7 +722,9 @@ async function bookOne(
       places.push(await place(ctx, visit.id, member.staffId, member.lead));
     }
   } catch (error) {
-    if (!existing && isConflict(error)) await unbook(ctx, visit.id);
+    // Whatever refused the crew (a clash, or the host not letting this caller roster, or a
+    // person it does not know): the visit this call made does not stay booked with nobody on it.
+    if (!existing) await unbook(ctx, visit.id);
     throw error;
   }
   return { visitId: visit.id, existing, crew: places };
@@ -742,6 +761,7 @@ export const bookVisit = defineTool({
   personApproves: true,
   async handler(input, ctx) {
     staffOf(ctx);
+    endsAfterStart(input.starts, input.ends);
     // The key names the job it books for: the same request id on another job is another visit.
     const key = input.requestId ? `visit:${input.jobId}:${input.requestId}` : null;
     const booked = await bookOne(ctx, input, await crewFor(ctx, input), key);
@@ -823,7 +843,7 @@ export const bookDays = defineTool({
       }
     } catch (error) {
       // One day refused refuses the booking: the days already made go with it.
-      if (isConflict(error)) for (const visitId of made) await unbook(ctx, visitId);
+      for (const visitId of made) await unbook(ctx, visitId);
       throw error;
     }
     return { span, existing, visits };
@@ -889,6 +909,7 @@ export const moveVisit = defineTool({
   personApproves: true,
   async handler(input, ctx) {
     staffOf(ctx);
+    endsAfterStart(input.starts, input.ends);
     let ends = input.ends;
     if (!ends) {
       const visit = await get(ctx, VISIT, input.visitId);
@@ -960,8 +981,13 @@ export const assignCrew = defineTool({
   risk: "write",
   permission: SCHEDULE,
   personApproves: true,
-  handler: (input, ctx) => {
+  handler: async (input, ctx) => {
     staffOf(ctx);
+    // A place on a cancelled visit would be a live shift on the roster for a visit that is off.
+    const visit = await get(ctx, VISIT, input.visitId);
+    if (text(visit.values.state) === "cancelled") {
+      throw refuse("visit_cancelled", "This visit is cancelled, so nobody can be put on it.");
+    }
     return place(ctx, input.visitId, input.staffId, input.lead);
   },
 });
@@ -1573,7 +1599,25 @@ export const editLine = defineTool({
       recordedBy: caller.userId,
       recordedByName: caller.name,
     });
-    return lineOf(await get(ctx, LINE, made.lineId));
+    const line = await get(ctx, LINE, made.lineId);
+    if (made.existing) {
+      // Corrected already, from the same draft: this is that correction sent again, or another
+      // one from a screen that still showed the draft, which is not answered as though taken.
+      const blank = (v: unknown) => (v === undefined || v === "" ? null : v);
+      const differs = Object.entries(changes).some(([name, asked]) => {
+        const now = blank(line.values[name]);
+        const want = blank(asked);
+        return typeof want === "number" ? num(now) !== want : now !== want;
+      });
+      if (differs) {
+        throw refuse(
+          "replaced",
+          "This line was corrected already. Open the corrected line and change that one.",
+          { line: line.id },
+        );
+      }
+    }
+    return lineOf(line);
   },
 });
 
@@ -1885,7 +1929,10 @@ export const draftLabour = defineTool({
     "for each person, in hours at their rate (the rate named here for them, else their usual " +
     "rate, else the job's default rate; with none of these the line has no price until the " +
     "office voids it and drafts again with a rate). notCharged drafts the time at a price of " +
-    "zero, so it is accounted for and not billed. Each entry goes on one line only. Approve " +
+    "zero, so it is accounted for and not billed. On a job priced by call-out, each person's " +
+    "first minutes on the job are what the call-out fee includes (the business's own number): " +
+    "they are left out of the hours charged, and coveredMinutes says how many. Each entry goes " +
+    "on one line only. Approve " +
     "a line with approveLine; voiding it frees its time. For a person who sees prices, never " +
     "an assistant. Pass requestId to make it safe to send again.",
   input: z.object({
@@ -1908,7 +1955,11 @@ export const draftLabour = defineTool({
         staff: z.string(),
         name: z.string(),
         minutes: z.number().int(),
-        hours: z.number(),
+        coveredMinutes: z
+          .number()
+          .int()
+          .describe("Minutes the call-out includes for this person, not charged"),
+        hours: z.number().describe("The hours charged: the time less what the call-out covers"),
         rateId: z.string().nullable(),
         rate: z.string().nullable(),
         priced: z.boolean(),
@@ -1986,9 +2037,34 @@ export const draftLabour = defineTool({
       }
     }
 
+    // A call-out covers each person's first minutes on the job (the owner, 2026-12-22): what
+    // their earlier labour lines already left out counts against it. A business that charges no
+    // call-out fee includes nothing.
+    let included = 0;
+    const before = new Map<string, number>();
+    if (pricingOf(job.values.pricing) === "callout" && !input.notCharged) {
+      const callOut = callOutOf(await settingsOf(ctx), job.values.outOfHours === true);
+      included = callOut.fee > 0 ? callOut.includesMinutes : 0;
+      if (included > 0) {
+        const labour = await listAll(ctx, LINE, {
+          and: [
+            { field: "job", op: "eq", value: job.id },
+            { field: "kind", op: "eq", value: "labour" },
+          ],
+        });
+        for (const line of labour) {
+          const worker = text(line.values.worker);
+          if (!worker || line.values.state === "void") continue;
+          before.set(worker, (before.get(worker) ?? 0) + (num(line.values.coveredMinutes) ?? 0));
+        }
+      }
+    }
+
     const out = [];
     for (const [staff, entries] of byPerson) {
       const minutes = entries.reduce((sum, e) => sum + (e.minutes ?? 0), 0);
+      const covered = coveredMinutes(minutes, included, before.get(staff) ?? 0);
+      const charged = minutes - covered;
       const rate = rates.get(rateOf(staff) ?? "") ?? null;
       const perHour = input.notCharged ? 0 : num(rate?.values.perHour);
       const rateName = text(rate?.values.name);
@@ -1998,16 +2074,13 @@ export const draftLabour = defineTool({
         {
           job: job.id,
           kind: "labour",
-          description: input.notCharged
-            ? "Labour, not charged"
-            : rateName
-              ? `Labour (${rateName})`
-              : "Labour",
-          quantity: hoursOf(minutes),
+          description: input.notCharged ? "Labour, not charged" : labourWords(rateName, covered),
+          quantity: hoursOf(charged),
           unit: "hours",
           ...(perHour === null ? {} : { unitPrice: perHour }),
           worker: staff,
           minutes,
+          ...(covered > 0 ? { coveredMinutes: covered } : {}),
           ...(rate ? { rate: rate.id } : {}),
           recordedBy: caller.userId,
           recordedByName: caller.name,
@@ -2048,7 +2121,8 @@ export const draftLabour = defineTool({
         staff,
         name: entries[0]?.name ?? "",
         minutes,
-        hours: hoursOf(minutes),
+        coveredMinutes: covered,
+        hours: hoursOf(charged),
         rateId: rate?.id ?? null,
         rate: rateName,
         priced: perHour !== null,

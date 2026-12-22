@@ -13,8 +13,11 @@
 
 import { formatClockRange, formatDay, formatMinutes, plural } from "@composable-os/client";
 import {
+  bookingRequestId,
   bookingWindows,
+  type CrewLoad,
   crewChoices,
+  crewLoad,
   crewsOf,
   type JobsHooks,
   visitLengths,
@@ -44,7 +47,29 @@ export function daysWords(dates: string[]): string {
   if (dates.length === 1) return `${day(first)}, all day`;
   return `${day(first)} ${dates.length === 2 ? "and" : "to"} ${day(last)}`;
 }
-type Rostering = Pick<RosteringHooks, "usePeople">;
+// With the roster's week, each crew's line says whether it is free (stage 104 step 7).
+type Rostering = Pick<RosteringHooks, "usePeople"> & Partial<Pick<RosteringHooks, "useWeek">>;
+
+/**
+ * What a crew's line says about the time asked for: "Free then", "On another visit then", or for
+ * whole days "Free both days", "Free on Fri. 4 visits on Thu would have to move."
+ */
+export function loadWords(load: CrewLoad, whole: boolean): string {
+  const day = (date: string) => formatDay(date, { weekday: "short", year: false, month: false });
+  if (!whole) return load.free ? "Free then" : "On another visit then";
+  const busy = load.days.filter((d) => d.visits > 0);
+  const clear = load.days.filter((d) => d.visits === 0);
+  if (!busy.length) {
+    return load.days.length === 1
+      ? "Free that day"
+      : load.days.length === 2
+        ? "Free both days"
+        : `Free all ${load.days.length} days`;
+  }
+  const move = busy.map((d) => `${plural(d.visits, "visit")} on ${day(d.date)}`).join(", ");
+  const freeOn = clear.length ? `Free on ${clear.map((d) => day(d.date)).join(", ")}. ` : "";
+  return `${freeOn}${move} would have to move.`;
+}
 
 /** What was booked, for the page's note with its undo. */
 export interface Booked {
@@ -99,18 +124,33 @@ export function BookVisit({
   const [minutes, setMinutes] = useState<number | null>(null);
   const [lead, setLead] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const whole = windowKey === WHOLE_DAYS && bookDays !== undefined;
+  const days = workingDaysFrom(date, dayCount, zone);
+  const lastDay = days[days.length - 1]?.date ?? date;
+  // The roster over the time asked for: what each crew is already on.
+  const roster = rostering.useWeek?.({ from: date, to: whole ? lastDay : date }, open);
   if (!open) return null;
 
   const kinds = (types.data?.items ?? []).map(visitTypeOf);
   const type = kinds.find((k) => k.id === typeId) ?? kinds[0] ?? null;
   const windows = bookingWindows(date, zone);
-  const whole = windowKey === WHOLE_DAYS && bookDays !== undefined;
   const slot = windows.find((w) => w.key === windowKey) ?? windows[0] ?? null;
-  const days = workingDaysFrom(date, dayCount, zone);
   const length = minutes ?? type?.minutes ?? 60;
+  const windowEnd = slot ? new Date(Date.parse(slot.startsAt) + length * 60_000).toISOString() : "";
   const staff = people.data?.people ?? [];
   const choices = crewChoices(crewsOf(teams?.data?.items ?? [], members?.data?.items ?? []), staff);
   const chosen = choices.find((c) => c.value === lead) ?? null;
+  const shifts = roster?.data?.shifts;
+  const lineOf = (accounts: string[]) =>
+    shifts
+      ? loadWords(
+          crewLoad(accounts, shifts, zone, {
+            ...(slot ? { at: { startsAt: slot.startsAt, endsAt: windowEnd } } : {}),
+            dates: days.map((d) => d.date),
+          }),
+          whole,
+        )
+      : "";
   const summary = job.data;
   const place = [summary?.site?.address ?? summary?.site?.name, summary?.title]
     .filter(Boolean)
@@ -134,7 +174,7 @@ export function BookVisit({
         days: days.map(({ starts, ends }) => ({ starts, ends })),
         zone,
         ...crewOf(),
-        requestId: `${jobId}:${first.date}:${days.length}:${lead ?? ""}`,
+        requestId: bookingRequestId(first.starts, lead, days.length),
       });
       onOpenChange(false);
       onBooked?.({
@@ -165,7 +205,7 @@ export function BookVisit({
         ends: endsAt,
         zone,
         ...crewOf(),
-        requestId: `${jobId}:${startsAt}:${lead ?? ""}`,
+        requestId: bookingRequestId(startsAt, lead),
       });
       onOpenChange(false);
       onBooked?.({
@@ -281,8 +321,8 @@ export function BookVisit({
           return {
             id: choice.value,
             title: choice.title,
-            // A crew's people. Who is free then is the host's answer on booking.
-            line: choice.line,
+            // A crew's people, and whether they are free; the host still decides on booking.
+            line: [choice.line, lineOf(choice.accounts)].filter(Boolean).join(" · "),
             value: choice.value,
             kind: on ? "chosen" : "open",
             optionCardPress: {

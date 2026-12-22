@@ -5,6 +5,7 @@ import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import {
   crewChoices,
+  crewLoad,
   crewPeople,
   crewRunsOfDay,
   crewsOf,
@@ -285,6 +286,45 @@ describe("the schedule's rows and bars (stage 104 step 7)", () => {
       starts: "2026-12-09T20:00:00.000Z",
       ends: "2026-12-10T04:30:00.000Z",
     });
+  });
+
+  it("crewLoad says whether a crew is free for a window and what it is on each day", () => {
+    const shift = (account: string, startsAt: string, endsAt: string, title: string) => ({
+      id: `${account}:${startsAt}`,
+      title,
+      startsAt,
+      endsAt,
+      place: "1 Example St",
+      account,
+      name: account,
+      uncovered: false,
+    });
+    const shifts = [
+      // Dale and Liam on one visit on Thursday morning, Dale on another in the afternoon.
+      shift("usr_dale", "2026-12-10T08:00:00.000Z", "2026-12-10T10:00:00.000Z", "Tap"),
+      shift("usr_liam", "2026-12-10T08:00:00.000Z", "2026-12-10T10:00:00.000Z", "Tap"),
+      shift("usr_dale", "2026-12-10T12:00:00.000Z", "2026-12-10T13:00:00.000Z", "Drain"),
+      shift("usr_sam", "2026-12-11T08:00:00.000Z", "2026-12-11T10:00:00.000Z", "Heater"),
+    ];
+    const van2 = ["usr_dale", "usr_liam"];
+    const dates = ["2026-12-10", "2026-12-11"];
+    const at = (from: string, to: string) => ({
+      startsAt: `2026-12-10T${from}:00.000Z`,
+      endsAt: `2026-12-10T${to}:00.000Z`,
+    });
+    expect(crewLoad(van2, shifts, "UTC", { at: at("09:00", "11:00"), dates })).toEqual({
+      free: false,
+      days: [
+        { date: "2026-12-10", visits: 2 },
+        { date: "2026-12-11", visits: 0 },
+      ],
+    });
+    // Back to back is free: one ends as the next starts.
+    expect(crewLoad(van2, shifts, "UTC", { at: at("10:00", "12:00") }).free).toBe(true);
+    expect(crewLoad(["usr_amy"], shifts, "UTC", { at: at("08:00", "10:00"), dates }).days).toEqual([
+      { date: "2026-12-10", visits: 0 },
+      { date: "2026-12-11", visits: 0 },
+    ]);
   });
 
   it("dayBars draws the days of one booking that follow each other as one bar", () => {

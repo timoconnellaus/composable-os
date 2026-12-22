@@ -66,3 +66,9 @@ rate for each kind of person, because time is recorded for each person.
 - Where Rostering is not installed, nobody approves time through Jobs yet: the approver's tools
   for a `jobs:manage` holder are not built, since the Tradies product lists Rostering.
 - An entry approved after a draft waits for the next `draftLabour`, which makes a further line.
+
+## Amended 2026-12-22: a call-out's minutes are left out
+
+On a job priced by call-out, `draftLabour` leaves each person's first minutes out of the hours
+charged, as ADR 1383's note of the same date says. `coveredMinutes` on the line and in the tool's
+answer says how many.

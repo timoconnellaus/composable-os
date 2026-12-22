@@ -655,6 +655,7 @@ Something quoted, added, used or owed on a job: an estimate line, a variation's 
 | `recordedByName` | `text` | Recorded by (name) |   | read-only |   |
 | `worker` | `user` | Whose time |   | read-only | On a labour line made from recorded time: the person who worked it. |
 | `minutes` | `number` | Minutes |   | min 0; max 6000000; read-only | On a labour line made from recorded time: the approved minutes it stands for. |
+| `coveredMinutes` | `number` | Minutes the call-out covers |   | min 0; max 6000000; read-only | On a labour line made from recorded time, on a job priced by call-out: the minutes of it the call-out fee includes for this person, left out of the hours charged. |
 | `rate` | `relation` | Rate |   | to `jobs.rate`; read-only | On a labour line made from recorded time: the rate it was priced at. |
 | `invoice` | `text` | Invoice |   | read-only | The invoice holding the line, a draft or issued one. Set by the host when the line is put on an invoice, cleared when it is taken off or the invoice is voided. |
 | `requestKey` | `text` | Request key |   | read-only | Set by the tool that added it: the same request again finds this line. |

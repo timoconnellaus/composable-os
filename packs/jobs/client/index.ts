@@ -521,6 +521,19 @@ export function bookingWindows(
   return out;
 }
 
+/**
+ * The request id the Book sheet sends with a booking: the same job, time and crew sent again find
+ * the visit the first made. bookVisit and bookDays key it by the job already, so this names the
+ * time, how many days when it is whole days, and who (a crew or a person, as the sheet's choice is
+ * valued), within the 64 characters a request id has.
+ */
+export function bookingRequestId(startsAt: string, lead: string | null, days?: number): string {
+  const at = Date.parse(startsAt);
+  const when = Number.isFinite(at) ? at.toString(36) : startsAt.slice(0, 10);
+  // An id's end is what tells it from another (a ULID's random part).
+  return `book:${when}:${days ? `${days}d:` : ""}${(lead ?? "").slice(-40)}`;
+}
+
 /** The lengths a visit can be booked for, in minutes, with the visit type's own among them. */
 export function visitLengths(usual: number | null): number[] {
   const set = new Set([30, 45, 60, 90, 120, 180, 240]);

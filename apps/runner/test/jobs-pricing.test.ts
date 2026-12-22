@@ -197,7 +197,7 @@ describe("the ways to price a job, in the host (stage 104 step 2)", () => {
     });
     expect((await get(LINE, priced.lineId)).values).toMatchObject({
       kind: "labour",
-      description: "Call-out, with the first hour of labour",
+      description: "Call-out. Includes the first hour for each tradie",
       state: "draft",
       itemCode: "call-out",
     });

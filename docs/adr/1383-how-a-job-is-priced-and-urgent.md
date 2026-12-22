@@ -65,3 +65,20 @@ decides the lines an invoice takes (ADR 0757).
   platform's to add.
 - `billing` can still be changed on the job's own form, apart from the way to price. Holding the
   two together against every writer would be a behaviour of the host.
+
+## Amended 2026-12-22: the call-out covers each person's first minutes
+
+The owner settled which minutes a call-out includes when more than one person is on the job: each
+person's first minutes on site (each tradie's first half hour, by the business's own number), not
+a share of the job's total time.
+
+- `draftLabour` (ADR 1384) leaves each person's covered minutes out of the hours it charges, at
+  that person's own rate. The labour line keeps the whole time in `minutes` and what was left out
+  in `coveredMinutes`, so a later draft for the same person covers only what is left of their
+  first minutes. A person there for less than the covered time gets a line of no hours.
+- A business with no call-out fee includes nothing, and so does a job priced another way or
+  labour marked not charged.
+- The call-out line says it, from the business's number: "Call-out. Includes the first half hour
+  for each tradie". A labour line with minutes left out says "Labour (Standard), after the first
+  half hour the call-out includes". These are the lines an invoice and a quote carry, so the
+  customer reads it there.

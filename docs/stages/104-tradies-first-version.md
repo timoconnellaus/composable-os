@@ -118,6 +118,68 @@ Later the same day, relayed from the owner:
   the office go ahead for that one day. The reason on a day off is a shared idea, since a gym's
   staff could need it.
 
+## First customer live (the owner's order, 2026-12-22, 8:18 pm)
+
+The first goal is one real business, an electrical contractor, running on Tradies with two
+things: scheduling jobs, and stocktaking. Its name, its people and its settings are kept out of
+this repository. The order of work changes to suit:
+
+1. **Scheduling, end to end, for a real crew:** add a customer and a job, book it on the week,
+   the tradie sees it on the phone, it is moved, it is marked done.
+2. **Stocktaking**, as a pack of its own that any product can use: parts, the places that hold
+   stock (vans too), counts, a stocktake with its differences. A short spec first, then the pack
+   on its own branch, then a fresh security review.
+3. **After those two**, and none of it deleted: quotes, invoices, the pricing screens, the CRM
+   boards, and work ordered by other businesses.
+
+Each line below is marked truthfully. "Done" means built, tested and pushed. "Part" says what is
+missing. A screen counts as done only once it has been used in the running app.
+
+### Scheduling
+
+| What it needs | State | What is missing |
+| --- | --- | --- |
+| A customer, a site and a job made in one go (`enquire`) | Done | |
+| A visit booked for a window or for whole days, refused where the crew is already booked (`bookVisit`, `bookDays`) | Done | |
+| Crews: a name, a vehicle, their people and who leads | Done | |
+| A visit moved, cancelled, its crew changed (`moveVisit`, `cancelVisit`, `assignCrew`) | Done | |
+| The tradie's own visits, and on the way, on site, done (`myVisits`, `markOnTheWay`, `markOnSite`, `markDone`) | Done | |
+| The week by crew, the day by crew, the Book sheet and the Move sheet, as blocks | Part | Seen as pictures only, never in the running app |
+| The schedule as a place in the office's menu | Not done | Jobs declares no schedule screen. The week reads the roster as well as Jobs, and the staff app gives a screen only its own pack's hooks: the platform has to let a screen name the other packs it reads |
+| One Schedule page that joins them: week and day, "Book a visit" choosing the job, a visit pressed to move it, what was just booked with its undo | Not done | The blocks are separate parts today |
+| A new customer and job typed in by the office | Not done | `enquire` makes all three and no screen calls it: the pack's client has no hook for it. The designed form (beside the page, with the shared name part) waits on pull request 964 |
+| The jobs waiting to be booked, where the office picks one | Part | `visitsToArrange` answers it; no screen shows it |
+| The tradie's day on the phone (`jobs-native-my-day`) | Part | The block is built and pictured. It has never run in a phone app |
+| A Tradies phone app a tradie signs in to | Not done | A client's phone app is made from the template in the product's repository; none exists for Tradies |
+| A tradie moving their own visit from the phone | Not done | Moving is the office's (`jobs:schedule`). A one-person business holds every permission, so the tools allow it; the phone has no Move |
+| The office seeing a visit marked done on the week | Not done | Not checked |
+| Usual hours for each person (who works which days) | Not done | Step 8; waits on pull request 964. The Book sheet says who is already booked, not who is at work |
+| A text to the customer when a visit is booked or moved | Not done | Waits on the blanks a pack declares; not needed to start |
+
+### Stocktaking
+
+| What it needs | State | What is missing |
+| --- | --- | --- |
+| The screens drawn (counting, entering a count, differences, finished; the office's list) | Done | `.kim/mockups/trade/crew-app-storeperson-stocktake/` and `stocktakes/` |
+| Stock the host keeps from a ledger, and a count that sets it (`stock`, `stockMoves`) | Part | Built for one place. Stock in several places (a warehouse and each van) was designed in stage 37 step 14 and never built |
+| A Stock pack: parts, stock places, counts, a stocktake and its differences | Not done | Decided in ADR 1130 (stage 78 steps 14 to 16), not built. Shop has items sold to customers; Equipment has things a business keeps and looks after, not counted stock |
+| The spec for the pack | Not done | Next after the scheduling gaps |
+| Counting on site with poor signal | Not done | To be settled in the spec |
+| A fresh security review of the pack | Not done | |
+
+### What is not programming
+
+| What it needs | State | What is missing |
+| --- | --- | --- |
+| The Tradies product definition (its packs, menu, words, set-up records) | Not done | The private repository's (ADR 1180); nothing is written there |
+| A host for this business, deployed | Not done | In the private repository. Nothing goes to staging or live until the owner says so |
+| Each of its people given an account and a role | Not done | |
+| Its customers, sites and open jobs brought in from the system it uses now | Not done | Nothing brings in customers, sites or jobs from another system yet |
+| Its parts list and opening stock for each place | Not done | Needs the Stock pack |
+| The phone app on each tradie's phone | Not done | Needs the app built and a way to hand it out |
+| Training: the office on the schedule, the crew on the phone, whoever counts on a stocktake | Not done | |
+| Running beside its current system until it trusts this one | Not done | The owner's call when |
+
 ## Suggested build order
 
 Each step names what it reuses and gives the reason for anything new. Sizes are the plan's.
@@ -360,7 +422,7 @@ Reversible choices, made by the builder. A product choice that is the owner's is
 - **Urgent changes the order of a list and nothing else**: no price, no text and no alert follows
   from it.
 
-## Pick-up note (2026-12-22, 8 pm)
+## Pick-up note (2026-12-22, late evening)
 
 Where the branch stands, for whoever builds next.
 
@@ -370,21 +432,29 @@ Where the branch stands, for whoever builds next.
   on the three together.
 - **Steps 1, 2, 3, 5, 7 and 10 are each part built**; their Status bullets say what is built and
   what is not.
-- **One sum that two steps have not joined.** A call-out covers the first minutes of labour
-  (step 2, `chargeableMinutes`), and labour lines drafted from time (step 10, `draftLabour`)
-  charge every minute. Before they are joined the owner says which minutes a call-out covers
-  when two people are on the job at different rates: each person's first half hour on site (the
-  builder's pick: it is what "the first half hour" means to a customer), or half an hour of the
-  job's total.
+- **The review of Jobs is in** (pull request 1000: seven faults fixed, each with a test).
+- **The call-out and time on a job are joined** (the owner's answer, 2026-12-22): a call-out
+  covers each person's first minutes on site, by the business's number. `draftLabour` leaves
+  them out at each person's own rate, and the call-out line says "Includes the first half hour
+  for each tradie" (ADR 1383, amended).
+- **The CRM is the shared CRM pack**, not on `main` yet. When it is, the Tradies product sets up
+  its boards, words and templates as the gym does; nothing here builds a second one. The owner's
+  defaults: a card for each quote; service reminders only to people who said yes; no marketing
+  question on the page where a customer accepts a quote; no review request yet. The marketing
+  question is a Yes and a No button, neither chosen, from the shared part the gym's enquiry form
+  uses; never a tick box.
 - **For the owner to see as a mock-up:** one bar across the days of a job booked for whole days,
   on the week by crew. Nothing draws it yet; the week says "All day · day 2 of 5" on each day.
 - **Next on this Mac, in order:**
   1. When pull request 964 is on `main` (the panel beside a page and the weekly hours editor),
      take `main` in. Then the new job form with Price and Urgent on it, and typing a work order
      in (step 3), in that panel with the shared name part; then step 8.
-  2. Look at the week by crew and the Book sheet in the app. Both pass typecheck and tests; only
-     the day and the work orders list have been looked at, as pictures.
-  3. The Book sheet says who is free on each crew's line (mock-up 02).
+  2. Looked at, as pictures from a preview: the week by crew and the Book sheet both draw as
+     built (the crews' rows; each crew's people and whether it is free). Two faults seen on the
+     Book sheet, not fixed: the Window's value is cut short at this width, and with no crew
+     chosen "Who is told" is empty and the button says "Book visit and tell" with no names
+     (both wait on "Who is told").
+  3. Built: the Book sheet says on each crew's line whether it is free for the time asked.
   4. The "To arrange" screen over `visitsToArrange`, once step 4 says what was texted.
 - **Still waiting on a shared piece:** step 1's page (a product's words), "Who is told" (blanks a
   pack declares), Today for one person (Today by declaration).
