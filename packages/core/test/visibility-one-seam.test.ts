@@ -296,8 +296,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Stage 35 step 6: the deposit invoice's number and total, after an acceptance by the link.
   "operations/quote.ts": [1, WHY.documents],
   // A record coming back from the Trash (ADR 1340): its own document, read to write a deleted
-  // record's replacement into it, after the restore's own checks of the caller.
-  "operations/record-references.ts": [1, WHY.write],
+  // record's replacement into it, and which of what its current published version names is in
+  // the Trash (whoever may read it: a record in the Trash refuses the restore all the same), after
+  // the restore's own checks of the caller.
+  "operations/record-references.ts": [2, WHY.write],
   // Stage 79 step 12: a coach's basics read a note's link to its one Person, a part of the note
   // read through the seam's note scope (`visibleTable(ctx, "activity")`).
   "operations/person-basics.ts": [1, WHY.part],
