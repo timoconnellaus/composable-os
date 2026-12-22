@@ -36,6 +36,9 @@ test("keep a kind of note and write one from its template", async ({ page }) => 
   await add.click();
   await expect(composer.getByText("Add goals")).toBeVisible();
   await composer.getByLabel("Goals").fill(`Run 5k ${token}`);
+  await expect(composer.getByLabel("Goals")).toHaveValue(`Run 5k ${token}`);
+  // Filled, its words go.
+  await expect(composer.getByText("Add goals")).toHaveCount(0);
   await add.click();
 
   const entry = page.getByRole("listitem").filter({ hasText: `Run 5k ${token}` });

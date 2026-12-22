@@ -327,19 +327,11 @@ function Field({
   useEffect(() => {
     if (missed && !latest.current.isEmpty()) setMissed(false);
   });
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || !missed) return;
-    const filled = () => {
-      if (!latest.current.isEmpty()) setMissed(false);
-    };
-    element.addEventListener("input", filled);
-    element.addEventListener("change", filled);
-    return () => {
-      element.removeEventListener("input", filled);
-      element.removeEventListener("change", filled);
-    };
-  }, [missed]);
+  // Heard through React, after the control's own handler: a listener on the element would draw
+  // the field again before a screen that holds the value had it, and wipe what was typed.
+  const filled = () => {
+    if (missed && !latest.current.isEmpty()) setMissed(false);
+  };
 
   // An extra that holds a value is shown, whenever the value arrives.
   useLayoutEffect(() => {
@@ -391,6 +383,14 @@ function Field({
         hidden={!open}
         className={cn(fieldVariants({ orientation }), className, !open && "hidden")}
         {...props}
+        onInput={(event) => {
+          props.onInput?.(event);
+          filled();
+        }}
+        onChange={(event) => {
+          props.onChange?.(event);
+          filled();
+        }}
       >
         {children}
         {invalid ? (

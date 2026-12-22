@@ -8,6 +8,7 @@
 //   3. a missed field: the submit is never held back; pressing it with a required field empty
 //      goes to the first one and says under each what it needs, tied to its control.
 import { act, type ReactNode, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { Button } from "../ui-button/button.tsx";
@@ -92,6 +93,20 @@ function Extras() {
       <Button type="button" onClick={() => setPhone("0400 000 000")}>
         Load
       </Button>
+    </Form>
+  );
+}
+
+/** A field whose value the screen holds, as most of the app's are. */
+function Held() {
+  const [goals, setGoals] = useState("");
+  return (
+    <Form onSubmit={(event) => event.preventDefault()}>
+      <Field need="required" missing="Add goals">
+        <FieldLabel>Goals</FieldLabel>
+        <Textarea name="goals" value={goals} onChange={(e) => setGoals(e.target.value)} />
+      </Field>
+      <Button type="submit">Add</Button>
     </Form>
   );
 }
@@ -407,6 +422,40 @@ describe("3. a missed field", () => {
     type(mobile, "0400 000 000");
     submit();
     expect(added).toEqual([{ family: "", given: "Sam", mobile: "0400 000 000" }]);
+    expect(all("[data-slot=field-error]")).toEqual([]);
+  });
+
+  it("keeps what is typed into a missed field the screen holds the value of", async () => {
+    draw(<Held />);
+    const goals = one<HTMLTextAreaElement>("textarea[name=goals]");
+    submit();
+    expect(describedBy(goals)).toBe("Add goals");
+    // A browser lets React draw between an event's listeners; happy-dom does not, so a listener
+    // here draws for it, outside `act`, which would hold the draw back. If the field dropped its
+    // words before the screen had the new value, that draw wiped what was typed.
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const drawNow = () => flushSync(() => {});
+    // On the form: after the field's own element hears the event, before React does.
+    const form = one("form");
+    form.addEventListener("input", drawNow);
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+        goals,
+        "Run 5k",
+      );
+      // React draws at once for an update made during a keystroke, which it knows by the
+      // window's current event: a browser sets that, happy-dom does not.
+      const typed = new Event("input", { bubbles: true });
+      Object.defineProperty(window, "event", { value: typed, configurable: true });
+      goals.dispatchEvent(typed);
+      Reflect.deleteProperty(window, "event");
+      await new Promise((done) => setTimeout(done, 0));
+    } finally {
+      env.IS_REACT_ACT_ENVIRONMENT = true;
+      form.removeEventListener("input", drawNow);
+    }
+    expect(goals.value).toBe("Run 5k");
     expect(all("[data-slot=field-error]")).toEqual([]);
   });
 
