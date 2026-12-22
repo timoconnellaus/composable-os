@@ -227,11 +227,11 @@ judgement except where the table above gives a source for the choice existing at
 | 9 | Stock in the office | Office | Find a part across the warehouse and vans · Restock a van · Ask for more than a van has · Check a stocktake difference |
 | 10 | Stock in the van | Crew | Receive parts into the van · Send parts to another van · Ask the warehouse for parts |
 | 11 | The storeperson's phone | Storeperson | Load a van from the warehouse · Receive a delivery · Count a van · The warehouse's stock on the phone |
-| 12 | The team: usual hours, timesheets, time off | Office | Usual hours for the week · Add an exception · Approve a timesheet · Approve time off · Go ahead on a TAFE day |
+| 12 | The team: usual hours, timesheets, time off | Office | Usual hours for the week · Add an exception · Approve a timesheet · Approve time off · Set Liam's TAFE day · Go ahead on a TAFE day |
 | 13 | Properties and the settings pages | Office | A property and its repeat fault · Jobs settings · Agencies and builders in one list · An electrician with no agency work · Stock settings · Team settings |
 | 14 | A one-person business on the phone | Owner, alone | One person: a call becomes a booked job · A missed field on a new job · One person: quote on site · One person: invoice and get paid |
 
-60 recordings. Flows 1 to 7 are one job from the first word of it to the money in the bank, in the
+61 recordings. Flows 1 to 7 are one job from the first word of it to the money in the bank, in the
 order the office meets them. Route planning (8) and stock (9 to 11) come after, because a job can
 be run without them and many trades never turn them on. The team and the set-up pages
 follow. Flow 14 is the same job from the call to the money for a business of one, all on the phone.
@@ -1135,7 +1135,7 @@ person, not to a job title, so the owner or the office can have them beside thei
 
 Click-through: `.kim/mockups/trade/walkthrough/12-the-team.html`
 
-Recordings: **Usual hours for the week** · **Add an exception** · **Approve a timesheet** · **Approve time off** · **Go ahead on a TAFE day**
+Recordings: **Usual hours for the week** · **Add an exception** · **Approve a timesheet** · **Approve time off** · **Set Liam's TAFE day** · **Go ahead on a TAFE day**
 
 **Redrawn 22 Dec** (the owner, choice 10): each person has usual hours, and a day that differs is
 an exception. The menu says "Hours" where it said "Roster". These were the Rostering pack's
@@ -1215,6 +1215,36 @@ screens, built for a gym that fills shifts; a trade crew works the same hours ev
 - Fine as drawn.
 
 ---
+
+### Where a TAFE day is set, and the reason for a day not worked (22 Dec, approved by the owner)
+
+The owner approved "Set Liam's TAFE day" and "Go ahead on a TAFE day" on 22 Dec ("Looks right, next", "Yes, looks good").
+
+- **Where it is set.** In the person's usual hours. Change usual hours lists the days not worked under "Days not worked"; each has "+ Add a reason". The reason is optional.
+- **The reasons** (mine, kept short): TAFE, Training, RDO, Other. With no reason the day reads "Not working".
+- **What the reason drives.** The week shows "At TAFE" on that day, the person's usual hours read "Not working · TAFE", the text to them says "Thursdays are marked as TAFE", and the warning says "Liam is usually at TAFE on Thursdays". With no reason the warning says they don't usually work that day.
+- **The warning** is the design system's warning block (the Alert part's warning kind: `--warning-bg`, `--warning-border`, `--warning-foreground`), with its icon, readable in light and dark. The deposit warning over a state's limit uses the same block, and so does any other warning that can be gone past.
+- **Who sees the reason** (my suggestion, not drawn): whoever manages hours, and the person. Crew mates see "Not working" only, because a reason can be private (a medical day, a second job). **Missing**: no rule for this today.
+- **For the owner to decide, not decided here: TAFE pay and hours.** Whether a TAFE day counts as paid hours on the timesheet sent to payroll, or is left off and handled in payroll. Awards generally require an apprentice to be paid for training time, so most businesses will need it counted somewhere. The mock-ups count Liam at 32 h a week and say nothing about pay for Thursday.
+
+### The words, flows 1 to 13 (22 Dec)
+
+Gone through with the `ux-writing` skill and the wording rules (U38 to U41). Words only; no screen works differently.
+
+| Was | Now | Where |
+| --- | --- | --- |
+| Fix the number | Fix the mobile number | 2, a text that failed |
+| An amount | A fixed amount | 1, the deposit on a quote |
+| Approve | Approve time off | 12 |
+| Kind | Type of time off | 12 |
+| Cover | Covered by | 12 |
+| Getting in | Access notes | 1, 13, a property |
+| are told in 5 seconds. | will be told in 5 seconds. | 2, 3, booking and moving a visit |
+| 4 h of it is overtime, in the pay run on Wed 9 Dec. | 4 h of it is overtime. | 12, the timesheet |
+| Something else (a reason) | Other | 12 |
+| Thursdays are down as TAFE | Thursdays are marked as TAFE | 12 |
+
+Listed, not changed (it would change a screen): the heading "What has happened" on a work order may double the History tab.
 
 ## 13. Properties and the settings pages
 

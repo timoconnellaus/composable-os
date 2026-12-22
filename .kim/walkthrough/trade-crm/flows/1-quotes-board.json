@@ -1,0 +1,105 @@
+[
+  {
+    "name": "Sending a quote adds a card",
+    "description": "Jo sends Ruby Chen's quote from the job, and Ruby appears on the Quotes board at Quote sent; the job says where its card is and opens it.",
+    "steps": [
+      {
+        "wait": 2000
+      },
+      {
+        "click": "css:[data-jump='job']",
+        "pause": 2500
+      },
+      {
+        "click": "Send quote",
+        "pause": 3500
+      },
+      {
+        "click": "css:[data-name='open card']",
+        "pause": 6000
+      },
+      {
+        "press": "Escape",
+        "pause": 4000
+      }
+    ]
+  },
+  {
+    "name": "Follow up a quote",
+    "description": "Sophie Laurent's quote has been quiet for 5 days: Jo opens her card, texts her with a saved message and moves the card to Followed up.",
+    "steps": [
+      {
+        "wait": 2000
+      },
+      {
+        "click": "css:[data-jump='board']",
+        "pause": 2000
+      },
+      {
+        "click": "css:[data-name='quiet cards']",
+        "pause": 2000
+      },
+      {
+        "click": "css:[data-card='sophie']",
+        "pause": 3500
+      },
+      {
+        "click": "css:[data-name='text them']",
+        "pause": 2000
+      },
+      {
+        "click": "css:[data-name='saved messages']",
+        "pause": 1500
+      },
+      {
+        "click": "Quote follow-up",
+        "pause": 2500
+      },
+      {
+        "click": "Send",
+        "pause": 2500
+      },
+      {
+        "click": "css:[data-name='back to the card']",
+        "pause": 2500
+      },
+      {
+        "click": "Move to Followed up",
+        "pause": 4000
+      },
+      {
+        "click": "css:[data-name='quiet cards']",
+        "pause": 4000
+      }
+    ]
+  },
+  {
+    "name": "A customer accepts a quote",
+    "description": "Helen Zhou accepts her quote on her phone; her card moves to Accepted by itself and her job is ready to book.",
+    "steps": [
+      {
+        "wait": 2000
+      },
+      {
+        "click": "css:[data-jump='quote']",
+        "pause": 3000
+      },
+      {
+        "click": "Accept quote",
+        "pause": 3000
+      },
+      {
+        "click": "css:[data-jump='board']",
+        "pause": 3500
+      },
+      {
+        "click": "css:[data-card='helen']",
+        "pause": 4000
+      },
+      {
+        "click": "css:[data-name='open job']",
+        "pause": 5000
+      }
+    ]
+  }
+]

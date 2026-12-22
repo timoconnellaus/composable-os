@@ -23,14 +23,14 @@
     "seconds": 17.6,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-22T05:19:41.384Z",
+    "recordedAt": "2026-12-22T06:42:58.943Z",
     "flow": "9a5272986442aa73f3feebb14002ddfbd562da2ffc13a7adeccdab55980fc77a",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/05-a-job-goes-over-the-limit.html": "47a33305a5619bdad93192a238ac7a0705481378e52ca3209a99c4fbc838d893"
+      "mockups/trade/walkthrough/05-a-job-goes-over-the-limit.html": "1fc935cc12c2dbdca67bfa9db500265d3079e1a7b202fca720e08c03431c417c"
     }
   }
 }
