@@ -886,7 +886,8 @@ export const crewDays = defineTool({
     "is booked: the people `bookVisit` and `bookDays` would leave off a visit that starts then. " +
     "Someone with no hours set works every day. Reads only.",
   input: z.object({
-    crewTeamIds: z.array(id).min(1).max(20),
+    // As many as the crews list holds: the week asks about every crew at once.
+    crewTeamIds: z.array(id).min(1).max(200),
     starts: z.array(instant).min(1).max(31).describe("When each day's visit would start"),
     zone: z.string().max(64).optional().describe("An IANA time zone; the deployment's if left out"),
   }),
