@@ -136,6 +136,8 @@ import { suggestionOperations } from "./suggestions.ts";
 import { summaryOperations } from "./summary.ts";
 import { supportOperations } from "./support.ts";
 import { taskOperations } from "./task.ts";
+import { textOperations } from "./text.ts";
+import { textSavedOperations } from "./text-saved.ts";
 import { timedMoveOperations } from "./timed-moves.ts";
 import { todayOperations } from "./today.ts";
 import { trashOperations } from "./trash.ts";
@@ -169,6 +171,8 @@ export const coreOperations = [
   ...inboxOperations,
   ...inboxSettingsOperations,
   ...savedReplyOperations,
+  ...textOperations,
+  ...textSavedOperations,
   ...exportOperations,
   ...recordOperations,
   ...recordVersionOperations,

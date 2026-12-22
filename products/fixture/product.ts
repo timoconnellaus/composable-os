@@ -78,6 +78,8 @@ export const fixture = defineProduct({
         icon: "wrench",
         holds: [
           { screen: "jobs/workOrders" },
+          { screen: "jobs/texts" },
+          { screen: "jobs/savedMessages" },
           { list: "jobs.job" },
           { list: "jobs.visit" },
           { list: "jobs.site" },

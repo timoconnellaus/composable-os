@@ -578,4 +578,48 @@ describe("cos review start and stop", () => {
     expect(stopped.out).toBe(`Review on ${HOST} closed.`);
     expect(state.open()).toBeNull();
   });
+
+  it("on a host that refuses the first call, opens nothing and keeps no sign-in", async () => {
+    const root = checkout();
+    const state = new ReviewState(root);
+    const live = "https://gym.example.com";
+    state.saveAuth(live, {
+      clientId: "c",
+      tokenEndpoint: `${live}/oauth/token`,
+      revocationEndpoint: `${live}/oauth/revoke`,
+      resource: `${live}/mcp`,
+      accessToken: "a",
+      refreshToken: "r",
+      expiresAt: Date.now() + 3600_000,
+    });
+    const host: AgentHost = {
+      call: async () => {
+        throw new HostRefused(
+          "x.feedback.commentList runs only on a test environment, not on a live one",
+          "forbidden",
+        );
+      },
+      close: async () => {},
+    };
+    const revoked: string[] = [];
+    const t = io();
+    const code = await runReview(["start", "--host", live], {
+      io: t.io,
+      env: { CLAUDE_PROJECT_DIR: root },
+      connect: async () => host,
+      fetch: (async (url: string | URL | Request) => {
+        revoked.push(String(url));
+        return new Response(null, { status: 200 });
+      }) as typeof fetch,
+    });
+    expect(code).toBe(1);
+    expect(state.open()).toBeNull();
+    expect(state.auth(live)).toBeNull();
+    expect(state.signedInHosts()).toEqual([]);
+    expect(revoked).toEqual([`${live}/oauth/revoke`]);
+    expect(t.err).toEqual([
+      `Signed out of ${live}.`,
+      "The host refused: x.feedback.commentList runs only on a test environment, not on a live one (forbidden)",
+    ]);
+  });
 });

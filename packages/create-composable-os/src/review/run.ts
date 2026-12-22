@@ -168,8 +168,20 @@ export async function runReview(argv: string[], deps: ReviewDeps): Promise<numbe
         if (!state.auth(address)) {
           await (deps.signIn ?? signIn)(address, state, io, deps.fetch);
         }
-        // A first call proves the connection and the Feedback pack before the review opens.
-        await (await on(address)).call(LIST, { waiting: true });
+        // A first call proves the connection and the Feedback pack before the review opens. A host
+        // that refuses it (a live host refuses the review's tools, ADR 1332) keeps no sign-in
+        // here: its tokens are revoked and forgotten, as `cos review sign-out` does.
+        try {
+          await (await on(address)).call(LIST, { waiting: true });
+        } catch (error) {
+          if (error instanceof HostRefused) {
+            const auth = state.auth(address);
+            if (auth) await revoke(auth, deps.fetch ?? fetch);
+            state.saveAuth(address, null);
+            io.err(`Signed out of ${address}.`);
+          }
+          throw error;
+        }
         state.start({ host: address, startedAt: new Date().toISOString() });
         io.out(`Review open on ${address}.`);
         if (installedEvents(root).length < 2) {

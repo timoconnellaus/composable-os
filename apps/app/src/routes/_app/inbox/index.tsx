@@ -13,8 +13,7 @@ import {
   SelectValue,
 } from "@composable-os/ui/components/select";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { InboxIcon, MessageSquareTextIcon, RotateCwIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { EmptyState, ErrorState } from "#/components/empty-state";
@@ -28,6 +27,7 @@ import {
   conversationWho,
   StatusBadge,
 } from "#/components/inbox/labels";
+import { InboxTabs } from "#/components/inbox/tabs";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime, formatRelative } from "#/lib/format";
 import { useInfiniteOp, useOp } from "#/lib/query";
@@ -57,7 +57,6 @@ export const Route = createFileRoute("/_app/inbox/")({
 
 function InboxPage() {
   const { view = "all" } = Route.useSearch();
-  const navigate = useNavigate({ from: "/inbox/" });
   const [status, setStatus] = useState<StatusFilter>("active");
   const [channel, setChannel] = useState<ConversationChannel | typeof ANY>(ANY);
   const [category, setCategory] = useState<string>(ANY);
@@ -75,7 +74,7 @@ function InboxPage() {
   return (
     <PageLayout
       title="Inbox"
-      description="Email and chat from the people you serve, one conversation each."
+      description="Email, chat and texts from the people you serve."
       actions={
         works ? (
           <Button asChild variant="outline" size="sm">
@@ -86,20 +85,7 @@ function InboxPage() {
           </Button>
         ) : undefined
       }
-      tabs={
-        <Tabs
-          value={view}
-          onValueChange={(next) =>
-            navigate({ search: next === "all" ? {} : { view: next as InboxView }, replace: true })
-          }
-        >
-          <TabsList>
-            <TabsTrigger value="mine">Mine</TabsTrigger>
-            <TabsTrigger value="unassigned">Unassigned</TabsTrigger>
-            <TabsTrigger value="all">All</TabsTrigger>
-          </TabsList>
-        </Tabs>
-      }
+      tabs={<InboxTabs value={view} />}
       toolbar={
         <>
           <Select value={status} onValueChange={(v) => setStatus(v as StatusFilter)}>

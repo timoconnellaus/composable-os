@@ -14,12 +14,27 @@ export function useInboxAccess(): { reads: boolean; works: boolean } {
   };
 }
 
-export function NoInboxAccess({ what = "the inbox" }: { what?: string }) {
+/** Who reads people's texts and who sends them (admins and members, ADR 1320 decision 9). */
+export function useTextsAccess(): { reads: boolean; sends: boolean } {
+  const { navPermissions } = useRouteContext({ from: "/_app" });
+  return {
+    reads: navPermissions.includes("texts:read"),
+    sends: navPermissions.includes("texts:send"),
+  };
+}
+
+export function NoInboxAccess({
+  what = "the inbox",
+  description = "An admin decides who reads and works the shared inbox.",
+}: {
+  what?: string;
+  description?: string;
+}) {
   return (
     <EmptyState
       icon={LockIcon}
       title={`You do not have access to ${what}`}
-      description="An admin decides who reads and works the shared inbox."
+      description={description}
     />
   );
 }

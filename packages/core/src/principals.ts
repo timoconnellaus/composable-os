@@ -148,6 +148,9 @@ export type Role = (typeof ROLES)[number];
  * - `inbox:work` take, assign, close and reopen conversations, write notes and mark one private.
  *   Admins and members.
  * - `inbox:manage` the inbox's settings and shared saved replies. Admins.
+ * - `texts:read` read a person's texts, in and out (stage 98, ADR 1320 decision 9). Admins and
+ *   members; never a viewer, a pack role or an AI caller, and not grantable.
+ * - `texts:send` send a text to one person (`text.send`), a person's own act. Admins and members.
  * - `notes:clients` read notes kept to a client's coaches (level `coaches`) of every client
  *   (stage 56, ADR 0832): how a business's managers read them. Admins by default; grantable,
  *   restricted (never to oneself, never to a pack role's account), and nothing for an AI actor.
@@ -222,6 +225,8 @@ export const PERMISSIONS = [
   "inbox:read",
   "inbox:work",
   "inbox:manage",
+  "texts:read",
+  "texts:send",
   "notes:clients",
   "notes:sensitive",
   "notes:manage",
@@ -259,6 +264,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "people:cards",
     "inbox:read",
     "inbox:work",
+    "texts:read",
+    "texts:send",
   ],
   admin: PERMISSIONS,
 };

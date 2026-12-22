@@ -1364,6 +1364,13 @@ export const personMerge = defineOperation({
         }))
         .where("person_id", "=", merged.id),
     );
+    // Their texts too (ADR 1320 decision 13): one history on the survivor.
+    ctx.write(
+      ctx.db
+        .updateTable("core_text_message")
+        .set({ person_id: survivor.id, updated_at: ctx.now })
+        .where("person_id", "=", merged.id),
+    );
     await queueRepointRelations(ctx, "person", merged.id, survivor.id);
     queueClosePairs(ctx, "person", survivor.id, merged.id);
 

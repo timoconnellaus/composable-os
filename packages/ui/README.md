@@ -31,6 +31,7 @@ What a screen is built from, and the hand-written element each replaces:
 | `button` (`variant="link"`, `ghost`, `size="icon"`) | `<button>` |
 | `table` (`scroll={false}`, ours, in a scroller of its own) | `<table>` |
 | `field` (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`) | a label, its control and its error line in a `div` |
+| `field-need` (`FieldNeed`, ours: the grey word "required" or "optional" inside a `FieldLabel`, after its words) | "(optional)" typed into a label, or an asterisk |
 | `weekly-times` (`WeeklyTimes`, ours: one row per time with its days as buttons; `WeekdayButtons` for the days alone) | a select of days, or a list of days with a time each |
 | `side-dock` (`SideDock` around the page, `DockPanel` in it, ours; an `item-sheet` inside one docks too) | a sheet that hides the list, week or plan it is about: the page narrows instead, and a page under 960px wide gets the sheet |
 | `toggle-group` (`type="single"` or `"multiple"`), `toggle` | a row of buttons whose variant follows what is chosen |
@@ -51,6 +52,17 @@ hand-write in a screen an element one of these holds. `pnpm lint` refuses, in a 
 app, a hand-written `<select>`, `<textarea>`, `<table>`, `<input>` or `<button>`, a `<label>`, an
 error line (`role="alert"`, or words in the destructive colour) or an `aria-pressed` button
 (`scripts/check-shared-parts.mjs`), and a block whose `dependsOn` does not match its imports (`scripts/check-blocks.mjs`).
+
+## Texts
+
+A text is drawn only by `conversation` (`Conversation`, with `MessageBubble`, `ConversationHead`
+and `Chat`) and written only in `message-writer` (`MessageWriter`: emoji, details, saved messages,
+the count, and the line that replaces the box when the person cannot be texted), stage 98,
+ADR 1320. Both draw what they are given: the caller counts with the typed client's `measureText`
+and the host decides every send. A screen places the `web-conversation` block (`PersonTexts`,
+`TextsInbox`, `SavedTexts`, `TextCheck`), which joins them to the host. They were agreed as HTML
+mock-ups and have no part in the design library (`design/parts-checks.json`, `codeOnly`).
+`FieldNeed` (in `field`) is the grey "Required" or "Optional" after a label (screen standard E2).
 
 ## Page widths
 

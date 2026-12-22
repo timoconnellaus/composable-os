@@ -78,3 +78,11 @@ Nothing found loses data, opens a permission, or shows one client or member anot
   pull request.
 - The builder's and the setup screen's look. The owner passes screens.
 - Native twins.
+
+## Landed
+
+- The gym base: pull request #960, on `main` as 03a491ae9 (23 December, just before midnight).
+- The gym's setup: `timoconnellaus/gym-setup-landing`, the setup branch bf07601fa merged onto
+  `main` after #960; its own pull request.
+- The builder's three follow-ups (the kept sign-in token, the restore's check, a published version
+  naming a record in the Trash) come as a pull request of their own.

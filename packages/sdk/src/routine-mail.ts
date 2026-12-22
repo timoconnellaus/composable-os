@@ -17,6 +17,9 @@
 
 import { z } from "zod";
 import { formatClock, formatDay, formatMinor, isTimeZone } from "./display.ts";
+import { TEXT_MAX_SEGMENTS, textForm, textSegments } from "./text-count.ts";
+
+export { TEXT_MAX_SEGMENTS, textForm, textSegments };
 
 /** The host module that sends routine mail, in an automation of a shipped pack only. */
 export const ROUTINE_MAIL_MODULE = "routine-mail";
@@ -69,8 +72,6 @@ export const RECEIPT_DAILY_CAP = 3;
 export const TEXT_SENDER_MAX = 30;
 /** What every text ends with, added by the host. */
 export const TEXT_STOP_LINE = "Reply STOP to stop";
-/** A text is at most two segments, the name and the stop line counted in. */
-export const TEXT_MAX_SEGMENTS = 2;
 /** A push's title and body, at most (it shows on a locked screen). */
 export const PUSH_TITLE_MAX = 60;
 export const PUSH_BODY_MAX = 140;
@@ -678,47 +679,6 @@ export function formatMoney(minor: number, currency: string): string | null {
 
 // ---------------------------------------------------------------------------------------------
 // Text messages: segments, and the words the host wraps around a kind's (ADR 0670)
-
-// The GSM 03.38 alphabet a text is sent in when it can be; the extension table's characters take
-// two units. Anything else sends the whole text in the longer encoding (UCS-2).
-const GSM_BASIC = new Set(
-  "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà",
-);
-const GSM_EXTENDED = new Set("^{}\\[~]|€\f");
-
-/** How a text is sent: its encoding, its length in that encoding's units, and its segments. */
-export function textSegments(value: string): {
-  encoding: "gsm" | "ucs2";
-  units: number;
-  segments: number;
-} {
-  let units = 0;
-  let gsm = true;
-  for (const ch of value) {
-    if (GSM_BASIC.has(ch)) units += 1;
-    else if (GSM_EXTENDED.has(ch)) units += 2;
-    else {
-      gsm = false;
-      break;
-    }
-  }
-  if (gsm) return { encoding: "gsm", units, segments: units <= 160 ? 1 : Math.ceil(units / 153) };
-  const length = value.length;
-  return { encoding: "ucs2", units: length, segments: length <= 70 ? 1 : Math.ceil(length / 67) };
-}
-
-/**
- * A text in the plainest characters that say the same (a dash for an en dash, straight quotes,
- * a space for a no-break space), so one typographic character does not double its cost.
- */
-export function textForm(value: string): string {
-  return value
-    .replace(/[\u2013\u2014\u2212]/g, "-")
-    .replace(/[\u2018\u2019\u201b\u2032]/g, "'")
-    .replace(/[\u201c\u201d\u2033]/g, '"')
-    .replace(/\u2026/g, "...")
-    .replace(/[\u00a0\u2007\u202f]/g, " ");
-}
 
 /** A text as it is sent: the business's name first, the words, and the stop line last. */
 export function wrapText(sender: string, words: string): string {

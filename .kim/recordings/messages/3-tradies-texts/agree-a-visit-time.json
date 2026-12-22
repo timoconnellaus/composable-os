@@ -1,0 +1,45 @@
+{
+  "name": "Agree a visit time",
+  "description": "Jo's first text to a tenant: the two times on offer fill the text, changing one changes it, Amy answers in the same window and Jo books the visit.",
+  "steps": [
+    {
+      "wait": 3500
+    },
+    {
+      "click": "css:[data-name='second time to offer']",
+      "pause": 1800
+    },
+    {
+      "click": "css:.c-menu .c-opt:nth-child(4)",
+      "pause": 3500
+    },
+    {
+      "click": "css:[data-name='send']",
+      "pause": 5500
+    },
+    {
+      "click": "css:[data-name='book the visit']",
+      "pause": 4500
+    }
+  ],
+  "video": {
+    "seconds": 24.7,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-22T01:37:40.804Z",
+    "flow": "204cfce73be3e8e1938af0c519d2d020aca18c9716937325754cffd9158c98cb",
+    "files": {
+      "mockups/messages/3-tradies-texts.html": "7f148c04768bb6aa5a8bbd920ea74da24979e175b13c7e791c9959d13ee541d8",
+      "mockups/messages/base.css": "772e93237d6e4ddfdf8b2c2bdfd9a4410671c7b19cc8533bbdcdb16d80596b05",
+      "mockups/messages/base.js": "1d2e93fcdc9dab5f48c528b92b6c9764532b59a1dbdbd7edaa37716119d72137",
+      "mockups/messages/kit.js": "7a84cd78fbf00818160866090e0c24ae9ecd659eb9ee13e326c0bbbabbbabc7d",
+      "mockups/messages/message-writer.css": "cb81e9de1727a0f9d88add45ff3ebda1959c5047dd73d3b744d534776a4ea350",
+      "mockups/messages/message-writer.js": "4617fdec6f7767f5a5c34e827425f46bb2a39b8e62f7b91097eceef317e61645",
+      "mockups/messages/pages.css": "569faba7dc88e34dd35184009c4c0a07db0f221b5602cb8033700239893cb1e5",
+      "mockups/messages/trade.js": "cb65f0f18a111b5e6eb6c20e90c93ffd47356c4ec1d7203eebad556cb43f4199",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
+    }
+  }
+}

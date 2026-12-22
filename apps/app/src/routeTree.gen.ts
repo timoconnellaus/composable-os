@@ -43,7 +43,9 @@ import { Route as AppDashboardsIndexRouteImport } from './routes/_app/dashboards
 import { Route as AppDashboardsIdRouteImport } from './routes/_app/dashboards/$id'
 import { Route as AppInboxIndexRouteImport } from './routes/_app/inbox/index'
 import { Route as AppInboxIdRouteImport } from './routes/_app/inbox/$id'
+import { Route as AppInboxSavedMessagesRouteImport } from './routes/_app/inbox/saved-messages'
 import { Route as AppInboxSavedRepliesRouteImport } from './routes/_app/inbox/saved-replies'
+import { Route as AppInboxTextsRouteImport } from './routes/_app/inbox/texts'
 import { Route as AppOrdersIndexRouteImport } from './routes/_app/orders/index'
 import { Route as AppOrdersIdRouteImport } from './routes/_app/orders/$id'
 import { Route as AppOrganisationsIndexRouteImport } from './routes/_app/organisations/index'
@@ -270,9 +272,19 @@ const AppInboxIdRoute = AppInboxIdRouteImport.update({
   path: '/inbox/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppInboxSavedMessagesRoute = AppInboxSavedMessagesRouteImport.update({
+  id: '/inbox/saved-messages',
+  path: '/inbox/saved-messages',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppInboxSavedRepliesRoute = AppInboxSavedRepliesRouteImport.update({
   id: '/inbox/saved-replies',
   path: '/inbox/saved-replies',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInboxTextsRoute = AppInboxTextsRouteImport.update({
+  id: '/inbox/texts',
+  path: '/inbox/texts',
   getParentRoute: () => AppRoute,
 } as any)
 const AppOrdersIndexRoute = AppOrdersIndexRouteImport.update({
@@ -602,7 +614,9 @@ export interface FileRoutesByFullPath {
   '/automations/$id': typeof AppAutomationsIdRoute
   '/dashboards/$id': typeof AppDashboardsIdRoute
   '/inbox/$id': typeof AppInboxIdRoute
+  '/inbox/saved-messages': typeof AppInboxSavedMessagesRoute
   '/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
+  '/inbox/texts': typeof AppInboxTextsRoute
   '/orders/$id': typeof AppOrdersIdRoute
   '/organisations/$id': typeof AppOrganisationsIdRoute
   '/people/$id': typeof AppPeopleIdRoute
@@ -694,7 +708,9 @@ export interface FileRoutesByTo {
   '/automations/$id': typeof AppAutomationsIdRoute
   '/dashboards/$id': typeof AppDashboardsIdRoute
   '/inbox/$id': typeof AppInboxIdRoute
+  '/inbox/saved-messages': typeof AppInboxSavedMessagesRoute
   '/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
+  '/inbox/texts': typeof AppInboxTextsRoute
   '/orders/$id': typeof AppOrdersIdRoute
   '/organisations/$id': typeof AppOrganisationsIdRoute
   '/people/$id': typeof AppPeopleIdRoute
@@ -788,7 +804,9 @@ export interface FileRoutesById {
   '/_app/automations/$id': typeof AppAutomationsIdRoute
   '/_app/dashboards/$id': typeof AppDashboardsIdRoute
   '/_app/inbox/$id': typeof AppInboxIdRoute
+  '/_app/inbox/saved-messages': typeof AppInboxSavedMessagesRoute
   '/_app/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
+  '/_app/inbox/texts': typeof AppInboxTextsRoute
   '/_app/orders/$id': typeof AppOrdersIdRoute
   '/_app/organisations/$id': typeof AppOrganisationsIdRoute
   '/_app/people/$id': typeof AppPeopleIdRoute
@@ -882,7 +900,9 @@ export interface FileRouteTypes {
     | '/automations/$id'
     | '/dashboards/$id'
     | '/inbox/$id'
+    | '/inbox/saved-messages'
     | '/inbox/saved-replies'
+    | '/inbox/texts'
     | '/orders/$id'
     | '/organisations/$id'
     | '/people/$id'
@@ -974,7 +994,9 @@ export interface FileRouteTypes {
     | '/automations/$id'
     | '/dashboards/$id'
     | '/inbox/$id'
+    | '/inbox/saved-messages'
     | '/inbox/saved-replies'
+    | '/inbox/texts'
     | '/orders/$id'
     | '/organisations/$id'
     | '/people/$id'
@@ -1067,7 +1089,9 @@ export interface FileRouteTypes {
     | '/_app/automations/$id'
     | '/_app/dashboards/$id'
     | '/_app/inbox/$id'
+    | '/_app/inbox/saved-messages'
     | '/_app/inbox/saved-replies'
+    | '/_app/inbox/texts'
     | '/_app/orders/$id'
     | '/_app/organisations/$id'
     | '/_app/people/$id'
@@ -1392,11 +1416,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppInboxIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/inbox/saved-messages': {
+      id: '/_app/inbox/saved-messages'
+      path: '/inbox/saved-messages'
+      fullPath: '/inbox/saved-messages'
+      preLoaderRoute: typeof AppInboxSavedMessagesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/inbox/saved-replies': {
       id: '/_app/inbox/saved-replies'
       path: '/inbox/saved-replies'
       fullPath: '/inbox/saved-replies'
       preLoaderRoute: typeof AppInboxSavedRepliesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/inbox/texts': {
+      id: '/_app/inbox/texts'
+      path: '/inbox/texts'
+      fullPath: '/inbox/texts'
+      preLoaderRoute: typeof AppInboxTextsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/orders/': {
@@ -1811,7 +1849,9 @@ interface AppRouteChildren {
   AppAutomationsIdRoute: typeof AppAutomationsIdRoute
   AppDashboardsIdRoute: typeof AppDashboardsIdRoute
   AppInboxIdRoute: typeof AppInboxIdRoute
+  AppInboxSavedMessagesRoute: typeof AppInboxSavedMessagesRoute
   AppInboxSavedRepliesRoute: typeof AppInboxSavedRepliesRoute
+  AppInboxTextsRoute: typeof AppInboxTextsRoute
   AppOrdersIdRoute: typeof AppOrdersIdRoute
   AppOrganisationsIdRoute: typeof AppOrganisationsIdRoute
   AppPeopleIdRoute: typeof AppPeopleIdRoute
@@ -1881,7 +1921,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppAutomationsIdRoute: AppAutomationsIdRoute,
   AppDashboardsIdRoute: AppDashboardsIdRoute,
   AppInboxIdRoute: AppInboxIdRoute,
+  AppInboxSavedMessagesRoute: AppInboxSavedMessagesRoute,
   AppInboxSavedRepliesRoute: AppInboxSavedRepliesRoute,
+  AppInboxTextsRoute: AppInboxTextsRoute,
   AppOrdersIdRoute: AppOrdersIdRoute,
   AppOrganisationsIdRoute: AppOrganisationsIdRoute,
   AppPeopleIdRoute: AppPeopleIdRoute,
