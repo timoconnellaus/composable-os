@@ -1671,7 +1671,8 @@ packages/
   ui/                  shared shadcn/ui components and the view-spec renderer
   config/              shared tsconfig, biome and vitest presets
   pdf/                 the PDF writer, no dependencies: a safe core (standard fonts, every text a hex
-                       string), a table layout, the agreement, invoice and receipt renderers (ADRs 0645, 0737)
+                       string, JPEG pictures), a table layout, the agreement, invoice, receipt and
+                       job report renderers (ADRs 0645, 0737, 1670)
   agent-core/, agent-a2ui/, agent-voice/
                        the assistant's general machinery, MIT, no CRM imports (ADR 0350; agent-core is
                        real since stage 17 W1, the others are placeholders for later waves)
