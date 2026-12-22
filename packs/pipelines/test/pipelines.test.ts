@@ -1,0 +1,864 @@
+// Stage 103 step 1: the Pipelines pack in the test host. The host's own half (the follow-ups a
+// step sends, who may be texted) is tested in packages/core; here `followUp.start` and
+// `followUp.stop` are recorded, so each test says which card the pack told the host about.
+import { createTestHost, type TestHostOptions } from "@composable-os/sdk/testing";
+import { describe, expect, it } from "vitest";
+import extension from "../index.ts";
+import { cardGroupKey, stepPlanKey } from "../starters.ts";
+import { quietFor } from "../tools.ts";
+
+type Row = { id: string } & Record<string, unknown>;
+
+const PIPELINE: Row = { id: "pip_1", name: "Enquiries", position: 1 };
+const STEPS: Row[] = [
+  {
+    id: "stp_new",
+    name: "New",
+    pipeline: "pip_1",
+    position: 1,
+    type: "open",
+    movesOn: null,
+    quietDays: 2,
+  },
+  {
+    id: "stp_contacted",
+    name: "Contacted",
+    pipeline: "pip_1",
+    position: 2,
+    type: "open",
+    movesOn: null,
+    quietDays: 5,
+  },
+  {
+    id: "stp_trial",
+    name: "Trial booked",
+    pipeline: "pip_1",
+    position: 3,
+    type: "open",
+    movesOn: "mov_trialBooked",
+    quietDays: 0,
+  },
+  {
+    id: "stp_came",
+    name: "Came to trial",
+    pipeline: "pip_1",
+    position: 4,
+    type: "open",
+    movesOn: "mov_trialAttended",
+    quietDays: 3,
+  },
+  {
+    id: "stp_joined",
+    name: "Joined",
+    pipeline: "pip_1",
+    position: 101,
+    type: "won",
+    movesOn: "mov_joined",
+    quietDays: 0,
+  },
+  {
+    id: "stp_notnow",
+    name: "Not now",
+    pipeline: "pip_1",
+    position: 102,
+    type: "lost",
+    movesOn: null,
+    quietDays: 0,
+  },
+];
+const WIN_BACK: Row[] = [
+  { id: "pip_2", name: "Win back", position: 2 },
+  {
+    id: "stp_ended",
+    name: "Membership ended",
+    pipeline: "pip_2",
+    position: 1,
+    type: "open",
+    movesOn: "mov_membershipEnded",
+    quietDays: 0,
+  },
+  {
+    id: "stp_back",
+    name: "Back",
+    pipeline: "pip_2",
+    position: 101,
+    type: "won",
+    movesOn: "mov_joined",
+    quietDays: 0,
+  },
+];
+// What moves a card, as a gym's setup makes them: the business's words and the signals behind.
+const MOVES: Row[] = [
+  {
+    id: "mov_trialBooked",
+    key: "trialBooked",
+    name: "when they book a free trial class",
+    signals: { items: ["bookings.booked"] },
+    position: 1,
+  },
+  {
+    id: "mov_trialAttended",
+    key: "trialAttended",
+    name: "when they come to their trial class",
+    signals: { items: ["bookings.attended"] },
+    position: 2,
+  },
+  {
+    id: "mov_appointmentBooked",
+    key: "appointmentBooked",
+    name: "when they book an appointment",
+    signals: { items: ["bookings.appointmentBooked"] },
+    position: 3,
+  },
+  {
+    id: "mov_joined",
+    key: "joined",
+    name: "when they start a membership or buy a pass",
+    signals: { items: ["memberships.started", "memberships.passStarted"] },
+    position: 4,
+  },
+  {
+    id: "mov_membershipEnded",
+    key: "membershipEnded",
+    name: "when their membership ends",
+    signals: { items: ["memberships.ended"] },
+    position: 5,
+  },
+];
+const SIGNAL_WORDS: Record<string, string> = {
+  "bookings.booked": "Class booked",
+  "bookings.attended": "Class attended",
+  "bookings.appointmentBooked": "Appointment booked",
+  "memberships.started": "Membership started",
+  "memberships.passStarted": "Pass started",
+  "memberships.ended": "Membership ended",
+  "quotes.accepted": "Quote accepted",
+};
+const SOURCES: Row[] = [
+  { id: "src_walkin", name: "Walk-in", how: "staff", start: "stp_new", position: 1 },
+  { id: "src_referral", name: "Referral", how: "staff", start: null, position: 2 },
+];
+const NOAH: Row = {
+  id: "per_noah",
+  displayName: "Noah Kelly",
+  givenName: "Noah",
+  primaryEmail: "noah@example.com",
+  primaryPhone: "0400 000 001",
+};
+
+function host(extra: Record<string, Row[]> = {}, people: Row[] = [NOAH]) {
+  const followUps: { operation: string; input: Record<string, unknown> }[] = [];
+  const activities: Record<string, unknown>[] = [];
+  let made = 0;
+  const options: TestHostOptions = {
+    records: {
+      person: people,
+      "pipelines.pipeline": [PIPELINE, WIN_BACK[0] as Row],
+      "pipelines.step": [...STEPS, ...(WIN_BACK.slice(1) as Row[])],
+      "pipelines.source": SOURCES,
+      "pipelines.move": MOVES,
+      ...extra,
+    },
+    operations: {
+      "journey.signals": () => ({
+        items: Object.entries(SIGNAL_WORDS).map(([id, label]) => ({
+          id,
+          label,
+          description: null,
+          pack: id.split(".")[0],
+        })),
+      }),
+      "followUp.start": (input) => {
+        followUps.push({ operation: "start", input });
+        return { started: 1 };
+      },
+      "followUp.stop": (input) => {
+        followUps.push({ operation: "stop", input });
+        return { stopped: 0 };
+      },
+      "followUp.forGroups": (input) => ({
+        groups: (input.groups as string[]).map((group) => ({
+          group,
+          next: followUps.some((f) => f.operation === "start" && f.input.group === group)
+            ? { id: "fup_1", kind: "text", dueAt: "2026-12-23T00:00:00.000Z", held: false }
+            : null,
+          coming: 1,
+          replied: false,
+        })),
+        people: [],
+      }),
+      "activity.log": (input) => {
+        activities.push(input);
+        return { id: `act_${activities.length}` };
+      },
+      "activity.listForRecord": (input) => ({
+        items: activities
+          .filter((a) => (a.links as { id: string }[]).some((l) => l.id === input.recordId))
+          .map((a, i) => ({
+            id: `act_${i}`,
+            type: a.type,
+            subject: a.subject ?? null,
+            body: a.body ?? null,
+            payload: {},
+            occurredAt: "2026-12-22T00:00:00.000Z",
+            authorName: "Admin",
+          })),
+      }),
+    },
+  };
+  const test = createTestHost(extension, options);
+  const personRows = () => [...(test.records.get("person")?.values() ?? [])];
+  // People keep their own operations in the host, answered here as the host answers them.
+  Object.assign(options.operations as object, {
+    "person.list": (input: Record<string, unknown>) => {
+      const filter = input.filter as { value: string[] };
+      return { items: personRows().filter((p) => filter.value.includes(p.id)), nextCursor: null };
+    },
+    "person.get": (input: Record<string, unknown>) =>
+      personRows().find((p) => p.id === input.id) ?? null,
+    "person.create": (input: Record<string, unknown>) => {
+      const emails = (input.emails as { email: string }[] | undefined) ?? [];
+      const holder = personRows().find((p) => emails.some((e) => e.email === p.primaryEmail));
+      if (holder) {
+        const error = new Error("Email already belongs to another person") as Error & {
+          code: string;
+          details: unknown;
+        };
+        error.code = "conflict";
+        error.details = { taken: [{ personId: holder.id }] };
+        throw error;
+      }
+      made += 1;
+      const row = { id: `per_new${made}`, displayName: String(input.givenName), ...input };
+      test.records.get("person")?.set(row.id, row);
+      return row;
+    },
+    // A new person and their card in one batch, as the host makes them.
+    "person.createWith": (input: Record<string, unknown>) => {
+      made += 1;
+      const person = { id: `per_new${made}`, ...(input.person as Record<string, unknown>) };
+      test.records.get("person")?.set(person.id, person);
+      const table = test.records.get("pipelines.card") ?? new Map<string, Row>();
+      test.records.set("pipelines.card", table);
+      const id = `crd_new${made}`;
+      table.set(id, {
+        id,
+        person: person.id,
+        status: "open",
+        ...(input.values as Record<string, unknown>),
+      });
+      return { personId: person.id, id };
+    },
+  });
+  return { test, followUps, activities };
+}
+
+/** Something a pack says happened to Noah, as the host tells the pack. */
+const happened = (h: ReturnType<typeof host>, signal: string, record = "rec_1") =>
+  h.test.runAutomation("signalled", {
+    record: { object: "person", id: "per_noah" },
+    signal: { id: signal, record: { object: `${signal.split(".")[0]}.thing`, id: record } },
+  });
+
+const cards = (h: ReturnType<typeof host>) => [
+  ...(h.test.records.get("pipelines.card")?.values() ?? []),
+];
+
+describe("pipelines (test host)", () => {
+  it("passes the contract checks", () => {
+    const { test } = host();
+    expect(test.issues).toEqual([]);
+    expect(test.manifest.objects.card?.unique).toEqual([{ fields: ["person", "pipeline"] }]);
+    expect(test.manifest.objects.card?.stages).toMatchObject({ field: "step", status: "status" });
+  });
+
+  it("names no other pack: no object, signal or word of one kind of business", () => {
+    const { test } = host();
+    const text = JSON.stringify(test.manifest);
+    for (const word of ["bookings.", "memberships.", "trial", "gym", "class booked"]) {
+      expect(text.toLowerCase()).not.toContain(word);
+    }
+    expect(Object.keys(test.manifest.automations ?? {})).toEqual([
+      "cardAdded",
+      "cardMoved",
+      "cardRemoved",
+      "signalled",
+    ]);
+    expect(test.manifest.objects.source?.seed).toBeUndefined();
+  });
+
+  it("adds an enquiry for someone on file and starts the step's follow-ups", async () => {
+    const h = host();
+    const added = await h.test.runTool<{ cardId: string; cardCreated: boolean; step: string }>(
+      "cardAdd",
+      { personId: "per_noah", sourceId: "src_walkin", note: "Asked about mornings" },
+    );
+    expect(added).toMatchObject({ cardCreated: true, step: "New", personCreated: false });
+    const [card] = cards(h);
+    expect(card).toMatchObject({
+      person: "per_noah",
+      pipeline: "pip_1",
+      step: "stp_new",
+      status: "open",
+      source: "src_walkin",
+      note: "Asked about mornings",
+      round: 1,
+      owner: "usr_admin",
+    });
+    expect(h.followUps).toEqual([
+      {
+        operation: "start",
+        input: expect.objectContaining({
+          plan: stepPlanKey("stp_new"),
+          group: cardGroupKey(added.cardId, 1),
+          personId: "per_noah",
+          label: "New",
+          about: "Enquiries",
+          // Someone already on file: the step's first text needs their yes.
+          enquiry: false,
+        }),
+      },
+    ]);
+    expect(h.test.records.get("person")?.get("per_noah")?.["pipelines.sources"]).toEqual([
+      "src_walkin",
+    ]);
+  });
+
+  it("says a card is the person's own enquiry only for a new person staff add, in its first round", async () => {
+    const h = host();
+    const added = await h.test.runTool<{ cardId: string; personCreated: boolean }>("cardAdd", {
+      person: { firstName: "Mia", mobile: "0400 000 001" },
+      pipelineId: "pip_1",
+    });
+    expect(added.personCreated).toBe(true);
+    expect(h.followUps.at(-1)).toMatchObject({
+      operation: "start",
+      input: { group: cardGroupKey(added.cardId, 1), enquiry: true },
+    });
+    // It ends and comes back: a new round, which is not their enquiry again.
+    await h.test.runTool("cardMove", { cardId: added.cardId, stepId: "stp_notnow" });
+    await h.test.runTool("cardMove", { cardId: added.cardId, stepId: "stp_new" });
+    expect(h.followUps.at(-1)).toMatchObject({
+      operation: "start",
+      input: { group: cardGroupKey(added.cardId, 2), enquiry: false },
+    });
+    // Not a person calling: no text without a yes.
+    const byItself = host();
+    await byItself.test.runTool(
+      "cardAdd",
+      { person: { firstName: "Mia", mobile: "0400 000 002" }, pipelineId: "pip_1" },
+      { caller: { kind: "automation", automation: "pipelines.signalled" } as never },
+    );
+    expect(byItself.followUps.at(-1)).toMatchObject({ input: { enquiry: false } });
+  });
+
+  it("keeps one card per person on a pipeline: a second enquiry moves it", async () => {
+    const h = host();
+    await h.test.runTool("cardAdd", { personId: "per_noah", pipelineId: "pip_1" });
+    const again = await h.test.runTool<{ cardCreated: boolean }>("cardAdd", {
+      personId: "per_noah",
+      stepId: "stp_contacted",
+    });
+    expect(again.cardCreated).toBe(false);
+    expect(cards(h)).toHaveLength(1);
+    expect(cards(h)[0]).toMatchObject({ step: "stp_contacted" });
+  });
+
+  it("takes whoever holds the email as the person", async () => {
+    const h = host();
+    const added = await h.test.runTool<{ personId: string; personCreated: boolean }>("cardAdd", {
+      person: { firstName: "Noah", email: "noah@example.com" },
+      sourceId: "src_referral",
+    });
+    // Referral starts nobody on a pipeline: the person is on file with their source only.
+    expect(added).toMatchObject({ personId: "per_noah", personCreated: false, cardId: null });
+    expect(cards(h)).toHaveLength(0);
+  });
+
+  it("refuses a new person with no way to reach them", async () => {
+    const h = host();
+    await expect(
+      h.test.runTool("cardAdd", { person: { firstName: "Mia" }, pipelineId: "pip_1" }),
+    ).rejects.toThrow(/one way to reach them/);
+  });
+
+  it("moves a card by hand, stops at an ending and starts a new round when it comes back", async () => {
+    const h = host();
+    const { cardId } = await h.test.runTool<{ cardId: string }>("cardAdd", {
+      personId: "per_noah",
+      pipelineId: "pip_1",
+    });
+    const moved = await h.test.runTool<{ from: string; moved: boolean }>("cardMove", {
+      cardId,
+      stepId: "stp_contacted",
+    });
+    expect(moved).toMatchObject({ from: "stp_new", moved: true });
+    await h.test.runTool("cardMove", { cardId, stepId: "stp_notnow" });
+    expect(cards(h)[0]).toMatchObject({ status: "lost", movedBy: "hand" });
+    expect(cards(h)[0]?.closedAt).toBeTruthy();
+    await h.test.runTool("cardMove", { cardId, stepId: "stp_new" });
+    expect(cards(h)[0]).toMatchObject({ status: "open", round: 2, closedAt: null });
+    expect(
+      h.followUps.map((f) => [f.operation, f.input.group, f.input.plan ?? f.input.reason]),
+    ).toEqual([
+      ["start", cardGroupKey(cardId, 1), stepPlanKey("stp_new")],
+      ["start", cardGroupKey(cardId, 1), stepPlanKey("stp_contacted")],
+      ["stop", cardGroupKey(cardId, 1), "ended"],
+      ["start", cardGroupKey(cardId, 2), stepPlanKey("stp_new")],
+    ]);
+    // Moving to the step it is on does nothing.
+    const same = await h.test.runTool<{ moved: boolean }>("cardMove", {
+      cardId,
+      stepId: "stp_new",
+    });
+    expect(same.moved).toBe(false);
+    expect(h.followUps).toHaveLength(4);
+  });
+
+  it("refuses a step of another pipeline", async () => {
+    const h = host();
+    const { cardId } = await h.test.runTool<{ cardId: string }>("cardAdd", {
+      personId: "per_noah",
+      pipelineId: "pip_1",
+    });
+    await expect(h.test.runTool("cardMove", { cardId, stepId: "stp_ended" })).rejects.toThrow(
+      /another pipeline/,
+    );
+  });
+
+  it("logs a call, keeps a note and shows both in the card's history", async () => {
+    const h = host();
+    const { cardId } = await h.test.runTool<{ cardId: string }>("cardAdd", {
+      personId: "per_noah",
+      pipelineId: "pip_1",
+    });
+    await h.test.runTool("contactLog", { cardId, kind: "call", words: "Left a voicemail" });
+    await h.test.runTool("cardUpdate", { cardId, note: "Prefers evenings", ownerId: null });
+    expect(cards(h)[0]).toMatchObject({
+      lastContactKind: "call",
+      note: "Prefers evenings",
+      owner: null,
+    });
+    expect(cards(h)[0]?.lastContactAt).toBeTruthy();
+    const read = await h.test.runTool<{
+      card: { person: { name: string; mobile: string }; note: string };
+      history: { kind: string; words: string }[];
+      steps: unknown[];
+    }>("card", { cardId });
+    expect(read.card.person).toMatchObject({ name: "Noah Kelly", mobile: "0400 000 001" });
+    expect(read.history.map((x) => [x.kind, x.words])).toEqual([
+      ["call", "Called: Left a voicemail"],
+      ["note", "Prefers evenings"],
+    ]);
+    expect(read.steps).toHaveLength(6);
+  });
+
+  it("reads the board: steps in order then endings, with every open card", async () => {
+    const h = host();
+    await h.test.runTool("cardAdd", { personId: "per_noah", sourceId: "src_walkin" });
+    const board = await h.test.runTool<{
+      pipelines: { name: string }[];
+      pipeline: { steps: { name: string }[] };
+      cards: { person: { name: string }; source: string; stepId: string }[];
+    }>("board", {});
+    expect(board.pipelines.map((p) => p.name)).toEqual(["Enquiries", "Win back"]);
+    expect(board.pipeline.steps.map((s) => s.name)).toEqual([
+      "New",
+      "Contacted",
+      "Trial booked",
+      "Came to trial",
+      "Joined",
+      "Not now",
+    ]);
+    expect(board.cards).toEqual([
+      expect.objectContaining({
+        person: expect.objectContaining({ name: "Noah Kelly" }),
+        source: "Walk-in",
+        stepId: "stp_new",
+        // What the host has lined up for it, and it reached its step just now: not quiet.
+        next: expect.objectContaining({ kind: "text", held: false }),
+        replied: false,
+        quietDays: null,
+      }),
+    ]);
+    const list = await h.test.runTool<{ items: { name: string; open: number }[] }>("pipelines", {});
+    expect(list.items.map((p) => [p.name, p.open])).toEqual([
+      ["Enquiries", 1],
+      ["Win back", 0],
+    ]);
+  });
+
+  it("saves a pipeline as a whole and refuses to remove a step cards are on", async () => {
+    const h = host();
+    const made = await h.test.runTool<{
+      id: string;
+      steps: { id: string; name: string; type: string }[];
+    }>("pipelineSave", {
+      name: "Online coaching",
+      steps: [{ name: "Enquiry" }, { name: "Plan sent", quietDays: 3 }],
+      ends: [{ name: "Signed up", type: "won", movesOn: "mov_joined" }, { name: "Not a fit" }],
+    });
+    expect(made.steps.map((s) => [s.name, s.type])).toEqual([
+      ["Enquiry", "open"],
+      ["Plan sent", "open"],
+      ["Signed up", "won"],
+      ["Not a fit", "lost"],
+    ]);
+    const [enquiry, planSent, signedUp, notAFit] = made.steps;
+    await h.test.runTool("cardAdd", { personId: "per_noah", stepId: enquiry?.id });
+    const without = {
+      id: made.id,
+      name: "Online coaching",
+      steps: [{ id: planSent?.id, name: "Plan sent", quietDays: 3 }],
+      ends: [
+        { id: signedUp?.id, name: "Signed up", type: "won", movesOn: "mov_joined" },
+        { id: notAFit?.id, name: "Not a fit" },
+      ],
+    };
+    await expect(h.test.runTool("pipelineSave", without)).rejects.toThrow(
+      /Move the cards on Enquiry/,
+    );
+    await h.test.runTool("cardMove", { cardId: cards(h)[0]?.id, stepId: planSent?.id });
+    const saved = await h.test.runTool<{ steps: { name: string }[] }>("pipelineSave", without);
+    expect(saved.steps.map((s) => s.name)).toEqual(["Plan sent", "Signed up", "Not a fit"]);
+  });
+
+  it("removes a step by itself, never from under a card", async () => {
+    const h = host();
+    const made = await h.test.runTool<{ id: string; steps: { id: string; name: string }[] }>(
+      "pipelineSave",
+      {
+        name: "Repairs",
+        steps: [{ name: "Asked" }, { name: "Quoted" }],
+        ends: [{ name: "No go" }],
+      },
+    );
+    const [asked, quoted] = made.steps;
+    await h.test.runTool("cardAdd", { personId: "per_noah", stepId: asked?.id });
+    await expect(h.test.runTool("stepRemove", { stepId: asked?.id })).rejects.toThrow(
+      /Move the cards on Asked/,
+    );
+    expect(await h.test.runTool("stepRemove", { stepId: quoted?.id })).toEqual({ removed: true });
+    const after = await h.test.runTool<{ items: { id: string; steps: { name: string }[] }[] }>(
+      "pipelines",
+      {},
+    );
+    expect(after.items.find((p) => p.id === made.id)?.steps.map((s) => s.name)).toEqual([
+      "Asked",
+      "No go",
+    ]);
+  });
+
+  it("lists sources with where people start, and saves one", async () => {
+    const h = host();
+    const made = await h.test.runTool<{ id: string }>("sourceSave", { name: "Open day" });
+    await h.test.runTool("sourceSave", { id: made.id, startStepId: "stp_new" });
+    const list = await h.test.runTool<{
+      items: { name: string; how: string; startStepId: string | null }[];
+    }>("sources", {});
+    expect(list.items.map((s) => [s.name, s.how, s.startStepId])).toEqual([
+      ["Walk-in", "staff", "stp_new"],
+      ["Referral", "staff", null],
+      ["Open day", "staff", "stp_new"],
+    ]);
+  });
+
+  it("works out a campaign's people from open cards only", async () => {
+    const h = host({}, [NOAH, { id: "per_mia", displayName: "Mia Chen", givenName: "Mia" }]);
+    await h.test.runTool("cardAdd", { personId: "per_noah", pipelineId: "pip_1" });
+    const mia = await h.test.runTool<{ cardId: string }>("cardAdd", {
+      personId: "per_mia",
+      pipelineId: "pip_1",
+    });
+    await h.test.runTool("cardMove", { cardId: mia.cardId, stepId: "stp_notnow" });
+    const found = await h.test.runTool<{ people: { name: string; about: string }[] }>("audience", {
+      pipelineId: "pip_1",
+    });
+    expect(found.people).toEqual([
+      expect.objectContaining({ name: "Noah Kelly", about: "Enquiries: New" }),
+    ]);
+  });
+
+  it("marks a card quiet only after its step's days without contact", () => {
+    const step = { quietDays: 2, type: "open" as const };
+    const card = {
+      stepSince: "2026-12-10T00:00:00.000Z",
+      lastContactAt: null,
+      status: "open" as const,
+    };
+    expect(quietFor(card, step, "2026-12-11T12:00:00.000Z")).toBeNull();
+    expect(quietFor(card, step, "2026-12-13T00:00:00.000Z")).toMatchObject({ days: 3 });
+    // A logged contact, a staff text or a reply each start the count again.
+    expect(
+      quietFor(
+        { ...card, lastContactAt: "2026-12-12T00:00:00.000Z" },
+        step,
+        "2026-12-13T00:00:00.000Z",
+      ),
+    ).toBeNull();
+    expect(
+      quietFor(card, step, "2026-12-13T00:00:00.000Z", { lastReplyAt: "2026-12-12T09:00:00.000Z" }),
+    ).toBeNull();
+    // A step set to Never, and a card that ended, are never quiet.
+    expect(quietFor(card, { quietDays: 0, type: "open" }, "2026-12-30T00:00:00.000Z")).toBeNull();
+    expect(quietFor({ ...card, status: "lost" }, step, "2026-12-30T00:00:00.000Z")).toBeNull();
+  });
+});
+
+describe("pipelines automations (test host)", () => {
+  it("cardAdded lines up the follow-ups of a card made outside the tools, once", async () => {
+    const h = host({
+      "pipelines.card": [
+        { id: "crd_1", person: "per_noah", pipeline: "pip_1", step: "stp_new", status: "open" },
+      ],
+    });
+    const run = await h.test.runAutomation("cardAdded", {
+      record: { object: "pipelines.card", id: "crd_1" },
+    });
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    expect(h.followUps).toHaveLength(1);
+    expect(cards(h)[0]?.stepSince).toBeTruthy();
+    await h.test.runAutomation("cardAdded", { record: { object: "pipelines.card", id: "crd_1" } });
+    expect(h.followUps).toHaveLength(1);
+  });
+
+  it("cardMoved follows a move made on the record itself", async () => {
+    const h = host({
+      "pipelines.card": [
+        {
+          id: "crd_1",
+          person: "per_noah",
+          pipeline: "pip_1",
+          step: "stp_contacted",
+          status: "open",
+          stepSince: "2026-12-01T00:00:00.000Z",
+          followedStep: "stp_new:1",
+          round: 1,
+          movedBy: "itself",
+        },
+      ],
+    });
+    const run = await h.test.runAutomation("cardMoved", {
+      record: { object: "pipelines.card", id: "crd_1" },
+      change: {
+        action: "updated",
+        diff: { step: { before: "stp_new", after: "stp_contacted" } },
+      },
+    });
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    expect(cards(h)[0]).toMatchObject({ movedBy: "hand", followedStep: "stp_contacted:1" });
+    expect(cards(h)[0]?.stepSince).not.toBe("2026-12-01T00:00:00.000Z");
+    expect(h.followUps).toEqual([
+      {
+        operation: "start",
+        input: expect.objectContaining({ plan: stepPlanKey("stp_contacted") }),
+      },
+    ]);
+  });
+
+  it("a class booking moves a card forward to the trial step, never back", async () => {
+    const h = host();
+    const { cardId } = await h.test.runTool<{ cardId: string }>("cardAdd", {
+      personId: "per_noah",
+      pipelineId: "pip_1",
+    });
+    const run = await happened(h, "bookings.booked");
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    expect(cards(h)[0]).toMatchObject({
+      step: "stp_trial",
+      movedBy: "itself",
+      movedWhy: "Class booked",
+    });
+    // Ticked off at the class: on to Came to trial.
+    await happened(h, "bookings.attended");
+    expect(cards(h)[0]).toMatchObject({ step: "stp_came", movedWhy: "Class attended" });
+    // A second booking does not take the card back to Trial booked.
+    await happened(h, "bookings.booked", "rec_2");
+    expect(cards(h)[0]).toMatchObject({ id: cardId, step: "stp_came" });
+  });
+
+  it("a card a signal made is not the person's enquiry: its first text needs a yes", async () => {
+    const h = host();
+    await happened(h, "memberships.ended");
+    expect(cards(h)).toHaveLength(1);
+    expect(h.followUps.at(-1)).toMatchObject({
+      operation: "start",
+      input: { plan: stepPlanKey("stp_ended"), enquiry: false },
+    });
+  });
+
+  it("a signal that lost the race to another never takes the card back", async () => {
+    const h = host();
+    await h.test.runTool("cardAdd", { personId: "per_noah", pipelineId: "pip_1" });
+    // Between this run reading the card on New and writing it, another run (the check-in at
+    // the class) moves it on to Came to trial.
+    const table = h.test.records.get("pipelines.card") as Map<string, Row>;
+    const values = table.values.bind(table);
+    let reads = 0;
+    table.values = () => {
+      const seen = [...values()];
+      reads += 1;
+      if (reads === 2) {
+        const card = seen[0] as Row;
+        table.set(card.id, { ...card, step: "stp_came", movedWhy: "Class attended" });
+      }
+      return seen[Symbol.iterator]() as ReturnType<typeof values>;
+    };
+    const run = await happened(h, "bookings.booked");
+    expect(run.error).toBeNull();
+    expect(reads).toBeGreaterThanOrEqual(3);
+    expect(cards(h)[0]).toMatchObject({ step: "stp_came", movedWhy: "Class attended" });
+  });
+
+  it("deleting a card stops everything lined up for it", async () => {
+    const h = host();
+    const { cardId } = await h.test.runTool<{ cardId: string }>("cardAdd", {
+      personId: "per_noah",
+      pipelineId: "pip_1",
+    });
+    const run = await h.test.runAutomation("cardRemoved", {
+      record: { object: "pipelines.card", id: cardId },
+      change: { action: "deleted", diff: {} },
+    });
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    expect(h.followUps.at(-1)).toEqual({
+      operation: "stop",
+      input: {
+        record: { object: "pipelines.card", id: cardId },
+        reason: "ended",
+        detail: "Card deleted",
+      },
+    });
+  });
+
+  it("a booking starts no card for someone with none", async () => {
+    const h = host();
+    await happened(h, "bookings.booked");
+    expect(cards(h)).toHaveLength(0);
+  });
+
+  it("a membership ends the enquiry as Joined, and its ending starts a win-back card", async () => {
+    const h = host();
+    await h.test.runTool("cardAdd", { personId: "per_noah", pipelineId: "pip_1" });
+    const joined = await happened(h, "memberships.started");
+    expect(joined.error).toBeNull();
+    expect(joined.undeclared).toEqual([]);
+    expect(cards(h)).toHaveLength(1);
+    expect(cards(h)[0]).toMatchObject({ step: "stp_joined", status: "won", movedBy: "itself" });
+    expect(h.followUps.at(-1)).toMatchObject({ operation: "stop" });
+
+    const ended = await happened(h, "memberships.ended");
+    expect(ended.error).toBeNull();
+    expect(ended.undeclared).toEqual([]);
+    const winBack = cards(h).find((c) => c.pipeline === "pip_2");
+    expect(winBack).toMatchObject({ step: "stp_ended", movedWhy: "Membership ended", round: 1 });
+    // The enquiry that ended as Joined stays ended.
+    expect(cards(h).find((c) => c.pipeline === "pip_1")).toMatchObject({ step: "stp_joined" });
+  });
+
+  it("a pass and an appointment move a card too", async () => {
+    const h = host();
+    await h.test.runTool("pipelineSave", {
+      id: "pip_2",
+      name: "Win back",
+      steps: [
+        { id: "stp_ended", name: "Membership ended", movesOn: "mov_membershipEnded" },
+        { name: "Call booked", movesOn: "mov_appointmentBooked" },
+      ],
+      ends: [{ id: "stp_back", name: "Back", type: "won", movesOn: "mov_joined" }],
+    });
+    await h.test.runTool("cardAdd", { personId: "per_noah", pipelineId: "pip_2" });
+    const booked = await happened(h, "bookings.appointmentBooked");
+    expect(booked.error).toBeNull();
+    expect(booked.undeclared).toEqual([]);
+    expect(cards(h)[0]).toMatchObject({ movedWhy: "Appointment booked" });
+    const pass = await happened(h, "memberships.passStarted");
+    expect(pass.error).toBeNull();
+    expect(pass.undeclared).toEqual([]);
+    expect(cards(h)[0]).toMatchObject({ step: "stp_back", status: "won" });
+  });
+
+  it("a business adds what moves a card from a signal another pack declares, and removes it", async () => {
+    const h = host();
+    // Nothing waits for a quote yet: the signal moves nothing.
+    await h.test.runTool("cardAdd", { personId: "per_noah", pipelineId: "pip_1" });
+    await happened(h, "quotes.accepted");
+    expect(cards(h)[0]).toMatchObject({ step: "stp_new" });
+    const made = await h.test.runTool<{ id: string }>("moveSave", {
+      name: "when they accept a quote",
+      signals: ["quotes.accepted"],
+    });
+    await expect(
+      h.test.runTool("moveSave", { name: "x", signals: ["Not A Signal"] }),
+    ).rejects.toThrow();
+    const pipeline = await h.test.runTool<{ steps: { id: string; name: string }[] }>(
+      "pipelineSave",
+      {
+        name: "Quotes",
+        steps: [{ name: "Quote sent" }, { name: "Accepted", movesOn: made.id }],
+        ends: [{ name: "Lost" }],
+      },
+    );
+    await h.test.runTool("cardAdd", { personId: "per_noah", stepId: pipeline.steps[0]?.id });
+    const run = await happened(h, "quotes.accepted");
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    expect(cards(h).find((c) => c.step === pipeline.steps[1]?.id)).toMatchObject({
+      movedBy: "itself",
+      movedWhy: "Quote accepted",
+    });
+    const listed = await h.test.runTool<{ items: { name: string; signals: string[] }[] }>(
+      "moves",
+      {},
+    );
+    expect(listed.items.at(-1)).toMatchObject({
+      name: "when they accept a quote",
+      signals: ["quotes.accepted"],
+    });
+    // In use by a step: not removed until the step names another.
+    await expect(h.test.runTool("moveRemove", { id: made.id })).rejects.toThrow(/Accepted uses it/);
+    await h.test.runTool("pipelineSave", {
+      id: (pipeline as unknown as { id: string }).id,
+      name: "Quotes",
+      steps: pipeline.steps.slice(0, 2).map((s) => ({ id: s.id, name: s.name })),
+      ends: [{ id: pipeline.steps[2]?.id, name: "Lost" }],
+    });
+    expect(await h.test.runTool("moveRemove", { id: made.id })).toEqual({ removed: true });
+  });
+
+  it("lists the templates a product's setup made, for a pipeline to start from", async () => {
+    const h = host({
+      "pipelines.template": [
+        {
+          id: "tpl_1",
+          name: "Quotes",
+          position: 1,
+          outline: {
+            steps: [
+              {
+                name: "Quote sent",
+                ownMatter: true,
+                followUps: [{ after: 2880, kind: "text", words: "Did you get our quote?" }],
+              },
+              { name: "Accepted", move: "quoteAccepted" },
+            ],
+            ends: [{ name: "Lost", type: "lost" }],
+          },
+        },
+      ],
+    });
+    const list = await h.test.runTool<{ items: unknown[] }>("templates", {});
+    expect(list.items).toMatchObject([
+      {
+        id: "tpl_1",
+        name: "Quotes",
+        steps: [{ name: "Quote sent", ownMatter: true }, { move: "quoteAccepted" }],
+        ends: [{ name: "Lost", type: "lost" }],
+      },
+    ]);
+  });
+});

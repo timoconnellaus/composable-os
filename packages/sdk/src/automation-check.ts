@@ -175,6 +175,9 @@ export function triggerObject(trigger: AutomationManifest["trigger"]): string | 
     // The synced email or meeting (an activity) is the trigger record.
     case "syncEvent":
       return "activity";
+    // The Person the signal is about.
+    case "signal":
+      return "person";
     default:
       return null;
   }
@@ -466,6 +469,18 @@ export function checkAutomation(
         contract(
           "permissions.read",
           `Automation ${name} runs on synced activities: add "activity" to permissions.read`,
+        );
+      }
+      break;
+    case "signal":
+      if (trigger.signals && new Set(trigger.signals).size !== trigger.signals.length) {
+        contract(`${path}.trigger.signals`, "List each signal once");
+      }
+      // What happened to a Person is told only to code that may read People.
+      if (!canRead("person")) {
+        contract(
+          "permissions.read",
+          `Automation ${name} runs on what happens to people: add "person" to permissions.read`,
         );
       }
       break;

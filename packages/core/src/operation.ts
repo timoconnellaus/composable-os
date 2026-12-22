@@ -299,6 +299,11 @@ export interface HandlerContext {
    */
   readonly intake?: IntakeRuntime;
   /**
+   * The host's address lookup (ADR 1690), given only to the `address.*` operations' handlers.
+   * Absent: this host has none, and every address is typed by hand.
+   */
+  readonly addresses?: import("./addresses/lookup.ts").AddressLookup;
+  /**
    * On a customer's or the public's call to a `hostInternal` core operation: the pack tool whose
    * run made the call (ADR 0414), from the runner, never from the input.
    */

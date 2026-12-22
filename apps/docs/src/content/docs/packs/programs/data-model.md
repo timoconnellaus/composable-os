@@ -94,7 +94,7 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | Listed in | the menu, in its suggested place |
 | Suggested place | `programs`, position 21 |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`publishable`](/reference/behaviours/#publishable), [`unique`](/reference/behaviours/#unique) |
-| Indexes | `kind`; `person`; `classType`; `library` |
+| Indexes | `kind`; `person`; `classType`; `library`; `client` |
 
 ### Fields
 
@@ -104,11 +104,17 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | `kind` | `select` | Kind | yes | one of `class`, `client`, `course`; default `"client"` |   |
 | `person` | `relation` | For |   | to `person` | Whose program it is, for a client program written for one person. Left empty, a client program is one to reuse: it can be given to several people unchanged. |
 | `classType` | `relation` | Class |   | to `bookings.classtype` | The class a class program is written for. |
+| `client` | `relation` | Client |   | to `programs.client` | The client it is written for: one person or a small group. Its sessions follow the working copy, with no Publish. |
 | `theme` | `text` | Theme |   |   |   |
 | `sessionsPerWeek` | `number` | Sessions a week |   | min 1; max 7 | Online: how the sessions' suggested days are spread from the day a person joins. |
 | `where` | `select` | Where |   | one of `home`, `gym` |   |
 | `startLevel` | `select` | Starting level |   | one of `pick`, `test`, `first` | Online: how each person's starting level on a progression is set. A test on day 1 comes with assessments. |
 | `sameSession` | `boolean` | Same session every day |   |   | A class program: every class of the week runs session 1, whatever number its timetable line names. |
+| `inTurn` | `boolean` | Next session every class |   |   | A class program: its sessions are one list, and each class of the week takes the next, starting again after the last. Never on with Same session every day. |
+| `starts` | `select` | Starts |   | one of `join`, `date`, `rule` | Online: when each person starts. Their first day (the day they get it), one date for everyone, or so long before or after a date of theirs. |
+| `startsOn` | `date` | Start date |   |   | Online, starting on a date: the day everyone starts. |
+| `startRule` | `document` | Start rule |   |   | Online, starting before or after a date: { n, unit: days\|weeks, side: before\|after, from: gym\|got\|finish\|own, program?, own?, late: fit\|first }. From the day they joined the gym, got the program, finished another program (program), or a date kept for them by name (own, such as Competition). |
+| `after` | `relation` | Next program |   | to `programs.program` | Online: the program each person goes on to when they finish this one. |
 | `copiedFrom` | `relation` | Copied from |   | to `programs.program` |   |
 | `library` | `boolean` | In the program library |   |   | A named program to start others from, or to give to several people as it is. |
 | `guidance` | `longText` | Guidance for coaches |   |   | For whoever runs it. Never shown to members. |
@@ -120,6 +126,8 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 
 - `person` → `person`
 - `classType` → `bookings.classtype`
+- `client` → `programs.client`
+- `after` → `programs.program`
 - `copiedFrom` → `programs.program`
 
 ### Behaviour declarations
@@ -147,7 +155,8 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
       "sessionsPerWeek",
       "where",
       "startLevel",
-      "sameSession"
+      "sameSession",
+      "inTurn"
     ],
     "pinnedBy": {
       "object": "assignment",
@@ -174,6 +183,81 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 
 </details>
 
+## Client (`programs.client`)
+
+Someone a coach writes programs for: one person, or a small group that trains together on one program. Holds the days they train.
+
+|  |  |
+| --- | --- |
+| Plural | Clients |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   | The person's name, or the group's. |
+| `people` | `relation` | People | yes | to `person`, many | Who it is: one person, or each person of a small group. |
+| `days` | `multiSelect` | Training days |   | one of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` | The days they train. Their program's sessions fall on these days, in order. Empty: the sessions are numbered and done in order, whenever they train. |
+| `sessionsPerWeek` | `number` | Sessions a week |   | min 1; max 7 | How many sessions a week a new program of theirs starts with. |
+
+### Relations
+
+- `people` → `person` (many)
+
+## Date (`programs.keydate`)
+
+A date kept for a person, by name: a competition, a holiday. An online program may start a number of days or weeks before or after it.
+
+|  |  |
+| --- | --- |
+| Plural | Dates |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `person` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   | What the date is: Competition. |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `date` | `date` | Date | yes |   |   |
+
+### Relations
+
+- `person` → `person`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "name"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "name",
+      "date"
+    ],
+    "write": []
+  }
+}
+```
+
+</details>
+
 ## Assignment (`programs.assignment`)
 
 A published version of a program given to a person or to a class type from a start date: its dated sessions are made from that version and keep it.
@@ -185,7 +269,7 @@ A published version of a program given to a person or to a class type from a sta
 | Listed in | the menu, in its suggested place |
 | Suggested place | `programs`, position 22 |
 | Behaviours | [`team`](/reference/behaviours/#team), [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer), [`signedIn`](/reference/behaviours/#signedin) |
-| Indexes | `person, state`; `kind, state`; `classType, state`; `program`; `coach, state` |
+| Indexes | `person, state`; `kind, state`; `classType, state`; `program`; `coach, state`; `client, state` |
 
 ### Fields
 
@@ -197,16 +281,23 @@ A published version of a program given to a person or to a class type from a sta
 | `kind` | `select` | For |   | one of `personal`, `class`; read-only | A person's own, or a class type's (read by every signed-in member). |
 | `person` | `relation` | Person |   | to `person` |   |
 | `classType` | `relation` | Class type |   | to `bookings.classtype` |   |
+| `client` | `relation` | Client |   | to `programs.client`; read-only | The client whose program this is. Its sessions that are not done follow the program as it is changed, with no Publish. |
 | `startDate` | `date` | Starts | yes |   |   |
 | `endDate` | `date` | Ends |   |   |   |
 | `sessionCount` | `number` | Sessions |   | min 0; read-only |   |
 | `weekly` | `boolean` | Runs by session number |   | read-only | A class program in its class type's queue: each weekly class runs the session its timetable line names, from the start week until the next program starts. |
 | `sameSession` | `boolean` | Same session every day |   | read-only |   |
+| `inTurn` | `boolean` | Next session every class |   | read-only |   |
+| `turnNumbers` | `text` | Session numbers in turn |   | read-only |   |
 | `numbered` | `boolean` | Done in order |   | read-only |   |
 | `startLevel` | `select` | Starting level |   | one of `pick`, `test`, `first`; read-only |   |
-| `state` | `select` | State |   | one of `generating`, `active`, `ended`, `cancelled` |   |
+| `state` | `select` | State |   | one of `generating`, `waiting`, `starting`, `active`, `ended`, `cancelled` |   |
 | `assignedBy` | `user` | Assigned by |   |   |   |
 | `assignedByName` | `text` | Assigned by |   |   |   |
+| `waitingOn` | `select` | Waiting for |   | one of `own`, `finish`, `gym`; read-only |   |
+| `claimedOn` | `date` | Being started on |   | read-only | The gym's day a run took this entry to start it; tried again from the next. |
+| `startingFrom` | `date` | Started from |   | read-only | The gym's day it was first taken to be started: a later try gives the program from the same day, so it is the same program given, not a second. |
+| `waitingName` | `text` | Waiting for (name) |   | read-only | The date's name (Competition), or the other program's title. |
 | `coach` | `user` | Coach |   | a person's to change | Who looks after this client on it. With the coach role, they see and log this person's training while it is active, and no one else's. A person chooses it: anyone else's change waits for a person. |
 
 ### Relations
@@ -214,6 +305,7 @@ A published version of a program given to a person or to a class type from a sta
 - `program` → `programs.program`
 - `person` → `person`
 - `classType` → `bookings.classtype`
+- `client` → `programs.client`
 
 ### Behaviour declarations
 
@@ -244,6 +336,27 @@ A published version of a program given to a person or to a class type from a sta
         ]
       },
       {
+        "from": "generating",
+        "to": "waiting",
+        "by": [
+          "staff"
+        ]
+      },
+      {
+        "from": "waiting",
+        "to": "starting",
+        "by": [
+          "staff"
+        ]
+      },
+      {
+        "from": "starting",
+        "to": "waiting",
+        "by": [
+          "staff"
+        ]
+      },
+      {
         "from": "active",
         "to": "ended",
         "by": [
@@ -254,6 +367,8 @@ A published version of a program given to a person or to a class type from a sta
       {
         "from": [
           "generating",
+          "waiting",
+          "starting",
           "active"
         ],
         "to": "cancelled",
@@ -277,7 +392,10 @@ A published version of a program given to a person or to a class type from a sta
       "numbered",
       "startLevel",
       "weekly",
-      "sameSession"
+      "sameSession",
+      "inTurn",
+      "waitingOn",
+      "waitingName"
     ],
     "write": []
   },
@@ -291,7 +409,8 @@ A published version of a program given to a person or to a class type from a sta
       "endDate",
       "state",
       "weekly",
-      "sameSession"
+      "sameSession",
+      "inTurn"
     ],
     "when": {
       "field": "kind",

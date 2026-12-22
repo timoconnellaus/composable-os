@@ -102,7 +102,7 @@ export function classesProps(
         return {
           id: klass.id,
           title: timeAndTitle(klass),
-          lengthAndCoach: lengthAndCoach(klass, klass.staffMember?.name),
+          lengthAndCoach: lengthAndCoach(klass, klass.staffMember?.name, klass.stream?.name),
           status: statusOf(klass, bookings),
           // A status draws quiet or strong, never both.
           hasStatus: !mine,

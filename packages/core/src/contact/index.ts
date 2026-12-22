@@ -96,8 +96,10 @@ export async function recordFromForm(
     channel: ContactChannel;
     yes: boolean;
     wording: string;
-    how: "form" | "checkout";
+    /** `staff_on_request`: a staff member filled the form in with the person's answer. */
+    how: "form" | "checkout" | "staff_on_request";
     at: string;
+    byId?: string | null;
   },
 ) {
   const wording = answer.wording.trim();
@@ -114,6 +116,16 @@ export async function recordFromForm(
     value: answer.yes ? "yes" : "no",
     how: answer.how,
     at: answer.at,
+    byId: answer.byId ?? null,
     wording,
   });
 }
+
+export {
+  OFFERS_HOW_WORDS,
+  type OffersAnswer,
+  offersAnswers,
+  offersChoice,
+  offersYesCounts,
+  recordFromTerms,
+} from "./offers.ts";

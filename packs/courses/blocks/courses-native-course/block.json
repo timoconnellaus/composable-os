@@ -6,6 +6,7 @@
   "files": ["course-screen.tsx", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {
+    "@composable-os/client": "*",
     "@composable-os/pack-courses": "*"
   },
   "noPurchase": true

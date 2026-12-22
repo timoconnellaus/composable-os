@@ -105,6 +105,7 @@ export function parseBespokeProduct(value: unknown): Product | string {
     return "its menu's without is not a list";
   const platform = platformProblems(menu.platform);
   if (platform[0]) return `its menu's platform: ${platform[0]}`;
+  if (product.words !== undefined && !isRecord(product.words)) return "its words are not a map";
   // Its glossary gives words only for the platform's terms (stage 78 step 10, ADR 1400).
   const glossaryIssue = glossaryIssues(product.glossary)[0];
   if (glossaryIssue) return `its glossary is refused: ${glossaryIssue}`;

@@ -13,6 +13,7 @@ import {
   MAX_SESSION_BLOCKS,
   removeBlocks,
   sameAs,
+  sessionSaveName,
   setsApart,
   undoDelete,
   withAdded,
@@ -23,10 +24,13 @@ import { type Block, LAYOUT_SCHEMA, type Layout, LIBRARY_SCHEMA } from "../layou
 import {
   alreadyIn,
   lettered,
+  libraryState,
+  markedFromLibrary,
   matchRank,
   sameExercises,
   sameWritten,
   withoutLoads,
+  withoutMark,
 } from "../library.ts";
 
 const STAFF = { kind: "staff", userId: "usr_coach", name: "Coach Sam" } as const;
@@ -626,5 +630,65 @@ describe("Undo of a library item's delete (review 2, finding 6)", () => {
       undoDelete(() => Promise.reject(Object.assign(new Error(taken), { code: "conflict" }))),
     ).resolves.toBe(taken);
     await expect(undoDelete(() => Promise.reject({}))).resolves.toBe("Couldn't bring it back.");
+  });
+});
+
+describe("the name a session is saved under (stage 101)", () => {
+  it("is its own name when it has one, else the program's name and its number", () => {
+    expect(sessionSaveName("Strength at home", { name: "Chest and shoulders" }, 1)).toBe(
+      "Chest and shoulders",
+    );
+    expect(sessionSaveName("Strength at home", {}, 2)).toBe("Strength at home 2");
+    expect(sessionSaveName("Strength at home", { name: "  " }, 3)).toBe("Strength at home 3");
+  });
+});
+
+describe("a block that came from the library (stage 101)", () => {
+  const block = (reps: number, load?: number): Block =>
+    ({
+      label: "A",
+      name: "Strength",
+      items: [
+        {
+          kind: "all",
+          label: "A1",
+          exercises: [
+            {
+              exercise: "ex_squat",
+              sets: [{ kind: "reps", reps, ...(load ? { load } : {}) }],
+            },
+          ],
+        },
+      ],
+    }) as unknown as Block;
+
+  it("says nothing unless it was added from the library or saved to it", () => {
+    expect(libraryState(block(5))).toBeNull();
+  });
+
+  it("reads Library as it was added, wherever it sits and whatever kilograms a person's program adds", () => {
+    const [added] = markedFromLibrary([block(5)]);
+    if (!added) throw new Error("no block");
+    expect(libraryState(added)).toBe("library");
+    // Its letter is the session's, and a client's kilograms are theirs: neither is a change.
+    const moved = { ...added, label: "C", items: added.items.map((i) => ({ ...i, label: "C1" })) };
+    expect(libraryState(moved)).toBe("library");
+    expect(libraryState({ ...block(5, 60), library: added.library as string })).toBe("library");
+  });
+
+  it("reads changed once its sets or its name are written over", () => {
+    const [added] = markedFromLibrary([block(5)]);
+    if (!added) throw new Error("no block");
+    expect(libraryState({ ...block(8), library: added.library as string })).toBe("changed");
+    expect(libraryState({ ...added, name: "Heavy day" })).toBe("changed");
+  });
+
+  it("is kept out of what the library holds and compares, and is a field the layout accepts", () => {
+    const [added] = markedFromLibrary([block(5)]);
+    if (!added) throw new Error("no block");
+    expect(withoutMark([added])).toEqual([block(5)]);
+    expect(sameWritten([added], [block(5)])).toBe(true);
+    const layout = { weeks: [{ sessions: [{ day: 1, blocks: [added] }] }] };
+    expect(validateDocument(LAYOUT_SCHEMA, layout).ok).toBe(true);
   });
 });

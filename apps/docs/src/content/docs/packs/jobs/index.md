@@ -43,7 +43,8 @@ roster as everyone's shifts.
   Scheduled, In progress, Complete, Signed off, Invoiced, Paid, Lost, Cancelled) and **Projects**
   (Planning, In progress, Review, Done, Cancelled).
 - **Site** (`jobs.site`): where the work is: an address, its customer and any hazards the crew
-  should know of. It keeps no access codes.
+  should know of. It keeps no access codes. The address is typed once, in the one address field,
+  which suggests addresses as they are typed (ADR 1690).
 - **Visit type** (`jobs.visittype`): a kind of visit (Site visit, Electrical, Plumbing, Clean): its
   usual length, the checklist each person on it ticks, and what someone must be qualified for.
 - **Visit** (`jobs.visit`): one booked time at a job's site, with an arrival window for the customer

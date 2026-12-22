@@ -146,3 +146,43 @@ N years on a date, fixed on the calendar from `from`, and a length in days (`len
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are.
+
+## Amended 2026-12-22 (stage 102): a preview, no confirm when nothing booked moves, and a swapped weekday
+
+Three changes to how a series is changed.
+
+- **A weekday swapped for another moves the record.** When a change takes as many weekdays out of
+  a week as it puts in (Tuesday for Thursday), each week's record moves to the new day, in order,
+  with everything that follows it (a class's bookings), and its date's key moves with it. Before,
+  the old day's record was cancelled or removed and the new day's made, so a booked class lost
+  its bookings. A record does not move when the new day is before the date the change applies
+  from, already has a record, is closed or has passed: then the old rule holds (cancelled or
+  removed, and the new day made). A weekday dropped with none joining still cancels.
+- **`recurring.change { preview }`** writes nothing: it is refused with rule `recurring_preview`,
+  the count, the followers and the records with places taken that would move or be cancelled (each
+  moved one with the date it goes `to`), an empty list when there are none. A screen shows it
+  before the person confirms.
+- **`confirm` is optional on `recurring.change`.** A change from a date that moves or cancels
+  nothing with places taken is made without it; any other is refused with the count, as
+  `record.update` refuses it.
+
+A pack calls `recurring.*` on its own objects without listing it: the operation is granted by the
+object it names, as `record.*` is.
+
+## Amended 2026-12-22 (stage 102): `recurring.split`, weekdays given a series of their own
+
+Changing the time of one weekday of a series that is on several (Monday's class to 7:00, the
+others staying at 6:00) needs a second series. Dropping the weekday and making a series for it
+cancelled that weekday's booked records. `recurring.split { object, id, weekdays, values, from,
+preview, confirm }` does both in one batch: the series loses the weekdays named, a new series is
+made from `values` (as many weekdays as leave), and each week's record on a leaving day becomes
+the new series' record of that week: its link, its date's key, its times and copied fields are
+the new series', and everything that follows it stays. A record changed by hand keeps its own
+times and goes too. A record whose new day is closed, has passed or is before `from` is cancelled
+or removed as a dropped day's is. It previews, counts and is confirmed as `recurring.change` is,
+and is granted and approved as it is (a human-only field among `values` waits for a person).
+The new series' first date must be on or after `from` (refused otherwise, reason `first_date`):
+one that started earlier would make the leaving days a second time beside the records that stay
+with the first series before `from` (the review, 2026-12-22). The operation does not check that
+the new series keeps the old one's other fields; whoever may write the series could change them
+with `record.update` too.

@@ -603,7 +603,20 @@ export default defineExtension({
           description: "How the office knows it: the street address, or a name.",
         },
         customer: { type: "relation", label: "Customer", to: "person" },
-        line1: { type: "text", label: "Address" },
+        // One address, drawn as the one address field (ADR 1690): this is its first line, and
+        // the fields below are its other parts.
+        line1: {
+          type: "text",
+          label: "Address",
+          format: "address",
+          addressFields: {
+            line2: "line2",
+            city: "suburb",
+            region: "region",
+            postalCode: "postcode",
+            country: "country",
+          },
+        },
         line2: { type: "text", label: "Address line 2" },
         suburb: { type: "text", label: "Suburb or town" },
         region: { type: "text", label: "State or region" },

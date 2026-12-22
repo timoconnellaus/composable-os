@@ -43,6 +43,7 @@ export {
   loadAccountingSettings,
   loadMapping,
 } from "./accounting/settings.ts";
+export * from "./addresses/lookup.ts";
 export * from "./adjudicator/agreement.ts";
 export * from "./adjudicator/review.ts";
 export * from "./adjudicator/reviewers.ts";
@@ -125,6 +126,7 @@ export * from "./build/preview.ts";
 export * from "./build/reverse.ts";
 export * from "./build/tools.ts";
 export * from "./caller-address.ts";
+export * from "./campaigns/index.ts";
 export * from "./capacity/claimants.ts";
 export * from "./capacity/holds.ts";
 export * from "./capacity/index.ts";
@@ -202,6 +204,7 @@ export * from "./fields/index.ts";
 export * from "./fields/places.ts";
 export * from "./filter.ts";
 export { PAYOUT_CALLS_PER_RUN } from "./finance/payout-sync.ts";
+export * from "./follow-ups/index.ts";
 export * from "./gate.ts";
 export * from "./guesses.ts";
 export * from "./http/index.ts";

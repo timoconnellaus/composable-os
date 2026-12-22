@@ -108,8 +108,11 @@ const MEMBER_ELSE = [
   "programs/bank",
   "programs/builder",
   "programs/client",
+  // A coach's clients, and the online programs (stage 101).
+  "programs/clients",
   // The class plan and the library of blocks and sessions (stage 100).
   "programs/library",
+  "programs/online",
   "programs/plan",
 ];
 

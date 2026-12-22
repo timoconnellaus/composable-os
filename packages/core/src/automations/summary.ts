@@ -342,6 +342,16 @@ function triggerPhrase(trigger: Trigger, labels: Labels): Text {
       else if (from === "organisation") out.t(" with a known ").b("Organisation");
       return out;
     }
+    case "signal": {
+      const signals = trigger.signals ?? [];
+      if (!signals.length) return out.t("When something a pack names happens to a ").b("Person");
+      out.t("When a ").b("Person").t(" has ");
+      signals.forEach((signal, i) => {
+        if (i > 0) out.t(i === signals.length - 1 ? " or " : ", ");
+        out.b(signal);
+      });
+      return out;
+    }
   }
 }
 
@@ -798,6 +808,13 @@ function triggerNode(trigger: Trigger, labels: Labels): DiagramNode {
           trigger.from && trigger.from !== "either"
             ? `Only with a known ${trigger.from}`
             : "Linked to a known person or organisation",
+      });
+    case "signal":
+      return node({
+        ...base,
+        text: `Person · ${trigger.signals?.length ? trigger.signals.map(() => "{code}").join(" or ") : "anything a pack names"}`,
+        code: [...(trigger.signals ?? [])],
+        detail: "What installed packs say happened to a person",
       });
   }
 }

@@ -126,8 +126,10 @@ function readProblems(object: ObjectDefinition, key: ReadDeclarationKey): string
 export interface Condition {
   /** The column of this object tested, or that points to the record tested. */
   readonly column: string;
-  /** The values tested (empty for `public`). */
+  /** The values tested (empty for `public` and for `is`). */
   readonly values: readonly string[];
+  /** A tick box of the record itself: ticked, or not ticked (empty included). */
+  readonly is?: boolean;
   /** With `via`: the pointed-to object's view and its tested column. */
   readonly via?: { readonly source: string; readonly column: string };
   /**
@@ -169,6 +171,14 @@ function resolveOne(
   depth: number,
 ): Condition | string {
   const fieldOf = (o: ObjectDefinition, name: string) => o.fields.find((f) => f.name === name);
+  if (when.is !== undefined) {
+    // A tick box of the record itself (staff-only class types are not the public's).
+    const own = when.field === undefined ? undefined : fieldOf(object, when.field);
+    if (when.via !== undefined || when.in || own?.fieldType !== "boolean" || !own.column) {
+      return `${key}.when.is: "${when.field}" must be a boolean field of ${object.name}, alone`;
+    }
+    return { column: own.column, values: [], is: when.is };
+  }
   if (when.via === undefined) {
     const own = when.field === undefined ? undefined : fieldOf(object, when.field);
     if (own?.fieldType !== "select" || !own.column || !when.in) {

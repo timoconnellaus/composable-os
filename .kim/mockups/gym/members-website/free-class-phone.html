@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en" data-brand="Gym" class="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book a free class, phone click-through</title>
+<meta name="kim-frame" content="phone">
+<link rel="stylesheet" href="../../shared/css/a4536ab9586388bb.css">
+<link rel="stylesheet" href="../../shared/css/a58bb3260c40fd39.css">
+<style>
+/* The gym's website, a visitor's phone. One free class per person: pick a class, leave a name
+   and a mobile, book with no card. Not built: drawn for the owner to see first. */
+html,body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-sans);font-size:15px;line-height:1.45}
+*{box-sizing:border-box}
+.top{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border)}
+.brand{font-weight:600;letter-spacing:-.01em}
+.top a{font-size:14px;color:var(--muted-foreground);text-decoration:none}
+main{padding:20px 16px 40px;display:grid;gap:20px}
+h1{font-size:22px;line-height:1.2;margin:0;letter-spacing:-.02em;font-weight:600}
+.sub{color:var(--muted-foreground);font-size:14px;margin:6px 0 0}
+h2{font-size:14px;font-weight:600;margin:0 0 8px}
+.list{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--card)}
+.row{display:flex;gap:12px;align-items:center;width:100%;padding:12px 14px;border:0;border-top:1px solid var(--border);background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:60px}
+.row:first-child{border-top:0}
+.row[disabled]{cursor:default;color:var(--muted-foreground)}
+.row .what{flex:1;min-width:0}
+.row .name{font-weight:500;display:block}
+.row .meta{font-size:13px;color:var(--muted-foreground);display:block}
+.tag{font-size:12px;border-radius:999px;padding:2px 8px;background:var(--muted);color:var(--muted-foreground);white-space:nowrap}
+.chev{color:var(--muted-foreground)}
+.field{display:grid;gap:6px}
+label,.label{font-size:14px;font-weight:500}
+.opt{font-weight:400;color:#8a8a8a;margin-left:4px}
+input[type=text],input[type=tel]{font:inherit;height:44px;padding:0 12px;border:1px solid var(--input);border-radius:calc(var(--radius) - 2px);background:var(--background);color:inherit;width:100%}
+input:focus-visible,button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.invalid input,.invalid .yn button{border-color:var(--destructive)}
+.err{color:var(--destructive);font-size:13px;margin:0}
+.err a{color:inherit}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.yn button{font:inherit;height:44px;border:1px solid var(--input);border-radius:calc(var(--radius) - 2px);background:var(--background);color:inherit;cursor:pointer}
+.yn button[aria-pressed=true]{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}
+.hint{font-size:13px;color:var(--muted-foreground);margin:0}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:400}
+.check input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--primary);flex:none}
+.terms{border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;display:grid;gap:8px;background:var(--card)}
+.terms ul{margin:0;padding-left:18px;font-size:13px;color:var(--muted-foreground);display:grid;gap:2px}
+.terms a{font-size:13px;color:inherit}
+.btn{font:inherit;font-weight:500;height:48px;border-radius:calc(var(--radius) - 2px);border:1px solid var(--primary);background:var(--primary);color:var(--primary-foreground);width:100%;cursor:pointer}
+.btn.ghost{background:transparent;color:inherit;border-color:var(--input)}
+.picked{border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;display:flex;gap:12px;align-items:center;background:var(--muted)}
+.picked button{font:inherit;font-size:14px;background:none;border:0;padding:8px 0;text-decoration:underline;color:inherit;cursor:pointer}
+.notice{border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;background:var(--muted);font-size:14px}
+.done{display:grid;gap:16px}
+.card{border:1px solid var(--border);border-radius:var(--radius);padding:14px;display:grid;gap:10px;background:var(--card)}
+.kv{display:grid;grid-template-columns:76px 1fr;gap:4px 12px;font-size:14px;margin:0}
+.kv dt{color:var(--muted-foreground)}
+.kv dd{margin:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="top"><span class="brand" data-name="gym name">Ironbark Fitness</span><a href="#" data-name="timetable link">Timetable</a></div>
+
+<main id="pick" data-name="pick a class">
+  <div>
+    <h1>Your first class is free</h1>
+    <p class="sub">Pick a class. No card needed.</p>
+  </div>
+  <p class="notice" id="filled" role="status" hidden data-name="class filled message">That class just filled. Pick another.</p>
+  <section>
+    <h2>This week</h2>
+    <div class="list" id="classes" data-name="class list"></div>
+  </section>
+</main>
+
+<main id="form" hidden data-name="your details">
+  <div>
+    <h1>Book your free class</h1>
+  </div>
+  <div class="picked" data-name="class picked">
+    <div class="what" style="flex:1"><span class="name" id="pickedName" style="font-weight:500;display:block"></span><span class="meta" id="pickedMeta" style="font-size:13px;color:var(--muted-foreground)"></span></div>
+    <button type="button" id="change">Change</button>
+  </div>
+  <form id="details" novalidate style="display:grid;gap:18px">
+    <div class="two">
+      <div class="field" id="fFirst"><label for="first">First name</label><input id="first" type="text" autocomplete="given-name"><p class="err" hidden>Add your first name.</p></div>
+      <div class="field"><label for="last">Last name<span class="opt">(optional)</span></label><input id="last" type="text" autocomplete="family-name"></div>
+    </div>
+    <div class="field" id="fMobile">
+      <label for="mobile">Mobile number</label>
+      <input id="mobile" type="tel" inputmode="tel" autocomplete="tel">
+      <p class="err" id="mobileNeeded" hidden>Add your mobile number.</p>
+      <p class="err" id="hadOne" hidden data-name="already had one message">We can't book a free class for this number. The free class is for a first visit. If you've been before, <a href="#">see passes and memberships</a>.</p>
+      <p class="hint" id="mobileHint">We text you the details of your class.</p>
+    </div>
+    <div class="field" id="fOffers" role="group" aria-labelledby="offersQ">
+      <span class="label" id="offersQ">Want free trials and offers by text?</span>
+      <div class="yn" data-name="offers yes or no"><button type="button" aria-pressed="false" data-v="yes">Yes</button><button type="button" aria-pressed="false" data-v="no">No</button></div>
+      <p class="err" hidden>Choose Yes or No.</p>
+    </div>
+    <div class="field" id="fTerms">
+      <div class="terms" data-name="terms summary">
+        <span class="label">Terms and waiver</span>
+        <ul>
+          <li>You train at your own risk and tell the coach about any injury.</li>
+          <li>You follow the coach's safety instructions.</li>
+          <li>We keep your name and number to run your booking.</li>
+        </ul>
+        <a href="#">Read the full terms and waiver</a>
+      </div>
+      <label class="check"><input id="agree" type="checkbox"><span>I agree to the terms and waiver</span></label>
+      <p class="err" hidden>Tick the box to agree.</p>
+    </div>
+    <button class="btn" type="submit" data-name="book button">Book free class</button>
+  </form>
+</main>
+
+<main id="done" hidden class="done" data-name="booked">
+  <div>
+    <h1>You're booked, <span id="who"></span></h1>
+    <p class="sub">We've texted the details to <span id="num"></span>.</p>
+  </div>
+  <div class="card" data-name="booking">
+    <span class="name" id="doneName" style="font-weight:600"></span>
+    <dl class="kv">
+      <dt>When</dt><dd id="doneWhen"></dd>
+      <dt>Coach</dt><dd id="doneCoach"></dd>
+      <dt>Where</dt><dd>12 Foundry Lane, Marrickville</dd>
+      <dt>Cost</dt><dd>Free</dd>
+    </dl>
+  </div>
+  <p class="hint">Come 10 minutes early and bring water. Can't make it? Reply to the text and we'll move you.</p>
+  <button class="btn ghost" type="button" id="again">See the timetable</button>
+</main>
+
+<script>
+// Dummy data. The gym picks which classes are included; a class with no place left is Full.
+// For the click-through: Thursday's Beginners Strength loses its last place while the form is
+// filled, and the number 0412 345 678 has been to the gym before.
+const CLASSES = [
+  { id: "a", name: "Intro to Lifting", when: "Wed 23 Dec, 6:00 am", mins: 60, coach: "Dana Whitlock", left: 6 },
+  { id: "b", name: "Beginners Strength", when: "Thu 24 Dec, 6:00 pm", mins: 45, coach: "Ravi Patel", left: 1, fills: true },
+  { id: "c", name: "Mobility", when: "Fri 25 Dec, 7:00 am", mins: 45, coach: "Tess Lindgren", left: 0 },
+  { id: "d", name: "Intro to Lifting", when: "Sat 26 Dec, 9:00 am", mins: 60, coach: "Dana Whitlock", left: 4 },
+];
+const BEEN_BEFORE = "0412345678";
+const $ = (id) => document.getElementById(id);
+let picked = null;
+let offers = null;
+
+function drawClasses() {
+  $("classes").innerHTML = CLASSES.map((c) => {
+    const full = c.left === 0;
+    const tag = full ? '<span class="tag">Full</span>' : c.left === 1 ? '<span class="tag">1 place left</span>' : '<span class="chev" aria-hidden="true">›</span>';
+    return `<button class="row" type="button" data-id="${c.id}" ${full ? "disabled" : ""} aria-label="${c.name}, ${c.when}${full ? ", full" : ""}"><span class="what"><span class="name">${c.name}</span><span class="meta">${c.when} · ${c.mins} min · ${c.coach}</span></span>${tag}</button>`;
+  }).join("");
+}
+function show(id) {
+  for (const m of ["pick", "form", "done"]) $(m).hidden = m !== id;
+  window.scrollTo(0, 0);
+}
+$("classes").addEventListener("click", (e) => {
+  const row = e.target.closest(".row");
+  if (!row || row.disabled) return;
+  picked = CLASSES.find((c) => c.id === row.dataset.id);
+  $("pickedName").textContent = picked.name;
+  $("pickedMeta").textContent = `${picked.when} · ${picked.coach}`;
+  $("filled").hidden = true;
+  show("form");
+});
+$("change").addEventListener("click", () => show("pick"));
+for (const b of document.querySelectorAll(".yn button")) {
+  b.addEventListener("click", () => {
+    offers = b.dataset.v;
+    for (const o of document.querySelectorAll(".yn button")) o.setAttribute("aria-pressed", String(o === b));
+    mark("fOffers", false);
+  });
+}
+function mark(id, bad, which) {
+  const f = $(id);
+  f.classList.toggle("invalid", bad);
+  for (const p of f.querySelectorAll(".err")) p.hidden = !(bad && (!which || p.id === which));
+}
+$("details").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const first = $("first").value.trim();
+  const mobile = $("mobile").value.replace(/[^0-9+]/g, "").replace(/^\+61/, "0");
+  mark("fFirst", !first);
+  mark("fMobile", !mobile, "mobileNeeded");
+  $("mobileHint").hidden = !mobile;
+  mark("fOffers", !offers);
+  mark("fTerms", !$("agree").checked);
+  if (!first || !mobile || !offers || !$("agree").checked) {
+    document.querySelector(".invalid input, .invalid button")?.focus();
+    return;
+  }
+  if (mobile === BEEN_BEFORE) {
+    mark("fMobile", true, "hadOne");
+    $("mobileHint").hidden = true;
+    $("mobile").focus();
+    return;
+  }
+  if (picked.fills) {
+    picked.left = 0;
+    drawClasses();
+    $("filled").hidden = false;
+    show("pick");
+    return;
+  }
+  $("who").textContent = first;
+  $("num").textContent = $("mobile").value.trim();
+  $("doneName").textContent = picked.name;
+  $("doneWhen").textContent = `${picked.when} (${picked.mins} min)`;
+  $("doneCoach").textContent = picked.coach;
+  show("done");
+});
+$("again").addEventListener("click", () => show("pick"));
+drawClasses();
+</script>
+</body>
+</html>

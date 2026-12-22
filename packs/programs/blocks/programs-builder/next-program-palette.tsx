@@ -28,7 +28,7 @@ interface Choice extends PaletteResult {
 
 /** What a start on a date does to the class's other programs, and whether it can. */
 export function startProblem(
-  queue: readonly ClassQueueEntry[],
+  queue: readonly Pick<ClassQueueEntry, "startDate" | "endDate" | "title">[],
   from: string,
   /** This week's Monday: no program starts before it. */
   earliest?: string,

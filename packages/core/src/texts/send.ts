@@ -12,7 +12,7 @@
 import type { CoreDatabase } from "@composable-os/db";
 import { TEXT_MAX_SEGMENTS, textForm, textSegments } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
-import { contactDecision } from "../contact/decide.ts";
+import { type ContactRefusal, contactDecision } from "../contact/decide.ts";
 import { newId } from "../ids.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { roleHasPermission } from "../principals.ts";
@@ -137,7 +137,12 @@ export type TextStanding =
       limitMinor: number;
       zone: string | null;
     }
-  | { ok: false; refusal: TextRefusal };
+  | {
+      ok: false;
+      refusal: TextRefusal;
+      /** The register's own reason, when it refused (`no_consent`, `stopped`, `child`…). */
+      reason?: ContactRefusal;
+    };
 
 /**
  * Whether a staff member may text `personId` now, without sending or counting anything: what the
@@ -172,7 +177,7 @@ export async function textStanding(
           : decided.detail.startsWith("no phone number")
             ? "no_number"
             : "not_textable";
-    return { ok: false, refusal: { code, detail: decided.detail } };
+    return { ok: false, refusal: { code, detail: decided.detail }, reason: decided.reason };
   }
   const quietUntil = decided.waitUntil ?? null;
   let mayAnswerNow = false;
@@ -232,30 +237,35 @@ async function staffTextsToday(db: Db, numberHash: string, now: string): Promise
   return Number(today.n);
 }
 
-/** Counts, claims the spend and hands one decided text to the gatekeeper. */
-async function deliver(
+/**
+ * Counts, claims the spend and hands one decided text to the gatekeeper. A staff member's text by
+ * default; a follow-up's and a campaign's come the same way (stage 103, ADR 1370), each under its
+ * own key (`follow_up:<id>`), without the staff's day count: their own limit is asked before.
+ */
+export async function deliverText(
   deps: SendDeps,
   text: {
     id: string;
     personId: string;
-    userId: string;
+    userId: string | null;
     body: string;
     segments: number;
     /** The row is there already (a scheduled text): it is moved on, not written. */
     existing: boolean;
+    source?: "staff" | "follow_up" | "campaign";
+    /** The follow-up or campaign it came from, and the name the chat shows under it. */
+    sourceRef?: string | null;
+    sourceLabel?: string | null;
   },
   standing: Extract<TextStanding, { ok: true }>,
   now: string,
 ): Promise<StaffTextResult> {
   const { db } = deps;
+  const source = text.source ?? "staff";
+  const key = `${source}:${text.id}`;
   const refuse = async (refusal: TextRefusal): Promise<StaffTextResult> => {
     if (text.existing) {
-      await settleSentText(
-        db,
-        `staff:${text.id}`,
-        { status: "failed", error: refusal.detail },
-        now,
-      );
+      await settleSentText(db, key, { status: "failed", error: refusal.detail }, now);
       return { status: "failed", id: text.id, sendAfter: null, error: refusal.detail };
     }
     return { status: "refused", refusal };
@@ -265,7 +275,10 @@ async function deliver(
   if (!target || !call) {
     return refuse({ code: "not_set_up", detail: "texts are not set up for this business yet" });
   }
-  if ((await staffTextsToday(db, standing.numberHash, now)) >= STAFF_TEXTS_PER_DAY) {
+  if (
+    source === "staff" &&
+    (await staffTextsToday(db, standing.numberHash, now)) >= STAFF_TEXTS_PER_DAY
+  ) {
     return refuse({
       code: "day_limit",
       detail: `this number has had ${STAFF_TEXTS_PER_DAY} texts from staff today`,
@@ -277,7 +290,6 @@ async function deliver(
   if (spent === null) {
     return refuse({ code: "month_limit", detail: "this month's text limit is reached" });
   }
-  const key = `staff:${text.id}`;
   if (text.existing) {
     const claimed = await db
       .updateTable("core_text_message")
@@ -303,7 +315,9 @@ async function deliver(
         id: text.id,
         personId: text.personId,
         body: text.body,
-        source: "staff",
+        source,
+        sourceRef: text.sourceRef ?? null,
+        sourceLabel: text.sourceLabel ?? null,
         authorUserId: text.userId,
         status: "sending",
         segments: text.segments,
@@ -462,7 +476,7 @@ export async function sendStaffText(
     );
     return { status: "scheduled", id, sendAfter: standing.quietUntil };
   }
-  return deliver(
+  return deliverText(
     deps,
     {
       id,
@@ -588,7 +602,7 @@ export async function sendScheduledTexts(
       out.waiting += 1;
       continue;
     }
-    const result = await deliver(
+    const result = await deliverText(
       deps,
       {
         id: row.id,

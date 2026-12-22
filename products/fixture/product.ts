@@ -162,6 +162,7 @@ export const fixture = defineProduct({
       bookings: {
         packs: ["bookings"],
         lists: [
+          "bookings.stream",
           "bookings.classtype",
           "bookings.room",
           "bookings.staffmember",

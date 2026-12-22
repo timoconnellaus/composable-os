@@ -32,9 +32,9 @@ Web. The course catalogue for a studio's site (stage 42): courses by theme and l
 
 ### courses-course
 
-Web. A course's page on a studio's site (stage 42): its description, trailer and outline with lesson titles and minutes, the free previews, and either "buy" or "open". [The block](/reference/blocks/courses-course/).
+Web. A course's page on a studio's site (stage 42), drawn as the sales page everything sold online shares (stage 101, ADR 1360): a banner, who it is for, what is inside with lesson titles and minutes, the free previews, members' reviews, and either the price and "Buy" or "Start". [The block](/reference/blocks/courses-course/).
 
-<img class="cos-screen" src="/screens/courses-course.png" alt="courses-course, drawn with dummy data" width="800" height="719" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/courses-course.png" alt="courses-course, drawn with dummy data" width="800" height="1078" loading="lazy" decoding="async" />
 
 ### courses-my-courses
 
@@ -50,7 +50,7 @@ Native. The course catalogue in the studio's app (stage 42). [The block](/refere
 
 ### courses-native-course
 
-Native. A course in the studio's app (stage 42): its summary and outline with lesson titles and minutes; "open" for a holder and for a free preview. [The block](/reference/blocks/courses-native-course/).
+Native. A course in the studio's app (stage 42), the sales page without a price (stage 101, ADR 1360): its name and summary, who it is for, what they can do by the end, the coach, what is inside with lesson titles and minutes, and members' reviews; "open" for a holder and a free preview. [The block](/reference/blocks/courses-native-course/).
 
 <img class="cos-screen cos-screen-native" src="/screens/courses-native-course.png" alt="courses-native-course, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

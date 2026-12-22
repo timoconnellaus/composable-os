@@ -141,6 +141,14 @@
 - [Offers: screens](https://docs.composableos.dev/packs/offers/screens/)
 - [Offers: settings](https://docs.composableos.dev/packs/offers/settings/)
 - [Offers: operations and tools](https://docs.composableos.dev/packs/offers/tools/)
+- [Pipelines: data model](https://docs.composableos.dev/packs/pipelines/data-model/)
+- [Pipelines: decisions](https://docs.composableos.dev/packs/pipelines/decisions/)
+- [Pipelines](https://docs.composableos.dev/packs/pipelines/): Boards a business names itself, with a card for each person that moves by hand or when something another pack records happens to them, the sources people arrive from, and follow-ups on each step.
+- [Pipelines: messages](https://docs.composableos.dev/packs/pipelines/messages/)
+- [Pipelines: permissions and roles](https://docs.composableos.dev/packs/pipelines/permissions/)
+- [Pipelines: screens](https://docs.composableos.dev/packs/pipelines/screens/)
+- [Pipelines: settings](https://docs.composableos.dev/packs/pipelines/settings/)
+- [Pipelines: operations and tools](https://docs.composableos.dev/packs/pipelines/tools/)
 - [Programs: data model](https://docs.composableos.dev/packs/programs/data-model/)
 - [Programs: decisions](https://docs.composableos.dev/packs/programs/decisions/)
 - [Programs](https://docs.composableos.dev/packs/programs/): An exercise bank, programs built from it as one layout (weeks, sessions, blocks, items, levels, typed sets), published versions, assignments to a person or a class type as dated sessions, and a log of every set against its target. Class types are Bookings'.
@@ -291,10 +299,10 @@
 - [content-rich-text](https://docs.composableos.dev/reference/blocks/content-rich-text/): Rich text for the web (stage 28, ADR 0440): a post's body drawn block by block with React elements, never as HTML.
 - [courses-builder](https://docs.composableos.dev/reference/blocks/courses-builder/): The course builder (stage 42), a staff block in the company's web app: sections and lessons in order (moved by buttons, so by keyboard too), each lesson's kind, video from the media library, session from a published Programs program, text, preview flag and minutes; save, then publish.
 - [courses-catalogue](https://docs.composableos.dev/reference/blocks/courses-catalogue/): The course catalogue for a studio's site (stage 42): courses by theme and level, and bundles, with their prices.
-- [courses-course](https://docs.composableos.dev/reference/blocks/courses-course/): A course's page on a studio's site (stage 42): its description, trailer and outline with lesson titles and minutes, the free previews, and either \"buy\" or \"open\".
+- [courses-course](https://docs.composableos.dev/reference/blocks/courses-course/): A course's page on a studio's site (stage 42), drawn as the sales page everything sold online shares (stage 101, ADR 1360): a banner, who it is for, what is inside with lesson titles and minutes, the free previews, members' reviews, and either the price and \"Buy\" or \"Start\".
 - [courses-my-courses](https://docs.composableos.dev/reference/blocks/courses-my-courses/): What a signed-in student holds (stage 42), with how far they are and where to carry on.
 - [courses-native-catalogue](https://docs.composableos.dev/reference/blocks/courses-native-catalogue/): The course catalogue in the studio's app (stage 42).
-- [courses-native-course](https://docs.composableos.dev/reference/blocks/courses-native-course/): A course in the studio's app (stage 42): its summary and outline with lesson titles and minutes; \"open\" for a holder and for a free preview.
+- [courses-native-course](https://docs.composableos.dev/reference/blocks/courses-native-course/): A course in the studio's app (stage 42), the sales page without a price (stage 101, ADR 1360): its name and summary, who it is for, what they can do by the end, the coach, what is inside with lesson titles and minutes, and members' reviews; \"open\" for a holder and a free preview.
 - [courses-native-my-courses](https://docs.composableos.dev/reference/blocks/courses-native-my-courses/): The courses a signed-in student holds, in the studio's app (stage 42), with how far they are.
 - [courses-native-player](https://docs.composableos.dev/reference/blocks/courses-native-player/): One lesson in the studio's app (stage 42).
 - [courses-native-subscription](https://docs.composableos.dev/reference/blocks/courses-native-subscription/): A member's course subscription in the studio's app (stage 32a), read only: its state, the next charge date or when it ends, and that it gives every course; and a continuation offer they have not taken yet (moving from another platform), in words, to take on the web.
@@ -345,6 +353,9 @@
 - [native-my-agreements](https://docs.composableos.dev/reference/blocks/native-my-agreements/): My agreements (stage 44 step 5), for the mobile app: what the signed-in member and each child linked to them has agreed to (the document, the version, when, how and by whom), what is due (with a notice when a document changed), the signed PDF, and a health form's answers to update.
 - [native-note-composer](https://docs.composableos.dev/reference/blocks/native-note-composer/): The note composer (stage 56 step 2), for the staff app: a coach writes a note about a Person (and, beside them, the class it was in): picks a kind, fills the kind's template (or writes the note, for a kind with none) and picks who reads it from the levels the host lists for that kind.
 - [native-sign-in](https://docs.composableos.dev/reference/blocks/native-sign-in/): Sign-in with a code by email, for the mobile app.
+- [pipelines-board](https://docs.composableos.dev/reference/blocks/pipelines-board/): A pipeline's board (stage 103 step 4, ADR 1370): a column for each step with its cards, the endings in a column of their own, a card opened to its person, and a new enquiry added.
+- [pipelines-campaigns](https://docs.composableos.dev/reference/blocks/pipelines-campaigns/): Campaigns (stage 103 step 7, ADR 1370 decision 13): one text written once for the people on a pipeline.
+- [pipelines-setup](https://docs.composableos.dev/reference/blocks/pipelines-setup/): Pipeline set-up (stage 103 step 5, ADR 1370): the business's pipelines, a new one from a template or blank, one pipeline's steps and the follow-ups on each, the sources people arrive from, what moves a card by itself and how messages go out.
 - [programs-bank](https://docs.composableos.dev/reference/blocks/programs-bank/): The exercise bank (stage 41; its view stage 96, BankView from the design): browse, search and filter the gym's exercises, open one to read it, add one, and edit one with its easier and harder versions.
 - [programs-builder](https://docs.composableos.dev/reference/blocks/programs-builder/): The program builder (stage 96 step 11, redrawn as the sheet 2026-12-12; a class program's is the class builder, class-builder.tsx, stage 93 step 21): the designed screens over one program's working copy.
 - [programs-class-today](https://docs.composableos.dev/reference/blocks/programs-class-today/): A class type's session for a day (stage 41): its plan with every level, for a member to choose the level they take and log their numbers, or for a coach running the class.
@@ -403,12 +414,14 @@
 - [ticketing-native-scanner](https://docs.composableos.dev/reference/blocks/ticketing-native-scanner/): The door scanner, for the staff app (stage 27): the camera reads a code, the host checks it in, and the screen says clearly let in or not and why, with a haptic, and counts who was let in on this device.
 - [ticketing-native-ticket](https://docs.composableos.dev/reference/blocks/ticketing-native-ticket/): One ticket with its code, for the mobile app (stage 27): a QR carrying the code alone, large on a white card, with the screen at full brightness while it is shown and as it was afterwards.
 - [ticketing-order](https://docs.composableos.dev/reference/blocks/ticketing-order/): The page the buyer comes back to from the payment provider (stage 27).
+- [ui-address-field](https://docs.composableos.dev/reference/blocks/ui-address-field/)
 - [ui-alert-dialog](https://docs.composableos.dev/reference/blocks/ui-alert-dialog/)
 - [ui-alert](https://docs.composableos.dev/reference/blocks/ui-alert/)
 - [ui-assistant-message](https://docs.composableos.dev/reference/blocks/ui-assistant-message/): @generated by design/tools/gen.mjs: design/library.figcraft#AssistantMessage
 - [ui-at-width](https://docs.composableos.dev/reference/blocks/ui-at-width/): What a screen draws at one width only where a class cannot hide it: a part open in a portal (a sheet, a dialog) is drawn outside the screen, beyond the reach of md:hidden on the screen.
 - [ui-avatar](https://docs.composableos.dev/reference/blocks/ui-avatar/)
 - [ui-badge](https://docs.composableos.dev/reference/blocks/ui-badge/)
+- [ui-board](https://docs.composableos.dev/reference/blocks/ui-board/): @generated by design/tools/gen.mjs: design/library.figcraft#BoardCard
 - [ui-button](https://docs.composableos.dev/reference/blocks/ui-button/)
 - [ui-card](https://docs.composableos.dev/reference/blocks/ui-card/)
 - [ui-checkbox](https://docs.composableos.dev/reference/blocks/ui-checkbox/)
@@ -419,6 +432,7 @@
 - [ui-dropdown-menu](https://docs.composableos.dev/reference/blocks/ui-dropdown-menu/)
 - [ui-empty-state](https://docs.composableos.dev/reference/blocks/ui-empty-state/)
 - [ui-empty](https://docs.composableos.dev/reference/blocks/ui-empty/)
+- [ui-field-need](https://docs.composableos.dev/reference/blocks/ui-field-need/)
 - [ui-field](https://docs.composableos.dev/reference/blocks/ui-field/)
 - [ui-hooks](https://docs.composableos.dev/reference/blocks/ui-hooks/)
 - [ui-inline-edit](https://docs.composableos.dev/reference/blocks/ui-inline-edit/): @generated by design/tools/gen.mjs: design/library.figcraft#InlineEdit --name InlineEditLook --local --press root --edit value
@@ -437,12 +451,15 @@
 - [ui-party-card](https://docs.composableos.dev/reference/blocks/ui-party-card/): @generated by design/tools/gen.mjs: design/library.figcraft#PartyCard
 - [ui-photo](https://docs.composableos.dev/reference/blocks/ui-photo/): @generated by design/tools/gen.mjs: design/library.figcraft#Photo
 - [ui-picker](https://docs.composableos.dev/reference/blocks/ui-picker/)
+- [ui-place-inputs](https://docs.composableos.dev/reference/blocks/ui-place-inputs/)
+- [ui-places](https://docs.composableos.dev/reference/blocks/ui-places/): What the time zone picker shows (ADR 0023, amended 2026-12-01): the country each zone is in, for finding a zone by its country, and its place and offset.
 - [ui-plan-grid](https://docs.composableos.dev/reference/blocks/ui-plan-grid/): @generated by design/tools/gen.mjs: design/library.figcraft#PlanGrid
 - [ui-popover](https://docs.composableos.dev/reference/blocks/ui-popover/)
 - [ui-pressable](https://docs.composableos.dev/reference/blocks/ui-pressable/)
 - [ui-queue](https://docs.composableos.dev/reference/blocks/ui-queue/): @generated by design/tools/gen.mjs: design/library.figcraft#Queue
 - [ui-radio-group](https://docs.composableos.dev/reference/blocks/ui-radio-group/)
 - [ui-record](https://docs.composableos.dev/reference/blocks/ui-record/): @generated by design/tools/gen.mjs: design/library.figcraft#RecordSection
+- [ui-sale-page](https://docs.composableos.dev/reference/blocks/ui-sale-page/): The page of one thing a business sells online (stage 101, ADR 1360): a banner with its name and one line over its picture, a few facts, who it is for, what they can do by the end, something to try first, the coach, what is inside, members' reviews, and the offer (a price and one button) kept in view: beside the page on a wide window, a bar at the foot of a phone.
 - [ui-schedule](https://docs.composableos.dev/reference/blocks/ui-schedule/): @generated by design/tools/gen.mjs: design/library.figcraft#VisitChip
 - [ui-search-select](https://docs.composableos.dev/reference/blocks/ui-search-select/)
 - [ui-select](https://docs.composableos.dev/reference/blocks/ui-select/)
@@ -506,6 +523,7 @@
 - [accounting.* operations](https://docs.composableos.dev/reference/operations/accounting/): The core operations named accounting.*
 - [ack.* operations](https://docs.composableos.dev/reference/operations/ack/): The core operations named ack.*
 - [activity.* operations](https://docs.composableos.dev/reference/operations/activity/): The core operations named activity.*
+- [address.* operations](https://docs.composableos.dev/reference/operations/address/): The core operations named address.*
 - [adjudicator.* operations](https://docs.composableos.dev/reference/operations/adjudicator/): The core operations named adjudicator.*
 - [affiliation.* operations](https://docs.composableos.dev/reference/operations/affiliation/): The core operations named affiliation.*
 - [agent.* operations](https://docs.composableos.dev/reference/operations/agent/): The core operations named agent.*
@@ -518,6 +536,7 @@
 - [audit.* operations](https://docs.composableos.dev/reference/operations/audit/): The core operations named audit.*
 - [automation.* operations](https://docs.composableos.dev/reference/operations/automation/): The core operations named automation.*
 - [build.* operations](https://docs.composableos.dev/reference/operations/build/): The core operations named build.*
+- [campaign.* operations](https://docs.composableos.dev/reference/operations/campaign/): The core operations named campaign.*
 - [capacity.* operations](https://docs.composableos.dev/reference/operations/capacity/): The core operations named capacity.*
 - [carer.* operations](https://docs.composableos.dev/reference/operations/carer/): The core operations named carer.*
 - [changeset.* operations](https://docs.composableos.dev/reference/operations/changeset/): The core operations named changeset.*
@@ -546,6 +565,7 @@
 - [fieldOptions.* operations](https://docs.composableos.dev/reference/operations/fieldoptions/): The core operations named fieldOptions.*
 - [file.* operations](https://docs.composableos.dev/reference/operations/file/): The core operations named file.*
 - [finance.* operations](https://docs.composableos.dev/reference/operations/finance/): The core operations named finance.*
+- [followUp.* operations](https://docs.composableos.dev/reference/operations/followup/): The core operations named followUp.*
 - [handover.* operations](https://docs.composableos.dev/reference/operations/handover/): The core operations named handover.*
 - [import.* operations](https://docs.composableos.dev/reference/operations/import/): The core operations named import.*
 - [inbox.* operations](https://docs.composableos.dev/reference/operations/inbox/): The core operations named inbox.*
