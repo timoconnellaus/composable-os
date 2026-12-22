@@ -231,7 +231,7 @@ describe("the headless entry", () => {
       amount: 30000,
       deduction: false,
     };
-    expect(lineDetail(line, "AUD", "en-AU")).toBe("2 hours at $150.00 each");
+    expect(lineDetail(line, "AUD", "en-AU")).toBe("2 hours at $150.00");
     expect(lineDetail({ ...line, unit: null }, "AUD", "en-AU")).toBe("2 at $150.00");
     expect(refusalWords({ details: { rule: "document_changed" } })).toMatch(/changed/);
     expect(refusalWords({ code: "forbidden" })).toMatch(/Ask an admin/);

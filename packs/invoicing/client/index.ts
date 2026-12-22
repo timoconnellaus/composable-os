@@ -128,16 +128,14 @@ export function rowLine(row: InvoiceRow, today: string, locale?: string): string
   return [kind, stands, part].filter(Boolean).join(" · ");
 }
 
-/** "3 hours at $150.00 an hour", "1 at $165.00": a line's quantity and price as the sheet says. */
+/** "3 hours at $150.00", "1 at $165.00": a line's quantity and price as the sheet says. */
 export function lineDetail(
   line: InvoiceSheet["lines"][number],
   currency: string,
   locale?: string,
 ): string {
   const price = money(line.unitPrice, currency, locale);
-  return line.unit
-    ? `${line.quantity} ${line.unit} at ${price} each`
-    : `${line.quantity} at ${price}`;
+  return `${line.quantity}${line.unit ? ` ${line.unit}` : ""} at ${price}`;
 }
 
 /** What is still owed on an issued invoice; a draft owes its total once it is sent. */

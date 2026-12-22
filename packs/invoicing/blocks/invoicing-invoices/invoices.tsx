@@ -33,8 +33,9 @@ import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { PageBack, PageBackMark } from "../ui-page-layout/page-layout.tsx";
+import { PageBackMark } from "../ui-page-layout/page-layout.tsx";
 import { MoneyLine, Paper, PaperHead, PaperText } from "../ui-paper/paper.tsx";
+import { Pressable } from "../ui-pressable/pressable.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 import {
   Select,
@@ -146,15 +147,16 @@ export function Invoices({
                 label={group.label}
                 count={group.rows.length}
                 rows={group.rows.map((row, n) => (
-                  <button
+                  <Pressable
                     key={row.id}
-                    type="button"
                     className="w-full text-left"
-                    aria-current={(shown ?? first) === row.id ? "true" : undefined}
-                    data-invoice-row={row.id}
-                    onClick={() => {
-                      setOpen(row.id);
-                      setSaid(null);
+                    press={{
+                      "aria-current": (shown ?? first) === row.id ? "true" : undefined,
+                      "data-invoice-row": row.id,
+                      onClick: () => {
+                        setOpen(row.id);
+                        setSaid(null);
+                      },
                     }}
                   >
                     <WorkRow
@@ -170,7 +172,7 @@ export function Invoices({
                       fact2={money(row.total, row.currency, locale)}
                       hasFact3={false}
                     />
-                  </button>
+                  </Pressable>
                 ))}
               />
             ))}
@@ -180,12 +182,16 @@ export function Invoices({
           </div>
           <div className={shown ? "grid gap-3" : "grid gap-3 max-md:hidden"}>
             {shown ? (
-              <PageBack asChild className="md:hidden">
-                <button type="button" onClick={() => setOpen(null)}>
-                  <PageBackMark />
-                  {TAB_LABELS[tab]}
-                </button>
-              </PageBack>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-fit md:hidden"
+                onClick={() => setOpen(null)}
+              >
+                <PageBackMark />
+                {TAB_LABELS[tab]}
+              </Button>
             ) : null}
             <OpenInvoice
               key={shown ?? first ?? ""}
@@ -406,7 +412,7 @@ function RecordPayment({
   onDone: (words: string) => void;
 }) {
   const id = useId();
-  const record = hooks.useRecordPayment();
+  const paying = hooks.useRecordPayment();
   const owed = amountDue(sheet);
   const [typed, setTyped] = useState(() => typedFrom(owed));
   const [kind, setKind] = useState<PaidBy>("transfer");
@@ -425,7 +431,7 @@ function RecordPayment({
   const save = async () => {
     if (amount === null || tooMuch) return;
     try {
-      await record.mutateAsync({
+      await paying.mutateAsync({
         invoiceId: sheet.id,
         amount,
         kind,
@@ -439,7 +445,7 @@ function RecordPayment({
           : `${cash(amount)} recorded on invoice ${sheet.number ?? ""}. ${cash(owed - amount)} is still owed.`,
       );
     } catch {
-      // The refusal is on screen (`record.error`).
+      // The refusal is on screen (its error).
     }
   };
   return (
@@ -513,8 +519,8 @@ function RecordPayment({
                 A bank reference or a cheque number, if there is one.
               </FieldDescription>
             </Field>
-            {record.error ? (
-              <FieldError data-refusal>{refusalWords(record.error)}</FieldError>
+            {paying.error ? (
+              <FieldError data-refusal>{refusalWords(paying.error)}</FieldError>
             ) : null}
           </form>
         </SheetBody>
@@ -525,7 +531,7 @@ function RecordPayment({
           <Button
             type="submit"
             form={`${id}-form`}
-            disabled={record.isPending || amount === null || tooMuch}
+            disabled={paying.isPending || amount === null || tooMuch}
           >
             {amount !== null && !tooMuch ? `Record ${cash(amount)}` : "Record the payment"}
           </Button>
