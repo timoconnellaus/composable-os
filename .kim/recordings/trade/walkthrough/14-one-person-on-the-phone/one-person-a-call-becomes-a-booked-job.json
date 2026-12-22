@@ -1,6 +1,6 @@
 {
   "name": "One person: a call becomes a booked job",
-  "description": "Mel, an electrician working alone, takes a call, types the job into the phone, picks call-out and hourly, books it into the afternoon and texts the customer.",
+  "description": "Mel, an electrician working alone, takes a call, opens an empty New job form and fills it in field by field, picks call-out and hourly, books it into the afternoon and texts the customer.",
   "size": "phone",
   "steps": [
     {
@@ -8,14 +8,43 @@
     },
     {
       "click": "css:[data-k=\"0\"]",
-      "pause": 5000
+      "pause": 3500
     },
     {
-      "press": "PageDown",
+      "type": "Nick",
+      "into": "css:input[aria-label=\"First name\"]",
+      "pause": 1300
+    },
+    {
+      "type": "Papas",
+      "into": "css:input[aria-label=\"Last name\"]",
+      "pause": 1300
+    },
+    {
+      "type": "0433 555 190",
+      "into": "css:input[aria-label=\"Mobile\"]",
+      "pause": 1300
+    },
+    {
+      "type": "14 Albion Street, Annandale",
+      "into": "css:input[aria-label=\"Address\"]",
+      "pause": 1300
+    },
+    {
+      "type": "Two power points dead in the kitchen",
+      "into": "css:input[aria-label=\"The work\"]",
+      "pause": 1500
+    },
+    {
+      "click": "css:[data-pick=\"Type of work\"]",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-choose=\"Call-out, then by the hour\"]",
       "pause": 4000
     },
     {
-      "click": "css:[data-k=\"0\"]",
+      "click": "css:[data-submit]",
       "pause": 6000
     },
     {
@@ -24,17 +53,17 @@
     }
   ],
   "video": {
-    "seconds": 29.9,
+    "seconds": 47.9,
     "w": 500,
     "h": 1080,
-    "recordedAt": "2026-12-22T05:35:01.856Z",
-    "flow": "44aa3e37984002c09bf7670fba713ecddf60cf8efb96a907f46f63e32290fa24",
+    "recordedAt": "2026-12-22T06:27:14.943Z",
+    "flow": "5aceb19e6f3af279ef0692ba99f8af8e864bb888cda13d70242fcbd655362576",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/91a57a0d51217370.css": "91a57a0d512173708563549def4893a22ff6f26fe32408ad291824fb317274fe",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/14-one-person-on-the-phone.html": "68a58fd2186c15b2951e5c906c1a4fcc20424aac87439eb88543d283c90e8df0"
+      "mockups/trade/walkthrough/14-one-person-on-the-phone.html": "255387b9fa60d71d48d88924a28fbcf327a0927e1feb7494230cba3a56c6383f"
     }
   }
 }

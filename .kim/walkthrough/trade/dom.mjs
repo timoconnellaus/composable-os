@@ -595,8 +595,10 @@ export function quoteDeposit(spec) {
       const w = document.createElement("div");
       w.setAttribute("role", "status");
       w.dataset.name = "deposit over the limit";
-      w.className = "flex flex-col gap-0.5 rounded-md border border-border bg-muted px-3 py-2 text-sm self-stretch";
-      w.innerHTML = `<span class="font-medium text-foreground"></span><span class="text-muted-foreground"></span>`;
+      // The design system's warning box, as warningBox draws it.
+      w.className = "flex flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-sm self-stretch";
+      w.style.cssText = "background:var(--warning-bg);border-color:var(--warning-border);color:var(--warning-foreground)";
+      w.innerHTML = `<span class="font-medium"></span><span></span>`;
       w.children[0].textContent = spec.warn[0];
       w.children[1].textContent = spec.warn[1];
       box.append(w);
@@ -648,7 +650,9 @@ export function formMarks(spec) {
     const s = document.createElement("span");
     s.className = "text-xs text-muted-foreground";
     s.style.fontWeight = "400";
-    s.textContent = need;
+    // Only an optional field is marked (the owner, 2026-12-22); a required one has no mark.
+    if (need !== "optional") return;
+    s.textContent = "(optional)";
     label.append(s);
   };
   const labels = (words) => [...document.querySelectorAll("[data-slot=field-label]")].filter((l) => H.norm(l.firstChild?.nodeValue ?? l.textContent) === words);
@@ -667,6 +671,7 @@ export function formMarks(spec) {
       const setLabel = (f, words, need) => {
         const l = f.querySelector("[data-slot=field-label]");
         l.textContent = words;
+        l.dataset.marked = "";
         mark(l, need);
         const input = f.querySelector("input");
         const id = `${input.id || "person"}-${words.replace(" ", "-").toLowerCase()}`;
@@ -718,13 +723,31 @@ export function formMarks(spec) {
   // Every label left on the page is marked from the one list, so the same field reads the same
   // on every form. A label the list does not know stops the build.
   for (const l of document.querySelectorAll("[data-slot=field-label]")) {
-    if (l.querySelector("span.text-xs")) continue;
+    if (l.querySelector("span.text-xs") || "marked" in l.dataset) continue;
+    l.dataset.marked = "";
     const words = H.norm(l.textContent);
     if ("people" in l.dataset) continue;
     const need = needs[words] ?? Object.entries(needs).find(([k]) => (k.endsWith("*") && words.startsWith(k.slice(0, -1))) || (k.startsWith("*") && words.endsWith(k.slice(1))))?.[1];
     if (!need) throw new Error(`no required or optional mark for the field "${words}"`);
     if (need !== "none") mark(l, need);
   }
+  // A rarely used optional field that is empty waits behind a small link, so the form starts short.
+  for (const [words, link] of Object.entries(spec.later ?? {})) {
+    for (const l of labels(words)) {
+      const field = l.closest("[data-slot=field]");
+      const input = field.querySelector("input, textarea");
+      const value = field.querySelector("[data-slot=select-value]");
+      const filled = input ? (input.getAttribute("value") || input.textContent || "").trim() : value ? !("placeholder" in value.dataset) && H.norm(value.textContent) : true;
+      if (filled) continue;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "self-start text-sm font-medium text-foreground underline-offset-4 hover:underline";
+      b.textContent = `+ ${link}`;
+      field.replaceWith(b);
+    }
+  }
+  // The button is always active: what is missing is said at its field when the button is pressed.
+  if ((spec.active ?? []).includes(spec.src)) for (const b of document.querySelectorAll("button[disabled]")) b.removeAttribute("disabled");
   // Two fields side by side whose label no longer fits on one line go one under the other.
   for (const l of document.querySelectorAll("[data-slot=field-label]")) {
     const row = l.closest("[data-slot=field]")?.parentElement;
@@ -801,6 +824,16 @@ export const FORMS = {
     "Last day": "required",
     Cover: "optional",
   },
+  // Optional and rarely used: behind "+ Add ..." until it has something in it.
+  later: {
+    "Second time to offer": "Add a second time",
+    "Property manager's mobile": "Add mobile",
+    "Getting in": "Add access notes",
+    Recommendations: "Add recommendations",
+    Cover: "Add who covers",
+    Suburb: "Add suburb",
+  },
+  active: ["job-report/no-photo-of-the-finished-work"],
   // A property can be the owner's own home, so nobody on it has to be named.
   pages: {
     "properties/new-property": { optionalPeople: ["Landlord", "Tenant"], need: { Agency: "optional", "Tenant's mobile": "optional" } },
@@ -1055,14 +1088,21 @@ export function phoneScreen(spec) {
     list
       .map((r, i) => {
         const right = r.right ? `<span style="${s.rowTitle};font-size:${r.big ? "17px" : "17px"};white-space:nowrap">${esc(r.right)}</span>` : r.tick ? `<span style="${s.rowTitle}">\u2713</span>` : r.chev ? chevron : "";
-        const over = r.o ? `<span style="${s.rowSub}">${esc(r.o)}${r.need ? ` <span style="opacity:.8">\u00b7 ${esc(r.need)}</span>` : ""}</span>` : "";
+        const over = r.o ? `<span style="${s.rowSub}">${esc(r.o)}${r.need === "optional" ? ` <span style="opacity:.7">(optional)</span>` : ""}</span>` : "";
+        // A form that starts empty, for a recording that fills it in: `input` is a field to type in,
+        // `pick` a row that takes its answer when pressed, `choose` one of a set where the pressed one is ticked.
+        if (r.input) return `<label style="${s.row};${i ? s.line : ""};display:flex;flex-direction:column;gap:2px;cursor:text">${over}<input aria-label="${esc(r.o)}" autocomplete="off" value="" ${r.say ? `data-say="${esc(r.say)}"` : ""} oninput="var e=this.parentElement.querySelector('[data-err]');if(e)e.style.display='none'" style="all:unset;${s.rowTitle};width:100%;min-height:22px">${r.say ? `<span data-err role="alert" style="${s.rowSub};display:none;color:var(--destructive);font-weight:600">${esc(r.say)}</span>` : ""}</label>`;
+        if (r.add) return `<div role="button" style="${s.row};${i ? s.line : ""};${s.rowSub};font-weight:600;cursor:pointer">+ ${esc(r.add)}</div>`;
+        if (r.pick) return `<div role="button" data-pick="${esc(r.o)}" onclick="var v=this.querySelector('[data-value]');v.textContent=this.dataset.answer;v.style.opacity=1;this.parentElement.parentElement.scrollTo({top:99999,behavior:'smooth'})" data-answer="${esc(r.pick)}" style="${s.row};${i ? s.line : ""};display:flex;align-items:center;gap:12px;cursor:pointer"><span style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0">${over}<span data-value style="${s.rowTitle};opacity:.45">Choose</span></span>${chevron}</div>`;
+        if (r.choose) return `<div role="button" data-choose="${esc(r.t)}" onclick="for(const t of this.parentElement.querySelectorAll('[data-tick]'))t.style.visibility='hidden';this.querySelector('[data-tick]').style.visibility='visible'" style="${s.row};${i ? s.line : ""};display:flex;align-items:center;gap:12px;cursor:pointer"><span style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0"><span style="${s.rowTitle}">${esc(r.t)}</span>${(r.s ?? []).map((x) => `<span style="${s.rowSub}">${esc(x)}</span>`).join("")}</span><span data-tick style="${s.rowTitle};visibility:hidden">\u2713</span></div>`;
         return `<div role="${r.plain ? "group" : "button"}" style="${s.row};${i ? s.line : ""};display:flex;align-items:center;gap:12px;${r.plain ? "" : "cursor:pointer"}"><span style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0">${over}<span style="${s.rowTitle};${r.bold ? "font-weight:700" : ""}">${esc(r.t)}</span>${(r.s ?? []).map((x) => `<span style="${s.rowSub}">${esc(x)}</span>`).join("")}${r.red ? `<span style="${s.rowSub};color:var(--destructive);font-weight:600">${esc(r.red)}</span>` : ""}</span>${right}</div>`;
       })
       .join("");
   const sections = (spec.sections ?? [])
     .map((x) => `${x.head ? `<div style="display:flex;gap:8px;align-items:baseline;margin-top:8px"><span style="${s.head}">${esc(x.head)}</span>${x.count != null ? `<span style="${s.count}">${esc(x.count)}</span>` : ""}</div>` : ""}<div style="${s.card};padding:0">${rows(x.rows)}</div>${x.foot ? `<div style="${s.rowSub}">${esc(x.foot)}</div>` : ""}`)
     .join("");
-  const btn = (words, main) => `<button type="button" style="all:unset;box-sizing:border-box;${s.button};${main ? "" : "background-color:var(--muted);"}display:flex;align-items:center;justify-content:center;width:100%;cursor:pointer"><span style="${s.label};${main ? "" : "color:var(--foreground);"}">${esc(words)}</span></button>`;
+  const submit = spec.submit ? `data-submit onclick="var f=[...document.querySelectorAll('input[data-say]')].find(function(i){return !i.value.trim()});if(f){var e=f.parentElement.querySelector('[data-err]');e.style.display='block';f.scrollIntoView({block:'center',behavior:'smooth'});f.focus({preventScroll:true})}else{document.querySelector('[data-jump=&quot;${spec.submit}&quot;]').click()}"` : "";
+  const btn = (words, main) => `<button type="button" ${main ? submit : ""} style="all:unset;box-sizing:border-box;${s.button};${main ? "" : "background-color:var(--muted);"}display:flex;align-items:center;justify-content:center;width:100%;cursor:pointer"><span style="${s.label};${main ? "" : "color:var(--foreground);"}">${esc(words)}</span></button>`;
   const frame = document.getElementById("frame");
   frame.innerHTML = `<div style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:20px 16px 16px;background:var(--background)">${spec.back ? `<button type="button" style="all:unset;${s.rowTitle};cursor:pointer;align-self:flex-start">\u2039 ${esc(spec.back)}</button>` : ""}<div style="display:flex;flex-direction:column;gap:2px">${spec.over ? `<span style="${s.rowSub}">${esc(spec.over)}</span>` : ""}<span style="${s.title}">${esc(spec.title)}</span>${spec.sub ? `<span style="${sub}">${esc(spec.sub)}</span>` : ""}</div>${spec.done ? `<div style="${s.card};${s.row};display:flex;flex-direction:column;gap:2px"><span style="${s.rowTitle};font-weight:700">${esc(spec.done[0])}</span><span style="${s.rowSub}">${esc(spec.done[1])}</span></div>` : ""}${sections}${spec.note ? `<div style="${s.rowSub}">${esc(spec.note)}</div>` : ""}</div>${spec.primary || spec.secondary ? `<div style="flex-shrink:0;display:flex;flex-direction:column;gap:8px;padding:12px 16px 16px;border-top:1px solid var(--border);background:var(--background)">${spec.secondary ? btn(spec.secondary, false) : ""}${spec.primary ? btn(spec.primary, true) : ""}</div>` : ""}`;
 }
@@ -1217,26 +1257,97 @@ export function hoursSheet(spec) {
 }
 
 // Change a person's usual hours: the Add a shift sheet with the day replaced by the days of the
-// week and the date the change starts from.
-export function changeUsual() {
+// week and the date the change starts from. Days not worked are listed under it; each can carry a
+// reason (TAFE, training, an RDO), which nobody has to give.
+//   spec: { title, sub, days, starts, finishes, brk, paid, where, from, told, button, who: [name, role],
+//           off: [{ day, state: "link" | "chips" | "picked", reason }], reasons: [words] }
+export function changeUsual(spec) {
   const sheet = document.querySelector("[data-slot=item-sheet]");
-  sheet.querySelector("[data-slot=sheet-title]").textContent = "Change Pat Marsh's usual hours";
-  sheet.querySelector("[data-slot=sheet-description]").textContent = "Storeperson · now Mon to Thu, 7:30 am to 4 pm";
+  sheet.querySelector("[data-slot=sheet-title]").textContent = spec.title;
+  sheet.querySelector("[data-slot=sheet-description]").textContent = spec.sub;
   const field = (label) => H.up(H.el(label, sheet), (x) => x.dataset.slot === "field");
   const set = (label, value) => (field(label).querySelector("[data-slot=select-value]").textContent = value);
-  const who = field("Who");
-  H.put("Who", "Days", who);
-  set("Days", "Mon, Tue, Wed, Thu, Fri");
+  H.put("Who", "Days", field("Who"));
+  set("Days", spec.days);
   const day = field("Day");
   H.put("Day", "From", day);
-  set("From", "Mon 14 Dec");
-  set("Finishes", "4:00 pm");
-  set("Unpaid break", "30 min");
-  H.put("4 h paid", "8 h paid a day, 40 h a week", sheet);
+  set("From", spec.from);
+  set("Starts", spec.starts);
+  set("Finishes", spec.finishes);
+  set("Unpaid break", spec.brk);
+  H.put("4 h paid", spec.paid, sheet);
+  set("Where", spec.where);
   const where = field("Where");
   where.after(day);
-  H.put("Fri 11 Dec: you are on from 7:30 to 11:30 am at the warehouse. That day only.", "From Mon 14 Dec your usual hours are Monday to Friday, 7:30 am to 4 pm at the warehouse.", sheet);
-  H.put("Add exception and tell Pat", "Save and tell Pat", sheet);
+  H.put("Fri 11 Dec: you are on from 7:30 to 11:30 am at the warehouse. That day only.", spec.told, sheet);
+  H.put("Add exception and tell Pat", spec.button, sheet);
+  if (spec.who) H.puts([["Pat Marsh", spec.who[0]], ["Storeperson · on their phone", `${spec.who[1]} · on their phone`]], H.el("Who is told", sheet).parentElement);
+  // Days not worked, under the date it starts from.
+  const heading = H.el("Who is told", sheet).cloneNode(true);
+  heading.textContent = "Days not worked";
+  const box = document.createElement("div");
+  box.className = "flex flex-col gap-2 self-stretch";
+  box.dataset.name = "days not worked";
+  box.append(heading);
+  const buttons = [...sheet.querySelectorAll("[data-slot=sheet-footer] button")];
+  const chip = (words, on) => {
+    const c = buttons[on ? 0 : 1].cloneNode(true);
+    c.className = c.className.replace(/\bw-full\b|\bself-stretch\b|\bh-9\b|\bh-10\b|\bh-11\b/g, "") + " h-8 px-3 w-auto";
+    c.style.width = "auto";
+    c.style.flex = "none";
+    H.texts(c).find((t) => H.norm(t.nodeValue)).nodeValue = words;
+    if (on) c.setAttribute("aria-pressed", "true");
+    return c;
+  };
+  for (const off of spec.off ?? []) {
+    const row = document.createElement("div");
+    row.className = "flex items-center justify-between gap-3 self-stretch";
+    const name = document.createElement("span");
+    name.className = "text-sm text-foreground";
+    name.textContent = off.state === "picked" ? `${off.day} · ${off.reason}` : off.day;
+    row.append(name);
+    if (off.state !== "chips") {
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "text-sm font-medium text-foreground underline-offset-4 hover:underline";
+      link.textContent = off.state === "picked" ? "Change reason" : "+ Add a reason";
+      row.append(link);
+    }
+    box.append(row);
+    if (off.state === "chips") {
+      const chips = document.createElement("div");
+      chips.className = "flex flex-wrap gap-2 self-stretch";
+      for (const r of spec.reasons) chips.append(chip(r, false));
+      box.append(chips);
+    }
+  }
+  day.after(box);
+}
+
+// Liam's week before anyone has said why he is off on Thursdays.
+export function thursdayWithNoReason() {
+  for (const t of H.texts(document.body)) {
+    const v = H.norm(t.nodeValue);
+    if (v === "At TAFE") t.nodeValue = "Not working";
+    else if (v === "All day" && H.norm(t.parentElement.parentElement.textContent) === "Not workingAll day") t.nodeValue = "Thursdays";
+    else if (v.includes(", TAFE on Thu")) t.nodeValue = v.replace(", TAFE on Thu", "");
+  }
+}
+
+// The design system's warning box (globals.css: --warning-bg, --warning-border,
+// --warning-foreground; the Alert part's "warning" kind): for a warning a person can go past.
+export function warningBox(spec) {
+  const at = document.querySelector(spec.at);
+  const box = document.createElement("div");
+  box.setAttribute("role", "alert");
+  box.dataset.slot = "alert";
+  box.dataset.name = spec.name;
+  box.className = "flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-sm self-stretch";
+  box.style.cssText = "background:var(--warning-bg);border-color:var(--warning-border);color:var(--warning-foreground)";
+  box.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:2px"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg><span class="flex flex-col gap-0.5"><span class="font-medium"></span><span></span></span>`;
+  box.querySelector("span > span").textContent = spec.words[0];
+  box.querySelector("span > span + span").textContent = spec.words[1];
+  at.replaceWith(box);
 }
 
 // Add an exception: the Add a shift sheet, saying what the person usually does that day.
@@ -1272,4 +1383,40 @@ export function accountsByKind() {
     if (badge) badge.textContent = "4";
   }
   for (const c of document.querySelectorAll("[data-slot=page-count]")) c.textContent = "5";
+}
+
+// A training day is a warning the office can go past, for that day only (the owner, 2026-12-22).
+// Drawn from the refusal sheet: the red error becomes a plain warning and the button works.
+export function tafeWarning() {
+  const sheet = document.querySelector("[data-slot=item-sheet]");
+  for (const e of sheet.querySelectorAll("[aria-invalid]")) e.removeAttribute("aria-invalid");
+  // The words sit in the warning box, put there by warningBox (flows.mjs).
+  const button = [...sheet.querySelectorAll("button")].find((b) => H.norm(b.textContent) === "Choose another day");
+  button.removeAttribute("disabled");
+  H.put("Choose another day", "Add anyway and tell Liam", button);
+}
+
+// The week after Liam's Thursday is added: his TAFE cell becomes that day's hours.
+export function tafeDayAdded() {
+  const isCell = (e) => /\brounded-sm\b/.test(e.className) && /\bpx-2\b/.test(e.className) && /\bborder\b/.test(e.className);
+  for (const tafe of [...document.querySelectorAll("div")].filter((e) => isCell(e) && H.norm(e.textContent) === "At TAFEAll day")) {
+    const col = tafe.parentElement.parentElement;
+    const model = col.previousElementSibling && [...col.previousElementSibling.querySelectorAll("div")].find(isCell);
+    if (!model) continue;
+    const cell = model.cloneNode(true);
+    const last = cell.lastElementChild;
+    last.textContent = "8 h · this week only";
+    last.className = last.className.replace("text-muted-foreground", "text-foreground font-medium");
+    tafe.replaceWith(cell);
+  }
+  for (const t of H.texts(document.body)) {
+    const v = H.norm(t.nodeValue);
+    if (v.startsWith("Apprentice · usually") && v.endsWith("32 h this week")) t.nodeValue = v.replace("32 h this week", "40 h this week");
+    if (v === "Exception added for Pat Marsh") t.nodeValue = "Exception added for Liam Kelly";
+    if (v === "Fri 11 Dec, 7:30 to 11:30 am. Pat is told.") t.nodeValue = "Thu 10 Dec, 7 am to 3:30 pm. Liam is told.";
+  }
+  for (const day of H.all("Thu 10 Dec")) {
+    const sum = day.nextElementSibling;
+    if (sum && /^\d people, \d+ h$/.test(H.norm(sum.textContent))) sum.textContent = "6 people, 48 h";
+  }
 }

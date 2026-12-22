@@ -32,6 +32,16 @@ const BUILD_LINK = /<(button|a)\b[^<>]*>(?:<svg\b[^>]*>(?:(?!<\/svg>)[\s\S])*<\/
 const ASK_AI =  /<(button|a)\b[^<>]*>(?:<svg\b[^>]*>(?:(?!<\/svg>)[\s\S])*<\/svg>)?(?:<span[^<>]*>)?Ask AI(?:<kbd\b[^>]*>[^<]*<\/kbd>)?(?:<\/span>)?<\/\1>/g;
 
 let browser;
+const WORDS = [
+  [">Fix the number<", ">Fix the mobile number<"],
+  [">An amount<", ">A fixed amount<"],
+  [">Approve<", ">Approve time off<"],
+  [">Kind<", ">Type of time off<"],
+  [">Cover<", ">Covered by<"],
+  [">Getting in<", ">Access notes<"],
+  ["are told in 5 seconds.", "will be told in 5 seconds."],
+  ["4 h of it is overtime, in the pay run on Wed 9 Dec.", "4 h of it is overtime."],
+];
 const TEXT_ON = />(?:Second text|Text) to [A-Z]|\bw-66 rounded/;
 // The message writer's own styles, and how its conversation sits in a Tradies panel or sheet.
 const WRITER_CSS = `${readFileSync(resolve(here, "messages/message-writer.css"), "utf8")}
@@ -59,6 +69,11 @@ async function redraw(screen) {
       throw new Error(`${screen.id} (${screen.src}), ${fn.name}: ${e.message.split("\n")[0]}`);
     });
   }
+  // A desk page carries a second copy of its parts for a phone's width, hidden at this width.
+  // The click-through is only shown at the desk's width, so the copy is left out to keep it small.
+  await p.evaluate(() => {
+    for (const e of document.querySelectorAll('[class~="md:hidden"]')) if (e.getClientRects().length === 0) e.remove();
+  });
   const body = await p.evaluate(() => document.body.innerHTML);
   await p.close();
   return body;
@@ -77,6 +92,9 @@ async function screenParts(screen) {
   let body = form || texts || crews || hours ? await redraw({ ...screen, texts, dom: [...(hours ? [[usualHours, screen.hours ?? {}]] : []), ...(screen.dom ?? []), ...(crews ? [byCrew] : []), ...(texts ? [[messageWriter, { ...TEXTS, ...screen.textsWith }]] : []), ...(screen.after ?? []), [formMarks, { ...FORMS, src: screen.src }]] }) : bodyOf(html);
   body = body.replace(BUILD_LINK, "");
   body = body.replace(ASK_AI, "");
+  // The wording pass of 22 Dec (the ux-writing skill and U38 to U41): the same thing has the same
+  // word on every screen. A whole label is given between > and <; a part of a sentence as it is.
+  for (const [was, now] of WORDS) body = body.split(was).join(now);
   for (const [find, put] of screen.edits ?? []) {
     if (!body.includes(find)) throw new Error(`${screen.src}: edit text not found: ${find}`);
     body = body.split(find).join(put);
@@ -204,7 +222,13 @@ function steps(flow, rec) {
   const byId = Object.fromEntries(flow.screens.map((s) => [s.id, s]));
   const before = rec.start && rec.start !== flow.screens[0].id ? [{ click: `css:[data-jump="${rec.start}"]` }] : undefined;
   const list = rec.steps.map((step) => {
-    if (!step.go) return step;
+    // A step that moves on by the screen's own script says where it lands (`at`).
+    if (!step.go) {
+      if (!step.at) return step;
+      at = step.at;
+      const { at: _, ...kept } = step;
+      return kept;
+    }
     const links = byId[at].links ?? [];
     const k = links.findIndex(([words, , nth]) => words === step.go && (step.nth ?? 0) === (nth ?? 0));
     if (k < 0) throw new Error(`${flow.file} "${rec.name}": no link "${step.go}" on screen ${at}`);
@@ -247,7 +271,10 @@ if (args.includes("--check")) {
       let at = rec.start ?? flow.screens[0].id;
       await p.click(`[data-jump="${at}"]`);
       for (const step of rec.steps) {
-        if (!step.go) continue;
+        if (!step.go) {
+          if (step.at) { at = step.at; await p.click(`[data-jump="${at}"]`); }
+          continue;
+        }
         const links = flow.screens.find((s) => s.id === at).links;
         const k = links.findIndex(([words, , nth]) => words === step.go && (step.nth ?? 0) === (nth ?? 0));
         at = links[k][1];

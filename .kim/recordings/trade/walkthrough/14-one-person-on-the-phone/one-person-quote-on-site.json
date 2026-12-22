@@ -1,6 +1,6 @@
 {
   "name": "One person: quote on site",
-  "description": "On the job, the customer asks for a safety switch: Mel writes a quote on the phone, sends it, and the accepted work joins the job.",
+  "description": "On the job, the customer asks for a safety switch: Mel starts an empty quote, adds three lines from her price list one at a time as the total adds up, takes the deposit off, sends it, the customer accepts on their own phone, and the work joins the job.",
   "size": "phone",
   "before": [
     {
@@ -9,29 +9,60 @@
   ],
   "steps": [
     {
-      "wait": 5000
+      "wait": 4000
     },
     {
       "click": "css:[data-k=\"0\"]",
-      "pause": 6000
+      "pause": 3500
+    },
+    {
+      "type": "Add a safety switch",
+      "into": "css:input[aria-label=\"Title\"]",
+      "pause": 2000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 3000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 4000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 4000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 4500
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 3500
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 4000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 4500
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 5000
     },
     {
       "click": "css:[data-k=\"0\"]",
       "pause": 7000
     }
-  ],
-  "video": {
-    "seconds": 22.6,
-    "w": 500,
-    "h": 1080,
-    "recordedAt": "2026-12-22T05:36:09.235Z",
-    "flow": "7badd8e53c4422f9ddd27162b8574855c8f5250353660fffcbe8ea8a9cc535da",
-    "files": {
-      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
-      "mockups/shared/css/91a57a0d51217370.css": "91a57a0d512173708563549def4893a22ff6f26fe32408ad291824fb317274fe",
-      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
-      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/14-one-person-on-the-phone.html": "68a58fd2186c15b2951e5c906c1a4fcc20424aac87439eb88543d283c90e8df0"
-    }
-  }
+  ]
 }
