@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [pipelines](/packs/pipelines/screens/) |
 | Add it | `cos add pipelines-campaigns` |
 | Files | `campaigns.tsx`, `LICENSE` |
-| Depends on | [ui-badge](/reference/blocks/ui-badge/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-message-writer](/reference/blocks/ui-message-writer/), [ui-page-header](/reference/blocks/ui-page-header/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-record](/reference/blocks/ui-record/), [ui-select](/reference/blocks/ui-select/), [ui-step-track](/reference/blocks/ui-step-track/), [ui-table](/reference/blocks/ui-table/), [web-conversation](/reference/blocks/web-conversation/) |
+| Depends on | [ui-badge](/reference/blocks/ui-badge/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-field-need](/reference/blocks/ui-field-need/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-message-writer](/reference/blocks/ui-message-writer/), [ui-page-header](/reference/blocks/ui-page-header/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-record](/reference/blocks/ui-record/), [ui-select](/reference/blocks/ui-select/), [ui-step-track](/reference/blocks/ui-step-track/), [ui-table](/reference/blocks/ui-table/), [web-conversation](/reference/blocks/web-conversation/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-pipelines`, `lucide-react` |
 
 ## Operations it calls

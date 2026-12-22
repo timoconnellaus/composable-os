@@ -150451,6 +150451,11 @@
                                       "maxLength": 300,
                                       "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
                                     },
+                                    "rx": {
+                                      "type": "string",
+                                      "maxLength": 160,
+                                      "description": "The target in the coach's own words, shown as written on the gym's TV and to members in place of the sets read out: 20-30 sec, 4 reps with a 6 sec hold each rep, 45 sec easy then 4 x 6 sec hard. Give it whenever the document says more than the sets can (a range of seconds, one rep held longer, parts in a row, 2+1); the sets stay the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up)"
+                                    },
                                     "eachSide": {
                                       "type": "boolean",
                                       "description": "Done on each side: 8 each side"
@@ -150724,7 +150729,7 @@
                                       },
                                       "exercises": {
                                         "minItems": 1,
-                                        "maxItems": 3,
+                                        "maxItems": 5,
                                         "type": "array",
                                         "items": {
                                           "type": "object",
@@ -150999,6 +151004,11 @@
                                               "maxLength": 300,
                                               "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
                                             },
+                                            "rx": {
+                                              "type": "string",
+                                              "maxLength": 160,
+                                              "description": "The target in the coach's own words, shown as written on the gym's TV and to members in place of the sets read out: 20-30 sec, 4 reps with a 6 sec hold each rep, 45 sec easy then 4 x 6 sec hard. Give it whenever the document says more than the sets can (a range of seconds, one rep held longer, parts in a row, 2+1); the sets stay the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up)"
+                                            },
                                             "eachSide": {
                                               "type": "boolean",
                                               "description": "Done on each side: 8 each side"
@@ -151020,7 +151030,7 @@
                                           ],
                                           "additionalProperties": false
                                         },
-                                        "description": "For everyone: one exercise, or two or three done together. Beside levels: what everyone does whatever level they take"
+                                        "description": "For everyone: one exercise, or two to five done together. Beside levels: what everyone does whatever level they take"
                                       },
                                       "levels": {
                                         "minItems": 1,
@@ -151037,7 +151047,7 @@
                                             },
                                             "exercises": {
                                               "minItems": 1,
-                                              "maxItems": 3,
+                                              "maxItems": 5,
                                               "type": "array",
                                               "items": {
                                                 "type": "object",
@@ -151312,6 +151322,11 @@
                                                     "maxLength": 300,
                                                     "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
                                                   },
+                                                  "rx": {
+                                                    "type": "string",
+                                                    "maxLength": 160,
+                                                    "description": "The target in the coach's own words, shown as written on the gym's TV and to members in place of the sets read out: 20-30 sec, 4 reps with a 6 sec hold each rep, 45 sec easy then 4 x 6 sec hard. Give it whenever the document says more than the sets can (a range of seconds, one rep held longer, parts in a row, 2+1); the sets stay the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up)"
+                                                  },
                                                   "eachSide": {
                                                     "type": "boolean",
                                                     "description": "Done on each side: 8 each side"
@@ -151333,7 +151348,7 @@
                                                 ],
                                                 "additionalProperties": false
                                               },
-                                              "description": "The level's exercise; or two or three, done together or as alternatives (mode)"
+                                              "description": "The level's exercise; or two to five, done together or as alternatives (mode)"
                                             },
                                             "mode": {
                                               "type": "string",
@@ -151341,7 +151356,7 @@
                                                 "together",
                                                 "alternatives"
                                               ],
-                                              "description": "For two or three exercises: together (all of them, one after another; the default) or alternatives (written \"or\" or \"|\": the member does one of them)"
+                                              "description": "For two to five exercises: together (all of them, one after another; the default) or alternatives (written \"or\" or \"|\": the member does one of them)"
                                             }
                                           },
                                           "required": [
@@ -151894,7 +151909,7 @@
     },
     {
       "name": "x.programs.programSave",
-      "description": "Make or change a program from structured data: how an agent loads a coach's program from their document (programs are data; there is no text form). Give the whole program: title, kind (class, client or course), guidance, its phases (the gym's, by name, over runs of weeks; a later week of a phase may repeat its first) and weeks of sessions, numbered by their order (an optional name, a focus, a warm-up or a saved one; a client program may give a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or rounds as a number and as words such as 'About 3-5 rounds') and items (labels as written, A1, B3). An item has exercises for everyone, up to five levels (a level is one exercise, or two or three done together or as alternatives), both, or a progression. Each exercise is a bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class program), each side, its note (members see it) and a coach's note (they never do). Notes are for coaches only unless marked members: true. A name the bank lacks is a problem, never guessed. With programId it replaces that program; with key it makes one program per key, changed while it holds what was last saved under it, unchanged when the same, and a conflict when edited since. dryRun checks and writes nothing. Always a working copy, which a person publishes. Read it back with x.programs.programGet. (Extension tool from Programs 0.1.0.)",
+      "description": "Make or change a program from structured data: how an agent loads a coach's program from their document (programs are data; there is no text form). Give the whole program: title, kind (class, client or course), guidance, its phases (the gym's, by name, over runs of weeks; a later week of a phase may repeat its first) and weeks of sessions, numbered by their order (an optional name, a focus, a warm-up or a saved one; a client program may give a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or rounds as a number and as words such as 'About 3-5 rounds') and items (labels as written, A1, B3). An item has exercises for everyone, up to five levels (a level is one exercise, or two to five done together or as alternatives), both, or a progression. Each exercise is a bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class program), each side, its target in the coach's own words when the sets cannot say it (rx: 20-30 sec, 4 reps with a 6 sec hold each rep; shown as written), its note (members see it) and a coach's note (they never do). Notes are for coaches only unless marked members: true. A name the bank lacks is a problem, never guessed. With programId it replaces that program; with key it makes one program per key, changed while it holds what was last saved under it, unchanged when the same, and a conflict when edited since. dryRun checks and writes nothing. Always a working copy, which a person publishes. Read it back with x.programs.programGet. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -152287,6 +152302,11 @@
                                       "maxLength": 300,
                                       "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
                                     },
+                                    "rx": {
+                                      "type": "string",
+                                      "maxLength": 160,
+                                      "description": "The target in the coach's own words, shown as written on the gym's TV and to members in place of the sets read out: 20-30 sec, 4 reps with a 6 sec hold each rep, 45 sec easy then 4 x 6 sec hard. Give it whenever the document says more than the sets can (a range of seconds, one rep held longer, parts in a row, 2+1); the sets stay the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up)"
+                                    },
                                     "eachSide": {
                                       "type": "boolean",
                                       "description": "Done on each side: 8 each side"
@@ -152560,7 +152580,7 @@
                                       },
                                       "exercises": {
                                         "minItems": 1,
-                                        "maxItems": 3,
+                                        "maxItems": 5,
                                         "type": "array",
                                         "items": {
                                           "type": "object",
@@ -152835,6 +152855,11 @@
                                               "maxLength": 300,
                                               "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
                                             },
+                                            "rx": {
+                                              "type": "string",
+                                              "maxLength": 160,
+                                              "description": "The target in the coach's own words, shown as written on the gym's TV and to members in place of the sets read out: 20-30 sec, 4 reps with a 6 sec hold each rep, 45 sec easy then 4 x 6 sec hard. Give it whenever the document says more than the sets can (a range of seconds, one rep held longer, parts in a row, 2+1); the sets stay the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up)"
+                                            },
                                             "eachSide": {
                                               "type": "boolean",
                                               "description": "Done on each side: 8 each side"
@@ -152856,7 +152881,7 @@
                                           ],
                                           "additionalProperties": {}
                                         },
-                                        "description": "For everyone: one exercise, or two or three done together. Beside levels: what everyone does whatever level they take"
+                                        "description": "For everyone: one exercise, or two to five done together. Beside levels: what everyone does whatever level they take"
                                       },
                                       "levels": {
                                         "minItems": 1,
@@ -152873,7 +152898,7 @@
                                             },
                                             "exercises": {
                                               "minItems": 1,
-                                              "maxItems": 3,
+                                              "maxItems": 5,
                                               "type": "array",
                                               "items": {
                                                 "type": "object",
@@ -153148,6 +153173,11 @@
                                                     "maxLength": 300,
                                                     "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
                                                   },
+                                                  "rx": {
+                                                    "type": "string",
+                                                    "maxLength": 160,
+                                                    "description": "The target in the coach's own words, shown as written on the gym's TV and to members in place of the sets read out: 20-30 sec, 4 reps with a 6 sec hold each rep, 45 sec easy then 4 x 6 sec hard. Give it whenever the document says more than the sets can (a range of seconds, one rep held longer, parts in a row, 2+1); the sets stay the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up)"
+                                                  },
                                                   "eachSide": {
                                                     "type": "boolean",
                                                     "description": "Done on each side: 8 each side"
@@ -153169,7 +153199,7 @@
                                                 ],
                                                 "additionalProperties": {}
                                               },
-                                              "description": "The level's exercise; or two or three, done together or as alternatives (mode)"
+                                              "description": "The level's exercise; or two to five, done together or as alternatives (mode)"
                                             },
                                             "mode": {
                                               "type": "string",
@@ -153177,7 +153207,7 @@
                                                 "together",
                                                 "alternatives"
                                               ],
-                                              "description": "For two or three exercises: together (all of them, one after another; the default) or alternatives (written \"or\" or \"|\": the member does one of them)"
+                                              "description": "For two to five exercises: together (all of them, one after another; the default) or alternatives (written \"or\" or \"|\": the member does one of them)"
                                             }
                                           },
                                           "required": [

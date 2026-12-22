@@ -2616,6 +2616,39 @@
         "label": "Trailer",
         "type": "video"
       },
+      "whoFor": {
+        "label": "Who it's for",
+        "type": "longText"
+      },
+      "byTheEnd": {
+        "description": "What they will be able to do by the end, one to a line.",
+        "label": "By the end",
+        "type": "longText"
+      },
+      "equipment": {
+        "label": "Equipment",
+        "type": "text"
+      },
+      "minutes": {
+        "label": "Minutes a session",
+        "max": 600,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "coachName": {
+        "label": "Coach",
+        "type": "text"
+      },
+      "coachAbout": {
+        "label": "About the coach",
+        "type": "text"
+      },
+      "showReviews": {
+        "description": "On: the reviews members have written show on its page.",
+        "label": "Show members' reviews",
+        "type": "boolean"
+      },
       "price": {
         "label": "Price",
         "required": true,
@@ -2623,6 +2656,10 @@
       },
       "onSaleFrom": {
         "label": "On sale from",
+        "type": "datetime"
+      },
+      "onSaleUntil": {
+        "label": "On sale until",
         "type": "datetime"
       },
       "outline": {
@@ -2908,6 +2945,21 @@
                                 "optional": true,
                                 "type": "number"
                               },
+                              "about": {
+                                "description": "A line everyone who may read the course reads under the title: a session's exercises",
+                                "max": 400,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
+                              "sample": {
+                                "description": "A session to try before buying, for everyone who may read the course: what it holds, an exercise and its sets to a line",
+                                "max": 2000,
+                                "multiline": true,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
                               "preview": {
                                 "description": "A free preview: everyone who may read the course reads it, and plays its video",
                                 "optional": true,
@@ -2964,6 +3016,21 @@
                                 "min": 0,
                                 "optional": true,
                                 "type": "number"
+                              },
+                              "about": {
+                                "description": "A line everyone who may read the course reads under the title: a session's exercises",
+                                "max": 400,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
+                              "sample": {
+                                "description": "A session to try before buying, for everyone who may read the course: what it holds, an exercise and its sets to a line",
+                                "max": 2000,
+                                "multiline": true,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
                               },
                               "preview": {
                                 "description": "A free preview: everyone who may read the course reads it, and plays its video",
@@ -3048,6 +3115,21 @@
                                 "optional": true,
                                 "type": "number"
                               },
+                              "about": {
+                                "description": "A line everyone who may read the course reads under the title: a session's exercises",
+                                "max": 400,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
+                              "sample": {
+                                "description": "A session to try before buying, for everyone who may read the course: what it holds, an exercise and its sets to a line",
+                                "max": 2000,
+                                "multiline": true,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
                               "preview": {
                                 "description": "A free preview: everyone who may read the course reads it, and plays its video",
                                 "optional": true,
@@ -3094,6 +3176,21 @@
                                 "min": 0,
                                 "optional": true,
                                 "type": "number"
+                              },
+                              "about": {
+                                "description": "A line everyone who may read the course reads under the title: a session's exercises",
+                                "max": 400,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
+                              "sample": {
+                                "description": "A session to try before buying, for everyone who may read the course: what it holds, an exercise and its sets to a line",
+                                "max": 2000,
+                                "multiline": true,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
                               },
                               "preview": {
                                 "description": "A free preview: everyone who may read the course reads it, and plays its video",
@@ -3182,7 +3279,15 @@
         "trailer",
         "price",
         "onSaleFrom",
-        "outline"
+        "onSaleUntil",
+        "outline",
+        "whoFor",
+        "byTheEnd",
+        "equipment",
+        "minutes",
+        "coachName",
+        "coachAbout",
+        "showReviews"
       ]
     },
     "publishable": {
@@ -3219,7 +3324,8 @@
       },
       "price": "price",
       "saleWindow": {
-        "from": "onSaleFrom"
+        "from": "onSaleFrom",
+        "until": "onSaleUntil"
       },
       "tax": {
         "code": "txcd_20060158"
@@ -3616,6 +3722,92 @@
       ]
     },
     "titleField": "title"
+  },
+  "courses.review": {
+    "customer": {
+      "field": "holder",
+      "read": [
+        "by",
+        "course",
+        "stars",
+        "words"
+      ],
+      "write": [
+        "by",
+        "course",
+        "stars",
+        "words"
+      ]
+    },
+    "description": "What a member who has a course says of it: stars and a few words, under their first name. Shown on the course's page once someone at the business publishes it.",
+    "fields": {
+      "by": {
+        "description": "The first name it is shown under.",
+        "label": "By",
+        "type": "text"
+      },
+      "course": {
+        "label": "Course",
+        "to": "courses.course",
+        "type": "relation"
+      },
+      "holder": {
+        "label": "Member",
+        "to": "person",
+        "type": "relation"
+      },
+      "stars": {
+        "label": "Stars",
+        "max": 5,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "words": {
+        "label": "Review",
+        "type": "longText"
+      }
+    },
+    "icon": "star",
+    "indexes": [
+      [
+        "course"
+      ],
+      [
+        "holder"
+      ]
+    ],
+    "label": "Review",
+    "plural": "Reviews",
+    "public": {
+      "read": [
+        "by",
+        "course",
+        "stars",
+        "words",
+        "publishedAt"
+      ]
+    },
+    "publishable": {
+      "content": [
+        "by",
+        "course",
+        "stars",
+        "words"
+      ]
+    },
+    "timelineLinks": [
+      "holder"
+    ],
+    "titleField": "by",
+    "unique": [
+      {
+        "fields": [
+          "holder",
+          "course"
+        ]
+      }
+    ]
   },
   "courses.progress": {
     "customer": {
@@ -11871,6 +12063,12 @@
         "to": "bookings.classtype",
         "type": "relation"
       },
+      "client": {
+        "description": "The client it is written for: one person or a small group. Its sessions follow the working copy, with no Publish.",
+        "label": "Client",
+        "to": "programs.client",
+        "type": "relation"
+      },
       "theme": {
         "label": "Theme",
         "type": "text"
@@ -11920,6 +12118,101 @@
         "description": "A class program: every class of the week runs session 1, whatever number its timetable line names.",
         "label": "Same session every day",
         "type": "boolean"
+      },
+      "inTurn": {
+        "description": "A class program: its sessions are one list, and each class of the week takes the next, starting again after the last. Never on with Same session every day.",
+        "label": "Next session every class",
+        "type": "boolean"
+      },
+      "starts": {
+        "description": "Online: when each person starts. Their first day (the day they get it), one date for everyone, or so long before or after a date of theirs.",
+        "label": "Starts",
+        "options": [
+          {
+            "label": "Each person's first day",
+            "value": "join"
+          },
+          {
+            "label": "On a date",
+            "value": "date"
+          },
+          {
+            "label": "Before or after a date",
+            "value": "rule"
+          }
+        ],
+        "type": "select"
+      },
+      "startsOn": {
+        "description": "Online, starting on a date: the day everyone starts.",
+        "label": "Start date",
+        "type": "date"
+      },
+      "startRule": {
+        "description": "Online, starting before or after a date: { n, unit: days|weeks, side: before|after, from: gym|got|finish|own, program?, own?, late: fit|first }. From the day they joined the gym, got the program, finished another program (program), or a date kept for them by name (own, such as Competition).",
+        "label": "Start rule",
+        "maxBytes": 2048,
+        "schema": {
+          "root": {
+            "fields": {
+              "n": {
+                "integer": true,
+                "max": 520,
+                "min": 1,
+                "type": "number"
+              },
+              "unit": {
+                "options": [
+                  "days",
+                  "weeks"
+                ],
+                "type": "choice"
+              },
+              "side": {
+                "options": [
+                  "before",
+                  "after"
+                ],
+                "type": "choice"
+              },
+              "from": {
+                "options": [
+                  "gym",
+                  "got",
+                  "finish",
+                  "own"
+                ],
+                "type": "choice"
+              },
+              "program": {
+                "optional": true,
+                "to": "programs.program",
+                "type": "ref"
+              },
+              "own": {
+                "max": 60,
+                "optional": true,
+                "type": "text"
+              },
+              "late": {
+                "optional": true,
+                "options": [
+                  "fit",
+                  "first"
+                ],
+                "type": "choice"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "after": {
+        "description": "Online: the program each person goes on to when they finish this one.",
+        "label": "Next program",
+        "to": "programs.program",
+        "type": "relation"
       },
       "copiedFrom": {
         "label": "Copied from",
@@ -12150,6 +12443,12 @@
                   "optional": true,
                   "type": "text"
                 },
+                "library": {
+                  "description": "Set by the builder on a block added from the library or saved to it: a mark of how it was written then, so a block changed since says so. Never written by hand",
+                  "max": 40,
+                  "optional": true,
+                  "type": "text"
+                },
                 "rounds": {
                   "integer": true,
                   "max": 50,
@@ -12210,7 +12509,7 @@
                       "type": "text"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -12246,7 +12545,7 @@
                     },
                     "exercises": {
                       "description": "Done by everyone, whatever level they take",
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -12348,7 +12647,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -12401,7 +12700,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -12946,6 +13245,9 @@
       ],
       [
         "library"
+      ],
+      [
+        "client"
       ]
     ],
     "label": "Program",
@@ -12964,7 +13266,8 @@
         "sessionsPerWeek",
         "where",
         "startLevel",
-        "sameSession"
+        "sameSession",
+        "inTurn"
       ],
       "pinnedBy": {
         "field": "program",
@@ -12988,6 +13291,124 @@
       }
     ]
   },
+  "programs.client": {
+    "description": "Someone a coach writes programs for: one person, or a small group that trains together on one program. Holds the days they train.",
+    "fields": {
+      "name": {
+        "description": "The person's name, or the group's.",
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "people": {
+        "description": "Who it is: one person, or each person of a small group.",
+        "label": "People",
+        "many": true,
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "days": {
+        "description": "The days they train. Their program's sessions fall on these days, in order. Empty: the sessions are numbered and done in order, whenever they train.",
+        "label": "Training days",
+        "options": [
+          {
+            "label": "Monday",
+            "value": "mon"
+          },
+          {
+            "label": "Tuesday",
+            "value": "tue"
+          },
+          {
+            "label": "Wednesday",
+            "value": "wed"
+          },
+          {
+            "label": "Thursday",
+            "value": "thu"
+          },
+          {
+            "label": "Friday",
+            "value": "fri"
+          },
+          {
+            "label": "Saturday",
+            "value": "sat"
+          },
+          {
+            "label": "Sunday",
+            "value": "sun"
+          }
+        ],
+        "type": "multiSelect"
+      },
+      "sessionsPerWeek": {
+        "description": "How many sessions a week a new program of theirs starts with.",
+        "label": "Sessions a week",
+        "max": 7,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "user-round",
+    "label": "Client",
+    "navigation": "none",
+    "plural": "Clients",
+    "titleField": "name"
+  },
+  "programs.keydate": {
+    "customer": {
+      "field": "person",
+      "read": [
+        "name",
+        "date"
+      ],
+      "write": []
+    },
+    "description": "A date kept for a person, by name: a competition, a holiday. An online program may start a number of days or weeks before or after it.",
+    "fields": {
+      "name": {
+        "description": "What the date is: Competition.",
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "date": {
+        "label": "Date",
+        "required": true,
+        "type": "date"
+      }
+    },
+    "icon": "calendar-heart",
+    "indexes": [
+      [
+        "person"
+      ]
+    ],
+    "label": "Date",
+    "navigation": "none",
+    "plural": "Dates",
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "name"
+        ]
+      }
+    ]
+  },
   "programs.assignment": {
     "customer": {
       "field": "person",
@@ -13002,7 +13423,10 @@
         "numbered",
         "startLevel",
         "weekly",
-        "sameSession"
+        "sameSession",
+        "inTurn",
+        "waitingOn",
+        "waitingName"
       ],
       "write": []
     },
@@ -13051,6 +13475,13 @@
         "to": "bookings.classtype",
         "type": "relation"
       },
+      "client": {
+        "description": "The client whose program this is. Its sessions that are not done follow the program as it is changed, with no Publish.",
+        "label": "Client",
+        "readOnly": true,
+        "to": "programs.client",
+        "type": "relation"
+      },
       "startDate": {
         "label": "Starts",
         "required": true,
@@ -13077,6 +13508,16 @@
         "label": "Same session every day",
         "readOnly": true,
         "type": "boolean"
+      },
+      "inTurn": {
+        "label": "Next session every class",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "turnNumbers": {
+        "label": "Session numbers in turn",
+        "readOnly": true,
+        "type": "text"
       },
       "numbered": {
         "label": "Done in order",
@@ -13110,6 +13551,14 @@
             "value": "generating"
           },
           {
+            "label": "Waiting for a date",
+            "value": "waiting"
+          },
+          {
+            "label": "Starting",
+            "value": "starting"
+          },
+          {
             "label": "Active",
             "value": "active"
           },
@@ -13132,6 +13581,45 @@
       "assignedByName": {
         "label": "Assigned by",
         "snapshotOf": "assignedBy",
+        "type": "text"
+      },
+      "waitingOn": {
+        "label": "Waiting for",
+        "options": [
+          {
+            "label": "A date of their own",
+            "value": "own"
+          },
+          {
+            "label": "Another program finished",
+            "value": "finish"
+          },
+          {
+            "label": "The day they joined",
+            "value": "gym"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "claimedOn": {
+        "description": "The gym's day a run took this entry to start it; tried again from the next.",
+        "internal": true,
+        "label": "Being started on",
+        "readOnly": true,
+        "type": "date"
+      },
+      "startingFrom": {
+        "description": "The gym's day it was first taken to be started: a later try gives the program from the same day, so it is the same program given, not a second.",
+        "internal": true,
+        "label": "Started from",
+        "readOnly": true,
+        "type": "date"
+      },
+      "waitingName": {
+        "description": "The date's name (Competition), or the other program's title.",
+        "label": "Waiting for (name)",
+        "readOnly": true,
         "type": "text"
       },
       "coach": {
@@ -13161,6 +13649,10 @@
       [
         "coach",
         "state"
+      ],
+      [
+        "client",
+        "state"
       ]
     ],
     "label": "Assignment",
@@ -13185,7 +13677,8 @@
         "endDate",
         "state",
         "weekly",
-        "sameSession"
+        "sameSession",
+        "inTurn"
       ],
       "when": {
         "field": "kind",
@@ -13209,6 +13702,27 @@
           "by": [
             "staff"
           ],
+          "from": "generating",
+          "to": "waiting"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "waiting",
+          "to": "starting"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "starting",
+          "to": "waiting"
+        },
+        {
+          "by": [
+            "staff"
+          ],
           "final": true,
           "from": "active",
           "to": "ended"
@@ -13220,6 +13734,8 @@
           "final": true,
           "from": [
             "generating",
+            "waiting",
+            "starting",
             "active"
           ],
           "to": "cancelled"
@@ -13557,6 +14073,12 @@
                   "optional": true,
                   "type": "text"
                 },
+                "library": {
+                  "description": "Set by the builder on a block added from the library or saved to it: a mark of how it was written then, so a block changed since says so. Never written by hand",
+                  "max": 40,
+                  "optional": true,
+                  "type": "text"
+                },
                 "rounds": {
                   "integer": true,
                   "max": 50,
@@ -13617,7 +14139,7 @@
                       "type": "text"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -13653,7 +14175,7 @@
                     },
                     "exercises": {
                       "description": "Done by everyone, whatever level they take",
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -13755,7 +14277,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -13808,7 +14330,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -15366,6 +15888,12 @@
                   "optional": true,
                   "type": "text"
                 },
+                "library": {
+                  "description": "Set by the builder on a block added from the library or saved to it: a mark of how it was written then, so a block changed since says so. Never written by hand",
+                  "max": 40,
+                  "optional": true,
+                  "type": "text"
+                },
                 "rounds": {
                   "integer": true,
                   "max": 50,
@@ -15426,7 +15954,7 @@
                       "type": "text"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -15462,7 +15990,7 @@
                     },
                     "exercises": {
                       "description": "Done by everyone, whatever level they take",
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -15564,7 +16092,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -15617,7 +16145,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
