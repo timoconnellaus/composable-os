@@ -219,9 +219,10 @@ These are not repeated under each screen.
    the visit you open is not always the one that moves. Each case is noted where it happens. **Fault**
 5. **A sent text or email shows "Undo".** It is held for 5 seconds and then goes. **Set**: kept,
    and the message says "Sending" while it is held and "Sent" after. **Fault** in the words today.
-6. **Nothing is drawn for a text that comes back** from a tenant or customer as it arrives: no
-   count, no mark on the row. **Missing**. **Set**: a reply puts a count on Home and a dot on the
-   row, and the row moves to the top of its group.
+6. **A text that comes back.** The approved message writer shows the reply in the conversation,
+   under the text it answers, and offers the next step above the box. **Drawn 22 Dec** where a
+   conversation is shown. Still **Missing**: a count on Home and a mark on the row when a reply
+   arrives. **Set**: both, and the row moves to the top of its group.
 7. **Texts are not real yet** (a stand-in provider), work orders cannot arrive by email yet, and
    invoices cannot be emailed or paid online yet. The screens show all three as working.
 8. **The words are a plumber's**: "plumber", "tenant", "agency", "van", "gasfitter". They are the
@@ -292,9 +293,51 @@ the field appears on.
 
 ## The shared message writer
 
-The owner has asked for one message writer for every product: a chat with the person's whole
-history, and emojis. It is being designed in `../message-composer`, which will draw the Tradies
-examples. Nothing below is redesigned here. This is the list of Tradies screens that will take it.
+The owner asked for one message writer for every product: a chat with the person's whole history,
+and emojis. It was designed in `../message-composer` and **approved by the owner on 22 December**
+(the chat with full history, the Tradies "Agree a visit time", and texting many people), with the
+instruction to use it wherever a Tradies screen writes or shows a text.
+
+**Drawn 22 Dec.** The click-throughs now use it. `messageWriter` in
+`.kim/walkthrough/trade/dom.mjs` takes a page's own bubbles and text box out and puts the
+conversation and the box in their place, drawn by the message writer's own code (copied, not
+edited, into `.kim/walkthrough/trade/messages/`). Nothing about a text is drawn by hand here.
+
+| Flow | Screen | What it shows now |
+| --- | --- | --- |
+| 1 | A new work order, open beside the list | The first text in its place, "Not sent yet", and the box with its details marked. The sheet keeps its own Send button |
+| 2 | A tenant not contacted yet | The same, with Send in the box |
+| 2 | Texted, no answer yet | The sent text, and the second text written ready |
+| 2 | No answer after two tries; Property manager emailed | The text, the call that was not answered as a line in the conversation, and the email to the property manager under it |
+| 2 | A tenant who agreed a time | The whole exchange, and "Grace agreed Thu 10 Dec, 12 to 2 pm" with Book the visit above the box |
+| 2 | The text did not send | The text outlined in red with the reason, and "Fix the number" where the box was |
+| 3 | Move a visit: the tenant can't make it | The tenant's text that asked for the move, as a conversation |
+| 4 | On the way to a visit; Running late for a window; No signal (phone) | The texts the customer has already had, the new one written ready, one press to send |
+| 13 | Jobs settings | A "Saved messages" row under Texts. The page it opens is being drawn in the message writer's own mock-ups |
+
+**Changed with it.** The button in the box says "Send". On the agreed screen "Offer another time"
+is a saved message in the box, and the button reads "Book the visit". The recordings keep their
+names.
+
+**Not swapped yet, and why.** **Missing**:
+
+- **"Who is told" in the Book a visit and Move a visit sheets, and "Booked, but the tenant did not
+  get the text".** One press there tells two or three people at once (the tenant, the property
+  manager, the crew). The approved design covers one person and many people getting the same
+  text, not one act that tells different people different things. This needs a decision in the
+  message writer's design before it is drawn; it is the owner's choice 12 at the end.
+- **Tenant texted, with undo** (flow 1) and the visit booked and moved toasts show no text, only
+  that it went.
+- **The quote and the invoice sent by text** (flows 1 and 6) show who it goes to, not the text.
+  They take the conversation with the "Quote sent" text in it, as the approved electrician
+  example shows.
+- **A customer's overdue reminder** (flow 7) is not drawn at all.
+- **The phone with no signal** still shows the box under a text that is waiting to go.
+- **The office asking a technician for a photo, the load list, the stocktake reminder, a shift or
+  time off** are notes to the business's own people. The message writer's plan says these are
+  chat between staff, a different part, so they are left as they were.
+
+The lists below are every Tradies screen that writes or shows a message, as first listed.
 
 **Texts to a tenant or customer. These take the chat, with the history of that person.**
 
@@ -1154,3 +1197,4 @@ Each one shapes many screens. My pick is given with it; none of them is held up 
 9. **The accounts package and payroll:** which, and when. Every product has Xero and MYOB.
 10. **Usual hours in place of a roster** for Tradies' Team pages. My pick: yes.
 11. **Today and Ask AI** in a trade business's top bar.
+12. **One press that tells several people.** Booking or moving a visit texts the tenant, emails the property manager and tells the crew. The approved message writer shows one person's conversation. My pick: the sheet keeps "Who is told" as a short list of names, each opening that person's conversation with the text in place, and the tenant's text can be changed there before the press.

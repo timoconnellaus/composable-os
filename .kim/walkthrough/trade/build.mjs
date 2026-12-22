@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FORMS, formMarks, helpers } from "./dom.mjs";
+import { FORMS, formMarks, helpers, messageWriter, TEXTS } from "./dom.mjs";
 import { flows } from "./flows.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -30,6 +30,16 @@ const read = (src) => readFileSync(resolve(trade, `${src}.html`), "utf8");
 const BUILD_LINK = /<(button|a)\b[^<>]*>(?:<svg\b[^>]*>(?:(?!<\/svg>)[\s\S])*<\/svg>)?(?:<span[^<>]*>)?Build(?:<\/span>)?<\/\1>/g;
 
 let browser;
+const TEXT_ON = />(?:Second text|Text) to [A-Z]|\bw-66 rounded/;
+// The message writer's own styles, and how its conversation sits in a Tradies panel or sheet.
+const WRITER_CSS = `${readFileSync(resolve(here, "messages/message-writer.css"), "utf8")}
+.wt-chat{border:1px solid var(--border);border-radius:calc(var(--radius) - 2px);overflow:hidden}
+.wt-chat .mw-chat{height:auto}
+.wt-chat .mw-thread{overflow:visible}\n.wt-phone .wt-chat .mw-writer{padding:.5rem}\n.wt-phone .wt-chat .mw-tool{width:2rem;height:2rem}\n.wt-phone .wt-chat .mw-tally{padding:0 .375rem;font-size:.6875rem}
+.wt-chat .mw-thread:empty{display:none}
+.mt-next{display:flex;align-items:center;gap:.75rem;font-size:.8125rem}
+.mt-next span{flex:1}
+.c-select{position:relative;display:inline-flex}`;
 // A screen with `dom` is redrawn in a browser: each function there changes the page with the
 // helpers in dom.mjs (window.H), and may take parts from the pages named in `uses`.
 async function redraw(screen) {
@@ -40,6 +50,7 @@ async function redraw(screen) {
   const pages = Object.fromEntries((screen.uses ?? []).map((src) => [src, bodyOf(read(src))]));
   await p.evaluate(`(${helpers.toString()})(${JSON.stringify(pages)})`);
   // An entry is a function, or [function, what to give it].
+  if (screen.texts) for (const f of ["kit.js", "base.js", "message-writer.js"]) await p.addScriptTag({ path: resolve(here, "messages", f) });
   for (const entry of screen.dom) {
     const [fn, arg] = Array.isArray(entry) ? entry : [entry];
     await p.evaluate(`(${fn.toString()})(${JSON.stringify(arg ?? null)})`).catch((e) => {
@@ -56,7 +67,9 @@ async function screenParts(screen) {
   const css = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1]);
   // Any screen with a form is redrawn so its fields say required or optional (dom.mjs, formMarks).
   const form = html.includes('data-slot="field-label"') || screen.dom;
-  let body = form ? await redraw({ ...screen, dom: [...(screen.dom ?? []), [formMarks, { ...FORMS, src: screen.src }]] }) : bodyOf(html);
+  // Any screen that writes or shows a text is redrawn with the shared message writer.
+  const texts = screen.texts !== false && TEXT_ON.test(html);
+  let body = form || texts ? await redraw({ ...screen, texts, dom: [...(screen.dom ?? []), ...(texts ? [[messageWriter, TEXTS]] : []), [formMarks, { ...FORMS, src: screen.src }]] }) : bodyOf(html);
   body = body.replace(BUILD_LINK, "");
   for (const [find, put] of screen.edits ?? []) {
     if (!body.includes(find)) throw new Error(`${screen.src}: edit text not found: ${find}`);
@@ -99,6 +112,7 @@ html,body{margin:0}
 .wt-bar .wt-dots{display:flex;gap:3px}
 @media (max-width:500px){.wt-bar b{display:none}.wt-bar{gap:6px;padding:0 6px}.wt-bar button{min-width:16px}}
 [data-go]{cursor:pointer}
+${WRITER_CSS}
 /* The phone pages hold a sheet at the start of its slide up, below the screen; this puts it where it ends. */
 .wt-phone #wt-stage > div:not([id]) > div{transform:none!important;animation:none!important}
 </style>

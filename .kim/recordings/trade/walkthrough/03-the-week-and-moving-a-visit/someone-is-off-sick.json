@@ -31,14 +31,14 @@
     "seconds": 27.5,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-22T01:04:39.593Z",
+    "recordedAt": "2026-12-22T02:03:07.405Z",
     "flow": "a54e90d0b7531875de5da2222ff873b5ce3c45a514f09f3d5afd3ac14b6df5fd",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/03-the-week-and-moving-a-visit.html": "2d57915a4b98ea65c85b5a40473f5dfb7c6a97feffa17fb46aa94e92f257eefb"
+      "mockups/trade/walkthrough/03-the-week-and-moving-a-visit.html": "e3b388b5804c1ead0332568d15ce08991ea9f661be638c37dc86c7731d3a7a97"
     }
   }
 }

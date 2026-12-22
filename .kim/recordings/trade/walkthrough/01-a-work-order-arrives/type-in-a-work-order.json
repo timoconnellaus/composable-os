@@ -27,14 +27,14 @@
     "seconds": 19,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-22T00:50:02.801Z",
+    "recordedAt": "2026-12-22T02:00:39.286Z",
     "flow": "3bdf5e058d982d781a8b7b17c2df09391f7d741d037c4c0a43fb9ceb025c695d",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/01-a-work-order-arrives.html": "ef77ae0c390626c70902f6ea7392dab76860c060032bc6a77077e9158503f362"
+      "mockups/trade/walkthrough/01-a-work-order-arrives.html": "0baef35606b18f2b00d7304825d7d61bc69274b21822ee0f4649b2e711d3f2ad"
     }
   }
 }

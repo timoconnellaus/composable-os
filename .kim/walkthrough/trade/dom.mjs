@@ -443,6 +443,18 @@ export function jobsSettingsForEveryTrade() {
       toggle("Work that is not on the quote waits until the customer accepts it."),
     ]),
   );
+  // Saved messages are edited on their own page (the owner, 2026-12-22). That page is drawn with
+  // the message writer, in the message-composer branch; this row is the way to it.
+  const saved = toggle("Saved messages", "Texts the team starts from, such as offering two times or running late.");
+  saved.querySelector("[role=switch]")?.remove();
+  saved.dataset.name = "saved messages";
+  saved.style.cursor = "pointer";
+  const count = document.createElement("span");
+  count.className = "text-sm text-muted-foreground";
+  count.style.marginLeft = "auto";
+  count.textContent = "6 \u203A";
+  (saved.firstElementChild ?? saved).append(count);
+  section("Visits").after(make("Texts", [saved]));
   section("Prices").children[1].append(
     sentence("Out of hours, the call-out costs", "$180.00"),
     sentence("Out of hours, a plumber's labour costs", "$165.00", "an hour."),
@@ -724,4 +736,142 @@ export const FORMS = {
   pages: {
     "properties/new-property": { optionalPeople: ["Landlord", "Tenant"], need: { Agency: "optional", "Tenant's mobile": "optional" } },
   },
+};
+
+// ---- Texts ----
+
+// Wherever a screen writes or shows a text, the page's own bubbles and text box give way to the
+// shared message writer (the owner, 2026-12-22): the conversation with that person, oldest first,
+// and the box to write the next text under it. The parts are drawn by the message writer's own
+// code (messages/message-writer.js), loaded by build.mjs before this runs.
+//   spec.me, spec.business: who is writing. spec.saved: the saved messages the bookmark offers.
+export function messageWriter(spec) {
+  const first = (name) => name.split(" ")[0];
+  const text = (e) => H.norm(e?.textContent ?? "");
+  const isBubble = (e) => e.matches?.("div.flex-col") && e.children.length === 2 && /\bw-66\b/.test(e.firstElementChild.className) && e.lastElementChild.matches("span.text-xs");
+  const isDraft = (e) => e.matches?.("div.flex-col") && /^(Second text|Text) to /.test(text(e.firstElementChild)) && e.children.length >= 2;
+  const isCall = (e) => e.matches?.("div.flex") && e.children.length === 2 && /rounded-full/.test(e.firstElementChild.firstElementChild?.className ?? "") && /^(Called|Rang)/.test(text(e.lastElementChild));
+  const isFailed = (e) => e.matches?.("[role=alert], div.grid") && /did not send/.test(text(e));
+  const isActions = (e) => e.matches?.("div.flex") && [...e.querySelectorAll("button")].some((b) => /^Book /.test(text(b)));
+  let n = 0;
+  App.S.chats = {};
+  const places = [...document.querySelectorAll("div")].filter((c) => [...c.children].some((k) => isBubble(k) || isDraft(k)));
+  for (const place of places) {
+    const kids = [...place.children];
+    const draftEl = kids.find(isDraft);
+    const to = draftEl ? text(draftEl.firstElementChild).replace(/^(Second text|Text) to /, "") : "";
+    // Who it is with: the name in the panel's head, or in the draft's label.
+    const headName = text(place.querySelector("span.text-sm.font-medium"));
+    const name = (to.split(",")[0] || headName).trim();
+    const mobile = (text(place).match(/0\d{3} \d{3} \d{2,3}/) ?? [""])[0];
+    const msgs = [];
+    let blocked = "";
+    let above = "";
+    let quoted = false;
+    const gone = [];
+    for (const k of kids) {
+      if (isBubble(k)) {
+        const out = /\bitems-end\b/.test(k.className);
+        const [when, status] = text(k.lastElementChild).split(" · ");
+        // A text quoted with only its sender under it (in a sheet) keeps that line and gets no box.
+        if (!/\d [ap]m$/.test(when)) quoted = true;
+        const [day, time] = when.includes(", ") ? when.split(", ") : ["Today", when];
+        const m = { dir: out ? "out" : "in", day, time, text: text(k.firstElementChild) };
+        if (out) Object.assign(m, { kind: "hand", by: spec.me, status: status ?? "Delivered" });
+        msgs.push(m);
+        gone.push(k);
+      } else if (isCall(k)) {
+        const [what, who] = [...k.lastElementChild.children].map(text);
+        const day = (who.match(/· (.+),/) ?? [])[1] ?? "Today";
+        msgs.push({ note: `${what} · ${who.replace(" · ", ", ")}`, day });
+        gone.push(k);
+      } else if (isFailed(k)) {
+        const why = text(k.lastElementChild).split(". ")[0] + ".";
+        const last = msgs.findLast((m) => m.dir === "out");
+        if (last) Object.assign(last, { status: "Not sent", why });
+        blocked = `Fix ${first(name)}'s mobile number, or call instead.`;
+        gone.push(k);
+      } else if (blocked && k.matches("[data-slot=field]")) gone.push(k);
+      else if (k === draftEl) gone.push(k);
+      else if (isActions(k)) {
+        const book = [...k.querySelectorAll("button")].find((b) => /^Book /.test(text(b)));
+        const agreed = text(book).replace(/^Book /, "");
+        book.textContent = "Book the visit";
+        book.dataset.size = "sm";
+        book.className = KIT.cls["button/default/sm"];
+        above = `<div class="mt-next" data-name="book the time agreed"><span>${P.esc(first(name))} agreed ${P.esc(agreed)}</span>${book.outerHTML}</div>`;
+        gone.push(k);
+      }
+    }
+    // The draft, with the details the box knows written as details.
+    let draft = "";
+    const details = {};
+    if (draftEl && !blocked) {
+      draft = text(draftEl.children[1]).replace(/(\w{3} \d+ \w{3}) between (\d+(?: [ap]m)?) and (\d+ [ap]m)/g, "$1 $2 to $3");
+      const put = (key, group, v) => {
+        if (!v || !draft.includes(v)) return;
+        details[key] = { group, v };
+        draft = draft.replace(new RegExp(`(^|[^\\w{])${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w}])`), `$1{${key}}`);
+      };
+      put("first name", "The person", first(name));
+      put("asked by", "The job", (draft.match(/\. ([^.]+?) asked us to/) ?? [])[1]);
+      const times = [...place.querySelectorAll("[data-slot=field] [role=combobox], [data-slot=field] button")].map((b) => text(b).replace(", ", " ")).filter((t) => /\d [ap]m$/.test(t));
+      put("first time", "The job", times[0]);
+      put("second time", "The job", times[1]);
+      put("my name", "The business", spec.me);
+      put("business", "The business", spec.business);
+    }
+    const key = `c${n++}`;
+    App.S.chats[key] = { person: { name, mobile }, msgs, draft, details, saved: spec.saved, blocked };
+    // A draft with its own button under it is sent from the box; a sheet keeps its own button.
+    const ownSend = draftEl && [...draftEl.querySelectorAll("button")].find((b) => /^Send text/.test(text(b)));
+    const box = document.createElement("div");
+    box.className = "wt-chat self-stretch";
+    if (quoted) box.innerHTML = MW.thread(App.S.chats[key]);
+    else box.innerHTML = MW.chat(key, { head: false, above, send: !draftEl || ownSend ? "Send" : "", blockedAction: `<button type="button" data-slot="button" data-variant="outline" data-size="sm" class="${KIT.cls["button/outline/sm"]}">Fix the number</button>` });
+    gone[0].before(box);
+    for (const k of gone) k.remove();
+  }
+  // The phone app's pages: a label, the text in a box, and a button under them.
+  for (const label of [...document.querySelectorAll("div[dir=auto]")].filter((e) => !e.children.length && /^Text to /.test(text(e)))) {
+    const [name, mobile] = text(label).replace(/^Text to /, "").split(" · ");
+    const outer = label.parentElement.parentElement;
+    const button = outer.nextElementSibling;
+    let draft = text(label.nextElementSibling);
+    const details = {};
+    const put = (key, group, v) => {
+      if (!v || !draft.includes(v)) return;
+      details[key] = { group, v };
+      draft = draft.replace(v, `{${key}}`);
+    };
+    put("first name", "The person", first(name));
+    put("business", "The business", spec.business);
+    put("arrival time", "The job", (draft.match(/about (\d+:\d+ [ap]m)/) ?? [])[1]);
+    const key = `c${n++}`;
+    App.S.chats[key] = { person: { name, mobile }, msgs: spec.history?.[name] ?? [], draft, details, saved: spec.saved, blocked: "" };
+    const box = document.createElement("div");
+    box.className = "wt-chat";
+    box.style.alignSelf = "stretch";
+    box.innerHTML = MW.chat(key, { head: false, send: "Send" });
+    outer.replaceWith(box);
+    if (button?.querySelector("button") && /^Send text/.test(text(button))) button.remove();
+  }
+  if (!n) throw new Error("no text on this screen");
+}
+
+export const TEXTS = {
+  me: "Jo",
+  business: "Marsh Plumbing & Gas",
+  // What the customer has already been sent, on the technician's phone.
+  history: {
+    "Margaret Doyle": [
+      { dir: "out", kind: "auto", from: "Visit booked", day: "Thu 3 Dec", time: "2:10 pm", text: "Marsh Plumbing & Gas: Your gas heater service is booked for Tue 8 Dec 9 to 11 am at 15 Crystal Street.", status: "Delivered" },
+      { dir: "out", kind: "auto", from: "The day before", day: "Mon 7 Dec", time: "4:00 pm", text: "Marsh Plumbing & Gas: We'll see you tomorrow between 9 and 11 am for your gas heater service. Reply here if that no longer suits.", status: "Delivered" },
+      { dir: "in", day: "Mon 7 Dec", time: "4:22 pm", text: "Thanks. The side gate is unlocked and the heater is in the lounge." },
+    ],
+    "Chloe Davies": [
+      { dir: "out", kind: "auto", from: "Visit booked", day: "Mon 7 Dec", time: "5:05 pm", text: "Marsh Plumbing & Gas: Your visit for the kitchen mixer tap is booked for Tue 8 Dec 8 to 10 am at 88 Marion Street.", status: "Delivered" },
+    ],
+  },
+  saved: [{ name: "Offer two times" }, { name: "Offer another time" }, { name: "Confirm the time" }, { name: "Running late" }],
 };

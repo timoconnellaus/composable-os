@@ -15,6 +15,10 @@
     },
     {
       "click": "css:[data-k=\"0\"]",
+      "pause": 3000
+    },
+    {
+      "press": "PageDown",
       "pause": 3500
     },
     {
@@ -23,17 +27,17 @@
     }
   ],
   "video": {
-    "seconds": 19.6,
+    "seconds": 22.6,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-22T00:48:10.107Z",
-    "flow": "29ccbe63aca4b2403a5f8b05ee0c43d6e155ad9006b5d8802320d33b767e88e5",
+    "recordedAt": "2026-12-22T01:58:48.105Z",
+    "flow": "0d0aa7a48b601749abc8182a1c0b8484e932da00f20d05f445c74df0b32fea64",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/01-a-work-order-arrives.html": "ef77ae0c390626c70902f6ea7392dab76860c060032bc6a77077e9158503f362"
+      "mockups/trade/walkthrough/01-a-work-order-arrives.html": "0baef35606b18f2b00d7304825d7d61bc69274b21822ee0f4649b2e711d3f2ad"
     }
   }
 }
