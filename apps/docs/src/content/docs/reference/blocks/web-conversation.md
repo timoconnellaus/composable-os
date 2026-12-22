@@ -25,6 +25,7 @@ Through its hooks; the host decides what each caller may do.
 
 - [`text.thread`](/reference/operations/text/#textthread)
 - [`text.send`](/reference/operations/text/#textsend)
+- [`text.blanks`](/reference/operations/text/#textblanks)
 - [`text.people`](/reference/operations/text/#textpeople)
 - [`text.saved.list`](/reference/operations/text/#textsavedlist)
 - [`text.saved.save`](/reference/operations/text/#textsavedsave)
