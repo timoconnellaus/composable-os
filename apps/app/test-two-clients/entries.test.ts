@@ -278,6 +278,20 @@ describe("each client's staff, at their own address (criterion 3)", () => {
     }
   });
 
+  it("are answered with the staff address's headers, and the desk keeps its own (ADR 1520)", async () => {
+    const staff = await fetchAt(a.hostname, "/");
+    expect(staff.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(staff.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    expect(staff.headers.get("strict-transport-security")).toBe("max-age=31536000");
+    // The desk's pages are never framed, by its own headers, which stand.
+    const desk = await fetchAt(NOT_STAFF_HOSTNAMES.desk, "/desk", {
+      headers: { accept: "text/html" },
+    });
+    expect(desk.headers.get("x-frame-options")).toBe("DENY");
+    expect(desk.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+    expect(desk.headers.get("referrer-policy")).toBe("no-referrer");
+  });
+
   it("see only their own records", async () => {
     for (const [c, name] of [
       [A, "Adele from A"],
