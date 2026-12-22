@@ -763,7 +763,8 @@ const TRIAGE_TO = {
 export const triage = defineTool({
   description:
     "Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, not a fault " +
-    "or a duplicate, with why (what fixed it, or which report it repeats). A manager's " +
+    "or a duplicate, with why (what fixed it, or which report it repeats); closing as fixed " +
+    "may name the repair that fixed it (maintenanceId). A manager's " +
     "(equipment:manage); the assistant, an MCP client or an automation may ask, and it waits " +
     "for a person to approve it. A closed fault stays closed. It does not put the item back in " +
     "service: that is putBack.",
@@ -777,6 +778,9 @@ export const triage = defineTool({
       .max(1000)
       .optional()
       .describe("Why it is closed. Needed to close one; optional to acknowledge"),
+    maintenanceId: ids
+      .optional()
+      .describe("With fixed: the repair (a maintenance on the same item) that fixed it"),
   }),
   output: z.object({ faultId: z.string(), state: z.enum(FAULT_STATES) }),
   risk: "write",
@@ -797,6 +801,25 @@ export const triage = defineTool({
         field: "why",
       });
     }
+    // The repair that fixed it: a maintenance on the same item, linked on the fault.
+    if (input.maintenanceId !== undefined) {
+      if (to !== "fixed") {
+        throw new OpsCallError("invalid_input", "A repair is linked only when closing as fixed", {
+          reason: "repair_only_with_fixed",
+          field: "maintenanceId",
+        });
+      }
+      const repair = await ctx.ops.call<HostRecord>("record.get", {
+        object: "equipment.maintenance",
+        id: input.maintenanceId,
+      });
+      if (text(repair.values.item) !== text(fault.values.item)) {
+        throw new OpsCallError("invalid_input", "That maintenance is on another item", {
+          reason: "repair_on_another_item",
+          field: "maintenanceId",
+        });
+      }
+    }
     // Which moves a fault may make, and that a close says why, are the host's (index.ts): a
     // closed fault, or a close without why, is refused by it and the refusal passed on.
     try {
@@ -804,7 +827,11 @@ export const triage = defineTool({
         object: FAULT,
         id: input.faultId,
         from,
-        values: { state: to, ...(input.why ? { closedWhy: input.why } : {}) },
+        values: {
+          state: to,
+          ...(input.why ? { closedWhy: input.why } : {}),
+          ...(input.maintenanceId ? { maintenance: input.maintenanceId } : {}),
+        },
       });
     } catch (error) {
       if (!isConflict(error)) throw error;
@@ -1426,4 +1453,89 @@ export const inspectionCorrect = defineTool({
   humanOnly: true,
   redact: ["text"],
   handler: async (input, ctx) => (await ctx.ops.call("checklist.correct", input)) as never,
+});
+
+// --- Costs (step 4, decision 8) ------------------------------------------------------------------
+
+export const COSTS_LIMIT = 200;
+
+/** A total in the base currency, rounded once to cents, half up. */
+const money = (value: unknown): number => Math.round(Number(value ?? 0) * 100 + 1e-9) / 100;
+
+export const costs = defineTool({
+  description:
+    "What maintenance has cost, per item, for finished maintenance due from `from` to `to` " +
+    "(dates, both included; without them, everything): each item with its purchase cost, how " +
+    "many were done and their total cost, the most costly first. Narrow it to one item or one " +
+    "supplier. Costs are recorded, never paid. Read-only; every staff member's (decision 8).",
+  input: z.object({
+    from: localDate.optional(),
+    to: localDate.optional(),
+    itemId: ids.optional(),
+    supplierId: ids.optional(),
+  }),
+  output: z.object({
+    items: z.array(
+      z.object({
+        itemId: z.string(),
+        name: z.string().nullable(),
+        tag: z.string().nullable(),
+        purchaseCost: z.number().nullable(),
+        maintenanceDone: z.number(),
+        maintenanceCost: z.number(),
+      }),
+    ),
+    total: z.number().describe("The maintenance cost of the items listed"),
+    truncated: z.boolean(),
+  }),
+  risk: "read",
+  permission: REPORT,
+  async handler(input, ctx) {
+    const where = ["m.state = 'done'", "m.cost IS NOT NULL"];
+    const params: unknown[] = [];
+    if (input.from) {
+      where.push("m.due_by >= ?");
+      params.push(`${input.from}T00:00:00.000Z`);
+    }
+    if (input.to) {
+      where.push("m.due_by <= ?");
+      params.push(`${input.to}T23:59:59.999Z`);
+    }
+    if (input.itemId) {
+      where.push("m.item = ?");
+      params.push(input.itemId);
+    }
+    if (input.supplierId) {
+      where.push("m.supplier = ?");
+      params.push(input.supplierId);
+    }
+    // One statement whatever the size of the register.
+    const result = await ctx.ops.call<{ rows: Record<string, unknown>[]; truncated: boolean }>(
+      "query.sql",
+      {
+        sql:
+          "SELECT i.id AS id, i.name AS name, i.tag AS tag, i.cost AS purchase_cost, " +
+          "count(*) AS done, sum(m.cost) AS cost " +
+          "FROM rec_x_equipment_maintenance m " +
+          "JOIN rec_x_equipment_item i ON i.id = m.item " +
+          `WHERE ${where.join(" AND ")} ` +
+          "GROUP BY i.id, i.name, i.tag, i.cost ORDER BY sum(m.cost) DESC, i.name ASC, i.id ASC",
+        params,
+        maxRows: COSTS_LIMIT,
+      },
+    );
+    const items = result.rows.slice(0, COSTS_LIMIT).map((row) => ({
+      itemId: String(row.id),
+      name: text(row.name),
+      tag: text(row.tag),
+      purchaseCost: num(row.purchase_cost),
+      maintenanceDone: Number(row.done ?? 0),
+      maintenanceCost: money(row.cost),
+    }));
+    return {
+      items,
+      total: money(items.reduce((sum, row) => sum + row.maintenanceCost, 0)),
+      truncated: result.truncated === true,
+    };
+  },
 });

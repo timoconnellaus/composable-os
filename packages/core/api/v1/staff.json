@@ -123828,8 +123828,74 @@
       "pack": "deals"
     },
     {
+      "name": "x.equipment.closeMaintenance",
+      "description": "Close a maintenance that is still due without it being done: missed (it did not happen in time) or cancelled (it is not needed). A manager's (equipment:manage). The plan's next date does not move. The assistant or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "as": {
+            "type": "string",
+            "enum": [
+              "missed",
+              "cancelled"
+            ]
+          },
+          "why": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "as",
+          "why"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "missed",
+              "cancelled"
+            ]
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
+        "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
+        "x.equipment.register"
+      ],
+      "pack": "equipment"
+    },
+    {
       "name": "x.equipment.correctFault",
-      "description": "Correct a fault's report: how bad it is (safety_risk, not_working, worn) and what is wrong. Once reported these are fixed for everyone else, so a safety risk is never quietly lowered; a manager (equipment:manage) corrects them here. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
+      "description": "Correct a fault's report: how bad it is (safety_risk, not_working, worn) and what is wrong. Once reported these are fixed for everyone else, so a safety risk is never quietly lowered; a manager (equipment:manage) corrects them here. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -123898,14 +123964,18 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.correctOutReason",
-      "description": "Correct why an item that is out of service must not be used. Only the tools that take it out write the reason, so nobody can change it to 'fine now' while it is out; a manager (equipment:manage) corrects it here. To put the item back, use putBack. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
+      "description": "Correct why an item that is out of service must not be used. Only the tools that take it out write the reason, so nobody can change it to 'fine now' while it is out; a manager (equipment:manage) corrects it here. To put the item back, use putBack. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -123951,14 +124021,18 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.correctTag",
-      "description": "Change an item's tag (the code on its sticker), when a sticker is replaced or was entered wrong. Once an item is added its tag is changed only here, by a manager (equipment:manage), and only while the item is in service: the sticker of a machine out of service stays with it. The tag is unique in the register, whatever its case or spaces. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
+      "description": "Change an item's tag (the code on its sticker), when a sticker is replaced or was entered wrong. Once an item is added its tag is changed only here, by a manager (equipment:manage), and only while the item is in service: the sticker of a machine out of service stays with it. The tag is unique in the register, whatever its case or spaces. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -124004,14 +124078,360 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
+      "name": "x.equipment.finishMaintenance",
+      "description": "Finish a maintenance assigned to you: how it went (passed, passed with faults, failed), and its cost, the supplier's reference and notes if any. Only while it is due. An inspection is refused until its checklist is marked done (inspectionDone). Report each problem found as a fault. A person's act: the assistant or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "passed_with_faults",
+              "failed"
+            ],
+            "description": "How it went. Report each problem found as a fault (reportFault)."
+          },
+          "cost": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000,
+            "description": "In the base currency"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The supplier's invoice number"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "outcome"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "const": "done"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "passed_with_faults",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "state",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
+        "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
+        "x.equipment.register"
+      ],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.finishMaintenanceFor",
+      "description": "Finish any maintenance, whoever it is assigned to (a supplier's technician did it, or its person is away): how it went, its cost, the supplier's reference and notes. A manager's (equipment:manage). Only while it is due; an inspection is refused until its checklist is marked done. The assistant or an automation may ask, and it waits for a person to approve. (Extension tool from Equipment 0.3.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "passed_with_faults",
+              "failed"
+            ],
+            "description": "How it went. Report each problem found as a fault (reportFault)."
+          },
+          "cost": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000,
+            "description": "In the base currency"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The supplier's invoice number"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "outcome"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "const": "done"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "passed_with_faults",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "state",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
+        "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
+        "x.equipment.register"
+      ],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.inspection",
+      "description": "An inspection's checklist and how it is going: each step, its tick (who ticked it, and for whom), what was missed, and corrections; before it opens, its steps. Its person and the equipment managers only; `canTick` says whether you may tick it now. A person's own read. (Extension tool from Equipment 0.3.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "maintenanceId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "invalidates": [],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.inspectionCorrect",
+      "description": "Add a correction beside a closed inspection checklist (done, missed or cancelled): a note kept with it, never a change to its ticks. The equipment managers, a person only. (Extension tool from Equipment 0.3.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "run",
+          "text"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "run": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "run"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
+        "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
+        "x.equipment.register"
+      ],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.inspectionDone",
+      "description": "Mark your inspection's checklist done, once every required step is ticked. Done is final: it never changes again. Then finish the maintenance with how it went (finishMaintenance). An equipment manager may mark someone's done for them, saying why. A person's own act. (Extension tool from Equipment 0.3.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "forWhy": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "maintenanceId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "const": "done"
+          }
+        },
+        "required": [
+          "run",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
+        "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
+        "x.equipment.register"
+      ],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.inspectionRuns",
+      "description": "How inspections went, by checklist and date: every run from `from` to `to` (local dates, at most 62 days), with its maintenance, its person, whether it is open, done, missed or cancelled, the steps ticked, those missed, and ticks made for the person by someone else. The equipment managers, a person only. (Extension tool from Equipment 0.3.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "template": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "invalidates": [],
+      "pack": "equipment"
+    },
+    {
       "name": "x.equipment.item",
-      "description": "One item of the register: its details, state (and why and since when it is out of service), keeper, who has it, supplier, purchase cost, warranty and renewal dates, and its faults newest first, each saying whether the item was under warranty when it was reported. Costs are for every staff member. Read-only. (Extension tool from Equipment 0.2.0.)",
+      "description": "One item of the register: its details, state (and why and since when it is out of service), keeper, who has it, supplier, purchase cost, warranty and renewal dates, and its faults newest first, each saying whether the item was under warranty when it was reported. Costs are for every staff member. Read-only. (Extension tool from Equipment 0.3.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -124315,8 +124735,283 @@
       "pack": "equipment"
     },
     {
+      "name": "x.equipment.maintenance",
+      "description": "One maintenance: its item, kind, window, who does it, its state, and once finished its outcome, cost, the supplier's reference and notes. How an inspection's checklist went is not here (inspection). (Extension tool from Equipment 0.3.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "maintenanceId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "itemId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "startsAt": {
+            "description": "ISO 8601, UTC: show it in `zone`",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dueBy": {
+            "description": "ISO 8601, UTC: show it in `zone`",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dueOn": {
+            "description": "The day it is due by, in `zone` (YYYY-MM-DD)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "Still due after its due-by time"
+          },
+          "assignee": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasChecklist": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cost": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "itemId",
+          "kind",
+          "state",
+          "startsAt",
+          "dueBy",
+          "dueOn",
+          "overdue",
+          "assignee",
+          "hasChecklist",
+          "outcome",
+          "cost",
+          "reference",
+          "notes",
+          "zone"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.myMaintenance",
+      "description": "The maintenance assigned to you that is still due (services, inspections, safety tests and repairs), soonest first, each with its item, when it is due by and whether it is overdue or carries a checklist. At most 100. (Extension tool from Equipment 0.3.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "itemId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "description": "ISO 8601, UTC: show it in `zone`",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dueBy": {
+                  "description": "ISO 8601, UTC: show it in `zone`",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dueOn": {
+                  "description": "The day it is due by, in `zone` (YYYY-MM-DD)",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "overdue": {
+                  "type": "boolean",
+                  "description": "Still due after its due-by time"
+                },
+                "assignee": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hasChecklist": {
+                  "type": "boolean"
+                },
+                "outcome": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cost": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "reference": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "zone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "itemId",
+                "kind",
+                "state",
+                "startsAt",
+                "dueBy",
+                "dueOn",
+                "overdue",
+                "assignee",
+                "hasChecklist",
+                "outcome",
+                "cost",
+                "reference",
+                "notes",
+                "zone"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "equipment"
+    },
+    {
       "name": "x.equipment.putBack",
-      "description": "Put an item that is out of service back in service, once it is safe to use: a manager's own act (equipment:manage), never the assistant's or an automation's (decision 4). Its reason and time out of service are cleared; the state history keeps them. (Extension tool from Equipment 0.2.0.)",
+      "description": "Put an item that is out of service back in service, once it is safe to use: a manager's own act (equipment:manage), never the assistant's or an automation's (decision 4). Its reason and time out of service are cleared; the state history keeps them. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -124354,14 +125049,18 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.register",
-      "description": "The equipment register: items with their tag, category, location, state (in service, out of service with why and since when, retired), keeper, supplier, warranty end and how many faults are open. Out-of-service items and those with open safety risks come first. Retired items are left out unless state is retired. Narrow it with state, category, location or q (a name, tag, make, model or serial). Read-only. (Extension tool from Equipment 0.2.0.)",
+      "description": "The equipment register: items with their tag, category, location, state (in service, out of service with why and since when, retired), keeper, supplier, warranty end and how many faults are open. Out-of-service items and those with open safety risks come first. Retired items are left out unless state is retired. Narrow it with state, category, location or q (a name, tag, make, model or serial). Read-only. (Extension tool from Equipment 0.3.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -124526,7 +125225,7 @@
     },
     {
       "name": "x.equipment.reportFault",
-      "description": "Report a fault on an item and take it out of service in the same call: what is wrong (never an injury: that goes on the incident form), how bad (safety_risk, not_working, worn) and, in takeOut, why it must not be used. For a staff member who sees something unsafe (decision 3). To report without taking it out, use reportFaultOnly. The report is recorded as the caller's, once: a retry with the same requestId (or the same report while it is open) finds it. The answer says whether it was taken out, and why not if not. A fault on a retired item is refused. A person's act: the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
+      "description": "Report a fault on an item and take it out of service in the same call: what is wrong (never an injury: that goes on the incident form), how bad (safety_risk, not_working, worn) and, in takeOut, why it must not be used. For a staff member who sees something unsafe (decision 3). To report without taking it out, use reportFaultOnly. The report is recorded as the caller's, once: a retry with the same requestId (or the same report while it is open) finds it. The answer says whether it was taken out, and why not if not. A fault on a retired item is refused. A person's act: the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -124641,14 +125340,18 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.reportFaultOnly",
-      "description": "Report a fault on an item without taking it out of service: what is wrong (never an injury: that goes on the incident form) and how bad (safety_risk, not_working, worn). The report is recorded as the caller's, once: a retry with the same requestId (or the same report while it is open) finds it. Nothing else changes: the item stays as it is, and a manager triages the fault. To take the item out too, use reportFault or takeOut. A fault on a retired item is refused. (Extension tool from Equipment 0.2.0.)",
+      "description": "Report a fault on an item without taking it out of service: what is wrong (never an injury: that goes on the incident form) and how bad (safety_risk, not_working, worn). The report is recorded as the caller's, once: a retry with the same requestId (or the same report while it is open) finds it. Nothing else changes: the item stays as it is, and a manager triages the fault. To take the item out too, use reportFault or takeOut. A fault on a retired item is refused. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -124748,14 +125451,18 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.retire",
-      "description": "Retire an item for good (worn out, replaced, sold, lost), with why: it leaves the register's usual list, is no longer listed for members, and cannot come back. Its faults and history stay. A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
+      "description": "Retire an item for good (worn out, replaced, sold, lost), with why: it leaves the register's usual list, is no longer listed for members, and cannot come back. Its faults and history stay. A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -124799,14 +125506,18 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.setListed",
-      "description": "List an item for members, or stop listing it: a listed item is in the members' Out of order list while it is out of service (its name, category, location, state and since when, nothing else), and members may report a fault on it. Not listed, members see nothing of it. Once an item is added only a manager (equipment:manage) changes this, so nobody hides an item that must not be used from members. A retired item is never listed. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
+      "description": "List an item for members, or stop listing it: a listed item is in the members' Out of order list while it is out of service (its name, category, location, state and since when, nothing else), and members may report a fault on it. Not listed, members see nothing of it. Once an item is added only a manager (equipment:manage) changes this, so nobody hides an item that must not be used from members. A retired item is never listed. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -124851,14 +125562,18 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.takeOut",
-      "description": "Take an item out of service, with why it must not be used: any staff member may (decision 4). Only from in service; an item already out of service or retired is refused with its state. Only a manager puts it back (putBack). A person's act: the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
+      "description": "Take an item out of service, with why it must not be used: any staff member may (decision 4). Only from in service; an item already out of service or retired is refused with its state. Only a manager puts it back (putBack). A person's act: the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -124906,14 +125621,82 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
+        "x.equipment.register"
+      ],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.tick",
+      "description": "Tick one step of your inspection's checklist: done (with a note where the step asks for one), not done (with why), or clear your tick. Every tick is kept; the latest counts. From when the maintenance starts until 2 hours after it is due by. An equipment manager may tick someone's for them, saying why (forWhy): it is kept as ticked by them for that person. A person's own act. (Extension tool from Equipment 0.3.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "step": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 49
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "done",
+              "not_done",
+              "clear"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "why": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "forWhy": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "step",
+          "state"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
+        "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.triage",
-      "description": "Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, not a fault or a duplicate, with why (what fixed it, or which report it repeats). A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. A closed fault stays closed. It does not put the item back in service: that is putBack. (Extension tool from Equipment 0.2.0.)",
+      "description": "Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, not a fault or a duplicate, with why (what fixed it, or which report it repeats). A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. A closed fault stays closed. It does not put the item back in service: that is putBack. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -124973,7 +125756,11 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"

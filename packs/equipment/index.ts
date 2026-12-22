@@ -46,6 +46,7 @@ import {
   correctFault,
   correctOutReason,
   correctTag,
+  costs,
   FAULT,
   finishMaintenance,
   finishMaintenanceFor,
@@ -425,6 +426,13 @@ export default defineExtension({
             { value: "not_a_fault", label: "Not a fault", color: "gray" },
             { value: "duplicate", label: "Duplicate", color: "gray" },
           ],
+        },
+        maintenance: {
+          type: "relation",
+          label: "Repair",
+          to: "equipment.maintenance",
+          readOnly: true,
+          description: "The maintenance that fixed it, named when it is closed as fixed.",
         },
         closedWhy: {
           type: "text",
@@ -836,6 +844,7 @@ export default defineExtension({
     inspectionDone,
     inspectionRuns,
     inspectionCorrect,
+    costs,
   },
   views: {
     maintenanceDue: {

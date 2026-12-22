@@ -228,6 +228,17 @@ describe("finishing a maintenance", () => {
     const after = await run<Rec>("record.get", { object: MAINTENANCE, id }, staff(admin));
     expect(after.values).toMatchObject({ state: "done", outcome: "passed", reference: "INV-1" });
 
+    // What it cost shows against its item, in one read every staff member may make.
+    const cost = await run<{ items: { itemId: string; maintenanceCost: number }[]; total: number }>(
+      "x.equipment.costs",
+      { itemId, from: "2020-01-01", to: "2099-12-31" },
+      staff(admin),
+    );
+    expect(cost.items).toEqual([
+      expect.objectContaining({ itemId, maintenanceDone: 1, maintenanceCost: 120 }),
+    ]);
+    expect(cost.total).toBe(120);
+
     const second = await maintenance(tech.id, -10 * MINUTE);
     await run(
       "x.equipment.finishMaintenanceFor",

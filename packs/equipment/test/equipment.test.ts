@@ -1100,3 +1100,76 @@ describe("step 6's notices", () => {
     expect(run.notifications[0]?.userIds).toEqual(["usr_keeper"]);
   });
 });
+
+describe("triage: the repair that fixed it", () => {
+  const withRepair = (repairItem: string) =>
+    hostWith({
+      [ITEM]: [treadmill()],
+      [FAULT]: [{ id: "flt_1", item: "itm_1", description: "Belt slips", state: "acknowledged" }],
+      [MAINTENANCE]: [service({ id: "mnt_9", kind: "repair", item: repairItem, state: "done" })],
+    }).host;
+
+  it("links a repair on the same item when it closes as fixed", async () => {
+    const host = withRepair("itm_1");
+    await host.runTool("triage", {
+      faultId: "flt_1",
+      action: "fixed",
+      why: "New belt fitted",
+      maintenanceId: "mnt_9",
+    });
+    expect(rowOf(host, FAULT, "flt_1")).toMatchObject({
+      state: "fixed",
+      maintenance: "mnt_9",
+      closedWhy: "New belt fitted",
+    });
+  });
+
+  it("refuses a repair on another item, or with any other close", async () => {
+    await expect(
+      withRepair("itm_2").runTool("triage", {
+        faultId: "flt_1",
+        action: "fixed",
+        why: "New belt fitted",
+        maintenanceId: "mnt_9",
+      }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      withRepair("itm_1").runTool("triage", {
+        faultId: "flt_1",
+        action: "duplicate",
+        why: "Same as the last one",
+        maintenanceId: "mnt_9",
+      }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+  });
+});
+
+describe("costs", () => {
+  it("totals finished maintenance per item in one statement, rounded once", async () => {
+    const { host, calls } = hostWith({}, () => ({
+      rows: [
+        {
+          id: "itm_1",
+          name: "Treadmill 3",
+          tag: "TM-03",
+          purchase_cost: 4200,
+          done: 3,
+          cost: 300.305,
+        },
+        { id: "itm_2", name: "Rower", tag: null, purchase_cost: null, done: 1, cost: "99.9" },
+      ],
+    }));
+    const out = await host.runTool<{
+      items: { maintenanceCost: number; purchaseCost: number | null }[];
+      total: number;
+    }>("costs", { from: "2026-01-01", to: "2026-12-31", itemId: "itm_1" }, { caller: COACH });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.params).toEqual([
+      "2026-01-01T00:00:00.000Z",
+      "2026-12-31T23:59:59.999Z",
+      "itm_1",
+    ]);
+    expect(out.items.map((i) => i.maintenanceCost)).toEqual([300.31, 99.9]);
+    expect(out.total).toBe(400.21);
+  });
+});
