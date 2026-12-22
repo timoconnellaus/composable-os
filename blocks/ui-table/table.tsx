@@ -1,3 +1,4 @@
+import { useScrollFocus } from "../ui-hooks/use-scroll-focus.ts";
 import { cn } from "../ui-utils/utils.ts";
 import type * as React from "react";
 
@@ -12,6 +13,8 @@ function Table({
    */
   scroll?: boolean;
 }) {
+  // A table wider than its place scrolls sideways: a keyboard reaches the scroller while it does.
+  const scroller = useScrollFocus<HTMLDivElement>();
   const table = (
     <table
       data-slot="table"
@@ -21,7 +24,11 @@ function Table({
   );
   if (!scroll) return table;
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <div
+      data-slot="table-container"
+      className="relative w-full overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+      {...scroller}
+    >
       {table}
     </div>
   );
