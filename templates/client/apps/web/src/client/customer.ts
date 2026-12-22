@@ -445,6 +445,14 @@ export type Operations = {
     output: { id: string; requested: true };
   };
   /**
+   * What cancelling one subscription now would mean, before anyone cancels: the weeks of notice it is held to (the business's setting as it was when the subscription started, kept with it; 0 is no notice), the day it would end (never before the period already paid for), how many more payments the provider takes until then and one period's price in minor units. `ending` says it is already set to end. The host decides; an app shows these and never works them out. A signed-in customer asks about a subscription they pay for only; another's is not found. Read-only: it cancels nothing.
+   */
+  "subscription.cancelTerms": {
+    kind: "query";
+    input: { id: string };
+    output: { noticeWeeks: number; endsAt: (string) | (null); payments: number; amount: number; currency: string; ending: boolean };
+  };
+  /**
    * Move a subscription to another plan of the same kind (a membership from 3 a week to unlimited). A dearer plan is an upgrade: it takes effect now, and the payment provider charges the rest of the current period at once, prorated; the new plan applies only once that charge is paid, so nothing is given that was not paid for. A cheaper (or same-priced) plan is a downgrade: nothing is refunded or prorated, the member keeps the current plan until its period ends, and the new price is charged from the next period. What the subscription grants (a membership's classes) follows the plan when it takes effect. Only an active subscription not set to end, with no other change waiting. A signed-in customer changes their own, to a plan on sale; staff any, with subscriptions:manage. Asked of the payment provider: the subscription shows the change once the provider confirms it. A person decides, not an AI assistant.
    */
   "subscription.change": {
@@ -582,16 +590,17 @@ export const operations = {
   "quote.accept": { kind: "mutation", invalidates: [] },
   "quote.decline": { kind: "mutation", invalidates: [] },
   "stock.get": { kind: "query", invalidates: [] },
-  "subscription.cancel": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
-  "subscription.change": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
-  "subscription.coolOff": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
+  "subscription.cancel": { kind: "mutation", invalidates: ["subscription.cancelTerms","subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
+  "subscription.cancelTerms": { kind: "query", invalidates: [] },
+  "subscription.change": { kind: "mutation", invalidates: ["subscription.cancelTerms","subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
+  "subscription.coolOff": { kind: "mutation", invalidates: ["subscription.cancelTerms","subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
   "subscription.coolingOff": { kind: "query", invalidates: [] },
   "subscription.get": { kind: "query", invalidates: [] },
   "subscription.list": { kind: "query", invalidates: [] },
   "subscription.offer.mine": { kind: "query", invalidates: [] },
   "subscription.portal": { kind: "query", invalidates: [] },
-  "subscription.resume": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
-  "subscription.start": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
+  "subscription.resume": { kind: "mutation", invalidates: ["subscription.cancelTerms","subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
+  "subscription.start": { kind: "mutation", invalidates: ["subscription.cancelTerms","subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
   "waitlist.position": { kind: "query", invalidates: [] },
 } as const;
 
