@@ -123,6 +123,13 @@ const WHY = {
    */
   inbox: "inbox: a conversation's own messages and its Person's name, after its own rule",
   /**
+   * A person's texts (stage 98, ADR 1320), staff only: that the Person a text is to or from is
+   * live, and their name, read under `texts:read` or `texts:send` (admins and members, who read
+   * every Person); for a pack role, only after the looks-after limit passed in the handler. The
+   * minute's step and the matching of a reply to who holds its number have no caller.
+   */
+  texts: "texts: the Person a text is to or from, under texts:read or texts:send, or no caller",
+  /**
    * Check-in codes (stage 51 step 3, ADR 0783): whether a Person a code, card or PIN names is
    * live, and their names to compare with the name typed, answered to host code only; a member's
    * own and their dependants' given names for their own app; that a Person staff named exists.
@@ -270,6 +277,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/erasure.ts": [2, WHY.write],
   "operations/import.ts": [8, WHY.write],
   "operations/inbox.ts": [2, WHY.inbox],
+  "operations/text.ts": [4, WHY.texts],
+  "texts/history.ts": [3, WHY.texts],
+  "texts/send.ts": [2, WHY.texts],
   "inbox/index.ts": [2, WHY.inbox],
   // Stage 44 (the review of PR #280): order.setPerson reads the People an order's address is
   // theirs (and merges of them) and the order's lines for their agreement points. Stage 37

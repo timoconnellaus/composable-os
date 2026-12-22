@@ -19,6 +19,7 @@ import {
   loadPackRole,
   PACK_ROLE_CORE_READS,
   PACK_ROLE_READS,
+  PACK_ROLE_TEXTS,
   PACK_ROLE_WRITES,
   packRoleReaches,
   personMayCall,
@@ -512,6 +513,10 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
       const todays = ["today.get", "today.rows"];
       // And anyone's basics, for a role a part of which declares it (stage 79 step 12).
       const people = role.people === "basics" ? ["person.basics", "person.find"] : [];
+      // And the texts of the People it looks after, to read only, for a role that reads basics
+      // and is limited to those People (ADR 1320's amendment: the operation holds the limit).
+      const texts =
+        role.people === "basics" && role.looksAfter !== undefined ? PACK_ROLE_TEXTS : [];
       // And the record writes of a role that makes or changes records itself (ADR 1001).
       const writes = Object.keys(role.writes ?? {}).length ? PACK_ROLE_WRITES : [];
       expect(reached.sort()).toEqual(
@@ -523,6 +528,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...staffReads,
           ...todays,
           ...people,
+          ...texts,
           ...writes,
         ].sort(),
       );
@@ -536,6 +542,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...staffReads,
           ...todays,
           ...people,
+          ...texts,
           ...writes,
         ].sort(),
       );
