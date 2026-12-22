@@ -332,6 +332,33 @@ Reversible choices, made by the builder. A product choice that is the owner's is
   has a pick and a switch and no typed amount. A typed amount is a change to the shared part, for
   the owner's review of the screen.
 
+## Pick-up note (2026-12-22, evening)
+
+Where the branch stands, for whoever builds next.
+
+- **Steps 1, 3 and 7 are each part built**; none is finished. Their Status bullets say what is
+  built and what is not. Step 2, 5 and 10 are with cloud builders (J1 to J3, above).
+- **Next in `packs/jobs/` on this Mac, in order:**
+  1. The week's bar across a booking's days. The grouping is `dayBars`; the week grid
+     (`blocks/ui-week`) has no bar, and the mock-up does not draw one, so it is drawn and agreed
+     first.
+  2. Book for whole days in the Book sheet (mock-up 02, "Book two days for a bigger job"), over
+     `bookDays`. The sheet's view is generated from an older design with no days in it.
+  3. The "To arrange" screen over `visitsToArrange`, once step 4 says what was texted.
+  4. A crew's page under Team, when step 8 builds Team's pages; crews are made in Jobs settings
+     until then.
+- **Still waiting on a shared piece:** step 1's page (a product's words), typing a work order in
+  (the name part), step 8 (the weekly hours editor), "Who is told" (blanks a pack declares). None
+  of these was on `main` at 853374aee's merge of `main`.
+- **One rule that is not Jobs' to build:** the last person qualified for a visit's work cannot
+  be taken off it while others stay. Who is qualified is the roster's, and a pack does not hook
+  writes, so it is a host rule on a crew place.
+- **Running the real-host tests here:** `node scripts/bundle.mjs` in `apps/runner`, then
+  `pnpm exec vitest run --config vitest.node.config.ts test/jobs.test.ts`.
+- **Kept off the branch:** the first cut of the Jobs settings page, on the local branch
+  `timoconnellaus/tradies-held-settings-page` (not pushed). It is reworked onto a product's
+  words before it is used.
+
 ## Acceptance criteria
 
 Written for each step when it is started, in its Status bullet's words and its tests.
