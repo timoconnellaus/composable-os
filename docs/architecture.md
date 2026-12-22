@@ -1089,9 +1089,12 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   73 step 8, in place of the vendored Workers). The vendored inbound `gatekeeper-email` is a module
   too (step 6), on SES receiving.
   The **accounting contract** (stage 61, ADR 0880) and its fake books went with
-  `gatekeeper-accounting` in stage 73 step 9 (decision 29): core's accounting sync (its settings,
-  mapping and outbox, ADRs 0881 and 0882) stays, dormant, since no gatekeeper implements
-  `accounting` and so no books can be chosen. The **booking-system contract** (stage 65, ADR 0920)
+  `gatekeeper-accounting` in stage 73 step 9 (decision 29) and came back for the trades product
+  (ADR 1660): `packages/gatekeeper-accounting` is a library (the contract's types, input checks,
+  `applyWrite`, the fake books, the conformance suite) and the connections process serves it
+  (`modules/accounting.ts`, `accountingGatekeeper`). The fake books (`accounting-fake`) are the
+  only system, offered with the fake provider, so a released host still has no books to choose.
+  The **booking-system contract** (stage 65, ADR 0920)
   stays as `packages/booking-system`, a library and no longer a gatekeeper: the session's types and
   input checks, the **file source** (`file-source.ts`), which serves the contract from files a
   business exported (people with their memberships and passes; optionally the timetable) with
@@ -4075,8 +4078,12 @@ never sends one from before the start date, and runs the daily pass from 02:00 i
 organisation's zone after the sends; at most 25 sends and 25 look-ups a run. References are unique
 per set of books; a change of books skips the old books' unsent entries. A person's details travel
 only in an entry's `detail`, which an erase can clear on a sent entry. A person approves each day (`accounting.approveDay`) until
-fourteen are approved, and retries or skips an entry (`accounting.post.retry`, `.skip`). Summaries,
-documents and the screens are later steps.
+fourteen are approved, and retries or skips an entry (`accounting.post.retry`, `.skip`). Step 6's
+documents are built from the document event log before each run's sends (`accounting/documents.ts`,
+ADR 1660): an invoice issued queues its customer's contact and the invoice under it, and a
+payment, a reversal, a credit note and its refund their own entries after their document, each
+event counted once (`core_accounting_item`). Summaries, matching a contact the books already
+hold, paid in the books and the screens are later steps.
 
 Two reasons this is the centre of the design. Extension tools cannot run several writes as one
 transaction, so anything that must be atomic (take the last place and create the order) has to be

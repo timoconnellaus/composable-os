@@ -1172,15 +1172,14 @@ _Avoid_: operation (an outbound action is not in the registry)
 
 ### Accounting contract
 
-The typed session an accounting gatekeeper served (`AccountingSession`, ADR 0880). No gatekeeper
-serves it since stage 73 step 9 deleted the package and its fake books (ADR 1310 decision 29), so
-**accounting sync** is dormant: no books can be chosen. A later product that needs it ports it from
-git history. It was: read the books' accounts, tax rates, lock date and
-contacts; post a contact, a summary, a transfer, an invoice, a credit note, a payment or a refund,
-each with the host's **reference** (`cos:…`) so it is found again and never written twice; void
-only a document the host posted, always approved by a person. No delete, no edit of a posted
-entry. Each accounting system was its own gatekeeper that passed the contract's **conformance
-suite**; the fake books (`accounting-fake`) were for development and tests only.
+The typed session an accounting gatekeeper serves (`AccountingSession`, ADR 0880): read the
+books' accounts, tax rates, lock date and contacts; post a contact, a summary, a transfer, an
+invoice, a credit note, a payment or a refund, each with the host's **reference** (`cos:…`) so it
+is found again and never written twice; void only a document the host posted, always approved by
+a person. No delete, no edit of a posted entry. It is a library the connections process serves
+(ADR 1660), and each accounting system passes its **conformance suite**. The only system so far
+is the fake books (`accounting-fake`), for development and tests, so on a released host
+**accounting sync** has no books to choose yet.
 The connection is **the host's alone** (ADR 0881): only the host's own call (`callAsHost`,
 purpose `accounting`) reaches it, never a person, an AI, Code Mode or an extension
 (`accounting_host_only`).
