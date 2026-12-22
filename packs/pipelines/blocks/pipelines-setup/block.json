@@ -40,6 +40,7 @@
     "ui-checkbox",
     "ui-empty-state",
     "ui-field",
+    "ui-field-need",
     "ui-input",
     "ui-item",
     "ui-item-sheet",
