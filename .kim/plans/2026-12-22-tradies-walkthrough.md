@@ -229,9 +229,9 @@ judgement except where the table above gives a source for the choice existing at
 | 11 | The storeperson's phone | Storeperson | Load a van from the warehouse · Receive a delivery · Count a van · The warehouse's stock on the phone |
 | 12 | The team: usual hours, timesheets, time off | Office | Usual hours for the week · Add an exception · Approve a timesheet · Approve time off · Go ahead on a TAFE day |
 | 13 | Properties and the settings pages | Office | A property and its repeat fault · Jobs settings · Agencies and builders in one list · An electrician with no agency work · Stock settings · Team settings |
-| 14 | A one-person business on the phone | Owner, alone | One person: a call becomes a booked job · One person: quote on site · One person: invoice and get paid |
+| 14 | A one-person business on the phone | Owner, alone | One person: a call becomes a booked job · A missed field on a new job · One person: quote on site · One person: invoice and get paid |
 
-59 recordings. Flows 1 to 7 are one job from the first word of it to the money in the bank, in the
+60 recordings. Flows 1 to 7 are one job from the first word of it to the money in the bank, in the
 order the office meets them. Route planning (8) and stock (9 to 11) come after, because a job can
 be run without them and many trades never turn them on. The team and the set-up pages
 follow. Flow 14 is the same job from the call to the money for a business of one, all on the phone.
@@ -274,15 +274,38 @@ These are not repeated under each screen.
 
 ## Forms: names, and required or optional
 
-**Drawn 22 Dec** on every desk form in the 13 click-throughs.
+**Drawn 22 Dec** on every desk form and on the one-person phone forms (flow 14).
 
-**Where the rule comes from.** The design system has no rule for how a required field is shown.
-Screen standard E2 says only "Required fields are marked, and a disabled Save says what is
-missing". The gym CRM mock-ups (`../gym-crm-mockups`) are writing the rule for all products, and
-these forms match it:
+**The rule, approved by the owner on 22 December.** It replaces the grey "required" or "optional"
+after every label that was drawn earlier the same day.
 
-- Every field's label is followed by the word **required** or **optional**, in small grey type.
-  Words, with no asterisk and no colour.
+1. **Only optional fields are marked**: "(optional)" in light grey after the label. A required
+   field has no mark and no asterisk.
+2. **A rarely used optional field waits behind a small link** ("+ Add email"), so a form starts
+   short. Once it has something in it, it shows as a field.
+3. **The button is always active.** If something is missing, pressing it goes to that field and
+   says what it needs, in words for that field ("Add a mobile number").
+
+How it is drawn here:
+
+- Behind a link when empty: Second time to offer ("+ Add a second time"), a property manager's
+  mobile ("+ Add mobile"), Getting in ("+ Add how to get in"), Recommendations on a job report
+  ("+ Add recommendations"), Cover on time off ("+ Add cover"), Suburb ("+ Add suburb"), and the
+  customer's email on the phone's New job ("+ Add email"). Which fields count as rarely used is
+  my judgement.
+- Last name, Unpaid break, Where and Spending limit stay in view, marked "(optional)": they are
+  filled in often enough.
+- **A missed field** is drawn on the phone's New job (recording **A missed field on a new job**):
+  Mel leaves out the mobile and presses Add job, the form moves to Mobile, puts the cursor in it
+  and says "Add a mobile number" in red under it. The message goes when she starts typing. If
+  several are missing it goes to the first.
+- The job report with no photo has an active button now. Its message is already on the screen.
+- Buttons that stay off are not about a missing field: Send with nothing written (the approved
+  message writer's own), a crew booked a moment ago, a transfer of more than a van holds, and
+  time off on days already taken. Those say why beside them.
+- Screen standard E2 ("a disabled Save says what is missing") disagrees with rule 3 and needs
+  amending when this is built.
+
 - A person who is added has two fields side by side, **First name** (required) and **Last name**
   (optional), under one heading that says who they are ("Tenant", "Customer").
 - A person picked from a list (the property manager on a work order) stays one field.
@@ -316,16 +339,17 @@ the field appears on.
 | New property | Address | Agency, Landlord, Tenant, Tenant's mobile, Getting in |
 | New transfer | From, To, Part, How many | |
 | New stocktake | Place to count, Counted by | |
-| Add a shift | Who, Day, Starts, Finishes | Unpaid break, Where |
+| Add an exception, Change usual hours | Who (or Days), Day (or From), Starts, Finishes | Unpaid break, Where |
 | Add time off | Who, Kind, First day, Last day | Cover |
 
 **Left to do.** **Missing**:
 
-- The forms on the phone (flows 4, 10 and 11) use the phone's own fields and are not marked yet.
+- The forms on the crew's and storeperson's phone (flows 4, 10 and 11) use the phone's own fields and are not marked yet. Flow 14's are.
 - Where one of two fields is enough (a property manager's mobile or email), the gym rule puts
   them in one group headed "one required". No Tradies form does this yet; the new agency form
   asks for the email and leaves the mobile optional.
-- A disabled Save that says what is missing is not drawn on any Tradies form.
+- A missed field is drawn only on the phone's New job. The desk forms follow the same rule but
+  none is drawn with a field missed.
 - New property made everyone on it optional, because for most trades a property is the
   customer's own home with no landlord, tenant or agency.
 
@@ -1258,7 +1282,7 @@ this page.
 
 Click-through: `.kim/mockups/trade/walkthrough/14-one-person-on-the-phone.html`
 
-Recordings: **One person: a call becomes a booked job** · **One person: quote on site** · **One person: invoice and get paid**
+Recordings: **One person: a call becomes a booked job** · **A missed field on a new job** · **One person: quote on site** · **One person: invoice and get paid**
 
 **New 22 Dec** (the owner, choice 6). Mel is an electrician who works alone, as Brightside
 Electrical. There is no office and no desk. Everything in flows 1 to 7 that the office does, Mel
@@ -1276,7 +1300,7 @@ places beyond the van.
 - This is the crew's "My day" with the office's two lists folded in. **Set**: for a business of one it is the first screen; with more people, a person who also runs the office sees it and the crew sees "My day".
 
 **New job, typed in after a call** (redrawn 22 Dec: the form opens empty and is filled in)
-- First name, Last name, Mobile, Address, The work, Type of work, each marked required or optional, then the way it is priced: call-out then by the hour, fixed price, or quote first.
+- First name, Last name (optional), Mobile, Address, "+ Add email", The work, Type of work, then the way it is priced: call-out then by the hour, fixed price, or quote first.
 - A customer who has rung before is found by the mobile number as it is typed. **Missing**
 - Dictating the job in place of typing it. **Set**: later.
 
@@ -1293,12 +1317,12 @@ places beyond the van.
 - Labour is typed in. **Set**: it comes from the time on site (Arrived to Finish), and Mel corrects it.
 
 **A quote written on site** (redrawn 22 Dec so every part is seen going in)
-- It starts empty: "What the quote is for" is typed, the work has no lines and the total is $0.00.
-- "Add a line" opens the price list, with what is often used for this type of work first, then search, then "Something not on the list". A line already on the quote is ticked.
-- Three lines go in one at a time and the total adds up after each: $104.50, $167.75, $187.55.
+- It starts empty: the title is typed, there are no items and the total is $0.00.
+- "Add an item" opens the price list, with what is often used for this type of work first, then "Search the price list", then "Add a one-off item" for something not in it. An item already on the quote is ticked.
+- Three items go in one at a time and the total adds up after each: $104.50, $167.75, $187.55.
 - The deposit starts at the usual 10% and shows the amount. Pressing it gives 10%, another per cent, a fixed amount or no deposit, for this quote only. Mel picks no deposit, since the work is done today.
 - Quantities are 1 each here. Changing a quantity or a price on a line is **Missing**.
-- Sent by text with a link. The job then says the quote is waiting, with "See what Nick sees" and "Nick said yes in person".
+- Sent by text with a link. The job then says the quote is not accepted yet, with "View the quote as Nick sees it" and "Mark as accepted".
 - **What the customer sees** is the page the link opens, on the customer's own phone: the lines, the total and "Accept quote". It is drawn from the app's parts as a stand-in; the customer's page will wear the business's own brand.
 - A quote for a job not started is written from the job in the same way, and waits under "Waiting on a customer".
 
@@ -1309,11 +1333,13 @@ places beyond the van.
 - Every line already recorded, labour added up, GST, the total, and who it goes to. "Change the invoice" before it is sent.
 
 **Get paid: the ways**
-- Card on this phone, the link in the text, cash, bank transfer. "Due in 7 days if it is not paid now."
-- **Card on this phone** is the phone's own card reader screen (Tap to Pay), drawn as a plain stand-in. It needs the payments provider's phone kit and the card schemes' approval for each phone model. If that slips, the link in the text is the way to be paid on the spot.
+- Tap to Pay on this phone, the pay link, cash, bank transfer. "Due in 7 days if it is not paid now."
+- **Tap to Pay on this phone** is the phone's own card reader screen, drawn as a plain stand-in. It needs the payments provider's phone kit and the card schemes' approval for each phone model. If that slips, the link in the text is the way to be paid on the spot.
 
 **Paid, and what is left to do**
 - The receipt is texted. One thing is left: the certificate of compliance for the safety switch. **Set**: a type of work that needs a certificate adds it to the job when the work is done.
+
+**The words** were gone through on 22 Dec with the `ux-writing` skill and the wording rules (U38 to U41), after the owner found "Something not on the list" too literal. The changes: "Add a line" to "Add an item" and the heading "Items"; "Something not on the list" to "Add a one-off item"; "What the quote is for" to "Title"; "Done so far" to "Work so far"; "Goes to" to "Send to"; "Card on this phone" to "Tap to Pay on this phone"; "Nick pays by the link" to "Pay link"; "See what Nick sees" to "View the quote as Nick sees it"; "Nick said yes in person" to "Mark as accepted"; "Another per cent" to "Another percentage"; "Book Nick Papas" to "Book a time for Nick". "Call-out, then by the hour" and "Change the invoice" were kept because the approved desk screens use the same words.
 
 **Not drawn for one person yet.** Chasing an unpaid invoice from the phone; the price list; setting the business up on the phone (trade, prices, bank details, logo); a multi-day job on the phone; the accounts package connection (it is set up once on the web).
 

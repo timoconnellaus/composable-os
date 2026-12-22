@@ -17,7 +17,7 @@
     },
     {
       "type": "Add a safety switch",
-      "into": "css:input[aria-label=\"What the quote is for\"]",
+      "into": "css:input[aria-label=\"Title\"]",
       "pause": 2000
     },
     {
@@ -64,19 +64,5 @@
       "click": "css:[data-k=\"0\"]",
       "pause": 7000
     }
-  ],
-  "video": {
-    "seconds": 67.1,
-    "w": 500,
-    "h": 1080,
-    "recordedAt": "2026-12-22T05:52:45.898Z",
-    "flow": "7cdea2d7d8e202ade7a3b0292fe38802a4cde19e91608c5069be5fe74693865e",
-    "files": {
-      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
-      "mockups/shared/css/91a57a0d51217370.css": "91a57a0d512173708563549def4893a22ff6f26fe32408ad291824fb317274fe",
-      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
-      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/14-one-person-on-the-phone.html": "df8ff3cf4ec8451e6c3ef48b0f9add6b9a4a388f3f1ee6c02dfb1f78927796d4"
-    }
-  }
+  ]
 }

@@ -44,7 +44,7 @@
       "pause": 4000
     },
     {
-      "click": "css:[data-k=\"0\"]",
+      "click": "css:[data-submit]",
       "pause": 6000
     },
     {
@@ -53,17 +53,17 @@
     }
   ],
   "video": {
-    "seconds": 47.7,
+    "seconds": 47.9,
     "w": 500,
     "h": 1080,
-    "recordedAt": "2026-12-22T05:50:54.517Z",
-    "flow": "093b88f31216609f5599b575bd0e08925d8d9e825c76b305aacaab96c95e71c9",
+    "recordedAt": "2026-12-22T06:27:14.943Z",
+    "flow": "5aceb19e6f3af279ef0692ba99f8af8e864bb888cda13d70242fcbd655362576",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/91a57a0d51217370.css": "91a57a0d512173708563549def4893a22ff6f26fe32408ad291824fb317274fe",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/14-one-person-on-the-phone.html": "df8ff3cf4ec8451e6c3ef48b0f9add6b9a4a388f3f1ee6c02dfb1f78927796d4"
+      "mockups/trade/walkthrough/14-one-person-on-the-phone.html": "255387b9fa60d71d48d88924a28fbcf327a0927e1feb7494230cba3a56c6383f"
     }
   }
 }
