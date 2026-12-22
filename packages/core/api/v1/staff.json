@@ -101769,7 +101769,7 @@
     },
     {
       "name": "screens.mine",
-      "description": "The staff screens of the installed packs the signed-in person may open in the admin: each one's pack, key, label, the place it is suggested for, its route, the object whose record page shows it as a tab, and the object whose records it is the page of. A screen is listed only when the person could call every tool that gates it. Empty for anyone but a person. Read-only.",
+      "description": "The staff screens of the installed packs the signed-in person may open in the admin: each one's pack, key, label, the place it is suggested for, whether it is suggested as a part of Today's page, its route, the object whose record page shows it as a tab, and the object whose records it is the page of. A screen is listed only when the person could call every tool that gates it. Empty for anyone but a person. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -101846,6 +101846,31 @@
                     }
                   ]
                 },
+                "onToday": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "lead": {
+                          "type": "boolean"
+                        },
+                        "order": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "lead",
+                        "order"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "route": {
                   "type": "string"
                 },
@@ -101904,6 +101929,7 @@
                 "label",
                 "place",
                 "nav",
+                "onToday",
                 "route",
                 "record",
                 "writes",
