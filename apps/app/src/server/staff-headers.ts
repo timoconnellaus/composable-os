@@ -6,15 +6,18 @@
 // - on a page (`text/html`), `X-Frame-Options: SAMEORIGIN` and, when the page sets no content
 //   security policy of its own, `frame-ancestors 'self'`: the app is framed by its own pages and
 //   by nobody else's;
-// - over HTTPS, `Strict-Transport-Security` for a year, on this hostname only.
+// - over HTTPS, `Strict-Transport-Security` for a day, on this hostname only.
 //
 // A header an answer already sets is kept: the desk's pages, the consent page, the native sign-in
 // page, a served file and a feed each say something stricter, and that stands. The builder's
 // preview is not answered through here (its pages are framed by the Build page, build/preview.ts),
 // nor is a client's web address (the front's own headers) or the callback address.
 
-/** A year, in seconds. No `includeSubDomains`: a hostname speaks for itself only. */
-const HSTS = "max-age=31536000";
+/**
+ * A day, in seconds: a browser remembers it for as long as it says, so it starts short (ADR 1520;
+ * the owner may raise it to a year). No `includeSubDomains`: a hostname speaks for itself only.
+ */
+const HSTS = "max-age=86400";
 const HSTS_NAME = "strict-transport-security";
 
 const EVERY: ReadonlyArray<readonly [string, string]> = [

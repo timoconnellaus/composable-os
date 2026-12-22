@@ -282,7 +282,7 @@ describe("each client's staff, at their own address (criterion 3)", () => {
     const staff = await fetchAt(a.hostname, "/");
     expect(staff.headers.get("x-content-type-options")).toBe("nosniff");
     expect(staff.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
-    expect(staff.headers.get("strict-transport-security")).toBe("max-age=31536000");
+    expect(staff.headers.get("strict-transport-security")).toBe("max-age=86400");
     // The desk's pages are never framed, by its own headers, which stand.
     const desk = await fetchAt(NOT_STAFF_HOSTNAMES.desk, "/desk", {
       headers: { accept: "text/html" },

@@ -16,7 +16,7 @@ describe("withStaffHeaders", () => {
     expect(out.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
     expect(out.headers.get("x-frame-options")).toBe("SAMEORIGIN");
     expect(out.headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
-    expect(out.headers.get("strict-transport-security")).toBe("max-age=31536000");
+    expect(out.headers.get("strict-transport-security")).toBe("max-age=86400");
   });
 
   it("says nothing of framing on an answer that is not a page", async () => {
