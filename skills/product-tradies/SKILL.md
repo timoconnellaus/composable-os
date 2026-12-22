@@ -8,7 +8,9 @@ description: What the Tradies product is - who it is for, where its build stands
 Describes extension contract version 1.
 
 Tradies is being built (stage 104). It has no `products/tradies/` here: its `product.ts` is the
-private repository's (ADR 1180). This skill says what is agreed and links the write-up for the
+private repository's (ADR 1180), where it was written on 2026-12-23 with its setup, a made-up
+demo and a scenario. It is checked from a checkout of this repository with `pnpm cos product test
+--dir <the product repository> --platform-source .`. This skill says what is agreed and links the write-up for the
 detail; it does not copy it.
 
 ## Who it is for
@@ -41,7 +43,11 @@ never written in this repository.
 
 ## Packs
 
-Jobs and Rostering, and Pipelines for the CRM (stage 104 step 18). The product definition is
+Jobs, Rostering, Stock (`stockkeeping`) and Pipelines for the CRM (stage 104 step 18). Its menu:
+Today; Jobs (Schedule, Work orders, jobs, visits, sites) and Texts; Customers (everyone, the
+board, campaigns), Businesses and Inbox; Stock; Team with Hours, Time off, Qualifications and
+Team settings, and no roster. Build is off. Not in it yet: Ask AI off (a product has no switch for
+it) and Jobs' saved-message starters in setup. The product definition is
 written in the private repository (ADR 1180), which is also where a deployed business's
 configuration goes; this repository holds the packs, the plans and made-up sample data only. What
 the definition must say is in the spec ("For the product definition").
