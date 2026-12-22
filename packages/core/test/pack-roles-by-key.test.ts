@@ -80,11 +80,13 @@ beforeAll(async () => {
 describe("the release's roles (U13: one word, one meaning)", () => {
   it("no two different roles share a label, and a key shared by packs has one label", () => {
     expect(packRoleLabelClashes(manifests)).toEqual([]);
-    // The coach is the one key two packs share; the door, stockroom and team are their pack's own.
+    // The coach is a key three packs share, and the stockroom is the shop's and the Stock pack's
+    // (one person counts both); the door and the team are their pack's own.
     const declaring = (key: string) =>
       manifests.filter((m) => Object.hasOwn(m.roles ?? {}, key)).map((m) => m.id);
     expect(declaring("staffmember")).toEqual(["bookings", "programs", "rostering"]);
-    for (const key of ["door", "stockroom", "team"]) expect(declaring(key)).toHaveLength(1);
+    expect(declaring("stockroom")).toEqual(["shop", "stockkeeping"]);
+    for (const key of ["door", "team"]) expect(declaring(key)).toHaveLength(1);
   });
 
   it("finds a label used for two different roles, and one role under two labels", () => {

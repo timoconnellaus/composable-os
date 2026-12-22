@@ -20,6 +20,7 @@ Where stock is kept: the warehouse, a van, a second site.
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `stock`, position 40 |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 
 ### Fields
 
@@ -28,6 +29,25 @@ Where stock is kept: the warehouse, a van, a second site.
 | `name` | `text` | Name | yes |   |   |
 | `kind` | `select` | Kind | yes | one of `warehouse`, `vehicle`, `other`; default `"warehouse"` |   |
 | `inUse` | `boolean` | In use |   | default `true` | A place no longer used keeps its history and is left out of new counts. |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New stock place",
+    "fields": [
+      "name",
+      "kind"
+    ]
+  }
+}
+```
+
+</details>
 
 ## Place holder (`stockkeeping.holder`)
 
@@ -39,7 +59,7 @@ A staff account that holds a place (a tradie and their van): they read its stock
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `stock`, position 41 |
-| Behaviours | [`unique`](/reference/behaviours/#unique) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `staff`; `place` |
 
 ### Fields
@@ -61,6 +81,13 @@ A staff account that holds a place (a tradie and their van): they read its stock
 
 ```json
 {
+  "byHand": {
+    "label": "New place holder",
+    "fields": [
+      "place",
+      "staff"
+    ]
+  },
   "unique": [
     {
       "fields": [
@@ -84,7 +111,7 @@ Something kept and used, never sold here. The host keeps how many each place hol
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `stock`, position 10 |
-| Behaviours | [`stock`](/reference/behaviours/#stock) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`stock`](/reference/behaviours/#stock) |
 | Indexes | `code`; `name` |
 
 ### Fields
@@ -104,6 +131,14 @@ Something kept and used, never sold here. The host keeps how many each place hol
 
 ```json
 {
+  "byHand": {
+    "label": "New part",
+    "fields": [
+      "name",
+      "code",
+      "unit"
+    ]
+  },
   "stock": {
     "places": "stockkeeping.place"
   }

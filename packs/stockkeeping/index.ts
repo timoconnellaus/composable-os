@@ -57,6 +57,7 @@ export default defineExtension({
       plural: "Stock places",
       icon: "warehouse",
       titleField: "name",
+      byHand: { label: "New stock place", fields: ["name", "kind"] },
       description: "Where stock is kept: the warehouse, a van, a second site.",
       place: { key: "stock", order: 40 },
       fields: {
@@ -85,7 +86,10 @@ export default defineExtension({
       label: "Place holder",
       plural: "Place holders",
       icon: "user",
+      // Named after its place when nobody names it: "Van 2".
       titleField: "name",
+      titleDefault: { from: ["place"] },
+      byHand: { label: "New place holder", fields: ["place", "staff"] },
       description:
         "A staff account that holds a place (a tradie and their van): they read its stock and " +
         "count it in a stocktake. A place has any number.",
@@ -104,6 +108,7 @@ export default defineExtension({
       plural: "Parts",
       icon: "package",
       titleField: "name",
+      byHand: { label: "New part", fields: ["name", "code", "unit"] },
       description:
         "Something kept and used, never sold here. The host keeps how many each place holds.",
       place: { key: "stock", order: 10 },

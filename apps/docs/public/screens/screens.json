@@ -213,7 +213,7 @@
     "skin": "web",
     "width": 1024,
     "height": 997,
-    "fingerprint": "84083ee36110063a"
+    "fingerprint": "1cf2dec8a82927e4"
   },
   "jobs-native-my-day": {
     "skin": "native",
@@ -705,31 +705,31 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "acad28acb347650d"
+    "fingerprint": "5c97926824a7df6d"
   },
   "stockkeeping-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "e41b822a80f574c3"
+    "fingerprint": "2e046a7bf20cf3ee"
   },
   "stockkeeping-native-stocktakes": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "bb8d57608cdbef7f"
+    "fingerprint": "a3a98f88458c4341"
   },
   "stockkeeping-stock": {
     "skin": "web",
     "width": 960,
     "height": 605,
-    "fingerprint": "143e428feb40bc4f"
+    "fingerprint": "f4916da3c4bec0e4"
   },
   "stockkeeping-stocktakes": {
     "skin": "web",
     "width": 960,
     "height": 383,
-    "fingerprint": "a0c73f3bb0170c22"
+    "fingerprint": "9581a081d3b241e5"
   },
   "ticketing-checkout": {
     "skin": "web",

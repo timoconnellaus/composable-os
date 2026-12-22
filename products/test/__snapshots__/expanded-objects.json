@@ -14735,6 +14735,13 @@
     "titleField": "title"
   },
   "stockkeeping.place": {
+    "byHand": {
+      "fields": [
+        "name",
+        "kind"
+      ],
+      "label": "New stock place"
+    },
     "description": "Where stock is kept: the warehouse, a van, a second site.",
     "fields": {
       "name": {
@@ -14779,6 +14786,13 @@
     "titleField": "name"
   },
   "stockkeeping.holder": {
+    "byHand": {
+      "fields": [
+        "place",
+        "staff"
+      ],
+      "label": "New place holder"
+    },
     "description": "A staff account that holds a place (a tradie and their van): they read its stock and count it in a stocktake. A place has any number.",
     "fields": {
       "name": {
@@ -14812,6 +14826,11 @@
       "order": 41
     },
     "plural": "Place holders",
+    "titleDefault": {
+      "from": [
+        "place"
+      ]
+    },
     "titleField": "name",
     "unique": [
       {
@@ -14823,6 +14842,14 @@
     ]
   },
   "stockkeeping.part": {
+    "byHand": {
+      "fields": [
+        "name",
+        "code",
+        "unit"
+      ],
+      "label": "New part"
+    },
     "description": "Something kept and used, never sold here. The host keeps how many each place holds.",
     "fields": {
       "name": {
