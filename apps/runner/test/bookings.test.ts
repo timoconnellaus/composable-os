@@ -1076,8 +1076,10 @@ describe("streams", () => {
   });
 
   it("a class is moved alone, or its weekly class from its date; a booked one asks first and keeps its booking", async () => {
-    const move = (input: Record<string, unknown>, ctx: InvocationContext = staff()) =>
-      run<Record<string, unknown>>("x.bookings.classMove", input, ctx);
+    const move = (
+      input: Record<string, unknown>,
+      ctx: InvocationContext | OutsideInvocationContext = staff(),
+    ) => run<Record<string, unknown>>("x.bookings.classMove", input, ctx);
     const local = (instant: unknown) => {
       const at = new Date(String(instant));
       return {
@@ -1174,8 +1176,10 @@ describe("streams", () => {
   });
 
   it("the gym is closed for a day: asked first when someone is booked, the class cancelled, the day says so, and it opens again", async () => {
-    const close = (input: Record<string, unknown>, ctx: InvocationContext = staff()) =>
-      run<Record<string, unknown>>("x.bookings.closeGym", input, ctx);
+    const close = (
+      input: Record<string, unknown>,
+      ctx: InvocationContext | OutsideInvocationContext = staff(),
+    ) => run<Record<string, unknown>>("x.bookings.closeGym", input, ctx);
     const today = new Date().toISOString().slice(0, 10);
     // A week ahead, in UTC so the test reads its date plainly.
     const starts = Date.now() + 7 * DAY;
