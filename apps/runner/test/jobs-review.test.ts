@@ -3,6 +3,8 @@
 //
 // visitsToArrange asked the host for more records in one call than the host answers (200,
 // LIST_MAX_LIMIT), so every call was refused and the office never saw what was still to book.
+// And a booking whose crew the host refuses for a reason that is no clash left its visit booked
+// with nobody on it.
 import {
   type ActingUser,
   type ExtensionHost,
@@ -134,5 +136,29 @@ describe("what the office still has to book (visitsToArrange)", () => {
       expect.objectContaining({ visitId: visit.visitId, jobId: unstaffed.jobId }),
     );
     expect(out.truncated).toBe(false);
+  });
+});
+
+describe("a booking the host refuses", () => {
+  it("books nothing when a crew member is nobody the host knows", async () => {
+    const job = await newJob("Crew refused");
+    await expect(
+      run(
+        "x.jobs.bookVisit",
+        {
+          jobId: job.jobId,
+          visitTypeId: visitType,
+          starts: at(5, 1),
+          ends: at(5, 3),
+          crew: [{ staffId: "usr_nobody_here" }],
+        },
+        staff(member),
+      ),
+    ).rejects.toBeTruthy();
+    const left = await rawSql.all<{ state: string }>(
+      "SELECT state FROM rec_x_jobs_visit WHERE job = ? AND state <> 'cancelled'",
+      job.jobId,
+    );
+    expect(left).toEqual([]);
   });
 });

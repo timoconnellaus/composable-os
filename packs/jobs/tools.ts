@@ -684,7 +684,9 @@ async function bookOne(
       places.push(await place(ctx, visit.id, member.staffId, member.lead));
     }
   } catch (error) {
-    if (!existing && isConflict(error)) await unbook(ctx, visit.id);
+    // Whatever refused the crew (a clash, or the host not letting this caller roster, or a
+    // person it does not know): the visit this call made does not stay booked with nobody on it.
+    if (!existing) await unbook(ctx, visit.id);
     throw error;
   }
   return { visitId: visit.id, existing, crew: places };
@@ -802,7 +804,7 @@ export const bookDays = defineTool({
       }
     } catch (error) {
       // One day refused refuses the booking: the days already made go with it.
-      if (isConflict(error)) for (const visitId of made) await unbook(ctx, visitId);
+      for (const visitId of made) await unbook(ctx, visitId);
       throw error;
     }
     return { span, existing, visits };

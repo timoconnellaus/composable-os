@@ -18,7 +18,7 @@ type Row = { id: string } & Record<string, unknown>;
  * A host whose record.create keeps one open visit a request key, as the real host does: `race`
  * names keys another call books at the same moment, so this call's create finds theirs there.
  */
-function racingHost(race: string[]) {
+function racingHost(race: string[], refuseCrew: string | null = null) {
   let made = 0;
   const pending = new Set(race);
   const host = createTestHost(extension, {
@@ -41,6 +41,10 @@ function racingHost(race: string[]) {
             rule: "unique",
             fields: ["requestKey"],
           });
+        }
+        if (object === PLACE && refuseCrew) {
+          // The host refuses the crew place for a reason that is no clash.
+          throw new ExtensionToolError(refuseCrew, "Refused");
         }
         const row: Row = { state: "booked", ...values, id: `mine_${made}` };
         table.set(row.id, row);
@@ -91,6 +95,43 @@ describe("the same booking sent twice at once", () => {
     expect(visits(host).map((v) => v.state)).toEqual(["booked", "booked", "booked"]);
     // One place a person on each day.
     expect([...(host.records.get(PLACE)?.values() ?? [])]).toHaveLength(3);
+  });
+});
+
+describe("a booking whose crew the host refuses for a reason that is no clash", () => {
+  // With Rostering installed only a rosterer puts someone on a shift (forbidden); a person who
+  // is not staff any more is not found.
+  for (const code of ["forbidden", "not_found"]) {
+    it(`bookVisit books nothing (${code})`, async () => {
+      const host = racingHost([], code);
+      await expect(
+        host.runTool("bookVisit", {
+          jobId: "job_1",
+          visitTypeId: "vt_1",
+          starts: "2031-06-02T22:00:00.000Z",
+          crew: [{ staffId: "usr_dale" }],
+        }),
+      ).rejects.toMatchObject({ code });
+      // The visit it made is not left on the board with nobody on it.
+      expect(visits(host).map((v) => v.state)).toEqual(["cancelled"]);
+    });
+  }
+
+  it("bookDays books no day", async () => {
+    const host = racingHost([], "forbidden");
+    await expect(
+      host.runTool("bookDays", {
+        jobId: "job_1",
+        visitTypeId: "vt_1",
+        days: [
+          { starts: "2031-06-02T21:00:00.000Z", ends: "2031-06-03T05:00:00.000Z" },
+          { starts: "2031-06-03T21:00:00.000Z", ends: "2031-06-04T05:00:00.000Z" },
+        ],
+        crew: [{ staffId: "usr_dale" }],
+        requestId: "req-00000003",
+      }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    expect(visits(host).map((v) => v.state)).toEqual(["cancelled"]);
   });
 });
 
