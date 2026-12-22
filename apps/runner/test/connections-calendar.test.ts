@@ -188,7 +188,7 @@ for (const vendor of ["google", "microsoft"] as const) {
           : "https://outlook.office.com/calendar/:calendarId";
       const listed = await op<{ value: { value: string; title: string }[] }>(
         member,
-        "connection.configure",
+        "connection.configureRead",
         { id: connection.id, pattern, method: "listCalendars", args: [""] },
       );
       expect(listed.value.map((o) => o.title)).toEqual([

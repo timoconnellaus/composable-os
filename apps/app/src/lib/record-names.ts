@@ -7,8 +7,7 @@
 // "Added 3 Dec, 9:14 am" line in the business's time zone; unique names get none (mockup A).
 import { addDays, dateIn, formatClock, formatDay } from "@composable-os/client";
 import { useQueries } from "@tanstack/react-query";
-import { callOp } from "./operations.ts";
-import { opKey } from "./query.ts";
+import { recordTitle, recordTitleKey } from "./record-titles.ts";
 import type { ObjectInfo } from "./schema.ts";
 
 /** What naming reads of a record: its own title and its values. */
@@ -141,15 +140,16 @@ export function useRecordNames(
     ...new Map(refs.filter((r) => r !== null).map((r) => [`${r.to}/${r.id}`, r])).values(),
   ];
   const related = useQueries({
+    // Read together, one call per object, not one per choice (record-titles.ts).
     queries: unique.map((ref) => ({
-      queryKey: opKey("record.get", { object: ref.to, id: ref.id }),
-      queryFn: () => callOp("record.get", { object: ref.to, id: ref.id }),
+      queryKey: recordTitleKey(ref.to, ref.id),
+      queryFn: () => recordTitle(ref.to, ref.id),
       staleTime: 60_000,
       retry: false,
     })),
   });
   const titles = new Map(
-    unique.map((ref, i) => [`${ref.to}/${ref.id}`, related[i]?.data?.title ?? null] as const),
+    unique.map((ref, i) => [`${ref.to}/${ref.id}`, related[i]?.data ?? null] as const),
   );
   return records.map((record, i) => {
     const ref = refs[i];

@@ -176,4 +176,9 @@ anything any more; they are kept below as the record of what was proposed.
   `Textarea` or `SelectTrigger` in it takes when given none; an `Input` or `Textarea` given a
   `value` drops its `defaultValue` (a screen's sample under a controlled field); a `RadioGroup`
   ends that naming for what it holds (`WithoutFieldId`), so a choice's `FieldLabel` labels the
-  item it wraps. Keep them when the components are regenerated.
+  item it wraps. Keep them when the components are regenerated. 2026-12-22 (the gym quality
+  sweep): `dialog.tsx`, `sheet.tsx` and `alert-dialog.tsx` render their content through a part
+  that mounts inside the portal (`DialogContentOpen`, `SheetContentOpen`,
+  `AlertDialogContentOpen`) and give focus back on close to what had it when they opened
+  (`hooks/use-return-focus.ts`, ours): Radix gives it back only to the dialog's own Trigger, and
+  most dialogs here are opened through app state. Keep it when they are regenerated.

@@ -850,7 +850,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     },
     titleDefault: {
       from: ["job"],
-      suffix: "visit",
+      suffix: " visit",
     },
     titleField: "title",
     unique: [

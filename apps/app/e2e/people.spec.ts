@@ -14,6 +14,18 @@ import {
 test("create a person and edit their details inline", { tag: "@phone" }, async ({ page }) => {
   const token = unique();
   await open(page, "/people");
+  // Escape closes New person and gives focus back to the button that opened it (it is opened
+  // through the app's state, not a trigger of its own).
+  const add = page
+    .getByRole("button", { name: /^New person/ })
+    .filter({ visible: true })
+    .first();
+  await add.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "New person" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "New person" })).toHaveCount(0);
+  await expect(add).toBeFocused();
   await createPerson(page, {
     given: "Ada",
     family: `Lovelace${token}`,
@@ -107,6 +119,13 @@ test("filter the people list", { tag: "@phone" }, async ({ page }) => {
   await createPerson(page, { given: "Grace", family: `Hopper${token}` });
   await createPerson(page, { given: "Alan", family: `Turing${token}` });
   await open(page, "/people");
+  // The page's title is one word on one line, never broken inside the word beside its count and
+  // view picker (360 px broke it into "PEOPL" and "E").
+  const title = page.locator("h1:visible");
+  const lines = await title.evaluate(
+    (h) => h.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(h).lineHeight),
+  );
+  expect(lines).toBeLessThan(1.5);
 
   // `/` opens the builder with a Name condition and focuses its value.
   const builder = page.getByRole("dialog", { name: "Filter builder" });
@@ -211,7 +230,11 @@ test("delete and restore a person", async ({ page }) => {
   await page.keyboard.type(token);
   await expect(tableRows(page)).toHaveCount(1);
   await page.keyboard.press("Escape");
-  await tableRows(page).first().getByRole("checkbox", { name: "Select row" }).click();
+  // The row's checkbox is named for the person it selects.
+  await tableRows(page)
+    .first()
+    .getByRole("checkbox", { name: new RegExp(`^Select .*${token}`) })
+    .click();
   const bulk = page.getByTestId("bulk-actions");
   await expect(bulk).toContainText("1 selected");
   await bulk.getByRole("button", { name: "Delete" }).click();

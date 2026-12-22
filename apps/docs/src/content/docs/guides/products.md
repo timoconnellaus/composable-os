@@ -104,6 +104,10 @@ export const studio = defineProduct({
   A pack role with no menu gets every place holding something it may open.
 - **`settings`** files each pack's typed settings (`packs`) and set-up lists (`lists`) under a place
   of Settings → Your business.
+- **`platform`** names the pages of Settings → Platform the product's admins see, in order, by
+  their ids in `PLATFORM_PAGES` (ADR 1430). Left out, every page is shown; an empty list shows no
+  Platform section. A page left out is hidden from Settings and search and still opens by its
+  address for an admin: it changes no permission.
 - **`packs`** (the product's) names the packs it runs; the menu answers for each. **`leaves`**
   names what they offer that is reached only by links and search.
 - **`recordTabs`** orders and labels the tab keys core and packs name on a record page (U26).
@@ -264,6 +268,7 @@ fails when:
 - something is held twice (U2);
 - a role is unknown;
 - a record page's tabs share a label;
+- `platform` names something that is not a Platform page, or names a page twice;
 - a listed pack's screen, list with a place, set-up list or settings are neither held nor left.
 - a setup entry names an object, field, seed or setting that does not exist, refers to a later
   key, repeats a key, or calls an operation setup may not call;
