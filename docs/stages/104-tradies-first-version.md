@@ -426,6 +426,27 @@ Reversible choices, made by the builder. A product choice that is the owner's is
 
 Where the branch stands, for whoever builds next.
 
+- **The order changed at 8:18 pm (the owner): the first customer comes first.** Read "First
+  customer live" above: it lists what is done and not done for scheduling, stocktaking and the
+  parts that are not programming.
+- **Done since then:** the Schedule in the office's menu (a screen may name the other packs it
+  reads, ADR 1385), booking a waiting job from it with undo, and its journey test in the running
+  app; the spec for stock and stocktakes ([stage 105](105-stock-and-stocktakes.md)).
+- **Next, in order:**
+  1. Stage 105 step 1, stock in several places in the host. It is platform work: branch from
+     `main`, migrations from 1960.
+  2. Stage 105 step 2, the Stock pack's data and tools, on a branch of its own, then a fresh
+     security review.
+  3. The new job form typed in by the office, when pull request 964 is on `main` (it was open and
+     blocked at 8:40 pm).
+  4. For the owner to say: whether a tradie moves their own visit from the phone.
+- **Running the app's journey tests here:** make a database of your own in the shared Postgres,
+  export `COS_POSTGRES_URL` for it, run `node scripts/dev-setup.mjs`, then
+  `E2E_PORT=<free> pnpm exec playwright test e2e/jobs-schedule.spec.ts` in `apps/app`. Delete
+  `apps/runner/.dev.vars` afterwards (it breaks the runner's own tests) and drop the database.
+
+What follows was written before the order changed and still holds.
+
 - **Merged in:** J1 (step 2, pricing and urgent, pull request 990, ADR 1383), J3 (step 5, quotes,
   974, ADR 1386) and J2 (step 10, time on a job, 965, ADR 1384). Each was read before it was
   merged; the pack's 113 tests, the products tests, the Jobs real-host tests and `pnpm lint` pass
