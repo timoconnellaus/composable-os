@@ -179,8 +179,8 @@ describe("the made-by-hand New dialog", () => {
     // A field the form does not ask is not drawn, so not named.
     expect(html).not.toContain("field:bookings.series.notes");
     expect(html).toContain('data-cos="action:x.bookings.seriesCreate"');
-    // Every field says whether it must be filled, in the label, in the same grey word.
-    expect(html).toMatch(/Coach<span data-slot="field-need" data-need="optional"[^>]*>optional</);
+    // Only an optional field is marked, after its label's words (ADR 1317).
+    expect(html).toMatch(/Coach\s*<span data-slot="field-optional"[^>]*>\(optional\)</);
     expect(html).not.toContain(" *<");
   });
 

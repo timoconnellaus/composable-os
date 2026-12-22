@@ -299,6 +299,7 @@ describe("the hooks against the host", () => {
         "useSessionLog",
         // Where a client stands on an exercise, beside it in the builder.
         "useStanding",
+        "useStreams",
         "useToday",
         "useUnsavedSets",
         "useUpdateExercise",

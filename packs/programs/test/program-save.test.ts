@@ -100,7 +100,7 @@ describe("a program as data", () => {
     const data = copy(PROGRAM) as ProgramData;
     const block = data.weeks[0]?.sessions[0]?.blocks[0];
     if (!block) throw new Error("the first block");
-    const names = ["L sit", "Planche lean", "Pike push throughs", "L-sit walk ups", "Tuck planche"];
+    const names = ["Calf raise", "Split squats", "Step-ups", "Box jump", "Reverse lunge"];
     block.items = [
       {
         label: "A1",
@@ -138,7 +138,7 @@ describe("a program as data", () => {
     expect(layoutOf(back, bank).layout).toEqual(layout);
     // A sixth is refused, with where it is.
     const first = block.items[0]?.levels?.[0];
-    first?.exercises.push({ exercise: "Ring rows", sets: [{ kind: "reps", reps: 3 }] });
+    first?.exercises.push({ exercise: "Leg swings", sets: [{ kind: "reps", reps: 3 }] });
     expect(layoutOf(data, bank).problems.length).toBeGreaterThan(0);
   });
 
