@@ -36,6 +36,8 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
     none: "reported with the reportFault tool, which takes the item out of service",
   },
   "equipment.item": "Add equipment | name, category, location, tag",
+  "equipment.maintenance": "New maintenance | item, title, kind, startsAt, dueBy, assignee",
+  "equipment.plan": "New service plan | item, title, kind, unit, every, firstDate, time, assignee",
   "forms.form": "New form | title, kind",
   "forms.submission": { none: "made by answering the form, or by the enter tool for a paper one" },
   "jobs.assignment": { none: "a crew member put on a visit with assignCrew, never from a list" },
