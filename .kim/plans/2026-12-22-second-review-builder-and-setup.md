@@ -79,20 +79,23 @@ Nothing found loses data, opens a permission, or shows one client or member anot
 - The builder's and the setup screen's look. The owner passes screens.
 - Native twins.
 
-## Pick-up note, 8:50 PM
+## Pick-up note, 10:30 PM
 
-**The gym base, pull request #960** (`timoconnellaus/overnight-programs-issues`, head 017beaf53):
-reviewed and passed; every fix is pushed. CI is running on 017beaf53 (9 jobs passed, 5 running at
-8:49 PM).
+**The gym base, pull request #960** (`timoconnellaus/overnight-programs-issues`, head c360c68ca,
+`main` merged through #975): reviewed and passed; every fix is pushed. 13 of 14 jobs pass. The
+one left, `Unit runner 1/3`, times out in tests this branch does not touch
+(`bookings-drop-in`, `rostering-checklists`) since CI moved to GitHub's runners at 8:54 PM; the
+same job fails the same way on `main` (5ced20808) and on #964. The session that moved the
+runners has been told. A rerun of the job is the only thing waiting.
 
-- Green and mergeable: `gh pr merge 960 --squash`, then tell the #964 session the commit.
-- #964 (the side panel and weekly times on their own) may merge first; its session was told to go
-  ahead. Then #960 conflicts: in the worktree `review-builder-and-setup`, on the branch
-  `timoconnellaus/review-builder-and-setup`, merge `origin/main`; take main's side of the side
-  dock, dock panel, weekly times and item sheet files; for `screens.json` and any picture take
-  ours, then `pnpm --filter @composable-os/screens shoot`, then
+- When that job passes and the pull request is mergeable: `gh pr merge 960 --squash`, then tell
+  the #964 session the commit. Never `--admin`.
+- If `main` moves first and #960 conflicts: in the worktree `review-builder-and-setup`, on the
+  branch `timoconnellaus/review-builder-and-setup`, merge `origin/main`; for `screens.json` and
+  any picture take ours, then `pnpm --filter @composable-os/screens shoot`, then
   `pnpm --filter @composable-os/docs generate`; push with
-  `git push origin HEAD:refs/heads/timoconnellaus/overnight-programs-issues`.
+  `git push origin HEAD:refs/heads/timoconnellaus/overnight-programs-issues`. `main` split
+  `operations/record.ts` (#978): this branch's record changes now live in the `record-*.ts` files.
 - After a redraw, check each picture's size in `screens.json` against its file: this machine under
   load measured two short (rostering-pay, shop-checkout), which fails the docs test.
 - Before each push, the new commits and messages are scanned for secrets, private hosts and names.
