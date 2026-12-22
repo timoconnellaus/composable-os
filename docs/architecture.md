@@ -1080,7 +1080,10 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   `text.send` sends one text a staff member wrote (`texts:send`), through `contactDecision`,
   quiet hours, 20 a day to a number and the month's limit, then the gatekeeper's `person-text`
   purpose; a text written in quiet hours is refused with the time it may go, or scheduled and
-  sent by the minute's step. Admins and members hold both permissions; no other role can be given
+  sent by the minute's step. A shipped pack declares the blanks a text about one of its records
+  may hold (`messageBlanks`, ADR 1471): `text.send` takes the record (`about`), reads it as the
+  caller, fills each blank and refuses a text with a blank it cannot fill; `text.blanks` lists
+  them for the writer. Admins and members hold both permissions; no other role can be given
   them and no AI caller has them. Screens draw a text only with the shared `Conversation`
   and write one only in the shared `MessageWriter` (`packages/ui`), joined to the host by the
   `web-conversation` block: the Inbox's Texts tab lists the people the business has texts with

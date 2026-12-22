@@ -10,6 +10,7 @@ type Holding = TextsClient & { operations: Record<(typeof ALL)[number], unknown>
 const ALL = [
   "text.thread",
   "text.send",
+  "text.blanks",
   "text.people",
   "text.preview",
   "text.saved.list",

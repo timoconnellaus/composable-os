@@ -5,6 +5,7 @@
   "operations": [
     "text.thread",
     "text.send",
+    "text.blanks",
     "text.people",
     "text.saved.list",
     "text.saved.save",

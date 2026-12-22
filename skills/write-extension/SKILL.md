@@ -870,6 +870,18 @@ takes one off (`attended` unticked back to `booked`). `day` names the date it is
 datetime of the object or `relation.field` one hop on (`class.startsAt`): the tally counts on that
 day, not the day it was written; left out, the write's clock.
 
+A **shipped pack** may declare the blanks a message about one of its records can hold
+(`messageBlanks`, `MessageBlanksObjectSpec` in `message-blanks.ts`, ADR 1471): `messageBlanks: {
+visit: { label: "The visit", blanks: { day: { label: "Day of the visit", field: "startsAt",
+format: "date", zone: "timeZone" } } } }`. A blank is a label and a field, read and checked as a
+routine mail field slot is (the same formats, paths inside the pack only, never an email address,
+a phone number or a link). `person` is the relation to the Person a record belongs to, by default
+the object's customer field, and `parties` the party roles who may also be sent a message about it.
+A staff member writes the blank in a text as its label in braces (`{day of the visit}`); a screen
+that opens the chat from a record passes `about` to the `PersonTexts` block, and the host fills
+it. Never build a message's words in a tool or a block. A runtime extension declaring
+`messageBlanks` is refused.
+
 ### Measures (shipped packs only)
 
 A **shipped pack** may offer the figures about a Person a business's rules are built from
