@@ -10,6 +10,8 @@ const BOOKING = "bookings.booking";
 const STAFF_MEMBER = "bookings.staffmember";
 const ROOM = "bookings.room";
 const CLASS_TYPE = "bookings.classtype";
+const STREAM = "bookings.stream";
+const SERIES = "bookings.series";
 
 interface RecordShape {
   id: string;
@@ -49,6 +51,17 @@ const places = z.object({
 
 const named = z.object({ id: z.string(), name: z.string().nullable() }).nullable();
 
+/** The stream a class is in (stage 102, ADR 1350): its name and the look its classes show in. */
+const streamOf = z
+  .object({
+    id: z.string(),
+    name: z.string().nullable(),
+    colour: z.string().nullable().describe("The stream's colour, by its key (teal, orange)"),
+    icon: z.string().nullable().describe("The stream's icon, by its key (dumbbell, flame)"),
+  })
+  .nullable()
+  .describe("The stream the class's class type is in; null when it is in none");
+
 const waitlist = z
   .object({
     waiting: z.number().int().describe("How many wait for a place (never who)"),
@@ -64,6 +77,7 @@ const classOutput = z.object({
   id: z.string(),
   title: z.string().nullable().describe("The class's name (its class type's, unless renamed)"),
   classType: z.string().nullable(),
+  stream: streamOf,
   startsAt: z.string().nullable().describe("When it starts (ISO 8601, UTC)"),
   endsAt: z.string().nullable(),
   timeZone,
@@ -97,6 +111,38 @@ async function byIds(
     limit: Math.min(wanted.length, 200),
   });
   return new Map(found.items.map((item) => [item.id, item.values]));
+}
+
+/**
+ * The stream of each class type named, by the class type's id: read through the caller's own read
+ * (the public's or staff's), so nobody is told of a stream they may not read. A stream that was
+ * deleted answers none.
+ */
+async function streamsOf(
+  ctx: Ctx,
+  operation: "public.list" | "record.list",
+  types: Map<string, Record<string, unknown>>,
+): Promise<Map<string, NonNullable<z.infer<typeof streamOf>>>> {
+  const found = await byIds(
+    ctx,
+    operation,
+    STREAM,
+    [...types.values()].map((type) => text(type.stream)),
+  );
+  const out = new Map<string, NonNullable<z.infer<typeof streamOf>>>();
+  for (const [typeId, type] of types) {
+    const id = text(type.stream);
+    const stream = id ? found.get(id) : undefined;
+    if (id && stream) {
+      out.set(typeId, {
+        id,
+        name: text(stream.name),
+        colour: text(stream.colour),
+        icon: text(stream.icon),
+      });
+    }
+  }
+  return out;
 }
 
 /**
@@ -140,6 +186,14 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
     ROOM,
     classes.map((c) => text(c.values.room)),
   );
+  // A class type's name and stream are public (ADR 1350): the stream shows with the class.
+  const types = await byIds(
+    ctx,
+    "public.list",
+    CLASS_TYPE,
+    classes.map((c) => text(c.values.classType)),
+  );
+  const streams = await streamsOf(ctx, "public.list", types);
   const out: ClassOut[] = [];
   for (const klass of classes) {
     const v = klass.values;
@@ -151,6 +205,7 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
       id: klass.id,
       title: text(v.title) ?? text(klass.title),
       classType: text(v.classType),
+      stream: streams.get(text(v.classType) ?? "") ?? null,
       startsAt: text(v.startsAt),
       endsAt: text(v.endsAt),
       timeZone: text(v.timezone),
@@ -1301,6 +1356,7 @@ const staffClass = z.object({
   id: z.string(),
   title: z.string().nullable(),
   classType: named,
+  stream: streamOf,
   startsAt: z.string().nullable(),
   endsAt: z.string().nullable(),
   timeZone,
@@ -1326,6 +1382,7 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
   const types = await of(CLASS_TYPE, "classType");
   const staffMembers = await of(STAFF_MEMBER, "staffMember");
   const rooms = await of(ROOM, "room");
+  const streams = await streamsOf(ctx, "record.list", types);
   const name = (found: Map<string, Record<string, unknown>>, id: unknown) =>
     text(found.get(text(id) ?? "")?.name);
   return classes.map((klass) => {
@@ -1336,6 +1393,7 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
       id: klass.id,
       title: text(v.title) ?? text(klass.title),
       classType: typeId ? { id: typeId, name: text(type?.name) } : null,
+      stream: streams.get(typeId ?? "") ?? null,
       startsAt: text(v.startsAt),
       endsAt: text(v.endsAt),
       timeZone: text(v.timezone),
@@ -1392,6 +1450,205 @@ export const day = defineTool({
       limit: 200,
     });
     return { date: input.date, classes: await staffClasses(ctx, page.items) };
+  },
+});
+
+// --- Streams and the classes in them (stage 102, ADR 1350) ---------------------------------------
+
+/** Who sets classes up: staff, never a coach's role (an undeclared name no pack role holds). */
+const TIMETABLE = "bookings:timetable";
+
+const weeklyTime = z.object({
+  id: z.string().describe("The weekly class (series) this time is"),
+  weekdays: z.array(z.string()).describe("The days it is on: mon to sun"),
+  time: z.string().nullable().describe("When it starts, HH:MM in its own zone"),
+  length: z.number().nullable().describe("In minutes"),
+  room: z.string().nullable().describe("Where it is on, by name"),
+  places: z.number().nullable().describe("Its class capacity"),
+});
+
+const streamClass = z.object({
+  id: z.string().describe("The class type"),
+  name: z.string().nullable(),
+  times: z.array(weeklyTime).describe("Its weekly classes that are still on, earliest first"),
+});
+
+const WEEKDAY_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+export const streams = defineTool({
+  description:
+    "Staff's set-up view of classes: every stream in its order with its colour and icon and the " +
+    "classes (class types) in it, each with the weekly times it is on (days, start, minutes, " +
+    "room, class capacity); then the classes in no stream; and the rooms a new class can be put " +
+    "in. A class whose stream was deleted is among those in no stream. Read-only.",
+  input: z.object({}),
+  output: z.object({
+    streams: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string().nullable(),
+        colour: z.string().nullable(),
+        icon: z.string().nullable(),
+        classes: z.array(streamClass),
+      }),
+    ),
+    unstreamed: z.array(streamClass).describe("The classes in no stream"),
+    rooms: z.array(z.object({ id: z.string(), name: z.string().nullable() })),
+  }),
+  risk: "read",
+  permission: TIMETABLE,
+  async handler(_input, ctx) {
+    const list = (object: string, extra: Record<string, unknown> = {}) =>
+      ctx.ops.call<ListShape>("record.list", { object, limit: 200, ...extra });
+    const [found, types, series, rooms] = await Promise.all([
+      list(STREAM, { sort: { field: "name", direction: "asc" } }),
+      list(CLASS_TYPE, { sort: { field: "name", direction: "asc" } }),
+      list(SERIES, { filter: { field: "state", op: "eq", value: "active" } }),
+      list(ROOM, { sort: { field: "name", direction: "asc" } }),
+    ]);
+    const byName = (a: RecordShape, b: RecordShape) =>
+      (text(a.values.name) ?? "").localeCompare(text(b.values.name) ?? "");
+    types.items.sort(byName);
+    rooms.items.sort(byName);
+    found.items.sort(byName);
+    const roomName = new Map(rooms.items.map((r) => [r.id, text(r.values.name)]));
+    const timesOf = (typeId: string) =>
+      series.items
+        .filter((s) => text(s.values.classType) === typeId)
+        .map((s) => ({
+          id: s.id,
+          weekdays: WEEKDAY_ORDER.filter((d) =>
+            (Array.isArray(s.values.weekdays) ? s.values.weekdays : []).includes(d),
+          ),
+          time: text(s.values.time),
+          length: num(s.values.length),
+          room: roomName.get(text(s.values.room) ?? "") ?? null,
+          places: num(s.values.places),
+        }))
+        .sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
+    const classOf = (type: RecordShape) => ({
+      id: type.id,
+      name: text(type.values.name),
+      times: timesOf(type.id),
+    });
+    const order = (s: RecordShape) => num(s.values.order) ?? Number.MAX_SAFE_INTEGER;
+    const sorted = [...found.items].sort((a, b) => order(a) - order(b));
+    const known = new Set(sorted.map((s) => s.id));
+    return {
+      streams: sorted.map((s) => ({
+        id: s.id,
+        name: text(s.values.name),
+        colour: text(s.values.colour),
+        icon: text(s.values.icon),
+        classes: types.items.filter((type) => text(type.values.stream) === s.id).map(classOf),
+      })),
+      unstreamed: types.items
+        .filter((type) => !known.has(text(type.values.stream) ?? ""))
+        .map(classOf),
+      rooms: rooms.items.map((r) => ({ id: r.id, name: text(r.values.name) })),
+    };
+  },
+});
+
+export const classAdd = defineTool({
+  description:
+    "Add a class to the timetable: makes the class (a class type of this name, in the stream " +
+    "given, or in none) and one weekly class for each time, each time with its own days, start " +
+    "and minutes; all the times or none. The host then makes its dated classes ahead. Refused, " +
+    "with nothing made, when a class of that name is already on (name_taken) or when two of the " +
+    "times are the same day and start (same_time). No coach is set here: each dated class gets " +
+    "its coach on the timetable.",
+  input: z.object({
+    name: z.string().trim().min(1).max(80).describe("The class's name: Ring skills"),
+    streamId: z.string().min(1).max(64).optional().describe("The stream it is added in"),
+    times: z
+      .array(
+        z.object({
+          weekdays: z.array(z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"])).min(1),
+          time: z
+            .string()
+            .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+            .describe("When it starts, HH:MM local time"),
+          length: z.number().int().min(5).max(1440).describe("In minutes"),
+        }),
+      )
+      .min(1)
+      .max(14)
+      .describe("One for each time of day it is on, with the days of that time"),
+    roomId: z.string().min(1).max(64).optional().describe("Where it is on"),
+    places: z.number().int().min(0).max(10_000).describe("Its class capacity"),
+    firstDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .describe("The local date it is first on, YYYY-MM-DD"),
+  }),
+  output: z.object({
+    result: z.literal("added"),
+    classTypeId: z.string(),
+    seriesIds: z.array(z.string()),
+  }),
+  risk: "write",
+  permission: TIMETABLE,
+  async handler(input, ctx) {
+    const fail = (reason: string, message: string): never => {
+      throw new OpsCallError("invalid_input", message, { reason });
+    };
+    const on = new Set<string>();
+    for (const row of input.times) {
+      for (const weekday of row.weekdays) {
+        const key = `${weekday} ${row.time}`;
+        if (on.has(key)) fail("same_time", "Two of the times are the same day and start.");
+        on.add(key);
+      }
+    }
+    // A class of this name with nothing on is taken up again (a call that stopped half way, or a
+    // class whose times all ended); one that is on already is another class.
+    const name = input.name;
+    const sameName = (
+      await ctx.ops.call<ListShape>("record.list", { object: CLASS_TYPE, limit: 200 })
+    ).items.filter((type) => (text(type.values.name) ?? "").toLowerCase() === name.toLowerCase());
+    let classTypeId: string | null = null;
+    for (const type of sameName) {
+      const live = await ctx.ops.call<ListShape>("record.list", {
+        object: SERIES,
+        filter: {
+          and: [
+            { field: "classType", op: "eq", value: type.id },
+            { field: "state", op: "eq", value: "active" },
+          ],
+        },
+        limit: 1,
+      });
+      if (live.items.length) fail("name_taken", `${name} is already a class.`);
+      classTypeId = type.id;
+    }
+    if (classTypeId) {
+      await ctx.ops.call("record.update", {
+        object: CLASS_TYPE,
+        id: classTypeId,
+        values: { stream: input.streamId ?? null },
+      });
+    } else {
+      const made = await ctx.ops.call<{ id: string }>("record.create", {
+        object: CLASS_TYPE,
+        values: { name, ...(input.streamId ? { stream: input.streamId } : {}) },
+      });
+      classTypeId = made.id;
+    }
+    const { ids } = await ctx.ops.call<{ ids: string[] }>("record.createMany", {
+      object: SERIES,
+      records: input.times.map((row) => ({
+        title: name,
+        classType: classTypeId,
+        weekdays: WEEKDAY_ORDER.filter((d) => (row.weekdays as string[]).includes(d)),
+        time: row.time,
+        length: row.length,
+        places: input.places,
+        firstDate: input.firstDate,
+        ...(input.roomId ? { room: input.roomId } : {}),
+      })),
+    });
+    return { result: "added" as const, classTypeId: classTypeId as string, seriesIds: ids };
   },
 });
 

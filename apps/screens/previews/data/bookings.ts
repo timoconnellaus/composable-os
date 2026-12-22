@@ -8,6 +8,7 @@ type StaffClass = Out<"x.bookings.day">["classes"][number];
 function staffClass(c: Partial<StaffClass> & Pick<StaffClass, "id" | "title">): StaffClass {
   return {
     classType: { id: `ct_${c.id}`, name: c.title },
+    stream: null,
     startsAt: at("09:00"),
     endsAt: at("10:00"),
     timeZone: TIME_ZONE,
@@ -149,6 +150,7 @@ function memberClass(
     id: c.id,
     title: c.title,
     classType: c.title,
+    stream: null,
     startsAt,
     endsAt: at(c.to, date),
     timeZone: TIME_ZONE,
@@ -312,5 +314,121 @@ export const foundPeople: Out<"x.bookings.findPeople"> = {
   people: [
     { id: "p_20", name: "Hannah Brooks", email: "hannah.brooks@example.com" },
     { id: "p_21", name: "Hannah Lindqvist", email: "h.lindqvist@example.com" },
+  ],
+};
+
+/** The gym's streams with the classes in them, as the timetable's Classes view reads them. */
+export const streams: Out<"x.bookings.streams"> = {
+  streams: [
+    {
+      id: "str_strength",
+      name: "Strength",
+      colour: "purple",
+      icon: "dumbbell",
+      classes: [
+        {
+          id: "ct_squat",
+          name: "Squat and hinge",
+          times: [
+            {
+              id: "ser_1",
+              weekdays: ["tue", "fri"],
+              time: "06:00",
+              length: 60,
+              room: "The floor",
+              places: 14,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: "str_mobility",
+      name: "Mobility",
+      colour: "teal",
+      icon: "flower",
+      classes: [
+        {
+          id: "ct_hips",
+          name: "Hips and Hammies",
+          times: [
+            {
+              id: "ser_2",
+              weekdays: ["mon"],
+              time: "09:30",
+              length: 60,
+              room: "Studio",
+              places: 14,
+            },
+          ],
+        },
+        {
+          id: "ct_shoulders",
+          name: "Shoulders and spine",
+          times: [
+            {
+              id: "ser_3",
+              weekdays: ["wed"],
+              time: "09:30",
+              length: 60,
+              room: "Studio",
+              places: 14,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: "str_handstands",
+      name: "Handstands",
+      colour: "orange",
+      icon: "person",
+      classes: [
+        {
+          id: "ct_balance",
+          name: "Balance",
+          times: [
+            {
+              id: "ser_4",
+              weekdays: ["mon", "wed"],
+              time: "17:30",
+              length: 60,
+              room: "Rig end",
+              places: 10,
+            },
+            {
+              id: "ser_5",
+              weekdays: ["sat"],
+              time: "08:00",
+              length: 90,
+              room: "Rig end",
+              places: 10,
+            },
+          ],
+        },
+        { id: "ct_press", name: "Press", times: [] },
+      ],
+    },
+  ],
+  unstreamed: [
+    {
+      id: "ct_open",
+      name: "Open gym",
+      times: [
+        {
+          id: "ser_6",
+          weekdays: ["sat"],
+          time: "09:00",
+          length: 120,
+          room: "The floor",
+          places: 20,
+        },
+      ],
+    },
+  ],
+  rooms: [
+    { id: "rm_floor", name: "The floor" },
+    { id: "rm_rig", name: "Rig end" },
+    { id: "rm_studio", name: "Studio" },
   ],
 };

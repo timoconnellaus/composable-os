@@ -7,6 +7,7 @@ const klass = (id: string, start: string, end: string, extra: Record<string, unk
   id,
   title: `Class ${id}`,
   classType: null,
+  stream: null,
   startsAt: start,
   endsAt: end,
   timeZone: "Australia/Sydney",
