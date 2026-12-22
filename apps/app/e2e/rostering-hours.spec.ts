@@ -42,8 +42,13 @@ test("the office sets usual hours with a TAFE day, gives hours on it for one wee
       .click({ timeout: 60_000 });
 
     // Change usual hours: Monday to Friday is offered; Thursday comes off, with its reason.
-    const change = page.getByRole("complementary", { name: `Change ${tradie.name}'s usual hours` });
-    await change.getByRole("group", { name: "Days" }).getByLabel("Thursday").click();
+    const change = page
+      .getByRole("dialog")
+      .filter({ hasText: `Change ${tradie.name}'s usual hours` });
+    await change
+      .getByRole("toolbar", { name: "Days" })
+      .getByRole("button", { name: "Thursday" })
+      .click();
     await change.getByRole("combobox", { name: /Thursday/ }).click();
     await page.getByRole("option", { name: "TAFE" }).click();
     await change.getByRole("button", { name: "Save" }).click();
@@ -57,7 +62,7 @@ test("the office sets usual hours with a TAFE day, gives hours on it for one wee
 
     // Hours on that Thursday: a warning first, then "Add anyway".
     await screen.getByRole("button", { name: "Add an exception" }).first().click();
-    const add = page.getByRole("complementary", { name: "Add an exception" });
+    const add = page.getByRole("dialog").filter({ hasText: "Add an exception" });
     await add.getByRole("combobox", { name: "Who" }).click();
     await page.getByRole("option", { name: tradie.name }).click();
     await add.getByLabel("Day").fill(thursday);

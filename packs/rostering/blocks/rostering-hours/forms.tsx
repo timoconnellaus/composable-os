@@ -13,6 +13,7 @@ import {
   daysWords,
   finishOf,
   type HoursPerson,
+  hostDetails,
   hoursProblem,
   hoursWords,
   lengthBetween,
@@ -317,16 +318,25 @@ export function AddException({
   const id = useId();
   const [account, setAccount] = useState(given ?? "");
   const [date, setDate] = useState(today);
-  const [starts, setStarts] = useState("07:00");
-  const [finishes, setFinishes] = useState("15:30");
-  const [breakMinutes, setBreakMinutes] = useState("");
+  // Until typed in, the times and the break are the person's own: that weekday's usual hours,
+  // else the first of their usual hours.
+  const [typed, setTyped] = useState<{ starts?: string; finishes?: string; break?: string }>({});
   const [missing, setMissing] = useState<{ who?: string; day?: string; time?: string }>({});
   const [refusal, setRefusal] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const name = people.find((p) => p.account === account)?.name ?? "";
   const first = name.split(" ")[0] ?? name;
   const weekday = date ? weekdayOf(date) : null;
-  const usual = week.find((p) => p.account === account)?.days.find((d) => d.weekday === weekday);
+  const person = week.find((p) => p.account === account);
+  const usual = person?.days.find((d) => d.weekday === weekday);
+  const like = usual?.usual ??
+    person?.lines[0] ?? { starts: "07:00", length: 510, breakMinutes: 0 };
+  const starts = typed.starts ?? like.starts;
+  const finishes = typed.finishes ?? finishOf(like.starts, like.length);
+  const breakMinutes = typed.break ?? (like.breakMinutes ? String(like.breakMinutes) : "");
+  const setStarts = (value: string) => setTyped({ ...typed, starts: value });
+  const setFinishes = (value: string) => setTyped({ ...typed, finishes: value });
+  const setBreakMinutes = (value: string) => setTyped({ ...typed, break: value });
 
   async function send(anyway: boolean) {
     const need = {
@@ -355,8 +365,7 @@ export function AddException({
       });
     } catch (error) {
       const said = rosterRefusal(error);
-      const details = (error as { details?: { details?: Record<string, unknown> } }).details
-        ?.details;
+      const details = hostDetails(error);
       const why = DAY_OFF_REASONS.find((r) => r.value === details?.reason)?.value;
       if (details?.rule === "usually_off" && why && weekday) {
         setWarning(usuallyOffWords(first, weekday, why));

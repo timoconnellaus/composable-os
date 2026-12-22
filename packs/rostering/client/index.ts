@@ -522,8 +522,12 @@ function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
 }
 
-/** The host's details of an error: its own, or a pack tool's that carries the host's inside. */
-function hostDetails(error: unknown): Record<string, unknown> | null {
+/**
+ * The host's details of an error: its own, or a pack tool's that carries the host's inside. A
+ * screen reads a refusal's own facts here (the reason a day is not worked), never from the
+ * error's shape, which differs between a tool's refusal and the host's.
+ */
+export function hostDetails(error: unknown): Record<string, unknown> | null {
   const details = record(record(error)?.details);
   if (!details) return null;
   if (typeof details.rule === "string") return details;
