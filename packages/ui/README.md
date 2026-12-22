@@ -31,6 +31,8 @@ What a screen is built from, and the hand-written element each replaces:
 | `button` (`variant="link"`, `ghost`, `size="icon"`) | `<button>` |
 | `table` (`scroll={false}`, ours, in a scroller of its own) | `<table>` |
 | `field` (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`) | a label, its control and its error line in a `div` |
+| `weekly-times` (`WeeklyTimes`, ours: one row per time with its days as buttons; `WeekdayButtons` for the days alone) | a select of days, or a list of days with a time each |
+| `side-dock` (`SideDock` around the page, `DockPanel` in it, ours; an `item-sheet` inside one docks too) | a sheet that hides the list, week or plan it is about: the page narrows instead, and a page under 960px wide gets the sheet |
 | `toggle-group` (`type="single"` or `"multiple"`), `toggle` | a row of buttons whose variant follows what is chosen |
 | `alert` (`variant="destructive"`, or `"warning"`, ours) | a bordered `role="alert"` box: a refusal or a notice with actions |
 | `picker` (ours: several from a list of any length; a search beyond seven, U5) | a wall of toggling buttons |

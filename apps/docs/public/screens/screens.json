@@ -51,7 +51,7 @@
     "skin": "web",
     "width": 1024,
     "height": 1319,
-    "fingerprint": "ce351dcf4bc7179c"
+    "fingerprint": "1049277a01969936"
   },
   "bookings-screen-classes": {
     "skin": "web",
@@ -63,7 +63,7 @@
     "skin": "web",
     "width": 1280,
     "height": 487,
-    "fingerprint": "ae047da4c553eb6e"
+    "fingerprint": "6d9c3b2183eb77ea"
   },
   "bookings-timetable": {
     "skin": "web",
@@ -231,13 +231,13 @@
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "7d572be24f612bb4"
+    "fingerprint": "f395281911eeb483"
   },
   "jobs-work-orders": {
     "skin": "web",
     "width": 1024,
     "height": 432,
-    "fingerprint": "12060506378f4e39"
+    "fingerprint": "8bbb2a5763a1b128"
   },
   "knowledge-help-centre": {
     "skin": "web",
@@ -531,7 +531,7 @@
     "skin": "web",
     "width": 800,
     "height": 1059,
-    "fingerprint": "8e546e8373844061"
+    "fingerprint": "1955d7a779e3799c"
   },
   "rostering-checklist": {
     "skin": "web",
@@ -639,13 +639,13 @@
     "skin": "web",
     "width": 1440,
     "height": 611,
-    "fingerprint": "e7d405a8d72be4d8"
+    "fingerprint": "2f1b35037c5408e1"
   },
   "rostering-week": {
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "104d8e15458aa28b"
+    "fingerprint": "ddf57727a8cca974"
   },
   "shop-basket": {
     "skin": "web",
@@ -855,7 +855,7 @@
     "skin": "web",
     "width": 640,
     "height": 528,
-    "fingerprint": "5f6abf330a4a6a75"
+    "fingerprint": "f748088ebe3971a8"
   },
   "ui-kbd": {
     "skin": "web",
@@ -1001,6 +1001,12 @@
     "height": 528,
     "fingerprint": "0ca4f722270c9429"
   },
+  "ui-side-dock": {
+    "skin": "web",
+    "width": 1280,
+    "height": 432,
+    "fingerprint": "0c5596b2c92fe90b"
+  },
   "ui-side-panel": {
     "skin": "web",
     "width": 400,
@@ -1114,6 +1120,12 @@
     "width": 640,
     "height": 188,
     "fingerprint": "421681cbb66713c1"
+  },
+  "ui-weekly-times": {
+    "skin": "web",
+    "width": 440,
+    "height": 308,
+    "fingerprint": "aeb6c7ee5f85db74"
   },
   "web-account": {
     "skin": "web",
