@@ -114,7 +114,7 @@ export async function emailDocument(
 ): Promise<EmailOutcome> {
   try {
     const call = deps.integrations?.callAsHost?.bind(deps.integrations);
-    if (!call) return NOT_SENT("Email is not set up on this host");
+    if (!call) return NOT_SENT("Email is not set up here");
     const values = await documentPdfValues(deps.db, kind, id);
     if (!values.email) {
       return NOT_SENT("There is no email address for who it is for: add one, then send it again");
@@ -149,7 +149,11 @@ export async function emailDocument(
       : { status: "sent", reason: null };
   } catch {
     // The gatekeeper's or the provider's words may hold the link: a category only.
-    return NOT_SENT("The email could not be sent: send it again, or check the email connection");
+    return NOT_SENT(
+      kind === "quote"
+        ? "The email could not be sent. To send it again, revise the quote and send the revision"
+        : "The email could not be sent. Check the email connection, then send it again",
+    );
   }
 }
 
@@ -161,7 +165,8 @@ export async function markInvoiceSent(
   db: Db,
   invoice: { id: string; total: number; currency: string },
   at: string,
-  userId: string,
+  /** The staff account that sent it; null for the host's own (a deposit invoice at acceptance). */
+  userId: string | null,
 ): Promise<void> {
   // One statement, so the invoice and its log row agree (interactive transactions are refused,
   // ADR 0014). Raw: the trigger wants the version moved by one, from no read.
@@ -170,12 +175,13 @@ export async function markInvoiceSent(
       UPDATE core_invoice
       SET sent_at = COALESCE(sent_at, ${at}),
         state = CASE WHEN state = 'issued' THEN 'sent' ELSE state END,
-        version = version + 1, updated_at = ${at}, updated_by = ${userId}
+        version = version + 1, updated_at = ${at},
+        updated_by = COALESCE(${userId}::text, updated_by)
       WHERE id = ${invoice.id} AND state IN ('issued', 'sent', 'part_paid', 'paid')
       RETURNING id
     )
     INSERT INTO core_invoice_event
       (document_kind, document_id, invoice_id, event, amount, currency, at, by_user)
-    SELECT 'invoice', id, id, 'sent', ${invoice.total}, ${invoice.currency}, ${at}, ${userId}
+    SELECT 'invoice', id, id, 'sent', ${invoice.total}, ${invoice.currency}, ${at}, ${userId}::text
     FROM moved`.execute(db);
 }

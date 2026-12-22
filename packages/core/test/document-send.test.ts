@@ -23,7 +23,7 @@ import { documentPdfValues } from "../src/invoices/document.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
 import { db, rawSql } from "./database.ts";
 import { context, createUser, setPreset, unique } from "./helpers.ts";
-import { CURRENCY, run } from "./order-fixtures.ts";
+import { CURRENCY, outside, PUBLIC, run } from "./order-fixtures.ts";
 
 const GST = { key: "gst", label: "GST", rate: 1000, retired: false };
 
@@ -92,6 +92,7 @@ const mail = mailDouble();
 let admin: ActingUser;
 let personId: string;
 let personEmail: string;
+let termsVersion: string;
 
 const staff = (extra: Record<string, unknown> = {}) =>
   context(admin, { integrations: mail.runtime, ...extra });
@@ -153,7 +154,9 @@ beforeAll(async () => {
     )
   ).id;
   const call = (name: string, input: unknown) => run(name, input, staff());
-  await publishAgreement(call, "terms", { points: ["quote"], title: "Quote terms" });
+  termsVersion = (
+    await publishAgreement(call, "terms", { points: ["quote"], title: "Quote terms" })
+  ).versionId;
   // The host's mail connection (Settings, Notification delivery), as for an order's confirmation.
   const connection = newId("connection");
   const now = new Date().toISOString();
@@ -263,6 +266,38 @@ describe("quote.send emails the quote (criterion 10, step 7's part)", () => {
       ),
     ).rejects.toBeInstanceOf(PendingApprovalError);
     expect(mail.calls.length).toBe(before);
+  });
+});
+
+describe("accepting a quote with a deposit (criterion 11, step 7's part)", () => {
+  it("emails the deposit invoice with its PDF, as the host's own", async () => {
+    const created = await run<Doc>(
+      "quote.create",
+      { billTo: { personId }, lines, deposit: { kind: "percent", value: 2500 } },
+      staff(),
+    );
+    await run<Doc>("quote.send", { id: created.id, version: created.version }, staff());
+    const token = /token=([0-9a-f]{64})/.exec(lastCall().message.text)?.[1] as string;
+    const done = await run<{ depositInvoice: { id: string; number: string; total: number } }>(
+      "quote.accept",
+      { quoteId: created.id, token, versionId: termsVersion, typedName: "Pat Customer" },
+      outside(PUBLIC, { integrations: mail.runtime }),
+    );
+    const { purpose, message } = lastCall();
+    expect(purpose).toBe("invoices");
+    expect(message.to).toEqual([personEmail.toLowerCase()]);
+    expect(message.invoice).toMatchObject({
+      kind: "invoice",
+      number: done.depositInvoice.number,
+      total: done.depositInvoice.total,
+    });
+    expect(message.idempotencyKey).toBe(`invoice-send:${done.depositInvoice.id}:deposit`);
+    const row = (await rawSql.first(
+      "SELECT state, sent_at FROM core_invoice WHERE id = ?",
+      done.depositInvoice.id,
+    )) as { state: string; sent_at: string | null };
+    expect(row).toMatchObject({ state: "sent" });
+    expect(row.sent_at).not.toBeNull();
   });
 });
 

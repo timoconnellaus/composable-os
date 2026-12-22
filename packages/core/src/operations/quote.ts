@@ -35,7 +35,7 @@ import {
   sendQuote,
   withdrawQuote,
 } from "../invoices/quotes.ts";
-import { emailDocument, emailOutcome } from "../invoices/send.ts";
+import { emailDocument, emailOutcome, markInvoiceSent } from "../invoices/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 
 const quoteId = z.string().min(1).max(64).describe("The quote's id (qt_…)");
@@ -302,7 +302,7 @@ export const quoteAccept = defineOperation({
     "version of the business's quote terms you read, the name you type, and a signature when the " +
     "terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, " +
     "with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its " +
-    "deposit invoice issued at once. A quote past its valid-until cannot be accepted.",
+    "deposit invoice issued at once and emailed with its PDF. A quote past its valid-until cannot be accepted.",
   input: z
     .object({
       quoteId,
@@ -350,6 +350,23 @@ export const quoteAccept = defineOperation({
             .where("id", "=", accepted.depositInvoiceId)
             .executeTakeFirst()
         : undefined;
+      // Step 7 (ADR 1630): the deposit invoice's email, the host's own, once the batch is in.
+      if (invoice) {
+        const email = await emailDocument(
+          { db: ctx.db, integrations: ctx.integrations },
+          "invoice",
+          invoice.id,
+          { key: `invoice-send:${invoice.id}:deposit` },
+        );
+        if (email.status !== "not_sent") {
+          await markInvoiceSent(
+            ctx.db,
+            { id: invoice.id, total: invoice.total, currency: quote.currency },
+            ctx.now,
+            null,
+          ).catch(() => undefined);
+        }
+      }
       return {
         quoteId: quote.id,
         number: quote.number,
