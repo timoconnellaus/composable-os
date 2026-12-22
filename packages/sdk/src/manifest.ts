@@ -62,6 +62,7 @@ import {
   locatedManifestSchema,
 } from "./located.ts";
 import { measureIssues, measuresManifestSchema } from "./measures.ts";
+import { messageBlankIssues, messageBlanksManifestSchema } from "./message-blanks.ts";
 import { checkRoleMine, mineManifestSchema } from "./mine.ts";
 import { checkObjectOccupies, occupiesManifestSchema } from "./occupies.ts";
 import { checkObjectParties, partiesManifestSchema } from "./parties.ts";
@@ -1048,6 +1049,8 @@ export const manifestSchema = z.object({
   journeySignals: journeySignalsManifestSchema.optional(),
   /** A shipped pack's measures: figures about a Person rules read (stage 82, ADR 1020). */
   measures: measuresManifestSchema.optional(),
+  /** A shipped pack's message blanks: places in a message the host fills (ADR 1470). */
+  messageBlanks: messageBlanksManifestSchema.optional(),
   /** What each grantable permission gives, in plain words, for the admin (ADR 0600). */
   grantableLabels: z.record(z.string().max(80), z.string().min(10).max(300)).optional(),
   /** Tool permissions held by admins and by grant only (ADR 0625). */
@@ -1463,6 +1466,9 @@ export function toManifest(extension: Extension): ExtensionManifest {
       : {}),
     ...(extension.measures && Object.keys(extension.measures).length
       ? { measures: extension.measures }
+      : {}),
+    ...(extension.messageBlanks && Object.keys(extension.messageBlanks).length
+      ? { messageBlanks: extension.messageBlanks }
       : {}),
     roles: Object.fromEntries(
       Object.entries(extension.roles ?? {}).map(([name, role]) => [
@@ -3877,6 +3883,7 @@ function validateWhole(
   for (const issue of routineMailIssues(m)) contract(issue.path, issue.message);
   for (const issue of journeySignalIssues(m)) contract(issue.path, issue.message);
   for (const issue of measureIssues(m)) contract(issue.path, issue.message);
+  for (const issue of messageBlankIssues(m)) contract(issue.path, issue.message);
   if (perms.modules.includes("routine-mail") && !Object.keys(m.routineMail ?? {}).length) {
     contract("permissions.modules", 'The "routine-mail" module sends routine mail it declares');
   }

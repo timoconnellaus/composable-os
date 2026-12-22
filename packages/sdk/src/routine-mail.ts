@@ -814,7 +814,7 @@ interface CheckManifest {
  * relations to this extension's own objects; or why it cannot be read.
  */
 export function routinePathType(
-  manifest: CheckManifest,
+  manifest: Pick<CheckManifest, "id" | "objects">,
   object: string,
   fieldPath: string,
 ): { type: string; to?: string } | { problem: string } {
@@ -845,6 +845,44 @@ export function routinePathType(
   return { problem: "an empty path" };
 }
 
+/**
+ * The contract's issues with one slot the host fills from a field of `from`'s record: its path,
+ * that the field's type can be written as the slot's format, its zone and its currency. Routine
+ * mail's field slots and message blanks (`./message-blanks.ts`) are both checked with it.
+ */
+export function routineFieldSlotIssues(
+  manifest: Pick<CheckManifest, "id" | "objects">,
+  from: string,
+  slot: Pick<RoutineFieldSlot, "field" | "format" | "zone" | "currency">,
+): { at: "field" | "format" | "zone" | "currency"; message: string }[] {
+  const issues: { at: "field" | "format" | "zone" | "currency"; message: string }[] = [];
+  const found = routinePathType(manifest, from, slot.field);
+  if ("problem" in found) return [{ at: "field", message: found.problem }];
+  const format = slot.format ?? "text";
+  const fits =
+    format === "text"
+      ? TEXT_FIELD_TYPES.has(found.type)
+      : format === "money" || format === "count"
+        ? found.type === "number"
+        : TIME_FIELD_TYPES.has(found.type);
+  if (!fits) {
+    issues.push({ at: "format", message: `A ${found.type} field cannot be written as ${format}` });
+  }
+  if (slot.zone) {
+    const zone = routinePathType(manifest, from, slot.zone);
+    if ("problem" in zone) issues.push({ at: "zone", message: zone.problem });
+    else if (zone.type !== "timezone" && zone.type !== "text")
+      issues.push({ at: "zone", message: "zone must be a time zone field" });
+  }
+  if (format === "money") {
+    const currency = slot.currency
+      ? routinePathType(manifest, from, slot.currency)
+      : { problem: "money needs currency" };
+    if ("problem" in currency) issues.push({ at: "currency", message: currency.problem });
+  }
+  return issues;
+}
+
 /** Contract issues in an extension's routine mail. */
 export function routineMailIssues(manifest: CheckManifest): { path: string; message: string }[] {
   const issues: { path: string; message: string }[] = [];
@@ -866,27 +904,8 @@ export function routineMailIssues(manifest: CheckManifest): { path: string; mess
       continue;
     }
     const checkField = (at: string, from: string, slot: RoutineFieldSlotManifest) => {
-      const found = routinePathType(manifest, from, slot.field);
-      if ("problem" in found) return contract(`${at}.field`, found.problem);
-      const format = slot.format ?? "text";
-      const fits =
-        format === "text"
-          ? TEXT_FIELD_TYPES.has(found.type)
-          : format === "money" || format === "count"
-            ? found.type === "number"
-            : TIME_FIELD_TYPES.has(found.type);
-      if (!fits) contract(`${at}.format`, `A ${found.type} field cannot be written as ${format}`);
-      if (slot.zone) {
-        const zone = routinePathType(manifest, from, slot.zone);
-        if ("problem" in zone) contract(`${at}.zone`, zone.problem);
-        else if (zone.type !== "timezone" && zone.type !== "text")
-          contract(`${at}.zone`, "zone must be a time zone field");
-      }
-      if (format === "money") {
-        const currency = slot.currency
-          ? routinePathType(manifest, from, slot.currency)
-          : { problem: "money needs currency" };
-        if ("problem" in currency) contract(`${at}.currency`, currency.problem);
+      for (const issue of routineFieldSlotIssues(manifest, from, slot)) {
+        contract(`${at}.${issue.at}`, issue.message);
       }
     };
     const slots = kind.slots;

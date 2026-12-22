@@ -15,6 +15,7 @@ import type { DocumentObjectNode, DocumentPathSpec, DocumentSchema } from "./doc
 import type { FieldTypeName } from "./field-types.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
+import type { MessageBlanksObjectSpec } from "./message-blanks.ts";
 import type { AgreeSpec, LocatedSpec } from "./located.ts";
 import type { FieldFormat } from "./manifest.ts";
 import type { MeasureSpec } from "./measures.ts";
@@ -1491,6 +1492,14 @@ export interface ExtensionSpec {
    * extensions may declare them.
    */
   journeySignals?: Record<string, JourneySignalSpec>;
+  /**
+   * Message blanks (stage 104 piece S3, ADR 1470): the places in a message a person writes that
+   * the host fills from a record of this extension's objects, each a field and the words a person
+   * picks it by (`visit: { blanks: { day: { label: "Day of the visit", field: "startsAt",
+   * format: "date" } } }`). The host reads the value as the person writing and refuses a message
+   * with a blank it cannot fill. Only shipped extensions may declare them.
+   */
+  messageBlanks?: Record<string, MessageBlanksObjectSpec>;
   /**
    * Measures (stage 82, ADR 1020): figures about a Person a business's rules are built from, each
    * one of six shapes over what the host keeps (`daysSince`, `countIn`, `usualRate`, `state`,

@@ -25,6 +25,7 @@ export * from "./located.ts";
 export * from "./manifest.ts";
 export * from "./measures.ts";
 export * from "./media.ts";
+export * from "./message-blanks.ts";
 export * from "./mine.ts";
 export * from "./occupies.ts";
 export * from "./parties.ts";
