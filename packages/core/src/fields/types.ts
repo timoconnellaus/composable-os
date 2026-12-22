@@ -415,6 +415,8 @@ export interface PublicCondition {
   readonly via?: string | undefined;
   readonly field?: string | undefined;
   readonly in?: readonly string[] | undefined;
+  /** A boolean field of the record itself: ticked (true) or not, empty included (false). */
+  readonly is?: boolean | undefined;
 }
 
 export interface PublicDeclaration {

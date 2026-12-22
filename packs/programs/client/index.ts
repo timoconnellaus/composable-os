@@ -1575,6 +1575,7 @@ export const PROGRAMS_HOOKS_CALL = {
   usePeople: ["person.find"],
   // Staff read them with record.list, a member with my.list (every signed-in member reads them).
   useClassTypes: { anyOf: [["record.list"], ["my.list"]] },
+  useStreams: ["record.list"],
   useBank: ["record.list"],
   useBankUsage: ["x.programs.bankUsage"],
   useProgressions: ["record.list"],
@@ -1817,6 +1818,18 @@ function allProgramsHooks(
       return useQuery({
         ...api.query(holds("record.list") ? "record.list" : "my.list", input),
         enabled,
+      });
+    },
+
+    /** The streams the classes are grouped in (Bookings', stage 102), in their order. */
+    useStreams() {
+      return useQuery({
+        ...api.query("record.list", {
+          object: "bookings.stream",
+          sort: { field: "order", direction: "asc" },
+          limit: 200,
+        }),
+        enabled: holds("record.list"),
       });
     },
 

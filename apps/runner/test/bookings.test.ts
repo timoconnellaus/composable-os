@@ -865,3 +865,450 @@ describe("a private room", () => {
     await run("record.update", { object: ROOM, id: floor, values: { exclusive: true } }, staff());
   });
 });
+
+// Stage 102 (ADR 1350): streams, and a class added inside one.
+describe("streams", () => {
+  const STREAM = "bookings.stream";
+  interface StreamsOut {
+    streams: {
+      id: string;
+      name: string | null;
+      colour: string | null;
+      classes: { id: string; name: string | null; times: { weekdays: string[]; time: string }[] }[];
+    }[];
+    unstreamed: { id: string; name: string | null }[];
+  }
+  const streamsView = () => run<StreamsOut>("x.bookings.streams", {}, staff());
+  const firstDate = new Date(Date.now() + DAY).toISOString().slice(0, 10);
+  const add = (input: Record<string, unknown>, ctx: InvocationContext = staff()) =>
+    run<{ result: string; classTypeId: string; seriesIds: string[] }>(
+      "x.bookings.classAdd",
+      { places: 14, firstDate, ...input },
+      ctx,
+    );
+
+  it("a class is added in its stream with a weekly class for each time, and its stream is read with it", async () => {
+    const stream = await create(STREAM, {
+      name: unique("Gymnastics"),
+      colour: "sky",
+      icon: "person",
+    });
+    const name = unique("Ring skills");
+    const out = await add({
+      name,
+      streamId: stream,
+      times: [
+        { weekdays: ["mon", "wed", "fri", "sun"], time: "06:00", length: 60 },
+        { weekdays: ["tue", "thu", "sat"], time: "18:00", length: 45 },
+      ],
+    });
+    expect(out.result).toBe("added");
+    expect(out.seriesIds).toHaveLength(2);
+    expect((await get(CLASS_TYPE, out.classTypeId)).values).toMatchObject({ name, stream });
+    // Each time is its own weekly class, on, with no coach, in the organisation's zone.
+    const first = await get(SERIES, out.seriesIds[0] as string);
+    expect(first.values).toMatchObject({
+      title: name,
+      classType: out.classTypeId,
+      weekdays: ["mon", "wed", "fri", "sun"],
+      time: "06:00",
+      length: 60,
+      places: 14,
+      firstDate,
+      state: "active",
+    });
+    expect(first.values.staffMember ?? null).toBeNull();
+    // The set-up view: the stream with the class and both its times, earliest first.
+    const view = await streamsView();
+    const mine = view.streams.find((s) => s.id === stream);
+    expect(mine).toMatchObject({ colour: "sky" });
+    expect(mine?.classes).toMatchObject([
+      {
+        id: out.classTypeId,
+        name,
+        times: [
+          { weekdays: ["mon", "wed", "fri", "sun"], time: "06:00" },
+          { weekdays: ["tue", "thu", "sat"], time: "18:00" },
+        ],
+      },
+    ]);
+    // The host makes its classes; the public reads each with its stream's name and look.
+    for (const id of out.seriesIds) {
+      await run("recurring.generate", { object: SERIES, id }, staff({ actor: "automation" }));
+    }
+    const shown = await run<{ classes: { classType: string; stream: unknown }[] }>(
+      "x.bookings.timetable",
+      { from: new Date().toISOString(), classType: out.classTypeId, limit: 5 },
+      guest,
+    );
+    expect(shown.classes.length).toBeGreaterThan(0);
+    expect(shown.classes[0]?.stream).toMatchObject({ id: stream, colour: "sky", icon: "person" });
+    // The same name again is refused and makes nothing.
+    expect(
+      await refusal(add({ name, times: [{ weekdays: ["mon"], time: "07:00", length: 60 }] })),
+    ).toMatchObject({ inner: "invalid_input", details: { details: { reason: "name_taken" } } });
+    // A stream removed leaves its class on, in no stream, for staff and the public.
+    await run("record.delete", { object: STREAM, id: stream }, staff());
+    const after = await streamsView();
+    expect(after.streams.some((s) => s.id === stream)).toBe(false);
+    expect(after.unstreamed.some((c) => c.id === out.classTypeId)).toBe(true);
+    const plain = await run<{ classes: { stream: unknown }[] }>(
+      "x.bookings.timetable",
+      { from: new Date().toISOString(), classType: out.classTypeId, limit: 5 },
+      guest,
+    );
+    expect(plain.classes[0]?.stream).toBeNull();
+  });
+
+  it("two streams cannot share a name, and neither a member nor the public sets classes up", async () => {
+    const name = unique("Strength stream");
+    await create(STREAM, { name });
+    expect(await refusal(create(STREAM, { name }))).toMatchObject({ code: expect.any(String) });
+    const who = await member("streams");
+    const times = [{ weekdays: ["mon"], time: "06:00", length: 60 }];
+    for (const outside of [as(who), guest]) {
+      expect(
+        await refusal(
+          run("x.bookings.classAdd", { name: "Nope", times, places: 1, firstDate }, outside),
+        ),
+      ).toMatchObject({ code: expect.any(String) });
+      expect(await refusal(run("x.bookings.streams", {}, outside))).toMatchObject({
+        code: expect.any(String),
+      });
+    }
+  });
+
+  it("a class's times change from a date: asked first when someone is booked, then the class moves day with its booking", async () => {
+    const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+    // Its day is 10 days out; the change swaps it for the day after, from 3 days out.
+    const day = new Date(Date.now() + 10 * DAY);
+    const from = new Date(Date.now() + 3 * DAY).toISOString().slice(0, 10);
+    const weekday = WEEKDAYS[day.getUTCDay()] as string;
+    const next = WEEKDAYS[(day.getUTCDay() + 1) % 7] as string;
+    // Sunday to Monday crosses into the next week, where nothing pairs: keep it inside one week.
+    const [was, to] = weekday === "sun" ? ["sat", "sun"] : [weekday, next];
+    const name = unique("Handstands");
+    const out = await add({
+      name,
+      times: [
+        { weekdays: [was], time: "12:00", length: 60 },
+        { weekdays: [was], time: "17:00", length: 60 },
+      ],
+    });
+    const [noon, evening] = out.seriesIds as [string, string];
+    await run("record.update", { object: SERIES, id: noon, values: { timezone: "UTC" } }, staff());
+    await run(
+      "record.update",
+      { object: SERIES, id: evening, values: { timezone: "UTC" } },
+      staff(),
+    );
+    for (const id of out.seriesIds) {
+      await run("recurring.generate", { object: SERIES, id }, staff({ actor: "automation" }));
+    }
+    const classesOf = async (series: string) =>
+      (
+        await run<{ items: { id: string; values: Record<string, unknown> }[] }>(
+          "record.list",
+          {
+            object: CLASS,
+            filter: { field: "series", op: "eq", value: series },
+            sort: { field: "startsAt", direction: "asc" },
+            limit: 50,
+          },
+          staff(),
+        )
+      ).items;
+    const target = (await classesOf(noon)).find(
+      (c) => String(c.values.startsAt).slice(0, 10) >= from,
+    );
+    if (!target) throw new Error("expected a class after the date");
+    const who = await member("Mover");
+    await pass(who);
+    const booked = await book(who, target.id);
+    expect(booked.result).toBe("booked");
+    const change = (extra: Record<string, unknown> = {}) =>
+      run<Record<string, unknown>>(
+        "x.bookings.classTimes",
+        {
+          classTypeId: out.classTypeId,
+          from,
+          // Noon moves to the next day; the evening time is left out, so it ends.
+          times: [{ id: noon, weekdays: [to], time: "12:00", length: 60 }],
+          ...extra,
+        },
+        staff(),
+      );
+    // Someone is booked: nothing changes, and the answer says what would.
+    expect(await change()).toEqual({
+      result: "confirm",
+      classes: 1,
+      moved: { classes: 1, bookings: 1 },
+      cancelled: { classes: 0, bookings: 0 },
+    });
+    expect((await get(SERIES, noon)).values.weekdays).toEqual([was]);
+    expect((await get(CLASS, target.id)).values.startsAt).toBe(target.values.startsAt);
+    // Confirmed: the booked class is the same record a day later, its booking still on it.
+    expect(await change({ confirm: 1 })).toMatchObject({ result: "changed", changed: 1, ended: 1 });
+    const moved = await get(CLASS, target.id);
+    expect(moved.values.state).toBe("scheduled");
+    expect(Date.parse(String(moved.values.startsAt))).toBe(
+      Date.parse(String(target.values.startsAt)) + DAY,
+    );
+    expect((await get(BOOKING, booked.bookingId as string)).values).toMatchObject({
+      class: target.id,
+      state: "booked",
+    });
+    expect((await get(SERIES, noon)).values.weekdays).toEqual([to]);
+    // The time left out ends the day before the date: nothing of it from the date on.
+    const dayBefore = new Date(Date.parse(`${from}T00:00:00Z`) - DAY).toISOString().slice(0, 10);
+    expect((await get(SERIES, evening)).values.lastDate).toBe(dayBefore);
+    expect(
+      (await classesOf(evening)).filter(
+        (c) => c.values.state === "scheduled" && String(c.values.startsAt).slice(0, 10) >= from,
+      ),
+    ).toEqual([]);
+    // A member changes nothing here.
+    expect(
+      await refusal(
+        run("x.bookings.classTimes", { classTypeId: out.classTypeId, from, times: [] }, as(who)),
+      ),
+    ).toMatchObject({ code: expect.any(String) });
+  });
+
+  it("a class is moved alone, or its weekly class from its date; a booked one asks first and keeps its booking", async () => {
+    const move = (
+      input: Record<string, unknown>,
+      ctx: InvocationContext | OutsideInvocationContext = staff(),
+    ) => run<Record<string, unknown>>("x.bookings.classMove", input, ctx);
+    const local = (instant: unknown) => {
+      const at = new Date(String(instant));
+      return {
+        date: at.toISOString().slice(0, 10),
+        time: at.toISOString().slice(11, 16),
+      };
+    };
+    // One class, in UTC so the test reads its date and time plainly.
+    const once = await create(CLASS, {
+      classType,
+      startsAt: new Date(Date.now() + 5 * DAY).toISOString(),
+      endsAt: new Date(Date.now() + 5 * DAY + HOUR).toISOString(),
+      timezone: "UTC",
+      places: 10,
+    });
+    const who = await member("Dragged");
+    await pass(who, 5);
+    const booked = await book(who, once);
+    expect(booked.result).toBe("booked");
+    const target = local(new Date(Date.now() + 6 * DAY));
+    const input = { classId: once, date: target.date, time: "13:00", length: 90, every: false };
+    expect(await move(input)).toEqual({
+      result: "confirm",
+      classes: 1,
+      moved: { classes: 1, bookings: 1 },
+      cancelled: { classes: 0, bookings: 0 },
+    });
+    expect(await move({ ...input, confirm: 1 })).toMatchObject({ result: "changed" });
+    const after = await get(CLASS, once);
+    expect(local(after.values.startsAt)).toEqual({ date: target.date, time: "13:00" });
+    expect(
+      Date.parse(String(after.values.endsAt)) - Date.parse(String(after.values.startsAt)),
+    ).toBe(90 * 60_000);
+    expect((await get(BOOKING, booked.bookingId as string)).values.state).toBe("booked");
+    // Every week needs a weekly class.
+    expect(await refusal(move({ ...input, every: true }))).toMatchObject({
+      details: { details: { reason: "not_weekly" } },
+    });
+
+    // A weekly class on one day: every week moves it a day on and an hour later, with its booking.
+    const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+    const day = new Date(Date.now() + 4 * DAY);
+    const sunday = day.getUTCDay() === 0;
+    // Kept inside one week (Monday first): from a Sunday it goes a day back, not on.
+    const step = sunday ? -DAY : DAY;
+    const out = await add({
+      name: unique("Flow"),
+      times: [{ weekdays: [WEEKDAYS[day.getUTCDay()]], time: "12:00", length: 60 }],
+    });
+    const series = out.seriesIds[0] as string;
+    await run(
+      "record.update",
+      { object: SERIES, id: series, values: { timezone: "UTC" } },
+      staff(),
+    );
+    await run("recurring.generate", { object: SERIES, id: series }, staff({ actor: "automation" }));
+    const classes = (
+      await run<{ items: { id: string; values: Record<string, unknown> }[] }>(
+        "record.list",
+        {
+          object: CLASS,
+          filter: { field: "series", op: "eq", value: series },
+          sort: { field: "startsAt", direction: "asc" },
+          limit: 50,
+        },
+        staff(),
+      )
+    ).items;
+    const mine = classes.find((c) => local(c.values.startsAt).date === local(day).date);
+    const later = classes.find(
+      (c) => Date.parse(String(c.values.startsAt)) > day.getTime() + 6 * DAY,
+    );
+    if (!mine || !later) throw new Error("expected this week's class and a later one");
+    const second = await book(who, mine.id);
+    expect(second.result).toBe("booked");
+    const to = local(new Date(Date.parse(String(mine.values.startsAt)) + step));
+    const weekly = { classId: mine.id, date: to.date, time: "13:00", length: 60, every: true };
+    expect(await move(weekly)).toMatchObject({ result: "confirm", classes: 1 });
+    expect(await move({ ...weekly, confirm: 1 })).toMatchObject({ result: "changed", added: [] });
+    expect(local((await get(CLASS, mine.id)).values.startsAt)).toEqual({
+      date: to.date,
+      time: "13:00",
+    });
+    expect((await get(BOOKING, second.bookingId as string)).values).toMatchObject({
+      class: mine.id,
+      state: "booked",
+    });
+    // The weeks after it moved too: the same records.
+    expect(Date.parse(String((await get(CLASS, later.id)).values.startsAt))).toBe(
+      Date.parse(String(later.values.startsAt)) + step + HOUR,
+    );
+    // A weekly class on two days: one day's time changed every week. That day becomes a weekly
+    // class of its own and its booked class goes with it, the booking kept.
+    const other = new Date(day.getTime() + (day.getUTCDay() === 6 ? -DAY : DAY) * 2);
+    const pair = await add({
+      name: unique("Pair"),
+      times: [
+        {
+          weekdays: [WEEKDAYS[day.getUTCDay()], WEEKDAYS[other.getUTCDay()]],
+          time: "12:00",
+          length: 60,
+        },
+      ],
+    });
+    const both = pair.seriesIds[0] as string;
+    await run("record.update", { object: SERIES, id: both, values: { timezone: "UTC" } }, staff());
+    await run("recurring.generate", { object: SERIES, id: both }, staff({ actor: "automation" }));
+    const ofPair = (
+      await run<{ items: { id: string; values: Record<string, unknown> }[] }>(
+        "record.list",
+        {
+          object: CLASS,
+          filter: { field: "series", op: "eq", value: both },
+          sort: { field: "startsAt", direction: "asc" },
+          limit: 50,
+        },
+        staff(),
+      )
+    ).items;
+    const one = ofPair.find((c) => local(c.values.startsAt).date === local(day).date);
+    if (!one) throw new Error("expected the pair's class on the day");
+    const third = await book(who, one.id);
+    expect(third.result).toBe("booked");
+    const retime = {
+      classId: one.id,
+      date: local(day).date,
+      time: "15:00",
+      length: 60,
+      every: true,
+    };
+    expect(await move(retime)).toEqual({
+      result: "confirm",
+      classes: 1,
+      moved: { classes: 1, bookings: 1 },
+      cancelled: { classes: 0, bookings: 0 },
+    });
+    const apart = await move({ ...retime, confirm: 1 });
+    expect(apart).toMatchObject({ result: "changed", cancelled: { classes: 0, bookings: 0 } });
+    const own = (apart.added as string[])[0];
+    expect(own).toEqual(expect.any(String));
+    const moved = await get(CLASS, one.id);
+    expect(moved.values).toMatchObject({ series: own, state: "scheduled" });
+    expect(local(moved.values.startsAt)).toEqual({ date: local(day).date, time: "15:00" });
+    expect((await get(BOOKING, third.bookingId as string)).values).toMatchObject({
+      class: one.id,
+      state: "booked",
+    });
+    // Undo: the same move back, every week. Its time is as it was and the booking is kept.
+    const undo = { ...retime, time: "12:00" };
+    expect(await move(undo)).toMatchObject({
+      result: "confirm",
+      classes: 1,
+      cancelled: { classes: 0, bookings: 0 },
+    });
+    expect(await move({ ...undo, confirm: 1 })).toMatchObject({ result: "changed", added: [] });
+    expect(local((await get(CLASS, one.id)).values.startsAt)).toEqual({
+      date: local(day).date,
+      time: "12:00",
+    });
+    expect((await get(BOOKING, third.bookingId as string)).values).toMatchObject({
+      class: one.id,
+      state: "booked",
+    });
+    // The day is not made a second time for its new weekly class.
+    await run("recurring.generate", { object: SERIES, id: own }, staff({ actor: "automation" }));
+    const ofOwn = (
+      await run<{ items: { id: string; values: Record<string, unknown> }[] }>(
+        "record.list",
+        { object: CLASS, filter: { field: "series", op: "eq", value: own }, limit: 50 },
+        staff(),
+      )
+    ).items.map((c) => local(c.values.startsAt).date);
+    expect(new Set(ofOwn).size).toBe(ofOwn.length);
+    expect(ofOwn).toContain(local(day).date);
+    // Not a member's.
+    expect(await refusal(move(input, as(who)))).toMatchObject({ code: expect.any(String) });
+  });
+
+  it("the gym is closed for a day: asked first when someone is booked, the class cancelled, the day says so, and it opens again", async () => {
+    const close = (
+      input: Record<string, unknown>,
+      ctx: InvocationContext | OutsideInvocationContext = staff(),
+    ) => run<Record<string, unknown>>("x.bookings.closeGym", input, ctx);
+    const today = new Date().toISOString().slice(0, 10);
+    // Five days ahead, in UTC so the test reads its date plainly: inside the booking window, and
+    // clear of the closure another test here makes six days ahead by Sydney's date (UTC's sixth
+    // or seventh day).
+    const starts = Date.now() + 5 * DAY;
+    const date = new Date(starts).toISOString().slice(0, 10);
+    const klass = await create(CLASS, {
+      classType,
+      startsAt: new Date(starts).toISOString(),
+      endsAt: new Date(starts + HOUR).toISOString(),
+      timezone: "UTC",
+      places: 10,
+    });
+    const who = await member("Holiday");
+    await pass(who, 5);
+    const booked = await book(who, klass);
+    expect(booked.result).toBe("booked");
+    const input = { from: date, until: date, today, reason: "Floor resurfaced" };
+    const asked = await close(input);
+    expect(asked).toMatchObject({ result: "confirm" });
+    expect((asked.cancelled as { bookings: number }).bookings).toBeGreaterThanOrEqual(1);
+    // Nothing changed yet.
+    expect((await get(CLASS, klass)).values.state).toBe("scheduled");
+    const closed = await close({ ...input, confirm: asked.classes });
+    expect(closed).toMatchObject({ result: "closed" });
+    expect((await get(CLASS, klass)).values.state).toBe("cancelled");
+    expect((await get(BOOKING, booked.bookingId as string)).values.state).toBe("cancelled_by_us");
+    const day = () =>
+      run<{ closed: { id: string; reason: string | null } | null }>(
+        "x.bookings.day",
+        { date, timeZone: "UTC" },
+        staff(),
+      );
+    expect((await day()).closed).toMatchObject({ id: closed.id, reason: "Floor resurfaced" });
+    // Days the wrong way round are refused before anything is asked of the host.
+    expect(await close({ ...input, until: today, from: date })).toEqual({
+      result: "refused",
+      reason: "dates",
+    });
+    // Not a member's.
+    expect(await refusal(close(input, as(who)))).toMatchObject({ code: expect.any(String) });
+    expect(await run("x.bookings.openGym", { closureId: closed.id }, staff())).toEqual({
+      result: "opened",
+    });
+    expect((await day()).closed).toBeNull();
+    // What it cancelled stays cancelled.
+    expect((await get(CLASS, klass)).values.state).toBe("cancelled");
+  });
+});

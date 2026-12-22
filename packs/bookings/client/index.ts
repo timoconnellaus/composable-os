@@ -30,8 +30,12 @@ import type {
   cancel,
   cancelClass,
   cancelFor,
+  classAdd,
   classGet,
   classList,
+  classMove,
+  classTimes,
+  closeGym,
   day,
   family,
   findPeople,
@@ -41,8 +45,10 @@ import type {
   markNoShow,
   mine,
   move,
+  openGym,
   returnUse,
   roster,
+  streams,
   timetable,
   undoAttended,
 } from "../tools.ts";
@@ -102,6 +108,24 @@ export type BookingsOperations = {
     input: { object: string; id: string; values: Record<string, unknown> };
     output: { id: string; values: Record<string, unknown> };
   };
+  // Streams and the classes in them (stage 102, ADR 1350): a stream is made, changed and removed
+  // as a record; a class is added by the pack's tool, with its weekly times.
+  "x.bookings.streams": { kind: "query" } & Io<typeof streams>;
+  "x.bookings.classAdd": { kind: "mutation" } & Io<typeof classAdd>;
+  "x.bookings.classTimes": { kind: "mutation" } & Io<typeof classTimes>;
+  "x.bookings.classMove": { kind: "mutation" } & Io<typeof classMove>;
+  "x.bookings.closeGym": { kind: "mutation" } & Io<typeof closeGym>;
+  "x.bookings.openGym": { kind: "mutation" } & Io<typeof openGym>;
+  "record.create": {
+    kind: "mutation";
+    input: { object: string; values: Record<string, unknown> };
+    output: { id: string };
+  };
+  "record.delete": {
+    kind: "mutation";
+    input: { object: string; id: string };
+    output: unknown;
+  };
   // The member's own check-in code and PIN (stage 51 step 3, ADR 0783): the platform's, in the
   // shapes packages/core gives them. me.code is a write (it makes the sign-in's code the first
   // time), so the client calls it as a mutation; useMyCode reads it as a query.
@@ -130,6 +154,7 @@ export type FamilyPerson = Family["people"][number];
 export type BookResult = Out<"x.bookings.book">;
 export type CancelResult = Out<"x.bookings.cancel">;
 export type DayView = Out<"x.bookings.day">;
+export type StreamsView = Out<"x.bookings.streams">;
 export type ClassListView = Out<"x.bookings.classList">;
 export type RosterView = Out<"x.bookings.roster">;
 export type MarkResult = Out<"x.bookings.markAttended">;
@@ -163,6 +188,16 @@ export type BookingsClient = PackClient<BookingsOperations>;
  * (`@composable-os/client`, issue #577).
  */
 export { todayIn, viewerTimeZone } from "@composable-os/client";
+export {
+  clockLine,
+  daysLine,
+  STREAM_COLOURS,
+  STREAM_ICONS,
+  type StreamColour,
+  type StreamIcon,
+  streamHex,
+  streamInk,
+} from "../streams.ts";
 
 /** A class's start and end in its own zone ("Tue 3 Mar, 6:00 am–7:00 am"), for display. */
 export function classTime(
@@ -323,16 +358,20 @@ export function waitlistPlace(position: number | null): string {
   return position === null ? "On the waitlist" : `${ordinal(position)} on the waitlist`;
 }
 
-/** "60 min · Tess Walker": how long a class runs and who coaches it. */
+/**
+ * "60 min · Tess Walker": how long a class runs and who coaches it. With the stream it is in
+ * (stage 102), that first: "Mobility · 60 min · Tess Walker".
+ */
 export function lengthAndCoach(
   klass: { startsAt: string | null; endsAt: string | null },
   coach: string | null | undefined,
+  stream?: string | null,
 ): string {
   const minutes =
     klass.startsAt && klass.endsAt
       ? (Date.parse(klass.endsAt) - Date.parse(klass.startsAt)) / 60_000
       : null;
-  return [formatMinutes(minutes), coach].filter(Boolean).join(" · ");
+  return [stream, formatMinutes(minutes), coach].filter(Boolean).join(" · ");
 }
 
 /** "6:30 pm · Lift & Build": when a class starts, in its own zone, and what it is. */
@@ -397,6 +436,14 @@ export const BOOKINGS_HOOKS_CALL = {
   useCancelClass: ["x.bookings.cancelClass"],
   useCoaches: ["record.list"],
   useChangeClass: ["record.update"],
+  useStreams: ["x.bookings.streams"],
+  useAddClass: ["x.bookings.classAdd"],
+  useChangeTimes: ["x.bookings.classTimes"],
+  useMoveClass: ["x.bookings.classMove"],
+  useCloseGym: ["x.bookings.closeGym"],
+  useOpenGym: ["x.bookings.openGym"],
+  useAddStream: ["record.create"],
+  useRemoveStream: ["record.delete"],
   useMyCode: ["me.code"],
   useSetPin: ["me.pin.set"],
 } as const;
@@ -546,6 +593,44 @@ function allBookingsHooks(
     /** Staff: change one dated class (its coach), `{ object: "bookings.class", id, values }`. */
     useChangeClass() {
       return useMutation(api.mutation("record.update"));
+    },
+    /** Staff: every stream with the classes in it and their weekly times (stage 102). */
+    useStreams() {
+      return useQuery(api.query("x.bookings.streams", {}));
+    },
+    /** Staff: add a class in a stream, a weekly class for each of its times; all or none. */
+    useAddClass() {
+      return useMutation(api.mutation("x.bookings.classAdd"));
+    },
+    /**
+     * Staff: change when a class is on, from a date. It answers `confirm` with what would move and
+     * be cancelled when people are booked; call again with that count.
+     */
+    useChangeTimes() {
+      return useMutation(api.mutation("x.bookings.classTimes"));
+    },
+    /**
+     * Staff: move one class, or its weekly class from its date, to another day or time, or change
+     * its length. It answers `confirm` when people are booked; call again with that count.
+     */
+    useMoveClass() {
+      return useMutation(api.mutation("x.bookings.classMove"));
+    },
+    /** Closes the gym for a day or more: asks first when booked classes would be cancelled. */
+    useCloseGym() {
+      return useMutation(api.mutation("x.bookings.closeGym"));
+    },
+    /** Opens the gym again on days it was closed. */
+    useOpenGym() {
+      return useMutation(api.mutation("x.bookings.openGym"));
+    },
+    /** Staff: make a stream, `{ object: "bookings.stream", values }`. */
+    useAddStream() {
+      return useMutation(api.mutation("record.create"));
+    },
+    /** Staff: remove a stream, `{ object: "bookings.stream", id }`; its classes stay on. */
+    useRemoveStream() {
+      return useMutation(api.mutation("record.delete"));
     },
     /**
      * The signed-in member's check-in code (and a code for each child linked to them), read again
