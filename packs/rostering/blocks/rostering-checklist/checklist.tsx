@@ -23,6 +23,7 @@ import {
   rosterRefusal,
   shiftTime,
   tickLabel,
+  tickWords,
 } from "@composable-os/pack-rostering/client";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -110,9 +111,7 @@ export function ShiftChecklist({
       id: shift.id,
       step: step.position,
       state,
-      ...(state === "done" && d.note.trim() ? { note: d.note.trim() } : {}),
-      ...(state === "not_done" && d.why.trim() ? { why: d.why.trim() } : {}),
-      ...(onBehalf && forWhy.trim() ? { forWhy: forWhy.trim() } : {}),
+      ...tickWords(state, d, onBehalf ? forWhy : null),
     };
     return act(
       step.position,
