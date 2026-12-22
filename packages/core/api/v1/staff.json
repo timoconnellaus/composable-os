@@ -126367,6 +126367,435 @@
       "pack": "forms"
     },
     {
+      "name": "x.invoicing.invoice",
+      "description": "One invoice as its sheet prints it: the business's name and details, whom it bills (as printed once issued, else the person's or organisation's name), its lines, the tax by rate, its total, and once issued what is paid and what is owed. With the version to pass back when issuing it, sending it or recording a payment. Amounts are in the currency's minor unit. Read-only. (Extension tool from Invoicing 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number",
+            "description": "Pass it back with a write"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "issued",
+              "sent",
+              "part_paid",
+              "paid",
+              "credited",
+              "void"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "deposit",
+              "final"
+            ]
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Its tax number, then its address"
+              }
+            },
+            "required": [
+              "name",
+              "lines"
+            ],
+            "additionalProperties": false
+          },
+          "billTo": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "taxNumber": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "email": {
+                "description": "Where it is emailed, once issued",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "address",
+              "taxNumber",
+              "email"
+            ],
+            "additionalProperties": false
+          },
+          "siteAddress": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unitPrice": {
+                  "type": "number"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "As the document's amounts are typed: with or without tax"
+                },
+                "deduction": {
+                  "type": "boolean",
+                  "description": "A deposit already paid, taken off a final invoice"
+                }
+              },
+              "required": [
+                "id",
+                "description",
+                "quantity",
+                "unit",
+                "unitPrice",
+                "amount",
+                "deduction"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "amountsIncludeTax": {
+            "type": "boolean"
+          },
+          "netTotal": {
+            "type": "number"
+          },
+          "tax": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "label",
+                "amount"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "issuedOn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dueOn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "allowPartPayments": {
+            "type": "boolean"
+          },
+          "money": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "paid": {
+                    "type": "number"
+                  },
+                  "credited": {
+                    "type": "number"
+                  },
+                  "balance": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "paid",
+                  "credited",
+                  "balance"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Once issued: what is paid, credited and still owed"
+          },
+          "bank": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "state",
+          "kind",
+          "number",
+          "currency",
+          "from",
+          "billTo",
+          "siteAddress",
+          "title",
+          "notes",
+          "lines",
+          "amountsIncludeTax",
+          "netTotal",
+          "tax",
+          "total",
+          "issuedOn",
+          "dueOn",
+          "createdAt",
+          "allowPartPayments",
+          "money",
+          "bank"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "invoicing"
+    },
+    {
+      "name": "x.invoicing.invoices",
+      "description": "The invoices of one tab of the Invoices screen, a page at a time: toSend (drafts, newest first), unpaid (issued, sent or part paid, the oldest due date first) or paid (the latest first). Each has its number (none on a draft), state, kind, whom it bills, its total in the currency's minor unit, and its issue and due dates. Read-only. (Extension tool from Invoicing 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "tab": {
+            "type": "string",
+            "enum": [
+              "toSend",
+              "unpaid",
+              "paid"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "nextCursor of the page before"
+          }
+        },
+        "required": [
+          "tab"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "number": {
+                  "description": "Null on a draft: it is numbered when issued",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "issued",
+                    "sent",
+                    "part_paid",
+                    "paid",
+                    "credited",
+                    "void"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "standard",
+                    "deposit",
+                    "final"
+                  ]
+                },
+                "billTo": {
+                  "type": "string",
+                  "description": "The organisation billed, else the person; empty if neither reads"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "number",
+                  "description": "In the currency's minor unit"
+                },
+                "issuedOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dueOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "number",
+                "state",
+                "kind",
+                "billTo",
+                "currency",
+                "total",
+                "issuedOn",
+                "dueOn",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "invoicing"
+    },
+    {
       "name": "x.jobs.addLine",
       "description": "Adds a priced draft line to a job: an estimate line (what is quoted) or a material line. Prices are in the base currency, before tax. Approving an estimate is the customer's acceptance; a material line is approved with approveLine. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",

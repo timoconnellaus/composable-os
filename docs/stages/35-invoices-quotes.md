@@ -120,8 +120,19 @@ customer's own (`self`) with channel `link`, as stage 39 records one. See "Step 
 - **Step 9** — not built — needs: step 8, stage 48 step 1, stage 48 step 4, stage 48 step 5 — My
   account
 
-- **Step 10** — not built — needs: step 2, stage 47 — The Invoicing pack (its screens after steps
-  3 to 6)
+- **Step 10** — in progress — branch `cloud/s8-invoice-screens` — The Invoicing pack (its screens
+  after steps 3 to 6). Built so far (stage 104 piece S8): `packs/invoicing` with the Invoices
+  screen (`invoicing-invoices`: To send, Unpaid with what is overdue first, Paid; one invoice open
+  as its sheet, on a phone as its own page; "Send invoice to" through step 7's `invoice.send` where
+  the host has it, else `invoice.issue`; "Record a payment" through `invoice.recordPayment`) and
+  its two reads, `x.invoicing.invoices` and `x.invoicing.invoice`. The pack has no object and no
+  rule. Offered by the `composable` host; no product lists it yet. Drawn from the mockups in
+  `.kim/mockups/quotes-and-invoices`, by hand: no FigCraft frame exists, and the owner has not
+  agreed the design. Not built: the price list (`invoicing.item`), the editor ("Change the
+  invoice"), quotes, credit notes and void, the overdue list with reminders paused, the record
+  screen on Person and Organisation, Settings → Invoices, dashboards and views. Working defaults
+  the owner can change: the place key `money`; Paid leaves out credited and void invoices; a list
+  shows a tab's first 50; overdue is grouped by the browser's date
 
 - **Step 11** — not built — needs: step 5, step 6, step 7, step 8, step 9, step 10 — Erase, merge,
   retention, export; the site
