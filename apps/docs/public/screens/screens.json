@@ -51,7 +51,7 @@
     "skin": "web",
     "width": 1024,
     "height": 1319,
-    "fingerprint": "3d5dc50c9555bb3f"
+    "fingerprint": "5eb647de9c0a07f8"
   },
   "bookings-screen-classes": {
     "skin": "web",
@@ -63,7 +63,7 @@
     "skin": "web",
     "width": 1280,
     "height": 487,
-    "fingerprint": "781b0013ca8acb26"
+    "fingerprint": "4f29afa1cd308447"
   },
   "bookings-timetable": {
     "skin": "web",
@@ -209,6 +209,12 @@
     "height": 844,
     "fingerprint": "c2075c1d3014671a"
   },
+  "invoicing-invoices": {
+    "skin": "web",
+    "width": 1024,
+    "height": 997,
+    "fingerprint": "9e1bfe3092c50453"
+  },
   "jobs-native-my-day": {
     "skin": "native",
     "width": 390,
@@ -231,7 +237,7 @@
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "c9afce617a236521"
+    "fingerprint": "80a5fcc01688bb1a"
   },
   "jobs-texts": {
     "skin": "web",
@@ -243,7 +249,7 @@
     "skin": "web",
     "width": 1024,
     "height": 432,
-    "fingerprint": "ba8e84310c06c9bf"
+    "fingerprint": "d0c23ce34ee16542"
   },
   "knowledge-help-centre": {
     "skin": "web",
@@ -435,19 +441,19 @@
     "skin": "web",
     "width": 1280,
     "height": 535,
-    "fingerprint": "a3cf2e81c3093661"
+    "fingerprint": "c958bf4b78b43d30"
   },
   "pipelines-campaigns": {
     "skin": "web",
     "width": 1024,
     "height": 715,
-    "fingerprint": "30682254dcd665cf"
+    "fingerprint": "a3b85b772fad9213"
   },
   "pipelines-setup": {
     "skin": "web",
     "width": 1024,
     "height": 867,
-    "fingerprint": "73f77ea418493315"
+    "fingerprint": "32df01a855cb759d"
   },
   "programs-bank": {
     "skin": "web",
@@ -537,7 +543,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "a9059b79dca7b4d4"
+    "fingerprint": "ade5e22dbdda2deb"
   },
   "programs-session": {
     "skin": "web",
@@ -555,7 +561,7 @@
     "skin": "web",
     "width": 800,
     "height": 1059,
-    "fingerprint": "a0db7c7e950c8072"
+    "fingerprint": "390d00923e4bd6ba"
   },
   "rostering-checklist": {
     "skin": "web",
@@ -663,13 +669,13 @@
     "skin": "web",
     "width": 1440,
     "height": 611,
-    "fingerprint": "ee13d3cfda043d3b"
+    "fingerprint": "9b21d5572dc3ca2f"
   },
   "rostering-week": {
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "02e8e93ad8f5bb33"
+    "fingerprint": "c92c364d8e46a041"
   },
   "shop-basket": {
     "skin": "web",
@@ -891,7 +897,7 @@
     "skin": "web",
     "width": 640,
     "height": 528,
-    "fingerprint": "c1b01dc6e836d4bc"
+    "fingerprint": "442c13f6ecf22b40"
   },
   "ui-kbd": {
     "skin": "web",
@@ -1043,6 +1049,12 @@
     "height": 528,
     "fingerprint": "a19901b6b4590d44"
   },
+  "ui-side-dock": {
+    "skin": "web",
+    "width": 1280,
+    "height": 432,
+    "fingerprint": "8cc42f59e4be98dd"
+  },
   "ui-side-panel": {
     "skin": "web",
     "width": 400,
@@ -1156,6 +1168,12 @@
     "width": 640,
     "height": 188,
     "fingerprint": "06b4e8d6496306ed"
+  },
+  "ui-weekly-times": {
+    "skin": "web",
+    "width": 440,
+    "height": 308,
+    "fingerprint": "3cd73bec8dd9a60a"
   },
   "web-account": {
     "skin": "web",

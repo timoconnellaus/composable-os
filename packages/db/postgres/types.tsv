@@ -3149,3 +3149,10 @@ core_campaign_recipient	reason	-	text	judgment	migration 1953 (stage 103 step 7)
 core_campaign_recipient	detail	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
 core_campaign_recipient	text_id	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
 core_campaign_recipient	settled_at	-	timestamptz	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_record_link	id	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	object	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	record_id	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	token_hash	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	created_at	-	timestamptz	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	created_by	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	revoked_at	-	timestamptz	judgment	migration 1970 (ADR 1640): no SQLite column

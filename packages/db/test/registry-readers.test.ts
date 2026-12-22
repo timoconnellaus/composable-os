@@ -19,9 +19,10 @@ import {
   prepareFleetDatabase,
   registryDb,
 } from "../src/postgres-fleet.ts";
+import { expectedVersion } from "../src/postgres-operator.ts";
 import type { RegistryStatements } from "../src/registry-statements.ts";
 import { env } from "../testing/env.ts";
-import { baseline, read } from "../testing/postgres-baseline.ts";
+import { baseline, migrationFiles, read } from "../testing/postgres-baseline.ts";
 
 const connection = hyperdriveConnection(env.HYPERDRIVE);
 const suffix = crypto.getRandomValues(new Uint32Array(1))[0] as number;
@@ -123,24 +124,26 @@ describe("cos-front's lookup on Postgres", () => {
   });
 });
 
+/** The version of a schema with every file this code carries (the baseline's or a later migration's). */
+const carried = (): number => expectedVersion(baseline().version, migrationFiles());
+
 describe("a client's level through its handle", () => {
   it("is its schema's version, made from the baseline and recorded as it (step 11)", async () => {
     await createClientSchema(connection, "gym-a", baseline(), { prefix });
     const level = await getMigrationLevel(clientDatabase(connection, "gym-a", { prefix }));
+    // Made from the baseline alone, so it is up to date only while no migration follows it.
     expect(level).toMatchObject({
       latest: `${baseline().version}_baseline.sql`,
       applied: 1,
       schemaVersion: baseline().version,
-      // The code's version is the highest migration after the baseline once one is numbered above
-      // it (1890, stage 98): a schema made from the baseline alone then has migrations to take.
-      expectedSchemaVersion: CORE_SCHEMA_VERSION,
-      upToDate: CORE_SCHEMA_VERSION === baseline().version,
+      expectedSchemaVersion: carried(),
+      upToDate: carried() === baseline().version,
     });
   }, 180_000);
 
   it("is the version the directory expects of a client on Postgres", () => {
-    expect(CORE_SCHEMA_VERSION).toBeGreaterThanOrEqual(baseline().version);
+    expect(CORE_SCHEMA_VERSION).toBe(carried());
     const directory = new ClientDirectory(host as unknown as HostBindings, { registrySchema });
-    expect(directory.codeSchemaVersion).toBe(CORE_SCHEMA_VERSION);
+    expect(directory.codeSchemaVersion).toBe(carried());
   });
 });
