@@ -67,6 +67,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "offers.discount": "New discount | name, kind, percent, amount",
   "programs.assignment": { none: "made by assigning a program from the builder" },
   "programs.exercise": "New exercise | name, type, measure",
+  "programs.libraryitem": "New block | name, kind, content",
   "programs.log": { none: "logged by the person training, set by set" },
   "programs.move": { none: "written by the host when a person's level changes" },
   "programs.phase": "New phase | name, colour, purpose",
