@@ -16,6 +16,7 @@ import {
 } from "../errors.ts";
 import { type AnyOperation, defineOperation, markHostTool } from "../operation.ts";
 import { GRANTABLE_PERMISSIONS, type Permission } from "../principals.ts";
+import { inProductWords } from "../product.ts";
 import { callerMarks } from "../routine-mail/marks.ts";
 import type { ExtensionHost } from "./host.ts";
 import { requireHost } from "./install.ts";
@@ -39,7 +40,7 @@ export function isEmptyAnswer(value: unknown, key: string): boolean {
   return v === undefined || v === null || v === false || (Array.isArray(v) && v.length === 0);
 }
 
-/** The audit summary's own keys (pipeline.ts): a tool's `redactResult` never hides them. */
+/** The audit summary's own keys (pipeline/audit.ts): a tool's `redactResult` never hides them. */
 const AUDIT_SUMMARY_KEYS: readonly string[] = ["id", "count", "records"];
 
 /** The operation for one tool of an installed manifest. */
@@ -299,7 +300,7 @@ async function manifests(db: Kysely<CoreDatabase>, id?: string): Promise<Install
   if (id) query = query.where("id", "=", id);
   const rows = await query.execute();
   return rows.map((row) => ({
-    manifest: jsonColumn(row.manifest) as ExtensionManifest,
+    manifest: inProductWords(jsonColumn(row.manifest)) as ExtensionManifest,
     source: row.source,
   }));
 }

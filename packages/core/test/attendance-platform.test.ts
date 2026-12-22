@@ -482,6 +482,86 @@ describe("a booking racing its class's cancel (ADR 0550)", () => {
     expect(await counter(k)).toMatchObject({ held: 0, taken: 1 });
   });
 
+  it("a cancel that commits between the booking's two reads of the class still fails it", async () => {
+    // The booking reads whether the class is closed, and how many moves it has made (what its
+    // `unmoved` guard expects). A cancel committing between the two was read as "open" by the
+    // first and counted as already made by the second, so the booking stayed booked on a
+    // cancelled class (seen once in CI, apps/runner's "a booking racing a class's cancel").
+    const k = await klass();
+    const who = await person("between");
+    let cancelled = false;
+    const cancelOnce = async () => {
+      if (cancelled) return;
+      cancelled = true;
+      await invoke(
+        "record.update",
+        { object: KLASS, id: k, values: { state: "cancelled" } },
+        at(STARTS),
+      );
+    };
+    // The same database, but the count of a record's moves waits for the cancel to commit first.
+    const waits = <T extends object>(builder: T): T =>
+      new Proxy(builder, {
+        get(target, property) {
+          const value = Reflect.get(target, property, target);
+          if (typeof value !== "function") return value;
+          return (...args: unknown[]) => {
+            if (property === "execute" || property === "executeTakeFirst") {
+              return cancelOnce().then(() => value.apply(target, args));
+            }
+            const out = value.apply(target, args);
+            return out && typeof out === "object" ? waits(out) : out;
+          };
+        },
+      });
+    const counted = <T extends object>(inner: T): T =>
+      new Proxy(inner, {
+        get(target, property) {
+          const value = Reflect.get(target, property, target);
+          if (typeof value !== "function") return value;
+          if (property !== "selectFrom") return value.bind(target);
+          return (table: string) => {
+            const builder = (value as (name: string) => object).call(target, table);
+            return table === "core_transition_history" ? waits(builder) : builder;
+          };
+        },
+      });
+    // A handler reads through the handle's `query`.
+    const racing = new Proxy(db, {
+      get(target, property) {
+        const value = Reflect.get(target, property, target);
+        if (property === "query") return counted(value as object);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const out = await refused(
+      invoke(
+        "record.create",
+        { object: BOOKING, values: { klass: k, person: who } },
+        context(admin, { db: racing, clock: () => new Date(STARTS) }),
+      ),
+    );
+    expect(cancelled).toBe(true);
+    expect(out).toMatchObject({ details: { rule: "state_closed" } });
+    const record = await invoke("record.get", { object: KLASS, id: k }, context(admin));
+    expect((record.values as Record<string, unknown>).state).toBe("cancelled");
+    const live = await invoke(
+      "record.list",
+      {
+        object: BOOKING,
+        filter: {
+          and: [
+            { field: "klass", op: "eq", value: k },
+            { field: "state", op: "eq", value: "booked" },
+          ],
+        },
+      },
+      context(admin),
+    );
+    expect(live.items).toEqual([]);
+    expect(await counter(k)).toMatchObject({ held: 0, taken: 0 });
+  });
+
   it("a booking that commits first fails the cancel planned before it (the counter moved)", async () => {
     const k = await klass();
     await book(k);

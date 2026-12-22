@@ -22,6 +22,8 @@
 //
 // Exported as `@composable-os/db/callbacks`; the app's entry (step 4) calls `isCallbackRequest`
 // before deciding a client, and serves only `/gatekeeper/<vendor>/...` there, with no client.
+
+import { base64url } from "./digest.ts";
 import { canonicalHostname, isClientId } from "./registry.ts";
 
 export const CALLBACK_HOSTNAME_VAR = "COS_CALLBACK_HOSTNAME";
@@ -116,12 +118,6 @@ function stateMessage(vendor: string, client: string, inner: string): Uint8Array
   return new Uint8Array(
     new TextEncoder().encode(`cos/callback-state/v1\n${vendor}\n${client}\n${inner}`),
   );
-}
-
-function base64url(bytes: Uint8Array): string {
-  let text = "";
-  for (const byte of bytes) text += String.fromCharCode(byte);
-  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 function fromBase64url(text: string): Uint8Array<ArrayBuffer> {

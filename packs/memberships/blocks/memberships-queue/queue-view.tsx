@@ -873,8 +873,8 @@ export function MembershipsQueue({
     subs.flatMap((s) => s.holderPersonId ?? s.payerPersonId ?? []),
   );
   if (list.isPending) return null;
-  // TODO-words
-  if (list.error || !list.data) return <FieldError>We could not load the memberships.</FieldError>;
+  if (list.error || !list.data)
+    return <FieldError>{t("gym.memberships.queue.notLoaded")}</FieldError>;
   const names = new Map((people.data?.items ?? []).map((p) => [p.id, p.displayName ?? ""]));
   const groups = queueGroups(subs, names);
   const empty = !Object.values(groups).some((rows) => rows.length);

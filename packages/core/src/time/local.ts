@@ -244,3 +244,9 @@ export function localDay(now: number | Date | string, timeZone: string, offsetDa
     to: new Date(localDateStart(addLocalDays(date, 1), timeZone)).toISOString(),
   };
 }
+
+/** An ISO instant as unix seconds (rounded down); null for anything that is not one. */
+export const instantSeconds = (value: unknown): number | null => {
+  const ms = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+};

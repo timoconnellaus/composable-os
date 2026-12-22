@@ -58,6 +58,12 @@ Read these before writing. They are the source of truth; this skill only gives t
    `packs/` declares one: `pnpm lint` refuses a pack without (`scripts/check-pack-tiers.mjs`). A
    general pack never requires a domain pack, nor names a domain pack's object outside a part that
    needs it: `cos ext check` and the install refuse both, naming the two packs.
+   **A word that depends on the kind of business is a term** (ADR 1400): in a general pack's
+   labels write `{term:customer}`, `{term:customers}` or `{Term:staffmember}` (the terms are
+   `business`, `customer`, `staffmember`, `class`, `session`, `pass`) where a gym would say
+   "member" or "coach". The host fills it with the product's word when the label is read. A
+   reference to no term fails `cos ext check`. Descriptions written for the model use the plain
+   neutral word ("customer", "staff member"), never a reference.
 4. **Declare the objects** in `index.ts` with `defineExtension`. For each: `label`, `plural`,
    `icon`, `titleField`, `description`, `fields`. Use the field type that says what the value is
    (`currency`, `date`, `user`, `select` with options), not `text` for everything. A value the

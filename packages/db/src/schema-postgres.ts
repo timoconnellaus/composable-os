@@ -192,6 +192,26 @@ export interface CoreAccountingPostTable {
   pending_action_id: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
+export interface CoreAccountingReadbackTable {
+  id: string;
+  connection_id: string;
+  post_id: string;
+  invoice_id: string;
+  books_ref: string;
+  paid_on: CalendarDate;
+  amount: number;
+  state: ColumnType<
+    "open" | "recorded" | "dismissed",
+    "open" | "recorded" | "dismissed" | undefined,
+    "open" | "recorded" | "dismissed"
+  >;
+  payment_id: ColumnType<string | null, string | null | undefined, string | null>;
+  reason: ColumnType<string | null, string | null | undefined, string | null>;
+  decided_by: ColumnType<string | null, string | null | undefined, string | null>;
+  decided_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreAccountingSettingsTable {
   id: Generated<number>;
   connection_id: ColumnType<string | null, string | null | undefined, string | null>;
@@ -215,6 +235,7 @@ export interface CoreAccountingSettingsTable {
     "connection" | "currency" | "lock" | null
   >;
   blocked_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  readback_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
 export interface CoreActivityTable {
@@ -3697,6 +3718,12 @@ export interface CoreRecordCopyTable {
   error: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
+export interface CoreNoteShareSeenTable {
+  activity_id: string;
+  customer_id: string;
+  seen_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreRecordFileTable {
   id: string;
   note_id: ColumnType<string | null, string | null | undefined, string | null>;
@@ -4835,6 +4862,7 @@ export interface PostgresCoreDatabase {
   core_accounting_map: CoreAccountingMapTable;
   core_accounting_match: CoreAccountingMatchTable;
   core_accounting_post: CoreAccountingPostTable;
+  core_accounting_readback: CoreAccountingReadbackTable;
   core_accounting_settings: CoreAccountingSettingsTable;
   core_activity: CoreActivityTable;
   core_activity_links: CoreActivityLinksTable;
@@ -5071,6 +5099,7 @@ export interface PostgresCoreDatabase {
   core_record_accept_guard: CoreRecordAcceptGuardTable;
   core_record_acceptance: CoreRecordAcceptanceTable;
   core_record_copy: CoreRecordCopyTable;
+  core_note_share_seen: CoreNoteShareSeenTable;
   core_record_file: CoreRecordFileTable;
   core_record_file_guard: CoreRecordFileGuardTable;
   core_record_handover: CoreRecordHandoverTable;

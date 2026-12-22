@@ -210,6 +210,13 @@ export * from "./http/index.ts";
 export * from "./ids.ts";
 // The shared inbox's writers (stage 36, ADR 0740): the host's own code writes conversations and
 // their messages (the inbound hook, chat, the fake provider's development route).
+export {
+  type InboundEmail,
+  type InboundEmailResult,
+  REOPEN_WINDOW_DAYS,
+  receiveInboundEmail,
+  type SenderCheck,
+} from "./inbox/email-in.ts";
 export { messageStatements, newConversationStatement } from "./inbox/index.ts";
 export * from "./intake/links.ts";
 export * from "./intake/runtime.ts";
@@ -395,8 +402,10 @@ export * from "./practitioners/accounts.ts";
 export * from "./principals.ts";
 export {
   BUILD_OFF_MESSAGE,
+  currentGlossary,
   currentProduct,
   currentProductTheme,
+  inProductWords,
   PRESET_VAR,
   PRODUCT_DEFINITION_VAR,
   PRODUCT_VAR,

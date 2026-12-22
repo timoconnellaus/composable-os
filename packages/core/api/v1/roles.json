@@ -358,12 +358,16 @@
     {
       "permission": "equipment:manage",
       "pack": "equipment",
-      "label": "Equipment: put items back in service, retire them, acknowledge and close faults, and correct a fault's report, why an item is out of service or an item's tag",
+      "label": "Equipment: add service plans, finish or close anyone's maintenance, read how inspections went; put items back in service, retire them, acknowledge and close faults, and correct a fault's report, why an item is out of service or an item's tag",
       "restricted": true,
       "operations": [
+        "x.equipment.closeMaintenance",
         "x.equipment.correctFault",
         "x.equipment.correctOutReason",
         "x.equipment.correctTag",
+        "x.equipment.finishMaintenanceFor",
+        "x.equipment.inspectionCorrect",
+        "x.equipment.inspectionRuns",
         "x.equipment.putBack",
         "x.equipment.retire",
         "x.equipment.setListed",
@@ -376,11 +380,26 @@
       "label": "Equipment: see the register, report a fault and take an item out of service. For a coach, a cleaner or anyone with another role who works on the floor.",
       "restricted": false,
       "operations": [
+        "x.equipment.costs",
         "x.equipment.item",
         "x.equipment.register",
         "x.equipment.reportFault",
         "x.equipment.reportFaultOnly",
         "x.equipment.takeOut"
+      ]
+    },
+    {
+      "permission": "equipment:work",
+      "pack": "equipment",
+      "label": "Equipment: see and finish the maintenance assigned to them, and tick their inspections' checklists. For whoever services or checks the equipment.",
+      "restricted": false,
+      "operations": [
+        "x.equipment.finishMaintenance",
+        "x.equipment.inspection",
+        "x.equipment.inspectionDone",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
+        "x.equipment.tick"
       ]
     },
     {
@@ -432,6 +451,20 @@
       "label": "memberships:passes",
       "restricted": false,
       "operations": ["x.memberships.givePass", "x.memberships.voidPass"]
+    },
+    {
+      "permission": "reviews:ask",
+      "pack": "reviews",
+      "label": "Reviews: ask people for a review, cancel an ask and record a withdrawal",
+      "restricted": false,
+      "operations": ["x.reviews.ask", "x.reviews.cancelAsk", "x.reviews.withdrawFor"]
+    },
+    {
+      "permission": "reviews:feedback",
+      "pack": "reviews",
+      "label": "Reviews: read what unhappy reviewers told the business privately",
+      "restricted": true,
+      "operations": ["x.reviews.feedback"]
     },
     {
       "permission": "rostering:manage",
@@ -568,6 +601,7 @@
     "offers": "general",
     "pipelines": "general",
     "programs": "domain",
+    "reviews": "general",
     "rostering": "general",
     "shop": "general",
     "signage": "general",

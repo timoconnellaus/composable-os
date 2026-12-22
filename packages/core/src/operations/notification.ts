@@ -1,7 +1,7 @@
 // notification.* operations (ADR 0029, ADR 0132): send an in-app notification, and the current
 // user's inbox (list, unread count, mark read). Every read and update is scoped to ctx.user: no
 // one reads or marks another person's notifications.
-import { type CoreDatabase, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOr } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { NOTIFICATION_OPERATION_SCHEMAS, type NotificationItem } from "../automations/schemas.ts";
 import { ValidationError } from "../errors.ts";
@@ -73,19 +73,11 @@ interface NotificationRow {
 }
 
 /** A JSON column (`link` is text holding JSON; `source` is `jsonb` on Postgres), or null. */
-function parseJson(text: unknown): unknown {
-  if (text == null) return null;
-  try {
-    return jsonColumn(text);
-  } catch {
-    return null;
-  }
-}
 
 function toItem(row: NotificationRow): NotificationItem {
-  const parsedLink = notificationLinkSchema.safeParse(parseJson(row.link));
+  const parsedLink = notificationLinkSchema.safeParse(jsonColumnOr<unknown>(row.link, null));
   const link = parsedLink.success ? parsedLink.data : null;
-  const source = parseJson(row.source);
+  const source = jsonColumnOr<unknown>(row.source, null);
   return {
     id: row.id,
     type: (Object.hasOwn(NOTIFICATION_TYPES, row.type)

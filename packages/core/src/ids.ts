@@ -182,6 +182,7 @@ export const ID_PREFIXES = {
   accountingPost: "acp",
   /** A bill-to waiting for a person to choose its contact in the books (stage 61). */
   accountingMatch: "acm",
+  accountingReadback: "acr",
   /** A conversation in the shared inbox (stage 36, ADR 0740). */
   conversation: "cnv",
   /** A saved reply in the shared inbox, a staff member's own or shared (stage 36, ADR 0749). */

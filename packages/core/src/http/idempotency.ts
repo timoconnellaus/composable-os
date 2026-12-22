@@ -6,8 +6,8 @@
 //   must be long enough to be unguessable (16 characters or more), and the same key with another
 //   input is refused rather than answered.
 // - The key, the operation, a hash of the input and the response are inserted in the write's own
-//   batch (`InBatch`, pipeline.ts): the key and the write commit together or not at all, and a
-//   second batch for a key that committed fails on the primary key and applies nothing.
+//   batch (`InBatch`, pipeline/context.ts): the key and the write commit together or not at all,
+//   and a second batch for a key that committed fails on the primary key and applies nothing.
 // - The same key and input returns the stored response without running the handler. A second
 //   call while the first is still running waits for it (a claim row says it is running), so the
 //   handler runs once even for two calls sent at once.

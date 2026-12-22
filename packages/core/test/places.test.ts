@@ -504,6 +504,25 @@ describe("Today's parts (buildPlaces)", () => {
   });
 });
 
+describe("places.mine with a product that leaves out one of the host's pages (ADR 1440)", () => {
+  afterEach(() => setDeployedProduct({ [PRODUCT_VAR]: "fixture" }));
+
+  it("gives the gym no Suggested contacts, in People or by suggestion, and names its route", async () => {
+    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    const answer = await placesOf(await account("admin"));
+    expect(answer.preset).toBe("gym");
+    expect(refs(answer)).not.toContain("suggestedContacts");
+    expect(tabsOf(answer, "people")).toEqual(["Duplicates", "Recent activity"]);
+    expect(answer.leftOut).toEqual(["/suggested-contacts"]);
+  });
+
+  it("gives a product that leaves nothing out the page, and no routes", async () => {
+    const answer = await placesOf(await account("admin"));
+    expect(refs(answer)).toContain("suggestedContacts");
+    expect(answer.leftOut).toEqual([]);
+  });
+});
+
 describe("Settings → Platform from the product (ADR 1430)", () => {
   it("gives an admin every Platform page, in the catalogue's order, when the product names none", async () => {
     const answer = await placesOf(await account("admin"));
@@ -516,7 +535,7 @@ describe("Settings → Platform from the product (ADR 1430)", () => {
       icon: "puzzle",
       route: "/settings/extensions",
     });
-    expect(answer.platformLeftOut).toEqual([]);
+    expect(answer.leftOut).toEqual([]);
   });
 
   it("gives anyone but an admin none: a member, a viewer, a pack role and an assistant", async () => {

@@ -914,6 +914,63 @@ async function cancelInTimeUntil(ctx: Ctx, bookingId: string): Promise<string | 
   }
 }
 
+/** How many of a member's bookings `mine` reads at a time, and at most how many times. */
+const MINE_PAGE = 100;
+const MINE_PAGES = 10;
+/** Booking opens at most 365 days before a class: an older booking is of no class to come. */
+const BOOKED_AHEAD_MOST = 366 * DAY;
+
+/**
+ * A member's bookings (or a child's) with their classes, the newest made first. The host lists
+ * them oldest first unless asked otherwise, so one page read that way is a long-standing member's
+ * first bookings ever. For the ones still to come, pages are read until `limit` are found, the
+ * bookings run out, or they are older than any class to come could be.
+ */
+async function myBookings(
+  ctx: Ctx,
+  whose: string,
+  input: { state?: string | undefined; upcoming: boolean; limit: number },
+): Promise<{ items: RecordShape[]; classes: Map<string, Record<string, unknown>> }> {
+  const now = Date.now();
+  const items: RecordShape[] = [];
+  const classes = new Map<string, Record<string, unknown>>();
+  let cursor: string | null = null;
+  for (let read = 0; read < MINE_PAGES; read++) {
+    // The seam gives a member their own bookings and their children's only; the filter picks
+    // whose of those (a Person they may not read gives nothing, as one that does not exist).
+    const page: ListShape = await ctx.ops.call<ListShape>("my.list", {
+      object: BOOKING,
+      filter: {
+        and: [
+          { field: "person", op: "eq", value: whose },
+          ...(input.state ? [{ field: "state", op: "eq", value: input.state }] : []),
+        ],
+      },
+      sort: { field: "id", direction: "desc" },
+      limit: input.upcoming ? MINE_PAGE : input.limit,
+      ...(cursor ? { cursor } : {}),
+    });
+    // Their bookings' classes, whatever the class's state (customerVia), and only those.
+    const found = await byIds(
+      ctx,
+      "my.list",
+      CLASS,
+      page.items.map((b) => text(b.values.class)).filter((id) => !id || !classes.has(id)),
+    );
+    for (const [id, values] of found) classes.set(id, values);
+    for (const booking of page.items) {
+      const startsAt = text(classes.get(text(booking.values.class) ?? "")?.startsAt);
+      // Only classes that have not started, unless they asked for every one.
+      if (!input.upcoming || (startsAt !== null && Date.parse(startsAt) > now)) items.push(booking);
+    }
+    cursor = page.nextCursor ?? null;
+    if (!input.upcoming || !cursor || items.length >= input.limit) break;
+    const oldest = text(page.items.at(-1)?.createdAt);
+    if (oldest !== null && Date.parse(oldest) < now - BOOKED_AHEAD_MOST) break;
+  }
+  return { items: items.slice(0, input.limit), classes };
+}
+
 export const mine = defineTool({
   description:
     "The signed-in member's own bookings, soonest class first: each with its state (booked, " +
@@ -973,28 +1030,10 @@ export const mine = defineTool({
   risk: "read",
   audiences: ["customer"],
   async handler(input, ctx) {
-    // The seam gives a member their own bookings and their children's only; the filter picks
-    // whose of those (a Person they may not read gives nothing, as one that does not exist).
     const whose = input.personId ?? (await familyOf(ctx)).self.personId;
-    const page = await ctx.ops.call<ListShape>("my.list", {
-      object: BOOKING,
-      filter: {
-        and: [
-          { field: "person", op: "eq", value: whose },
-          ...(input.state ? [{ field: "state", op: "eq", value: input.state }] : []),
-        ],
-      },
-      limit: input.limit,
-    });
-    // Their bookings' classes, whatever the class's state (customerVia), and only those.
-    const classes = await byIds(
-      ctx,
-      "my.list",
-      CLASS,
-      page.items.map((b) => text(b.values.class)),
-    );
-    const waitingIds = page.items.filter((b) => b.values.state === "waiting").map((b) => b.id);
-    const bookedIds = page.items.filter((b) => b.values.state === "booked").map((b) => b.id);
+    const { items, classes } = await myBookings(ctx, whose, input);
+    const waitingIds = items.filter((b) => b.values.state === "waiting").map((b) => b.id);
+    const bookedIds = items.filter((b) => b.values.state === "booked").map((b) => b.id);
     const [staffMembers, rooms, waitingAt, inTimeUntil] = await Promise.all([
       byIds(
         ctx,
@@ -1013,9 +1052,8 @@ export const mine = defineTool({
       Promise.all(bookedIds.map((id) => cancelInTimeUntil(ctx, id))),
     ]);
     const cancelBy = new Map(bookedIds.map((id, i) => [id, inTimeUntil[i] ?? null]));
-    const now = Date.now();
     const positions = new Map(waitingIds.map((id, i) => [id, waitingAt[i]?.position ?? null]));
-    const bookings = page.items
+    const bookings = items
       .map((booking) => {
         const classId = text(booking.values.class);
         const klass = (classId && classes.get(classId)) || {};
@@ -1040,7 +1078,6 @@ export const mine = defineTool({
           room: roomId ? text(rooms.get(roomId)?.name) : null,
         };
       })
-      .filter((b) => !input.upcoming || (b.startsAt !== null && Date.parse(b.startsAt) > now))
       .sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? ""));
     return { bookings };
   },

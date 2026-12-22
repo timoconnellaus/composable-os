@@ -28,7 +28,7 @@ where that kind of difference is written (ADR 1002).
 3. **The host answers, the app draws.** `places.mine` gives an admin `platform` (each page with
    its words, icon and address) and gives everyone else an empty list (U14). The settings page
    draws that answer and holds no list of its own; it keeps only the map from icon name to icon.
-4. **Search follows.** `places.mine` also gives `platformLeftOut`, the addresses of the pages the
+4. **Search follows.** `places.mine` also gives `leftOut`, the addresses of the pages the
    product leaves out, and the command palette does not offer them.
 5. **Leaving a page out hides it; it takes no right away.** The page still opens by its address
    for an admin, and every operation behind it keeps its own permission. A product that must stop
@@ -43,7 +43,7 @@ where that kind of difference is written (ADR 1002).
 
 - Adding a Platform page is one entry in `PLATFORM_PAGES`, an icon in the settings page's map if
   it is a new one, and the route.
-- `places.mine` gains two fields (`platform`, `platformLeftOut`); the API contract
+- `places.mine` gains two fields (`platform`, `leftOut`); the API contract
   (`packages/core/api/v1/staff.json`) records them.
 - The card for Installed features is found in tests by `settings-platform-installedFeatures`
   (it was `settings-installed-features`).
@@ -51,3 +51,9 @@ where that kind of difference is written (ADR 1002).
   product drops those pages the sentence wants a look.
 - A single business cannot change the list for itself. That would be a setting an admin edits, and
   ADR 1002 keeps a product's menu out of per-client storage; it is left for the owner to ask for.
+
+## Note, 2026-12-22 (ADR 1440)
+
+`platformLeftOut` is `leftOut`: one list of the addresses search does not offer, holding the
+Platform pages a product does not show and the pages its kind of business does not have
+([ADR 1440](1440-a-product-leaves-out-a-host-page.md)). `pagesLeftOut` in core builds it.
