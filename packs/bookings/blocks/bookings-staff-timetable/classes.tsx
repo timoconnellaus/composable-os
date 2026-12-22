@@ -59,8 +59,7 @@ import {
   DropdownMenuTrigger,
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
-import { FieldNeed } from "../ui-field-need/field-need.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
 import {
@@ -159,29 +158,58 @@ type Open =
   | { panel: "class"; id: string }
   | null;
 
-/** A label with whether its field must be filled, the same on every form. */
+/** What a field needs: a required one with the words said when it is missed (ADR 1317). */
+type Needed =
+  | { need: "required"; missing: string; empty?: boolean }
+  | { need: "optional"; missing?: undefined; empty?: undefined };
+
+/** A field under its label; the Field marks an optional one and checks a required one. */
 function Labelled({
   id,
   label,
-  need,
   children,
   error,
+  ...needed
 }: {
   id: string;
   label: string;
-  need: "required" | "optional";
   children: ReactNode;
   error?: string | null;
-}) {
+} & Needed) {
   return (
-    <Field className="grid gap-1.5">
-      <FieldLabel htmlFor={id} className="gap-1.5">
-        {label}
-        <FieldNeed need={need} />
-      </FieldLabel>
+    <Field className="grid gap-1.5" {...needed}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       {children}
       {error ? <FieldError>{error}</FieldError> : null}
     </Field>
+  );
+}
+
+/** A panel's fields as one form, sent by the button in the panel's footer (`form={id}`). */
+function PanelForm({
+  id,
+  onSend,
+  children,
+}: {
+  id: string;
+  onSend: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Form
+      id={id}
+      className="contents"
+      // The browser's own check is off: the weekly times' start is `required` for it, and it
+      // would stop the form in its own words before a field could say what it needs. Every
+      // value here is checked by the panel (the times, a whole number, the date).
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSend();
+      }}
+    >
+      {children}
+    </Form>
   );
 }
 
@@ -223,12 +251,15 @@ function StreamPanel({
     }
   };
   const save = () =>
-    stream
-      ? run(
-          change.mutateAsync({ object: "bookings.stream", id: stream.id, values }),
-          `${values.name} saved`,
-        )
-      : run(add.mutateAsync({ object: "bookings.stream", values }), `${values.name} added`);
+    // A name another stream has says so under Name.
+    clash
+      ? undefined
+      : stream
+        ? run(
+            change.mutateAsync({ object: "bookings.stream", id: stream.id, values }),
+            `${values.name} saved`,
+          )
+        : run(add.mutateAsync({ object: "bookings.stream", values }), `${values.name} added`);
   return (
     <DockPanel
       title={
@@ -243,7 +274,7 @@ function StreamPanel({
       onClose={onClose}
       footer={
         <>
-          <Button disabled={busy || !values.name || clash} onClick={() => void save()}>
+          <Button type="submit" form={`${id}-form`} disabled={busy}>
             {stream ? "Save" : "Add stream"}
           </Button>
           {stream ? (
@@ -264,72 +295,75 @@ function StreamPanel({
         </>
       }
     >
-      <Labelled
-        id={`${id}-name`}
-        label="Name"
-        need="required"
-        error={clash ? "Another stream has this name" : problem}
-      >
-        <Input
+      <PanelForm id={`${id}-form`} onSend={() => void save()}>
+        <Labelled
           id={`${id}-name`}
-          value={name}
-          maxLength={80}
-          autoComplete="off"
-          onChange={(e) => setName(e.target.value)}
-        />
-      </Labelled>
-      <Labelled id={`${id}-colour`} label="Colour" need="optional">
-        <ToggleGroup
-          id={`${id}-colour`}
-          type="single"
-          spacing={2}
-          aria-label="Colour"
-          className="flex-wrap"
-          value={colour}
-          onValueChange={(next: string) => setColour(next)}
+          label="Name"
+          need="required"
+          missing="Add a name"
+          error={clash ? "Another stream has this name" : problem}
         >
-          {STREAM_COLOURS.map((c) => (
-            <ToggleGroupItem
-              key={c.value}
-              value={c.value}
-              aria-label={c.label}
-              title={c.label}
-              // The chosen one has a tick and a ring: never told by its colour alone.
-              className="size-8 min-w-0 rounded-full p-0 ring-offset-2 ring-offset-background data-[state=on]:ring-2 data-[state=on]:ring-foreground max-md:size-11"
-              style={{ backgroundColor: c.hex, color: streamInk(c.value) }}
-            >
-              {colour === c.value ? <CheckIcon aria-hidden className="size-4" /> : null}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </Labelled>
-      <Labelled id={`${id}-icon`} label="Icon" need="optional">
-        <ToggleGroup
-          id={`${id}-icon`}
-          type="single"
-          variant="outline"
-          spacing={1}
-          aria-label="Icon"
-          className="flex-wrap"
-          value={icon}
-          onValueChange={(next: string) => setIcon(next)}
-        >
-          {STREAM_ICONS.map((i) => {
-            const Icon = ICONS[i.value] ?? LayersIcon;
-            return (
+          <Input
+            id={`${id}-name`}
+            value={name}
+            maxLength={80}
+            autoComplete="off"
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Labelled>
+        <Labelled id={`${id}-colour`} label="Colour" need="optional">
+          <ToggleGroup
+            id={`${id}-colour`}
+            type="single"
+            spacing={2}
+            aria-label="Colour"
+            className="flex-wrap"
+            value={colour}
+            onValueChange={(next: string) => setColour(next)}
+          >
+            {STREAM_COLOURS.map((c) => (
               <ToggleGroupItem
-                key={i.value}
-                value={i.value}
-                aria-label={i.label}
-                title={i.label}
-                className="size-9 min-w-0 p-0 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background max-md:size-11"
+                key={c.value}
+                value={c.value}
+                aria-label={c.label}
+                title={c.label}
+                // The chosen one has a tick and a ring: never told by its colour alone.
+                className="size-8 min-w-0 rounded-full p-0 ring-offset-2 ring-offset-background data-[state=on]:ring-2 data-[state=on]:ring-foreground max-md:size-11"
+                style={{ backgroundColor: c.hex, color: streamInk(c.value) }}
               >
-                <Icon />
+                {colour === c.value ? <CheckIcon aria-hidden className="size-4" /> : null}
               </ToggleGroupItem>
-            );
-          })}
-        </ToggleGroup>
-      </Labelled>
+            ))}
+          </ToggleGroup>
+        </Labelled>
+        <Labelled id={`${id}-icon`} label="Icon" need="optional">
+          <ToggleGroup
+            id={`${id}-icon`}
+            type="single"
+            variant="outline"
+            spacing={1}
+            aria-label="Icon"
+            className="flex-wrap"
+            value={icon}
+            onValueChange={(next: string) => setIcon(next)}
+          >
+            {STREAM_ICONS.map((i) => {
+              const Icon = ICONS[i.value] ?? LayersIcon;
+              return (
+                <ToggleGroupItem
+                  key={i.value}
+                  value={i.value}
+                  aria-label={i.label}
+                  title={i.label}
+                  className="size-9 min-w-0 p-0 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background max-md:size-11"
+                >
+                  <Icon />
+                </ToggleGroupItem>
+              );
+            })}
+          </ToggleGroup>
+        </Labelled>
+      </PanelForm>
     </DockPanel>
   );
 }
@@ -416,9 +450,9 @@ function NewClassPanel({
   const times = timesInput(rows);
   // The number typed, whole and not negative: the form's own check, not the class's capacity (the host's).
   const size = /^\d+$/.test(capacity.trim()) ? Number(capacity) : null;
-  const ready = Boolean(name.trim()) && !clash && times !== null && size !== null;
   const save = async () => {
-    if (!ready || !times || size === null) return;
+    // What is missing was said at its field; a name another class has says so under Name.
+    if (clash || !name.trim() || !times || size === null || !first) return;
     setProblem(null);
     try {
       await add.mutateAsync({
@@ -447,68 +481,84 @@ function NewClassPanel({
       focus={`${id}-name`}
       onClose={onClose}
       footer={
-        <Button disabled={!ready || !first || add.isPending} onClick={() => void save()}>
+        <Button type="submit" form={`${id}-form`} disabled={add.isPending}>
           Add class
         </Button>
       }
     >
-      <Labelled
-        id={`${id}-name`}
-        label="Name"
-        need="required"
-        error={clash ? "Another class has this name" : problem}
-      >
-        <Input
+      <PanelForm id={`${id}-form`} onSend={() => void save()}>
+        <Labelled
           id={`${id}-name`}
-          value={name}
-          maxLength={80}
-          autoComplete="off"
-          onChange={(e) => setName(e.target.value)}
-        />
-      </Labelled>
-      <Field className="grid gap-1.5">
-        <FieldLabel className="gap-1.5">
-          Days and times
-          <FieldNeed need="required" />
-        </FieldLabel>
-        <WeeklyTimes value={rows} onChange={setRows} />
-      </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Labelled id={`${id}-room`} label="Location" need="optional">
-          <Select value={room} onValueChange={setRoom}>
-            <SelectTrigger id={`${id}-room`} className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>None</SelectItem>
-              {rooms.map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  {r.name ?? "No name"}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Labelled>
-        <Labelled id={`${id}-capacity`} label="Class capacity" need="required">
+          label="Name"
+          need="required"
+          missing="Add a name"
+          error={clash ? "Another class has this name" : problem}
+        >
           <Input
-            id={`${id}-capacity`}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step={1}
-            value={capacity}
-            onChange={(e) => setCapacity(e.target.value)}
+            id={`${id}-name`}
+            value={name}
+            maxLength={80}
+            autoComplete="off"
+            onChange={(e) => setName(e.target.value)}
           />
         </Labelled>
-      </div>
-      <Labelled id={`${id}-first`} label="First date" need="required">
-        <Input
+        <Field
+          className="grid gap-1.5"
+          need="required"
+          missing={weeklyTimesProblem(rows) ?? "Choose the days and times"}
+          empty={times === null}
+        >
+          <FieldLabel>Days and times</FieldLabel>
+          <WeeklyTimes value={rows} onChange={setRows} />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Labelled id={`${id}-room`} label="Location" need="optional">
+            <Select value={room} onValueChange={setRoom}>
+              <SelectTrigger id={`${id}-room`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>None</SelectItem>
+                {rooms.map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {r.name ?? "No name"}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Labelled>
+          <Labelled
+            id={`${id}-capacity`}
+            label="Class capacity"
+            need="required"
+            missing="Enter the class capacity"
+            empty={size === null}
+          >
+            <Input
+              id={`${id}-capacity`}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              value={capacity}
+              onChange={(e) => setCapacity(e.target.value)}
+            />
+          </Labelled>
+        </div>
+        <Labelled
           id={`${id}-first`}
-          type="date"
-          value={first}
-          onChange={(e) => setFirst(e.target.value)}
-        />
-      </Labelled>
+          label="First date"
+          need="required"
+          missing="Choose the first date"
+        >
+          <Input
+            id={`${id}-first`}
+            type="date"
+            value={first}
+            onChange={(e) => setFirst(e.target.value)}
+          />
+        </Labelled>
+      </PanelForm>
     </DockPanel>
   );
 }
@@ -604,13 +654,12 @@ function ClassPanel({
     JSON.stringify([was, first?.roomId ?? NONE, capacityWas]);
   const renamed = name.trim() !== (klass.name ?? "") || stream !== (mine?.id ?? NONE);
   const busy = change.isPending || retime.isPending;
-  const ready =
-    Boolean(name.trim()) &&
-    !clash &&
-    (!retimed || (times !== null && size !== null && from >= today));
+  // Held for a reason that is not a missing field: a taken name, or a date that has passed.
+  const wrong = clash || (retimed && from < today);
   const existing = new Set(klass.times.map((time) => time.id));
   /** The times as wanted, or none to end the class; asked again with the count once confirmed. */
   const send = async (ends: boolean, confirm?: number) => {
+    if (!ends && wrong) return;
     setProblem(null);
     let exact = !ends;
     try {
@@ -699,93 +748,102 @@ function ClassPanel({
               End class
             </Button>
           ) : null}
-          <Button
-            disabled={!ready || busy || !(renamed || retimed)}
-            onClick={() => void send(false)}
-          >
+          <Button type="submit" form={`${id}-form`} disabled={busy || !(renamed || retimed)}>
             Save
           </Button>
         </>
       }
     >
-      <Labelled
-        id={`${id}-name`}
-        label="Name"
-        need="required"
-        error={clash ? "Another class has this name" : problem}
-      >
-        <Input
+      <PanelForm id={`${id}-form`} onSend={() => void send(false)}>
+        <Labelled
           id={`${id}-name`}
-          value={name}
-          maxLength={80}
-          autoComplete="off"
-          onChange={(e) => setName(e.target.value)}
-        />
-      </Labelled>
-      <Labelled id={`${id}-stream`} label="Stream" need="optional">
-        <Select value={stream} onValueChange={setStream}>
-          <SelectTrigger id={`${id}-stream`} className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NONE}>None</SelectItem>
-            {streams.map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {s.name ?? "No name"}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Labelled>
-      <Field className="grid gap-1.5">
-        <FieldLabel className="gap-1.5">
-          Days and times
-          <FieldNeed need="required" />
-        </FieldLabel>
-        <WeeklyTimes value={rows} onChange={setRows} />
-      </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Labelled id={`${id}-room`} label="Location" need="optional">
-          <Select value={room} onValueChange={setRoom}>
-            <SelectTrigger id={`${id}-room`} className="w-full">
+          label="Name"
+          need="required"
+          missing="Add a name"
+          error={clash ? "Another class has this name" : problem}
+        >
+          <Input
+            id={`${id}-name`}
+            value={name}
+            maxLength={80}
+            autoComplete="off"
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Labelled>
+        <Labelled id={`${id}-stream`} label="Stream" need="optional">
+          <Select value={stream} onValueChange={setStream}>
+            <SelectTrigger id={`${id}-stream`} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={NONE}>None</SelectItem>
-              {rooms.map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  {r.name ?? "No name"}
+              {streams.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.name ?? "No name"}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </Labelled>
-        <Labelled id={`${id}-capacity`} label="Class capacity" need="required">
-          <Input
+        <Field
+          className="grid gap-1.5"
+          need="required"
+          missing={weeklyTimesProblem(rows) ?? "Choose the days and times"}
+          empty={retimed && times === null}
+        >
+          <FieldLabel>Days and times</FieldLabel>
+          <WeeklyTimes value={rows} onChange={setRows} />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Labelled id={`${id}-room`} label="Location" need="optional">
+            <Select value={room} onValueChange={setRoom}>
+              <SelectTrigger id={`${id}-room`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>None</SelectItem>
+                {rooms.map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {r.name ?? "No name"}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Labelled>
+          <Labelled
             id={`${id}-capacity`}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step={1}
-            value={capacity}
-            onChange={(e) => setCapacity(e.target.value)}
+            label="Class capacity"
+            need="required"
+            missing="Enter the class capacity"
+            empty={retimed && size === null}
+          >
+            <Input
+              id={`${id}-capacity`}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              value={capacity}
+              onChange={(e) => setCapacity(e.target.value)}
+            />
+          </Labelled>
+        </div>
+        <Labelled
+          id={`${id}-from`}
+          label="Change from"
+          need="required"
+          missing="Choose a date"
+          error={from && from < today ? "Choose today or later" : null}
+        >
+          <Input
+            id={`${id}-from`}
+            type="date"
+            min={today}
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
           />
         </Labelled>
-      </div>
-      <Labelled
-        id={`${id}-from`}
-        label="Change from"
-        need="required"
-        error={from < today ? "Choose today or later" : null}
-      >
-        <Input
-          id={`${id}-from`}
-          type="date"
-          min={today}
-          value={from}
-          onChange={(e) => setFrom(e.target.value)}
-        />
-      </Labelled>
+      </PanelForm>
       {ask ? (
         <AlertDialog open onOpenChange={(open) => (open ? undefined : setAsk(null))}>
           <AlertDialogContent>
