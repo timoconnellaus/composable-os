@@ -3,7 +3,13 @@
 // total and the way on to checkout. Nothing here prices anything: the lines, their totals and
 // what has sold out are the host's answer for the basket as it is now.
 import type { ShopHooks } from "@composable-os/pack-shop/client";
-import { formatMoney, refusalWords, refusedLine } from "@composable-os/pack-shop/client";
+import {
+  formatMoney,
+  refusalWords,
+  refusedLine,
+  typedQuantity,
+} from "@composable-os/pack-shop/client";
+import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
@@ -16,6 +22,38 @@ import {
   ItemGroup,
   ItemTitle,
 } from "../ui-item/item.tsx";
+
+/**
+ * A line's "how many" box. What is being typed is kept here until it is a number: a box emptied
+ * on the way to another number changes nothing (it is not 0, which takes the line out), and
+ * shows the line's own quantity again when the buyer leaves it.
+ */
+function QuantityBox({
+  id,
+  quantity,
+  onSet,
+}: {
+  id: string;
+  quantity: number;
+  onSet: (count: number) => void;
+}) {
+  const [typing, setTyping] = useState<string | null>(null);
+  return (
+    <Input
+      id={id}
+      type="number"
+      inputMode="numeric"
+      min={0}
+      value={typing ?? String(quantity)}
+      onChange={(e) => {
+        setTyping(e.target.value);
+        const typed = typedQuantity(e.target.value);
+        if (typed !== null) onSet(typed);
+      }}
+      onBlur={() => setTyping(null)}
+    />
+  );
+}
 
 /** The hooks the basket calls. */
 export type BasketHooks = Pick<ShopHooks, "useBasket" | "useQuote">;
@@ -94,13 +132,10 @@ export function Basket({
                   <FieldLabel htmlFor={`basket-${line.recordId}`} className="sr-only">
                     How many of {line.title}
                   </FieldLabel>
-                  <Input
+                  <QuantityBox
                     id={`basket-${line.recordId}`}
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    value={line.quantity}
-                    onChange={(e) => basket.set(line.recordId, Number(e.target.value))}
+                    quantity={line.quantity}
+                    onSet={(count) => basket.set(line.recordId, count)}
                   />
                 </Field>
                 <Button variant="ghost" onClick={() => basket.remove(line.recordId)}>

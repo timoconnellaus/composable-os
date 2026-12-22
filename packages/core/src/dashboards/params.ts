@@ -4,7 +4,9 @@
 // Date ranges always bind concrete ISO strings (all time is 0001… to 9999…), never NULL, so
 // `created_at >= :date_from AND created_at < :date_to` stays an index range scan. `:now` is
 // truncated to the minute so a widget's cache key holds for the 60 s cache window. Date ranges
-// and `:today` are the business's, in the organisation's time zone (ADR 0871, issue #306).
+// and `:today` are the business's, in the organisation's time zone (ADR 0871, issue #306). The
+// statement itself runs in UTC, so a widget that groups by month, week or day converts with
+// `:zone` first: `date_trunc('month', timezone(:zone, col))`.
 import { ValidationError } from "../errors.ts";
 import { SqlRejectedError, tokenize } from "../operations/query.ts";
 import { localDateStart, localParts, parseLocalDate } from "../time/local.ts";
@@ -175,6 +177,7 @@ export function resolveParams(options: {
   const bound: ParamValues = {
     now: minute.toISOString(),
     today: localParts(minute.getTime(), zone).date,
+    zone,
     me: userId,
     record_id: options.recordId ?? null,
   };

@@ -967,6 +967,47 @@ Step 21 builds them.
   live version.
 - A class program refuses a set with a load.
 
+## Who has a program, and progressions in the bank (step 22, amended 2026-12-16)
+
+The owner, reviewing the Programs slice on 2026-12-16: "Who has what" felt like the assignments
+table drawn as a screen, and progressions are "just part of the exercise bank". He agreed the
+mockups in `.kim/mockups/gym/programs-changes/` the same day (drawn from the shared parts:
+`apps/screens/waiting/programs/`).
+
+### Decided by the owner (2026-12-16)
+
+59. **The Who has what place goes.** The programs list says who has each program, and a program's
+    "Who has it" opens a side panel: each person or class who has it now, where they are in it and
+    its dates, with End; those who had it before; Assign at the foot.
+60. **The members list shows each person's program:** a Program column (what they follow and where
+    they are in it, in red when it ends within two weeks) and a filter "No program, or ending
+    soon", the job the Who has what list did.
+61. **The Progressions place goes.** A progression is listed in the exercise bank with its levels;
+    a filter shows exercises, progressions or both; opening one shows its levels in the side panel
+    an exercise uses, and "Add progression" sits beside "Add exercise". On a phone the filters are
+    one Filter button.
+62. **A class program's assignment shows its class** (the class type) as its "who", with its week.
+
+### What step 22 builds
+
+- The programs list's "who" and the Who has it panel, over `programs.assignment` (End and Assign
+  are the existing operations).
+- A column and a filter that a pack gives another object's list (platform: a list extension
+  declared by the pack, read through operations, never the database); Programs gives the members
+  list its Program column and filter.
+- The bank with progressions in it, its filter and the side panel.
+- The gym's menu loses "Who has what" and "Progressions" (`products/gym/product.ts`, the
+  `product-gym` skill and the docs site in the same PR).
+
+### Acceptance criteria (step 22)
+
+1. The built screens match the agreed mockups at 1280 and 390.
+2. No gym menu place lists `programs.assignment` or `programs.progression`.
+3. The members filter finds a person with no live assignment and one whose ends within 14 days;
+   a coach sees only their own clients (ADR 0889).
+4. `cos ext check packs/programs`, `cos ext test packs/programs`, `pnpm lint`, `pnpm typecheck`,
+   `pnpm test`; the e2e journey "a coach finds a member with no program and assigns one" passes.
+
 ## Decided by this spec, open to override
 
 - **The ten types are a fixed list in the pack,** with their behaviour in one table the host reads.
@@ -1014,6 +1055,10 @@ to 22); no other step's number or needs changed. He then confirmed its open poin
 to 27).
 
 Amended 2026-12-13: class programs follow the timetable (decisions 40 to 45, step 20, ADR 1290).
+
+Amended 2026-12-16: who has a program is shown on the program and on the members list, and
+progressions join the exercise bank (decisions 59 to 62, step 22). The class type's queue page and
+the session picker left by step 20 (#911) are built in stage 99 step 7.
 
 Amended 2026-12-13: the class program builder (decisions 46 to 58, step 21, ADR 1300); decision 29's
 look gives way to it for class programs.
@@ -1068,6 +1113,8 @@ of where one person stands on an exercise (`x.programs.standing`) were built bes
 - **Step 20** — built — PR #912 — Class programs follow the timetable: numbered sessions, each weekly class runs one, a class type's queue of programs, the move of live programs (added 2026-12-13, decisions 40 to 45, ADR 1290): numbered sessions (a weekday refused on a class save), `programs.sessionNumber` on `bookings.series`, the queue through `assign`, `classToday` and `screenClass` by series and date, `classQueue`, `classMove`; the class type's queue page and each class's session picker not built (no frames yet, #911)
 
 - **Step 21** — built — PR #912 — The class program builder (added 2026-12-13, decisions 46 to 58, ADR 1300; frames agreed 2026-12-13 in `design/apps/gym.figcraft`, "Class builder"): phases as the gym's labels, looped repeats, the reorder view with spring-loaded drops, cards that open, block kinds, sessions and warm-ups, the whole program and one session across the weeks, saving with Publish and its changes, one undo, the phone; class programs only (one person and online keep the sheet until redrawn)
+
+- **Step 22** — not built — needs: step 21 — Who has a program on the program and the members list, progressions in the exercise bank (added 2026-12-16, decisions 59 to 62)
 
 ## Questions for the owner
 

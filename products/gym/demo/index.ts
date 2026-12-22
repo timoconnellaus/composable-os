@@ -58,9 +58,7 @@ export const gym: DemoDataset = {
     "classes and attendance and two weeks booked ahead, programs, courses, an event, a shop, " +
     "the team's roster, equipment, procedures, a form and tasks; and memberships, orders and " +
     "tickets paid through a pretend payment provider when no real one is connected.",
-  gaps: [
-    "The Inbox and suggested contacts under Members → To review are empty: they come from email the business receives.",
-  ],
+  gaps: ["The Inbox is empty: it fills from email the business receives."],
   paidGap:
     "Members → Memberships, Events → Tickets, Shop → To send, and Payments → Orders and Recurring payments are empty: this business has a real payment provider connected, and the demo pays for nothing for real. Members hold class packs given at the desk instead, and pay for other classes at the desk.",
   release: {

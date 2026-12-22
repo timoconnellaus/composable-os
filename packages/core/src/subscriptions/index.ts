@@ -7,6 +7,7 @@ export * from "./events.ts";
 export * from "./grants.ts";
 export * from "./merge.ts";
 export * from "./offers.ts";
+export * from "./payments.ts";
 export * from "./periods.ts";
 export * from "./subscriptions.ts";
 export * from "./sweep.ts";

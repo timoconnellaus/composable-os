@@ -75,6 +75,8 @@ too. Where they sit is the client's preset's (the gym's Members), each place a f
 6. **Look after the ones that need someone.** The memberships screen (`queue`, placed with the
    people) lists the memberships whose payment is failing, whose first payment is not made, that
    are set to end or are paused, grouped, each with its holder, plan and price.
+7. **Read the dashboard.** Its months are the business's months and its weeks the weeks of the
+   classes' own local dates, whatever the time zone (ADR 0871).
 
 ## What is built
 

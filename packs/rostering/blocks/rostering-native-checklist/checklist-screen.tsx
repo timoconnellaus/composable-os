@@ -18,6 +18,7 @@ import {
   rosterRefusal,
   shiftTime,
   tickLabel,
+  tickWords,
 } from "@composable-os/pack-rostering/client";
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
@@ -104,9 +105,7 @@ export function ShiftChecklistNative({
           id: shift.id,
           step: position,
           state,
-          ...(state === "done" && d.note.trim() ? { note: d.note.trim() } : {}),
-          ...(state === "not_done" && d.why.trim() ? { why: d.why.trim() } : {}),
-          ...(onBehalf && forWhy.trim() ? { forWhy: forWhy.trim() } : {}),
+          ...tickWords(state, d, onBehalf ? forWhy : null),
         }),
       state === "clear" ? "Tick cleared." : "Ticked.",
     );

@@ -42,6 +42,8 @@ import {
   presentInvoice,
 } from "../invoices/drafts.ts";
 import { invoiceDiscountsWithinLimit, issueInvoice } from "../invoices/issue.ts";
+import { newInvoiceLink, newRecordLink } from "../invoices/links.ts";
+import { emailDocument, emailOutcome, markInvoiceSent } from "../invoices/send.ts";
 import { loadInvoiceSettings } from "../invoices/settings.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { refusePageOpen } from "../orders/checkout.ts";
@@ -122,6 +124,71 @@ export const invoiceIssue = defineOperation({
     checkVersion(doc, input.version);
     await issueInvoice(ctx, doc, await linesOf(ctx.db, "invoice", doc.id));
     return invoiceAfter(ctx, doc.id);
+  },
+});
+
+// --- Sending (step 7, ADR 1630) ----------------------------------------------------------------
+
+export const invoiceSend = defineOperation({
+  name: "invoice.send",
+  description:
+    "Send an invoice to its bill-to by email, with its PDF attached and a link to see it and " +
+    "pay online. A draft is issued first, in " +
+    "the same step and by the same rules as invoice.issue (its number, its bill-to as printed, " +
+    "its order). An invoice already issued or sent is emailed again: this is also how it is " +
+    "sent again. It goes to the bill-to's email as printed at issue; no other address can be " +
+    "given. A void or fully credited invoice is refused. `email` in the answer says whether " +
+    "the email went, waits for a person, or did not go and why; an invoice whose email did " +
+    "not go stays issued. An AI assistant can ask; a person approves. Returns the invoice.",
+  input: z.object({ id: invoiceId, version: pinnedVersion }),
+  output: invoiceOutput.extend({ email: emailOutcome }),
+  permission: "invoices:send",
+  risk: "outbound",
+  actors: ["human", "assistant", "mcp"],
+  // An AI asks; a person decides (stage 35, "What an AI may do").
+  alwaysReview: ["assistant", "mcp"],
+  // A draft is issued here: a line discount over the staff limit waits for an admin (ADR 0691).
+  reviewWhen: (input, db) => invoiceDiscountsWithinLimit(db, input.id).then((ok) => !ok),
+  auditSummary: (output, input) => ({
+    id: input.id,
+    number: output.number,
+    total: output.total,
+    email: output.email.status,
+  }),
+  async handler(input, ctx) {
+    const doc = await loadDocument(ctx.db, "invoice", input.id, ctx);
+    checkVersion(doc, input.version);
+    if (doc.state === "void" || doc.state === "credited") {
+      throw new ConflictError(`This invoice is ${doc.state}: it is not sent`, {
+        rule: "invoice_state",
+        state: doc.state,
+      });
+    }
+    if (doc.state === "draft") {
+      await issueInvoice(ctx, doc, await linesOf(ctx.db, "invoice", doc.id));
+    }
+    // Each email carries its own link (ADR 1640), queued in this batch; an older email's link
+    // still opens the invoice. A draft is issued in this same batch, so its link is queued
+    // directly: `newInvoiceLink` reads the state before the batch.
+    const token =
+      doc.state === "draft"
+        ? await newRecordLink(ctx, "invoice", doc.id)
+        : await newInvoiceLink(ctx, doc.id);
+    // One key for each time it is sent: the version read names the time.
+    const key = `invoice-send:${doc.id}:${doc.version}`;
+    return ctx.afterCommit(async () => {
+      const email = await emailDocument(
+        { db: ctx.db, integrations: ctx.integrations },
+        "invoice",
+        doc.id,
+        { key, token },
+      );
+      if (email.status !== "not_sent") {
+        await markInvoiceSent(ctx.db, doc, ctx.now, ctx.user.id);
+      }
+      const after = await loadDocument(ctx.db, "invoice", doc.id, ctx);
+      return { ...presentInvoice(after, await linesOf(ctx.db, "invoice", doc.id)), email };
+    });
   },
 });
 
@@ -775,6 +842,7 @@ export const invoiceVoid = defineOperation({
 });
 
 export const invoiceOrderOperations = [
+  invoiceSend,
   invoiceIssue,
   invoiceAllowPartPayments,
   invoiceRecordPayment,

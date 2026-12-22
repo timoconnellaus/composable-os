@@ -236,7 +236,12 @@
         "places"
       ],
       "help": "Makes the class on these days every week, eight weeks ahead.",
-      "label": "New weekly class"
+      "label": "New weekly class",
+      "times": {
+        "length": "length",
+        "time": "time",
+        "weekdays": "weekdays"
+      }
     },
     "description": "One line of the timetable: a class type on chosen weekdays at a local time, from a date. The host makes its classes ahead.",
     "fields": {
@@ -406,6 +411,15 @@
         "zone": "timezone"
       }
     },
+    "signedIn": {
+      "read": [],
+      "when": {
+        "field": "state",
+        "in": [
+          "active"
+        ]
+      }
+    },
     "states": {
       "field": "state",
       "initial": "active",
@@ -470,7 +484,8 @@
         "room",
         "staffMember",
         "notes",
-        "state"
+        "state",
+        "series"
       ]
     },
     "description": "One dated class: made by a series, or a one-off. Members book its places; its record page is its list.",
@@ -3491,7 +3506,16 @@
       "key": "courses"
     },
     "plural": "Progress",
-    "titleField": "lessonKey"
+    "titleField": "lessonKey",
+    "unique": [
+      {
+        "fields": [
+          "holder",
+          "course",
+          "lessonKey"
+        ]
+      }
+    ]
   },
   "deals.pipeline": {
     "byHand": {
@@ -4593,6 +4617,482 @@
         ]
       }
     ]
+  },
+  "feedback.comment": {
+    "description": "What a reviewer said is wrong with one element of a screen, with the element's names, the screen's address, width, theme and platform, who made it, recent errors and a picture. Open, seen, working on it, fixed or done; replies thread under it.",
+    "fields": {
+      "number": {
+        "description": "The comment's number, 1 up in the order comments are made: its pin's, and how the reviewer and the agent name it.",
+        "label": "Number",
+        "readOnly": true,
+        "type": "number"
+      },
+      "title": {
+        "description": "The first line of what was said, set when the comment is made.",
+        "label": "Comment",
+        "readOnly": true,
+        "type": "text"
+      },
+      "words": {
+        "description": "What the reviewer said, as they wrote it.",
+        "label": "What is wrong",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "state": {
+        "default": "open",
+        "label": "State",
+        "options": [
+          {
+            "color": "orange",
+            "label": "Open",
+            "value": "open"
+          },
+          {
+            "color": "blue",
+            "label": "Seen",
+            "value": "seen"
+          },
+          {
+            "color": "purple",
+            "label": "Working on it",
+            "value": "working"
+          },
+          {
+            "color": "green",
+            "label": "Fixed",
+            "value": "fixed"
+          },
+          {
+            "color": "gray",
+            "label": "Done",
+            "value": "done"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      },
+      "screen": {
+        "description": "The screen's name (screen:<slice>/<place>), the first of the chain.",
+        "label": "Screen",
+        "readOnly": true,
+        "type": "text"
+      },
+      "element": {
+        "description": "The pinned element's own name (field:bookings.series.staffMember).",
+        "label": "Element",
+        "readOnly": true,
+        "type": "text"
+      },
+      "context": {
+        "description": "The element's chain of names from the screen down, where on it the pin is, and the console errors and failed requests just before the comment.",
+        "label": "What was on the screen",
+        "maxBytes": 131072,
+        "readOnly": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "chain": {
+                "description": "The names from the screen down to the pinned element (ADR 1331).",
+                "max": 20,
+                "min": 1,
+                "of": {
+                  "max": 200,
+                  "min": 1,
+                  "type": "text"
+                },
+                "type": "array"
+              },
+              "pin": {
+                "description": "Where on the element the pin is, from its top left (0 to 1).",
+                "fields": {
+                  "x": {
+                    "max": 1,
+                    "min": 0,
+                    "type": "number"
+                  },
+                  "y": {
+                    "max": 1,
+                    "min": 0,
+                    "type": "number"
+                  }
+                },
+                "optional": true,
+                "type": "object"
+              },
+              "consoleErrors": {
+                "max": 20,
+                "of": {
+                  "fields": {
+                    "message": {
+                      "max": 2000,
+                      "multiline": true,
+                      "type": "text"
+                    },
+                    "at": {
+                      "max": 40,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "failedRequests": {
+                "max": 20,
+                "of": {
+                  "fields": {
+                    "method": {
+                      "max": 10,
+                      "type": "text"
+                    },
+                    "url": {
+                      "max": 2000,
+                      "type": "text"
+                    },
+                    "status": {
+                      "integer": true,
+                      "max": 999,
+                      "min": 0,
+                      "type": "number"
+                    },
+                    "at": {
+                      "max": 40,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "address": {
+        "description": "The screen's URL when the comment was made.",
+        "label": "Address",
+        "readOnly": true,
+        "type": "text"
+      },
+      "width": {
+        "description": "How wide the screen was, in CSS pixels.",
+        "label": "Width",
+        "max": 10000,
+        "min": 0,
+        "readOnly": true,
+        "step": 1,
+        "type": "number"
+      },
+      "theme": {
+        "label": "Theme",
+        "options": [
+          {
+            "label": "Light",
+            "value": "light"
+          },
+          {
+            "label": "Dark",
+            "value": "dark"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "platform": {
+        "default": "web",
+        "label": "Platform",
+        "options": [
+          {
+            "label": "Web",
+            "value": "web"
+          },
+          {
+            "label": "Phone",
+            "value": "phone"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "role": {
+        "description": "The role the reviewer was signed in with (admin, member, a pack role).",
+        "label": "Signed in as",
+        "readOnly": true,
+        "type": "text"
+      },
+      "madeBy": {
+        "description": "The staff account that made the comment, set by the host's caller.",
+        "label": "Made by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "madeByName": {
+        "label": "Made by",
+        "readOnly": true,
+        "snapshotOf": "madeBy",
+        "type": "text"
+      },
+      "screenshot": {
+        "agentReads": "testEnvironment",
+        "description": "The picture of the screen with the pin, kept with the comment: served to whoever may read the comment, and read by an agent on a test environment only.",
+        "internal": true,
+        "label": "Picture",
+        "readOnly": true,
+        "type": "file"
+      },
+      "whatChanged": {
+        "description": "What the fix changed, said when the comment is moved to fixed.",
+        "label": "What changed",
+        "type": "longText"
+      },
+      "lastReplyAt": {
+        "label": "Last reply",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "lastReplyAsks": {
+        "default": false,
+        "description": "The latest reply is a question for the reviewer.",
+        "label": "Last reply asks",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "waiting": {
+        "description": "The latest reply asks a question, and nobody has answered it yet: the comment waits for the reviewer.",
+        "expression": "coalesce(lastReplyAsks, false) == true && coalesce(state, \"open\") != \"done\"",
+        "label": "Waiting for you",
+        "type": "formula"
+      },
+      "changedAt": {
+        "description": "When it was added, moved or replied to last.",
+        "label": "Last change",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "lastChange": {
+        "label": "What changed last",
+        "options": [
+          {
+            "label": "Added",
+            "value": "added"
+          },
+          {
+            "label": "Moved",
+            "value": "moved"
+          },
+          {
+            "label": "Replied to",
+            "value": "replied"
+          },
+          {
+            "label": "Answered",
+            "value": "answered"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "changedByAgent": {
+        "default": false,
+        "description": "The last change was an agent's (the assistant or an MCP client).",
+        "label": "Changed last by an agent",
+        "readOnly": true,
+        "type": "boolean"
+      }
+    },
+    "icon": "message-square",
+    "indexes": [
+      [
+        "number"
+      ],
+      [
+        "state",
+        "changedAt"
+      ],
+      [
+        "screen",
+        "state"
+      ],
+      [
+        "changedAt"
+      ],
+      [
+        "lastReplyAsks"
+      ]
+    ],
+    "label": "Review comment",
+    "plural": "Review comments",
+    "states": {
+      "create": {
+        "requires": [
+          "words"
+        ]
+      },
+      "field": "state",
+      "initial": "open",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "open",
+          "to": "seen"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": [
+            "open",
+            "seen"
+          ],
+          "to": "working"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": [
+            "open",
+            "seen",
+            "working"
+          ],
+          "requires": [
+            "whatChanged"
+          ],
+          "to": "fixed"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "from": [
+            "open",
+            "seen",
+            "working",
+            "fixed"
+          ],
+          "to": "done",
+          "tools": [
+            "commentDone"
+          ]
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": [
+            "seen",
+            "working",
+            "fixed",
+            "done"
+          ],
+          "to": "open"
+        }
+      ]
+    },
+    "titleField": "title"
+  },
+  "feedback.reply": {
+    "description": "One reply in a review comment's thread: what was said, by whom, whether it asks the reviewer a question or answers one, and the move it made.",
+    "fields": {
+      "title": {
+        "label": "Reply",
+        "readOnly": true,
+        "type": "text"
+      },
+      "comment": {
+        "description": "The review comment it belongs to, set when it is made.",
+        "label": "Comment",
+        "readOnly": true,
+        "to": "feedback.comment",
+        "type": "relation"
+      },
+      "words": {
+        "label": "What was said",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "asks": {
+        "default": false,
+        "description": "It is a question the reviewer is asked to answer.",
+        "label": "Asks",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "answers": {
+        "default": false,
+        "description": "A person's reply to a comment that was waiting for them.",
+        "label": "Answers",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "byAgent": {
+        "default": false,
+        "description": "Said by an agent (the assistant or an MCP client), not a person.",
+        "label": "From an agent",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "author": {
+        "label": "By",
+        "readOnly": true,
+        "type": "user"
+      },
+      "authorName": {
+        "label": "By",
+        "readOnly": true,
+        "snapshotOf": "author",
+        "type": "text"
+      },
+      "moved": {
+        "label": "Moved it to",
+        "options": [
+          {
+            "label": "Open",
+            "value": "open"
+          },
+          {
+            "label": "Seen",
+            "value": "seen"
+          },
+          {
+            "label": "Working on it",
+            "value": "working"
+          },
+          {
+            "label": "Fixed",
+            "value": "fixed"
+          },
+          {
+            "label": "Done",
+            "value": "done"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "at": {
+        "label": "When",
+        "readOnly": true,
+        "type": "datetime"
+      }
+    },
+    "icon": "message-circle",
+    "indexes": [
+      [
+        "comment",
+        "at"
+      ]
+    ],
+    "label": "Reply",
+    "plural": "Replies",
+    "titleField": "title"
   },
   "forms.form": {
     "byHand": {
@@ -10142,6 +10642,11 @@
         ],
         "type": "select"
       },
+      "sameSession": {
+        "description": "A class program: every class of the week runs session 1, whatever number its timetable line names.",
+        "label": "Same session every day",
+        "type": "boolean"
+      },
       "copiedFrom": {
         "label": "Copied from",
         "to": "programs.program",
@@ -10169,6 +10674,41 @@
           }
         },
         "required": true,
+        "rules": [
+          {
+            "absent": "day",
+            "at": "session",
+            "key": "classNoWeekday",
+            "message": "A class program's sessions are numbered 1, 2, 3, with no weekday",
+            "on": "write",
+            "when": {
+              "field": "kind",
+              "in": [
+                "class"
+              ]
+            }
+          },
+          {
+            "absent": "load",
+            "at": "set",
+            "key": "classNoLoad",
+            "message": "A class program carries no weights: use % of best or RPE",
+            "on": "write",
+            "when": {
+              "field": "kind",
+              "in": [
+                "class"
+              ]
+            }
+          },
+          {
+            "at": "block",
+            "key": "noEmptyBlock",
+            "message": "A block holds at least one exercise before it is published",
+            "notEmpty": "items",
+            "on": "publish"
+          }
+        ],
         "schema": {
           "defs": {
             "block": {
@@ -10344,13 +10884,13 @@
                   "type": "number"
                 },
                 "roundsText": {
-                  "description": "The rounds as the coach writes them, shown as written: Approx 4-7 rounds, 1-3 rounds depending on time. `rounds` stays the number a set is counted against.",
+                  "description": "The rounds as the coach writes them, shown as written: About 3-5 rounds, 2-4 rounds if time allows. `rounds` stays the number a set is counted against.",
                   "max": 160,
                   "optional": true,
                   "type": "text"
                 },
                 "loading": {
-                  "description": "How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps",
+                  "description": "How the load or reps change across the rounds, shown to everyone: Wave loading: Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 4 reps",
                   "max": 600,
                   "multiline": true,
                   "optional": true,
@@ -10358,7 +10898,6 @@
                 },
                 "items": {
                   "max": 12,
-                  "min": 1,
                   "of": {
                     "def": "item",
                     "type": "use"
@@ -10391,7 +10930,7 @@
                       "type": "text"
                     },
                     "name": {
-                      "description": "The movement's name, shown above it: L sit to planche",
+                      "description": "The movement's name, shown above it: Squat to lunge",
                       "max": 80,
                       "optional": true,
                       "type": "text"
@@ -10426,7 +10965,7 @@
                       "type": "text"
                     },
                     "name": {
-                      "description": "The movement's name, shown above it: L sit to planche",
+                      "description": "The movement's name, shown above it: Squat to lunge",
                       "max": 80,
                       "optional": true,
                       "type": "text"
@@ -10646,7 +11185,7 @@
                   "type": "array"
                 },
                 "note": {
-                  "description": "The coach's wording beside the numbers, which members see: legs as straight as possible",
+                  "description": "The coach's wording beside the numbers, which members see: knees soft",
                   "max": 300,
                   "optional": true,
                   "type": "text"
@@ -10676,7 +11215,7 @@
                   "type": "object"
                 },
                 "rx": {
-                  "description": "The prescription as the coach writes it, shown as written on the wall and to members: 8-12 sec (legs as straight as possible), 3 reps with a 5 sec hold each rep. The sets stay the numbers a set is logged against. Empty: no target shown here (a level that is only a choice of set-up, the movement's own target applying).",
+                  "description": "The prescription as the coach writes it, shown as written on the wall and to members: 20-30 sec (knees soft), 4 reps with a 6 sec hold each rep. The sets stay the numbers a set is logged against. Empty: no target shown here (a level that is only a choice of set-up, the movement's own target applying).",
                   "max": 160,
                   "optional": true,
                   "type": "text"
@@ -11068,6 +11607,7 @@
                 "of": {
                   "fields": {
                     "phase": {
+                      "refuseDelete": true,
                       "to": "programs.phase",
                       "type": "ref"
                     },
@@ -11149,8 +11689,21 @@
         "layout",
         "sessionsPerWeek",
         "where",
-        "startLevel"
-      ]
+        "startLevel",
+        "sameSession"
+      ],
+      "pinnedBy": {
+        "field": "program",
+        "live": {
+          "field": "state",
+          "in": [
+            "generating",
+            "active"
+          ]
+        },
+        "object": "assignment",
+        "version": "programVersion"
+      }
     },
     "titleField": "title",
     "unique": [
@@ -11174,7 +11727,8 @@
         "state",
         "numbered",
         "startLevel",
-        "weekly"
+        "weekly",
+        "sameSession"
       ],
       "write": []
     },
@@ -11242,6 +11796,11 @@
       "weekly": {
         "description": "A class program in its class type's queue: each weekly class runs the session its timetable line names, from the start week until the next program starts.",
         "label": "Runs by session number",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "sameSession": {
+        "label": "Same session every day",
         "readOnly": true,
         "type": "boolean"
       },
@@ -11351,7 +11910,8 @@
         "startDate",
         "endDate",
         "state",
-        "weekly"
+        "weekly",
+        "sameSession"
       ],
       "when": {
         "field": "kind",
@@ -11731,13 +12291,13 @@
                   "type": "number"
                 },
                 "roundsText": {
-                  "description": "The rounds as the coach writes them, shown as written: Approx 4-7 rounds, 1-3 rounds depending on time. `rounds` stays the number a set is counted against.",
+                  "description": "The rounds as the coach writes them, shown as written: About 3-5 rounds, 2-4 rounds if time allows. `rounds` stays the number a set is counted against.",
                   "max": 160,
                   "optional": true,
                   "type": "text"
                 },
                 "loading": {
-                  "description": "How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps",
+                  "description": "How the load or reps change across the rounds, shown to everyone: Wave loading: Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 4 reps",
                   "max": 600,
                   "multiline": true,
                   "optional": true,
@@ -11745,7 +12305,6 @@
                 },
                 "items": {
                   "max": 12,
-                  "min": 1,
                   "of": {
                     "def": "item",
                     "type": "use"
@@ -11778,7 +12337,7 @@
                       "type": "text"
                     },
                     "name": {
-                      "description": "The movement's name, shown above it: L sit to planche",
+                      "description": "The movement's name, shown above it: Squat to lunge",
                       "max": 80,
                       "optional": true,
                       "type": "text"
@@ -11813,7 +12372,7 @@
                       "type": "text"
                     },
                     "name": {
-                      "description": "The movement's name, shown above it: L sit to planche",
+                      "description": "The movement's name, shown above it: Squat to lunge",
                       "max": 80,
                       "optional": true,
                       "type": "text"
@@ -12033,7 +12592,7 @@
                   "type": "array"
                 },
                 "note": {
-                  "description": "The coach's wording beside the numbers, which members see: legs as straight as possible",
+                  "description": "The coach's wording beside the numbers, which members see: knees soft",
                   "max": 300,
                   "optional": true,
                   "type": "text"
@@ -12063,7 +12622,7 @@
                   "type": "object"
                 },
                 "rx": {
-                  "description": "The prescription as the coach writes it, shown as written on the wall and to members: 8-12 sec (legs as straight as possible), 3 reps with a 5 sec hold each rep. The sets stay the numbers a set is logged against. Empty: no target shown here (a level that is only a choice of set-up, the movement's own target applying).",
+                  "description": "The prescription as the coach writes it, shown as written on the wall and to members: 20-30 sec (knees soft), 4 reps with a 6 sec hold each rep. The sets stay the numbers a set is logged against. Empty: no target shown here (a level that is only a choice of set-up, the movement's own target applying).",
                   "max": 160,
                   "optional": true,
                   "type": "text"
@@ -12907,6 +13466,13 @@
         "min": 0,
         "step": 1,
         "type": "number"
+      },
+      "replacedBy": {
+        "internal": true,
+        "label": "Replaced by",
+        "readOnly": true,
+        "to": "programs.phase",
+        "type": "relation"
       }
     },
     "icon": "tag",
@@ -12916,6 +13482,7 @@
       "order": 27
     },
     "plural": "Phases",
+    "replacedBy": "replacedBy",
     "seed": {
       "base": {
         "colour": "sky",
@@ -13002,7 +13569,7 @@
                   "type": "array"
                 },
                 "note": {
-                  "description": "The coach's wording beside the numbers, which members see: legs as straight as possible",
+                  "description": "The coach's wording beside the numbers, which members see: knees soft",
                   "max": 300,
                   "optional": true,
                   "type": "text"
@@ -13032,7 +13599,7 @@
                   "type": "object"
                 },
                 "rx": {
-                  "description": "The prescription as the coach writes it, shown as written on the wall and to members: 8-12 sec (legs as straight as possible), 3 reps with a 5 sec hold each rep. The sets stay the numbers a set is logged against. Empty: no target shown here (a level that is only a choice of set-up, the movement's own target applying).",
+                  "description": "The prescription as the coach writes it, shown as written on the wall and to members: 20-30 sec (knees soft), 4 reps with a 6 sec hold each rep. The sets stay the numbers a set is logged against. Empty: no target shown here (a level that is only a choice of set-up, the movement's own target applying).",
                   "max": 160,
                   "optional": true,
                   "type": "text"
@@ -13320,6 +13887,881 @@
       ]
     },
     "titleField": "name"
+  },
+  "programs.libraryitem": {
+    "byHand": {
+      "fields": [
+        "name",
+        "kind",
+        "content"
+      ],
+      "label": "New block"
+    },
+    "description": "A block or a whole session saved to the gym's library, to add to any program. What is added is that program's own from then on: changing the library changes no program.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "kind": {
+        "default": "block",
+        "label": "Kind",
+        "options": [
+          {
+            "label": "Block",
+            "value": "block"
+          },
+          {
+            "label": "Session",
+            "value": "session"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "content": {
+        "description": "Its blocks, written as a program's: one for a block, a session's for a session.",
+        "label": "Blocks",
+        "maxBytes": 131072,
+        "required": true,
+        "schema": {
+          "defs": {
+            "block": {
+              "fields": {
+                "label": {
+                  "description": "A, B, …",
+                  "max": 4,
+                  "min": 1,
+                  "type": "text"
+                },
+                "format": {
+                  "description": "The kind of block and its settings",
+                  "optional": true,
+                  "tag": "kind",
+                  "type": "union",
+                  "variants": {
+                    "amrap": {
+                      "description": "As many rounds as possible in the time",
+                      "fields": {
+                        "minutes": {
+                          "description": "Minutes",
+                          "integer": true,
+                          "max": 180,
+                          "min": 1,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "deathBy": {
+                      "description": "One more rep each minute until the person cannot finish the minute's reps",
+                      "fields": {
+                        "from": {
+                          "description": "Reps in the first minute (one when left out)",
+                          "integer": true,
+                          "max": 50,
+                          "min": 1,
+                          "optional": true,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "everyMinute": {
+                      "description": "Every N minutes on the minute (EMOM, or every 2 or 3 minutes)",
+                      "fields": {
+                        "every": {
+                          "description": "Minutes",
+                          "integer": true,
+                          "max": 10,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "minutes": {
+                          "description": "Minutes in all",
+                          "integer": true,
+                          "max": 180,
+                          "min": 1,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "forTime": {
+                      "description": "Done as fast as possible, with an optional cap",
+                      "fields": {
+                        "cap": {
+                          "description": "The cap in minutes",
+                          "integer": true,
+                          "max": 180,
+                          "min": 1,
+                          "optional": true,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "intervals": {
+                      "description": "Work and rest, round after round (Tabata: 8 of 20 s on and 10 s off)",
+                      "fields": {
+                        "rounds": {
+                          "integer": true,
+                          "max": 100,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "work": {
+                          "description": "Seconds of work",
+                          "integer": true,
+                          "max": 1800,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "rest": {
+                          "description": "Seconds of rest",
+                          "integer": true,
+                          "max": 1800,
+                          "min": 0,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "ladder": {
+                      "description": "Reps that climb (or fall) by a step each round: 1 to 10",
+                      "fields": {
+                        "from": {
+                          "integer": true,
+                          "max": 100,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "to": {
+                          "integer": true,
+                          "max": 100,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "step": {
+                          "integer": true,
+                          "max": 50,
+                          "min": 1,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "practice": {
+                      "description": "Time to practise a skill",
+                      "fields": {
+                        "minutes": {
+                          "description": "Minutes",
+                          "integer": true,
+                          "max": 180,
+                          "min": 1,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "rounds": {
+                      "fields": {
+                        "rounds": {
+                          "integer": true,
+                          "max": 50,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "rest": {
+                          "description": "Seconds of rest after each round",
+                          "integer": true,
+                          "max": 1800,
+                          "min": 0,
+                          "optional": true,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  }
+                },
+                "name": {
+                  "description": "What the block is, beside its letter: Strength, Skill, Core circuit",
+                  "max": 60,
+                  "optional": true,
+                  "type": "text"
+                },
+                "rounds": {
+                  "integer": true,
+                  "max": 50,
+                  "min": 1,
+                  "optional": true,
+                  "type": "number"
+                },
+                "roundsText": {
+                  "description": "The rounds as the coach writes them, shown as written: About 3-5 rounds, 2-4 rounds if time allows. `rounds` stays the number a set is counted against.",
+                  "max": 160,
+                  "optional": true,
+                  "type": "text"
+                },
+                "loading": {
+                  "description": "How the load or reps change across the rounds, shown to everyone: Wave loading: Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 4 reps",
+                  "max": 600,
+                  "multiline": true,
+                  "optional": true,
+                  "type": "text"
+                },
+                "items": {
+                  "max": 12,
+                  "of": {
+                    "def": "item",
+                    "type": "use"
+                  },
+                  "type": "array",
+                  "unique": "label"
+                },
+                "notes": {
+                  "max": 10,
+                  "of": {
+                    "def": "note",
+                    "type": "use"
+                  },
+                  "optional": true,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "item": {
+              "tag": "kind",
+              "type": "union",
+              "variants": {
+                "all": {
+                  "description": "For everyone: one exercise, or several done together",
+                  "fields": {
+                    "label": {
+                      "max": 6,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "name": {
+                      "description": "The movement's name, shown above it: Squat to lunge",
+                      "max": 80,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "exercises": {
+                      "max": 3,
+                      "min": 1,
+                      "of": {
+                        "def": "prescription",
+                        "type": "use"
+                      },
+                      "type": "array"
+                    },
+                    "notes": {
+                      "max": 10,
+                      "of": {
+                        "def": "note",
+                        "type": "use"
+                      },
+                      "optional": true,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "levels": {
+                  "description": "Up to five levels, possibly sparse (only 1 and 5), and optionally exercises for everyone",
+                  "fields": {
+                    "label": {
+                      "max": 6,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "name": {
+                      "description": "The movement's name, shown above it: Squat to lunge",
+                      "max": 80,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "exercises": {
+                      "description": "Done by everyone, whatever level they take",
+                      "max": 3,
+                      "min": 1,
+                      "of": {
+                        "def": "prescription",
+                        "type": "use"
+                      },
+                      "optional": true,
+                      "type": "array"
+                    },
+                    "levels": {
+                      "max": 5,
+                      "min": 1,
+                      "of": {
+                        "def": "level",
+                        "type": "use"
+                      },
+                      "type": "array",
+                      "unique": "level"
+                    },
+                    "notes": {
+                      "max": 10,
+                      "of": {
+                        "def": "note",
+                        "type": "use"
+                      },
+                      "optional": true,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "progression": {
+                  "description": "A progression's levels, each person doing their own: the levels the week covers and the sets for each",
+                  "fields": {
+                    "label": {
+                      "max": 6,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "name": {
+                      "description": "The movement's name, shown above it; left out, the progression's",
+                      "max": 80,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "progression": {
+                      "to": "programs.progression",
+                      "type": "ref"
+                    },
+                    "from": {
+                      "description": "The first level the week covers",
+                      "integer": true,
+                      "max": 12,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "to": {
+                      "description": "The last level the week covers",
+                      "integer": true,
+                      "max": 12,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "levels": {
+                      "description": "The sets for each level. A person at a level with none does the nearest level below's (else the first's)",
+                      "max": 12,
+                      "min": 1,
+                      "of": {
+                        "def": "progressionLevel",
+                        "type": "use"
+                      },
+                      "type": "array",
+                      "unique": "level"
+                    },
+                    "notes": {
+                      "max": 10,
+                      "of": {
+                        "def": "note",
+                        "type": "use"
+                      },
+                      "optional": true,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "level": {
+              "description": "One exercise, several done together, or alternatives",
+              "tag": "mode",
+              "type": "union",
+              "variants": {
+                "alternatives": {
+                  "fields": {
+                    "level": {
+                      "integer": true,
+                      "max": 5,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "exercises": {
+                      "max": 3,
+                      "min": 2,
+                      "of": {
+                        "def": "prescription",
+                        "type": "use"
+                      },
+                      "type": "array"
+                    },
+                    "notes": {
+                      "max": 10,
+                      "of": {
+                        "def": "note",
+                        "type": "use"
+                      },
+                      "optional": true,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "one": {
+                  "fields": {
+                    "level": {
+                      "integer": true,
+                      "max": 5,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "exercise": {
+                      "def": "prescription",
+                      "type": "use"
+                    },
+                    "notes": {
+                      "max": 10,
+                      "of": {
+                        "def": "note",
+                        "type": "use"
+                      },
+                      "optional": true,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "together": {
+                  "fields": {
+                    "level": {
+                      "integer": true,
+                      "max": 5,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "exercises": {
+                      "max": 3,
+                      "min": 2,
+                      "of": {
+                        "def": "prescription",
+                        "type": "use"
+                      },
+                      "type": "array"
+                    },
+                    "notes": {
+                      "max": 10,
+                      "of": {
+                        "def": "note",
+                        "type": "use"
+                      },
+                      "optional": true,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "note": {
+              "description": "For coaches only unless marked as shown to members",
+              "fields": {
+                "text": {
+                  "max": 800,
+                  "min": 1,
+                  "multiline": true,
+                  "type": "text"
+                },
+                "members": {
+                  "description": "Shown to members",
+                  "optional": true,
+                  "type": "boolean"
+                }
+              },
+              "private": {
+                "unless": "members"
+              },
+              "type": "object"
+            },
+            "prescription": {
+              "fields": {
+                "exercise": {
+                  "to": "programs.exercise",
+                  "type": "ref"
+                },
+                "sets": {
+                  "max": 12,
+                  "min": 1,
+                  "of": {
+                    "def": "set",
+                    "type": "use"
+                  },
+                  "type": "array"
+                },
+                "note": {
+                  "description": "The coach's wording beside the numbers, which members see: knees soft",
+                  "max": 300,
+                  "optional": true,
+                  "type": "text"
+                },
+                "eachSide": {
+                  "description": "Done on each side: 8 each side",
+                  "optional": true,
+                  "type": "boolean"
+                },
+                "byRound": {
+                  "description": "In a rounds block, changed by round: one set a round (R1, R2, R3). Left out, its one set is done every round",
+                  "optional": true,
+                  "type": "boolean"
+                },
+                "coachNote": {
+                  "description": "For coaches only: never read by a member or shown on a screen",
+                  "fields": {
+                    "text": {
+                      "max": 600,
+                      "min": 1,
+                      "multiline": true,
+                      "type": "text"
+                    }
+                  },
+                  "optional": true,
+                  "private": true,
+                  "type": "object"
+                },
+                "rx": {
+                  "description": "The prescription as the coach writes it, shown as written on the wall and to members: 20-30 sec (knees soft), 4 reps with a 6 sec hold each rep. The sets stay the numbers a set is logged against. Empty: no target shown here (a level that is only a choice of set-up, the movement's own target applying).",
+                  "max": 160,
+                  "optional": true,
+                  "type": "text"
+                }
+              },
+              "type": "object"
+            },
+            "progressionLevel": {
+              "fields": {
+                "level": {
+                  "description": "The progression's level, 1 its first",
+                  "integer": true,
+                  "max": 12,
+                  "min": 1,
+                  "type": "number"
+                },
+                "sets": {
+                  "max": 12,
+                  "min": 1,
+                  "of": {
+                    "def": "set",
+                    "type": "use"
+                  },
+                  "type": "array"
+                },
+                "rx": {
+                  "description": "The target as the coach writes it, shown as written: 3 x 10 s clean",
+                  "max": 160,
+                  "optional": true,
+                  "type": "text"
+                },
+                "note": {
+                  "description": "The coach's wording beside the numbers",
+                  "max": 300,
+                  "optional": true,
+                  "type": "text"
+                }
+              },
+              "type": "object"
+            },
+            "set": {
+              "description": "One set's target",
+              "tag": "kind",
+              "type": "union",
+              "variants": {
+                "distance": {
+                  "fields": {
+                    "metres": {
+                      "integer": true,
+                      "max": 100000,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "load": {
+                      "description": "Kilograms, added to the body",
+                      "max": 1000,
+                      "min": 0,
+                      "optional": true,
+                      "step": 0.25,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rest": {
+                      "description": "Seconds of rest after the set",
+                      "integer": true,
+                      "max": 1800,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "hold": {
+                  "fields": {
+                    "seconds": {
+                      "description": "Each hold",
+                      "integer": true,
+                      "max": 600,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "holds": {
+                      "description": "Holds in the set (one when left out)",
+                      "integer": true,
+                      "max": 10,
+                      "min": 2,
+                      "optional": true,
+                      "type": "number"
+                    },
+                    "load": {
+                      "description": "Kilograms, added to the body",
+                      "max": 1000,
+                      "min": 0,
+                      "optional": true,
+                      "step": 0.25,
+                      "type": "number"
+                    },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rest": {
+                      "description": "Seconds of rest after the set",
+                      "integer": true,
+                      "max": 1800,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "max": {
+                  "description": "As many as the person can: reps, or as long as they can",
+                  "fields": {
+                    "of": {
+                      "options": [
+                        "reps",
+                        "time"
+                      ],
+                      "type": "choice"
+                    },
+                    "load": {
+                      "description": "Kilograms, added to the body",
+                      "max": 1000,
+                      "min": 0,
+                      "optional": true,
+                      "step": 0.25,
+                      "type": "number"
+                    },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rest": {
+                      "description": "Seconds of rest after the set",
+                      "integer": true,
+                      "max": 1800,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "reps": {
+                  "fields": {
+                    "reps": {
+                      "integer": true,
+                      "max": 999,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "repsMax": {
+                      "description": "The top of a range: 8 to 12",
+                      "integer": true,
+                      "max": 999,
+                      "min": 1,
+                      "optional": true,
+                      "type": "number"
+                    },
+                    "load": {
+                      "description": "Kilograms, added to the body",
+                      "max": 1000,
+                      "min": 0,
+                      "optional": true,
+                      "step": 0.25,
+                      "type": "number"
+                    },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "tempo": {
+                      "chars": "0123456789X",
+                      "description": "Four characters, down-pause-up-pause: 32X1",
+                      "max": 4,
+                      "min": 4,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "rest": {
+                      "description": "Seconds of rest after the set",
+                      "integer": true,
+                      "max": 1800,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "time": {
+                  "fields": {
+                    "seconds": {
+                      "integer": true,
+                      "max": 7200,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "load": {
+                      "description": "Kilograms, added to the body",
+                      "max": 1000,
+                      "min": 0,
+                      "optional": true,
+                      "step": 0.25,
+                      "type": "number"
+                    },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rest": {
+                      "description": "Seconds of rest after the set",
+                      "integer": true,
+                      "max": 1800,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "root": {
+            "fields": {
+              "blocks": {
+                "max": 10,
+                "of": {
+                  "def": "block",
+                  "type": "use"
+                },
+                "type": "array",
+                "unique": "label"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "savedBy": {
+        "label": "Saved by (coach)",
+        "type": "user"
+      },
+      "savedByName": {
+        "label": "Saved by",
+        "snapshotOf": "savedBy",
+        "type": "text"
+      }
+    },
+    "icon": "library",
+    "indexes": [
+      [
+        "kind"
+      ]
+    ],
+    "label": "Library item",
+    "place": {
+      "key": "programs",
+      "order": 29
+    },
+    "plural": "Library",
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "kind",
+          "name"
+        ]
+      }
+    ]
   },
   "programs.log": {
     "customer": {

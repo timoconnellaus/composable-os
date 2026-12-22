@@ -20,6 +20,8 @@ export function timesheets(waiting: Waiting | undefined) {
     string,
     { name: string; entries: number; worked: number; rostered: number; last: string }
   >();
+  // A shift may hold several entries (a morning and an afternoon): its rostered time counts once.
+  const counted = new Set<string>();
   for (const item of waiting?.items ?? []) {
     const p = people.get(item.account) ?? {
       name: item.name,
@@ -33,7 +35,13 @@ export function timesheets(waiting: Waiting | undefined) {
       p.worked += item.entry.minutes ?? 0;
       if (item.entry.localDate > p.last) p.last = item.entry.localDate;
     }
-    if (item.shift) p.rostered += span(item.shift.startsAt, item.shift.endsAt);
+    const shift = item.shift
+      ? `${item.account}\u0000${item.shift.object}\u0000${item.shift.id}`
+      : "";
+    if (item.shift && !counted.has(shift)) {
+      counted.add(shift);
+      p.rostered += span(item.shift.startsAt, item.shift.endsAt);
+    }
     people.set(item.account, p);
   }
   const tolerance = waiting?.tolerance ?? 0;

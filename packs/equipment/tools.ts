@@ -44,9 +44,42 @@ const ITEM_STATES = ["in_service", "out_of_service", "retired"] as const;
 const FAULT_STATES = ["reported", "acknowledged", "fixed", "not_a_fault", "duplicate"] as const;
 const SEVERITIES = ["safety_risk", "not_working", "worn"] as const;
 
-/** A date (YYYY-MM-DD) on or after the day of `at`: under warranty on that day. */
-const coversDay = (until: string | null, at: string | null | undefined) =>
-  until !== null && typeof at === "string" && at.length >= 10 && until >= at.slice(0, 10);
+/**
+ * The organisation's time zone (its general settings), UTC when it names none: a day in this pack
+ * (a warranty's last day, the day an item was retired) is the business's own, never UTC's.
+ */
+async function businessZone(ctx: ExtensionContext): Promise<string> {
+  const { timezone } = await ctx.ops.call<{ timezone?: string | null }>("settings.get", {});
+  return timezone || "UTC";
+}
+
+/**
+ * A moment's calendar date (YYYY-MM-DD) in a zone; UTC's when the zone is not one the runtime
+ * knows, and "" when the moment is not a time.
+ */
+function dateIn(at: string | Date, zone: string): string {
+  const when = at instanceof Date ? at : new Date(at);
+  if (Number.isNaN(when.getTime())) return "";
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(when);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  } catch {
+    return when.toISOString().slice(0, 10);
+  }
+}
+
+/** A date (YYYY-MM-DD) on or after the day of `at` in `zone`: under warranty on that day. */
+const coversDay = (until: string | null, at: string | null | undefined, zone: string) => {
+  if (until === null || typeof at !== "string") return false;
+  const day = dateIn(at, zone);
+  return day !== "" && until >= day;
+};
 
 const staffOf = (ctx: ExtensionContext) => (ctx.caller?.kind === "staff" ? ctx.caller : null);
 
@@ -243,7 +276,8 @@ export const item = defineTool({
     const record = await readItem(ctx, input.itemId);
     const v = record.values;
     const supplierId = text(v.supplier);
-    const [supplier, faults] = await Promise.all([
+    const [zone, supplier, faults] = await Promise.all([
+      businessZone(ctx),
       supplierId
         ? ctx.ops
             .call<{ rows: { name: unknown }[] }>("query.sql", {
@@ -294,7 +328,7 @@ export const item = defineTool({
         reportedByName: text(f.values.reportedByName),
         closedWhy: text(f.values.closedWhy),
         reportedAt: f.createdAt ?? null,
-        underWarranty: coversDay(warrantyUntil, f.createdAt),
+        underWarranty: coversDay(warrantyUntil, f.createdAt, zone),
       })),
     };
   },
@@ -491,6 +525,8 @@ async function reportHandler(
   const underWarranty = coversDay(
     text(after?.values.warrantyUntil),
     fault.createdAt ?? new Date().toISOString(),
+    // The fault is recorded: a zone that cannot be read never fails the report.
+    await businessZone(ctx).catch(() => "UTC"),
   );
   const failed =
     input.takeOut && !out.moved
@@ -688,7 +724,8 @@ export const retire = defineTool({
       });
     }
     const before = text(now.values.notes);
-    const line = `Retired ${new Date().toISOString().slice(0, 10)}: ${input.reason}`;
+    // The day it was retired is the business's own (a morning in Sydney is still yesterday in UTC).
+    const line = `Retired ${dateIn(new Date(), await businessZone(ctx))}: ${input.reason}`;
     try {
       // From the state just read (ADR 0437): a move made meanwhile is refused, never overwritten.
       await ctx.ops.call("record.update", {
@@ -752,6 +789,14 @@ export const triage = defineTool({
     });
     const from = text(fault.values.state) ?? "";
     const to = TRIAGE_TO[input.action];
+    // Every close says why, in this call: a note left when it was acknowledged is on the fault
+    // already and would meet the host's rule, so a close could otherwise say nothing.
+    if (to !== "acknowledged" && !input.why) {
+      throw new OpsCallError("invalid_input", "Say why the fault is closed", {
+        reason: "why_required",
+        field: "why",
+      });
+    }
     // Which moves a fault may make, and that a close says why, are the host's (index.ts): a
     // closed fault, or a close without why, is refused by it and the refusal passed on.
     try {

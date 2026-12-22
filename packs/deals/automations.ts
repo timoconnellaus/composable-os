@@ -31,11 +31,12 @@ LIMIT ${STALLED_BATCH}`;
 const DAY_MS = 86_400_000;
 const isoDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
-/** The period a schedule run is for (`2026-11-05` or `2026-11-05T08:00`) as epoch ms. */
-function periodMs(period: string | undefined): number {
-  const parsed = period ? Date.parse(period.length === 10 ? `${period}T00:00:00Z` : period) : NaN;
-  return Number.isNaN(parsed) ? Date.now() : parsed;
-}
+/**
+ * The day a schedule run is for. Its period (`2026-11-05` or `2026-11-05T08:00`) is the
+ * business's own date and hour with no zone, so it names a day and never an instant.
+ */
+const periodDay = (period: string | undefined) =>
+  period && /^\d{4}-\d{2}-\d{2}/.test(period) ? period.slice(0, 10) : isoDate(Date.now());
 
 export const stalledDeal = defineAutomation({
   label: "Stalled deal follow-up",
@@ -55,7 +56,9 @@ export const stalledDeal = defineAutomation({
   async run(event, step, ctx) {
     // One step: a retry re-reads, so deals that already got their task are skipped.
     return step.do("createFollowUps", async () => {
-      const since = new Date(periodMs(event.period) - STALLED_DAYS * DAY_MS).toISOString();
+      // From the moment the run happens: the period's hour read as UTC is out by the business's
+      // offset, which gave a deal its follow-up up to half a day early or late.
+      const since = new Date(Date.now() - STALLED_DAYS * DAY_MS).toISOString();
       const { rows } = await ctx.ops.call<{
         rows: { id: string; name: string; owner: string | null }[];
       }>("query.sql", { sql: STALLED_SQL, params: [since], maxRows: STALLED_BATCH });
@@ -64,7 +67,7 @@ export const stalledDeal = defineAutomation({
         const task = await ctx.ops.call<{ id?: string }>("task.create", {
           title: `${FOLLOW_UP_PREFIX} ${deal.name}`,
           notes: `No changes or activity on this deal for ${STALLED_DAYS} days.`,
-          dueAt: isoDate(periodMs(event.period)),
+          dueAt: periodDay(event.period),
           assigneeId: deal.owner,
           links: [{ object: "deals.deal", id: deal.id }],
         });
