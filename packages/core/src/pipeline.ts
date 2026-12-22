@@ -32,6 +32,7 @@ import { allowsAudience, isOpenOutside } from "./audiences.ts";
 import { eventOriginOf, isBulkOperation, recordEventMessages } from "./automations/events.ts";
 import type { TestSimulation } from "./automations/simulate.ts";
 import type { AutomationQueueMessage } from "./automations/types.ts";
+import { isBuildOperation } from "./build/tools.ts";
 import { checkCarriedClock } from "./carried-clock.ts";
 import { inDatabaseScope } from "./client-scope.ts";
 import { contentGenerationWrites } from "./content/cache.ts";
@@ -118,6 +119,7 @@ import {
 } from "./pipeline/dry-run.ts";
 import { invokeOutside, isOutside } from "./pipeline/outside.ts";
 import { ACTORS, staffPrincipal } from "./principals.ts";
+import { BUILD_OFF_MESSAGE, productHasBuild } from "./product.ts";
 import { touchesPersonApproves } from "./records/person-approves.ts";
 import { ALWAYS_REVIEWED_PUBLISHERS } from "./records/publish.ts";
 import { resolveInputFilter } from "./relative.ts";
@@ -277,6 +279,12 @@ async function invokeOnce<O extends AnyOperation>(
   // customers too is tool-only for them alone (ADR 0414): staff call it directly.
   if (op.toolOnly && !isOpenOutside(op) && !(ctx.actor === "extension" && ctx.extension?.tool)) {
     throw new UnknownOperationError(op.name);
+  }
+  // Build is the product's to turn off (ADR 1420): then every `build.*` operation is refused here,
+  // for every caller, before its input is looked at. Saved views and dashboards (view.*,
+  // dashboard.*) are not Build's: a person and the Assistant call them as before.
+  if (isBuildOperation(op.name) && !productHasBuild()) {
+    throw new ForbiddenError(BUILD_OFF_MESSAGE, { rule: "product_build_off" });
   }
   const parsed = op.input.safeParse(rawInput);
   // A staff account with a pack role (ADR 0436) may call only what the role lists. Read from the

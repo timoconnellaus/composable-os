@@ -480,9 +480,10 @@ export function scriptedAssistant(body: ChatRequestBody): ScriptedReply {
     });
   }
 
-  // A request to change the app's design goes to Build (stage 87, ADR 1090).
+  // A request to change the app's design goes to Build (stage 87, ADR 1090), where the
+  // instructions name it: a business whose product turns Build off is told of none (ADR 1420).
   const setup = /^(?:please )?change the design:?\s+(.+)$/i.exec(text)?.[1];
-  if (setup) {
+  if (setup && system.includes("[Open Build]")) {
     return withReasoning({
       content: `That's a change to how your app is designed, so the builder makes it: [Open Build](/build?ask=${encodeURIComponent(setup)}).`,
     });
