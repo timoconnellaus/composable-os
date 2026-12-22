@@ -1264,8 +1264,10 @@ describe("streams", () => {
       ctx: InvocationContext | OutsideInvocationContext = staff(),
     ) => run<Record<string, unknown>>("x.bookings.closeGym", input, ctx);
     const today = new Date().toISOString().slice(0, 10);
-    // A week ahead, in UTC so the test reads its date plainly.
-    const starts = Date.now() + 7 * DAY;
+    // Five days ahead, in UTC so the test reads its date plainly: inside the booking window, and
+    // clear of the closure another test here makes six days ahead by Sydney's date (UTC's sixth
+    // or seventh day).
+    const starts = Date.now() + 5 * DAY;
     const date = new Date(starts).toISOString().slice(0, 10);
     const klass = await create(CLASS, {
       classType,
