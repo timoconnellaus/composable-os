@@ -37,6 +37,7 @@ const VIEWS: readonly OrdersView[] = ["all", "overdue", "paid-late"];
 const ANY = "any";
 
 export const Route = createFileRoute("/_app/orders/")({
+  staticData: { pageWidth: "wide" },
   validateSearch: (search: Record<string, unknown>): { view?: OrdersView } =>
     VIEWS.includes(search.view as OrdersView) && search.view !== "all"
       ? { view: search.view as OrdersView }
@@ -66,7 +67,6 @@ function OrdersPage() {
   return (
     <PageLayout
       title="Orders"
-      width="lg"
       description="What buyers have ordered and paid. Payments are taken on the payment provider's own page."
       tabs={
         <Tabs

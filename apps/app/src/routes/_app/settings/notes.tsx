@@ -34,6 +34,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/notes")({
+  staticData: { pageWidth: "narrow" },
   component: NotesSettingsPage,
 });
 
@@ -76,7 +77,6 @@ function NotesSettingsPage() {
   return (
     <PageLayout
       title="Notes"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="The kinds of note staff write about a client: each with its template, who reads a note of it at first, and the tightest it may never go below."
     >

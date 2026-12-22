@@ -18,6 +18,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/integrations")({
+  staticData: { pageWidth: "standard" },
   component: IntegrationsPage,
 });
 
@@ -72,7 +73,6 @@ function IntegrationsPage() {
   return (
     <PageLayout
       title="Integrations"
-      width="lg"
       back={{ to: "/settings", label: "Settings" }}
       description="Connect your mailbox, calendar and other services. Agents reach them only through the resources you add, outbound actions wait in Approvals, and you choose what syncs here."
       actions={

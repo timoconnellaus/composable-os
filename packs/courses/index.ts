@@ -540,6 +540,7 @@ export default defineExtension({
       label: "Builder",
       block: "courses-builder",
       export: "CourseBuilder",
+      width: "wide",
       writes: ["courses.course"],
       record: { object: "courses.course", as: "courseId", tab: "content" },
     },

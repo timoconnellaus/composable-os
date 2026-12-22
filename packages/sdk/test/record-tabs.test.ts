@@ -110,6 +110,7 @@ describe("named record tabs (ADR 1000)", () => {
           label: "What they hold",
           block: "desk-holdings",
           export: "Holdings",
+          width: "standard",
           opens: ["holdings"],
           record: { object: "person", as: "personId", tab: "overview" },
         },

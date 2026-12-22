@@ -23,6 +23,7 @@ import { formatDateTime } from "#/lib/format";
 import { useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/agreements/acceptances")({
+  staticData: { pageWidth: "narrow" },
   component: AcceptancesPage,
 });
 
@@ -69,7 +70,6 @@ function AcceptancesPage() {
   return (
     <PageLayout
       title="Acceptances"
-      width="md"
       back={{ to: "/settings/agreements", label: "Agreements" }}
       description="Who still has to agree to what, and everything people agreed to."
     >

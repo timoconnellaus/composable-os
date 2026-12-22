@@ -64,7 +64,10 @@ import { CacheSection } from "#/components/settings/cache-section";
 import { JudgeSection } from "#/components/settings/judge-section";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/settings/ai")({ component: AiSettingsPage });
+export const Route = createFileRoute("/_app/settings/ai")({
+  staticData: { pageWidth: "narrow" },
+  component: AiSettingsPage,
+});
 
 type Settings = CoreOutput<"ai.settings">;
 type Role = Settings["roles"][number];
@@ -160,7 +163,6 @@ function AiSettingsPage() {
   return (
     <PageLayout
       title="AI"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="Which model each AI feature uses, providers, usage and search by meaning."
     >

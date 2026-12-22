@@ -1157,6 +1157,7 @@ export default defineExtension({
       label: "Work orders",
       block: "jobs-work-orders",
       export: "WorkOrders",
+      width: "wide",
       place: { key: "jobs", order: 5 },
       opens: ["jobSummary"],
     },

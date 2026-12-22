@@ -37,6 +37,7 @@ import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/adjudicator")({
+  staticData: { pageWidth: "narrow" },
   component: AdjudicatorPage,
 });
 
@@ -64,7 +65,6 @@ function AdjudicatorPage() {
   return (
     <PageLayout
       title="Policy adjudicator"
-      width="lg"
       back={{ to: "/settings", label: "Settings" }}
       description="An AI reviewer that judges changes waiting for approval against your written policy. Its verdicts are shown to approvers only, never to the agent that asked."
     >

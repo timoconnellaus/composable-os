@@ -80,6 +80,7 @@ import { callOp, OperationCallError } from "#/lib/operations";
 import { errorMessage, opKey, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/people/$id")({
+  staticData: { pageWidth: "standard" },
   // A tab key (`payments`), or a value from before named tabs, which opens the tab holding it.
   validateSearch: (search: Record<string, unknown>): { tab?: string } =>
     isRecordTabValue(search.tab) ? { tab: search.tab } : {},

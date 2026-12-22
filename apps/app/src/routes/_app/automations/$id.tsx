@@ -43,6 +43,7 @@ interface AutomationSearch {
 }
 
 export const Route = createFileRoute("/_app/automations/$id")({
+  staticData: { pageWidth: "standard" },
   validateSearch: (search: Record<string, unknown>): AutomationSearch => ({
     ...(TABS.includes(search.tab as Tab) && search.tab !== "overview"
       ? { tab: search.tab as Exclude<Tab, "overview"> }

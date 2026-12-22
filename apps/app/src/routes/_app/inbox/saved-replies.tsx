@@ -31,7 +31,10 @@ import { CHANNEL_LABELS, type ConversationChannel } from "#/components/inbox/lab
 import { PageLayout } from "#/components/layout/page-layout";
 import { errorMessage, useInfiniteOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/inbox/saved-replies")({ component: SavedRepliesPage });
+export const Route = createFileRoute("/_app/inbox/saved-replies")({
+  staticData: { pageWidth: "narrow" },
+  component: SavedRepliesPage,
+});
 
 type SavedReply = CoreOutput<"savedReply.list">["items"][number];
 type Scope = "all" | "shared" | "mine";
@@ -54,7 +57,7 @@ function SavedRepliesPage() {
   // Saved replies are for those who work the inbox: a viewer reads it and has none.
   if (!works) {
     return (
-      <PageLayout title="Saved replies" width="md" back={{ to: "/inbox", label: "Inbox" }}>
+      <PageLayout title="Saved replies" back={{ to: "/inbox", label: "Inbox" }}>
         <NoInboxAccess what="saved replies" />
       </PageLayout>
     );
@@ -63,7 +66,6 @@ function SavedRepliesPage() {
   return (
     <PageLayout
       title="Saved replies"
-      width="md"
       back={{ to: "/inbox", label: "Inbox" }}
       description={
         isAdmin

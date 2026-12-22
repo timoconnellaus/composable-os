@@ -10,8 +10,9 @@
 // id and its links (where its pack's screens and a record's page are, stage 96 step 7). Each screen is wrapped in an error boundary, so one that throws leaves the shell standing.
 // When a screen closes, everything its client read or sent is forgotten (`forgetScreen`).
 
-import { OWN_HEADER, SCREENS } from "virtual:cos-screens";
+import { OWN_HEADER, SCREEN_WIDTHS, SCREENS } from "virtual:cos-screens";
 import type { HookCalls, ScreenLinks } from "@composable-os/client";
+import type { PageWidth } from "@composable-os/ui/components/page-layout";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   type QueryClient,
@@ -186,6 +187,29 @@ export const isBuiltScreen = (pack: string, key: string) =>
  */
 export const drawsOwnHeader = (pack: string, key: string) =>
   pack !== "core" && OWN_HEADER.includes(`${pack}/${key}`);
+
+/** Core's own screens' page widths, as a pack's manifest gives its screens'. */
+const CORE_SCREEN_WIDTHS: Readonly<Record<string, PageWidth>> = {
+  // Sign at the desk: a form.
+  desk: "narrow",
+};
+
+/**
+ * A screen's page width (docs/screen-standards.md, "Page widths"; ADR 1316): a pack's screen says
+ * it in its manifest (`width`), and the build refuses one that says none (screens-plugin.ts). A
+ * screen this build does not hold draws "not found", at the standard width.
+ */
+export function screenWidth(pack: string, key: string): PageWidth {
+  const width =
+    pack === "core"
+      ? Object.hasOwn(CORE_SCREEN_WIDTHS, key)
+        ? CORE_SCREEN_WIDTHS[key]
+        : undefined
+      : Object.hasOwn(SCREEN_WIDTHS, `${pack}/${key}`)
+        ? SCREEN_WIDTHS[`${pack}/${key}`]
+        : undefined;
+  return width ?? "standard";
+}
 
 /** One of core's screens, loaded when shown, in the same boundary as a pack's. */
 function CoreScreenView({ screen }: { screen: MyScreen }) {

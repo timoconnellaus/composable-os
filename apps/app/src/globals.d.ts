@@ -17,6 +17,8 @@ declare module "virtual:cos-screens" {
   >;
   /** The screens that draw their own page header (`<pack>/<screen>`): the page draws none. */
   export const OWN_HEADER: readonly string[];
+  /** Each screen's page width as its pack's manifest gives it, by `<pack>/<screen>` (ADR 1316). */
+  export const SCREEN_WIDTHS: Readonly<Record<string, "wide" | "standard" | "narrow">>;
   /** Every pack's hooks factory by pack id, for the development page (`/blocks`). */
   export const PACK_HOOKS: Readonly<
     Record<

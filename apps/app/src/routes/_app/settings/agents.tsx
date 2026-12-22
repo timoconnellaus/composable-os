@@ -21,7 +21,10 @@ import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/settings/agents")({ component: AgentsPage });
+export const Route = createFileRoute("/_app/settings/agents")({
+  staticData: { pageWidth: "narrow" },
+  component: AgentsPage,
+});
 
 type Settings = CoreOutput<"agent.settings">;
 type LimitKey = Exclude<keyof Settings, "defaults">;
@@ -198,7 +201,7 @@ function AgentsPage() {
       title="Agents"
       description="Longer work your assistant hands off, so you can keep chatting."
     >
-      <div className="grid max-w-3xl gap-4">
+      <div className="grid gap-4">
         <ProfilesCard />
         {admin && settings.data && <LimitsCard settings={settings.data} />}
         {admin && <ThresholdCard />}

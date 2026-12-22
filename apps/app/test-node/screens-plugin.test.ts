@@ -38,7 +38,7 @@ function fixture(files: Record<string, string>): string {
   temps.push(root);
   const all: Record<string, string> = {
     "packs/desk/package.json": JSON.stringify({ name: "fixture", version: "0.1.0" }),
-    "packs/desk/index.ts": `export default { id: "desk", screens: { front: { label: "Front", block: "desk-front", export: "FrontDesk", opens: ["day"] } } };`,
+    "packs/desk/index.ts": `export default { id: "desk", screens: { front: { label: "Front", block: "desk-front", export: "FrontDesk", width: "narrow", opens: ["day"] } } };`,
     "packs/desk/client/index.ts":
       "export function createDeskHooks() { return {}; }\nexport const DESK_HOOKS_CALL = {};\n",
     "packs/desk/blocks/desk-front/block.json": JSON.stringify({
@@ -151,6 +151,16 @@ describe("the screens registry (ADR 0660)", () => {
     expect(registrySource(screens)).toContain(`export const OWN_HEADER = ${JSON.stringify(own)};`);
   });
 
+  it("gives each screen's page width from its manifest, one of the three (ADR 1316)", async () => {
+    const screens = await resolveScreens(ROOT);
+    const width = (id: string) => screens.find((s) => `${s.pack}/${s.key}` === id)?.width;
+    expect(width("bookings/timetable")).toBe("wide");
+    expect(width("rostering/home")).toBe("standard");
+    expect(width("rostering/settings")).toBe("narrow");
+    for (const s of screens) expect(["wide", "standard", "narrow"], s.key).toContain(s.width);
+    expect(registrySource(screens)).toContain('"bookings/timetable":"wide"');
+  });
+
   it("the admin's source names no pack: the registry is generated (criterion 10)", () => {
     // No file of the app imports a pack: its blocks and hooks come from the generated registry.
     const files = (dir: string): string[] =>
@@ -190,8 +200,21 @@ describe("the screens registry (ADR 0660)", () => {
   });
 
   it("fails on a declared screen whose block or export is missing (criterion 9)", async () => {
-    const declared = { pack: "desk", key: "front", block: "desk-front", export: "FrontDesk" };
+    const declared = {
+      pack: "desk",
+      key: "front",
+      block: "desk-front",
+      export: "FrontDesk",
+      width: "narrow",
+    };
     expect(resolveScreen(fixture({}), declared).file).toMatch(/front\.tsx$/);
+    // A screen says its page width (ADR 1316): one that says none, or another word, fails the build.
+    expect(() => resolveScreen(fixture({}), { ...declared, width: "" })).toThrow(
+      "Screen desk/front: its manifest names no page width",
+    );
+    expect(() => resolveScreen(fixture({}), { ...declared, width: "fluid" })).toThrow(
+      "names no page width",
+    );
     expect(() => resolveScreen(fixture({}), { ...declared, block: "desk-gone" })).toThrow(
       "Screen desk/front: no block desk-gone",
     );

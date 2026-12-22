@@ -42,6 +42,42 @@ used).
 - **Before a place is built or rebuilt,** its screens get a short "what good looks like", written
   from these standards and agreed with the owner.
 
+## Page widths
+
+A page has one of three widths, by its kind ([ADR 1316](adr/1316-three-page-widths.md), agreed
+2026-12-22). There is no fourth, and a page's width does not change with its tab or its state.
+
+- **Wide** fills the window, with no cap on any screen.
+- **Standard** is centred, at most 1280 px.
+- **Narrow** is centred, at most 768 px.
+- On a phone all three are the full width with 16 px of padding.
+
+| Kind of page | Width |
+| --- | --- |
+| A table or a list (People, Orders, Automations, Tasks, a library) | Wide |
+| A board | Wide |
+| A timetable or a calendar | Wide |
+| A roster | Wide |
+| A builder or an editor | Wide |
+| A record page (a person, an organisation, a pack's record) | Standard |
+| A dashboard, and Today | Standard |
+| A detail page (an order, a subscription, an automation, a conversation) | Standard |
+| A settings page that is mainly a table (Users, Audit log, Integrations) | Standard |
+| Any other settings or set-up page | Narrow |
+| A form or a wizard | Narrow |
+| A feed (Inbox, Notifications, Activity, Approvals) | Narrow |
+| A public page (Enrol, Order, Accept, Desk) | Narrow |
+
+- **A page says its width once.** A page in the shell says it on its route
+  (`staticData: { pageWidth }`); a pack's screen says it in the pack's manifest
+  (`screens.<key>.width`). The page frame (`PageLayout`) applies it to the header, the body and
+  the save bar, and the loading page takes the same one.
+- **No width is written by hand.** A page outside the frame takes `pageWidthClass` from
+  `packages/ui`. `pnpm lint` refuses a column centred at a `max-w-*` of its own in the app or a
+  web block (`scripts/check-page-widths.mjs`).
+- **A PR that adds a page names its width** beside its kind.
+- **A design shows the page at 1440 px or wider** as well as at 1024 px.
+
 ## 1. A library: things you keep and pick from
 
 The exercise bank, shop items, courses, procedures, forms, equipment, membership plans.

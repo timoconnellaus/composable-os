@@ -7,6 +7,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/dashboards/$id")({
+  staticData: { pageWidth: "standard" },
   validateSearch: validateFiltersSearch,
   component: DashboardRoute,
 });

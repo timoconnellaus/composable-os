@@ -24,6 +24,7 @@ import { callOp } from "#/lib/operations";
 import { errorMessage, invalidateOps, preloadOp, useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/dashboards/")({
+  staticData: { pageWidth: "narrow" },
   // The list, read on hover (in the browser): the page opens with it (ADR 1250).
   loader: ({ context }) => preloadOp(context.queryClient, "dashboard.list", {}),
   component: DashboardsPage,
@@ -35,7 +36,6 @@ function DashboardsPage() {
   return (
     <PageLayout
       title="Dashboards"
-      width="lg"
       count={
         <PageCount value={list.data?.items.length} isPending={list.isPending} noun="dashboards" />
       }
