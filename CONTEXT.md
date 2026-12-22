@@ -14,8 +14,8 @@ _Avoid_: framework, engine
 What one kind of business runs, built once in code (stage 81, ADR 1002, as built): "the gym
 product" is one definition, `products/<id>/product.ts` (`defineProduct`, `@composable-os/products`),
 and every client of that kind runs it. It holds its **packs**, its **menu** (stage 79's places,
-tabs, each role's menu, record tabs and Settings by place, ADR 1000) and its **words** (its
-**glossary**, ADR 1400); stage 91
+tabs, each role's menu, record tabs and Settings by place, ADR 1000) and its **words** (a
+glossary of the platform's terms, ADR 1400); stage 91
 (ADR 1160) adds its **product setup**, the switchable parts it turns on (`features`), the order of
 its objects' bindings (`bindings`), a demo dataset and **scenarios**; its staff `theme` (ADR 1041 as
 amended 2026-12-11: a mode of the library's Brand, `Gym` or `Tradies`, never a client's own brand)
