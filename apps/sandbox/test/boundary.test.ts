@@ -156,12 +156,13 @@ describe("the host role's Lambda permissions", () => {
       ["change a function (UpdateFunctionConfiguration acme-staging-sandbox-gym)", true],
       ["create a function (CreateFunction acme-staging-sandbox-cos-boundary-check)", true],
     ]);
-    // Dry runs only, at the published versions: nothing ran and nothing changed.
-    expect(seen.filter((s) => s.startsWith("POST") && s.includes("/invocations"))).toEqual([
-      "POST /2015-03-31/functions/acme-staging-sandbox-gym/invocations?Qualifier=3 DryRun",
-      "POST /2015-03-31/functions/acme-staging-checks/invocations?Qualifier=2 DryRun",
-      "POST /2015-03-31/functions/acme-live-sandbox-gym/invocations DryRun",
+    // Dry runs only, at the published versions: nothing ran and nothing changed. The calls go
+    // out together, so they arrive in any order (the items above keep theirs).
+    expect(seen.filter((s) => s.startsWith("POST") && s.includes("/invocations")).sort()).toEqual([
       "POST /2015-03-31/functions/acme-live-checks/invocations DryRun",
+      "POST /2015-03-31/functions/acme-live-sandbox-gym/invocations DryRun",
+      "POST /2015-03-31/functions/acme-staging-checks/invocations?Qualifier=2 DryRun",
+      "POST /2015-03-31/functions/acme-staging-sandbox-gym/invocations?Qualifier=3 DryRun",
     ]);
   });
 
