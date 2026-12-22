@@ -12,6 +12,7 @@
     "x.jobs.moveVisit",
     "x.jobs.cancelVisit",
     "x.jobs.assignCrew",
+    "x.jobs.assignCrewTeam",
     "x.jobs.removeCrew",
     "x.jobs.bookDays",
     "x.jobs.crewDays",

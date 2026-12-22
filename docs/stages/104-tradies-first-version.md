@@ -465,6 +465,16 @@ Where the branch stands, for whoever builds next.
      tabs; the note after a booking names the business's day, not UTC's. `main` is merged in
      (the text chat and the Stock pack among it). Draft pull request 1042 exists so the checks
      run on this branch; it is not to merge yet.
+  2e. A fresh review of the branch (two agents that wrote none of it, 2026-12-23): nothing
+     critical, no hole in who may do what. Fixed and tested: the most hours entries someone
+     holds counted days gone by, so changes would have stopped after about a year; the jobs
+     waiting for a visit were cut at 199 open jobs before those with a visit were left out, so
+     a new job could go missing from "Book a visit"; someone who does not roster booking a
+     crew had only themselves left off; a crew put on a booked visit now goes through the host
+     (`assignCrewTeam`: who works that day, all or none); a crew with nobody on it is refused;
+     Undo takes back only what the booking made; a day's own hours leave appointment-only
+     hours alone; changing usual hours writes the new before ending the old. The small ones
+     left are issue 1048.
   3. The new job form typed in by the office. Pull request 964 is on `main`; the shared name
      part and the rule for a form's fields are in pull request 962, which was open and in
      conflict with `main` on 2026-12-23. The form is built when 962 is on `main`.

@@ -207,10 +207,20 @@ export const staffingHoursSet = defineOperation({
       if (held) existing = held;
     }
     if (!existing) {
+      const today = localParts(ctx.now, zone).date;
       const held = await ctx.db
         .selectFrom("core_staff_hours")
         .select((eb) => eb.fn.countAll<number>().as("n"))
         .where("account_id", "=", account)
+        // Only what still applies counts: a day gone by, and weekly hours that have ended, stay
+        // as what was true then and never stop someone's hours being changed again.
+        .where((eb) =>
+          eb.or([
+            eb.and([eb("kind", "=", "weekly"), eb("until_date", "is", null)]),
+            eb.and([eb("kind", "=", "weekly"), eb("until_date", ">=", today)]),
+            eb.and([eb("kind", "!=", "weekly"), eb("ends_at", ">=", ctx.now)]),
+          ]),
+        )
         .executeTakeFirst();
       if (Number(held?.n ?? 0) >= HOURS_MAX) {
         throw new ConflictError(

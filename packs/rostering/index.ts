@@ -447,8 +447,9 @@ export default defineExtension({
       indexes: [["startsAt"], ["staff"], ["state", "startsAt"], ["series"]],
     },
     // A day of the week someone does not work, with why (stage 104 step 8, ADR 1389): Liam's
-    // Thursdays at TAFE. Part of a person's usual hours and set with them. Read by whoever
-    // manages hours and by nobody held to a role: a reason can be private.
+    // Thursdays at TAFE. Part of a person's usual hours and set with them. The reason is one
+    // of four plain kinds, not private words: staff who read records can read it, and nobody
+    // held to a role can (issue #1048: an object only its pack's tools write).
     dayoff: {
       label: "Day not worked",
       plural: "Days not worked",

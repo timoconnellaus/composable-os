@@ -210,9 +210,9 @@ Give one person different hours on one day, that day only: a late start, an earl
 | `account` | string | yes |   |   |
 | `date` | string | yes |   |   |
 | `was` | object or null | yes |   | The day's own hours before the exception; null when it had none |
-| `was.startsAt` | string | yes |   |   |
-| `was.endsAt` | string | yes |   |   |
-| `was.breakMinutes` | number | yes |   |   |
+| `was.startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
+| `was.endsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
+| `was.breakMinutes` | integer | yes | ≥ 0, ≤ 600 |   |
 
 ### undoException
 
@@ -232,9 +232,9 @@ Take back an exception just added: the day goes back to the hours of its own it 
 | `account` | string | yes | min length 1, max length 64 |   |
 | `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
 | `was` | object or null | yes |   | The day's own hours before the exception; null when it had none |
-| `was.startsAt` | string | yes |   |   |
-| `was.endsAt` | string | yes |   |   |
-| `was.breakMinutes` | number | yes |   |   |
+| `was.startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
+| `was.endsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
+| `was.breakMinutes` | integer | yes | ≥ 0, ≤ 600 |   |
 
 #### Output
 

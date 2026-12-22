@@ -32,6 +32,7 @@ Through its hooks; the host decides what each caller may do.
 - [`x.jobs.moveVisit`](/packs/jobs/tools/#movevisit)
 - [`x.jobs.cancelVisit`](/packs/jobs/tools/#cancelvisit)
 - [`x.jobs.assignCrew`](/packs/jobs/tools/#assigncrew)
+- [`x.jobs.assignCrewTeam`](/packs/jobs/tools/#assigncrewteam)
 - [`x.jobs.removeCrew`](/packs/jobs/tools/#removecrew)
 - [`x.jobs.bookDays`](/packs/jobs/tools/#bookdays)
 - [`x.jobs.crewDays`](/packs/jobs/tools/#crewdays)

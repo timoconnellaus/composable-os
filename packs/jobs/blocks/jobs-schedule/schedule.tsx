@@ -13,7 +13,7 @@ import { useState } from "react";
 import { Alert, AlertAction, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { OptionCard } from "../ui-option-card/option-card.tsx";
 import { RadioGroup } from "../ui-radio-group/radio-group.tsx";
@@ -41,7 +41,12 @@ type Jobs = Pick<
   | "useRemoveCrew"
   | "useVisitsToArrange"
 > &
-  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers" | "useBookDays" | "useCrewDays">>;
+  Partial<
+    Pick<
+      JobsHooks,
+      "useCrews" | "useCrewMembers" | "useBookDays" | "useCrewDays" | "useAssignCrewTeam"
+    >
+  >;
 type Rostering = Pick<RosteringHooks, "useMe" | "useWeek" | "usePeople">;
 
 /** How many working days ahead a visit can be booked for from here. */
@@ -50,7 +55,8 @@ const DAYS_AHEAD = 15;
 /** What was just done, said on the page until the next thing is done or it is undone. */
 interface Done {
   words: string;
-  undo: () => Promise<unknown>;
+  /** None when there is nothing of this page's to take back. */
+  undo?: (() => Promise<unknown>) | undefined;
 }
 
 /** A job waiting for a visit, as the "Book a visit" sheet lists it. */
@@ -118,13 +124,13 @@ export function Schedule({
     setShown((s) => ({ ...(from ? { from } : s.from ? { from: s.from } : {}), turn: s.turn + 1 }));
     void waiting.refetch?.();
   };
-  const said = (words: string, undo: () => Promise<unknown>, from?: string) => {
+  const said = (words: string, undo: Done["undo"], from?: string) => {
     setRefusal(null);
     setDone({ words, undo });
     again(from);
   };
   const undo = async () => {
-    if (!done) return;
+    if (!done?.undo) return;
     try {
       await done.undo();
       setDone(null);
@@ -145,11 +151,13 @@ export function Schedule({
       {done && (
         <Alert>
           <AlertTitle>{done.words}</AlertTitle>
-          <AlertAction>
-            <Button variant="outline" size="sm" onClick={() => void undo()}>
-              Undo
-            </Button>
-          </AlertAction>
+          {done.undo && (
+            <AlertAction>
+              <Button variant="outline" size="sm" onClick={() => void undo()}>
+                Undo
+              </Button>
+            </AlertAction>
+          )}
         </Alert>
       )}
       {refusal && <FieldError>{refusal}</FieldError>}
@@ -248,6 +256,9 @@ export function Schedule({
                   />
                 ))}
               </RadioGroup>
+              {waiting.data?.truncated && (
+                <FieldDescription>More jobs are waiting than are listed here.</FieldDescription>
+              )}
             </Field>
           </>
         )}

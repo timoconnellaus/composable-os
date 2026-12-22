@@ -24,6 +24,7 @@ import { type Pricing, pricingOf, urgentFirst } from "../pricing.ts";
 import type {
   addMaterial,
   assignCrew,
+  assignCrewTeam,
   bookDays,
   bookVisit,
   cancelVisit,
@@ -91,6 +92,7 @@ export type JobsOperations = {
   "x.jobs.moveVisit": { kind: "mutation" } & Io<typeof moveVisit>;
   "x.jobs.cancelVisit": { kind: "mutation" } & Io<typeof cancelVisit>;
   "x.jobs.assignCrew": { kind: "mutation" } & Io<typeof assignCrew>;
+  "x.jobs.assignCrewTeam": { kind: "mutation" } & Io<typeof assignCrewTeam>;
   "x.jobs.removeCrew": { kind: "mutation" } & Io<typeof removeCrew>;
   "x.jobs.myVisits": { kind: "query" } & Io<typeof myVisits>;
   "x.jobs.myJob": { kind: "query" } & Io<typeof myJob>;
@@ -587,6 +589,7 @@ export const JOBS_HOOKS_CALL = {
   useMoveVisit: ["x.jobs.moveVisit"],
   useCancelVisit: ["x.jobs.cancelVisit"],
   useAssignCrew: ["x.jobs.assignCrew"],
+  useAssignCrewTeam: ["x.jobs.assignCrewTeam"],
   useRemoveCrew: ["x.jobs.removeCrew"],
   useMyVisits: ["x.jobs.myVisits"],
   useMyJob: ["x.jobs.myJob"],
@@ -693,6 +696,10 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     /** Put someone on a visit. */
     useAssignCrew() {
       return useMutation(api.mutation("x.jobs.assignCrew"));
+    },
+    /** Put a crew on a visit: its people who work that day, all of them or none. */
+    useAssignCrewTeam() {
+      return useMutation(api.mutation("x.jobs.assignCrewTeam"));
     },
     /** Take someone off a visit. */
     useRemoveCrew() {

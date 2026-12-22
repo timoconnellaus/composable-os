@@ -244,6 +244,14 @@ export const setUsualHours = defineTool({
       if (same) stays.add(same.id);
       return !same;
     });
+    // The new hours go in before the old ones end: a tool's writes are not one write, and if
+    // one is refused part way the person is left with more hours than asked, never with none.
+    for (const line of wanted) {
+      await ctx.ops.call("staffing.hours.set", {
+        account: input.account,
+        ...weekly(line, zone, from),
+      });
+    }
     for (const line of had) {
       if (stays.has(line.id)) continue;
       if (line.firstDate >= from) {
@@ -255,12 +263,6 @@ export const setUsualHours = defineTool({
           ...weekly(line, zone, line.firstDate, addDays(from, -1)),
         });
       }
-    }
-    for (const line of wanted) {
-      await ctx.ops.call("staffing.hours.set", {
-        account: input.account,
-        ...weekly(line, zone, from),
-      });
     }
 
     const reasons = await daysOffOf(ctx, input.account);
@@ -415,11 +417,11 @@ export const hoursWeek = defineTool({
   },
 });
 
+const instant = z.string().datetime({ offset: true });
 const was = z
-  .object({ startsAt: z.string(), endsAt: z.string(), breakMinutes: z.number() })
+  .object({ startsAt: instant, endsAt: instant, breakMinutes: z.number().int().min(0).max(600) })
   .nullable()
   .describe("The day's own hours before the exception; null when it had none");
-const instant = z.string().datetime({ offset: true });
 
 /** The person's own hours for a local date, if the day has any. */
 async function dayEntry(ctx: ExtensionContext, who: string, date: string) {
@@ -510,7 +512,9 @@ export const undoException = defineTool({
   permission: MANAGE,
   personApproves: true,
   async handler(input, ctx) {
-    const { zone } = await now(ctx);
+    const { today, zone } = await now(ctx);
+    // As adding one: a day gone by keeps the hours it had.
+    if (input.date < today) throw refuse("hours_in_the_past", "That day has passed");
     const entry = await dayEntry(ctx, input.account, input.date);
     if (!entry) throw refuse("not_hours", "That day has no hours of its own");
     if (!input.was) {

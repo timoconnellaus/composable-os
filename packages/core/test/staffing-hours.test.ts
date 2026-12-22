@@ -277,6 +277,32 @@ describe("who sets open hours", () => {
       set(coach, { kind: "weekly", weekdays: ["mon"], startTime: "09:00", endTime: "10:00" }),
     ).rejects.toMatchObject({ code: "conflict", details: { rule: "hours_too_many", max: 50 } });
   });
+
+  it("the most someone holds counts only what still applies: days gone by never stop a change", async () => {
+    const coach = await createUser("member");
+    // Fifty days of their own in April, before now (31 May), and weekly hours that ended.
+    for (let i = 0; i < 49; i++) {
+      const day = String(1 + (i % 28)).padStart(2, "0");
+      await set(coach, {
+        kind: "extra",
+        startsAt: `2026-04-${day}T${String(i % 20).padStart(2, "0")}:00`,
+        endsAt: `2026-04-${day}T${String((i % 20) + 1).padStart(2, "0")}:00`,
+        zone: "UTC",
+      });
+    }
+    await set(coach, {
+      kind: "weekly",
+      weekdays: ["mon"],
+      startTime: "09:00",
+      endTime: "10:00",
+      fromDate: "2026-01-05",
+      untilDate: "2026-05-01",
+      zone: "UTC",
+    });
+    expect(await rowsOf(coach.id)).toHaveLength(50);
+    await set(coach, { kind: "weekly", weekdays: ["tue"], startTime: "09:00", endTime: "10:00" });
+    expect(await rowsOf(coach.id)).toHaveLength(51);
+  });
 });
 
 describe("the ranges, by wall clock", () => {
@@ -388,6 +414,39 @@ describe("the ranges, by wall clock", () => {
 });
 
 describe("a day's own hours, and the unpaid break (ADR 1389)", () => {
+  it("leave hours for some kinds of work only as they are: an appointment book is not usual hours", async () => {
+    const coach = await createUser("member");
+    const assessment = await service("Assessment");
+    await set(coach, {
+      kind: "weekly",
+      weekdays: ["tue"],
+      startTime: "07:00",
+      endTime: "15:00",
+      zone: "UTC",
+    });
+    await set(coach, {
+      kind: "weekly",
+      weekdays: ["tue"],
+      startTime: "17:00",
+      endTime: "18:00",
+      onlyFor: [{ object: SERVICE, id: assessment }],
+      zone: "UTC",
+    });
+    // Tuesday 2 June has hours of its own.
+    await set(coach, {
+      kind: "day",
+      startsAt: "2026-06-02T09:00",
+      endsAt: "2026-06-02T12:00",
+      zone: "UTC",
+    });
+    const rows = await rowsOf(coach.id);
+    const [from, to] = [s("2026-06-02T00:00:00Z"), s("2026-06-03T00:00:00Z")];
+    expect(openRanges(rows, from, to, { object: SERVICE, id: assessment }).map(iso)).toEqual([
+      ["2026-06-02T09:00:00.000Z", "2026-06-02T12:00:00.000Z"],
+      ["2026-06-02T17:00:00.000Z", "2026-06-02T18:00:00.000Z"],
+    ]);
+  });
+
   it("stand in place of that day's weekly hours, once a date, with a break shorter than the hours", async () => {
     const tradie = await createUser("member");
     const week = await set(tradie, {

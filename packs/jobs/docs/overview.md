@@ -94,6 +94,7 @@ roster as everyone's shifts.
   (`staffing.hours.list`): someone with usual hours and none that day is left off, and the answer
   names them (`notWorking`). Someone with no hours set works every day; a person named by hand goes
   whatever their hours; a crew nobody works that day is refused (`crew_not_working`).
+  `assignCrewTeam` puts a crew on a visit already booked by the same rule, all of them or none.
   `crewDays` answers the same before anything is booked: who of each crew does not work each day
   asked about, which the Book sheet shows on the crew's line.
 - **A crew moves with its visit.** Each crew place takes its visit's start, end, time zone and type

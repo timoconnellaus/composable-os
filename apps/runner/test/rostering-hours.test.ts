@@ -174,7 +174,10 @@ describe("usual hours in the real host", () => {
       from,
     });
     expect(
-      (await entriesOf(pat)).map((e) => [e.weekdays, String(e.until_date ?? "").slice(0, 10)]),
+      (await entriesOf(pat))
+        .map((e) => [e.weekdays, String(e.until_date ?? "").slice(0, 10)])
+        // The new hours are written before the old ones are ended: the order is not the point.
+        .sort((x, y) => String(y[0]).length - String(x[0]).length),
     ).toEqual([
       ["mon,tue,wed,thu,fri", addDays(from, -1)],
       ["mon,tue,wed,thu", ""],

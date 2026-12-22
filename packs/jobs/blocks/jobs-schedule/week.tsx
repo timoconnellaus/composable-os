@@ -40,7 +40,7 @@ type Jobs = Pick<
   "useVisits" | "useMoveVisit" | "useJobSummary" | "useAssignCrew" | "useRemoveCrew"
 > &
   // The crews are the rows; a client without them (an older app) has one row a person.
-  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers">>;
+  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers" | "useAssignCrewTeam">>;
 type Shift = ScheduleShift & { object: string; kind: { name: string } | null };
 type Press = { onClick: () => void; role: "button"; tabIndex: 0 };
 type Chip = {
@@ -174,6 +174,7 @@ export function ScheduleWeek({
   const teams = jobs?.useCrews?.();
   const members = jobs?.useCrewMembers?.();
   const assign = jobs?.useAssignCrew();
+  const assignTeam = jobs?.useAssignCrewTeam?.();
   const remove = jobs?.useRemoveCrew();
   if (me.isPending) return <p aria-busy="true">Loading the week…</p>;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
@@ -219,13 +220,19 @@ export function ScheduleWeek({
     ...(jobs ? { visitChipPress: press(() => setOpened(visit)) } : {}),
   });
   // The whole row goes on the visit: a crew's usual people, or the one person.
-  const choose = async (staffIds: string[]) => {
+  const choose = async (staffIds: string[], crewId?: string | null) => {
     const [first] = staffIds;
     if (!choosing || !assign || !first) return;
     setRefusal(null);
     try {
-      for (const staffId of staffIds) {
-        await assign.mutateAsync({ visitId: choosing.visitId, staffId });
+      // A crew goes on through the host, which leaves off who does not work that day and puts
+      // on all of the rest or none.
+      if (crewId && assignTeam) {
+        await assignTeam.mutateAsync({ visitId: choosing.visitId, crewTeamId: crewId });
+      } else {
+        for (const staffId of staffIds) {
+          await assign.mutateAsync({ visitId: choosing.visitId, staffId });
+        }
       }
       week.refetch?.();
       onChosen?.(choosing.visitId, first);
@@ -252,7 +259,15 @@ export function ScheduleWeek({
     line: p.crewId ? crewPeople(p) : (kinds.get(p.key) ?? ""),
     name: p.name,
     ...(choosing && assign && p.people.length
-      ? { personBandPress: press(() => void choose(p.people.map((m) => m.account))) }
+      ? {
+          personBandPress: press(
+            () =>
+              void choose(
+                p.people.map((m) => m.account),
+                p.crewId,
+              ),
+          ),
+        }
       : {}),
   });
   const desk = people.map((p) => ({

@@ -669,18 +669,15 @@ function worksOn(entries: readonly HoursEntry[], date: string, zone: string): bo
 }
 
 /**
- * Who a booking puts on a visit that starts at a time: a crew's usual people who work that day,
- * then anyone named, each once. A crew follows its people's hours (stage 104 step 8, ADR 1389):
- * one of them with usual hours and none on the visit's local date is left off, and `notWorking`
- * says who. Someone with no hours set is taken to work every day, and so is everyone when the
- * caller may not read hours (the host then decides who they may put on a visit). Anyone named is
- * put on whatever their hours: that is the office's own choice. A crew with nobody working that
- * day, and nobody named, is refused (`crew_not_working`).
+ * The time zone and the hours a booking's days are read against: who works which of them. Only
+ * someone who rosters reads other people's hours; anyone else is answered their own alone, which
+ * would leave off the caller and nobody else, so for them no hours are read at all.
  */
-/** The time zone and the hours a booking's days are read against: who works which of them. */
 async function hoursOver(ctx: ExtensionContext, starts: readonly string[], given?: string) {
-  const zone = given ?? (await ctx.ops.call<{ zone: string }>("staffing.me", {})).zone;
+  const me = await ctx.ops.call<{ zone: string; rosters?: boolean }>("staffing.me", {});
+  const zone = given ?? me.zone;
   const hours = new Map<string, HoursEntry[]>();
+  if (me.rosters !== true) return { zone, hours };
   const dates = starts.map((at) => localDateOf(at, zone)).sort();
   try {
     const found = await ctx.ops.call<{ items: HoursEntry[] }>("staffing.hours.list", {
@@ -693,18 +690,30 @@ async function hoursOver(ctx: ExtensionContext, starts: readonly string[], given
       hours.set(entry.account, [...(hours.get(entry.account) ?? []), entry]);
     }
   } catch (error) {
-    // Only someone who rosters reads other people's hours.
     if (!(error instanceof OpsCallError && error.code === "forbidden")) throw error;
   }
   return { zone, hours };
 }
 
+/**
+ * Who a booking puts on a visit that starts at a time: a crew's usual people who work that day,
+ * then anyone named, each once. A crew follows its people's hours (stage 104 step 8, ADR 1389):
+ * one of them with usual hours and none on the visit's local date is left off, and `notWorking`
+ * says who. Someone with no hours set is taken to work every day, and so is everyone when the
+ * caller may not read hours (the host then decides who they may put on a visit). Anyone named is
+ * put on whatever their hours: that is the office's own choice. A crew with nobody working that
+ * day, and nobody named, is refused (`crew_not_working`).
+ */
 async function crewPlan(
   ctx: ExtensionContext,
   input: { crew: z.infer<typeof crewIn>[]; crewTeamId?: string; zone?: string },
   starts: readonly string[],
 ) {
   const usual = input.crewTeamId ? await membersOf(ctx, input.crewTeamId) : [];
+  // A crew that is gone, or has nobody on it, would book a visit with nobody going.
+  if (input.crewTeamId && !usual.length && !input.crew.length) {
+    throw new OpsCallError("conflict", "That crew has nobody on it", { rule: "crew_empty" });
+  }
   const { zone, hours } =
     usual.length && starts.length
       ? await hoursOver(ctx, starts, input.zone)
@@ -879,7 +888,8 @@ export const bookVisit = defineTool({
     "on the roster). Name the people, or a crew (crewTeamId) for the people usually on it, or " +
     "both. Of a crew, only those who work that day go (by their usual hours): `notWorking` " +
     "names anyone left off, and a crew with nobody working that day is refused " +
-    "(`crew_not_working`) unless someone is named. The end defaults to the visit type's usual length. Answers each crew " +
+    "(`crew_not_working`) unless someone is named, and so is a crew with nobody on it " +
+    "(`crew_empty`). The end defaults to the visit type's usual length. Answers each crew " +
     "member's warnings (away, not qualified for the visit type); if anyone would be in two " +
     "places at once, nothing is booked and the refusal names them. An assistant's booking waits " +
     "for a person. Pass requestId to make it safe to send again.",
@@ -957,6 +967,7 @@ export const bookDays = defineTool({
         starts: z.string(),
         crew: z.array(placeOut),
         notWorking: z.array(z.string()).describe("The crew's people who do not work that day"),
+        existing: z.boolean().describe("True when this day's visit was already there"),
       }),
     ),
   }),
@@ -987,6 +998,7 @@ export const bookDays = defineTool({
       starts: string;
       crew: z.infer<typeof placeOut>[];
       notWorking: string[];
+      existing: boolean;
     }[] = [];
     const made: string[] = [];
     let existing = true;
@@ -1016,6 +1028,7 @@ export const bookDays = defineTool({
           starts: day.starts,
           crew: booked.crew,
           notWorking: plans[i]?.notWorking ?? [],
+          existing: booked.existing,
         });
       }
     } catch (error) {
@@ -1169,6 +1182,68 @@ export const assignCrew = defineTool({
   },
 });
 
+export const assignCrewTeam = defineTool({
+  description:
+    "Puts a crew on a visit: its people who work that day by their usual hours, its lead " +
+    "leading (as `bookVisit` with a crew does). `notWorking` names anyone left off; a crew " +
+    "nobody works that day, or with nobody on it, is refused. All of them or none: if anyone " +
+    "would be in two places at once, nobody is put on and the refusal names them. An " +
+    "assistant's call waits for a person.",
+  input: z.object({ visitId: id, crewTeamId: id }),
+  output: z.object({
+    crew: z.array(placeOut),
+    notWorking: z.array(z.string()).describe("The crew's people who do not work that day"),
+  }),
+  risk: "write",
+  permission: SCHEDULE,
+  personApproves: true,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    const visit = await get(ctx, VISIT, input.visitId);
+    if (text(visit.values.state) === "cancelled") {
+      throw refuse("visit_cancelled", "This visit is cancelled, so nobody can be put on it.");
+    }
+    const starts = text(visit.values.starts);
+    if (!starts) throw refuse("visit_no_time", "This visit has no time yet.");
+    const zone = text(visit.values.zone);
+    const plan = (
+      await crewPlan(ctx, { crew: [], crewTeamId: input.crewTeamId, ...(zone ? { zone } : {}) }, [
+        starts,
+      ])
+    )(starts);
+    // Who was on it already stays whatever happens; only the places this call makes are undone.
+    const before = await ctx.ops.call<Page>("record.list", {
+      object: PLACE,
+      filter: {
+        and: [
+          { field: "visit", op: "eq", value: input.visitId },
+          { field: "state", op: "eq", value: "booked" },
+        ],
+      },
+      limit: 200,
+    });
+    const had = new Set(before.items.map((p) => p.id));
+    const places: z.infer<typeof placeOut>[] = [];
+    try {
+      for (const member of plan.crew) {
+        places.push(await place(ctx, input.visitId, member.staffId, member.lead));
+      }
+    } catch (error) {
+      for (const made of places) {
+        if (had.has(made.id)) continue;
+        await ctx.ops.call("record.update", {
+          object: PLACE,
+          id: made.id,
+          from: "booked",
+          values: { state: "cancelled" },
+        });
+      }
+      throw error;
+    }
+    return { crew: places, notWorking: plan.notWorking };
+  },
+});
+
 export const removeCrew = defineTool({
   description:
     "Takes a staff member off a visit: their crew place is cancelled, off the roster. An " +
@@ -1199,12 +1274,12 @@ export const removeCrew = defineTool({
 
 // --- Visits to arrange ---------------------------------------------------------------------------
 
-/** Every record a list answers, a page at a time, up to `cap`. */
-async function listEvery(
+/** Every page of a list up to a cap, and whether the cap cut it short. */
+async function listToEnd(
   ctx: ExtensionContext,
   input: Record<string, unknown>,
-  cap = 1000,
-): Promise<HostRecord[]> {
+  cap = 5000,
+): Promise<{ items: HostRecord[]; more: boolean }> {
   const items: HostRecord[] = [];
   let cursor: string | undefined;
   do {
@@ -1216,7 +1291,23 @@ async function listEvery(
     items.push(...page.items);
     cursor = page.nextCursor ?? undefined;
   } while (cursor && items.length < cap);
-  return items;
+  return { items, more: cursor !== undefined };
+}
+
+/** The records that name any of `of`, read a hundred of them at a time, each to its end. */
+async function listFor(
+  ctx: ExtensionContext,
+  of: readonly HostRecord[],
+  input: (ids: string[]) => Record<string, unknown>,
+): Promise<{ items: HostRecord[]; more: boolean }> {
+  const items: HostRecord[] = [];
+  let more = false;
+  for (let i = 0; i < of.length; i += 100) {
+    const read = await listToEnd(ctx, input(of.slice(i, i + 100).map((record) => record.id)));
+    items.push(...read.items);
+    more ||= read.more;
+  }
+  return { items, more };
 }
 
 /** How far ahead a booked visit with nobody on it is listed. */
@@ -1227,8 +1318,9 @@ export const visitsToArrange = defineTool({
     "What the office still has to book. toMove: booked visits in the next 60 days with nobody " +
     "on them (their crew was taken off, or is away), soonest first. toArrange: open jobs at a " +
     "site with no visit booked, on the way, on site or done, oldest first; missed says the " +
-    "last visit was missed, accepted that the customer has accepted the work. At most 199 of " +
-    "each (truncated says when there were more). Read-only.",
+    "last visit was missed, accepted that the customer has accepted the work. Every open job " +
+    "and upcoming visit is read; at most 199 of each are answered (truncated says when there " +
+    "were more, or when something could not be read to its end). Read-only.",
   input: z.object({}),
   output: z.object({
     toMove: z.array(
@@ -1261,17 +1353,17 @@ export const visitsToArrange = defineTool({
   permission: SCHEDULE,
   async handler(_input, ctx) {
     staffOf(ctx);
-    // One more than is shown says there were more; a list answers 200 at most.
+    // At most this many of each are answered; what is read to find them is not cut there, since
+    // a job with a visit and a visit with its crew are most of what there is.
     const LIMIT = 199;
     const now = Date.now();
     const [jobs, upcoming] = await Promise.all([
-      ctx.ops.call<Page>("record.list", {
+      listToEnd(ctx, {
         object: JOB,
         filter: { field: "status", op: "eq", value: "open" },
         sort: { field: "createdAt", direction: "asc" },
-        limit: LIMIT + 1,
       }),
-      ctx.ops.call<Page>("record.list", {
+      listToEnd(ctx, {
         object: VISIT,
         filter: {
           and: [
@@ -1285,30 +1377,30 @@ export const visitsToArrange = defineTool({
           ],
         },
         sort: { field: "starts", direction: "asc" },
-        limit: LIMIT + 1,
       }),
     ]);
-    const atSite = jobs.items.slice(0, LIMIT).filter((job) => text(job.values.site));
-    const [visits, places] = await Promise.all([
-      atSite.length
-        ? listEvery(ctx, {
-            object: VISIT,
-            filter: { field: "job", op: "in", value: atSite.map((job) => job.id) },
-            sort: { field: "starts", direction: "asc" },
-          })
-        : [],
-      upcoming.items.length
-        ? listEvery(ctx, {
-            object: PLACE,
-            filter: {
-              and: [
-                { field: "visit", op: "in", value: upcoming.items.map((v) => v.id) },
-                { field: "state", op: "eq", value: "booked" },
-              ],
-            },
-          })
-        : [],
+    const atSite = jobs.items.filter((job) => text(job.values.site));
+    const [visitsRead, placesRead] = await Promise.all([
+      listFor(ctx, atSite, (ids) => ({
+        object: VISIT,
+        filter: { field: "job", op: "in", value: ids },
+        sort: { field: "starts", direction: "asc" },
+      })),
+      listFor(ctx, upcoming.items, (ids) => ({
+        object: PLACE,
+        filter: {
+          and: [
+            { field: "visit", op: "in", value: ids },
+            { field: "state", op: "eq", value: "booked" },
+          ],
+        },
+      })),
     ]);
+    const visits = visitsRead.items;
+    const places = placesRead.items;
+    // Something could not be read to its end: the answer says so and leaves nothing out as
+    // booked or staffed that it did not see.
+    const cut = jobs.more || upcoming.more || visitsRead.more || placesRead.more;
     const staffed = new Set(places.map((p) => text(p.values.visit)));
     // Each job's visits in time order: any that is live or done means it needs no arranging.
     const held = new Set<string>();
@@ -1322,33 +1414,30 @@ export const visitsToArrange = defineTool({
       }
       if (state !== "cancelled") lastState.set(job, state);
     }
+    const unstaffed = upcoming.items.filter((visit) => !staffed.has(visit.id));
+    const waiting = atSite.filter((job) => !held.has(job.id));
     return {
-      toMove: upcoming.items
-        .slice(0, LIMIT)
-        .filter((visit) => !staffed.has(visit.id))
-        .map((visit) => ({
-          visitId: visit.id,
-          jobId: text(visit.values.job),
-          title: text(visit.values.title) ?? visit.title,
-          starts: text(visit.values.starts),
-          ends: text(visit.values.ends),
-          arrivalWindow: text(visit.values.arrivalWindow),
-          wholeDay: visit.values.wholeDay === true,
-        })),
-      toArrange: atSite
-        .filter((job) => !held.has(job.id))
-        .map((job) => ({
-          jobId: job.id,
-          title: text(job.values.title) ?? job.title,
-          site: text(job.values.site),
-          customer: text(job.values.customer),
-          organisation: text(job.values.organisation),
-          stage: text(job.values.stage),
-          accepted: text(job.values.acceptedAt) !== null,
-          missed: lastState.get(job.id) === "missed",
-          since: job.createdAt ?? null,
-        })),
-      truncated: jobs.items.length > LIMIT || upcoming.items.length > LIMIT,
+      toMove: unstaffed.slice(0, LIMIT).map((visit) => ({
+        visitId: visit.id,
+        jobId: text(visit.values.job),
+        title: text(visit.values.title) ?? visit.title,
+        starts: text(visit.values.starts),
+        ends: text(visit.values.ends),
+        arrivalWindow: text(visit.values.arrivalWindow),
+        wholeDay: visit.values.wholeDay === true,
+      })),
+      toArrange: waiting.slice(0, LIMIT).map((job) => ({
+        jobId: job.id,
+        title: text(job.values.title) ?? job.title,
+        site: text(job.values.site),
+        customer: text(job.values.customer),
+        organisation: text(job.values.organisation),
+        stage: text(job.values.stage),
+        accepted: text(job.values.acceptedAt) !== null,
+        missed: lastState.get(job.id) === "missed",
+        since: job.createdAt ?? null,
+      })),
+      truncated: cut || unstaffed.length > LIMIT || waiting.length > LIMIT,
     };
   },
 });

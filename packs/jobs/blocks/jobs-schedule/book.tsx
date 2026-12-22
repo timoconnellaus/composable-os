@@ -82,8 +82,11 @@ export interface Booked {
   crew: string[];
   /** Who of the crew does not work a day of it and was left off (`leftOffWords`); "" for nobody. */
   leftOff: string;
-  /** Cancels the visit just booked. */
-  undo: () => Promise<unknown>;
+  /**
+   * Cancels what this booking made. None when the host found the visit already there (the same
+   * booking sent twice): that visit was not this booking's to cancel.
+   */
+  undo?: () => Promise<unknown>;
 }
 
 /** The host's words for a refusal, else the error's own. */
@@ -211,9 +214,15 @@ export function BookVisit({
           answer.visits.length,
           zone,
         ),
-        undo: async () => {
-          for (const visit of answer.visits) await cancel.mutateAsync({ visitId: visit.visitId });
-        },
+        ...(answer.visits.some((visit) => !visit.existing)
+          ? {
+              undo: async () => {
+                for (const visit of answer.visits) {
+                  if (!visit.existing) await cancel.mutateAsync({ visitId: visit.visitId });
+                }
+              },
+            }
+          : {}),
       });
     } catch (error) {
       setRefusal(refusalOf(error));
@@ -249,7 +258,7 @@ export function BookVisit({
           1,
           zone,
         ),
-        undo: () => cancel.mutateAsync({ visitId: answer.visitId }),
+        ...(answer.existing ? {} : { undo: () => cancel.mutateAsync({ visitId: answer.visitId }) }),
       });
     } catch (error) {
       setRefusal(refusalOf(error));

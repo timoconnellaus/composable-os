@@ -162,7 +162,7 @@ Records that the customer accepted the work, on their word or a paper estimate, 
 
 ### bookVisit
 
-Books a visit to a job's site at a time, with its crew (each person a crew place, a shift on the roster). Name the people, or a crew (crewTeamId) for the people usually on it, or both. Of a crew, only those who work that day go (by their usual hours): `notWorking` names anyone left off, and a crew with nobody working that day is refused (`crew_not_working`) unless someone is named. The end defaults to the visit type's usual length. Answers each crew member's warnings (away, not qualified for the visit type); if anyone would be in two places at once, nothing is booked and the refusal names them. An assistant's booking waits for a person. Pass requestId to make it safe to send again.
+Books a visit to a job's site at a time, with its crew (each person a crew place, a shift on the roster). Name the people, or a crew (crewTeamId) for the people usually on it, or both. Of a crew, only those who work that day go (by their usual hours): `notWorking` names anyone left off, and a crew with nobody working that day is refused (`crew_not_working`) unless someone is named, and so is a crew with nobody on it (`crew_empty`). The end defaults to the visit type's usual length. Answers each crew member's warnings (away, not qualified for the visit type); if anyone would be in two places at once, nothing is booked and the refusal names them. An assistant's booking waits for a person. Pass requestId to make it safe to send again.
 
 |  |  |
 | --- | --- |
@@ -251,6 +251,7 @@ Books a job for whole days (a painter on one site for a week): one visit for eac
 | `visits[].crew[].warnings[].account` | string or null | yes |   |   |
 | `visits[].crew[].warnings[].message` | string | yes |   |   |
 | `visits[].notWorking` | array of string | yes |   | The crew's people who do not work that day |
+| `visits[].existing` | boolean | yes |   | True when this day's visit was already there |
 
 ### crewDays
 
@@ -368,6 +369,37 @@ Puts a staff member on a visit (a crew place: a shift at the visit's time). Answ
 | `warnings[].code` | string | yes |   |   |
 | `warnings[].account` | string or null | yes |   |   |
 | `warnings[].message` | string | yes |   |   |
+
+### assignCrewTeam
+
+Puts a crew on a visit: its people who work that day by their usual hours, its lead leading (as `bookVisit` with a crew does). `notWorking` names anyone left off; a crew nobody works that day, or with nobody on it, is refused. All of them or none: if anyone would be in two places at once, nobody is put on and the refusal names them. An assistant's call waits for a person.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:schedule` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `visitId` | string | yes | min length 1, max length 64 |   |
+| `crewTeamId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `crew` | array of object | yes |   |   |
+| `crew[].id` | string | yes |   |   |
+| `crew[].staff` | string | yes |   |   |
+| `crew[].warnings` | array of object | yes |   |   |
+| `crew[].warnings[].code` | string | yes |   |   |
+| `crew[].warnings[].account` | string or null | yes |   |   |
+| `crew[].warnings[].message` | string | yes |   |   |
+| `notWorking` | array of string | yes |   | The crew's people who do not work that day |
 
 ### removeCrew
 
@@ -1315,7 +1347,7 @@ Starts the page on the business's phone where the customer, or whoever is there 
 
 ### visitsToArrange
 
-What the office still has to book. toMove: booked visits in the next 60 days with nobody on them (their crew was taken off, or is away), soonest first. toArrange: open jobs at a site with no visit booked, on the way, on site or done, oldest first; missed says the last visit was missed, accepted that the customer has accepted the work. At most 199 of each (truncated says when there were more). Read-only.
+What the office still has to book. toMove: booked visits in the next 60 days with nobody on them (their crew was taken off, or is away), soonest first. toArrange: open jobs at a site with no visit booked, on the way, on site or done, oldest first; missed says the last visit was missed, accepted that the customer has accepted the work. Every open job and upcoming visit is read; at most 199 of each are answered (truncated says when there were more, or when something could not be read to its end). Read-only.
 
 |  |  |
 | --- | --- |

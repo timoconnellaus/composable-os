@@ -1,7 +1,6 @@
 // Stage 104 step 7, the rules: a crew is the people who usually go out together, a booking can
 // name one, a job can be booked for whole days as one visit a day, and the schedule's rows and
 // bars follow from the roster with no rule of their own.
-import { OpsCallError } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import {
@@ -51,17 +50,26 @@ const weekly = (account: string, weekdays: string[]) => ({
   startsAt: null,
   onlyFor: [],
 });
-const hostWith = (hours: Hours | "forbidden" = []) =>
+/**
+ * A host for a caller who rosters and reads everyone's hours, or ("own") one who does not: the
+ * host answers that caller their own hours alone, here Dale's.
+ */
+const hostWith = (
+  hours: Hours = [],
+  who: "rosterer" | "own" = "rosterer",
+  more: Record<string, Record<string, unknown>[]> = {},
+) =>
   createTestHost(extension, {
-    records: records(),
+    records: { ...records(), ...more },
     operations: {
-      "staffing.me": () => ({ zone: "Australia/Sydney", today: "2031-06-01" }),
-      "staffing.hours.list": () => {
-        if (hours === "forbidden") {
-          throw new OpsCallError("forbidden", "Only someone who rosters may read hours.");
-        }
-        return { items: hours };
-      },
+      "staffing.me": () => ({
+        zone: "Australia/Sydney",
+        today: "2031-06-01",
+        rosters: who === "rosterer",
+      }),
+      "staffing.hours.list": () => ({
+        items: who === "rosterer" ? hours : hours.filter((h) => h.account === "usr_dale"),
+      }),
     },
   });
 const rows = (host: ReturnType<typeof hostWith>, object: string) => [
@@ -151,12 +159,52 @@ describe("crews (stage 104 step 7)", () => {
       weekly("usr_dale", ["mon"]),
     ]).runTool<Out>("crewDays", { crewTeamIds: ["crew_2"], starts: [starts[1]] });
     expect(none.crews[0]?.days[0]).toMatchObject({ nobody: true });
-    // Someone who may not read hours is told nothing: the host decides when they book.
-    const unread = await hostWith("forbidden").runTool<Out>("crewDays", {
+    // Someone who does not roster is answered their own hours alone by the host: nobody is said
+    // to be off on those, the caller included (Dale, who works Mondays only here).
+    const unread = await hostWith(
+      [weekly("usr_dale", ["mon"]), weekly("usr_liam", ["mon"])],
+      "own",
+    ).runTool<Out>("crewDays", {
       crewTeamIds: ["crew_2"],
       starts,
     });
     expect(unread.crews[0]?.days.every((day) => !day.notWorking.length && !day.nobody)).toBe(true);
+  });
+
+  it("a crew put on a booked visit follows its people's hours, and is all of them or none", async () => {
+    // Thursday 5 June, 7 am in Sydney; Liam does not work Thursdays.
+    const visit = {
+      id: "v_1",
+      job: "job_1",
+      starts: "2031-06-04T21:00:00.000Z",
+      ends: "2031-06-04T23:00:00.000Z",
+      zone: "Australia/Sydney",
+      state: "booked",
+    };
+    const host = hostWith([weekly("usr_liam", ["mon", "tue", "wed", "fri"])], "rosterer", {
+      [VISIT]: [visit],
+    });
+    const out = await host.runTool<{ crew: { staff: string }[]; notWorking: string[] }>(
+      "assignCrewTeam",
+      { visitId: "v_1", crewTeamId: "crew_2" },
+    );
+    expect(out.crew.map((p) => p.staff)).toEqual(["usr_dale"]);
+    expect(out.notWorking).toEqual(["usr_liam"]);
+    expect(rows(host, PLACE).filter((p) => p.state !== "cancelled")).toHaveLength(1);
+    expect(host.manifest.tools.assignCrewTeam?.permission).toBe("jobs:schedule");
+  });
+
+  it("a crew that is gone or has nobody on it is refused, not booked with nobody going", async () => {
+    const host = hostWith();
+    await expect(
+      host.runTool("bookVisit", {
+        jobId: "job_1",
+        visitTypeId: "vt_1",
+        starts: "2031-06-04T21:00:00.000Z",
+        crewTeamId: "crew_gone",
+      }),
+    ).rejects.toMatchObject({ details: { rule: "crew_empty" } });
+    expect(rows(host, VISIT)).toHaveLength(0);
   });
 
   it("a day of his own puts him on, a crew nobody works is refused, and unread hours leave everyone on", async () => {
@@ -184,8 +232,9 @@ describe("crews (stage 104 step 7)", () => {
       host.runTool("bookVisit", { ...input, starts: "2031-06-05T21:00:00.000Z" }),
     ).rejects.toMatchObject({ details: { rule: "crew_not_working", date: "2031-06-06" } });
     expect(rows(host, VISIT)).toHaveLength(0);
-    // Someone who may not read hours books the whole crew; the host decides the rest.
-    const all = await hostWith("forbidden").runTool<{ crew: unknown[]; notWorking: string[] }>(
+    // Someone who does not roster books the whole crew, themselves included: their own hours
+    // are all the host would answer them, and leaving off only the caller would be wrong.
+    const all = await hostWith(hours, "own").runTool<{ crew: unknown[]; notWorking: string[] }>(
       "bookVisit",
       { ...input, starts: "2031-06-05T21:00:00.000Z" },
     );
@@ -376,6 +425,57 @@ describe("visits to arrange (stage 104 step 7)", () => {
     ]);
     expect(out.truncated).toBe(false);
     expect(host.manifest.tools.visitsToArrange?.risk).toBe("read");
+  });
+
+  it("a new job is still listed behind hundreds of open jobs that have had their visit", async () => {
+    const at = (i: number) => new Date(Date.UTC(2031, 0, 1) + i * 60_000).toISOString();
+    // 450 older jobs, each visited and still open (invoiced, not yet paid), then one new job.
+    const old = Array.from({ length: 450 }, (_, i) => ({
+      id: `job_${i}`,
+      title: `Old ${i}`,
+      site: "site_1",
+      status: "open",
+      createdAt: at(i),
+    }));
+    const host = createTestHost(extension, {
+      records: {
+        [JOB]: [
+          ...old,
+          { id: "job_new", title: "New", site: "site_1", status: "open", createdAt: at(1000) },
+        ],
+        [VISIT]: old.map((job, i) => ({
+          id: `v_${i}`,
+          job: job.id,
+          starts: at(i),
+          state: "done",
+        })),
+      },
+    });
+    const out = await host.runTool<{ toArrange: { jobId: string }[]; truncated: boolean }>(
+      "visitsToArrange",
+      {},
+    );
+    expect(out.toArrange.map((j) => j.jobId)).toEqual(["job_new"]);
+    expect(out.truncated).toBe(false);
+  });
+
+  it("more waiting than it answers: the first 199, and it says there were more", async () => {
+    const host = createTestHost(extension, {
+      records: {
+        [JOB]: Array.from({ length: 230 }, (_, i) => ({
+          id: `job_${i}`,
+          title: `Waiting ${i}`,
+          site: "site_1",
+          status: "open",
+        })),
+      },
+    });
+    const out = await host.runTool<{ toArrange: unknown[]; truncated: boolean }>(
+      "visitsToArrange",
+      {},
+    );
+    expect(out.toArrange).toHaveLength(199);
+    expect(out.truncated).toBe(true);
   });
 });
 

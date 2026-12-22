@@ -64,7 +64,7 @@ function openFor(row: Pick<CoreStaffHoursTable, "only_for">, kind?: KindRef): bo
 
 /**
  * One entry's open ranges that overlap `from`..`to` (unix seconds), unclipped. A weekly entry
- * gives nothing for a local date in `replaced`: that day has hours of its own.
+ * open for every kind gives nothing for a local date in `replaced`: that day has hours of its own.
  */
 function rangesOf(row: HoursRow, from: number, to: number, replaced: ReadonlySet<string>): Range[] {
   if (row.kind === "extra" || row.kind === "day") {
@@ -90,7 +90,9 @@ function rangesOf(row: HoursRow, from: number, to: number, replaced: ReadonlySet
     if (!days.has(isoWeekday(date))) continue;
     if (row.from_date && date < row.from_date) continue;
     if (row.until_date && date > row.until_date) continue;
-    if (replaced.has(date)) continue;
+    // Hours for some kinds of work only (an appointment book's) are not a day's usual hours:
+    // a day's own hours leave them as they are.
+    if (replaced.has(date) && !row.only_for) continue;
     const starts = wallClockToInstant(wallClockOf(date, open), row.zone) / 1000;
     const ends =
       wallClockToInstant(
