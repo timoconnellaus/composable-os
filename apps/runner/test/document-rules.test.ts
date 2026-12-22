@@ -354,22 +354,116 @@ describe("deleting a phase (issue #908)", () => {
     await del(base);
   });
 
-  it("is allowed once the pack has replaced it, and a restored version names the replacement", async () => {
+  /** What the phase editor does (`useDeletePhase`): the tool, then the person's own delete. */
+  const screenDelete = async (phaseId: string, replacementId?: string) => {
+    const ready = await run<{ deletePhaseId: string }>(
+      "x.programs.phaseDelete",
+      { phaseId, ...(replacementId ? { replacementId } : {}) },
+      staff(admin),
+    );
+    return del(ready.deletePhaseId);
+  };
+  const phaseInVersion = async (id: string, version: number) =>
+    (
+      await run<{ values: { layout: Layout } }>(
+        "record.version",
+        { object: PROGRAM, id, version },
+        staff(admin),
+      )
+    ).values.layout.phases?.[0]?.phase;
+
+  it("from the screen: a phase only drafts use is replaced in them and deleted", async () => {
+    const base = await phase("Base");
+    const build = await phase("Build");
+    const id = await program("Draft term", base);
+    await screenDelete(base, build);
+    expect(await phaseOf(id)).toBe(build);
+  });
+
+  it("from the screen: a phase a published program uses is refused before anything is written", async () => {
+    const base = await phase("Base");
+    const build = await phase("Build");
+    const id = await program("Published term", base);
+    await run("record.publish", { object: PROGRAM, id }, staff(admin));
+    const refused = await refusal(screenDelete(base, build));
+    expect(refused.message).toBe(
+      "Published programs use this phase: Published term. Change the phase in each and publish it again, then delete it.",
+    );
+    expect(refused.details).toMatchObject({
+      reason: "published",
+      publishAgain: [{ programId: id, title: "Published term" }],
+      running: [],
+    });
+    // Nothing was written: the working copy still names it, and it has no replacement.
+    expect(await phaseOf(id)).toBe(base);
+    const kept = await run<{ values: { replacedBy: string | null } }>(
+      "record.get",
+      { object: PHASE, id: base },
+      staff(admin),
+    );
+    expect(kept.values.replacedBy ?? null).toBeNull();
+    // Named only in the published version (the working copy changed): still refused, the same way.
+    await run(
+      "record.update",
+      { object: PROGRAM, id, values: { layout: inPhase(build) } },
+      staff(admin),
+    );
+    expect((await refusal(screenDelete(base))).details).toMatchObject({ reason: "published" });
+    // Published again, the screen's delete goes through.
+    await run("record.publish", { object: PROGRAM, id }, staff(admin));
+    await screenDelete(base);
+  });
+
+  it("from the screen: a version a person still runs is named as running", async () => {
+    const base = await phase("Base");
+    const other = await phase("Other");
+    const id = await create(admin, PROGRAM, {
+      title: "Ben's block",
+      kind: "client",
+      layout: { ...twoWeeks(bank), phases: [{ phase: base, from: 1, to: 2 }] },
+    });
+    await run("record.publish", { object: PROGRAM, id }, staff(admin));
+    const ben = await createCustomer(admin, `ben${n}`);
+    await run(
+      "x.programs.assign",
+      { programId: id, personId: ben.personId, startDate: "2099-03-02" },
+      staff(admin),
+    );
+    await run(
+      "record.update",
+      {
+        object: PROGRAM,
+        id,
+        values: { layout: { ...twoWeeks(bank), phases: [{ phase: other, from: 1, to: 2 }] } },
+      },
+      staff(admin),
+    );
+    await run("record.publish", { object: PROGRAM, id }, staff(admin));
+    const refused = await refusal(screenDelete(base));
+    expect(refused.message).toBe(
+      "Classes or people still run an earlier version of Ben's block: delete the phase when it ends.",
+    );
+    expect(refused.details).toMatchObject({
+      reason: "published",
+      publishAgain: [],
+      running: [{ programId: id }],
+    });
+  });
+
+  it("a restored version that names a deleted phase names its replacement, following each", async () => {
     const base = await phase("Base");
     const build = await phase("Build");
     const id = await program("Handstands", base);
     await run("record.publish", { object: PROGRAM, id }, staff(admin));
-    // The person's screen: the pack's tool puts the replacement in every working copy and keeps
-    // it on the phase; the person's own call deletes it.
-    const ready = await run<{ deletePhaseId: string }>(
-      "x.programs.phaseDelete",
-      { phaseId: base, replacementId: build },
+    // Moved to Build and published again, Base is history: the screen deletes it with Build.
+    await run(
+      "record.update",
+      { object: PROGRAM, id, values: { layout: inPhase(build) } },
       staff(admin),
     );
-    expect(await phaseOf(id)).toBe(build);
-    // Its published version still names it: published again, version 1 is history.
     await run("record.publish", { object: PROGRAM, id }, staff(admin));
-    await del(ready.deletePhaseId);
+    await screenDelete(base, build);
+    expect(await phaseInVersion(id, 1)).toBe(base);
     // Version 1 names the deleted phase: restored, it names its replacement.
     const restored = await run<{ replaced: unknown[] }>(
       "record.restoreVersion",
@@ -380,11 +474,15 @@ describe("deleting a phase (issue #908)", () => {
       { field: "layout", path: ["phases", 0, "phase"], from: base, to: build },
     ]);
     expect(await phaseOf(id)).toBe(build);
-    // The replacement deleted in its turn, with its own: version 1 follows both.
+    // Build replaced in its turn by Peak: version 1 follows both.
     const peak = await phase("Peak");
-    await run("x.programs.phaseDelete", { phaseId: build, replacementId: peak }, staff(admin));
+    await run(
+      "record.update",
+      { object: PROGRAM, id, values: { layout: inPhase(peak) } },
+      staff(admin),
+    );
     await run("record.publish", { object: PROGRAM, id }, staff(admin));
-    await del(build);
+    await screenDelete(build, peak);
     await run("record.restoreVersion", { object: PROGRAM, id, version: 1 }, staff(admin));
     expect(await phaseOf(id)).toBe(peak);
   });
