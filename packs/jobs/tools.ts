@@ -1615,7 +1615,7 @@ interface EntryAnswer {
 }
 
 /** Every record of a filter, a hundred at a time (at most `max`). */
-async function listAll(
+async function everyRecord(
   ctx: ExtensionContext,
   object: string,
   filter: unknown,
@@ -1638,7 +1638,7 @@ async function listAll(
 
 /** The time a labour line stands for now. */
 const timeOnLine = (ctx: ExtensionContext, lineId: string) =>
-  listAll(ctx, LABOUR_TIME, {
+  everyRecord(ctx, LABOUR_TIME, {
     and: [
       { field: "line", op: "eq", value: lineId },
       { field: "state", op: "eq", value: "counted" },
@@ -1734,7 +1734,7 @@ export const clockOut = defineTool({
 async function countedByEntry(ctx: ExtensionContext, entryIds: readonly string[]) {
   const found = new Map<string, HostRecord>();
   for (let i = 0; i < entryIds.length; i += 100) {
-    const some = await listAll(ctx, LABOUR_TIME, {
+    const some = await everyRecord(ctx, LABOUR_TIME, {
       and: [
         { field: "entry", op: "in", value: entryIds.slice(i, i + 100) },
         { field: "state", op: "eq", value: "counted" },
@@ -1894,7 +1894,7 @@ export const draftLabour = defineTool({
     const usual = new Map<string, string>();
     const people = [...byPerson.keys()];
     for (let i = 0; i < people.length; i += 100) {
-      const members = await listAll(ctx, CREW_MEMBER, {
+      const members = await everyRecord(ctx, CREW_MEMBER, {
         field: "staff",
         op: "in",
         value: people.slice(i, i + 100),
