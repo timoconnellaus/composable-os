@@ -21,14 +21,6 @@ interface Summary {
 interface Doc extends Summary {
   text: string | null;
 }
-interface Attention {
-  items: {
-    kind: string;
-    record: { object: string; id: string; title: string };
-    person: { self: boolean };
-  }[];
-}
-
 let admin: ActingUser;
 let author: ActingUser;
 let member: ActingUser;
@@ -71,10 +63,11 @@ async function log(
 const listed = async (buyer: Buyer) =>
   (await run<{ items: Summary[] }>("me.documents.list", {}, me(buyer))).items.map((d) => d.id);
 
+/** The ids a customer's list marks as new: shared with them and not opened yet. */
 const newOnes = async (buyer: Buyer) =>
-  (await run<Attention>("me.attention", {}, me(buyer))).items.filter(
-    (item) => item.kind === "document_new",
-  );
+  (await run<{ items: Summary[] }>("me.documents.list", {}, me(buyer))).items
+    .filter((d) => d.isNew)
+    .map((d) => d.id);
 
 async function codeOf(promise: Promise<unknown>): Promise<string> {
   return (await refusal(promise)).code;
@@ -150,15 +143,13 @@ describe("a shared note", () => {
     expect(await listed(parent)).not.toContain(id);
     expect(await codeOf(run("me.documents.get", { id }, me(stranger)))).toBe("not_found");
     expect(await codeOf(run("me.documents.get", { id }, me(parent)))).toBe("not_found");
-    expect(await newOnes(stranger)).toEqual([]);
+    expect(await newOnes(stranger)).not.toContain(id);
 
-    // New until they open it; the notice names nothing of the note.
-    const fresh = await newOnes(client);
-    expect(fresh.map((item) => item.record.id)).toContain(id);
-    expect(JSON.stringify(fresh)).not.toContain(text);
+    // New until they open it.
+    expect(await newOnes(client)).toContain(id);
     const doc = await run<Doc>("me.documents.get", { id }, me(client));
     expect(doc).toMatchObject({ id, text, sent: false, isNew: true, person: { self: true } });
-    expect((await newOnes(client)).map((item) => item.record.id)).not.toContain(id);
+    expect(await newOnes(client)).not.toContain(id);
     const again = await run<{ items: Summary[] }>("me.documents.list", {}, me(client));
     expect(again.items.find((d) => d.id === id)?.isNew).toBe(false);
 
@@ -175,7 +166,7 @@ describe("a shared note", () => {
 
     expect(await listed(client)).not.toContain(id);
     expect(await codeOf(run("me.documents.get", { id }, me(client)))).toBe("not_found");
-    expect((await newOnes(client)).map((item) => item.record.id)).not.toContain(id);
+    expect(await newOnes(client)).not.toContain(id);
     const left = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_note_share_seen WHERE activity_id = ?",
       id,
@@ -184,7 +175,7 @@ describe("a shared note", () => {
     expect((await invoke("activity.get", { id }, as(author))).sharedAt).toBeUndefined();
 
     await invoke("note.share", { id }, as(author));
-    expect((await newOnes(client)).map((item) => item.record.id)).toContain(id);
+    expect(await newOnes(client)).toContain(id);
   });
 
   it("is not read from the Trash, and comes back only with the note", async () => {
@@ -193,7 +184,7 @@ describe("a shared note", () => {
     await invoke("activity.delete", { id }, as(author));
     expect(await listed(client)).not.toContain(id);
     expect(await codeOf(run("me.documents.get", { id }, me(client)))).toBe("not_found");
-    expect((await newOnes(client)).map((item) => item.record.id)).not.toContain(id);
+    expect(await newOnes(client)).not.toContain(id);
   });
 
   it("cannot be about two people, and cannot be moved to someone else while shared", async () => {
@@ -251,12 +242,12 @@ describe("a child's shared note", () => {
     await invoke("note.share", { id }, as(author));
     const mine = await run<{ items: Summary[] }>("me.documents.list", {}, me(parent));
     expect(mine.items.find((d) => d.id === id)?.person).toMatchObject({ id: child, self: false });
-    expect((await newOnes(parent)).find((item) => item.record.id === id)?.person.self).toBe(false);
+    expect(await newOnes(parent)).toContain(id);
     expect(await listed(client)).not.toContain(id);
 
     await invoke("person.link.end", { id: link }, as(admin));
     expect(await listed(parent)).not.toContain(id);
     expect(await codeOf(run("me.documents.get", { id }, me(parent)))).toBe("not_found");
-    expect((await newOnes(parent)).map((item) => item.record.id)).not.toContain(id);
+    expect(await newOnes(parent)).not.toContain(id);
   });
 });

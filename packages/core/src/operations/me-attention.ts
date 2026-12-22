@@ -20,8 +20,7 @@ const item = z.object({
         "to expire with uses still on it. pass_used_up: a pass with no uses left. " +
         "trial_ending: a free trial about to end. form_to_fill: a form the business asked you " +
         "(or a child linked to you) to answer, such as feedback after a class, until it is " +
-        "answered or its link expires. document_new: the business shared a note or file with you " +
-        "(or a child linked to you) that you have not opened; me.documents.get opens it.",
+        "answered or its link expires.",
     ),
   person: z
     .object({ id: z.string(), name: z.string(), self: z.boolean() })
@@ -30,7 +29,7 @@ const item = z.object({
     .object({ object: z.string(), id: z.string(), title: z.string() })
     .describe(
       "What it is about: an agreement document, a subscription, an order, a pass by its object, " +
-        "the form to answer, or a shared document (object `document`)",
+        "or the form to answer",
     ),
   at: z
     .string()
@@ -38,7 +37,7 @@ const item = z.object({
     .describe(
       "The moment it is about: the version taking effect, the first failed payment, the " +
         "payment started, the balance due, the held order expiring, the pass or trial ending, " +
-        "the form's link expiring, the document shared",
+        "the form's link expiring",
     ),
   amount: z
     .number()
@@ -63,7 +62,7 @@ export const meAttention = defineOperation({
     "to confirm with your bank, the rest of a deposit to pay, an order you started paying for " +
     "and did not finish, a pass about to expire with uses left or with none left (yours or a " +
     "child's), a free trial about to end, and a form you were asked to answer (yours or a " +
-    "child's), and something new the business shared with you. `days` is how far ahead it looks for a pass or a " +
+    "child's). `days` is how far ahead it looks for a pass or a " +
     "trial ending. An item goes once its cause is fixed. Read-only.",
   input: z.object({}),
   output: z.object({

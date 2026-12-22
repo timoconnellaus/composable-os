@@ -26,7 +26,7 @@ every read.
    it to someone else. The customer's read also counts the Person links itself, so a note with
    two shows to neither.
 4. **What a client reads** is one predicate (the customer's note scope in the seam, `visibility/shared-notes.ts`), used
-   by `me.documents.list`, `me.documents.get` and the attention kind: a live note, not private,
+   by `me.documents.list` and `me.documents.get`: a live note, not private,
    shared by a person or sent from this customer account, about exactly one Person, who is the
    caller or a live dependant of theirs (ADR 0540), out of the Trash. Nothing is cached, so
    unsharing, the Trash and an ended family link take effect on the next call. The note's level
@@ -34,11 +34,7 @@ every read.
 5. **Seen.** `core_note_share_seen` (migration 1990) holds one row per note and customer account
    that opened it, and no text. `me.documents.get` writes it; `note.unshare` deletes a note's
    rows, so a note shared again is new again. It goes with its note (a foreign key that cascades).
-6. **The attention kind `document_new`** is added to stage 48's fixed vocabulary (ADR 0711): a
-   shared note this account has not opened, the caller's or a live dependant's. Its title is the
-   same words for every note ("Something new shared with you") and it carries nothing of the
-   note: no kind, no subject, no text, no file name.
-7. **Audit.** A share and an unshare are recorded as a change of `shared` on the note, by field
+6. **Audit.** A share and an unshare are recorded as a change of `shared` on the note, by field
    name; for a note kept from the whole staff the change is marked restricted, as its other
    changes are (ADR 0830).
 
@@ -57,6 +53,9 @@ every read.
 - The file's bytes for a client. `me.documents.*` lists a shared note's files by name, type and
   size; `file.serve` and the file route stay staff only. Opening the route to customers belongs
   with step 6's open route, and is a reviewed change (ADR 0402).
+- The attention kind `document_new` ("Something new shared with you"). The list already says
+  which shared notes are new (`isNew`). The kind has to be added to `packages/client` too, and
+  a change there makes 96 docs pictures stale, so it goes with the screens, which redraw them.
 - The Documents section in My account, "Share with client" on the admin timeline, and the
   section in `me.portal`: screens, which need a mock-up, a wording check and an agreed frame.
 - The "shared with you" email (step 8), and erase and merge for share-seen rows (step 7).
@@ -65,4 +64,3 @@ every read.
 
 - Two operations open to customers (`open-operations.json`): `me.documents.list` and
   `me.documents.get`, both read-only and `hostInternal`.
-- `me.attention` runs one more statement, whatever is installed.

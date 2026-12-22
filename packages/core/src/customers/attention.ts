@@ -16,8 +16,6 @@
 //   trial_ending     a subscription they pay whose free trial ends within the days
 //   form_to_fill     a live personal link (ADR 0723) for them or a live dependant: a form to
 //                    answer, about a class they came to, until it is answered or expires
-//   document_new     a note the business shared with them or a live dependant (stage 56 step 5,
-//                    ADR 1730) that this account has not opened; it names nothing of the note
 //
 // A subscription is the payer's (ADR 0487); a pass is its holder's and their live guardians'. A
 // membership's per-period limit used up renews by itself and is never `pass_used_up`. A
@@ -55,7 +53,6 @@ import { ORDER_CLAIM_TYPE } from "../orders/holds.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { dependantsSql } from "../visibility/guardians.ts";
 import { visibleSource } from "../visibility/index.ts";
-import { unseenSharedNotes } from "../visibility/shared-notes.ts";
 import { loadAttentionDays } from "./settings.ts";
 
 export const ATTENTION_KINDS = [
@@ -68,7 +65,6 @@ export const ATTENTION_KINDS = [
   "pass_used_up",
   "trial_ending",
   "form_to_fill",
-  "document_new",
 ] as const;
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 
@@ -110,12 +106,6 @@ const PASS_PARAMETERS = 90;
 
 /** The most open orders read (soonest made first): each id is a bound variable later. */
 const ORDERS_READ = 50;
-
-/** The most newly shared notes listed. */
-const DOCUMENTS_READ = 10;
-
-/** What a newly shared note is called: the same words for every note, so it tells nothing. */
-const DOCUMENT_NEW_TITLE = "Something new shared with you";
 
 /** The most personal links listed: each reads its form. */
 const LINKS_READ = 10;
@@ -497,25 +487,6 @@ export async function attentionOf(
       amount: null,
       currency: null,
       link: link.id,
-    });
-  }
-
-  // --- document_new: notes shared with them or a live dependant, not opened yet (ADR 1730) -----
-  // One statement. The item says whose it is and when it was shared, never its kind or text.
-  const shared = await unseenSharedNotes(ctx.db, ctx.principal, DOCUMENTS_READ);
-  for (const note of shared) {
-    const person = people.get(note.person_id);
-    if (!person) continue;
-    add({
-      kind: "document_new",
-      person,
-      record: { object: "document", id: note.id, title: DOCUMENT_NEW_TITLE },
-      at:
-        typeof note.shared_at === "string"
-          ? note.shared_at
-          : new Date(note.shared_at).toISOString(),
-      amount: null,
-      currency: null,
     });
   }
 

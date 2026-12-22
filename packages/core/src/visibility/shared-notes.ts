@@ -79,27 +79,6 @@ export async function sharedNotes(
 }
 
 /**
- * The notes shared with `me` or a live dependant that this account has not opened: their ids,
- * whose they are and when they were shared, nothing of what they say. One statement.
- */
-export async function unseenSharedNotes(
-  db: Kysely<CoreDatabase>,
-  me: CustomerPrincipal,
-  limit: number,
-): Promise<{ id: string; person_id: string; shared_at: string | Date }[]> {
-  const { rows } = await sql<{
-    id: string;
-    person_id: string;
-    shared_at: string | Date;
-  }>`SELECT a.id, l.record_id AS person_id, a.shared_at
-    FROM core_activity a
-    JOIN core_activity_links l ON l.activity_id = a.id AND l.object_type = 'person'
-    WHERE a.shared_at IS NOT NULL AND ${sharedNotesWhere(me)} AND NOT ${seenBy(me)}
-    ORDER BY a.shared_at DESC, a.id LIMIT ${limit}`.execute(db);
-  return rows;
-}
-
-/**
  * Remembers that `me`'s account opened a shared note: only while it is still shared with them,
  * by the same rule, in the same statement. It only stops the note being listed as new.
  */
