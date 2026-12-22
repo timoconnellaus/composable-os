@@ -459,9 +459,18 @@ Where the branch stands, for whoever builds next.
   2c. Done: the checks went green and pull request 1033 merged to `main` by squash on
      2026-12-23 (merge only; nothing released or deployed). The branch and its worktree are
      finished with.
-  3. The new job form typed in by the office, when pull request 964 is on `main` (it was open and
-     blocked at 8:40 pm).
-  4. For the owner to say: whether a tradie moves their own visit from the phone.
+  2d. Done since (2026-12-23): usual hours moved to the host's open hours and run in the app
+     (step 8); a crew follows its people's hours, and the Book sheet says who is not working
+     before a visit is booked (`crewDays`); the day by crew on the Schedule behind Week and Day
+     tabs; the note after a booking names the business's day, not UTC's. `main` is merged in
+     (the text chat and the Stock pack among it). Draft pull request 1042 exists so the checks
+     run on this branch; it is not to merge yet.
+  3. The new job form typed in by the office. Pull request 964 is on `main`; the shared name
+     part and the rule for a form's fields are in pull request 962, which was open and in
+     conflict with `main` on 2026-12-23. The form is built when 962 is on `main`.
+  4. For the owner to say: whether a tradie moves their own visit from the phone; and where the
+     Tradies product definition is written, since the private repository holds no product yet
+     (the gym's is still in this one).
 - **Running the app's journey tests here:** make a database of your own in the shared Postgres,
   export `COS_POSTGRES_URL` for it, run `node scripts/dev-setup.mjs`, then
   `E2E_PORT=<free> pnpm exec playwright test e2e/jobs-schedule.spec.ts` in `apps/app`. Delete
