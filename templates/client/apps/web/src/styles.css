@@ -102,9 +102,11 @@
   *,
   ::before,
   ::after {
+    /* biome-ignore-start lint/complexity/noImportantStyles: it must win over every part's own motion, a library's inline styles included */
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+    /* biome-ignore-end lint/complexity/noImportantStyles: as above */
   }
 }

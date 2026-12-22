@@ -12,7 +12,7 @@
 //
 // The rules about a whole page (its title, language, landmarks and first heading) are off: a part
 // is not a page. A finding that is meant is not one: a part's `intended` in
-// design/parts-checks.json says why (`{"a11y": "…"}` for the part, or by variant), and the run
+// design/parts-checks.json says why, by axe's rule (`{"a11y": {"button-name": "…"}}`), and the run
 // counts it apart. A control drawn alone (a Checkbox, an icon Button) has no name here: the screen
 // that places it gives one, so those are the first to be meant.
 //
@@ -22,7 +22,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { intendedWhy, ROOT, readCode } from "./parts-lib.mjs";
+import { ROOT, readCode } from "./parts-lib.mjs";
 import { checkLinks } from "./parts-links.mjs";
 import { openHarness, propsFor, rest, textsOf } from "./parts-render.mjs";
 
@@ -145,7 +145,7 @@ for (const { part, link } of linked) {
 await harness.close();
 
 const line = (f) => `${f.label}: ${f.rule} (${f.impact}): ${f.summary || f.help}: ${f.html}`;
-const open = findings.filter((f) => !intendedWhy(links, line(f), "a11y"));
+const open = findings.filter((f) => !links.parts?.[f.part]?.intended?.a11y?.[f.rule]);
 const meant = findings.length - open.length;
 const seconds = ((Date.now() - started) / 1000).toFixed(0);
 if (asJson) console.log(JSON.stringify(open, null, 2));

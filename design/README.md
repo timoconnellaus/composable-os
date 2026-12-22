@@ -542,6 +542,7 @@ part that follows them is drawn by the app as it is, with no hand-written copy b
   | --- | --- |
   | `nav`, `header`, `footer`, `main`, `aside`, `section`, `article` | That landmark element |
   | `ul`, `ol`, `li`, `dl`, `dt`, `dd`, `p` | That element (a list, its item, a term and its value) |
+  | `label` | A `<label>`: the control inside (an `OptionCard`'s radio or checkbox) is named by the layer's words, and a press anywhere on it presses the control |
   | `table`, `thead`, `tbody`, `tr`, `th`, `td` | That element of a table (a `DataTableRow` is a `tr`, its cells `td`s) |
   | `h1` to `h6` | A heading of that level, whatever its text style |
   | `heading` | A heading whose level the page chooses: the part takes `<layer>Level` (1 to 6; left out, the text style's level, else 2) |
@@ -576,6 +577,12 @@ part that follows them is drawn by the app as it is, with no hand-written copy b
   `$500`) is drawn round. An option's value (an `OptionCard`'s) is data, words a row may leave out
   (a chip's `Window ends {ends}`) are drawn when the row gives their values, and the values of a
   toast's words are the action's to give, not the screen's.
+
+`node design/tools/parts-a11y.mjs` reads every part's variants, drawn on the parts page, with
+axe-core (U23): names, roles, ARIA and contrast, in the light theme or with `--dark`. A finding
+that comes from drawing a part alone (a checkbox with no label round it) is recorded by its rule
+in `parts-checks.json` (`intended.a11y`); what is left is a part to fix, or a sample in
+`apps/screens/parts` that gives a control no name. It needs the install, so it is not in `pnpm lint`.
 
 After a change to the generator's rules, `node design/tools/gen.mjs --write` writes every marked
 region again from its design; `--check` (in `pnpm lint`) fails while one differs.
