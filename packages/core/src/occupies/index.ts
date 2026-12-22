@@ -6,6 +6,7 @@
 // `conflict`, `rule: "room_taken"`, naming no other record. What is here only reads before a
 // write the host makes itself: a series' generation makes a date whose room is taken with no
 // room rather than fail, and tells the rosterers.
+
 import { jsonRows } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { objectTableOf } from "../extensions/schema.ts";
@@ -13,15 +14,12 @@ import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition, OccupiesMargin } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { queueNotice, rosterers, shiftLink } from "../staffing/rosterers.ts";
+import { instantSeconds } from "../time/local.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: x_* tables are not in CoreDatabase; names come from the registry.
 type AnyDb = Kysely<any>;
 
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
-const secondsOf = (value: unknown): number | null => {
-  const ms = typeof value === "string" ? Date.parse(value) : Number.NaN;
-  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
-};
 
 /**
  * What one batch (one run of a series) has read and planned, keyed by its `write`: whether each
@@ -103,8 +101,8 @@ export async function thingsTaken(
   const state = stateField ? values[stateField] : null;
   if (typeof state !== "string" || !def.live.includes(state)) return [];
   let things = thingIds(values[def.thing]);
-  const starts = secondsOf(values[def.starts]);
-  const ends = secondsOf(values[def.ends]);
+  const starts = instantSeconds(values[def.starts]);
+  const ends = instantSeconds(values[def.ends]);
   if (!things.length || starts === null || ends === null || !(ends > starts)) return [];
   const batch = batchOf(ctx);
   if (def.only) {

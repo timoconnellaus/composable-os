@@ -1498,6 +1498,12 @@ export interface CoreNoteKindTable {
  * Migration 1233 (stage 56 step 3, ADR 0834): a photo or PDF attached to a note, kept privately
  * in R2 at `key` (`files/<id>`). Unattached (`note_id` null) until its note is saved.
  */
+export interface CoreNoteShareSeenTable {
+  activity_id: string;
+  customer_id: string;
+  seen_at: string;
+}
+
 export interface CoreRecordFileTable {
   id: string;
   note_id: Defaulted<string | null>;
@@ -5168,6 +5174,8 @@ export interface CoreAccountingSettingsTable {
   /** What blocks every send now, so the admins are told once: the connection, or the currency. */
   blocked: Defaulted<"connection" | "currency" | "lock" | null>;
   blocked_at: Defaulted<Timestamp | null>;
+  /** When the runner last read the open invoices' payments in the books (migration 1960). */
+  readback_at: Defaulted<Timestamp | null>;
 }
 
 export type AccountingMapKind =
@@ -5274,6 +5282,26 @@ export interface CoreAccountingItemTable {
   post_id: string;
   belongs_date: string;
   amount: number;
+  created_at: Timestamp;
+}
+
+/** Migration 1960: a payment the books show that the host did not send, until a person decides. */
+export interface CoreAccountingReadbackTable {
+  id: string;
+  connection_id: string;
+  post_id: string;
+  invoice_id: string;
+  /** The payment's own ref in the books. */
+  books_ref: string;
+  paid_on: string;
+  amount: number;
+  state: Defaulted<"open" | "recorded" | "dismissed">;
+  /** The payment a person recorded here for it. */
+  payment_id: Defaulted<string | null>;
+  /** Why it was dismissed. */
+  reason: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+  decided_at: Defaulted<Timestamp | null>;
   created_at: Timestamp;
 }
 
@@ -5506,6 +5534,7 @@ export interface CoreDatabase {
   core_person_link: CorePersonLinkTable;
   core_person_carer: CorePersonCarerTable;
   core_note_kind: CoreNoteKindTable;
+  core_note_share_seen: CoreNoteShareSeenTable;
   core_record_file: CoreRecordFileTable;
   core_record_file_guard: { rule: string; ok: number };
   core_party: CorePartyTable;
@@ -5624,6 +5653,7 @@ export interface CoreDatabase {
   core_accounting_post: CoreAccountingPostTable;
   core_accounting_item: CoreAccountingItemTable;
   core_accounting_match: CoreAccountingMatchTable;
+  core_accounting_readback: CoreAccountingReadbackTable;
   core_journey: CoreJourneyTable;
   core_journey_version: CoreJourneyVersionTable;
   core_journey_entry: CoreJourneyEntryTable;

@@ -521,7 +521,7 @@ One person's place in one class.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 32 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agreements`](/reference/behaviours/#agreements), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer) |
+| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agreements`](/reference/behaviours/#agreements), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
 | Indexes | `class, state`; `person, state`; `state` |
 
 ### Fields
@@ -954,6 +954,16 @@ One person's place in one class.
       "write": true,
       "madeBy": "madeBy"
     }
+  },
+  "calendarEntry": {
+    "starts": "class.startsAt",
+    "ends": "class.endsAt",
+    "title": "classType.name",
+    "place": "class.room.name",
+    "live": [
+      "booked",
+      "attended"
+    ]
   }
 }
 ```

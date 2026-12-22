@@ -419,6 +419,26 @@ export function tickLabel(tick: ChecklistTick): string {
   return `${tick.done ? "Done" : "Not done"}: ${tick.label}`;
 }
 
+/**
+ * What a tick sends of what was written on its step: the note with done and not done alike (the
+ * host keeps it with either), why with not done only, nothing with a cleared tick; and why it was
+ * ticked for someone (`forWhy`), when it was. Trimmed, and left out when empty.
+ */
+export function tickWords(
+  state: ChecklistTickInput["state"],
+  draft: { note: string; why: string },
+  forWhy?: string | null,
+): Pick<ChecklistTickInput, "note" | "why" | "forWhy"> {
+  const note = state === "clear" ? "" : draft.note.trim();
+  const why = state === "not_done" ? draft.why.trim() : "";
+  const forWhom = forWhy?.trim() ?? "";
+  return {
+    ...(note ? { note } : {}),
+    ...(why ? { why } : {}),
+    ...(forWhom ? { forWhy: forWhom } : {}),
+  };
+}
+
 /** One of your pay periods' state as a person reads it. */
 export function payPeriodState(p: MyPayPeriod): string {
   if (p.state === "locked")

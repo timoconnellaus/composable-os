@@ -21,6 +21,7 @@ import {
   forgetAfter,
   stepsOf,
   tickLabel,
+  tickWords,
   timeIn,
 } from "@composable-os/pack-dailychecks/client";
 import { useId, useState } from "react";
@@ -167,8 +168,7 @@ function DayChecklist({
           date: item.date,
           step: position,
           state,
-          ...(state === "done" && d.note.trim() ? { note: d.note.trim() } : {}),
-          ...(state === "not_done" && d.why.trim() ? { why: d.why.trim() } : {}),
+          ...tickWords(state, d),
           ...forInput,
         }),
       state === "clear" ? "Tick cleared." : "Ticked.",

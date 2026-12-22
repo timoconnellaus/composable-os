@@ -20,7 +20,7 @@
 // that is private (or gone) are never delivered externally or digested: synced email and meetings
 // marked private stay in the CRM (ADR 0052). The cursors and the digest day live in one settings
 // row, written at most once per tick and only when it changed.
-import { type CoreDatabase, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOr } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import type { ModelRunner } from "../ai/client.ts";
 import { zonedTime } from "../automations/cron.ts";
@@ -127,18 +127,10 @@ interface Recipient {
 }
 
 /** A JSON column (`link` is text holding JSON; `source` is `jsonb` on Postgres), or null. */
-function parseJson(text: unknown): unknown {
-  if (text == null) return null;
-  try {
-    return jsonColumn<unknown>(text);
-  } catch {
-    return null;
-  }
-}
 
 export function toNotificationRecord(row: NotificationRow): NotificationRecord {
-  const link = notificationLinkSchema.safeParse(parseJson(row.link));
-  const source = parseJson(row.source);
+  const link = notificationLinkSchema.safeParse(jsonColumnOr<unknown>(row.link, null));
+  const source = jsonColumnOr<unknown>(row.source, null);
   return {
     id: row.id,
     userId: row.user_id,

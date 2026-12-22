@@ -5,7 +5,7 @@
 import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { mailboxKey } from "../customers/limits.ts";
-import { sha256Hex } from "../digest.ts";
+import { sha256Hex, toHex } from "../digest.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -39,9 +39,7 @@ async function readSalt(db: Db): Promise<string> {
     .executeTakeFirst();
   if (!row) {
     // Migration 0911 makes it; a database restored without it gets one now, once.
-    const salt = [...crypto.getRandomValues(new Uint8Array(16))]
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
+    const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
     await db
       .insertInto("core_settings")
       .values({ key: SALT, value: JSON.stringify(salt), updated_at: new Date().toISOString() })

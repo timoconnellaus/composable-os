@@ -15,6 +15,7 @@ import {
   type AnyOperation,
   type CustomerPrincipal,
   coreRegistry,
+  customerFeedEvents,
   customerMayGetCode,
   type ExtensionHost,
   extensionDashboardId,
@@ -1349,6 +1350,56 @@ describe("a holder's tickets name their event and ticket type, whatever the even
 });
 
 // --- An event's own time zone (ADR 0460) ----------------------------------------------------------
+
+describe("a holder's tickets in their own calendar (stage 62 step 2)", () => {
+  it("shows the event's name, venue and times while the ticket is valid; a void one drops out; a stranger sees nothing", async () => {
+    const { event, types } = await eventWith([{}]);
+    const a = await createCustomer("calendar");
+    const b = await createCustomer("calstranger");
+    const startsAt = new Date(Date.now() + 10 * 86_400_000).toISOString();
+    const endsAt = new Date(Date.now() + 10 * 86_400_000 + 3 * 3_600_000).toISOString();
+    await run(
+      "record.update",
+      { object: EVENT, id: event, values: { startsAt, endsAt, venue: "The Hall" } },
+      staff(admin),
+    );
+    const order = await run<Order>(
+      "x.ticketing.orderStart",
+      { lines: [{ ticketTypeId: types[0] as string, quantity: 1 }] },
+      as(a.principal),
+    );
+    await checkoutAndPay(order, as(a.principal));
+    await waitForState(order.id, "paid");
+    const [ticket] = await ticketsOf(order.id);
+    const staffEvent = await run<{ values: Record<string, unknown> }>(
+      "record.get",
+      { object: EVENT, id: event },
+      staff(admin),
+    );
+    const feed = (principal: CustomerPrincipal) =>
+      customerFeedEvents({ db: db.query, principal }, new Date());
+    const mine = (await feed(a.principal)).filter((e) => e.object === TICKET);
+    expect(mine).toEqual([
+      {
+        object: TICKET,
+        id: ticket?.id,
+        title: staffEvent.values.name,
+        place: "The Hall",
+        startsAt,
+        endsAt,
+      },
+    ]);
+    // The code that opens the door is never in a link a calendar app polls.
+    expect(JSON.stringify(mine)).not.toContain(String(ticket?.values.code));
+    expect(await feed(b.principal)).toEqual([]);
+    await run(
+      "record.update",
+      { object: TICKET, id: ticket?.id, values: { state: "void" } },
+      staff(admin),
+    );
+    expect(await feed(a.principal)).toEqual([]);
+  });
+});
 
 describe("an event's own time zone", () => {
   it("defaults to the deployment's zone, refuses one that is not a zone, and is in every holder-facing output", async () => {

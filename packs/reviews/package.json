@@ -1,0 +1,30 @@
+{
+  "name": "@composable-os/pack-reviews",
+  "version": "0.1.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "description": "Reviews (stage 54, step 4, first part): asks for a review, the review a person owns and consents to showing, approval by publishing, private feedback only some staff read. Answering waits for the public-write door to take a declared intake. Bundled as source into cos-runner.",
+  "composableOs": {
+    "optional": true,
+    "label": "Reviews",
+    "description": "Ask the right people for a review, show only what they agreed to and a person approved, and keep what an unhappy customer tells you private."
+  },
+  "scripts": {
+    "typecheck": "tsgo --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@composable-os/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261104.1",
+    "@composable-os/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}
