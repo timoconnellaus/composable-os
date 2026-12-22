@@ -14,6 +14,7 @@ import {
   applyStoredPaymentEvent,
   applyTextEvent,
   errorForLog,
+  followUpsOnReply,
   invoke,
   recordIntegrationEvents,
   recordPaymentEvent,
@@ -78,7 +79,10 @@ export async function deliverEvent(env: Env, job: EventJob): Promise<boolean> {
       console.warn("payments: a delivered event was not one this host understands");
     }
   } else if (row.vendor === "text") {
-    const done = await applyTextEvent(db.query, payload);
+    // A reply stops what is left of the person's follow-ups (ADR 1370).
+    const done = await applyTextEvent(db.query, payload, undefined, (personId, keyword) =>
+      followUpsOnReply(db, personId, keyword),
+    );
     if (done === "ignored") console.warn("text: a delivered event was not one this host applies");
   } else if (row.vendor === "email") {
     await deliverReceivedMail(env, job.connectionId, payload as ReceivedMailEvent | null);

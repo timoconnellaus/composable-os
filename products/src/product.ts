@@ -250,6 +250,13 @@ export interface Product {
    */
   glossary?: Glossary;
   /**
+   * The product's own words for what a pack leaves to it (ADR 0980 decision 5, ADR 1370 as
+   * amended 2026-12-22), by `<pack>.<key>`: a whole line a pack's screen shows, where a term in
+   * the glossary is not enough ("Want free trials and offers by text?"). `screens.mine` gives
+   * them to the pack's screen, which falls back to its own neutral words. Left out: the pack's.
+   */
+  words?: Readonly<Record<string, string>>;
+  /**
    * The set-up records and settings a business starts with, in order (stage 91 Part B, ADR 1160):
    * written in `products/<id>/setup.ts`. Each entry makes a record of a listed pack's object (or
    * renames one of its seed records), sets a listed pack's or core's settings, or calls another

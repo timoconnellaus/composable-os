@@ -247,6 +247,7 @@ Each spec still needs the owner's agreement before it is built.
 | 74 | Live screens | `LiveRoom` moved onto Postgres NOTIFY and sockets in the web process; more staff screens made live ([spec](stages/74-live-screens.md)) | spec agreed (2026-12-14) |
 | 97 | Live on AWS, and Cloudflare removed | The live fleet up on AWS, the gym installed again, its domain moved, the Cloudflare fleets and Neon shut down after the owner confirms, the Cloudflare code deleted ([spec](stages/97-live-on-aws.md)) | spec agreed (2026-12-14) |
 | 98 | Text history and the message writer | Every text to and from a person kept on the person with what sent it (`core_text_message`), replies read and matched by number, a staff member's text through consent, quiet hours and limits (`text.thread`, `text.send`), one shared conversation and message writer in every product, saved messages for texts ([spec](stages/98-text-history-and-the-message-writer.md)) | spec agreed (owner, 2026-12-22) |
+| 103 | Pipelines, follow-ups and campaigns | Boards a business names itself with a card per person, moved by hand, by a booking or by a check-in (the Pipelines pack); follow-ups on a step (a text or a task after a wait) sent by the host through consent, quiet hours and one weekly limit shared with campaigns; quiet cards; a yes to offers by text asked on forms and by staff; one text to a filtered group ([spec](stages/103-pipelines-follow-ups-and-campaigns.md)) | spec agreed (owner, 2026-12-22) |
 
 ### Dependencies
 

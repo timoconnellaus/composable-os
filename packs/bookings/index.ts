@@ -1812,6 +1812,13 @@ export default defineExtension({
       // A visit is on its class's day, whenever the coach ticks it (or an import records it).
       day: "class.startsAt",
     },
+    appointmentBooked: {
+      label: "Appointment booked",
+      description: "A one-to-one appointment is booked for the person.",
+      object: "appointment",
+      person: "person",
+      enters: ["booked"],
+    },
   },
   // What a business's rules are built from (stage 82, ADR 1020): "no visit in 14 days", "visits in
   // the last 2 weeks under half their usual". The host keeps what each reads; no SQL here.

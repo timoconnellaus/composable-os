@@ -128,6 +128,8 @@ export interface AutomationRunOptions {
   period?: string;
   manual?: AutomationEvent["manual"];
   approval?: AutomationEvent["approval"];
+  /** A `signal` trigger's signal: `record` is then the Person it happened to. */
+  signal?: AutomationEvent["signal"];
   /** waitForEvent payloads by step name. Default null (the wait timed out). */
   events?: Record<string, unknown>;
   runId?: string;
@@ -428,6 +430,26 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
       }
     }
   };
+  /**
+   * The facts the host keeps for an object with stages (ADR 0100): `status` mirrors the type of
+   * the stage the record is in, and `closedDate` is set on entering a won or lost stage and
+   * cleared on reopening.
+   */
+  const staged = (object: string, row: Values, before: Values | null): Values => {
+    const local = object.startsWith(`${manifest.id}.`) ? object.slice(manifest.id.length + 1) : "";
+    const stages = manifest.objects[local]?.stages;
+    const to = stages ? manifest.objects[local]?.fields[stages.field]?.to : undefined;
+    const stageId = stages ? row[stages.field] : null;
+    if (!stages || !to || typeof stageId !== "string") return row;
+    const type = String(table(to).get(stageId)?.[stages.stage.type] ?? "open");
+    const next = { ...row };
+    if (stages.status) next[stages.status] = type;
+    if (stages.closedDate && (!before || before[stages.field] !== stageId)) {
+      if (type === "open") next[stages.closedDate] = null;
+      else if (!next[stages.closedDate]) next[stages.closedDate] = new Date().toISOString();
+    }
+    return next;
+  };
   // A document field's declared rules (ADR 1340), as the host checks them: a write rule when the
   // document or its `when` field is written (`written` null: a create); a publish rule at publish.
   const checkRules = (
@@ -514,7 +536,7 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
     const states = manifest.objects[local]?.states;
     const initial =
       states && values[states.field] == null ? { [states.field]: states.initial } : {};
-    const row = { ...initial, ...values, id };
+    const row = staged(object, { ...initial, ...values, id }, null);
     table(object).set(id, row);
     attachFiles(object, row);
     return row;
@@ -628,7 +650,11 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
       }
       checkDocuments(object, input.values as Record<string, unknown>);
       checkFiles(object, input.values as Record<string, unknown>, row);
-      const next = { ...row, ...(input.values as Record<string, unknown>), id: row.id };
+      const next = staged(
+        object,
+        { ...row, ...(input.values as Record<string, unknown>), id: row.id },
+        row,
+      );
       checkRules(object, next, new Set(Object.keys(input.values as object)), "write");
       rows.set(row.id, next);
       attachFiles(object, next, row);
@@ -1043,6 +1069,7 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
       ...(run.period ? { period: run.period } : {}),
       ...(run.manual ? { manual: run.manual } : {}),
       ...(run.approval ? { approval: run.approval } : {}),
+      ...(run.signal ? { signal: run.signal } : {}),
       test: run.test ?? false,
     };
 
@@ -1066,6 +1093,11 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
         ? ((step as { writes?: { object: string }[] }).writes ?? []).map((w) => w.object)
         : [];
     };
+    /** The further operations a step declares (`calls`): one that writes no record is declared there. */
+    const declaredCalls = (stepName: string | null) => {
+      const step = stepName ? declared.get(stepName) : undefined;
+      return (step as { calls?: readonly string[] } | undefined)?.calls ?? [];
+    };
     const declaresNotify = (stepName: string | null) => {
       const step = stepName ? declared.get(stepName) : undefined;
       return Boolean((step as { notifies?: unknown[] } | undefined)?.notifies?.length);
@@ -1087,9 +1119,12 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
           ? String((value as { id: unknown }).id)
           : null;
       result.writes.push({ step: currentStep, operation, object, id });
-      if (!object || !declaredWrites(currentStep).includes(object)) {
+      const declaredHere = object
+        ? declaredWrites(currentStep).includes(object)
+        : declaredCalls(currentStep).includes(operation);
+      if (!declaredHere) {
         result.undeclared.push(
-          `${where(currentStep)} called ${operation}${object ? ` on ${object}` : ""} (not in its writes)`,
+          `${where(currentStep)} called ${operation}${object ? ` on ${object}` : ""} (not in its ${object ? "writes" : "calls"})`,
         );
       }
     };

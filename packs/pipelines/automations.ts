@@ -1,0 +1,229 @@
+// The Pipelines automations (stage 103, ADR 1370 as amended 2026-12-22). Two keep a card's
+// follow-ups in step with the card however it was written (a tool, the admin's own record page,
+// an enquiry form): they tell the host which card reached which step, and nothing else. The third
+// is what moves a card by itself: it hears every signal an installed pack declares (a
+// booking made, a quote accepted) and moves the person's cards whose next step
+// waits for it. It names no pack and no object, so a pack that declares a signal can move a card
+// without this pack changing.
+//
+// What moves a card (ADR 1370, decision 3): each step names one thing, a record of the
+// business's (`pipelines.move`) that lists the signals counting as it. When one happens to a
+// person, their open card on that pipeline goes forward to the next step that names it, never
+// back. A person with no card there gets one only when the pipeline's first step names it, and a
+// card that ended comes back only to that first step.
+import { type AutomationEvent, defineAutomation, type ExtensionContext } from "@composable-os/sdk";
+import {
+  followStep,
+  inOrder,
+  listAll,
+  movesList,
+  placeCard,
+  placing,
+  type Rec,
+  stepOf,
+} from "./tools.ts";
+
+const CARD = "pipelines.card";
+const STEP = "pipelines.step";
+
+const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
+
+/**
+ * Moves the person's cards on for a signal they had. Returns the cards it moved. `why` is what
+ * the card's history says happened.
+ */
+export async function advance(
+  ctx: ExtensionContext,
+  personId: string,
+  signal: string,
+  why: string,
+): Promise<string[]> {
+  const waiting = new Set(
+    (await movesList(ctx)).filter((move) => move.signals.includes(signal)).map((move) => move.id),
+  );
+  if (!waiting.size) return [];
+  const named = {
+    items: (
+      await Promise.all(
+        [...waiting].map((id) =>
+          listAll(ctx, STEP, { field: "movesOn", op: "eq", value: id }, 200),
+        ),
+      )
+    ).flatMap((page) => page.items),
+  };
+  const pipelineIds = [
+    ...new Set(named.items.map((s) => text(s.values.pipeline)).filter((id): id is string => !!id)),
+  ];
+  const moved: string[] = [];
+  for (const pipelineId of pipelineIds) {
+    const all = await listAll(ctx, STEP, { field: "pipeline", op: "eq", value: pipelineId }, 200);
+    const byId = new Map(all.items.map((s) => [s.id, s]));
+    const steps = inOrder(all.items.map(stepOf));
+    // Read and moved in one go, again if the card moved in between: a signal that lost the race
+    // looks at where the card is now, so it never takes it back.
+    const placed = await placing(async () => {
+      const found = await ctx.ops.call<{ items: Rec[] }>("record.list", {
+        object: CARD,
+        filter: {
+          and: [
+            { field: "person", op: "eq", value: personId },
+            { field: "pipeline", op: "eq", value: pipelineId },
+          ],
+        },
+        limit: 1,
+      });
+      const card = found.items[0];
+      const first = steps[0];
+      let target = null;
+      if (card?.values.status !== "open") {
+        // No card, or one that ended: only the pipeline's first step takes them.
+        if (first && first.type === "open" && first.movesOn && waiting.has(first.movesOn))
+          target = first;
+      } else {
+        const at = steps.findIndex((s) => s.id === text(card.values.step));
+        target = steps.find((s, i) => i > at && !!s.movesOn && waiting.has(s.movesOn)) ?? null;
+      }
+      const step = target ? byId.get(target.id) : null;
+      return step ? placeCard(ctx, { personId, step, movedBy: "itself", movedWhy: why }) : null;
+    });
+    if (placed?.moved) {
+      await followStep(ctx, placed.id);
+      moved.push(placed.id);
+    }
+  }
+  return moved;
+}
+
+const FOLLOW = {
+  reads: [CARD, STEP, "pipelines.pipeline"],
+  writes: [{ object: CARD }],
+  calls: ["followUp.start", "followUp.stop"],
+};
+
+export const cardAdded = defineAutomation({
+  label: "Start a new card's follow-ups",
+  description:
+    "When a card is made, by a person, an enquiry form or a booking, lines up the follow-ups of " +
+    "the step it starts on.",
+  trigger: { type: "record", object: CARD, on: ["created"] },
+  rails: { debounceSeconds: 0 },
+  steps: [{ name: "follow", label: "Line up the step's follow-ups", ...FOLLOW }],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { followed: false };
+    return step.do("follow", async () => ({ followed: await followStep(ctx, id) }));
+  },
+});
+
+export const cardMoved = defineAutomation({
+  label: "Change a moved card's follow-ups",
+  description:
+    "When a card moves to another step, stops what was still due from the step it left and " +
+    "lines up the new step's follow-ups. An ending stops them.",
+  trigger: { type: "fieldChanged", object: CARD, field: "step" },
+  rails: { debounceSeconds: 0 },
+  steps: [{ name: "follow", label: "Stop the old follow-ups and line up the new", ...FOLLOW }],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { followed: false };
+    const diff = event.change?.diff ?? {};
+    return step.do("follow", async () => {
+      // A move made on the record itself (not by a tool) did not say when, or that a card which
+      // ended is open again: said here, before the follow-ups are lined up.
+      if (!("stepSince" in diff)) {
+        const record = await ctx.ops.call<Rec>("record.get", { object: CARD, id });
+        const reopened =
+          diff.status?.before !== undefined &&
+          diff.status.before !== "open" &&
+          record.values.status === "open";
+        const round = typeof record.values.round === "number" ? record.values.round : 1;
+        await ctx.ops.call("record.update", {
+          object: CARD,
+          id,
+          values: {
+            stepSince: new Date().toISOString(),
+            movedBy: "hand",
+            movedWhy: null,
+            ...(reopened && !("round" in diff) ? { round: round + 1 } : {}),
+          },
+        });
+      }
+      return { followed: await followStep(ctx, id) };
+    });
+  },
+});
+
+export const cardRemoved = defineAutomation({
+  label: "Stop a deleted card's follow-ups",
+  description:
+    "When a card is deleted, stops everything still lined up for it, so nobody is texted or " +
+    "chased about a card that is gone.",
+  trigger: { type: "record", object: CARD, on: ["deleted"] },
+  rails: { debounceSeconds: 0 },
+  steps: [
+    {
+      name: "stop",
+      label: "Stop what was lined up for the card",
+      reads: [CARD],
+      writes: [],
+      calls: ["followUp.stop"],
+    },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { stopped: 0 };
+    return step.do("stop", async () =>
+      ctx.ops.call<{ stopped: number }>("followUp.stop", {
+        record: { object: CARD, id },
+        reason: "ended",
+        detail: "Card deleted",
+      }),
+    );
+  },
+});
+
+/** What a signal is called by the pack that declares it: what the card's history says. */
+async function signalWords(ctx: ExtensionContext, signal: string): Promise<string> {
+  const declared = await ctx.ops.call<{ items: { id: string; label: string }[] }>(
+    "journey.signals",
+    {},
+  );
+  return declared.items.find((s) => s.id === signal)?.label ?? "Moved by itself";
+}
+
+export const signalled = defineAutomation({
+  label: "Move a card when something happens to its person",
+  description:
+    "When something an installed pack names happens to a person (a booking made, a quote " +
+    "accepted), moves their card to the next step that waits for it, or " +
+    "starts one on a pipeline whose first step does.",
+  trigger: { type: "signal" },
+  rails: { debounceSeconds: 0 },
+  steps: [
+    {
+      name: "move",
+      label: "Move the person's card",
+      reads: [CARD, STEP, "pipelines.pipeline", "pipelines.move"],
+      writes: [{ object: CARD }],
+      calls: ["followUp.start", "followUp.stop", "journey.signals"],
+    },
+  ],
+  async run(event: AutomationEvent, step, ctx) {
+    const personId = text(event.record?.id);
+    const signal = text(event.signal?.id);
+    if (!personId || !signal) return { moved: [] };
+    return step.do("move", async () => {
+      // Read only when a step waits for this signal: most signals move nothing.
+      const waits = (await movesList(ctx)).some((move) => move.signals.includes(signal));
+      if (!waits) return { moved: [] };
+      return { moved: await advance(ctx, personId, signal, await signalWords(ctx, signal)) };
+    });
+  },
+});
+
+export const pipelineAutomations = {
+  cardAdded,
+  cardMoved,
+  cardRemoved,
+  signalled,
+};

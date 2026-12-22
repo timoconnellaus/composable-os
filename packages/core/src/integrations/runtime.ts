@@ -193,9 +193,9 @@ export interface IntegrationRuntime {
      * checked for, a member's own number (ADR 0673); the text gatekeeper takes `startCheck` and
      * `check` from this queue only. `person-text`: a staff member's text to one person (ADR
      * 1320), which `text.send` decided first; the text gatekeeper takes `sendPerson` from this
-     * queue only. `invoices`: a quote's or an invoice's email (stage 35 step 7, ADR 1630), one
-     * send; the queue tells the gatekeeper it may carry the document's PDF, which no other caller
-     * can say, and the send is the system's (no AI writes or reads it).
+     * queue only. `invoices`: a quote's or an invoice's email (stage 35 step 7,
+     * ADR 1630), one send; the queue tells the gatekeeper it may carry the document's PDF, which
+     * no other caller can say, and the send is the system's (no AI writes or reads it).
      */
     purpose:
       | "orders"

@@ -24,6 +24,9 @@
 //   checklist's "how to" (8) and training (10).
 // - Screens: stage 83 steps 4 and 5 (screens in core, the Signage pack and the views, Programs'
 //   class view and the classes view from a booking system's timetable file). Not tried on a TV.
+// - Enquiries and follow-ups: stage 103 steps 1 to 7 and 10 (the Pipelines pack, follow-ups and
+//   campaigns in the host, offers by text). Texts have gone only to the stand-in provider. Not
+//   built, and the card says so: the free trial booking page (step 8) and email campaigns.
 // The last card is the piece built only for this business.
 import { STATUS } from "../status.ts";
 import Icon from "./Icon.astro";
@@ -65,6 +68,11 @@ const pieces = [
     soon: BUILT,
     title: "Memberships",
     body: "Monthly memberships, unlimited or a number of classes a week or month, and passes bought once: class packs that expire, drop-ins, an intro offer one per person, and packs of one-to-one sessions. Members see what they have left, used up as they book classes, and change plan on the web; staff pause a membership for a set time. A plan can include every online course, online programs too, at no extra cost.",
+  },
+  {
+    soon: BUILT,
+    title: "Enquiries and follow-ups",
+    body: "Boards for enquiries, with steps you name; a card moves when the person books, comes in or joins. Follow-up texts and staff tasks on each step, and text campaigns, sent only to people who said yes to offers and within a weekly limit per person. Texts have so far run only against a stand-in, not a real text service. Not built yet: a free trial booking page and email campaigns.",
   },
   {
     soon: BUILT,

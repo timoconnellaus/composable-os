@@ -182,6 +182,18 @@ export type AutomationTrigger =
        * Email or calendar sync wrote, changed or removed an activity (ADR 0112). The trigger
        * record is that activity; the event carries ids only, never content.
        */
+      /**
+       * Something a shipped pack declares happened to a Person (its `journeySignals`, ADR 0802:
+       * "membership started", "quote accepted"), whichever pack declares it. The trigger record
+       * is the Person; `event.signal` says which signal and the record that made it. A pack
+       * reacts to what others declare without naming their objects (ADR 1370, amended).
+       */
+      type: "signal";
+      /** Only these signals (`<pack>.<name>`). Omitted: every signal. */
+      signals?: readonly string[];
+      includeBulk?: boolean;
+    }
+  | {
       type: "syncEvent";
       event: SyncEventType;
       /**
@@ -212,6 +224,7 @@ export const AUTOMATION_TRIGGER_TYPES = [
   "approvalDecided",
   "webhook",
   "syncEvent",
+  "signal",
 ] as const satisfies readonly AutomationTriggerType[];
 
 /**
@@ -375,6 +388,8 @@ export interface AutomationEvent {
     connectionId: string | null;
     payload: unknown;
   };
+  /** signal: which signal the Person (the trigger record) had, and the record that made it. */
+  signal?: { id: string; record: { object: string; id: string } };
   /** True in test mode: writes are simulated, waits are skipped. */
   test: boolean;
 }
@@ -548,6 +563,17 @@ export const automationTriggerSchema = z.discriminatedUnion("type", [
       type: z.literal("syncEvent"),
       event: z.enum(SYNC_EVENT_TYPES),
       from: z.enum(["person", "organisation", "either"]).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("signal"),
+      signals: z
+        .array(z.string().regex(/^[a-z][a-z0-9]*\.[a-z][a-zA-Z0-9]{0,39}$/, "<pack>.<signal>"))
+        .min(1)
+        .max(50)
+        .optional(),
+      includeBulk: z.boolean().optional(),
     })
     .strict(),
 ]);

@@ -4181,6 +4181,38 @@ The three checks that the code draws what the library draws (stage 95, ADR 1210)
 **pictures** (`parts-pictures.mjs`). Each fails on anything it finds; a difference that is meant
 is recorded with its reason in `design/parts-checks.json` (a part's `intended`).
 
+**Board** (the Pipelines pack; a **card**, a **step**, a **move**)
+A business's own pipeline of people (`pipelines.pipeline`): **steps** it names and orders, and one
+open **card** per person on each. A **move** (`pipelines.move`) is a record naming the **signals**
+of other packs that count as one thing happening ("when they book a class"); a step names the move
+that brings a card to it. The pack ships no board, source or move: a product's setup makes the
+first ones and the business changes them (stage 103, ADR 1370). Not the Deals pack's **Pipeline**.
+_Avoid_: funnel, lead stage
+
+**Follow-up plan** and **follow-up**
+A plan (`core_follow_up_plan`) is what the host does after something starts it (a card reaching a
+step): texts and staff tasks, each after a wait. A **follow-up** (`core_follow_up`) is one of them
+due for one person. A plan's texts are marketing unless a person marks the plan as about the
+person's own enquiry, quote or job; a marketing text goes only with a yes to **offers by text**.
+A reply stops the rest unless the plan says otherwise (stage 103, ADR 1370).
+_Avoid_: sequence, drip, cadence
+
+**Campaign**
+One text a person on staff sends to many people at once (`core_campaign`, one
+`core_campaign_recipient` per person with what became of it). The host answers for each person
+at the moment of sending: no yes, a no, STOP, no number, a child and the weekly limit each leave
+them out with the reason (stage 103, ADR 1370).
+_Avoid_: blast, broadcast
+
+**Offers by text**
+A Person's yes or no to promotional texts on the **consent register** (`news_and_offers`, channel
+text), with the words they were shown: from a form's question, from staff's record, or from
+accepted terms while the business's setting allows it. A no or STOP always wins.
+
+**Weekly limit**
+The most automatic texts one person gets in seven days, follow-ups and campaigns counted
+together. A follow-up over it waits; a campaign leaves the person out.
+
 **Review comment**
 What someone reviewing the running app said is wrong with one element of a screen (stage 105, the
 Feedback pack's `feedback.comment`): the words, the element's chain of names from the screen down
