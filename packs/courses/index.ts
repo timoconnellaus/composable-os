@@ -82,6 +82,8 @@ export default defineExtension({
       "query.sql",
       // A session lesson's program, assigned to its student on their first open (step 6).
       "x.programs.assign",
+      // The organisation's time zone: the day those sessions start from.
+      "settings.get",
     ],
     modules: ["ops", "ai"],
   },

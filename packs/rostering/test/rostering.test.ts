@@ -6,7 +6,7 @@
 // tested against the real host in apps/runner/test/rostering.test.ts and
 // packages/core/test/staffing-offers.test.ts.
 import { createTestHost, type TestHost } from "@composable-os/sdk/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import rostering from "../index.ts";
 
 const ME = { kind: "staff", userId: "usr_sam", name: "Sam" } as const;
@@ -67,6 +67,7 @@ const AWAY = {
 function hostWith(): TestHost {
   return createTestHost(rostering, {
     operations: {
+      "settings.get": () => ({ timezone: "Australia/Sydney" }),
       "staffing.week": () => ({
         shifts: [SHIFT],
         zone: "Australia/Sydney",
@@ -488,6 +489,22 @@ describe("the team's tools", () => {
     const input = call?.input as { from: string; to: string; mine?: boolean };
     expect(input.mine).toBeUndefined();
     expect(Date.parse(input.to) - Date.parse(input.from)).toBe(6 * 86_400_000);
+  });
+
+  it("week and mine start from the business's today, not UTC's", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 09:00 on Wednesday 23 December in Sydney: still Tuesday 22 December in UTC.
+    vi.setSystemTime(new Date("2026-12-22T22:00:00.000Z"));
+    try {
+      const host = hostWith();
+      await host.runTool("week", {}, { caller: ME });
+      await host.runTool("mine", {}, { caller: ME });
+      const [week, mine] = callsTo(host, "staffing.week").map((c) => c.input);
+      expect(week).toEqual({ from: "2026-12-23", to: "2026-12-29" });
+      expect(mine).toEqual({ from: "2026-12-23", to: "2027-01-19", mine: true });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("week passes the dates it is given", async () => {
