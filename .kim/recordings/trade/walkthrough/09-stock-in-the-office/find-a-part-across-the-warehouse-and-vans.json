@@ -23,17 +23,17 @@
     }
   ],
   "video": {
-    "seconds": 27.4,
+    "seconds": 27.3,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-22T05:26:08.329Z",
+    "recordedAt": "2026-12-22T06:50:11.179Z",
     "flow": "502b4955d6df2e90a5c4fe2020a306ea2d235f707e054b49201b1bcd9aa1a69f",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/09-stock-in-the-office.html": "321b6e28b113d7bb42925fead349ffd36a4807e72399835be08e9471ee89fec6"
+      "mockups/trade/walkthrough/09-stock-in-the-office.html": "1b86e40b20612fe7112930f554b299123fe5c59df5c0da14ed008698ecfaf918"
     }
   }
 }

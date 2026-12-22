@@ -36,6 +36,7 @@ export const PLACE = "jobs.assignment";
 export const LINE = "jobs.line";
 export const VARIATION = "jobs.variation";
 export const PRICE = "jobs.price";
+export const ORDER = "jobs.order";
 export const CREW_TEAM = "jobs.crewteam";
 export const CREW_MEMBER = "jobs.crewmember";
 export const RATE = "jobs.rate";
@@ -170,7 +171,9 @@ export const enquire = defineTool({
     "Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is " +
     "named), for a customer (a Person id) and at a site (an existing site's id, or a new " +
     "site's address, made for the same customer). A plain project names no site and the " +
-    "Projects pipeline. Pass requestId to make it safe to send again. Opens the new job.",
+    "Projects pipeline. When another business ordered the work, name it (organisationId) and " +
+    "give its order: its own number and its spending limit. Pass requestId to make it safe to " +
+    "send again. Opens the new job.",
   input: z.object({
     title: words(200),
     customerId: id.optional().describe("The Person the work is for"),
@@ -180,10 +183,24 @@ export const enquire = defineTool({
     pipelineId: id.optional(),
     billing: z.enum(["fixed", "time_and_materials"]).optional(),
     description: z.string().trim().max(5000).optional(),
+    order: z
+      .object({
+        number: z.string().trim().max(100).optional(),
+        spendingLimit: z
+          .number()
+          .min(0)
+          .max(10_000_000)
+          .optional()
+          .describe("In the base currency, before tax"),
+        received: z.enum(["typed", "phone", "email"]).optional(),
+      })
+      .optional()
+      .describe("The ordering business's work order; needs organisationId"),
     requestId,
   }),
   output: z.object({
     jobId: z.string(),
+    orderId: z.string().nullable(),
     siteId: z.string().nullable(),
     stageId: z.string().nullable(),
     existing: z.boolean().describe("True when this request had already made the job"),
@@ -196,10 +213,45 @@ export const enquire = defineTool({
     if (input.siteId && input.site) {
       throw new OpsCallError("invalid_input", "Give siteId or a new site, not both");
     }
+    if (input.order && !input.organisationId) {
+      throw new OpsCallError("invalid_input", "A work order names the business that sent it");
+    }
     // The key names who asked and the request: another person's retry never finds this job.
     const key = input.requestId ? `enquire:${caller.userId}:${input.requestId}` : null;
-    const done = (job: HostRecord, existing: boolean) => ({
+    // The job's work order, made once: a retry after the job was made still gives it one.
+    const orderOf = async (jobId: string): Promise<string | null> => {
+      if (!input.order) return null;
+      const find = () =>
+        ctx.ops.call<Page>("record.list", {
+          object: ORDER,
+          filter: { field: "job", op: "eq", value: jobId },
+          limit: 1,
+        });
+      const found = (await find()).items[0];
+      if (found) return found.id;
+      try {
+        const made = await ctx.ops.call<HostRecord>("record.create", {
+          object: ORDER,
+          values: {
+            job: jobId,
+            ...(input.order.number ? { number: input.order.number } : {}),
+            ...(input.order.spendingLimit !== undefined
+              ? { spendingLimit: input.order.spendingLimit }
+              : {}),
+            ...(input.order.received ? { received: input.order.received } : {}),
+          },
+        });
+        return made.id;
+      } catch (error) {
+        // One for a job: the same request at once made it.
+        const other = isConflict(error) ? (await find()).items[0] : undefined;
+        if (other) return other.id;
+        throw error;
+      }
+    };
+    const done = async (job: HostRecord, existing: boolean) => ({
       jobId: job.id,
+      orderId: await orderOf(job.id),
       siteId: text(job.values.site),
       stageId: text(job.values.stage),
       existing,
@@ -891,6 +943,143 @@ export const removeCrew = defineTool({
       if (now.values.state === "cancelled") return { placeId: now.id, state: "cancelled" };
       throw error;
     }
+  },
+});
+
+// --- Visits to arrange ---------------------------------------------------------------------------
+
+/** How far ahead a booked visit with nobody on it is listed. */
+const TO_MOVE_DAYS = 60;
+
+export const visitsToArrange = defineTool({
+  description:
+    "What the office still has to book. toMove: booked visits in the next 60 days with nobody " +
+    "on them (their crew was taken off, or is away), soonest first. toArrange: open jobs at a " +
+    "site with no visit booked, on the way, on site or done, oldest first; missed says the " +
+    "last visit was missed, accepted that the customer has accepted the work. At most 200 of " +
+    "each (truncated says when there were more). Read-only.",
+  input: z.object({}),
+  output: z.object({
+    toMove: z.array(
+      z.object({
+        visitId: z.string(),
+        jobId: z.string().nullable(),
+        title: z.string().nullable(),
+        starts: z.string().nullable(),
+        ends: z.string().nullable(),
+        arrivalWindow: z.string().nullable(),
+        wholeDay: z.boolean(),
+      }),
+    ),
+    toArrange: z.array(
+      z.object({
+        jobId: z.string(),
+        title: z.string().nullable(),
+        site: z.string().nullable(),
+        customer: z.string().nullable(),
+        organisation: z.string().nullable(),
+        stage: z.string().nullable(),
+        accepted: z.boolean(),
+        missed: z.boolean(),
+        since: z.string().nullable().describe("When the job was made"),
+      }),
+    ),
+    truncated: z.boolean(),
+  }),
+  risk: "read",
+  permission: SCHEDULE,
+  async handler(_input, ctx) {
+    staffOf(ctx);
+    const LIMIT = 200;
+    const now = Date.now();
+    const [jobs, upcoming] = await Promise.all([
+      ctx.ops.call<Page>("record.list", {
+        object: JOB,
+        filter: { field: "status", op: "eq", value: "open" },
+        sort: { field: "createdAt", direction: "asc" },
+        limit: LIMIT + 1,
+      }),
+      ctx.ops.call<Page>("record.list", {
+        object: VISIT,
+        filter: {
+          and: [
+            { field: "state", op: "eq", value: "booked" },
+            { field: "starts", op: "gte", value: new Date(now).toISOString() },
+            {
+              field: "starts",
+              op: "lt",
+              value: new Date(now + TO_MOVE_DAYS * 86_400_000).toISOString(),
+            },
+          ],
+        },
+        sort: { field: "starts", direction: "asc" },
+        limit: LIMIT + 1,
+      }),
+    ]);
+    const atSite = jobs.items.slice(0, LIMIT).filter((job) => text(job.values.site));
+    const [visits, places] = await Promise.all([
+      atSite.length
+        ? ctx.ops.call<Page>("record.list", {
+            object: VISIT,
+            filter: { field: "job", op: "in", value: atSite.map((job) => job.id) },
+            sort: { field: "starts", direction: "asc" },
+            limit: 1000,
+          })
+        : { items: [] },
+      upcoming.items.length
+        ? ctx.ops.call<Page>("record.list", {
+            object: PLACE,
+            filter: {
+              and: [
+                { field: "visit", op: "in", value: upcoming.items.map((v) => v.id) },
+                { field: "state", op: "eq", value: "booked" },
+              ],
+            },
+            limit: 1000,
+          })
+        : { items: [] },
+    ]);
+    const staffed = new Set(places.items.map((p) => text(p.values.visit)));
+    // Each job's visits in time order: any that is live or done means it needs no arranging.
+    const held = new Set<string>();
+    const lastState = new Map<string, string | null>();
+    for (const visit of visits.items) {
+      const job = text(visit.values.job);
+      const state = text(visit.values.state);
+      if (!job) continue;
+      if (state === "done" || (VISIT_OPEN as readonly string[]).includes(state ?? "")) {
+        held.add(job);
+      }
+      if (state !== "cancelled") lastState.set(job, state);
+    }
+    return {
+      toMove: upcoming.items
+        .slice(0, LIMIT)
+        .filter((visit) => !staffed.has(visit.id))
+        .map((visit) => ({
+          visitId: visit.id,
+          jobId: text(visit.values.job),
+          title: text(visit.values.title) ?? visit.title,
+          starts: text(visit.values.starts),
+          ends: text(visit.values.ends),
+          arrivalWindow: text(visit.values.arrivalWindow),
+          wholeDay: visit.values.wholeDay === true,
+        })),
+      toArrange: atSite
+        .filter((job) => !held.has(job.id))
+        .map((job) => ({
+          jobId: job.id,
+          title: text(job.values.title) ?? job.title,
+          site: text(job.values.site),
+          customer: text(job.values.customer),
+          organisation: text(job.values.organisation),
+          stage: text(job.values.stage),
+          accepted: text(job.values.acceptedAt) !== null,
+          missed: lastState.get(job.id) === "missed",
+          since: job.createdAt ?? null,
+        })),
+      truncated: jobs.items.length > LIMIT || upcoming.items.length > LIMIT,
+    };
   },
 });
 

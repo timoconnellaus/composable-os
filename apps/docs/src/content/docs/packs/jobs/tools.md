@@ -12,7 +12,7 @@ Each tool is called as `x.jobs.<tool>`. Its description is the one a model reads
 
 ### enquire
 
-Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is named), for a customer (a Person id) and at a site (an existing site's id, or a new site's address, made for the same customer). A plain project names no site and the Projects pipeline. Pass requestId to make it safe to send again. Opens the new job.
+Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is named), for a customer (a Person id) and at a site (an existing site's id, or a new site's address, made for the same customer). A plain project names no site and the Projects pipeline. When another business ordered the work, name it (organisationId) and give its order: its own number and its spending limit. Pass requestId to make it safe to send again. Opens the new job.
 
 |  |  |
 | --- | --- |
@@ -40,6 +40,10 @@ Takes an enquiry: a new job at the first stage of its pipeline (Trades unless an
 | `pipelineId` | string |   | min length 1, max length 64 |   |
 | `billing` | `"fixed"`, `"time_and_materials"` |   |   |   |
 | `description` | string |   | max length 5000 |   |
+| `order` | object |   |   | The ordering business's work order; needs organisationId |
+| `order.number` | string |   | max length 100 |   |
+| `order.spendingLimit` | number |   | ≥ 0, ≤ 10000000 | In the base currency, before tax |
+| `order.received` | `"typed"`, `"phone"`, `"email"` |   |   |   |
 | `requestId` | string |   | min length 8, max length 64 | A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice |
 
 #### Output
@@ -47,6 +51,7 @@ Takes an enquiry: a new job at the first stage of its pipeline (Trades unless an
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `jobId` | string | yes |   |   |
+| `orderId` | string or null | yes |   |   |
 | `siteId` | string or null | yes |   |   |
 | `stageId` | string or null | yes |   |   |
 | `existing` | boolean | yes |   | True when this request had already made the job |
@@ -1014,6 +1019,44 @@ Starts the page on the business's phone where the customer, or whoever is there 
 | --- | --- | --- | --- | --- |
 | `url` | string | yes |   | The page to open on the phone, or show as a QR code; it opens once |
 | `endsAt` | string | yes |   | When the page ends unless answered first (15 minutes) |
+
+### visitsToArrange
+
+What the office still has to book. toMove: booked visits in the next 60 days with nobody on them (their crew was taken off, or is away), soonest first. toArrange: open jobs at a site with no visit booked, on the way, on site or done, oldest first; missed says the last visit was missed, accepted that the customer has accepted the work. At most 200 of each (truncated says when there were more). Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `jobs:schedule` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `toMove` | array of object | yes |   |   |
+| `toMove[].visitId` | string | yes |   |   |
+| `toMove[].jobId` | string or null | yes |   |   |
+| `toMove[].title` | string or null | yes |   |   |
+| `toMove[].starts` | string or null | yes |   |   |
+| `toMove[].ends` | string or null | yes |   |   |
+| `toMove[].arrivalWindow` | string or null | yes |   |   |
+| `toMove[].wholeDay` | boolean | yes |   |   |
+| `toArrange` | array of object | yes |   |   |
+| `toArrange[].jobId` | string | yes |   |   |
+| `toArrange[].title` | string or null | yes |   |   |
+| `toArrange[].site` | string or null | yes |   |   |
+| `toArrange[].customer` | string or null | yes |   |   |
+| `toArrange[].organisation` | string or null | yes |   |   |
+| `toArrange[].stage` | string or null | yes |   |   |
+| `toArrange[].accepted` | boolean | yes |   |   |
+| `toArrange[].missed` | boolean | yes |   |   |
+| `toArrange[].since` | string or null | yes |   | When the job was made |
+| `truncated` | boolean | yes |   |   |
 
 ### unbilled
 

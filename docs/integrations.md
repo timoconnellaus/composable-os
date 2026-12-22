@@ -63,7 +63,9 @@ client's part of the deployment's bucket (`email-bodies/`).
 Payments (stage 25, ADR 0429): a module of the connections process since stage 73 step 4, so
 there is no Worker to deploy. Enable Payments and create the org connection, set the business's
 Stripe keys on it through its configurator (`connection.configure`, method `setStripeKeys`, with
-`secretKey`, `webhookSecret` and, for a connected account, `account`: sealed, never shown again),
+`secretKey`, `webhookSecret` and, for a connected account, `account`: sealed, never shown again;
+the call never waits for approval, so where people's writes are held it is refused and the keys
+are kept nowhere),
 register `https://<crm-origin>/gatekeeper/payments/in/stripe` as a Stripe webhook endpoint, then
 bind the Stripe payment account. On a host of one business the connections process's own
 `STRIPE_*` settings stand in until the connection has keys. The test-mode run

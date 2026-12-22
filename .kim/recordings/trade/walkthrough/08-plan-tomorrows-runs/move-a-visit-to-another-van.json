@@ -19,14 +19,14 @@
     "seconds": 12.7,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-22T05:24:08.507Z",
+    "recordedAt": "2026-12-22T06:47:41.084Z",
     "flow": "772c1a8b0231f0c601e767426d8af35709aefd0ade468d1484ba6695c65c972c",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/08-plan-tomorrows-runs.html": "0e863495a364eb3c7b5a014caf927e64d0d090579be9a48d0cca1bff17408ddf"
+      "mockups/trade/walkthrough/08-plan-tomorrows-runs.html": "f92e479f80b4699f6f9464e30940b798d9c11e68f7556243c83031e11dd07339"
     }
   }
 }

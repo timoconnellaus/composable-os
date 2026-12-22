@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en" data-brand="Tradies" class="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tradies CRM 3. Make it your own, click-through</title>
+<meta name="kim-frame" content="1280x800">
+<link rel="stylesheet" href="../../shared/css/a4536ab9586388bb.css">
+<link rel="stylesheet" href="../../shared/css/a58bb3260c40fd39.css">
+<link rel="stylesheet" href="crm.css">
+<link rel="stylesheet" href="message-writer.css">
+<link rel="stylesheet" href="messages.css">
+<link rel="stylesheet" href="trade.css">
+<style>
+.f-edit { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.f-steps { display: flex; flex-direction: column; gap: 0.125rem; }
+.f-step { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 0.5rem; padding: 0.4375rem 0.625rem; border-radius: calc(var(--radius) - 4px); font-size: 0.875rem; cursor: pointer; }
+.f-step:hover { background: var(--muted); }
+.f-step[aria-current="true"] { background: var(--muted); font-weight: 500; }
+.f-step span:first-child { flex: 1; }
+.f-step.f-end { color: var(--muted-foreground); cursor: default; }
+.f-step.f-end:hover { background: none; }
+.f-rows .c-row { grid-template-columns: 9.5rem 5rem minmax(0, 1fr) auto; }
+.f-rows { overflow: visible; }
+.f-rows .c-row { overflow: visible; }
+.f-rows .c-row svg { width: 1rem; height: 1rem; }
+.f-kind { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--foreground); }
+.f-stops .c-row { grid-template-columns: minmax(0, 1fr) auto; color: var(--foreground); font-size: 0.875rem; min-height: 2.75rem; padding-block: 0.375rem; }
+.f-x { width: 2rem; height: 2rem; padding: 0; }
+.t-step-err { grid-column: 2 / -1; font-size: 0.8125rem; color: var(--destructive); }
+@media (max-width: 767px) {
+  .f-edit { grid-template-columns: minmax(0, 1fr); }
+  .f-steps { flex-direction: row; flex-wrap: wrap; }
+  .f-rows .c-row { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+}
+</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="crm.js"></script>
+<script src="message-icons.js"></script>
+<script src="message-writer.js"></script>
+<script src="marsh.js"></script>
+<script src="consent.js"></script>
+<script>
+// Customer settings → Pipelines: Tradies comes with its pipelines made, and the business can change
+// all of it. Rename, add, order and remove steps, choose what moves a card, change what each step
+// sends and when, and start another pipeline from a template or from blank.
+const HAND = "when someone moves it";
+const WHENS = [HAND, "when a quote is sent", "when the customer accepts the quote", "when the customer declines the quote", "when a visit is booked", "when the job is finished", "when the invoice is paid", "when their next service is due", "when they reply to a message"];
+const AFTER = [["0", "At once"], ["1d", "After 1 day"], ["2d", "After 2 days"], ["3d", "After 3 days"], ["5d", "After 5 days"], ["7d", "After 1 week"], ["14d", "After 2 weeks"], ["30d", "After 1 month"], ["6m", "After 6 months"], ["11m", "After 11 months"]];
+const AFTER_LABEL = Object.fromEntries(AFTER);
+const KIND = { text: ["smartphone", "Text"], email: ["mail", "Email"], task: ["check", "Task"] };
+const CARD_OWNER = "Whoever looks after the card";
+const st = (name, when = HAND, o = {}) => ({ name, when, n: 0, follow: [], stopOnReply: true, ...o });
+const fu = (after, kind, words, o = {}) => ({ after, kind, words, about: Consent.SERVICE, who: CARD_OWNER, subject: "", ...o });
+const TEMPLATES = () => [
+  {
+    name: "Quotes",
+    steps: [
+      st("Quote sent", WHENS[1], { n: 3, follow: [fu("3d", "text", "Hi {first name}, it's {my name} from {business}. Just checking you got the quote I sent. Any questions, reply here or call {phone}."), fu("7d", "task", "Call {first name} about the quote")] }),
+      st("Followed up", HAND, { n: 2, follow: [fu("5d", "text", "Hi {first name}, your quote is valid until Friday. Want us to book it in? {quote link}")] }),
+      st("Wants changes", HAND, { n: 1, follow: [fu("1d", "task", "Send {first name} the changed quote")] }),
+    ],
+    ends: [st("Accepted", WHENS[2], { n: 1 }), st("Declined", WHENS[3], { n: 1 })],
+  },
+  {
+    name: "Past customers",
+    steps: [
+      st("Job done", WHENS[6], { follow: [fu("2d", "text", "Thanks for having us, {first name}. If anything isn't right, reply here and we'll sort it out.")] }),
+      st("Service due", WHENS[7], { follow: [fu("0", "text", "Hi {first name}, your hot water system is due for its yearly service. Book a time here: {booking link}", { about: Consent.MARKETING })] }),
+    ],
+    ends: [st("Booked again", WHENS[4]), st("No contact")],
+  },
+  {
+    name: "Agencies and builders",
+    steps: [st("To contact"), st("Met"), st("Price list sent", HAND, { follow: [fu("7d", "task", "Call {first name} about the price list")] })],
+    ends: [st("Sending us work", "when a work order arrives"), st("Not now")],
+  },
+];
+const copy = (x) => JSON.parse(JSON.stringify(x));
+const pipe = (t, extra) => ({ ...copy(t), office: "Work every card", crew: "Cannot see it", owner: "Jo Marsh", ...extra });
+const OFFICE = ["Work every card", "See every card", "Cannot see it"];
+const CREW = ["Work every card", "Work their own cards", "See every card", "Cannot see it"];
+const OWNERS = ["No one", "Jo Marsh", "Pat Marsh", { sep: true }, "Whoever sent the quote"];
+
+const S = App.S;
+const box = (kind = "text") => ({ person: { name: "the customer" }, msgs: [], draft: "", details: BIZ.details({ name: "Helen Zhou" }), saved: BIZ.saved(), lead: kind === "text" ? BIZ.lead : "", footer: kind === "text" ? BIZ.stop : "" });
+function reset(screen) {
+  const [quotes, past] = TEMPLATES();
+  Object.assign(S, { screen, pipes: [pipe(quotes, { people: 8 }), pipe(past, { people: 46, owner: "No one" })], edit: null, editing: -1, dirty: false, tried: false, tab: "Steps", step: 0, removing: null, add: null, chats: { fu: box() }, me: BIZ.me, toast: null });
+  S.pipes[1].steps[0].n = 31; S.pipes[1].steps[1].n = 6; S.pipes[1].ends[0].n = 7; S.pipes[1].ends[1].n = 2;
+}
+const openEdit = (i) => { S.editing = i; S.edit = copy(S.pipes[i]); S.dirty = false; S.tried = false; S.tab = "Steps"; S.step = 0; S.screen = "edit"; };
+const all = (p) => [...p.steps, ...p.ends];
+// What a pipeline still needs before it can be saved, and the field that says so.
+const missing = (p) => (!p.name.trim() ? "name" : all(p).some((s) => !s.name.trim()) ? "step" : "");
+const brief = (t, n = 70) => (t.replace(/\s+/g, " ").length > n ? t.replace(/\s+/g, " ").slice(0, n).trimEnd() + "…" : t.replace(/\s+/g, " "));
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function listPage() {
+  return (
+    P.tabsBar(BIZ.settingsTabs, "Pipelines", "noop") +
+    P.header({ title: "Pipelines", count: S.pipes.length, actions: P.btn("New pipeline", { variant: "default", do: "new" }) }) +
+    `<div class="c-page"><div class="c-list c-pipes">${S.pipes
+      .map((p, i) => `<div class="c-row ${p.fresh ? "c-new" : ""}" data-do="edit" data-arg="${i}" data-name="${P.esc(p.name)}"><span class="c-name">${P.esc(p.name)}</span><span class="c-cell">${all(p).map((s) => P.esc(s.name)).join(" → ")}</span><span class="c-cell">${count(p.people ?? 0, "customer", "customers")}</span></div>`)
+      .join("")}</div></div>`
+  );
+}
+
+function newPage() {
+  const card = (s, i) => `<button class="c-starter" data-do="template" data-arg="${i}" data-name="template ${P.esc(s.name)}"><b>${P.esc(s.name)}</b><ol>${s.steps.map((x) => `<li>${P.esc(x.name)}</li>`).join("")}<li class="c-end-step">${s.ends.map((x) => P.esc(x.name)).join(" or ")}</li></ol></button>`;
+  return (
+    P.header({ title: "New pipeline", back: "Pipelines", backDo: "toList" }) +
+    `<div class="c-page"><div class="c-starters">${TEMPLATES().map(card).join("")}<button class="c-starter" data-do="template" data-arg="blank" data-name="template Blank"><b>Blank</b><ol><li>Your own steps</li></ol></button></div></div>`
+  );
+}
+
+function stepRows(key, label) {
+  const list = S.edit[key];
+  const tool = (icon, what, i, name, off) => P.btn("", { variant: "ghost", size: "icon", icon, do: what, arg: `${key}.${i}`, aria: `${what === "up" ? "Move up" : what === "down" ? "Move down" : "Remove"} ${name || label.toLowerCase() + " " + (i + 1)}`, disabled: off });
+  return list
+    .map((s, i) => {
+      const bad = S.tried && !s.name.trim();
+      return `<div class="c-step" data-name="${label.toLowerCase()} ${P.esc(s.name)}"><span class="c-num">${key === "steps" ? i + 1 : ""}</span>${P.input({ bind: `edit.${key}.${i}.name`, id: `${key}-${i}`, aria: `${label} ${i + 1}`, placeholder: key === "steps" ? "Step name" : "Won, Lost", invalid: bad })}${P.select({ bind: `edit.${key}.${i}.when`, options: [...WHENS, ...(WHENS.includes(s.when) ? [] : [s.when])], fill: true, aria: `A card moves to ${s.name || "this step"}`, name: `moves ${s.name}`, up: key === "ends" })}<span class="c-tools">${tool("arrow-up", "up", i, s.name, i === 0)}${tool("arrow-down", "down", i, s.name, i === list.length - 1)}${tool("x", "remove", i, s.name, list.length === 1)}</span>${bad ? `<span></span><span class="t-step-err" role="alert">Name this ${key === "steps" ? "step" : "ending"}</span>` : ""}</div>`;
+    })
+    .join("");
+}
+
+function stepsTab() {
+  const p = S.edit;
+  return (
+    `<div class="c-page c-narrow">` +
+    `<div class="c-section" style="max-width:24rem">${P.field("Name", P.input({ bind: "edit.name", id: "pipe-name", invalid: S.tried && !p.name.trim() }), { id: "pipe-name", error: S.tried && !p.name.trim() ? "Name the pipeline" : "" })}</div>` +
+    `<div class="c-section"><h2 class="c-h2">Steps</h2><div class="c-steps-head"><span></span><span>Step</span><span>A card moves here</span><span></span></div><div class="c-steps">${stepRows("steps", "Step")}</div><div>${P.btn("Add step", { size: "sm", icon: "plus", do: "addStep" })}</div></div>` +
+    `<div class="c-section"><h2 class="c-h2">Where a card ends</h2><div class="c-steps">${stepRows("ends", "Ending")}</div><div>${P.btn("Add ending", { size: "sm", icon: "plus", do: "addEnd" })}</div></div>` +
+    `<div class="c-section"><h2 class="c-h2">Who can see and work it</h2><div class="c-who"><span>Owner and managers</span><span class="c-muted">Work every card</span><span>Office</span>${P.select({ bind: "edit.office", options: OFFICE, fill: true, aria: "Office", name: "office", up: true })}<span>Crews</span>${P.select({ bind: "edit.crew", options: CREW, fill: true, aria: "Crews", name: "crews", up: true })}</div></div>` +
+    `<div class="c-section"><h2 class="c-h2">New cards go to</h2><div class="c-who">${P.select({ bind: "edit.owner", options: OWNERS, fill: true, aria: "New cards go to", name: "new cards go to", up: true })}</div></div>` +
+    `</div>`
+  );
+}
+
+function followTab() {
+  const p = S.edit;
+  const s = p.steps[S.step] ?? p.steps[0];
+  const stepBtn = (x, i) => `<button class="f-step" aria-current="${i === S.step}" data-do="step" data-arg="${i}" data-name="step ${P.esc(x.name)}"><span>${P.esc(x.name || "Step " + (i + 1))}</span>${P.badge(x.follow.length)}</button>`;
+  const kindIcon = (k) => `<span class="f-kind">${P.ic(KIND[k][0])}${KIND[k][1]}</span>`;
+  const rows = s.follow.length
+    ? `<div class="c-list f-rows" data-name="follow-ups">${s.follow.map((f, i) => `<div class="c-row ${f.fresh ? "c-new" : ""}">${P.select({ bind: `edit.steps.${S.step}.follow.${i}.after`, options: AFTER.map(([v, label]) => ({ v, label })), size: "sm", fill: true, aria: `When follow-up ${i + 1} goes out`, name: `when ${i + 1}` })}${kindIcon(f.kind)}<span class="c-two"><span class="c-name">${P.esc(f.kind === "email" ? f.subject : brief(f.words))}</span><span>${f.kind === "task" ? `For ${f.who === CARD_OWNER ? "whoever looks after the card" : P.esc(f.who)}` : P.esc(Consent.who(f.about))}</span></span>${P.btn("", { variant: "ghost", size: "sm", icon: "x", cls: "f-x", do: "removeFollow", arg: i, aria: `Remove follow-up ${i + 1}` })}</div>`).join("")}</div>`
+    : P.empty({ title: `No follow-ups on ${s.name}` });
+  return (
+    `<div class="c-page"><div class="f-edit"><nav class="f-steps" aria-label="Steps">${p.steps.map(stepBtn).join("")}${p.ends.map((x) => `<span class="f-step f-end"><span>${P.esc(x.name)}</span></span>`).join("")}</nav>` +
+    `<div class="c-stack" style="gap:1rem"><div class="c-section"><h2 class="c-h2">When a card reaches ${P.esc(s.name)}</h2>${rows}<div>${P.btn("Add follow-up", { icon: "plus", do: "addFollow" })}</div></div>` +
+    `<div class="c-section"><h2 class="c-h2">These stop when</h2><div class="c-list f-stops"><div class="c-row"><span>The card moves to another step</span><span class="c-muted c-small">Always</span></div><div class="c-row"><span>The customer replies</span>${P.switch_({ bind: `edit.steps.${S.step}.stopOnReply`, aria: "Stop when the customer replies", name: "stop on reply" })}</div><div class="c-row"><span>The customer opts out</span><span class="c-muted c-small">Always</span></div></div></div></div></div></div>`
+  );
+}
+
+function editPage() {
+  const p = S.edit;
+  return (
+    P.header({ title: S.editing < 0 ? p.name.trim() || "New pipeline" : S.pipes[S.editing].name, back: "Pipelines", backDo: "toList" }) +
+    P.tabsBar(["Steps", "Follow-ups"], S.tab, "tab") +
+    (S.tab === "Steps" ? stepsTab() : followTab()) +
+    `<div class="c-savebar">${S.dirty ? '<span class="c-muted">Not saved</span>' : ""}${P.btn("Cancel", { do: "toList" })}${P.btn("Save pipeline", { variant: "default", do: "save" })}</div>`
+  );
+}
+
+// Removing a step that has cards on it asks where they go.
+function removeDialog() {
+  const r = S.removing;
+  const s = S.edit[r.key][r.i];
+  const others = all(S.edit).filter((x) => x !== s && x.name.trim()).map((x) => x.name);
+  return P.dialog({
+    title: `Remove ${s.name}?`,
+    desc: `${count(s.n, "card is", "cards are")} on this step.${s.follow.length ? ` Its ${count(s.follow.length, "follow-up", "follow-ups")} will stop.` : ""}`,
+    body: `<div style="padding:0 0 0.5rem">${P.field(`Move ${s.n === 1 ? "it" : "them"} to`, P.select({ bind: "removing.to", options: others, fill: true, name: "move cards to" }))}</div>`,
+    footer: P.btn("Keep step", { do: "close" }) + P.btn("Remove step", { variant: "default", do: "removeNow", name: "remove step" }),
+  });
+}
+
+function addSheet() {
+  const a = S.add;
+  const msg = a.kind !== "task";
+  const words = msg ? S.chats.fu.draft : a.words;
+  const kinds = `<div class="c-filter" role="group" aria-label="Type">${["text", "email", "task"].map((k) => P.toggle(KIND[k][1], { on: a.kind === k, do: "addKind", arg: k, name: `kind ${k}` })).join("")}</div>`;
+  const writer = `<div class="mw-alone ${a.kind === "email" ? "mw-email" : ""}">${MW.writer("fu", { id: "fu-words", send: "", email: a.kind === "email", label: KIND[a.kind][1], placeholder: a.kind === "email" ? "Write the email" : "Write the text" })}</div>`;
+  const err = (k) => (a.tried && a.need === k ? { subject: "Add a subject", words: a.kind === "task" ? "Describe the task" : "Write the message" }[k] : "");
+  const body =
+    P.field("When", P.select({ bind: "add.after", fill: true, options: AFTER.map(([v, l]) => ({ v, label: l })), name: "when" })) +
+    P.field("Type", kinds) +
+    (a.kind === "email" ? P.field("Subject", P.input({ bind: "add.subject", id: "fu-subject", invalid: !!err("subject") }), { id: "fu-subject", error: err("subject") }) : "") +
+    (msg
+      ? P.field(KIND[a.kind][1], writer, { id: "fu-words", error: err("words") }) +
+        P.field("About", P.select({ bind: "add.about", fill: true, options: [Consent.SERVICE, Consent.MARKETING], name: "about", up: true }), { desc: P.esc(Consent.who(a.about)) })
+      : P.field("Task", P.textarea({ bind: "add.words", id: "fu-words", rows: 1 }), { id: "fu-words", error: err("words") }) +
+        P.field("For", P.select({ bind: "add.who", fill: true, options: [CARD_OWNER, { sep: true }, ...Object.values(BIZ.staff)], name: "for" })));
+  return P.sheet({ wide: true, title: `Follow-up on ${S.edit.steps[S.step].name}`, body, footer: P.btn("Add follow-up", { variant: "default", do: "saveFollow", name: "save follow-up" }) });
+}
+
+App.view = () => {
+  const main = S.screen === "new" ? newPage() : S.screen === "edit" ? editPage() : listPage();
+  return BIZ.shell("Customer settings", main) + (S.add ? addSheet() : "") + (S.removing ? removeDialog() : "") + (S.toast ? P.toast(S.toast) : "");
+};
+App.changed = (bind) => { if (bind.startsWith("edit.")) S.dirty = true; };
+const swap = (path, by) => { const [key, i] = path.split("."); const list = S.edit[key]; const j = +i + by; [list[+i], list[j]] = [list[j], list[+i]]; S.dirty = true; };
+const order = AFTER.map(([v]) => v);
+Object.assign(App.actions, {
+  noop() {},
+  place(where) { if (where === "settings") S.screen = "list"; },
+  tab(t) { S.tab = t; S.step = Math.min(S.step, S.edit.steps.length - 1); },
+  step(i) { S.step = +i; },
+  toList() { S.screen = "list"; },
+  new() { S.screen = "new"; },
+  edit(i) { openEdit(+i); },
+  template(i) {
+    S.editing = -1;
+    const t = TEMPLATES()[+i];
+    S.edit = i === "blank" ? pipe({ name: "", steps: [st("")], ends: [st("")] }) : pipe(t, { name: S.pipes.some((p) => p.name === t.name) ? t.name + " 2" : t.name });
+    all(S.edit).forEach((s) => (s.n = 0));
+    S.dirty = true; S.tried = false; S.tab = "Steps"; S.step = 0;
+    S.screen = "edit";
+  },
+  addStep() { S.edit.steps.push(st("")); S.dirty = true; },
+  addEnd() { S.edit.ends.push(st("")); S.dirty = true; },
+  up(path) { swap(path, -1); },
+  down(path) { swap(path, 1); },
+  remove(path) {
+    const [key, i] = path.split(".");
+    const s = S.edit[key][+i];
+    if (s.n > 0) { S.removing = { key, i: +i, to: all(S.edit).find((x) => x !== s && x.name.trim()).name }; return; }
+    S.edit[key].splice(+i, 1); S.dirty = true;
+  },
+  removeNow() {
+    const r = S.removing;
+    const [s] = S.edit[r.key].splice(r.i, 1);
+    all(S.edit).find((x) => x.name === r.to).n += s.n;
+    S.removing = null; S.dirty = true; S.step = 0;
+    S.toast = { title: `${s.name} removed`, desc: `${count(s.n, "card", "cards")} moved to ${r.to}` };
+  },
+  // The button is always live: a save with something missing goes to that field and says what it needs.
+  save() {
+    const need = missing(S.edit);
+    if (need) {
+      S.tried = true; S.tab = "Steps";
+      const p = S.edit;
+      const id = need === "name" ? "pipe-name" : p.steps.some((s) => !s.name.trim()) ? `steps-${p.steps.findIndex((s) => !s.name.trim())}` : `ends-${p.ends.findIndex((s) => !s.name.trim())}`;
+      setTimeout(() => { const el = document.getElementById(id); el?.scrollIntoView({ block: "center" }); el?.focus(); });
+      return;
+    }
+    S.pipes.forEach((p) => delete p.fresh);
+    all(S.edit).forEach((s) => s.follow.forEach((f) => delete f.fresh));
+    const saved = { ...copy(S.edit), fresh: true };
+    if (S.editing < 0) S.pipes.push(saved); else S.pipes[S.editing] = saved;
+    S.screen = "list";
+    S.toast = { title: `${saved.name} saved` };
+  },
+  close() { S.removing = null; S.add = null; },
+  addFollow() { S.add = { after: "1d", kind: "text", subject: "", words: "", about: Consent.SERVICE, who: CARD_OWNER, tried: false, need: "" }; S.chats.fu = box(); MW.focus = "fu"; },
+  addKind(k) { S.add.kind = k; if (k !== "task") Object.assign(S.chats.fu, { lead: box(k).lead, footer: box(k).footer }); },
+  saveFollow() {
+    const a = S.add;
+    const words = (a.kind === "task" ? a.words : S.chats.fu.draft).trim();
+    a.need = a.kind === "email" && !a.subject.trim() ? "subject" : !words ? "words" : "";
+    if (a.need) { a.tried = true; setTimeout(() => document.getElementById(a.need === "subject" ? "fu-subject" : "fu-words")?.focus()); return; }
+    const list = S.edit.steps[S.step].follow;
+    list.forEach((f) => delete f.fresh);
+    list.push(fu(a.after, a.kind, words, { about: a.about, who: a.who, subject: a.subject.trim(), fresh: true }));
+    list.sort((x, y) => order.indexOf(x.after) - order.indexOf(y.after));
+    S.add = null; S.dirty = true;
+    S.toast = { title: "Follow-up added", desc: `${S.edit.steps[S.step].name} · ${AFTER_LABEL[a.after].toLowerCase()}` };
+  },
+  removeFollow(i) { S.edit.steps[S.step].follow.splice(+i, 1); S.dirty = true; S.toast = { title: "Follow-up removed" }; },
+});
+App.title = "Tradies CRM 3. Make it your own";
+App.jumps = [
+  { id: "pipelines", label: "Pipelines", start: () => reset("list") },
+  { id: "quotes", label: "Quotes, its steps", start: () => { reset("list"); openEdit(0); } },
+  { id: "follow-ups", label: "Quotes, its follow-ups", start: () => { reset("list"); openEdit(0); S.tab = "Follow-ups"; } },
+  { id: "new", label: "New pipeline", start: () => reset("new") },
+];
+App.start();
+</script>
+</body>
+</html>

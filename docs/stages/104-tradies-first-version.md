@@ -256,8 +256,8 @@ step 14's invoice (S6), step 15 (S8), step 17 (S4), step 18 (Pipelines for any p
 boards agreed).
 
 A builder who adds a migration or an ADR takes the next free numbers at the time, counting the
-gym branches as well as `main` (the gym line already holds migration 1910; ADRs run to 1381
-across branches). The `packs/jobs/` builders have ADRs 1382 to 1389 between them and expect no
+gym branches as well as `main` (the gym line already holds migration 1910; ADRs run to 1382
+across branches). The `packs/jobs/` builders have ADRs 1383 to 1389 between them and expect no
 migration.
 
 ## For the product definition
@@ -318,6 +318,8 @@ Reversible choices, made by the builder. A product choice that is the owner's is
 - **A job booked for whole days is one visit a day**, sharing a span, so a wet day moves alone
   and nobody's shift runs through the night. The working day's start and end come from whoever
   books, until usual hours exist.
+- **A work order's number and limit are a record beside the job** (ADR 1382), not fields on it,
+  because a crew account reads jobs and sees no money.
 - **Hourly rates stay the Rates list** (Standard, After hours, Apprentice), a rate for each kind
   of person. The drawn page prices "a plumber with an apprentice" as one figure; time on a job is
   recorded for each person (step 10), so a pair's rate would count the apprentice twice.
@@ -330,6 +332,33 @@ Reversible choices, made by the builder. A product choice that is the owner's is
   has a pick and a switch and no typed amount. A typed amount is a change to the shared part, for
   the owner's review of the screen.
 
+## Pick-up note (2026-12-22, evening)
+
+Where the branch stands, for whoever builds next.
+
+- **Steps 1, 3 and 7 are each part built**; none is finished. Their Status bullets say what is
+  built and what is not. Step 2, 5 and 10 are with cloud builders (J1 to J3, above).
+- **Next in `packs/jobs/` on this Mac, in order:**
+  1. The week's bar across a booking's days. The grouping is `dayBars`; the week grid
+     (`blocks/ui-week`) has no bar, and the mock-up does not draw one, so it is drawn and agreed
+     first.
+  2. Book for whole days in the Book sheet (mock-up 02, "Book two days for a bigger job"), over
+     `bookDays`. The sheet's view is generated from an older design with no days in it.
+  3. The "To arrange" screen over `visitsToArrange`, once step 4 says what was texted.
+  4. A crew's page under Team, when step 8 builds Team's pages; crews are made in Jobs settings
+     until then.
+- **Still waiting on a shared piece:** step 1's page (a product's words), typing a work order in
+  (the name part), step 8 (the weekly hours editor), "Who is told" (blanks a pack declares). None
+  of these was on `main` at 853374aee's merge of `main`.
+- **One rule that is not Jobs' to build:** the last person qualified for a visit's work cannot
+  be taken off it while others stay. Who is qualified is the roster's, and a pack does not hook
+  writes, so it is a host rule on a crew place.
+- **Running the real-host tests here:** `node scripts/bundle.mjs` in `apps/runner`, then
+  `pnpm exec vitest run --config vitest.node.config.ts test/jobs.test.ts`.
+- **Kept off the branch:** the first cut of the Jobs settings page, on the local branch
+  `timoconnellaus/tradies-held-settings-page` (not pushed). It is reworked onto a product's
+  words before it is used.
+
 ## Acceptance criteria
 
 Written for each step when it is started, in its Status bullet's words and its tests.
@@ -340,7 +369,7 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 2** — not built — needs: step 1 — Ways to price, and urgent
 
-- **Step 3** — not built — needs: step 2, the side panel and the name part on main — Work orders
+- **Step 3** — in progress — branch `timoconnellaus/tradies-build` — Work orders. Built, the rules (ADR 1382): the work order beside its job (`jobs.order`: the ordering business's number, its spending limit, how it came), `enquire` taking one, the client's reads (`ordersByJob`, `useOrders`), and the limit and number on each row of the work orders list. Tests: `packs/jobs/test/orders.test.ts`. Not built: typing one in (its form waits for the shared name part and the side panel), the six groups by what a job is waiting on (they need quotes, step 5, and what was texted, step 4; the list groups by stage until then), search and one business's orders only
 
 - **Step 4** — not built — needs: stage 98 step 6, blanks a pack declares — Texting inside the Tradies screens
 
@@ -348,7 +377,7 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 6** — not built — needs: step 5, stage 39 step 6, stage 35 step 8 — The customer's link
 
-- **Step 7** — in progress — branch `timoconnellaus/tradies-build` — The schedule by crew. Built, the rules (ADR 1381): the crew and its members (`jobs.crewteam`, `jobs.crewmember`), `bookVisit` taking a crew, `bookDays` for whole days (one visit a day under one span, all or none), and the client's rows and bars (`packs/jobs/client/crews.ts`: `crewsOfWeek`, `dayBars`). Tests: `packs/jobs/test/crews.test.ts`, `apps/runner/test/jobs.test.ts`. Not built: the week and day screens by crew, "To arrange" with "Visits to move", and "Who is told"
+- **Step 7** — in progress — branch `timoconnellaus/tradies-build` — The schedule by crew. Built (ADR 1381): the crew and its members (`jobs.crewteam`, `jobs.crewmember`); `bookVisit` taking a crew; `bookDays` for whole days (one visit a day under one span, all or none); `visitsToArrange` (booked visits nobody is on, and open jobs at a site with no visit); the client's rows, columns and bars (`packs/jobs/client/crews.ts`); the week with a row a crew and the day with a column a crew (`blocks/jobs-schedule`), a whole day saying which day of its booking it is. Tests: `packs/jobs/test/crews.test.ts`, `apps/runner/test/jobs.test.ts`. Not built: one bar across a booking's days (needs a bar in the shared week grid, a screen for the owner to see); the "To arrange" screen over `visitsToArrange` (its drawn groups are by what was texted, so it waits for step 4); "Who is told" on Book and Move (waits for blanks a pack declares); crews following usual hours (step 8); dragging a visit
 
 - **Step 8** — not built — needs: the weekly hours editor on main — Usual hours
 

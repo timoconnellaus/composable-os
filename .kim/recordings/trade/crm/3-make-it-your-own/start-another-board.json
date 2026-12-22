@@ -1,0 +1,93 @@
+{
+  "name": "Start another board",
+  "description": "Jo starts a pipeline for winning agency and builder work from a template, then starts a blank one, names it and its steps, and saves.",
+  "steps": [
+    {
+      "wait": 2000
+    },
+    {
+      "click": "css:[data-jump='new']",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-name='template Agencies and builders']",
+      "pause": 2500
+    },
+    {
+      "click": "Follow-ups",
+      "pause": 2500
+    },
+    {
+      "click": "Save pipeline",
+      "pause": 2500
+    },
+    {
+      "click": "New pipeline",
+      "pause": 2000
+    },
+    {
+      "click": "css:[data-name='template Blank']",
+      "pause": 2000
+    },
+    {
+      "type": "Bathroom renovations",
+      "into": "css:#pipe-name",
+      "pause": 800
+    },
+    {
+      "type": "Site visit",
+      "into": "css:#steps-0",
+      "pause": 800
+    },
+    {
+      "click": "Add step",
+      "pause": 800
+    },
+    {
+      "type": "Quote sent",
+      "into": "css:#steps-1",
+      "pause": 800
+    },
+    {
+      "type": "Won",
+      "into": "css:#ends-0",
+      "pause": 800
+    },
+    {
+      "click": "Add ending",
+      "pause": 800
+    },
+    {
+      "type": "Lost",
+      "into": "css:#ends-1",
+      "pause": 1500
+    },
+    {
+      "click": "Save pipeline",
+      "pause": 4000
+    }
+  ],
+  "video": {
+    "seconds": 43.7,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-22T06:55:39.314Z",
+    "flow": "36050379de16cc7dca1367c5254b43e554e46699940543bd96aad441e9d2d754",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crm/3-make-it-your-own.html": "f7e665ae4481aa1edc34d57b38effe9ec806e812240caca0d515ae5cf041fa9a",
+      "mockups/trade/crm/consent.js": "945ca18c135ddb779ebf2ff1ea235cb445833f442e8490f3be8602db21a6df1c",
+      "mockups/trade/crm/crm.css": "7107f08a425e582144619dd92ebbd54cad91ba3b5565be510b273e6453aa9fbe",
+      "mockups/trade/crm/crm.js": "6fddb0f44397127430153e72cfb602dd8d8c07a22ba89f016074f7d24685151c",
+      "mockups/trade/crm/kit.js": "06d44ff019c90c1769498139a710aefde9e4b0bbd8294356c5ad070ca132fb47",
+      "mockups/trade/crm/marsh.js": "f0ab198b8cea0c3c0bb970c360644893deaa955f44ef59b5b520663bdb2f70c5",
+      "mockups/trade/crm/message-icons.js": "15f46e6858be4f6cd06165623250e43ce5b1869ac907cb4b314b46320a9192f6",
+      "mockups/trade/crm/message-writer.css": "cb81e9de1727a0f9d88add45ff3ebda1959c5047dd73d3b744d534776a4ea350",
+      "mockups/trade/crm/message-writer.js": "4617fdec6f7767f5a5c34e827425f46bb2a39b8e62f7b91097eceef317e61645",
+      "mockups/trade/crm/messages.css": "16b869df2bd0b9157e624157792af3078b88c2c15d152dea7d47ee651d39ec10",
+      "mockups/trade/crm/trade.css": "33bb927981ce937fc4915acd10350b193fd157583c0cf0077fc6fd3cbb141fc6"
+    }
+  }
+}

@@ -3658,6 +3658,13 @@ missed or cancelled, each move a tool's. A crew place is one person's place on i
 crew moves with its visit and nobody is in two places at once; cancelled with its visit.
 _Avoid_: appointment (Bookings'), booking, job (the visit is part of one)
 
+**Work order** (the Jobs pack; stage 104, ADR 1382)
+What another business sent when it ordered a job (`jobs.order`, one for a job): its own number
+for the work and its spending limit, the most that may be spent before it is asked. The business
+is the job's organisation and its people are the job's parties. A job with none is a customer's
+own job. The crew does not read it.
+_Avoid_: purchase order (the business's own order to a supplier), ticket
+
 **Crew** (the Jobs pack; stage 104, ADR 1381)
 The people who usually go out together (`jobs.crewteam`, each person a `jobs.crewmember`), named
 for their vehicle or, for someone who works alone, for the person. The schedule has a row for

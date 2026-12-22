@@ -12,32 +12,33 @@ carries out the model's tool calls over MCP, records every call, then grades the
 to `reports/<timestamp>.md` and `.json`.
 
 **No report has been committed yet.** The harness has been unit-tested and smoke-tested against a
-local deployment, but not yet run against a model. The first real run's report (with Workers AI
-credentials) should be committed to `reports/`.
+local deployment, but not yet run against a model. The first real run's report should be
+committed to `reports/`.
 
 ## The model
 
-The model is reached with plain `fetch` over the OpenAI chat-completions format (`tools` of type
-`function`, `tool_calls` in the assistant message, `role: "tool"` results). Where it goes is
-chosen from the environment:
+The agent loop speaks the OpenAI chat-completions format (`tools` of type `function`,
+`tool_calls` in the assistant message, `role: "tool"` results), and the model is reached with
+plain `fetch`. Where it goes is chosen from the environment:
 
 | Variables | Endpoint |
 | --- | --- |
-| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Workers AI: `https://api.cloudflare.com/client/v4/accounts/<account>/ai/v1/chat/completions` (the default) |
-| … plus `CF_AI_GATEWAY_ID` (and `CF_AIG_TOKEN` for an authenticated gateway) | AI Gateway's OpenAI-compatible endpoint, `https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/compat/chat/completions`, with the model sent as `workers-ai/<model>` |
-| `EVAL_BASE_URL`, `EVAL_API_KEY` | any OpenAI-compatible server (`…/v1`; `/chat/completions` is appended). Takes precedence over the Cloudflare variables. `EVAL_API_KEY` is required; use any value for a server without keys |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (and `AWS_SESSION_TOKEN` for temporary keys), or `COS_AWS_CREDENTIALS_FILE`, or `AI_BEDROCK=true` on a box with a role | Amazon Bedrock (the default): its Converse API, signed with SigV4, as the host calls it for its model roles. The model is called through its route, the Australian profile where it has one, else in Sydney, else the US profile |
+| `EVAL_BASE_URL`, `EVAL_API_KEY` | any OpenAI-compatible server (`…/v1`; `/chat/completions` is appended). Takes precedence over Bedrock. `EVAL_API_KEY` is required; use any value for a server without keys |
 
-The API token needs the Workers AI permission. The default model is
-`@cf/moonshotai/kimi-k2.6` (Workers AI lists it with function calling, multi-turn tool use and a
-262k-token context, which the 60-odd tool definitions and long tool results need). `--model` (or
-`EVAL_MODEL`) picks another Workers AI model with function calling (see the catalogue), e.g.
-`@cf/openai/gpt-oss-120b`; with `EVAL_BASE_URL`, pass that server's model name.
+The AWS keys need permission to invoke the model on Bedrock (`bedrock:InvokeModel` on the model and
+its inference profile). The default model is the registry's shipped `assistant.core` model, so a
+run uses the model an agent in the app uses. `--model` (or `EVAL_MODEL`) picks another Bedrock
+model from the catalogue, e.g. `amazon.nova-pro-v1:0`, or a profile id such as `us.amazon.…`; with
+`EVAL_BASE_URL`, pass that server's model name. A model that refuses a temperature (the
+catalogue's `noTemperature`) is sent none. `--reasoning-effort`, `--thinking` and JSON mode are
+not sent to Bedrock.
 
 Requests answered 429 or 5xx, and requests that get no answer at all (a network error or the
 10-minute per-attempt timeout), are retried up to 6 times with backoff from 2 s doubling to 60 s,
 about two minutes in all. The runner logs each retry with its cause; a request that still fails
 reports the cause (Node's fetch alone says only "fetch failed") and whether the machine slept
-meanwhile. A 401, 403 or 404 (bad token, wrong account, unknown model) stops the run, since no
+meanwhile. A 401, 403 or 404 (bad key, access denied, unknown model) stops the run, since no
 task could pass.
 
 `--thinking on|off` (or `EVAL_THINKING`) sends DeepSeek's `thinking: { type: "enabled" |
@@ -81,13 +82,13 @@ EVAL_MODEL=deepseek-flash      # DeepSeek V4.1 Flash; deepseek-v4-pro also avail
 4. Set credentials and run:
 
    ```sh
-   export CLOUDFLARE_ACCOUNT_ID=…  CLOUDFLARE_API_TOKEN=…
+   export AWS_ACCESS_KEY_ID=…  AWS_SECRET_ACCESS_KEY=…  AWS_SESSION_TOKEN=…
    node evals/mcp/runner.ts --base-url http://localhost:5173
    # or: pnpm --filter @composable-os/evals-mcp eval -- --base-url http://localhost:5173
    ```
 
    Options: `--only id,id` runs some tasks (all of them must pass), `--model` (default
-   `@cf/moonshotai/kimi-k2.6`), `--temperature` (0–2; the provider's default when omitted),
+   the shipped `assistant.core` model), `--temperature` (0–2; the provider's default when omitted),
    `--max-tokens` (per model response, default 16000), `--reasoning-effort` (sent as
    `reasoning_effort` to models that take it), `--thinking on|off`, `--max-turns` (model requests per task, default
    20), `--email` / `--password` (or `MCP_EVAL_EMAIL` / `MCP_EVAL_PASSWORD`) for the eval user.

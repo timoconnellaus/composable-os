@@ -7,8 +7,9 @@
 // ADR 0621), read through Rostering's week. A visit pressed opens beside the week, with its time,
 // crew and customer, and Move a visit from there. A visit with a time agreed and nobody on it yet is
 // given its crew here: the page says which visit, and a row pressed puts its people on it
-// (assignCrew, each person). A visit booked for a whole day says "All day"; the bar across the days
-// of one booking (dayBars) is not drawn yet.
+// (assignCrew, each person). A visit booked for a whole day says "All day", and which day of its
+// booking it is ("day 2 of 5"); one bar across those days needs a bar in the shared week grid, which
+// is not drawn yet.
 // The client's phone, the visit's history and someone off sick (the Move sheet's) are not drawn.
 
 import { addDays, formatClockRange, formatDay, plural, weekOf } from "@composable-os/client";
@@ -18,6 +19,7 @@ import {
   crewsOf,
   crewsOfWeek,
   type DayVisit,
+  dayBars,
   type JobsHooks,
   type Run,
   runsOfDay,
@@ -176,12 +178,24 @@ export function ScheduleWeek({
     ? (chosenDay as string)
     : (days.find((d) => d === today) ?? first);
   const shownAt = days.indexOf(shownDay);
+  // A job booked for whole days says which of its days each is; the bar across them is not drawn.
+  const dayOfBar = new Map<string, string>();
+  for (const bar of dayBars(listed, days, zone)) {
+    bar.visits.forEach((v, i) => {
+      dayOfBar.set(
+        v.id,
+        bar.visits.length > 1 ? `All day · day ${i + 1} of ${bar.visits.length}` : "All day",
+      );
+    });
+  }
+  const wholeDayWords = (visit: DayVisit) => {
+    const found = visitAt(visit, listed);
+    return found ? (dayOfBar.get(found.id) ?? null) : null;
+  };
   const dayName = (day: string) => formatDay(day, { weekday: "short", year: false });
   const chip = (visit: DayVisit): Chip => ({
     id: visit.key,
-    time: visitAt(visit, listed)?.wholeDay
-      ? "All day"
-      : formatClockRange(visit.startsAt, visit.endsAt, zone),
+    time: wholeDayWords(visit) ?? formatClockRange(visit.startsAt, visit.endsAt, zone),
     what: visit.title,
     where: visit.place ?? "",
     state:

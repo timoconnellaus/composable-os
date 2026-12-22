@@ -1007,6 +1007,51 @@ The price of a type of work that is charged at a fixed price (a gas appliance se
 
 </details>
 
+## Work order (`jobs.order`)
+
+What another business sent when it ordered a job (an agency, a strata manager, a builder): its own number for the work and the most it lets be spent without asking. One for a job. The business itself is the job's organisation, and its people are the job's parties. The crew does not read it.
+
+|  |  |
+| --- | --- |
+| Plural | Work orders |
+| Title field | `title` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `jobs` |
+| Behaviours | [`unique`](/reference/behaviours/#unique) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `job` | `relation` | Job | yes | to `jobs.job` |   |
+| `number` | `text` | Their number |   |   | The ordering business's own reference, quoted on the invoice. |
+| `spendingLimit` | `currency` | Spending limit |   | min 0; max 10000000 | The most the work may cost before the ordering business is asked, in the base currency, before tax. Empty: it gave none. |
+| `received` | `select` | How it came |   | one of `typed`, `phone`, `email`; default `"typed"` |   |
+
+### Relations
+
+- `job` → `jobs.job`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "job"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
 ## Crew (`jobs.crewteam`)
 
 The people who usually go out together, named for their vehicle (Van 2) or, for someone who works alone, for the person. The schedule has a row for each. A visit is still booked to people: a crew only says who is offered together.
@@ -1227,6 +1272,7 @@ A charge-out rate for labour (standard, after hours, an apprentice's).
 | Kind | Key | On | In the tab | Label |
 | --- | --- | --- | --- | --- |
 | tab | `jobVisits` | `jobs.job` | `visits` | Visits |
+| tab | `jobOrder` | `jobs.job` | `order` | Work order |
 | tab | `jobLines` | `jobs.job` | `lines` | Lines |
 | tab | `jobVariations` | `jobs.job` | `variations` | Variations |
 | tab | `visitCrew` | `jobs.visit` | `crew` | Crew |

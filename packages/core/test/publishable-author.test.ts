@@ -480,9 +480,13 @@ describe("a publish racing a move out", () => {
         };
         expect(record.values.state).toBe(out);
         expect(await current(object, id)).toBe(0);
-        // The publish that lost is answered as a conflict: look again.
+        // The publish that lost is refused either way: the move landed before it read the
+        // record (not a state it publishes in), or between its read and its write (a conflict:
+        // look again).
         if (published.status === "rejected") {
-          expect(published.reason).toMatchObject({ details: { reason: "moved_meanwhile" } });
+          expect(["not_publishable_state", "moved_meanwhile"]).toContain(
+            (published.reason as { details?: { reason?: string } }).details?.reason,
+          );
         }
         const shown = await call("content.list", { object }, outside(PUBLIC));
         expect(JSON.stringify(shown)).not.toContain(id);
