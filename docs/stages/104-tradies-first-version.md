@@ -212,23 +212,53 @@ says where the person is with the business.
 | 17 | One-screen setup on `main`; a setup step that depends on an answer |
 | 18 | Pipelines for any product; the boards agreed |
 
-### What can be built side by side
+### The pieces, and who builds each
 
-By the files each touches. "Cloud" means a builder with only the code from GitHub and a Postgres
-in its environment could build and test it; "this Mac" means it needs the phone emulator, the
-`kim` recordings or the other worktrees.
+A cloud builder has the code from GitHub and a Postgres in its environment
+(`COS_POSTGRES_URL`), and nothing else: no phone emulator, no `kim` recordings, no other
+worktree. Each piece below can be built and tested that way unless it says "this Mac". Read the
+mock-ups as HTML in `.kim/mockups/trade/walkthrough/` and the plan in
+`.kim/plans/2026-12-22-tradies-walkthrough.md`.
 
-| Builder | Steps | Files | Where | Waits on another branch |
+**Shared pieces, for `main`.** Each is its own branch from `main` and its own pull request, and
+none is a Tradies copy: the gym uses it too. No piece here edits `packs/jobs/`.
+
+| Piece | What it is | Files | Done when | Needs first |
 | --- | --- | --- | --- | --- |
-| A | 1 (rules), 2, then 7 | `packs/jobs/` | This Mac or cloud; one builder at a time in the pack | No |
-| C | The base of 5, 6 and 14: stage 35 steps 7 and 8 and stage 39 step 6 (sending a quote or invoice, and the customer's page by link) | `packages/core/`, `apps/app/` | Cloud, against the fake mail and payments providers | No. It is shared work, so it lands on `main`, not here |
-| D | 16 without the Xero gatekeeper: stage 61 steps 5 to 7 | `packages/core/` (accounting), `apps/app/` (its admin screens) | Cloud, against the fake | No. Shared work, for `main` |
-| Held | 3, 4, 8, 11, 13, 15, 17, 18 and step 1's page | | | Yes: see the table above |
-| This Mac only | 9, 12 | The native blocks | The Android emulator and the owner's phone | 9 waits for the phone chat |
+| S1 | A product's own words: "The words a business chooses", below | `packages/sdk`, `packages/core`, `apps/app`, each pack's `messages/` | A pack's message says `{term:worker}`; a product's `words` and a term a pack declares from its settings both change what a screen and a sent message say; tests in `packages/sdk` and `packages/core` | Nothing |
+| S2 | Today built from what packs declare | `packages/sdk` (the manifest), `apps/app` (Today) | A pack declares what it puts on Today; the app names no pack; Bookings and Daily checks show as they do now | Nothing |
+| S3 | Blanks a pack declares for a saved message (a visit's time, a quote's link), filled by the host | `packages/sdk`, `packages/core/src/texts`, the message writer | A pack declares a blank and what record fills it; the writer offers it; a sent text has it filled; a blank with nothing to fill it is refused before sending | Branch from `timoconnellaus/tradies-build`, which holds stage 98 |
+| S4 | A setup step that depends on an answer | `packages/core` (product setup, stage 91) | A setup step runs only for a given answer to an earlier question, so a product can give a plumber the plumbing list | One-screen setup on `main` |
+| S5 | The Build page switched off by a product | `packages/core/src/product.ts`, `apps/app` (the menu) | A product says the Build link is off and the menu, the route and the command list all leave it out | Nothing |
+| S6 | Sending a quote or an invoice: stage 35 step 7 | `packages/core` (invoices, quotes), the mail gatekeeper's fake | `quote.send` and the invoice's send write the email through the fake provider, with the PDF; tests in `packages/core` | Nothing |
+| S7 | The customer's page by link, built once for a quote, a variation and an invoice: stage 39 step 6 and stage 35 step 8 | `packages/core` (`agreements.record`, the link), `apps/app` (the public page), `blocks/web-agree` | With no account a customer opens the link, accepts or declines, pays a deposit or an invoice against the fake payments provider, and sees the visit time when a pack supplies one | Nothing; S6 puts the link in its email |
+| S8 | The invoice screens, in the general Invoicing pack: stage 35 step 10 | The Invoicing pack and its blocks | The list, one invoice, recording a payment; the gym has them too | Nothing |
+| S9 | Accounts by Xero against the fake: stage 61 steps 5 to 7 | `packages/core` (accounting), `apps/app` (its admin screens) | Invoices and payments go out through the outbox to the fake; no Xero account is made or used | Nothing |
+| S10 | The job report as a renderer | `packages/pdf` | A renderer takes a job's facts (visits, work done, materials, photos, sign-off) as data and gives the PDF; it reads no Jobs table | Nothing |
+
+**Tradies' own pieces, in `packs/jobs/`.** Branch from `timoconnellaus/tradies-build` and open
+the pull request against it, not `main`. Three builders are in the pack at once, so: add to
+`index.ts` and `tools.ts` beside what the piece is about, reorder and reformat nothing, and put
+tests in a new file. Each ends in `pnpm cos ext check packs/jobs` and
+`pnpm cos ext test packs/jobs`.
+
+| Piece | Step | What it is | Done when | Where |
+| --- | --- | --- | --- | --- |
+| J1 | 2 | Ways to price, and urgent | A job is priced by call-out then hourly, by its type of work's fixed price, or by quote first, from step 1's settings and `jobs.price`; the sums are in the pack's tools, never a block; urgent is a field on a job and puts it first in its group in every list | Cloud |
+| J2 | 10 | Time on a job | Stage 58's time entries through the Jobs seam, and stage 39 step 8b; a person's time on a visit becomes billable lines at their rate | Cloud |
+| J3 | 5 | Quotes for a job, Jobs' side | Jobs supplies a quote's lines from the price list (stage 39 step 9) to core's quote operations; the deposit takes the business's default, is changed on one quote and warns over the state's limit (`depositLimit`); acceptance moves the job. Jobs keeps no quote record of its own | Cloud, after J1 |
+| J4 | 7 | The schedule by crew | Crews, the week and day by crew, "To arrange", Book and Move with "Who is told", a visit that fills whole days as one bar | This Mac: checked against the recordings |
+| J5 | 9, 11, 12 | The phone: the crew's day, the whole job for one person, card on the phone | | This Mac: the Android emulator. 11 needs S2; 12 is held |
+| J6 | 3, 8 | Work orders; usual hours | | This Mac: they take the side panel and the weekly hours editor from branches that are not on `main` yet |
+
+**Held, for nobody yet:** step 1's page (needs S1), step 4 (S3), step 13 (follow-ups on `main`),
+step 14's invoice (S6), step 15 (S8), step 17 (S4), step 18 (Pipelines for any product, and its
+boards agreed).
 
 A builder who adds a migration or an ADR takes the next free numbers at the time, counting the
-gym branches as well as `main` (the gym line already holds migration 1910; ADRs run to 1370
-across branches). A has ADRs 1380 to 1389 and expects no migration.
+gym branches as well as `main` (the gym line already holds migration 1910; ADRs run to 1380
+across branches). The `packs/jobs/` builders have ADRs 1381 to 1389 between them and expect no
+migration.
 
 ## For the product definition
 
