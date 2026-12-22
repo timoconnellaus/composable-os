@@ -71,6 +71,9 @@ const source = {
   COS_DEV_ORG_PACKS: "1",
   // A client-shaped local host (COS_DEV_PACKS, scripts/dev-setup.mjs).
   ...(setupFile("cos-packs") ? { COS_PACKS: setupFile("cos-packs") } : {}),
+  // The product local dev runs (COS_DEV_PRODUCT, scripts/dev-setup.mjs), as a deployed client of it
+  // does; never for the e2e suite's own server, whose specs expect the fixture.
+  ...(!e2e && setupFile("cos-product") ? { COS_PRODUCT: setupFile("cos-product") } : {}),
 };
 // The e2e suite's browser-only build of the client template (e2e/browser-build.spec.ts) calls this
 // host from its own static server's origin, as a client's web address would: that origin is let in.

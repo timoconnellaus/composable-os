@@ -33,6 +33,7 @@ import { mineWhere } from "../pack-role-mine.ts";
 import { writesWhere } from "../pack-role-writes.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { restorableUntil, TRASH_RETENTION_DAYS } from "../records/common.ts";
+import { recordUsers } from "../records/document-rules.ts";
 import { assertMayChangeGatedStages } from "../records/host-facts.ts";
 import { assertRestorable } from "../records/slug.ts";
 import { assertUnique } from "../records/unique.ts";
@@ -43,6 +44,7 @@ import { visibleTable } from "../visibility/index.ts";
 import { setRecordWriter } from "../visibility/writes.ts";
 import { createRecord } from "./record-create.ts";
 import { objectInfo, objectInfoSchema } from "./record-object-info.ts";
+import { restoredDocumentRefs } from "./record-references.ts";
 import {
   fromRow,
   loadRecord,
@@ -216,6 +218,35 @@ export const recordDelete = defineOperation({
   },
 });
 
+export const recordUsedBy = defineOperation({
+  name: "record.usedBy",
+  description:
+    "The live records that hold one record out of the Trash (ADR 1340): those naming it by a " +
+    "document ref that refuses its delete, each with where it does: its working copy " +
+    "(working), its current published version (current) or a published version a live record " +
+    "still runs (running, a class's or a person's program). Titles are given for the records " +
+    "the caller may read. What record.delete would refuse, asked before any write. Read-only.",
+  input: z.object({ object: objectName, id: recordId }),
+  output: z.object({
+    usedBy: z.array(
+      z.object({
+        object: z.string(),
+        id: z.string(),
+        title: z.string().nullable(),
+        where: z.array(z.enum(["working", "current", "running"])),
+      }),
+    ),
+  }),
+  permission: "records:read",
+  risk: "read",
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    const object = requireExtensionObject(input.object);
+    if (!(await loadRecord(ctx, object, input.id))) throw new NotFoundError(input.object, input.id);
+    return { usedBy: await recordUsers(ctx, object, input.id) };
+  },
+});
+
 export const recordRestore = defineOperation({
   name: "record.restore",
   description:
@@ -278,10 +309,13 @@ export const recordRestore = defineOperation({
       // Never back live onto a parent that moved it meanwhile (ADR 0841).
       await assertFollowerRestorable(ctx, object, stored.rows[0]);
     }
+    // Its documents may name a record put in the Trash meanwhile (ADR 1340): its replacement.
+    const replaced = await restoredDocumentRefs(ctx, object, input.id);
     ctx.write(
       CompiledQuery.raw(`UPDATE ${table} SET deleted_at = NULL, deleted_by = NULL WHERE id = ?`, [
         input.id,
       ]),
+      ...replaced,
       ...(await holderTrash(ctx, object, input.id)),
     );
     ctx.recordChange({ object: object.name, id: input.id, action: "restore", diff: {} });
@@ -380,6 +414,7 @@ export const recordOperations = [
   recordGet,
   recordUpdate,
   recordDelete,
+  recordUsedBy,
   recordRestore,
   recordList,
   schemaObjects,

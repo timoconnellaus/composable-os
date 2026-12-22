@@ -12,6 +12,7 @@ import {
   type ChecklistsManifest,
   type ClaimsManifest,
   type DiscountManifest,
+  type DocumentRuleSpec,
   type DocumentSchema,
   documentMaxBytesOf,
   documentPathNode,
@@ -180,9 +181,13 @@ export interface ObjectDefinitionJson {
       | undefined;
     staffRead?: boolean | undefined;
     staffNames?: (string | { field: string; order: string })[] | undefined;
+    pinnedBy?:
+      | { object: string; field: string; version: string; live: { field: string; in: string[] } }
+      | undefined;
   };
   requireOneOf?: string[][];
   differ?: [string, string][];
+  replacedBy?: string | undefined;
   titleDefault?: { from: string[]; suffix?: string | undefined };
   byHand?: ByHandDefinition;
   calendar?: { date: string; end?: string | undefined };
@@ -1481,6 +1486,8 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.countryField ? { countryField: def.countryField } : {}),
     ...(def.zoneField ? { zoneField: def.zoneField } : {}),
     ...(def.snapshotOf ? { snapshotOf: def.snapshotOf } : {}),
+    // A file field an agent may read on a test environment (ADR 0834, amended 2026-12-16).
+    ...(field.type === "file" && def.agentReads ? { agentReads: def.agentReads } : {}),
     ...(field.type === "formula"
       ? { expression: def.expression ?? "", resultType: def.resultType ?? "text" }
       : {}),
@@ -1488,7 +1495,13 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.max !== undefined ? { max: def.max } : {}),
     ...(def.step !== undefined ? { step: def.step } : {}),
     ...(field.type === "document" && def.schema
-      ? { document: { schema: def.schema, maxBytes: def.maxBytes } }
+      ? {
+          document: {
+            schema: def.schema,
+            maxBytes: def.maxBytes,
+            ...(def.rules?.length ? { rules: def.rules as DocumentRuleSpec[] } : {}),
+          },
+        }
       : {}),
     // Rich text is a document with the platform's schema (ADR 0440).
     ...(field.type === "richText" || field.type === "image" || field.type === "video"
@@ -1559,6 +1572,17 @@ const SYSTEM_FIELDS: FieldDefinition[] = [
     readOnly: true,
   },
 ];
+
+/**
+ * The fields other extensions added to an object that customers read with its `key` declaration
+ * (`readWith`, ADR 0402 amended 2026-12-22), by their registry names: they join the fields the
+ * object's owner lists, of the same records.
+ */
+function readWith(foreign: readonly FieldState[], key: "signedIn" | "customerVia"): string[] {
+  return foreign
+    .filter((f) => f.definition.readWith?.includes(key))
+    .map((f) => registryFieldName(f.extensionId, f.object, f.localName));
+}
 
 /** Builds the registry's extension objects (and extended core objects) from schema state. */
 export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition> {
@@ -1679,8 +1703,22 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.owner ? { ownerField: object.definition.owner } : {}),
       ...(object.definition.customer ? { customer: object.definition.customer } : {}),
       ...(object.definition.public ? { public: object.definition.public } : {}),
-      ...(object.definition.signedIn ? { signedIn: object.definition.signedIn } : {}),
-      ...(object.definition.customerVia ? { customerVia: object.definition.customerVia } : {}),
+      ...(object.definition.signedIn
+        ? {
+            signedIn: {
+              ...object.definition.signedIn,
+              read: [...object.definition.signedIn.read, ...readWith(foreign, "signedIn")],
+            },
+          }
+        : {}),
+      ...(object.definition.customerVia
+        ? {
+            customerVia: {
+              ...object.definition.customerVia,
+              read: [...object.definition.customerVia.read, ...readWith(foreign, "customerVia")],
+            },
+          }
+        : {}),
       ...(object.definition.access ? { access: object.definition.access } : {}),
       ...(publishable
         ? {
@@ -1708,6 +1746,16 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
                 : {}),
               ...(publishable.staffRead ? { staffRead: true } : {}),
               ...(publishable.staffNames ? { staffNames: [...publishable.staffNames] } : {}),
+              ...(publishable.pinnedBy
+                ? {
+                    pinnedBy: {
+                      ...publishable.pinnedBy,
+                      object: publishable.pinnedBy.object.includes(".")
+                        ? publishable.pinnedBy.object
+                        : `${object.extensionId}.${publishable.pinnedBy.object}`,
+                    },
+                  }
+                : {}),
             },
           }
         : {}),
@@ -1720,6 +1768,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
         ? { requireOneOf: object.definition.requireOneOf }
         : {}),
       ...(object.definition.differ?.length ? { differ: object.definition.differ } : {}),
+      ...(object.definition.replacedBy ? { replacedBy: object.definition.replacedBy } : {}),
     });
   }
   return map;

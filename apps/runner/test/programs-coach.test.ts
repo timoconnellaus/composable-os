@@ -28,6 +28,7 @@ import { createAdmin, db } from "./helpers.ts";
 import {
   ASSIGNMENT,
   CLASSTYPE,
+  classFromBefore,
   create,
   createCustomer,
   EXERCISE,
@@ -113,14 +114,9 @@ beforeAll(async () => {
     kind: "client",
     layout: twoWeeks(bank),
   });
-  classProgram = await create(admin, PROGRAM, {
-    title: "Class",
-    kind: "class",
-    layout: twoWeeks(bank),
-  });
-  for (const id of [clientProgram, classProgram]) {
-    await run("record.publish", { object: PROGRAM, id }, staff(admin));
-  }
+  await run("record.publish", { object: PROGRAM, id: clientProgram }, staff(admin));
+  // Dated by weekday and with kilograms: published before the host refused them (ADR 1340).
+  classProgram = await classFromBefore(admin, { title: "Class", layout: twoWeeks(bank) });
   classType = await create(admin, CLASSTYPE, { name: "Handstands", order: 1 });
   adaAssignment = await assign({ programId: clientProgram, personId: ada.personId });
   benAssignment = await assign({ programId: clientProgram, personId: ben.personId });
@@ -375,6 +371,12 @@ describe("the coach role (ADR 0889)", () => {
         "record.version",
         // Assigning a program to a client it looks after (ADR 1001).
         "x.programs.assign",
+        // The class queue's tools (stage 100) ask for programs:assign, which the role holds, so
+        // they are on its list; each ends at what the role cannot read (programs-coach-class.test.ts).
+        // Whether they should be on it at all is the owner's decision.
+        "x.programs.classNext",
+        "x.programs.classRefresh",
+        "x.programs.classUnqueue",
         // The bank's usage counts, read as the bank is (stage 96 step 11).
         "x.programs.bankUsage",
         // Adding to the bank in bulk (stage 93 step 1, ADR 1270): a change to an exercise already
@@ -393,6 +395,8 @@ describe("the coach role (ADR 0889)", () => {
         "screens.mine",
         // Its menu of them (stage 79, ADR 1000).
         "places.mine",
+        // The organisation's time zone alone, the gym's day (ADR 0402 amended 2026-12-22).
+        "settings.timezone",
         // Its own Today (stage 60, ADR 0874), each item gated by what the account could already
         // call.
         "today.get",
@@ -709,8 +713,8 @@ describe("the coach role (ADR 0889)", () => {
 
   it("a team and a limit are a shipped pack's, and their mistakes are named", async () => {
     // Programs relates to Bookings' class type, which it requires (stage 78, ADR 0980), and
-    // numbers its series (ADR 1290).
-    const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
+    // numbers its series (ADR 1290), and reads a dated class's weekly class (issue #909).
+    const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series", "bookings.class"] };
     const manifest = toManifest(programsPack);
     expect(validateManifest(manifest, BOOKINGS).issues).toEqual([]);
     const broken = structuredClone(manifest);

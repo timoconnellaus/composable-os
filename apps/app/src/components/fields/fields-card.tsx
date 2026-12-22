@@ -5,6 +5,7 @@ import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { PencilIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -116,9 +117,13 @@ export function FieldsCard({
       </CardHeader>
       <CardContent>
         {editing ? (
-          <form className="grid gap-3" onSubmit={save}>
+          <form className="grid gap-3" onSubmit={save} {...named("form", object)}>
             {fields.map((field) => (
-              <Field key={field.name} className="grid gap-1.5">
+              <Field
+                key={field.name}
+                className="grid gap-1.5"
+                {...named("field", `${object}.${field.name}`)}
+              >
                 <FieldLabel htmlFor={`f-${field.name}`}>{field.label}</FieldLabel>
                 {moves && field.name === moves.field && moves.to.length < 2 ? (
                   <FieldDisplay field={field} value={values[field.name]} {...zoneProps(field)} />
@@ -140,7 +145,11 @@ export function FieldsCard({
               <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={update.isPending}>
+              <Button
+                type="submit"
+                disabled={update.isPending}
+                {...named("action", "record.update")}
+              >
                 Save
               </Button>
             </div>
@@ -151,6 +160,7 @@ export function FieldsCard({
               <div
                 key={field.name}
                 className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2"
+                {...named("field", `${object}.${field.name}`)}
                 {...pointAt({
                   kind: "field",
                   object,

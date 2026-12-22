@@ -14,6 +14,7 @@ import { assertLocationRules, withZoneFollowingMove } from "../locations/index.t
 import type { HandlerContext, RecordRef } from "../operation.ts";
 import { assertMayChangeMustRead } from "../records/acknowledge.ts";
 import { assertAuthorOpen } from "../records/authored.ts";
+import { assertDocumentRules } from "../records/document-rules.ts";
 import {
   FOLLOWERS_MAX,
   type Follower,
@@ -25,6 +26,7 @@ import {
 import { assertMayChangeGatedStages } from "../records/host-facts.ts";
 import { applyTransition, callerMover } from "../records/lifecycle.ts";
 import { leavingPublishWrites } from "../records/publish.ts";
+import { recordFileWrites } from "../records/record-files.ts";
 import { assertSlugsFree, redirectWrites } from "../records/slug.ts";
 import { resolveStateRequest } from "../records/states.ts";
 import { type Mover, type TransitionOutcome, transitionTimeline } from "../records/transitions.ts";
@@ -210,6 +212,13 @@ export async function updateRecord(
     ...before.values,
     ...Object.fromEntries(prepared.map((p) => [p.field.name, p.value])),
   });
+  // A document's declared rules, when it or a field a rule depends on is written (ADR 1340).
+  assertDocumentRules(
+    object,
+    { ...before.values, ...Object.fromEntries(prepared.map((p) => [p.field.name, p.value])) },
+    new Set(prepared.map((p) => p.field.name)),
+    "write",
+  );
   const outcome = await applyTransition(ctx, object, id, before.values, valuesOf(prepared), {
     by,
     imported: options.imported,
@@ -309,6 +318,16 @@ export async function updateRecord(
     }
   }
   ctx.write(...sideWrites(id, prepared), ...outcome.history);
+  // A file field's new upload attached, the file it held deleted (ADR 0834, amended 2026-12-16).
+  ctx.write(
+    ...(await recordFileWrites(
+      ctx,
+      object,
+      id,
+      Object.fromEntries(prepared.map((p) => [p.field.name, p.value])),
+      before.values,
+    )),
+  );
   const after = {
     ...before.values,
     ...Object.fromEntries(prepared.map((p) => [p.field.name, p.value])),

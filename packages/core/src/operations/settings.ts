@@ -19,6 +19,7 @@ import {
   type GeneralSettings,
   isTimezone,
   loadGeneralSettings,
+  loadTimezone,
   ORG_COUNTRY_SETTING,
   ORG_LOGO_SETTING,
   ORG_NAME_SETTING,
@@ -143,4 +144,33 @@ export const settingsUpdate = defineOperation({
   },
 });
 
-export const settingsOperations = [settingsGet, settingsUpdate] as const;
+/**
+ * The organisation's time zone and nothing else (2026-12-22, ADR 0402 amended): what "today" is
+ * for anyone the host serves. Open to every staff account (a pack role's too, PACK_ROLE_CORE_READS)
+ * and to customers, so a member's screen, a coach's and a pack's tool called by either count the
+ * gym's day as staff do. An enrolled screen's tool calls as the extension (ADR 0781), so it reads
+ * this too; the screen itself has its zone from `screen.current`. No other setting is read here.
+ */
+export const settingsTimezone = defineOperation({
+  name: "settings.timezone",
+  description:
+    "Get the organisation's time zone (IANA, e.g. Australia/Sydney), the zone its days and " +
+    "weeks are counted in, and whether one was chosen: an organisation that never chose one " +
+    "counts in UTC. Nothing else from the settings. Read-only.",
+  input: z.object({}).strict(),
+  output: z.object({
+    timezone: z.string().describe("The organisation's IANA time zone; UTC when none was chosen"),
+    chosen: z.boolean().describe("Whether the organisation chose its time zone"),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer"],
+  // Reads one row of core_settings, which the visibility seam does not cover (ADR 0413).
+  hostInternal: true,
+  mcp: { idempotent: true },
+  async handler(_input, ctx) {
+    return loadTimezone(ctx.db);
+  },
+});
+
+export const settingsOperations = [settingsGet, settingsUpdate, settingsTimezone] as const;
