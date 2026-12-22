@@ -81,103 +81,103 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "dadfe2ead8b5533e"
+    "fingerprint": "e2f20921e68884c5"
   },
   "content-native-rich-text": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "2cf7fde1bae504fc"
+    "fingerprint": "c94a5f523a62b405"
   },
   "content-post": {
     "skin": "web",
     "width": 860,
     "height": 1449,
-    "fingerprint": "c469d2fb97b0677e"
+    "fingerprint": "23882bde21873053"
   },
   "content-post-list": {
     "skin": "web",
     "width": 640,
     "height": 1871,
-    "fingerprint": "8d74786f4d44d7d3"
+    "fingerprint": "eeb486044d3801b4"
   },
   "content-rich-text": {
     "skin": "web",
     "width": 760,
     "height": 975,
-    "fingerprint": "f32bad9be44b6819"
+    "fingerprint": "b8fa32ff40f6218a"
   },
   "courses-builder": {
     "skin": "web",
     "width": 880,
     "height": 1577,
-    "fingerprint": "4693f3f182bc3d9e"
+    "fingerprint": "98205c8748872e88"
   },
   "courses-catalogue": {
     "skin": "web",
     "width": 1024,
     "height": 1927,
-    "fingerprint": "7850346ca093afea"
+    "fingerprint": "4000c36a3a4e2b16"
   },
   "courses-course": {
     "skin": "web",
     "width": 800,
     "height": 719,
-    "fingerprint": "a6206eb2ef22be24"
+    "fingerprint": "239afe59fadf5ca6"
   },
   "courses-my-courses": {
     "skin": "web",
     "width": 720,
     "height": 1002,
-    "fingerprint": "592fb46e83d4333d"
+    "fingerprint": "c308cd5a4728c4a6"
   },
   "courses-native-catalogue": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "1847643e1a27a007"
+    "fingerprint": "79a3dae2b1b797fd"
   },
   "courses-native-course": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "5abaa735e5512485"
+    "fingerprint": "ff4c3959640bbde5"
   },
   "courses-native-my-courses": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "2f10102dfba09e00"
+    "fingerprint": "cd74dc1154cf730d"
   },
   "courses-native-player": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "2de59b49d8226059"
+    "fingerprint": "ff2dcbd8df763ac6"
   },
   "courses-native-subscription": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "1166954d32823696"
+    "fingerprint": "cc4a4863de390099"
   },
   "courses-player": {
     "skin": "web",
     "width": 800,
     "height": 831,
-    "fingerprint": "921639ee9b6442c6"
+    "fingerprint": "fee415f1ffeeafda"
   },
   "courses-subscribe": {
     "skin": "web",
     "width": 720,
     "height": 540,
-    "fingerprint": "9e4e4daefade0c45"
+    "fingerprint": "124f9afc94632568"
   },
   "courses-subscription": {
     "skin": "web",
     "width": 640,
     "height": 238,
-    "fingerprint": "314ccd3e034ac79f"
+    "fingerprint": "b5da8527b0b62f40"
   },
   "dailychecks-history": {
     "skin": "web",
@@ -249,31 +249,31 @@
     "skin": "web",
     "width": 860,
     "height": 557,
-    "fingerprint": "20eba422cb7021a3"
+    "fingerprint": "129704141ba769e8"
   },
   "knowledge-native-help": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "3500e50fec0aaa0d"
+    "fingerprint": "9fe6b801ed23c492"
   },
   "knowledge-native-procedures": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "79f465c2166f2729"
+    "fingerprint": "c669d0a21b291b19"
   },
   "knowledge-native-to-read": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "f0a7eb17d5b35aa9"
+    "fingerprint": "d7dd6d3eb89befaa"
   },
   "knowledge-procedures": {
     "skin": "web",
     "width": 860,
     "height": 718,
-    "fingerprint": "70e17befd52114aa"
+    "fingerprint": "5b7e0e04fe342640"
   },
   "knowledge-read-status": {
     "skin": "web",
@@ -285,7 +285,7 @@
     "skin": "web",
     "width": 760,
     "height": 436,
-    "fingerprint": "b2803e9514d50592"
+    "fingerprint": "a196f1dd927816b7"
   },
   "memberships-mine": {
     "skin": "web",
