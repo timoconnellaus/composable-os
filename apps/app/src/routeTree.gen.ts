@@ -33,7 +33,9 @@ import { Route as AppTrashRouteImport } from './routes/_app/trash'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ConnectHandoffRouteImport } from './routes/connect.handoff'
 import { Route as GatekeeperSplatRouteImport } from './routes/gatekeeper/$'
+import { Route as InvoiceIdRouteImport } from './routes/invoice.$id'
 import { Route as OrderIdRouteImport } from './routes/order.$id'
+import { Route as QuoteIdRouteImport } from './routes/quote.$id'
 import { Route as AppAssistantCardsRouteImport } from './routes/_app/assistant_.cards'
 import { Route as AppAutomationsIndexRouteImport } from './routes/_app/automations/index'
 import { Route as AppAutomationsIdRouteImport } from './routes/_app/automations/$id'
@@ -220,9 +222,19 @@ const GatekeeperSplatRoute = GatekeeperSplatRouteImport.update({
   path: '/gatekeeper/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InvoiceIdRoute = InvoiceIdRouteImport.update({
+  id: '/invoice/$id',
+  path: '/invoice/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrderIdRoute = OrderIdRouteImport.update({
   id: '/order/$id',
   path: '/order/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuoteIdRoute = QuoteIdRouteImport.update({
+  id: '/quote/$id',
+  path: '/quote/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppAssistantCardsRoute = AppAssistantCardsRouteImport.update({
@@ -595,7 +607,9 @@ export interface FileRoutesByFullPath {
   '/api/health': typeof ApiHealthRoute
   '/connect/handoff': typeof ConnectHandoffRoute
   '/gatekeeper/$': typeof GatekeeperSplatRoute
+  '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
+  '/quote/$id': typeof QuoteIdRoute
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
   '/dashboards/$id': typeof AppDashboardsIdRoute
@@ -686,7 +700,9 @@ export interface FileRoutesByTo {
   '/api/health': typeof ApiHealthRoute
   '/connect/handoff': typeof ConnectHandoffRoute
   '/gatekeeper/$': typeof GatekeeperSplatRoute
+  '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
+  '/quote/$id': typeof QuoteIdRoute
   '/': typeof AppIndexRoute
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
@@ -780,7 +796,9 @@ export interface FileRoutesById {
   '/api/health': typeof ApiHealthRoute
   '/connect/handoff': typeof ConnectHandoffRoute
   '/gatekeeper/$': typeof GatekeeperSplatRoute
+  '/invoice/$id': typeof InvoiceIdRoute
   '/order/$id': typeof OrderIdRoute
+  '/quote/$id': typeof QuoteIdRoute
   '/_app/': typeof AppIndexRoute
   '/_app/assistant_/cards': typeof AppAssistantCardsRoute
   '/_app/automations/$id': typeof AppAutomationsIdRoute
@@ -875,7 +893,9 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/connect/handoff'
     | '/gatekeeper/$'
+    | '/invoice/$id'
     | '/order/$id'
+    | '/quote/$id'
     | '/assistant/cards'
     | '/automations/$id'
     | '/dashboards/$id'
@@ -966,7 +986,9 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/connect/handoff'
     | '/gatekeeper/$'
+    | '/invoice/$id'
     | '/order/$id'
+    | '/quote/$id'
     | '/'
     | '/assistant/cards'
     | '/automations/$id'
@@ -1059,7 +1081,9 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/connect/handoff'
     | '/gatekeeper/$'
+    | '/invoice/$id'
     | '/order/$id'
+    | '/quote/$id'
     | '/_app/'
     | '/_app/assistant_/cards'
     | '/_app/automations/$id'
@@ -1142,7 +1166,9 @@ export interface RootRouteChildren {
   ApiHealthRoute: typeof ApiHealthRoute
   ConnectHandoffRoute: typeof ConnectHandoffRoute
   GatekeeperSplatRoute: typeof GatekeeperSplatRoute
+  InvoiceIdRoute: typeof InvoiceIdRoute
   OrderIdRoute: typeof OrderIdRoute
+  QuoteIdRoute: typeof QuoteIdRoute
   ApiAssistantThreadRoute: typeof ApiAssistantThreadRouteWithChildren
   ApiAssistantTurnRoute: typeof ApiAssistantTurnRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -1320,11 +1346,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GatekeeperSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/invoice/$id': {
+      id: '/invoice/$id'
+      path: '/invoice/$id'
+      fullPath: '/invoice/$id'
+      preLoaderRoute: typeof InvoiceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/order/$id': {
       id: '/order/$id'
       path: '/order/$id'
       fullPath: '/order/$id'
       preLoaderRoute: typeof OrderIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quote/$id': {
+      id: '/quote/$id'
+      path: '/quote/$id'
+      fullPath: '/quote/$id'
+      preLoaderRoute: typeof QuoteIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/assistant_/cards': {
@@ -1978,7 +2018,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthRoute: ApiHealthRoute,
   ConnectHandoffRoute: ConnectHandoffRoute,
   GatekeeperSplatRoute: GatekeeperSplatRoute,
+  InvoiceIdRoute: InvoiceIdRoute,
   OrderIdRoute: OrderIdRoute,
+  QuoteIdRoute: QuoteIdRoute,
   ApiAssistantThreadRoute: ApiAssistantThreadRouteWithChildren,
   ApiAssistantTurnRoute: ApiAssistantTurnRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

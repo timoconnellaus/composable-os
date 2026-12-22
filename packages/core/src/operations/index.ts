@@ -47,6 +47,7 @@ import { demoOperations } from "./demo.ts";
 import { deviceOperations } from "./device.ts";
 import { deviceSessionOperations } from "./device-session.ts";
 import { discountOperations } from "./discount.ts";
+import { documentLinkOperations } from "./document-link.ts";
 import { duplicateOperations } from "./duplicate.ts";
 import { eraseRequestOperations } from "./erase-request.ts";
 import { erasureOperations } from "./erasure.ts";
@@ -289,6 +290,7 @@ export const coreOperations = [
   ...invoiceOperations,
   ...invoiceOrderOperations,
   ...quoteOperations,
+  ...documentLinkOperations,
   ...accountingOperations,
   ...journeyOperations,
 ] as const;
