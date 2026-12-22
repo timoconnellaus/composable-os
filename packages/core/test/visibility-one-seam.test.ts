@@ -157,6 +157,12 @@ const WHY = {
    * seam's customer fields read, for `me.birthday.get` and `me.birthday.set` only.
    */
   birthday: "a birthday: the caller's own Person's day and month, in no view the seam reads",
+  /**
+   * The accounting outbox's runner (stage 61 step 6, ADR 1660), org-wide with no caller: an issued
+   * invoice or credit note it sends to the books, its lines and its bill-to as printed, which the
+   * `rec_*` views do not carry (the bill-to's own columns; lines are no object).
+   */
+  accounting: "accounting: the runner's read of an issued document it sends to the books",
 } as const;
 type Why = (typeof WHY)[keyof typeof WHY];
 
@@ -173,6 +179,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // activities, found by the conversation in one statement.
   "ai/summaries.ts": [17, WHY.later],
   "finance/book.ts": [8, WHY.finance],
+  "accounting/documents.ts": [5, WHY.accounting],
   // Stage 32b (ADR 0493): a spend checks its Person is not in the Trash, in the write's own path.
   "agreements/due.ts": [2, WHY.agreements],
   // Stage 44 step 4 (ADR 0645): the signed PDF names whom it is for, and a paper copy goes to
@@ -239,6 +246,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "invoices/numbering.ts": [1, WHY.invoices],
   // Stage 35 step 6 (ADR 0736): the quote a revision replaces, a quote by its link's token, and
   // the sent quotes past valid-until (the minute's one indexed read, also in schedule.ts).
+  // Stage 35 step 8 (ADR 1640): a quote and an invoice by a link's token, for a caller with no
+  // account the seam could scope: the token decides the one document, then its own row is read.
+  "invoices/links.ts": [4, WHY.documents],
   "invoices/quotes.ts": [3, WHY.documents],
   "invoices/schedule.ts": [1, WHY.documents],
   "notifications/delivery.ts": [1, WHY.org],
@@ -279,6 +289,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // principal's, never one from input), to send a code only to a number on their record.
   "operations/me-phone.ts": [1, WHY.part],
   "operations/organisation.ts": [9, WHY.write],
+  // Stage 35 step 8 (ADR 1640): the deposit invoice of the quote a link opened, and the number
+  // of the quote an invoice a link opened came from.
+  "operations/document-link.ts": [2, WHY.documents],
   "operations/person.ts": [7, WHY.write],
   // Stage 35 step 6: the deposit invoice's number and total, after an acceptance by the link.
   "operations/quote.ts": [1, WHY.documents],
