@@ -203,6 +203,13 @@ export interface Product {
    * `checkHistory` refuses a released part in neither `features` nor this.
    */
   retiredFeatures?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Whether a business of this product has Build (ADR 1420; the builder, ADR 1090): the frame's
+   * Build link, the page at `/build`, the builder's chat and the `build.*` operations. Left out:
+   * it has. `false` turns all of it off, in the host: the business keeps what it has published,
+   * and saved views and dashboards are made on their own screens and by the Assistant.
+   */
+  build?: boolean;
 }
 
 /** Declares a product. The check, not this, holds it to the packs. */
