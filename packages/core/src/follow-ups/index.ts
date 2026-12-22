@@ -617,6 +617,15 @@ export async function reserveOutreach(
 export async function settleStuckOutreach(db: Db, now = new Date().toISOString()): Promise<number> {
   const before = new Date(Date.parse(now) - SENDING_GIVE_UP_MINUTES * 60_000).toISOString();
   const error = "not confirmed: check before sending it again";
+  // One read on a quiet minute, and no write: only a host that stopped leaves anything here.
+  const found = await sql<{ stuck: boolean }>`
+    SELECT (
+      EXISTS (SELECT 1 FROM core_text_message WHERE source IN ('follow_up', 'campaign')
+        AND direction = 'out' AND status IN ('scheduled', 'sending') AND updated_at < ${before}::timestamptz)
+      OR EXISTS (SELECT 1 FROM core_follow_up WHERE status = 'sending' AND updated_at < ${before}::timestamptz)
+      OR EXISTS (SELECT 1 FROM core_campaign_recipient WHERE outcome = 'sending' AND settled_at < ${before}::timestamptz)
+    ) AS stuck`.execute(db);
+  if (!found.rows[0]?.stuck) return 0;
   const texts = await db
     .updateTable("core_text_message")
     .set({ status: "failed", error, send_after: null, updated_at: now })
@@ -807,7 +816,8 @@ export async function runFollowUpsDue(
 ): Promise<{ tasks: number; sent: number; held: number; waiting: number; notSent: number }> {
   const out = { tasks: 0, sent: 0, held: 0, waiting: 0, notSent: 0 };
   const db = deps.db.query;
-  out.notSent += await settleStuckOutreach(db, now);
+  // Every fifth minute is often enough for what waits ten, and keeps the idle minute cheap.
+  if (new Date(now).getUTCMinutes() % 5 === 0) out.notSent += await settleStuckOutreach(db, now);
   const due = (await db
     .selectFrom("core_follow_up")
     .select(ROW)

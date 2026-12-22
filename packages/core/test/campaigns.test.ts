@@ -21,6 +21,7 @@ import {
   outreachRoom,
   recordSentText,
   runCampaignsDue,
+  settleStuckOutreach,
 } from "../src/index.ts";
 import { db, rawSql } from "./database.ts";
 import { context, createUser, refusal, unique } from "./helpers.ts";
@@ -414,14 +415,9 @@ describe("a host that stopped mid-send", () => {
       MIDDAY,
       p.id,
     );
-    await runCampaignsDue({ db: db.query, integrations }, later(5));
-    expect(
-      await rawSql.all(
-        "SELECT outcome FROM core_campaign_recipient WHERE campaign_id = ?",
-        sent.id,
-      ),
-    ).toMatchObject([{ outcome: "sending" }]);
-    await runCampaignsDue({ db: db.query, integrations }, later(11));
+    // The minute's follow-up step settles it: one read on a quiet minute, a write only now.
+    expect(await settleStuckOutreach(db.query, later(5))).toBe(0);
+    expect(await settleStuckOutreach(db.query, later(11))).toBe(2);
     const row = await rawSql.all<{ outcome: string; reason: string | null }>(
       "SELECT outcome, reason FROM core_campaign_recipient WHERE campaign_id = ?",
       sent.id,

@@ -972,7 +972,7 @@ describe("a host that stopped mid-send", () => {
     );
     await run(later(5));
     expect(await rows(g)).toMatchObject([{ status: "sending" }]);
-    await run(later(11));
+    await run(later(15));
     expect(await rows(g)).toMatchObject([{ status: "not_sent", reason: "failed" }]);
     expect(await texts(p.id)).toMatchObject([{ status: "failed" }]);
     expect(handed).toEqual([]);

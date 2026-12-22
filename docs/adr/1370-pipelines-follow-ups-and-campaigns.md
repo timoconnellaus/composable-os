@@ -190,7 +190,7 @@ A review of the build found seven faults. What changed, each with a test that fa
 - **The limit is held as the text is written.** `reserveOutreach` writes the text row only if
   the person still has room, in one statement under the client's lock, so two sends reaching
   one person in the same moment send one text. The row waits as `scheduled` and counts.
-- **A host that stops mid-send.** `settleStuckOutreach` (the minute's step) settles a follow-up,
+- **A host that stops mid-send.** `settleStuckOutreach` (the minute's step, every fifth minute, one read when there is nothing) settles a follow-up,
   a campaign's person and their text left `sending` for ten minutes as failed and not confirmed;
   nothing is sent again, and a failed text no longer counts against the limit. While a
   campaign's person is `sending`, `settled_at` is when they were claimed.

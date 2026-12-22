@@ -21,7 +21,6 @@ import {
   IN_TRASH,
   loadFollowUpSettings,
   reserveOutreach,
-  settleStuckOutreach,
 } from "../follow-ups/index.ts";
 import { newId } from "../ids.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
@@ -145,8 +144,6 @@ export async function runCampaignsDue(
 ): Promise<{ sent: number; leftOut: number; failed: number }> {
   const out = { sent: 0, leftOut: 0, failed: 0 };
   const { db } = deps;
-  // The minute's step also settles what a host that stopped left sending.
-  if (!campaignId) await settleStuckOutreach(db, now);
   let pending = db
     .selectFrom("core_campaign_recipient as r")
     .innerJoin("core_campaign as c", "c.id", "r.campaign_id")
