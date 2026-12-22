@@ -504,6 +504,45 @@ describe("stock kept in several places", () => {
     ).toMatchObject({ code: "invalid_input", details: { rule: "stock", field: "place" } });
   });
 
+  it("a correction held to the number its caller saw is refused once that number has changed", async () => {
+    const van = await create(PLACE, { name: unique("Van") });
+    const part = await create(PART, { name: unique("Cable ties") });
+    const held = (quantity: number, expected: number) =>
+      run(
+        "stock.adjust",
+        { object: PART, id: part, place: van, quantity, reason: "Fixture", expected },
+        context(admin),
+      );
+    // Opening stock typed over a place that looked empty and no longer is.
+    await adjust(part, van, 3);
+    expect(
+      await refusal(
+        run(
+          "stock.opening",
+          { object: PART, id: part, place: van, quantity: 10, expected: 0 },
+          context(admin),
+        ),
+      ),
+    ).toMatchObject({
+      code: "conflict",
+      details: { rule: "stock", reason: "stock_changed", onHand: 3, expected: 0 },
+    });
+    await run(
+      "stock.opening",
+      { object: PART, id: part, place: van, quantity: 7, expected: 3 },
+      context(admin),
+    );
+    // The screen showed 10; two were used; 12 typed over the 10 does not become 10.
+    await adjust(part, van, -2);
+    expect(await refusal(held(2, 10))).toMatchObject({
+      code: "conflict",
+      details: { rule: "stock", reason: "stock_changed", onHand: 8, expected: 10 },
+    });
+    expect((await partStock(part)).places).toEqual([{ place: van, onHand: 8 }]);
+    await held(4, 8);
+    expect((await partStock(part)).places).toEqual([{ place: van, onHand: 12 }]);
+  });
+
   it("a place cannot give more than it holds, whatever the others hold", async () => {
     const [warehouse, van] = [
       await create(PLACE, { name: unique("Warehouse") }),

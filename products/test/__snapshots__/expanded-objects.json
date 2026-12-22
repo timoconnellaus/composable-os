@@ -14996,7 +14996,8 @@
           "to": "finished",
           "tools": [
             "finishStocktake",
-            "undoFinish"
+            "undoFinish",
+            "startStocktake"
           ]
         }
       ]

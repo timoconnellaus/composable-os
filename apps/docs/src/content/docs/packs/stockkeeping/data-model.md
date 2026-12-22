@@ -193,7 +193,8 @@ One count of one place. Made, counted and finished only by the pack's tools; fin
         ],
         "tools": [
           "finishStocktake",
-          "undoFinish"
+          "undoFinish",
+          "startStocktake"
         ],
         "final": true
       }

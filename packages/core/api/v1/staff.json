@@ -100886,6 +100886,12 @@
             "minLength": 1,
             "maxLength": 500,
             "description": "Why: kept in the ledger"
+          },
+          "expected": {
+            "description": "How many the caller last saw at that place. Given, the call is refused (stock_changed, with how many there are now) when the number has changed since, so a total typed over an old number never lands on a new one",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
           }
         },
         "required": [
@@ -101356,6 +101362,12 @@
           "note": {
             "type": "string",
             "maxLength": 500
+          },
+          "expected": {
+            "description": "How many the caller last saw at that place. Given, the call is refused (stock_changed, with how many there are now) when the number has changed since, so a total typed over an old number never lands on a new one",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
           }
         },
         "required": [
@@ -153958,7 +153970,7 @@
     },
     {
       "name": "x.stockkeeping.startStocktake",
-      "description": "Starts a stocktake of one stock place (the warehouse, a van). A place has one stocktake not finished at a time: a second is refused, naming who started the first and when. Changes no stock: counting and finishing do the rest. (Extension tool from Stock 0.1.0.)",
+      "description": "Starts a stocktake of one stock place (the warehouse, a van). A place has one stocktake not finished at a time: a second is refused, naming who started the first and when. Changes no stock: counting and finishing do the rest. A person's act: an assistant's call waits for one. (Extension tool from Stock 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -154231,12 +154243,17 @@
           "truncated": {
             "type": "boolean",
             "description": "There are more parts than one call answers: search"
+          },
+          "morePlaces": {
+            "type": "boolean",
+            "description": "There are more places than one call answers for: the totals leave them out"
           }
         },
         "required": [
           "places",
           "parts",
-          "truncated"
+          "truncated",
+          "morePlaces"
         ],
         "additionalProperties": false
       },

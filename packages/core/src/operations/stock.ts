@@ -8,6 +8,7 @@
 // Opening stock and a correction need `stock:adjust` (admins by default, grantable). An AI's call
 // always waits for a person who holds it too (approval.ts), so stock is never changed by an AI
 // alone.
+import { sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -159,6 +160,51 @@ async function judgePlace(
       quantity,
     });
   }
+}
+
+const expectedInput = z
+  .number()
+  .int()
+  .min(0)
+  .max(10_000_000)
+  .optional()
+  .describe(
+    "How many the caller last saw at that place. Given, the call is refused (stock_changed, " +
+      "with how many there are now) when the number has changed since, so a total typed over " +
+      "an old number never lands on a new one",
+  );
+
+/**
+ * Holds a movement to the number its caller saw at the place: refused now when it has changed,
+ * and by a guard in the write's batch when it changes before the commit (an `unmoved` guard that
+ * can never hold, inserted only when the level differs: the same shape as a stocktake's lines).
+ */
+async function holdToExpected(
+  ctx: HandlerContext,
+  object: string,
+  id: string,
+  place: string,
+  expected: number | undefined,
+): Promise<void> {
+  if (expected === undefined) return;
+  const there =
+    (await readStockLevels(ctx.db, object, id)).find((l) => l.place === place)?.onHand ?? 0;
+  if (there !== expected) {
+    throw new ConflictError(`That place holds ${there} now, not ${expected}: look again`, {
+      rule: "stock",
+      reason: "stock_changed",
+      object,
+      record: id,
+      place,
+      onHand: there,
+      expected,
+    });
+  }
+  ctx.write(
+    sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object} AS text), CAST(${id} AS text), -1 WHERE coalesce((SELECT on_hand FROM core_stock_level WHERE object_type = ${object} AND record_id = ${id} AND place = ${place}), 0) <> ${expected}`.compile(
+      ctx.db,
+    ),
+  );
 }
 
 /** The stock object and a live record of it, or not found. */
@@ -347,6 +393,7 @@ export const stockOpening = defineOperation({
     place: placeInput,
     quantity: z.number().int().min(1).max(1_000_000),
     note: z.string().trim().max(500).optional(),
+    expected: expectedInput,
   }),
   output: changed,
   permission: "stock:adjust",
@@ -369,6 +416,7 @@ export const stockOpening = defineOperation({
         { rule: "stock", reason: "opening_exists", movementId: opened.id },
       );
     }
+    await holdToExpected(ctx, input.object, input.id, place, input.expected);
     const now = await judgeNow(ctx, input.object, input.id, input.quantity);
     const movement = movementStatements(
       {
@@ -425,6 +473,7 @@ export const stockAdjust = defineOperation({
       .refine((n) => n !== 0, "A correction is not 0")
       .describe("Signed: positive adds, negative removes"),
     reason: z.string().trim().min(1).max(500).describe("Why: kept in the ledger"),
+    expected: expectedInput,
   }),
   output: changed,
   permission: "stock:adjust",
@@ -435,6 +484,7 @@ export const stockAdjust = defineOperation({
     const place = await placeOf(ctx, await stockRecord(ctx, input.object, input.id), input.place);
     const now = await judgeNow(ctx, input.object, input.id, input.quantity);
     await judgePlace(ctx, input.object, input.id, place, input.quantity);
+    await holdToExpected(ctx, input.object, input.id, place, input.expected);
     const movement = movementStatements(
       {
         object: input.object,

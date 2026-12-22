@@ -68,6 +68,7 @@ Every part in use with how many each stock place holds and the total, by name: t
 | `parts[].at[].placeId` | string | yes |   |   |
 | `parts[].at[].onHand` | number | yes |   |   |
 | `truncated` | boolean | yes |   | There are more parts than one call answers: search |
+| `morePlaces` | boolean | yes |   | There are more places than one call answers for: the totals leave them out |
 
 ### stockAt
 
@@ -204,13 +205,14 @@ One stocktake: its place and state, every part counted (counted, what the place 
 
 ### startStocktake
 
-Starts a stocktake of one stock place (the warehouse, a van). A place has one stocktake not finished at a time: a second is refused, naming who started the first and when. Changes no stock: counting and finishing do the rest.
+Starts a stocktake of one stock place (the warehouse, a van). A place has one stocktake not finished at a time: a second is refused, naming who started the first and when. Changes no stock: counting and finishing do the rest. A person's act: an assistant's call waits for one.
 
 |  |  |
 | --- | --- |
 | Risk | `write` |
 | Audiences | `staff` |
 | Permission | `stockkeeping:count` |
+| Approval | a person approves anyone else's call (`personApproves`) |
 
 #### Input
 

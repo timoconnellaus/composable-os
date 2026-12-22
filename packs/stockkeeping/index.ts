@@ -188,7 +188,9 @@ export default defineExtension({
             from: "counting",
             to: "finished",
             by: ["host"],
-            tools: ["finishStocktake", "undoFinish"],
+            // startStocktake leaves the state only to send an undo's own stocktake, left by an
+            // undo that died halfway, to Trash; it finishes nothing.
+            tools: ["finishStocktake", "undoFinish", "startStocktake"],
             final: true,
           },
         ],

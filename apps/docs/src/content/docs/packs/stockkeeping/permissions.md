@@ -29,6 +29,7 @@ Sees parts, places and stocktakes, and counts stock. Nothing else: no people, jo
 
 | Tool | A person only | A person approves | Every staff account | Core permission |
 | --- | --- | --- | --- | --- |
+| [startStocktake](/packs/stockkeeping/tools/#startstocktake) |   | yes |   |   |
 | [finishStocktake](/packs/stockkeeping/tools/#finishstocktake) |   | yes |   |   |
 | [undoFinish](/packs/stockkeeping/tools/#undofinish) |   | yes |   |   |
 | [myPlaces](/packs/stockkeeping/tools/#myplaces) | yes |   | yes |   |

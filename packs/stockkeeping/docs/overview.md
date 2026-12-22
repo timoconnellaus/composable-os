@@ -35,8 +35,9 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
 - **The numbers are the host's.** A part declares [stock](/reference/behaviours/#stock) kept in
   several places. Every change is a row in a ledger nobody edits, and the database keeps a level
   for each part at each place. Opening stock and a correction are the host's `stock.opening` and
-  `stock.adjust`, at a place, for whoever holds `stock:adjust`. No tool of the pack writes a number
-  of stock.
+  `stock.adjust`, at a place, for whoever holds `stock:adjust`. The Stock screen sends each with
+  the number it was typed over (`expected`), and the host refuses it when that number has moved.
+  No tool of the pack writes a number of stock.
 - **Finishing is a stock move.** A count declares
   [stockMoves](/reference/behaviours/#stockmoves): when its stocktake becomes finished, the host
   sets the place's level of each counted part, in the same batch, and writes one `counted` row for

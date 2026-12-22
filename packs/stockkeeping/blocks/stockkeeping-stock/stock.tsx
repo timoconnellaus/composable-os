@@ -6,6 +6,8 @@
 
 import {
   byPlaceWords,
+  changedTo,
+  changedWords,
   heldAt,
   PART_OBJECT,
   refusalReason,
@@ -49,8 +51,12 @@ export function Stock({ stockkeeping: stock }: { stockkeeping: Stock }) {
         <QueueGroup
           label="Parts"
           count={parts.length}
-          hasNote={data.truncated}
-          note="There are more: find a part by name"
+          hasNote={data.truncated || data.morePlaces}
+          note={
+            data.truncated
+              ? "There are more: find a part by name"
+              : "Only the first 200 places are counted in each total"
+          }
           rows={parts.map((part, i) => (
             <WorkRow
               key={part.partId}
@@ -182,14 +188,18 @@ function PartSheet({
       return;
     }
     if (number === now) {
+      // Nothing to write; the list is read again in case the number moved meanwhile.
+      onChanged();
       setPlaceId(null);
       return;
     }
+    // Each change names the number this screen read (`expected`): the host refuses it once that
+    // number has moved, so a total typed over an old number never lands on a new one.
     const target = { object: PART_OBJECT, id: part.partId, place: place.id };
     try {
       if (!corrects) {
         try {
-          await opening.mutateAsync({ ...target, quantity: number });
+          await opening.mutateAsync({ ...target, quantity: number - now, expected: now });
         } catch (error) {
           if (refusalReason(error) !== "opening_exists") throw error;
           setCorrects(true);
@@ -201,11 +211,25 @@ function PartSheet({
           setReasonError("Say why the number changed");
           return;
         }
-        await correct.mutateAsync({ ...target, quantity: number - now, reason: reason.trim() });
+        await correct.mutateAsync({
+          ...target,
+          quantity: number - now,
+          reason: reason.trim(),
+          expected: now,
+        });
       }
       onChanged();
       setPlaceId(null);
     } catch (error) {
+      // The number moved since this screen read it (a part used, a stocktake finished): the host
+      // refused, nothing was written, and the person checks against the new number.
+      const moved = changedTo(error);
+      if (moved !== null) {
+        onChanged();
+        setCorrects(moved !== 0);
+        setNumberError(changedWords(place.name, moved));
+        return;
+      }
       setNumberError(refusalWords(error));
     }
   }

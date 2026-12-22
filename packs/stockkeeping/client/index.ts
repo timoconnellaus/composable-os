@@ -56,12 +56,19 @@ export type StockOperations = {
   // correction of it afterwards.
   "stock.opening": {
     kind: "mutation";
-    input: { object: string; id: string; place: string; quantity: number };
+    input: { object: string; id: string; place: string; quantity: number; expected?: number };
     output: StockChanged;
   };
   "stock.adjust": {
     kind: "mutation";
-    input: { object: string; id: string; place: string; quantity: number; reason: string };
+    input: {
+      object: string;
+      id: string;
+      place: string;
+      quantity: number;
+      reason: string;
+      expected?: number;
+    };
     output: StockChanged;
   };
   "x.stockkeeping.places": { kind: "query" } & Io<typeof places>;
@@ -120,6 +127,22 @@ export function refusalReason(error: unknown): string | null {
   const e = error as { details?: { reason?: unknown; details?: { reason?: unknown } } } | null;
   const reason = e?.details?.reason ?? e?.details?.details?.reason;
   return typeof reason === "string" ? reason : null;
+}
+
+/**
+ * How many the host says a place holds now, when it refused a change because the number had moved
+ * since the screen read it (`stock_changed`); null for any other refusal.
+ */
+export function changedTo(error: unknown): number | null {
+  if (refusalReason(error) !== "stock_changed") return null;
+  const e = error as { details?: { onHand?: unknown; details?: { onHand?: unknown } } } | null;
+  const n = e?.details?.onHand ?? e?.details?.details?.onHand;
+  return typeof n === "number" ? n : null;
+}
+
+/** "Van 1 now holds 8. Check the number and save again." */
+export function changedWords(place: string | null, onHand: number): string {
+  return `${place ?? "This place"} now holds ${onHand === 0 ? "none" : onHand}. Check the number and save again.`;
 }
 
 /** A key for one count, made once where it is entered and sent again on a retry. */

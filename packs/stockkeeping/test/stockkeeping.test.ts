@@ -179,10 +179,11 @@ describe("the manifest", () => {
         from: "counting",
         to: "finished",
         by: ["host"],
-        tools: ["finishStocktake", "undoFinish"],
+        tools: ["finishStocktake", "undoFinish", "startStocktake"],
         final: true,
       },
     ]);
+    expect(stock.tools?.startStocktake?.personApproves).toBe(true);
     expect(stock.tools?.finishStocktake?.personApproves).toBe(true);
     expect(stock.tools?.undoFinish?.personApproves).toBe(true);
   });
@@ -500,12 +501,85 @@ describe("undoing a finish", () => {
 
   it("is refused twice", async () => {
     const stocktakeId = await finished();
+    await host.runTool("undoFinish", { stocktakeId });
+    expect(await refusal(host.runTool("undoFinish", { stocktakeId }))).toMatchObject({
+      rule: "already_undone",
+    });
+  });
+
+  it("carries the counts over on the next try when it died after putting the place back", async () => {
+    const stocktakeId = await finished();
     const { stocktakeId: next } = await host.runTool<{ stocktakeId: string }>("undoFinish", {
       stocktakeId,
     });
+    // As if it had died before the carry-on was made: the place is back, nothing is open.
     host.records.get(STOCKTAKE)?.delete(next);
+    const again = await host.runTool<{ stocktakeId: string }>("undoFinish", { stocktakeId });
+    const carried = await read(again.stocktakeId);
+    expect(carried).toMatchObject({ state: "counting", continues: stocktakeId });
+    expect(carried.lines.map((l) => [l.partId, l.counted]).sort()).toEqual(
+      [
+        [HOSE, 5],
+        [TRAP, 1],
+        [TAPE, 2],
+      ].sort(),
+    );
     expect(await refusal(host.runTool("undoFinish", { stocktakeId }))).toMatchObject({
       rule: "already_undone",
+    });
+  });
+
+  describe("when it died before putting the place back", () => {
+    /** The undo's own stocktake, made and never finished. */
+    function left(stocktakeId: string, startedAt: string) {
+      const id = `rec_left_${stocktakeId}`;
+      host.records.get(STOCKTAKE)?.set(id, {
+        id,
+        name: "Van 2",
+        place: VAN,
+        state: "counting",
+        undoes: stocktakeId,
+        startedBy: SAM.userId,
+        startedByName: SAM.name,
+        startedAt,
+      });
+      return id;
+    }
+    const old = () => new Date(Date.now() - 5 * 60_000).toISOString();
+
+    it("shows it nowhere and lets nobody finish or count in it", async () => {
+      const dead = left(await finished(), old());
+      expect(await host.runTool("myPlaces", {}, { caller: KIM })).toEqual({
+        places: [{ id: VAN, name: "Van 2", kind: "vehicle", stocktakeId: null }],
+      });
+      expect(await refusal(host.runTool("finishStocktake", { stocktakeId: dead }))).toMatchObject({
+        rule: "undo_stocktake",
+      });
+    });
+
+    it("undoes on the next try", async () => {
+      const stocktakeId = await finished();
+      const dead = left(stocktakeId, old());
+      const { stocktakeId: next } = await host.runTool<{ stocktakeId: string }>("undoFinish", {
+        stocktakeId,
+      });
+      expect(host.records.get(STOCKTAKE)?.has(dead)).toBe(false);
+      expect(await read(next)).toMatchObject({ state: "counting", continues: stocktakeId });
+    });
+
+    it("lets a new stocktake of the place start", async () => {
+      const dead = left(await finished(), old());
+      await expect(start(VAN, KIM)).resolves.toBeTruthy();
+      expect(host.records.get(STOCKTAKE)?.has(dead)).toBe(false);
+    });
+
+    it("leaves alone an undo still running", async () => {
+      const stocktakeId = await finished();
+      left(stocktakeId, new Date().toISOString());
+      expect(await refusal(start(VAN, KIM))).toMatchObject({ rule: "undo_running" });
+      expect(await refusal(host.runTool("undoFinish", { stocktakeId }))).toMatchObject({
+        rule: "undo_running",
+      });
     });
   });
 

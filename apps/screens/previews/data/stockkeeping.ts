@@ -161,4 +161,5 @@ export const stockList: Out<"x.stockkeeping.stockList"> = {
     part("trap", "PVC trap 50 mm", [0, 0, 0]),
   ],
   truncated: false,
+  morePlaces: false,
 };

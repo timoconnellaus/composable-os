@@ -61,3 +61,12 @@ the object the place holds any of, with how many, from `core_stock_level` in one
 call at most. Staff only (`records:read`); the place is checked as a movement's is. The Stock pack
 reads a van's parts and a stocktake's differences with it, where `stock.get` would be a call for
 each part.
+
+## Note, 2026-12-22 (stage 105's second review: a change held to the number it was typed over)
+
+`stock.opening` and `stock.adjust` take an optional `expected`: how many the caller last saw at the
+place. Given, the host refuses the change with `stock_changed` and how many there are now when the
+place no longer holds that number, and a guard in the write's batch refuses it again if the number
+moves before the commit. A screen that asks for a total and sends the difference names the number
+it subtracted from, so the arithmetic is held by the host and never rests on a stale read. Without
+`expected` both behave as before.

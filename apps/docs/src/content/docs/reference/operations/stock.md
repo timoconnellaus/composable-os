@@ -27,6 +27,7 @@ Corrects how many of a record there are, by a signed quantity with a reason (fou
 | `place` | string |   | min length 1, max length 63 | For a thing kept in several places: the id of the place's record (the warehouse, a van). Needed there; left out where there is one place |
 | `quantity` | integer | yes | ≥ -1000000, ≤ 1000000 | Signed: positive adds, negative removes |
 | `reason` | string | yes | min length 1, max length 500 | Why: kept in the ledger |
+| `expected` | integer |   | ≥ 0, ≤ 10000000 | How many the caller last saw at that place. Given, the call is refused (stock_changed, with how many there are now) when the number has changed since, so a total typed over an old number never lands on a new one |
 
 ### Output
 
@@ -171,6 +172,7 @@ Records a record's opening stock: how many there are when it is first counted (a
 | `place` | string |   | min length 1, max length 63 | For a thing kept in several places: the id of the place's record (the warehouse, a van). Needed there; left out where there is one place |
 | `quantity` | integer | yes | ≥ 1, ≤ 1000000 |   |
 | `note` | string |   | max length 500 |   |
+| `expected` | integer |   | ≥ 0, ≤ 10000000 | How many the caller last saw at that place. Given, the call is refused (stock_changed, with how many there are now) when the number has changed since, so a total typed over an old number never lands on a new one |
 
 ### Output
 

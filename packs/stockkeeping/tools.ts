@@ -73,7 +73,13 @@ const get = (ctx: ExtensionContext, object: string, recordId: string) =>
   ctx.ops.call<HostRecord>("record.get", { object, id: recordId });
 
 /** Every record of `object` matching `filter`, up to `max`. */
-async function all(ctx: ExtensionContext, object: string, filter: Filter, max = 1000) {
+async function all(
+  ctx: ExtensionContext,
+  object: string,
+  filter: Filter,
+  max = 1000,
+  sort?: { field: string; direction: "asc" | "desc" },
+) {
   const found: HostRecord[] = [];
   let cursor: string | null | undefined;
   do {
@@ -81,6 +87,7 @@ async function all(ctx: ExtensionContext, object: string, filter: Filter, max = 
       object,
       filter,
       limit: 100,
+      ...(sort ? { sort } : {}),
       ...(cursor ? { cursor } : {}),
     });
     found.push(...page.items);
@@ -325,6 +332,36 @@ async function openAt(ctx: ExtensionContext, place: string) {
   return page.items[0] ?? null;
 }
 
+/** How long an undo's own stocktake may stand open before it is taken for one that died. */
+const UNDO_LEFT_MS = 60_000;
+
+/**
+ * Clears what an undo that died halfway left at `place`: its own stocktake, made and never
+ * finished, which no list shows and which would hold the place against every new stocktake. It
+ * goes to Trash (the place's stock was never moved by it). One made in the last minute is an undo
+ * still running, and is refused as that.
+ */
+async function clearDeadUndo(ctx: ExtensionContext, place: string) {
+  const left = await all(
+    ctx,
+    STOCKTAKE,
+    {
+      and: [
+        { field: "place", op: "eq", value: place },
+        { field: "state", op: "eq", value: "counting" },
+        { field: "undoes", op: "is_not_null" },
+      ],
+    },
+    5,
+  );
+  for (const take of left) {
+    if (Date.parse(text(take.values.startedAt) ?? "") + UNDO_LEFT_MS > Date.now()) {
+      throw refuse("undo_running", "A finish of this place is being undone: try again in a minute");
+    }
+    await ctx.ops.call("record.delete", { object: STOCKTAKE, id: take.id });
+  }
+}
+
 /** Refuses unless the caller holds `place`. */
 async function mustHold(ctx: ExtensionContext, place: string) {
   const staff = staffOf(ctx);
@@ -465,6 +502,7 @@ export const myPlaces = defineTool({
         and: [
           { field: "place", op: "in", value: ids },
           { field: "state", op: "eq", value: "counting" },
+          { field: "undoes", op: "is_null" },
         ],
       },
       100,
@@ -486,6 +524,8 @@ export const myPlaces = defineTool({
 
 /** The most parts the stock list answers in one call. */
 export const STOCK_LIST_MAX = 1000;
+/** The most places one stock list answers for. */
+export const STOCK_LIST_PLACES = 200;
 
 export const stockList = defineTool({
   description:
@@ -508,13 +548,16 @@ export const stockList = defineTool({
       }),
     ),
     truncated: z.boolean().describe("There are more parts than one call answers: search"),
+    morePlaces: z
+      .boolean()
+      .describe("There are more places than one call answers for: the totals leave them out"),
   }),
   risk: "read",
   permission: COUNT,
   async handler(input, ctx) {
     const inUse: Filter = { field: "inUse", op: "neq", value: false };
     const [everyPlace, found] = await Promise.all([
-      all(ctx, PLACE, inUse, 50),
+      all(ctx, PLACE, inUse, STOCK_LIST_PLACES + 1),
       all(
         ctx,
         PART,
@@ -524,7 +567,10 @@ export const stockList = defineTool({
         STOCK_LIST_MAX + 1,
       ),
     ]);
-    const sorted = everyPlace.map((p) => ({ id: p.id, name: text(p.values.name) })).sort(byName);
+    const sorted = everyPlace
+      .slice(0, STOCK_LIST_PLACES)
+      .map((p) => ({ id: p.id, name: text(p.values.name) }))
+      .sort(byName);
     const levels = await Promise.all(sorted.map((place) => levelsAt(ctx, place.id)));
     return {
       places: sorted,
@@ -546,6 +592,7 @@ export const stockList = defineTool({
         })
         .sort(byName),
       truncated: found.length > STOCK_LIST_MAX,
+      morePlaces: everyPlace.length > STOCK_LIST_PLACES,
     };
   },
 });
@@ -570,17 +617,23 @@ export const places = defineTool({
   risk: "read",
   permission: COUNT,
   async handler(_input, ctx) {
-    const [every, takes] = await Promise.all([
+    // The open ones are read on their own (one for a place at most), and the finished newest
+    // first, so neither is lost behind a long history.
+    const mine = { field: "undoes", op: "is_null" };
+    const [every, counting, done] = await Promise.all([
       all(ctx, PLACE, { field: "inUse", op: "neq", value: false }, 500),
-      all(ctx, STOCKTAKE, { field: "undoes", op: "is_null" }, 1000),
+      all(ctx, STOCKTAKE, { and: [mine, { field: "state", op: "eq", value: "counting" }] }, 500),
+      all(ctx, STOCKTAKE, { and: [mine, { field: "state", op: "eq", value: "finished" }] }, 1000, {
+        field: "finishedAt",
+        direction: "desc",
+      }),
     ]);
-    const open = new Map<string, string>();
+    const open = new Map(counting.map((take) => [idOf(take.values.place) ?? "", take.id]));
     const last = new Map<string, string>();
-    for (const take of takes) {
+    for (const take of done) {
       const place = idOf(take.values.place) ?? "";
       const finishedAt = text(take.values.finishedAt);
-      if (take.values.state !== "finished") open.set(place, take.id);
-      else if (finishedAt && finishedAt > (last.get(place) ?? "")) last.set(place, finishedAt);
+      if (finishedAt && finishedAt > (last.get(place) ?? "")) last.set(place, finishedAt);
     }
     return {
       places: every
@@ -614,8 +667,17 @@ export const stocktakes = defineTool({
   async handler(input, ctx) {
     const filter: Filter[] = [{ field: "undoes", op: "is_null" }];
     if (input.placeId) filter.push({ field: "place", op: "eq", value: input.placeId });
-    if (input.state) filter.push({ field: "state", op: "eq", value: input.state });
-    const takes = await all(ctx, STOCKTAKE, { and: filter }, 200);
+    // Every one being counted (one for a place at most), then the newest finished: a long
+    // history drops its oldest, never one still open.
+    const read = (state: "counting" | "finished", max: number) =>
+      all(ctx, STOCKTAKE, { and: [...filter, { field: "state", op: "eq", value: state }] }, max, {
+        field: "startedAt",
+        direction: "desc",
+      });
+    const takes = [
+      ...(input.state === "finished" ? [] : await read("counting", 500)),
+      ...(input.state === "counting" ? [] : await read("finished", 200)),
+    ];
     const places = await byIds(
       ctx,
       PLACE,
@@ -769,7 +831,8 @@ export const startStocktake = defineTool({
   description:
     "Starts a stocktake of one stock place (the warehouse, a van). A place has one stocktake " +
     "not finished at a time: a second is refused, naming who started the first and when. " +
-    "Changes no stock: counting and finishing do the rest.",
+    "Changes no stock: counting and finishing do the rest. A person's act: an assistant's " +
+    "call waits for one.",
   input: z.object({
     placeId: id,
     requestId: z
@@ -782,6 +845,9 @@ export const startStocktake = defineTool({
   }),
   output: z.object({ stocktakeId: z.string() }),
   permission: COUNT,
+  // It may send an undo's own stocktake, left by an undo that died halfway, to Trash: leaving
+  // that state is a person's act, as finishing is.
+  personApproves: true,
   async handler(input, ctx) {
     const place = await get(ctx, PLACE, input.placeId);
     if (place.values.inUse === false) {
@@ -800,6 +866,7 @@ export const startStocktake = defineTool({
     if (before) return { stocktakeId: before.id };
     const open = await openAt(ctx, place.id);
     if (open) throw openRefusal(open);
+    await clearDeadUndo(ctx, place.id);
     try {
       const made = await makeStocktake(
         ctx,
@@ -1011,6 +1078,10 @@ export const finishStocktake = defineTool({
     if (take.values.state !== "counting") {
       throw refuse("stocktake_finished", "This stocktake is finished already");
     }
+    // An undo's own stocktake is finished by the undo and nobody else.
+    if (take.values.undoes) {
+      throw refuse("undo_stocktake", "This stocktake undoes another: it finishes with the undo");
+    }
     const lines = await linesOf(ctx, take.id);
     if (!lines.length) throw refuse("nothing_counted", "Nothing has been counted yet");
     const held = await levelsAt(
@@ -1035,6 +1106,73 @@ export const finishStocktake = defineTool({
   },
 });
 
+/**
+ * Opens the stocktake that carries on from `take` after its finish was undone, with the same
+ * counts, and answers its id. Safe to run again after it died halfway: the stocktake already made
+ * is found and only the counts it lacks are written. Null when there is nothing to do: the
+ * carry-on is complete or finished, or another stocktake has taken the place.
+ */
+async function carryOn(
+  ctx: ExtensionContext,
+  place: HostRecord,
+  take: HostRecord,
+  lines: HostRecord[],
+): Promise<string | null> {
+  const found = await ctx.ops.call<Page>("record.list", {
+    object: STOCKTAKE,
+    filter: { field: "continues", op: "eq", value: take.id },
+    limit: 1,
+  });
+  let next = found.items[0] ?? null;
+  if (next && next.values.state !== "counting") return null;
+  const existed = next !== null;
+  if (!next) {
+    try {
+      next = await makeStocktake(ctx, place, { continues: take.id });
+    } catch (error) {
+      if (codeOf(error) !== "conflict") throw error;
+      return null;
+    }
+  }
+  const have = new Set(
+    existed ? (await linesOf(ctx, next.id)).map((l) => idOf(l.values.part) ?? "") : [],
+  );
+  const missing = lines.filter((line) => !have.has(idOf(line.values.part) ?? ""));
+  if (existed && !missing.length) return null;
+  // What the place holds now that it is back: each count's "moved since" is against that.
+  const held = await levelsAt(
+    ctx,
+    place.id,
+    missing.flatMap((l) => idOf(l.values.part) ?? []),
+  );
+  for (let i = 0; i < missing.length; i += 50) {
+    await ctx.ops.call("record.createMany", {
+      object: LINE,
+      records: missing.slice(i, i + 50).map((line) => {
+        const v = line.values;
+        const part = idOf(v.part) ?? "";
+        const moved = (held.get(part) ?? 0) - num(v.recorded);
+        return {
+          name: text(v.name) ?? "Count",
+          stocktake: next.id,
+          part,
+          counted: num(v.counted),
+          recorded: num(v.recorded),
+          moved,
+          final: Math.max(0, num(v.counted) + moved),
+          countedBy: idOf(v.countedBy),
+          countedByName: text(v.countedByName),
+          countedAt: text(v.countedAt),
+          firstCountedBy: idOf(v.firstCountedBy),
+          firstCountedByName: text(v.firstCountedByName),
+          countKey: text(v.countKey),
+        };
+      }),
+    });
+  }
+  return next.id;
+}
+
 export const undoFinish = defineTool({
   description:
     `Undoes a stocktake's finish, within ${UNDO_MINUTES} minutes of it: the place goes back to ` +
@@ -1052,16 +1190,26 @@ export const undoFinish = defineTool({
     if (take.values.state !== "finished" || !finishedAt || take.values.undoes) {
       throw refuse("not_finished", "Only a finished stocktake is undone");
     }
-    if (await undoOf(ctx, take.id)) {
-      throw refuse("already_undone", "This stocktake's finish was undone already");
+    const undone = () => refuse("already_undone", "This stocktake's finish was undone already");
+    const placeId = idOf(take.values.place) ?? "";
+    const prior = await undoOf(ctx, take.id);
+    if (prior?.values.state === "finished") {
+      // The place is back already. An undo that died before the counts were carried over is
+      // completed here; one that was completed is refused.
+      const [place, lines] = await Promise.all([get(ctx, PLACE, placeId), linesOf(ctx, take.id)]);
+      const next = await carryOn(ctx, place, take, lines);
+      if (!next) throw undone();
+      return { stocktakeId: next };
     }
+    // An undo that died before it put the place back left its own stocktake: cleared, and the
+    // undo starts again (one still running is refused).
+    if (prior) await clearDeadUndo(ctx, placeId);
     if (Date.parse(finishedAt) + UNDO_MINUTES * 60_000 < Date.now()) {
       throw refuse(
         "undo_too_late",
         `A finish is undone within ${UNDO_MINUTES} minutes: start a new stocktake to correct it`,
       );
     }
-    const placeId = idOf(take.values.place) ?? "";
     const open = await openAt(ctx, placeId);
     if (open) throw openRefusal(open);
     const [place, lines] = await Promise.all([get(ctx, PLACE, placeId), linesOf(ctx, take.id)]);
@@ -1092,7 +1240,15 @@ export const undoFinish = defineTool({
       countedByName: staff.name,
       countedAt: new Date().toISOString(),
     };
-    const undo = await makeStocktake(ctx, place, { undoes: take.id });
+    let undo: HostRecord;
+    try {
+      undo = await makeStocktake(ctx, place, { undoes: take.id });
+    } catch (error) {
+      // Two undos at once, or a start that took the place meanwhile: the host keeps one.
+      if (codeOf(error) !== "conflict") throw error;
+      const other = await openAt(ctx, placeId);
+      throw other ? openRefusal(other) : undone();
+    }
     for (let i = 0; i < back.length; i += 50) {
       await ctx.ops.call("record.createMany", {
         object: LINE,
@@ -1114,33 +1270,12 @@ export const undoFinish = defineTool({
       back.map((b) => ({ counted: b.to, recorded: b.now })),
     );
     // The counts carry on in a stocktake of their own: a finished one is never counted again.
-    const next = await makeStocktake(ctx, place, { continues: take.id });
-    const after = new Map(back.map((b) => [b.part, b.to]));
-    for (let i = 0; i < lines.length; i += 50) {
-      await ctx.ops.call("record.createMany", {
-        object: LINE,
-        records: lines.slice(i, i + 50).map((line) => {
-          const v = line.values;
-          const part = idOf(v.part) ?? "";
-          const moved = (after.get(part) ?? held.get(part) ?? 0) - num(v.recorded);
-          return {
-            name: text(v.name) ?? "Count",
-            stocktake: next.id,
-            part,
-            counted: num(v.counted),
-            recorded: num(v.recorded),
-            moved,
-            final: Math.max(0, num(v.counted) + moved),
-            countedBy: idOf(v.countedBy),
-            countedByName: text(v.countedByName),
-            countedAt: text(v.countedAt),
-            firstCountedBy: idOf(v.firstCountedBy),
-            firstCountedByName: text(v.firstCountedByName),
-            countKey: text(v.countKey),
-          };
-        }),
-      });
-    }
-    return { stocktakeId: next.id };
+    const next = await carryOn(ctx, place, take, lines);
+    if (next) return { stocktakeId: next };
+    // The place is back, and another stocktake of it started before the counts could carry over:
+    // that one is the place's stocktake now.
+    const other = await openAt(ctx, placeId);
+    if (!other) throw undone();
+    return { stocktakeId: other.id };
   },
 });

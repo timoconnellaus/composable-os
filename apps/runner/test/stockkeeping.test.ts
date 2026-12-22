@@ -334,6 +334,56 @@ describe("undoing a finish (AC 6)", () => {
   });
 });
 
+describe("an undo that died halfway (the review of stage 105)", () => {
+  it("leaves the place free: its own stocktake is hidden, refused and cleared", async () => {
+    const { van, hose } = await stocked();
+    const { stocktakeId } = await start(van);
+    await count(stocktakeId, hose, 5);
+    await tool("finishStocktake", { stocktakeId });
+    // As the undo leaves it when it dies after making its own stocktake: one being counted at
+    // the place that names the finish it undoes, made a while ago.
+    const { stocktakeId: dead } = await start(van);
+    await rawSql.run(
+      "UPDATE x_stockkeeping_stocktake SET undoes = ?, started_at = ? WHERE id = ?",
+      stocktakeId,
+      new Date(Date.now() - 5 * 60_000).toISOString(),
+      dead,
+    );
+    const list = await tool<{ stocktakes: { id: string }[] }>("stocktakes", { placeId: van });
+    expect(list.stocktakes.map((t) => t.id)).toEqual([stocktakeId]);
+    expect((await refusal(tool("finishStocktake", { stocktakeId: dead }))).details).toMatchObject({
+      rule: "undo_stocktake",
+    });
+    // The next undo clears it and undoes; the place is back and its counts carry on.
+    const { stocktakeId: next } = await tool<{ stocktakeId: string }>("undoFinish", {
+      stocktakeId,
+    });
+    expect(await at(hose, van)).toBe(6);
+    expect(await tool<Detail>("stocktake", { stocktakeId: next })).toMatchObject({
+      state: "counting",
+    });
+  });
+
+  it("is cleared by the next stocktake of the place too", async () => {
+    const { van, hose } = await stocked();
+    const { stocktakeId } = await start(van);
+    await count(stocktakeId, hose, 5);
+    await tool("finishStocktake", { stocktakeId });
+    const { stocktakeId: dead } = await start(van);
+    await rawSql.run(
+      "UPDATE x_stockkeeping_stocktake SET undoes = ?, started_at = ? WHERE id = ?",
+      stocktakeId,
+      new Date(Date.now() - 5 * 60_000).toISOString(),
+      dead,
+    );
+    const { stocktakeId: fresh } = await start(van);
+    expect(fresh).not.toBe(dead);
+    expect(await tool<Detail>("stocktake", { stocktakeId: fresh })).toMatchObject({
+      state: "counting",
+    });
+  });
+});
+
 describe("who can do what (AC 7, 10)", () => {
   it("a holder counts their own place and neither starts nor finishes a stocktake", async () => {
     const { van, warehouse, hose } = await stocked();
