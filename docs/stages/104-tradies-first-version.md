@@ -164,8 +164,8 @@ missing. A screen counts as done only once it has been used in the running app.
 | Stock the host keeps from a ledger, and a count that sets it (`stock`, `stockMoves`) | Part | Stock in several places is built and tested on the branch `timoconnellaus/stock-pack` (stage 105 step 1, ADR 1387, draft pull request 1033): each place holds its own number and a stocktake sets one place. Not reviewed, not merged |
 | A Stock pack: parts, stock places, counts, a stocktake and its differences | Part | Built and tested on the branch `timoconnellaus/stock-pack` (stage 105 steps 2 and 3, `packs/stockkeeping`, draft pull request 1033): places and who holds each, parts, each part's number at each place, opening stock and corrections, a stocktake of one place, what is short and over, finishing, undoing a finish for ten minutes. The office's two screens, Stock and Stocktakes, have run in the app (opening stock recorded and corrected, a van counted, finished and undone). The storeperson's phone screens are built too (the list, a new stocktake, counting on a keypad, the differences, finishing and its undo) and tested by pressing them against the pack's tools; they have not run in a phone app, since none exists for Tradies. A holder's phone screen for their own van is built and tested the same way. Not merged: waiting on the pull request's checks |
 | The spec for the pack | Part | Written: [stage 105](105-stock-and-stocktakes.md). The owner has not read it |
-| Counting on site with poor signal | Part | Built on the branch (stage 105 step 5, ADR 1388): a count entered with no signal is kept on the phone, shown as "Not sent yet" and sent when signal returns; the stocktake opens with no signal; a count the host refuses stays with its words; finishing waits for signal. Tested by pressing the screens with the host out of reach. Not run on a real phone: the Tradies phone app that turns it on does not exist yet |
-| A fresh security review of the pack | Part | Two reads by agents that wrote none of it, on the branch: nothing critical or high either time. The second found that the Stock screen could save a wrong number when stock changed while someone typed, and that an undo that failed halfway held its place against every new stocktake; both are fixed and tested, with the smaller findings (stage 105, decisions 10 to 13). Three small gaps are recorded there and left. Not done until the pull request's checks pass and it is merged |
+| Counting on site with poor signal | Part | Built on the branch (stage 105 step 5, ADR 1388): a count entered with no signal is kept on the phone, shown as "Not sent yet" and sent when signal returns; the stocktake opens with no signal; a count the host refuses stays with its words; finishing waits for signal. A count leaves the phone only when the host took it or turned it down, and what the phone keeps is held apart for each signed-in person. Tested by pressing the screens with the host out of reach. Not run on a real phone: the Tradies phone app that turns it on does not exist yet |
+| A fresh security review of the pack | Part | Three reads by agents that wrote none of it, on the branch. The first two found nothing critical or high. The second found that the Stock screen could save a wrong number when stock changed while someone typed, and that an undo that failed halfway held its place against every new stocktake. The third, of the phone screens and the counts kept with no signal, found three serious faults: a count could be dropped when the host had not judged it, a holder's phone could offer a stocktake the host said was closed, and what one person's phone kept was not held apart from the next person's. All are fixed and tested (stage 105, decisions 10 to 16). Four small gaps are recorded there and left. Not done until the pull request's checks pass and it is merged |
 
 ### What is not programming
 
@@ -442,9 +442,11 @@ Where the branch stands, for whoever builds next.
      `vitest run --config vitest.node.config.ts test/stockkeeping.test.ts`.
   2a. Done on that branch: the security review of steps 1 and 2 and its fixes; the office's
      Stocktakes screen, run in the app (`e2e/stocktakes.spec.ts`).
-  2b. Next on that branch: CI green on pull request 1033; a second review of what was added
-     after the first (the screen, the `places` tool), then merge; a screen for a place's stock
-     and opening stock; the phone's screens (step 4); counts kept with no signal (step 5).
+  2b. Done on that branch since: a second and a third review and their fixes; a screen for a
+     place's stock and opening stock; the phone's screens (step 4); counts kept with no signal
+     (step 5); `main` merged in. The pull request's first full run of checks failed on three
+     tests and a stale picture; those are fixed and pushed.
+  2c. Next on that branch: the checks green on pull request 1033, then merge.
   3. The new job form typed in by the office, when pull request 964 is on `main` (it was open and
      blocked at 8:40 pm).
   4. For the owner to say: whether a tradie moves their own visit from the phone.
