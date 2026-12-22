@@ -1,0 +1,12 @@
+{
+  "name": "stockkeeping-native-parts",
+  "pack": "stockkeeping",
+  "skin": "native",
+  "operations": [],
+  "files": ["counting.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-stockkeeping": "*"
+  }
+}

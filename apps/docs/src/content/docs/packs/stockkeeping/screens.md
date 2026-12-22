@@ -19,6 +19,18 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 Each drawn with dummy data.
 
+### stockkeeping-native-my-stock
+
+Native. My stock, on the phone (stage 105 step 4): the stock places a person holds (their van), what each has in it, and counting it when a stocktake of it is open. [The block](/reference/blocks/stockkeeping-native-my-stock/).
+
+<img class="cos-screen cos-screen-native" src="/screens/stockkeeping-native-my-stock.png" alt="stockkeeping-native-my-stock, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
+### stockkeeping-native-parts
+
+Native. Counting a place on the phone (stage 105 step 4): the parts left to count and those counted, a part found by name, and the keypad that enters one part's count. [The block](/reference/blocks/stockkeeping-native-parts/).
+
+<img class="cos-screen cos-screen-native" src="/screens/stockkeeping-native-parts.png" alt="stockkeeping-native-parts, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
 ### stockkeeping-native-stocktakes
 
 Native. Stocktakes on the phone (stage 105 step 4): the stocktakes not finished and those finished, a new one for a place, counting it part by part on a keypad, the differences, finishing and the finish's undo. [The block](/reference/blocks/stockkeeping-native-stocktakes/).

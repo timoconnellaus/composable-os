@@ -13,7 +13,7 @@
     "x.stockkeeping.undoFinish"
   ],
   "files": ["stocktakes-screen.tsx", "LICENSE"],
-  "dependsOn": ["native-base"],
+  "dependsOn": ["stockkeeping-native-parts", "native-base"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-stockkeeping": "*"

@@ -19,6 +19,7 @@
       "../../packs/programs/blocks",
       "../../packs/rostering/blocks",
       "../../packs/shop/blocks",
+      "../../packs/stockkeeping/blocks",
       "../../packs/ticketing/blocks"
     ],
     "paths": {

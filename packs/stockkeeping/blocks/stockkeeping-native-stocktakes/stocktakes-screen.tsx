@@ -13,7 +13,6 @@ import {
   finishedWords,
   leftWords,
   movedWords,
-  newCountId,
   notCountedWords,
   placeLine,
   progressWords,
@@ -34,19 +33,16 @@ import { useState } from "react";
 import { View } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
-import { CountRow } from "../native-base/count-row.tsx";
-import { Display } from "../native-base/display.tsx";
 import { EmptyState } from "../native-base/empty-state.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
-import { Keypad, keypadNext } from "../native-base/keypad.tsx";
 import { Banner, Notice } from "../native-base/notice.tsx";
 import { OptionRow } from "../native-base/option-row.tsx";
 import { Screen } from "../native-base/screen.tsx";
-import { SearchField } from "../native-base/search-field.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
 import { StockRow } from "../native-base/stock-row.tsx";
 import { Text } from "../native-base/text.tsx";
+import { CountingParts } from "../stockkeeping-native-parts/counting.tsx";
 
 type Hooks = Pick<
   StockHooks,
@@ -225,14 +221,6 @@ function NewStocktake({
   );
 }
 
-/** A part being counted: one the place holds, one already counted, or one found by name. */
-interface Counting {
-  partId: string;
-  name: string;
-  unit: string | null;
-  counted: number | null;
-}
-
 function Stocktake({
   stock,
   stocktakeId,
@@ -253,43 +241,9 @@ function Stocktake({
   const finish = stock.useFinishStocktake();
   const undo = stock.useUndoFinish();
   const [differences, setDifferences] = useState(false);
-  const [finding, setFinding] = useState(false);
-  const [search, setSearch] = useState("");
-  const [part, setPart] = useState<Counting | null>(null);
-  const [entered, setEntered] = useState("0");
-  const [countId, setCountId] = useState(newCountId);
   const [refusal, setRefusal] = useState<string | null>(null);
   const detail = read.data;
-  const found = stock.useStockAt(
-    detail && finding && search.trim().length >= 2
-      ? { placeId: detail.place.id, search: search.trim() }
-      : null,
-  );
 
-  const open = (next: Counting) => {
-    setFinding(false);
-    setSearch("");
-    setPart(next);
-    setEntered(next.counted === null ? "0" : String(next.counted));
-    setCountId(newCountId());
-    setRefusal(null);
-  };
-
-  async function save() {
-    if (!part) return;
-    try {
-      await count.mutateAsync({
-        stocktakeId,
-        partId: part.partId,
-        counted: Number(entered),
-        countId,
-      });
-      setPart(null);
-      void read.refetch?.();
-    } catch (error) {
-      setRefusal(refusalWords(error));
-    }
-  }
   async function finishIt() {
     try {
       setRefusal(null);
@@ -378,115 +332,27 @@ function Stocktake({
     );
   }
 
-  // The place's parts: those left to count first, then those counted.
-  const left: Counting[] = detail.notCounted.map((row) => ({
-    partId: row.partId,
-    name: row.name ?? "Part",
-    unit: row.unit,
-    counted: null,
-  }));
-  const done: Counting[] = detail.lines.map((line) => ({
-    partId: line.partId,
-    name: line.name ?? "Part",
-    unit: line.unit,
-    counted: line.counted,
-  }));
-  const counted = new Map(done.map((row) => [row.partId, row.counted]));
-  const next = left[0];
-  const partRow = (row: Counting, i: number) => (
-    <CountRow
-      key={row.partId}
-      divider={i > 0}
-      title={row.name}
-      hasDetail={Boolean(row.unit)}
-      detail={row.unit ?? ""}
-      state={row.counted === null ? "waiting" : "counted"}
-      count={row.counted === null ? "" : String(row.counted)}
-      onPress={() => open(row)}
-    />
-  );
-  const results = found.data?.parts ?? [];
   return (
     <Screen>
       <BackHeader back="Stocktakes" onBack={onBack} title={title} line={startedWords(detail)} />
-      <Text tone="muted">{progressWords(detail)}.</Text>
-      {left.length > 0 ? (
-        <View>
-          <GroupHeading label="Parts left to count" hasCount count={String(left.length)} />
-          {left.map(partRow)}
-        </View>
-      ) : null}
-      {done.length > 0 ? (
-        <View>
-          <GroupHeading label="Parts counted" hasCount count={String(done.length)} />
-          {done.map(partRow)}
-        </View>
-      ) : null}
-      {left.length === 0 && done.length === 0 ? (
-        <EmptyState title="This place holds no parts yet" />
-      ) : null}
-      {next ? (
-        <Button
-          label={`Count ${left.length} more ${left.length === 1 ? "part" : "parts"}`}
-          onPress={() => open(next)}
-        />
-      ) : null}
-      {done.length > 0 ? (
-        <Button
-          label="See the differences"
-          quiet={Boolean(next)}
-          onPress={() => setDifferences(true)}
-        />
-      ) : null}
-      <Button label="Count another part" quiet onPress={() => setFinding(true)} />
-
-      <Sheet open={finding} title="Count another part" onClose={() => setFinding(false)}>
-        <SearchField label="Part name" value={search} onChangeText={setSearch} autoFocus />
-        {found.error ? <Text accessibilityRole="alert">{refusalWords(found.error)}</Text> : null}
-        {search.trim().length >= 2 && found.isPending ? (
-          <Text tone="muted" accessibilityRole="progressbar">
-            Looking…
-          </Text>
-        ) : null}
-        {search.trim().length >= 2 && found.data && results.length === 0 ? (
-          <EmptyState title="No part with that name" />
-        ) : null}
-        <View>
-          {results.map((row, i) =>
-            partRow(
-              {
-                partId: row.partId,
-                name: row.name ?? "Part",
-                unit: row.unit,
-                counted: counted.get(row.partId) ?? null,
-              },
-              i,
-            ),
-          )}
-        </View>
-      </Sheet>
-
-      <Sheet open={part !== null} title={part?.name ?? ""} onClose={() => setPart(null)}>
-        <Display size="64" text={entered} />
-        <Text tone="muted">
-          {part?.unit
-            ? `${part.unit} counted in ${detail.place.name}`
-            : `counted in ${detail.place.name}`}
-        </Text>
-        <Keypad
-          deleteLabel="Delete"
-          onKey={(key) => {
-            setEntered((value) => keypadNext(value, key));
-            setRefusal(null);
-          }}
-        />
-        {said}
-        <Button
-          label={`Save ${Number(entered)} counted`}
-          busy={count.isPending}
-          onPress={() => void save()}
-        />
-      </Sheet>
+      <CountingParts
+        detail={detail}
+        useFind={stock.useStockAt}
+        saving={count.isPending}
+        onSave={async (entered) => {
+          await count.mutateAsync({ stocktakeId, ...entered });
+          void read.refetch?.();
+        }}
+        more={(left, counted) =>
+          counted > 0 ? (
+            <Button
+              label="See the differences"
+              quiet={left > 0}
+              onPress={() => setDifferences(true)}
+            />
+          ) : null
+        }
+      />
     </Screen>
   );
 }

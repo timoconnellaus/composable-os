@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [stockkeeping](/packs/stockkeeping/screens/) |
 | Add it | `cos add stockkeeping-native-stocktakes` |
 | Files | `stocktakes-screen.tsx`, `LICENSE` |
-| Depends on | [native-base](/reference/blocks/native-base/) |
+| Depends on | [stockkeeping-native-parts](/reference/blocks/stockkeeping-native-parts/), [native-base](/reference/blocks/native-base/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-stockkeeping` |
 
 ## Operations it calls

@@ -393,3 +393,7 @@ export type StockScreenHooks = Pick<
 >;
 export type StockChangeHooks = Pick<StockHooks, "useOpeningStock" | "useCorrectStock">;
 export type StartStocktakeHooks = Pick<StockHooks, "usePlaces" | "useStartStocktake">;
+export type MyStockHooks = Pick<
+  StockHooks,
+  "useMyPlaces" | "useMyStockAt" | "useMyStocktake" | "useCountMine"
+>;

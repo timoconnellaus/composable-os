@@ -8,6 +8,7 @@ import { createTestHost, type TestHost } from "@composable-os/sdk/testing";
 import { act, type ComponentProps, useCallback, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { MyStockScreen } from "../blocks/stockkeeping-native-my-stock/my-stock-screen.tsx";
 import { StocktakesScreen } from "../blocks/stockkeeping-native-stocktakes/stocktakes-screen.tsx";
 import stock from "../index.ts";
 import { LINE, PART, PLACE, STOCKTAKE } from "../tools.ts";
@@ -15,6 +16,9 @@ import { LINE, PART, PLACE, STOCKTAKE } from "../tools.ts";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const SAM = { kind: "staff", userId: "usr_sam", name: "Sam" } as const;
+const KIM = { kind: "staff", userId: "usr_kim", name: "Kim" } as const;
+/** Who holds the phone. */
+let caller: typeof SAM | typeof KIM = SAM;
 const VAN = "rec_van";
 const HOSE = "rec_hose";
 const TAPE = "rec_tape";
@@ -34,7 +38,7 @@ function useTool<T>(name: string, input: unknown, enabled = true) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the input is compared by its words.
   const refetch = useCallback(async () => {
     try {
-      const data = await host.runTool<T>(name, JSON.parse(key), { caller: SAM });
+      const data = await host.runTool<T>(name, JSON.parse(key), { caller });
       setState({ data, error: null, isPending: false });
     } catch (error) {
       setState({ error, isPending: false });
@@ -47,7 +51,7 @@ function useTool<T>(name: string, input: unknown, enabled = true) {
 }
 const useAct = (name: string) => ({
   isPending: false,
-  mutateAsync: (input: unknown) => host.runTool(name, input as never, { caller: SAM }),
+  mutateAsync: (input: unknown) => host.runTool(name, input as never, { caller }),
 });
 
 // The hooks the screen takes, backed by the tools themselves.
@@ -62,14 +66,22 @@ const hooks = {
   useFinishStocktake: () => useAct("finishStocktake"),
   useUndoFinish: () => useAct("undoFinish"),
 } as unknown as ComponentProps<typeof StocktakesScreen>["stockkeeping"];
+const myHooks = {
+  useMyPlaces: (enabled = true) => useTool("myPlaces", {}, enabled),
+  useMyStockAt: (input: unknown) => useTool("myStockAt", input ?? { placeId: "" }, input !== null),
+  useMyStocktake: (placeId: string | null) => useTool("myStocktake", { placeId }, !!placeId),
+  useCountMine: () => useAct("countMine"),
+} as unknown as ComponentProps<typeof MyStockScreen>["stockkeeping"];
 
 beforeEach(() => {
+  caller = SAM;
   held.clear();
   held.set(`${VAN}|${HOSE}`, 6);
   held.set(`${VAN}|${TAPE}`, 2);
   host = createTestHost(stock, {
     records: {
       [PLACE]: [{ id: VAN, name: "Van 2", kind: "vehicle", inUse: true }],
+      "stockkeeping.holder": [{ id: "rec_h1", name: "Kim", place: VAN, staff: KIM.userId }],
       [PART]: [
         { id: HOSE, name: "Flexi hose 450 mm", code: "FH450", unit: null },
         { id: TAPE, name: "PTFE tape", code: "PT12", unit: "Rolls" },
@@ -180,5 +192,40 @@ describe("a stocktake on the phone", () => {
     await press("Carry on counting Van 2");
     expect(el.textContent).toContain("Van 2 stocktake");
     expect(host.records.get(STOCKTAKE)?.size).toBe(1);
+  });
+});
+
+describe("a holder's own van on the phone", () => {
+  it("shows what the van holds, and counts it once the storeperson has started a stocktake", async () => {
+    caller = KIM;
+    act(() => root.render(<MyStockScreen stockkeeping={myHooks} />));
+    await settle();
+    // One van: the screen opens on it. No stocktake is open, so there is nothing to count.
+    expect(el.textContent).toContain("Van 2");
+    expect(el.textContent).toContain("Flexi hose 450 mmFH4506");
+    expect(el.textContent).not.toContain("Count Van 2");
+    act(() => root.unmount());
+
+    await host.runTool("startStocktake", { placeId: VAN }, { caller: SAM });
+    root = createRoot(el);
+    act(() => root.render(<MyStockScreen stockkeeping={myHooks} />));
+    await settle();
+    await press("Count Van 2");
+    expect(el.textContent).toContain("0 of 2 parts counted");
+    await press("Flexi hose 450 mm");
+    await press("6", true);
+    await press("Save 6 counted");
+    expect(el.textContent).toContain("1 of 2 parts counted");
+    const [line] = [...(host.records.get(LINE)?.values() ?? [])];
+    expect(line).toMatchObject({ part: HOSE, counted: 6, countedBy: KIM.userId });
+    // Finishing is the storeperson's: the holder's screen offers neither it nor the differences.
+    expect(el.textContent).not.toContain("Finish stocktake");
+    expect(el.textContent).not.toContain("See the differences");
+  });
+
+  it("says so to someone who holds no stock", async () => {
+    act(() => root.render(<MyStockScreen stockkeeping={myHooks} />));
+    await settle();
+    expect(el.textContent).toContain("You hold no stock");
   });
 });

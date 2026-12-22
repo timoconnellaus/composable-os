@@ -163,3 +163,23 @@ export const stockList: Out<"x.stockkeeping.stockList"> = {
   truncated: false,
   morePlaces: false,
 };
+
+/** A holder's van: what it has in it, and the stocktake of it being counted. */
+export const myPlaces: Out<"x.stockkeeping.myPlaces"> = {
+  places: [{ id: "rec_van1", name: "Van 1", kind: "vehicle", stocktakeId: van1.id }],
+};
+export const myStocktake: Out<"x.stockkeeping.myStocktake"> = { stocktake };
+export const myStockAt: Out<"x.stockkeeping.myStockAt"> = {
+  place: { id: "rec_van1", name: "Van 1" },
+  parts: [
+    ...stocktake.lines.map((l) => ({
+      partId: l.partId,
+      name: l.name,
+      code: null,
+      unit: l.unit,
+      onHand: l.recorded,
+    })),
+    ...stocktake.notCounted,
+  ],
+  nextCursor: null,
+};
