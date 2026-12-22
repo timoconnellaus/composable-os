@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The members' app in two themes</title>
+<meta name="kim-frame" content="836x800">
+<link rel="stylesheet" href="../../shared/css/a58bb3260c40fd39.css">
+<script src="brand.local.js"></script>
+<style>
+html,body{margin:0;background:#d9d9de;font-family:"Inter Variable",Inter,system-ui,sans-serif}
+#stage{display:flex;gap:24px;padding:12px 16px 0;width:804px}
+.col{width:390px}
+.theme-name{font-size:12px;font-weight:600;color:#44444c;margin:0 0 6px 2px;height:16px}
+#blocks{font-size:12px;color:#44444c;padding:8px 18px 0;display:flex;gap:14px;flex-wrap:wrap}
+#blocks b{font-weight:600}
+#blocks .chg{color:#8a3b00;font-weight:600}
+
+/* A made-up brand, so a second theme shows without any real gym's look. */
+[data-brand="Sample gym"]{--dark-background:#15110d;--dark-foreground:#fff6ec;--dark-card:#211a14;--dark-primary:#ff7a3c;--dark-primary-foreground:#1a0f07;--dark-muted:#2b221a;--dark-muted-foreground:#b9a999;--dark-border:#3b2f25;--heading-family-2:Georgia,"Times New Roman",serif;--heading-weight-2:700;--heading-case-2:none;--button-radius-2:10px;--brand-radius-card:6px}
+
+.phone{width:390px;height:720px;position:relative;overflow:hidden;background:var(--background);color:var(--foreground);display:flex;flex-direction:column;font-size:15px;line-height:20px}
+.phone *{box-sizing:border-box}
+.scroll>*{flex:none}
+.scroll{flex:1;min-height:0;overflow:auto;padding:16px 16px 20px;display:flex;flex-direction:column;gap:16px}
+.h1{font-family:var(--heading-family-2,inherit);font-weight:var(--heading-weight-2,800);text-transform:var(--heading-case-2,none);font-size:28px;line-height:32px;margin:0}
+.h2{font-family:var(--heading-family-2,inherit);font-weight:var(--heading-weight-2,800);text-transform:var(--heading-case-2,none);font-size:16px;line-height:20px;margin:0}
+.over{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-foreground)}
+.muted{color:var(--muted-foreground);font-size:13px;line-height:17px}
+.back{background:none;border:0;color:var(--foreground);font:inherit;padding:0;display:flex;align-items:center;gap:6px;cursor:pointer}
+.back svg{width:16px;height:16px}
+.card{background:var(--card);border-radius:var(--brand-radius-card,12px);border:1px solid var(--border)}
+.btn{font:inherit;font-weight:700;height:52px;border-radius:var(--button-radius-2,10px);border:0;background:var(--primary);color:var(--primary-foreground);width:100%;cursor:pointer}
+.btn.quiet{background:transparent;color:var(--foreground);border:1px solid var(--border)}
+.btn.small{height:40px;width:auto;padding:0 18px}
+.foot{padding:12px 16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
+.tabs{display:flex;border-top:1px solid var(--border);background:var(--card)}
+.tab{flex:1;background:none;border:0;font:inherit;font-size:12px;font-weight:600;color:var(--muted-foreground);padding:10px 0 12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.tab svg{width:22px;height:22px}
+.tab[aria-current=page]{color:var(--foreground)}
+.tab[aria-current=page] svg{color:var(--primary)}
+
+/* Today */
+.hero{padding:16px;display:flex;flex-direction:column;gap:6px;border-color:var(--primary);box-shadow:0 0 0 1px var(--primary),0 0 28px -8px var(--primary)}
+.hero .h1{font-size:24px;line-height:28px}
+.hero .btn{margin-top:10px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tiles.two{grid-template-columns:repeat(2,1fr)}
+.tile{padding:12px}
+.num{font-size:26px;line-height:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.tile .num{color:var(--primary)}
+.rows>*+*{border-top:1px solid var(--border)}
+.row{display:flex;align-items:center;gap:12px;padding:12px;width:100%;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.row .grow{flex:1;min-width:0}
+.row .t{font-weight:600}
+.row svg.chev{width:16px;height:16px;color:var(--muted-foreground)}
+.tag{color:var(--primary);font-size:13px;font-weight:700}
+.kv{display:flex;justify-content:space-between;padding:12px;gap:12px}
+.kv b{font-weight:700;text-align:right}
+
+/* Sets */
+.set{display:flex;align-items:center;gap:12px;padding:12px}
+.set .n{width:22px;font-weight:800;font-size:18px}
+.tick{width:36px;height:36px;border-radius:8px;border:1px solid var(--border);display:grid;place-items:center;flex:none}
+.tick.on{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground)}
+.tick svg{width:20px;height:20px}
+.active{border-color:var(--primary)}
+.active .head{display:flex;justify-content:space-between;align-items:baseline;padding:12px 12px 0}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:10px 12px 12px}
+.stepper{display:flex;align-items:center;justify-content:space-between;background:var(--muted);border-radius:10px;height:52px}
+.stepper button{width:42px;height:52px;background:none;border:0;color:var(--foreground);font-size:24px;cursor:pointer}
+.stepper .v{white-space:nowrap;font-weight:800;font-size:17px;font-variant-numeric:tabular-nums}
+.active .btn{margin:0 12px 12px;width:calc(100% - 24px)}
+.flash{animation:flash .7s ease-out}
+@keyframes flash{from{background:color-mix(in srgb,var(--primary) 30%,transparent)}to{background:transparent}}
+
+/* Rest bar */
+.rest{margin:0 12px 10px;border-radius:14px;background:var(--card);border:1px solid var(--border);position:relative;overflow:hidden;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px}
+.rest .fill{position:absolute;inset:0;background:color-mix(in srgb,var(--primary) 22%,transparent);transform-origin:left}
+.rest>*:not(.fill){position:relative}
+.rest .num{font-size:22px;flex:1}
+.chip{font:inherit;font-weight:700;font-size:13px;height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--background);color:var(--foreground);cursor:pointer}
+
+/* Hold */
+.hold{position:absolute;inset:0;background:var(--background);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;z-index:5}
+.dial{position:relative;width:260px;height:260px}
+.dial svg{width:260px;height:260px;transform:rotate(-90deg)}
+.dial .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.big{font-size:64px;line-height:68px;font-weight:800;font-variant-numeric:tabular-nums}
+.pulse{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.03)}}
+.hold .btn{position:absolute;left:16px;right:16px;bottom:20px;width:auto}
+
+/* Demo video */
+.video{position:relative;height:150px;border-radius:var(--brand-radius-card,12px);overflow:hidden;border:1px solid var(--border);background:linear-gradient(135deg,var(--muted),var(--card));display:flex;align-items:flex-end;padding:0;width:100%;color:var(--foreground);font:inherit;cursor:pointer;text-align:left}
+.video .fig{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted-foreground)}
+.video .fig svg{width:96px;height:96px}
+.video.playing .fig svg{animation:squat 2s ease-in-out infinite}
+@keyframes squat{50%{transform:translateY(10px) scaleY(.86)}}
+.video .bar{position:relative;display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;background:linear-gradient(transparent,rgba(0,0,0,.6));color:#fff;font-weight:700;font-size:13px}
+.video .play{width:36px;height:36px;border-radius:50%;background:var(--primary);color:var(--primary-foreground);display:grid;place-items:center;flex:none}
+.video .play svg{width:16px;height:16px}
+.video .track{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
+.video .track i{display:block;height:100%;background:var(--primary);transition:width 1s linear}
+
+/* Done */
+.donemark{width:64px;height:64px;border-radius:50%;background:var(--primary);color:var(--primary-foreground);display:grid;place-items:center}
+.donemark svg{width:34px;height:34px}
+.best{padding:14px;display:flex;align-items:center;gap:12px;border-color:var(--primary)}
+.best .num{color:var(--primary)}
+
+.toast{position:absolute;left:16px;right:16px;bottom:76px;background:var(--foreground);color:var(--background);border-radius:10px;padding:12px 14px;display:flex;justify-content:space-between;gap:12px;font-weight:600;z-index:4}
+.toast button{background:none;border:0;font:inherit;font-weight:700;text-decoration:underline;color:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="col"><div class="theme-name" id="nameA"></div><div class="phone" id="a" data-theme="Dark" data-brand="Gym" data-name="product theme phone"></div></div>
+  <div class="col"><div class="theme-name" id="nameB"></div><div class="phone" id="b" data-theme="Dark" data-name="gym theme phone"></div></div>
+</div>
+<div id="blocks" data-name="blocks on this screen"></div>
+<script>
+const local = window.LOCAL_BRAND; // set by brand.local.js, a file kept out of git
+const brandB = local ? local.brand : "Sample gym";
+document.getElementById("b").setAttribute("data-brand", brandB);
+document.getElementById("nameA").textContent = "Product theme";
+document.getElementById("nameB").textContent = local ? local.label : "A gym's own theme (sample)";
+
+const I = {
+  chev:'<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 5 7 7-7 7"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m15 5-7 7 7 7"/></svg>',
+  tick:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg>',
+  training:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>',
+  classes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  bookings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h14v17l-7-4-7 4z"/></svg>',
+  account:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+};
+const S = {
+  view:"today", squat:[true,false,false,false], weight:67.5, reps:5, flash:-1,
+  rest:null, restTotal:150, vid:null, holds:[8,null,null], hold:null, booked:false, toast:false,
+};
+const mmss = s => Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+const BLOCKS = {
+  today:[["programs-native-today",1]], session:[["programs-native-session",0]],
+  squat:[["programs-native-session",1],["demo video in a session",2]], lsit:[["programs-native-session",1]],
+  done:[["programs-native-session, session done",1]],
+  classes:[["bookings-native-timetable",0]], klass:[["bookings-native-class-list",0]],
+  bookings:[["bookings-native-class-list",0]], account:[["native-account",0]],
+};
+function tabs(cur){
+  const t=(k,l,v)=>`<button class="tab" data-act="go" data-v="${v}" ${cur===k?'aria-current="page"':''}>${I[k]}${l}</button>`;
+  return `<nav class="tabs">${t("training","Training","today")}${t("classes","Classes","classes")}${t("bookings","Bookings","bookings")}${t("account","Account","account")}</nav>`;
+}
+function restBar(){
+  if(S.rest===null) return "";
+  return `<div class="rest" data-name="rest timer"><div class="fill" style="transform:scaleX(${S.rest/S.restTotal})"></div><span class="over">Rest</span><span class="num">${mmss(S.rest)}</span><button class="chip" data-act="more">+15 s</button><button class="chip" data-act="skip">Skip rest</button></div>`;
+}
+const FIG='<svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><circle cx="48" cy="18" r="8"/><path d="M12 34h72M48 30v26M48 56 34 70v18M48 56l14 14v18"/></svg>';
+const PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>', PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+function video(){
+  if(S.vid===null) return `<button class="video" data-act="play" data-name="demo video" aria-label="Watch demo, 24 seconds"><span class="fig">${FIG}</span><span class="bar"><span class="play">${PLAY}</span>Watch demo<span style="flex:1"></span>0:24</span></button>`;
+  return `<button class="video playing" data-act="pause" data-name="demo video" aria-label="Pause demo"><span class="fig">${FIG}</span><span class="bar"><span class="play">${PAUSE}</span><span class="track"><i style="width:${S.vid/24*100}%"></i></span>${mmss(S.vid)} / 0:24</span></button>`;
+}
+const V = {
+today(){return `<div class="scroll">
+  <div><div class="over">Tuesday 8 December</div><h1 class="h1">Training</h1></div>
+  <div class="card hero" data-name="today's session"><div class="over">Today · week 6</div><div class="h1">Lower strength and handstand line</div><div class="muted">7 exercises · from Tess Walker</div><button class="btn" data-act="go" data-v="session">Start session</button></div>
+  <div class="tiles" data-name="training tiles"><div class="card tile"><div class="num">2</div><div class="muted">sessions this week</div></div><div class="card tile"><div class="num">6</div><div class="muted">weeks in a row</div></div><div class="card tile"><div class="num">41</div><div class="muted">sessions in all</div></div></div>
+  <div class="h2">Also today</div>
+  <div class="card rows"><button class="row" data-act="go" data-v="klassHand"><div class="grow"><div class="t">5:30 pm · Handstands</div><div class="muted">Class · Kai Mercer</div><div class="tag">Booked</div></div>${I.chev}</button></div>
+  <div class="h2">Personal bests</div>
+  <div class="card rows"><div class="kv"><span>Back squat</span><b>67.5 kg × 5</b></div><div class="kv"><span>L-sit</span><b>${S.holds[1]?"10 s":"8 s"}</b></div></div>
+</div>${tabs("training")}`},
+session(){const d=S.squat.filter(Boolean).length,h=S.holds.filter(x=>x!==null).length;return `<div class="scroll">
+  <button class="back" data-act="go" data-v="today">${I.back}Training</button>
+  <div><h1 class="h1">Lower strength and handstand line</h1><div class="muted">Week 6 · from Tess Walker</div></div>
+  <div class="h2">A</div>
+  <div class="card rows"><button class="row" data-act="go" data-v="squat"><div class="grow"><div class="t">Back squat</div><div class="muted">4 × 5 @ 67.5 kg · rest 2:30</div><div class="${d?"tag":"muted"}">${d} of 4 sets</div></div>${I.chev}</button></div>
+  <div class="h2">B</div>
+  <div class="card rows"><button class="row"><div class="grow"><div class="t">Romanian deadlift</div><div class="muted">3 × 8 @ 60 kg</div><div class="muted">0 of 3 sets</div></div>${I.chev}</button>
+  <button class="row" data-act="go" data-v="lsit"><div class="grow"><div class="t">L-sit</div><div class="muted">3 × 10 s hold · rest 1:00</div><div class="${h?"tag":"muted"}">${h} of 3 sets</div></div>${I.chev}</button></div>
+</div>${restBar()}<div class="foot"><button class="btn quiet" data-act="go" data-v="done">Finish session</button></div>`},
+squat(){const next=S.squat.indexOf(false);return `<div class="scroll">
+  <button class="back" data-act="go" data-v="session">${I.back}Session</button>
+  <div><h1 class="h1">Back squat</h1><div class="muted">A1 · 4 × 5 · tempo 3111 · rest 2:30</div></div>
+  ${video()}
+  ${S.squat.map((on,i)=> i===next ? `<div class="card active" data-name="set ${i+1}"><div class="head"><span class="h2">Set ${i+1}</span><span class="muted">Last time 5 @ 65 kg</span></div>
+    <div class="steps"><div><div class="over">Weight</div><div class="stepper"><button data-act="w" data-d="-2.5" aria-label="Less weight">−</button><span class="v">${S.weight} kg</span><button data-act="w" data-d="2.5" aria-label="More weight">+</button></div></div>
+    <div><div class="over">Reps</div><div class="stepper"><button data-act="r" data-d="-1" aria-label="Fewer reps">−</button><span class="v">${S.reps}</span><button data-act="r" data-d="1" aria-label="More reps">+</button></div></div></div>
+    <button class="btn" data-act="log">Log set ${i+1}</button></div>`
+  : `<div class="card set ${S.flash===i?"flash":""}"><span class="n">${i+1}</span><div class="grow" style="flex:1"><div class="t" style="font-weight:600">${on?`${on.r} reps @ ${on.w} kg`:"5 reps @ 67.5 kg"}</div><div class="muted">Last time 5 @ 65 kg</div></div><span class="tick ${on?"on":""}">${on?I.tick:""}</span></div>`).join("")}
+</div>${restBar()}<div class="foot"><button class="btn quiet" data-act="go" data-v="session">${next<0?"Back to session":"Next: Romanian deadlift"}</button></div>`},
+lsit(){const next=S.holds.indexOf(null);let over="";
+  if(S.hold){const h=S.hold,c=2*Math.PI*118;
+    over = h.phase==="ready" ? `<div class="hold" data-name="get ready"><div class="over">Get ready</div><div class="big">${h.t}</div><button class="btn quiet" data-act="stop">Cancel</button></div>`
+    : `<div class="hold" data-name="hold timer"><div class="over">Hold · set ${next+1} of 3</div><div class="dial pulse"><svg viewBox="0 0 260 260"><circle cx="130" cy="130" r="118" fill="none" stroke="var(--muted)" stroke-width="12"/><circle cx="130" cy="130" r="118" fill="none" stroke="var(--primary)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-h.t/10)}" style="transition:stroke-dashoffset 1s linear"/></svg><div class="mid"><div class="big">${mmss(h.t)}</div><div class="muted">of 10 s</div></div></div><button class="btn" data-act="stop">Stop</button></div>`;}
+  return `<div class="scroll">
+  <button class="back" data-act="go" data-v="session">${I.back}Session</button>
+  <div><h1 class="h1">L-sit</h1><div class="muted">B2 · 3 × 10 s hold · rest 1:00</div></div>
+  ${S.holds.map((v,i)=> i===next ? `<div class="card active" data-name="set ${i+1}"><div class="head"><span class="h2">Set ${i+1}</span><span class="muted">Last time 8 s</span></div><div style="height:12px"></div><button class="btn" data-act="hold">Start hold</button></div>`
+  : `<div class="card set ${S.flash===i?"flash":""}"><span class="n">${i+1}</span><div class="grow" style="flex:1"><div class="t" style="font-weight:600">${v!==null?v+" s":"10 s hold"}</div><div class="${v>8?"tag":"muted"}">${v>8?"Personal best":"Last time 8 s"}</div></div><span class="tick ${v!==null?"on":""}">${v!==null?I.tick:""}</span></div>`).join("")}
+</div>${restBar()}<div class="foot"><button class="btn quiet" data-act="go" data-v="session">Back to session</button></div>${over}`},
+done(){return `<div class="scroll">
+  <div class="donemark">${I.tick}</div>
+  <div><h1 class="h1">Session done</h1><div class="muted">Lower strength and handstand line</div></div>
+  <div class="tiles two" data-name="session numbers"><div class="card tile"><div class="num">43 min</div><div class="muted">time</div></div><div class="card tile"><div class="num">22 of 22</div><div class="muted">sets</div></div><div class="card tile"><div class="num">67.5 kg</div><div class="muted">heaviest, back squat</div></div><div class="card tile"><div class="num">10 s</div><div class="muted">longest hold, L-sit</div></div></div>
+  <div class="h2">Personal best</div>
+  <div class="card best" data-name="personal best"><div style="flex:1"><div style="font-weight:700">L-sit</div><div class="muted">Up from 8 s</div></div><div class="num">10 s</div></div>
+</div><div class="foot"><button class="btn" data-act="go" data-v="today">Back to training</button></div>`},
+classes(){const r=(v,t,s,st,tag)=>`<button class="row" ${v?`data-act="go" data-v="${v}"`:""}><div class="grow"><div class="t">${t}</div><div class="muted">${s}</div><div class="${tag?"tag":"muted"}">${st}</div></div>${I.chev}</button>`;return `<div class="scroll">
+  <h1 class="h1">Classes</h1>
+  <div class="h2">Today, Tue 8 Dec</div>
+  <div class="card rows">${r("","4:30 pm · SPT - Lift & Build","60 min · Tess Walker","Not covered")}${r("klassHand","5:30 pm · Handstands","60 min · Kai Mercer","Booked",1)}${r("klass","6:30 pm · Lift & Build","60 min · Tess Walker",S.booked?"Booked":"5 places left",S.booked)}</div>
+  <div class="h2">Tomorrow, Wed 9 Dec</div>
+  <div class="card rows">${r("","6:00 am · Strength x Mobility","60 min · Kai Mercer","6 places left")}${r("","5:30 pm · Bodyweight","60 min · Tess Walker","Full")}</div>
+</div>${S.toast?`<div class="toast" data-name="booked message"><span>Booked: Lift & Build, today 6:30 pm</span><button data-act="undo">Undo</button></div>`:""}${tabs("classes")}`},
+klass(){return `<div class="scroll">
+  <button class="back" data-act="go" data-v="classes">${I.back}Classes</button>
+  <div><h1 class="h1">Lift & Build</h1><div class="muted">Today, 6:30 to 7:30 pm</div></div>
+  <div class="card rows"><div class="kv"><span>Coach</span><b>Tess Walker</b></div><div class="kv"><span>Where</span><b>The floor</b></div><div class="kv"><span>Places left</span><b>${S.booked?"4":"5"} of 14</b></div><div class="kv"><span>Cancel for free</span><b>Until 2:30 pm today</b></div><div class="kv"><span>Membership</span><b>The Athlete</b></div></div>
+</div><div class="foot">${S.booked?`<button class="btn quiet" data-act="undo">Cancel booking</button>`:`<button class="btn" data-act="book">Book class</button>`}</div>`},
+klassHand(){return `<div class="scroll">
+  <button class="back" data-act="go" data-v="classes">${I.back}Classes</button>
+  <div><h1 class="h1">Handstands</h1><div class="muted">Today, 5:30 to 6:30 pm</div></div>
+  <div class="card rows"><div class="kv"><span>Coach</span><b>Kai Mercer</b></div><div class="kv"><span>Where</span><b>The floor</b></div><div class="kv"><span>Your place</span><b>Booked</b></div><div class="kv"><span>Cancel for free</span><b>Until 1:30 pm today</b></div></div>
+</div><div class="foot"><button class="btn quiet">Cancel booking</button></div>`},
+bookings(){return `<div class="scroll">
+  <h1 class="h1">Bookings</h1>
+  <div class="h2">Today</div>
+  <div class="card rows"><button class="row" data-act="go" data-v="klassHand"><div class="grow"><div class="t">5:30 pm · Handstands</div><div class="muted">60 min · Kai Mercer</div><div class="tag">Booked</div></div>${I.chev}</button>
+  ${S.booked?`<button class="row" data-act="go" data-v="klass"><div class="grow"><div class="t">6:30 pm · Lift & Build</div><div class="muted">60 min · Tess Walker</div><div class="tag">Booked</div></div>${I.chev}</button>`:""}</div>
+  <div class="h2">Coming up</div>
+  <div class="card rows"><button class="row"><div class="grow"><div class="t">Thu 10 Dec, 6:00 am · Bodyweight</div><div class="muted">60 min · Kai Mercer</div><div class="tag">Booked</div></div>${I.chev}</button></div>
+</div>${tabs("bookings")}`},
+account(){return `<div class="scroll"><h1 class="h1">Account</h1><div class="card rows"><button class="row"><div class="grow t">Your details</div>${I.chev}</button><button class="row"><div class="grow t">Membership</div>${I.chev}</button><button class="row"><div class="grow t">Check-in code</div>${I.chev}</button><button class="row"><div class="grow t">Sign out</div></button></div></div>${tabs("account")}`},
+};
+function draw(){
+  const html = V[S.view]();
+  for (const id of ["a","b"]) { const p=document.getElementById(id); const sc=p.querySelector(".scroll"); const top=sc?sc.scrollTop:0; p.innerHTML=html; const n=p.querySelector(".scroll"); if(n&&p.dataset.v===S.view) n.scrollTop=top; p.dataset.v=S.view; }
+  const key = S.view==="klassHand"?"klass":S.view;
+  document.getElementById("blocks").innerHTML = BLOCKS[key].map(([n,chg])=>`<span><b>${n}</b> · ${chg===2?'<span class="chg">new</span>':chg?'<span class="chg">would change</span>':"as built"}</span>`).join("");
+  S.flash=-1;
+}
+let timer=null;
+function startRest(total){S.rest=total;S.restTotal=total;}
+setInterval(()=>{
+  let dirty=false;
+  if(S.vid!==null){S.vid++; if(S.vid>24)S.vid=null; dirty=true;}
+  if(S.rest!==null){S.rest--; if(S.rest<=0)S.rest=null; dirty=true;}
+  if(S.hold){const h=S.hold; if(h.phase==="ready"){h.t--; if(h.t<=0){h.phase="run";h.t=0;}} else {h.t++; if(h.t>10) return endHold(10);} dirty=true;}
+  if(dirty) draw();
+},1000);
+function endHold(sec){const i=S.holds.indexOf(null); S.hold=null; if(sec>0){S.holds[i]=sec;S.flash=i;startRest(60);} draw();}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]"); if(!b) return; const a=b.dataset.act;
+  if(a==="go"){S.view=b.dataset.v; if(S.view!=="classes")S.toast=false;}
+  if(a==="play")S.vid=0;
+  if(a==="pause")S.vid=null;
+  if(a==="go")S.vid=null;
+  if(a==="w")S.weight=Math.max(0,S.weight+Number(b.dataset.d));
+  if(a==="r")S.reps=Math.max(0,S.reps+Number(b.dataset.d));
+  if(a==="log"){const i=S.squat.indexOf(false);S.squat[i]={w:S.weight,r:S.reps};S.flash=i;if(S.squat.indexOf(false)>=0)startRest(150);}
+  if(a==="more"&&S.rest!==null){S.rest+=15;S.restTotal=Math.max(S.restTotal,S.rest);}
+  if(a==="skip")S.rest=null;
+  if(a==="hold"){S.rest=null;S.hold={phase:"ready",t:3};}
+  if(a==="stop"){return endHold(S.hold.phase==="run"?S.hold.t:0);}
+  if(a==="book"){S.booked=true;S.toast=true;S.view="classes";}
+  if(a==="undo"){S.booked=false;S.toast=false;}
+  draw();
+});
+S.squat[0]={w:67.5,r:5};
+draw();
+</script>
+</body>
+</html>

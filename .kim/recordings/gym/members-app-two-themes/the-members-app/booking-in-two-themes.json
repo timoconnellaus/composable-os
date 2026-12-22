@@ -1,0 +1,38 @@
+{
+  "name": "Booking in two themes",
+  "description": "Opens Classes, books Lift & Build at 6:30 pm, and finds it under Bookings.",
+  "steps": [
+    {
+      "wait": 800
+    },
+    {
+      "click": "css:#a .tab[data-v=classes]",
+      "pause": 1500
+    },
+    {
+      "click": "css:#a [data-v=klass]",
+      "pause": 1800
+    },
+    {
+      "click": "css:#a [data-act=book]",
+      "pause": 2500
+    },
+    {
+      "click": "css:#a .tab[data-v=bookings]",
+      "pause": 3000
+    }
+  ],
+  "video": {
+    "seconds": 16.4,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-22T09:34:59.287Z",
+    "flow": "ce7a78af01a85522b09b77d830adc2f5f8bbf6606005428b91f228308abf6117",
+    "files": {
+      "mockups/gym/members-app-two-themes/brand.local.js": "39fa4fdb0d9e9afcb452bf687c1d2ce15e4f8a4cfa50146c5f221c6a882e12f1",
+      "mockups/gym/members-app-two-themes/the-members-app.html": "305b0a104d7777375d53a1e74082d0c1d5d5de40cd8d843ac61a8148c60398ee",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "name": "Hold timer to session done",
+  "description": "Starts a timed L-sit, counts in, fills the ring to ten seconds, then finishes the session with a personal best.",
+  "before": [
+    {
+      "click": "css:#a [data-v=session]"
+    },
+    {
+      "click": "css:#a [data-v=lsit]"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 1000
+    },
+    {
+      "click": "css:#a [data-act=hold]",
+      "pause": 7500
+    },
+    {
+      "wait": 7500
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "click": "css:#a .foot [data-v=session]",
+      "pause": 1500
+    },
+    {
+      "click": "css:#a [data-v=done]",
+      "pause": 3500
+    }
+  ],
+  "video": {
+    "seconds": 27.8,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-22T09:36:04.366Z",
+    "flow": "c1223c06a9214aec5714f177b3fd9f78ba6bee70f79ca8ac2826e2b68e7a252c",
+    "files": {
+      "mockups/gym/members-app-two-themes/brand.local.js": "39fa4fdb0d9e9afcb452bf687c1d2ce15e4f8a4cfa50146c5f221c6a882e12f1",
+      "mockups/gym/members-app-two-themes/the-members-app.html": "305b0a104d7777375d53a1e74082d0c1d5d5de40cd8d843ac61a8148c60398ee",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
+    }
+  }
+}

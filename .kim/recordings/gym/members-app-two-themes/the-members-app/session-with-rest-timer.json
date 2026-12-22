@@ -1,0 +1,46 @@
+{
+  "name": "Session with rest timer",
+  "description": "Starts today's session, logs a squat set with more weight, then adds time to the rest and skips it, in both themes.",
+  "steps": [
+    {
+      "wait": 1200
+    },
+    {
+      "click": "css:#a [data-v=session]",
+      "pause": 1200
+    },
+    {
+      "click": "css:#a [data-v=squat]",
+      "pause": 1200
+    },
+    {
+      "click": "css:#a [aria-label='More weight']",
+      "pause": 700
+    },
+    {
+      "click": "css:#a [data-act=log]",
+      "pause": 3000
+    },
+    {
+      "click": "css:#a [data-act=more]",
+      "pause": 2000
+    },
+    {
+      "click": "css:#a [data-act=skip]",
+      "pause": 2000
+    }
+  ],
+  "video": {
+    "seconds": 18.5,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-22T09:36:28.383Z",
+    "flow": "2643a738deb60738bdba0f483aa5d52fc66ef87910299a4c787c61cf14df89e9",
+    "files": {
+      "mockups/gym/members-app-two-themes/brand.local.js": "39fa4fdb0d9e9afcb452bf687c1d2ce15e4f8a4cfa50146c5f221c6a882e12f1",
+      "mockups/gym/members-app-two-themes/the-members-app.html": "305b0a104d7777375d53a1e74082d0c1d5d5de40cd8d843ac61a8148c60398ee",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
+    }
+  }
+}
