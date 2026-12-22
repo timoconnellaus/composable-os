@@ -4,7 +4,8 @@
 // visitsToArrange asked the host for more records in one call than the host answers (200,
 // LIST_MAX_LIMIT), so every call was refused and the office never saw what was still to book.
 // And a booking whose crew the host refuses for a reason that is no clash left its visit booked
-// with nobody on it.
+// with nobody on it. The host itself takes a visit that ends before it starts and a crew place on
+// a cancelled visit, so the tools refuse both.
 import {
   type ActingUser,
   type ExtensionHost,
@@ -160,5 +161,87 @@ describe("a booking the host refuses", () => {
       job.jobId,
     );
     expect(left).toEqual([]);
+  });
+});
+
+describe("what the host takes and the tools refuse", () => {
+  it("a visit is not booked or moved to end before it starts", async () => {
+    const job = await newJob("Reversed times");
+    const reversed = { starts: at(7, 3), ends: at(7, 1) };
+    await expect(
+      run(
+        "x.jobs.bookVisit",
+        { jobId: job.jobId, visitTypeId: visitType, ...reversed },
+        staff(member),
+      ),
+    ).rejects.toBeTruthy();
+    const visit = await run<{ visitId: string }>(
+      "x.jobs.bookVisit",
+      { jobId: job.jobId, visitTypeId: visitType, starts: at(7, 1), ends: at(7, 3) },
+      staff(member),
+    );
+    await expect(
+      run("x.jobs.moveVisit", { visitId: visit.visitId, ...reversed }, staff(member)),
+    ).rejects.toBeTruthy();
+    const kept = await rawSql.all<{ starts: string; ends: string }>(
+      "SELECT starts, ends FROM rec_x_jobs_visit WHERE job = ?",
+      job.jobId,
+    );
+    expect(kept).toHaveLength(1);
+    expect(Date.parse(String(kept[0]?.ends))).toBeGreaterThan(Date.parse(String(kept[0]?.starts)));
+  });
+
+  it("nobody is put on a cancelled visit: no live place, and their time stays free", async () => {
+    const job = await newJob("Cancelled visit");
+    const times = { starts: at(8, 1), ends: at(8, 3) };
+    const off = await run<{ visitId: string }>(
+      "x.jobs.bookVisit",
+      { jobId: job.jobId, visitTypeId: visitType, ...times },
+      staff(member),
+    );
+    await run("x.jobs.cancelVisit", { visitId: off.visitId }, staff(member));
+    await expect(
+      run("x.jobs.assignCrew", { visitId: off.visitId, staffId: member.id }, staff(member)),
+    ).rejects.toBeTruthy();
+    const places = await rawSql.all(
+      "SELECT id FROM rec_x_jobs_assignment WHERE visit = ?",
+      off.visitId,
+    );
+    expect(places).toEqual([]);
+    // The same person at the same time on a live visit: free.
+    const live = await run<{ crew: { staff: string }[] }>(
+      "x.jobs.bookVisit",
+      {
+        jobId: job.jobId,
+        visitTypeId: visitType,
+        ...times,
+        crew: [{ staffId: member.id }],
+      },
+      staff(member),
+    );
+    expect(live.crew.map((c) => c.staff)).toEqual([member.id]);
+  });
+
+  it("a second, different correction of one draft is refused; the first stands", async () => {
+    const job = await newJob("Stale correction");
+    const line = await run<{ lineId: string }>(
+      "x.jobs.addLine",
+      { jobId: job.jobId, kind: "estimate", description: "Work", quantity: 1, unitPrice: 100 },
+      staff(admin),
+    );
+    const first = await run<{ id: string; unitPrice: number }>(
+      "x.jobs.editLine",
+      { lineId: line.lineId, unitPrice: 110 },
+      staff(admin),
+    );
+    await expect(
+      run("x.jobs.editLine", { lineId: line.lineId, unitPrice: 120 }, staff(admin)),
+    ).rejects.toBeTruthy();
+    const again = await run<{ id: string; unitPrice: number }>(
+      "x.jobs.editLine",
+      { lineId: line.lineId, unitPrice: 110 },
+      staff(admin),
+    );
+    expect(again).toMatchObject({ id: first.id, unitPrice: 110 });
   });
 });
