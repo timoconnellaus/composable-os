@@ -79,7 +79,20 @@ them): decisions 1 to 10 below. Nothing waits for an interview. Roadmap stage 59
   member's report and reads, and who may change `listForMembers` (step 5); the notices (step 6).
   The report and the take-out are two writes, the fault first (ADR 0862).
 
-- **Step 4** — not built — needs: step 1, step 2, step 3 — Service plans and maintenance, inspections
+- **Step 4** — built — PR #1013 — Service plans and maintenance, inspections
+  (`cloud/equipment-servicing`): Equipment 0.3.0. `equipment.plan` (a series on the interval rule,
+  made 366 days ahead, each due `windowDays` after it starts) and `equipment.maintenance` (due,
+  then done, missed or cancelled; every move a tool's: `finishMaintenance`,
+  `finishMaintenanceFor`, `closeMaintenance`); its `checklists` with `oversees`, `requiredFor` and
+  `onMissed`; `equipment:work` (grantable); the tools `myMaintenance`, `maintenance`, `inspection`,
+  `tick`, `inspectionDone`, `inspectionRuns`, `inspectionCorrect` and `costs`; the repair named on
+  a fixed fault (`triage`'s `maintenanceId`); the item's Maintenance tab. Tests in
+  `packs/equipment/test/` and `apps/runner/test/equipment-servicing.test.ts`. No migration, no ADR.
+  Deviations: "the assignee or a manager" is two tools, the assignee checked in `finishMaintenance`
+  (the host has no move by a record's user field yet); the work tools name `equipment:work` alone,
+  so a manager who is not an admin is granted it too; `finishMaintenance` is `personApproves`
+  whether or not it carries a checklist; a fixed fault says why even with a repair named. Left:
+  the item page's last inspection and next maintenance due; the keeper triaging.
 
 - **Step 5** — built — PR #756 — The member's report, Out of order, My reports (reviewed)
   (`factory/s59-5`): `reportFaultAsMember` (customer, over `my.create`; the host sets the
@@ -96,7 +109,11 @@ them): decisions 1 to 10 below. Nothing waits for an interview. Roadmap stage 59
   `packages/core/test/customer-tool-fields.test.ts` and `packages/sdk/test/customer-read.test.ts`. No migration; ADR 0862
   amended. Left: the blocks and the My account section (step 7).
 
-- **Step 6** — not built — needs: step 3 — Automations, dashboard, views
+- **Step 6** — in progress — branch `cloud/equipment-servicing` — Automations, dashboard, views (PR #1013):
+  built: the views (maintenance due, maintenance history, open faults, out of service, warranties,
+  service plans) and the notices of maintenance a day overdue, a warranty ending in 30 days and a
+  renewal due in 30 days. Left: the Task per assigned maintenance (made when its window opens, not
+  a year ahead: to decide), the dashboard, the notice of a staff fault report.
 
 - **Step 7** — not built — needs: step 3 — Hooks and blocks, web and native; screens and the My account section once stages 47 and 48 are in
 

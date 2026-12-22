@@ -64,7 +64,7 @@
     "react-markdown": "10.1.0",
     "recharts": "3.10.1",
     "sonner": "2.0.8",
-    "ws": "8.22.0",
+    "ws": "8.23.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -85,7 +85,7 @@
     "jose": "6.2.15",
     "tailwindcss": "4.3.4",
     "typescript": "6.0.3",
-    "vite": "8.3.5",
+    "vite": "8.3.8",
     "vitest": "5.1.0",
     "wrangler": "4.157.0"
   },

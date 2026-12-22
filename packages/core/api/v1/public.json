@@ -5673,8 +5673,113 @@
       "pack": "memberships"
     },
     {
+      "name": "x.reviews.links",
+      "description": "The public review sites the business listed in Settings (up to three, each a label and an https address), shown to everyone after they answer, happy or not. Read-only. Empty when the business listed none. (Extension tool from Reviews 0.1.0.)",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": ["label", "url"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["links"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.list",
+      "description": "The reviews the business shows: only those whose author agreed to show them and a person approved, as approved. Newest first, at most 50 a page; `about` narrows to one subject (a class type, a service). Each has its rating, words, the name its author chose, what it is about and its date, and nothing else. Read-only. (Extension tool from Reviews 0.1.0.)",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "about": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": ["number", "null"]
+                },
+                "words": {
+                  "type": ["string", "null"]
+                },
+                "shownName": {
+                  "type": ["string", "null"]
+                },
+                "about": {
+                  "type": ["string", "null"]
+                },
+                "date": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "rating", "words", "shownName", "about", "date"],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["reviews", "nextCursor"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "reviews"
+    },
+    {
       "name": "x.shop.deliveryOptions",
-      "description": "The ways an online order can reach its buyer, for a checkout's choice: each active post option (its price, free over an amount, the countries it posts to) and each collect option (where to collect). Take it now is for buying at the gym, not here. Prices are in the major unit of `currency`, shown as set: order.quote prices the order with the option chosen, and the host refuses an option that is off or does not post to the address. Read-only. (Extension tool from Shop 0.1.0.)",
+      "description": "The ways an online order can reach its buyer, for a checkout's choice: each active post option (its price, free over an amount, the countries it posts to) and each collect option (where to collect). An option with no price yet is not offered. Take it now is for buying at the gym, not here. Prices are in the major unit of `currency`, shown as set: order.quote prices the order with the option chosen, and the host refuses an option that is off or does not post to the address. Read-only. (Extension tool from Shop 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",

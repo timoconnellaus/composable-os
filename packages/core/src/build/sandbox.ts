@@ -8,9 +8,10 @@
 // The answer is kept with the list it was for (`key`: each extension and commit), so a change that
 // leaves the extensions as they were (a view, a dashboard) does not run the sandbox again. Publish
 // always runs it again.
+import { jsonColumnOr } from "@composable-os/db";
 import type { SandboxIssue, SandboxRun } from "../extensions/host.ts";
 import type { HandlerContext } from "../operation.ts";
-import { type BuildChangeRow, extensionIdOf, parseJson } from "./draft.ts";
+import { type BuildChangeRow, extensionIdOf } from "./draft.ts";
 import { extensionChangeInput } from "./extension.ts";
 
 /**
@@ -139,6 +140,6 @@ export function sandboxIssueLine(issue: SandboxIssue): string {
 
 /** The draft's checks' sandbox as kept, read leniently (checks kept before step 4 have none). */
 export function keptSandbox(checks: string | null | undefined): BuildSandbox | null {
-  const kept = parseJson<{ sandbox?: BuildSandbox } | null>(checks, null);
+  const kept = jsonColumnOr<{ sandbox?: BuildSandbox } | null>(checks, null);
   return kept?.sandbox ?? null;
 }

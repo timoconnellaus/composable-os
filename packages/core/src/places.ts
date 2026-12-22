@@ -158,6 +158,16 @@ export function platformLeftOut(menu: Pick<Menu, "platform"> | null): string[] {
   return PLATFORM_PAGE_IDS.filter((id) => !shown.has(id)).map((id) => PLATFORM_PAGES[id].route);
 }
 
+/**
+ * The addresses of every page of the host's own the product leaves out, which search does not
+ * offer: the pages its kind of business does not have (`without`, ADR 1440), then the Platform
+ * pages it does not show (ADR 1430). One list, so the app asks one question of an address.
+ */
+export function pagesLeftOut(menu: Pick<Menu, "platform" | "without"> | null): string[] {
+  const without = (menu?.without ?? []).flatMap((id) => CORE_PAGE_PLACES[id]?.route ?? []);
+  return [...new Set([...without, ...platformLeftOut(menu)])];
+}
+
 const KIND_ORDER: Readonly<Record<SettingsEntry["kind"], number>> = {
   packSettings: 0,
   core: 1,
@@ -364,7 +374,8 @@ export function buildPlaces({ menu: preset, role, packRole, offers }: BuildPlace
   }
 
   // Everything the preset mentions, whether or not this caller sees it: never placed again.
-  const mentioned = new Set<string>(preset.leaves ?? []);
+  // What the product leaves out (`without`, ADR 1440) is mentioned too: placed by no suggestion.
+  const mentioned = new Set<string>([...(preset.leaves ?? []), ...(preset.without ?? [])]);
   for (const place of preset.places) {
     for (const tab of place.holds) {
       for (const item of tabItems(tab)) {

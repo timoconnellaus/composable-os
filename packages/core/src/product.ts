@@ -28,6 +28,7 @@ import {
   SETUP_REQUIREMENTS,
 } from "@composable-os/products";
 import { productById } from "@composable-os/products/built";
+import { applyGlossary, type Glossary, glossaryIssues, resolveGlossary } from "@composable-os/sdk";
 import { clientScopesHeld, currentClientScope } from "./client-scope.ts";
 import { sha256Hex } from "./digest.ts";
 
@@ -100,9 +101,13 @@ export function parseBespokeProduct(value: unknown): Product | string {
   }
   if (menu.leaves !== undefined && !isStrings(menu.leaves))
     return "its menu's leaves is not a list";
+  if (menu.without !== undefined && !isStrings(menu.without))
+    return "its menu's without is not a list";
   const platform = platformProblems(menu.platform);
   if (platform[0]) return `its menu's platform: ${platform[0]}`;
-  if (product.words !== undefined && !isRecord(product.words)) return "its words are not a map";
+  // Its glossary gives words only for the platform's terms (stage 78 step 10, ADR 1400).
+  const glossaryIssue = glossaryIssues(product.glossary)[0];
+  if (glossaryIssue) return `its glossary is refused: ${glossaryIssue}`;
   // Its theme, when it names one, is a product theme: never a client's brand (ADR 1041).
   if (product.theme !== undefined && !isProductTheme(product.theme)) {
     return `its theme is not a product theme (${PRODUCT_THEMES.join(", ")})`;
@@ -190,6 +195,25 @@ export function currentProduct(): Product | null {
 export function currentProductTheme(): ProductTheme | null {
   const theme = currentProduct()?.theme;
   return isProductTheme(theme) ? theme : null;
+}
+
+/**
+ * The words in force for the product the code runs under (stage 78 step 10, ADR 1400): the
+ * platform's terms in the product's words, the platform's own where the product gives none or
+ * there is no product. Read from the product per request and stored nowhere, so a change to a
+ * product's glossary reaches every business of it at the next release.
+ */
+export function currentGlossary(): Glossary {
+  return resolveGlossary(currentProduct()?.glossary);
+}
+
+/**
+ * A value read for a person (an installed manifest, a list of labels) in the product's words:
+ * each `{term:...}` in its strings filled from `currentGlossary`. What is stored keeps the
+ * reference; only what is read out is in words. The same value when nothing refers to a term.
+ */
+export function inProductWords<T>(value: T): T {
+  return applyGlossary(value, currentProduct()?.glossary);
 }
 
 /**

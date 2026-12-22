@@ -29,7 +29,7 @@ unchanged) or **domain** (serves one kind of business); see
 | `content` | general | Blog posts and categories for the website |
 | `courses` | general | Video courses sold singly or in bundles, watched lesson by lesson |
 | `dailychecks` | general | Opening, closing and cleaning checklists, ticked off each day |
-| `equipment` | general | A register of the gym's equipment and the faults reported on it |
+| `equipment` | general | A register of the gym's equipment, the faults reported on it, and its services and inspections on fixed dates (service plans and maintenance, 0.3.0) |
 | `feedback` | general | Review comments on the running app, for building it: on local development and staging only, never used by a live gym (stage 105) |
 | `forms` | general | Enquiry, sign-up and feedback forms and their answers |
 | `knowledge` | general | Staff procedures read and confirmed, and help pages for members |
@@ -55,7 +55,12 @@ definition; nothing is redefined here.
 | freeze | pause | [Pause](../../CONTEXT.md) |
 | cancelled by the gym | a class cancelled by staff with a reason | [Cancelled by the gym](../../CONTEXT.md) |
 
-`words` in `product.ts` is empty today. The gym's words are the menu labels (for example
+The gym's `glossary` in `product.ts` gives its words for the platform's terms
+([Term and glossary](../../CONTEXT.md), ADR 1400): `customer` is "member", `staffmember` is
+"coach" and `business` is "gym". A pack label or message that refers to a term
+(`{term:customers}`) reads in these words in every gym; `class`, `session` and `pass` keep the
+platform's words. No shipped pack refers to a term yet (stage 78 step 10), so the packs still
+spell the gym's words out. The menu labels are the gym's words too, written out (for example
 "Timetable", "Weekly classes", "Everyone").
 
 ## Screens
@@ -98,7 +103,7 @@ the sidebar with its settings link, then the places across the business. The own
   read status, check history.
 - **Website**: Website (posts, help pages, forms and their answers) and Screens (the TVs on the
   wall).
-- **Across the business**: People (to review, recent activity), Payments (orders and recurring
+- **Across the business**: People (duplicates, recent activity), Payments (orders and recurring
   payments), Reports (dashboards), Settings.
 
 A slice where something on Today needs attention (a `today.get` item of one of its packs) has a
@@ -114,6 +119,11 @@ A member's page has six tabs: **Overview**, **Bookings**, **Training**, **Paymen
 **Paperwork**. A supplier's page has its own five.
 
 `absorbs`: Bookings' suggested place is the Timetable.
+
+`without`: a gym has no Suggested contacts (the companies a business emails with, grouped by
+domain, read from a connected mailbox). It is in no place and the command palette does not offer
+it. The CRM stays: people, organisations (the shop's suppliers), the inbox, notes, tasks,
+duplicates and recent activity.
 
 Settings by slice: Classes (class types, rooms, coaches, closures, services), Members (plans, pass
 types), Online (courses), Events (ticket types), Shop (delivery), Team (duties, sections), Website
@@ -137,9 +147,12 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1000](../../docs/adr/1000-places-and-presets-how-a-business-sees-the-admin.md): places and presets.
 - [ADR 1002](../../docs/adr/1002-products-built-once-added-to-or-bespoke.md): products built once, added to, or bespoke.
 - [ADR 1160](../../docs/adr/1160-a-product-holds-its-whole-composition.md): a product holds its whole composition.
+- [ADR 1400](../../docs/adr/1400-a-products-own-words.md): a product's own words, as a glossary of the platform's terms.
 - [ADR 1420](../../docs/adr/1420-a-product-may-turn-build-off.md): the gym has no Build
   (`build: false` in `product.ts`): no Build link, page or builder, enforced by the host. Saved
   views and dashboards stay, made from a list's views, from Dashboards and by the Assistant.
+- [ADR 1440](../../docs/adr/1440-a-product-leaves-out-a-host-page.md): a product leaves out one
+  of the host's own pages; the gym leaves out Suggested contacts.
 - [ADR 1260](../../docs/adr/1260-a-screen-as-a-records-page.md): a screen as the page of an
   object's records. A link to a program opens the builder on it.
 - [ADR 1270](../../docs/adr/1270-training-types-and-body-areas.md): an exercise's training type
@@ -163,6 +176,11 @@ The reasons are written elsewhere; read them, do not copy them here.
 
 ## Known gaps
 
+A gym still shows some things made for a business that sells to companies, which ADR 1440 leaves
+to the owner: Settings → Assignment rules (its card speaks of leads and deals), a person's job
+title and employer, an organisation's industry and domains, and calendar connections that put
+meetings on timelines.
+
 `product.ts` names what the mockups drew that has nothing behind it yet, and leaves it to stage 80:
 **Overdue** in Payments, **Mine** and **Unassigned** in Inbox, and Reports' own pages.
 
@@ -172,7 +190,7 @@ copy (`cos product copy gym`) does not carry `setupRequires` yet.
 
 ## Where things live
 
-- `products/gym/product.ts`: packs, menu, words, theme.
+- `products/gym/product.ts`: packs, menu, glossary (its words), theme.
 - `products/gym/setup.ts`: the set-up records every gym starts with (safety and front-desk
   sections, two help topics, the News category), and one upgrade for gyms already running:
   `equipment:location-from-place`, which carries each item's old free-text place into its

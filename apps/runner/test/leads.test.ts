@@ -259,6 +259,23 @@ describe("leads.convert", () => {
     });
   });
 
+  it("dates the conversion by the organisation's day, not UTC's", async () => {
+    // Kiritimati is 14 hours ahead of UTC and Pago Pago 11 behind, so at any moment at least one
+    // of them is on a different date from UTC: a UTC date fails one of the two.
+    const localDay = (zone: string) =>
+      new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date());
+    try {
+      for (const timezone of ["Pacific/Kiritimati", "Pacific/Pago_Pago"]) {
+        await call(admin, "settings.update", { timezone });
+        const lead = await createLead({ ...(await people()) });
+        await convert({ leadId: lead.id });
+        expect((await getLead(lead.id)).values.convertedAt).toBe(localDay(timezone));
+      }
+    } finally {
+      await call(admin, "settings.update", { timezone: "UTC" });
+    }
+  });
+
   it("takes a name, pipeline and stage, and works for a lead with no person", async () => {
     const links = await people();
     const lead = await createLead({ organisation: links.organisation });

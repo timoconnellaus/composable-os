@@ -7,7 +7,7 @@ import {
   type BuildChangeKind,
   type BuildChangeState,
   type CoreDatabase,
-  jsonColumn,
+  jsonColumnOr,
 } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { createTestSimulation, type TestSimulation } from "../automations/simulate.ts";
@@ -89,19 +89,6 @@ export interface BuildChangeRow {
   reverse: string | null;
 }
 
-/**
- * A JSON column's value, or `fallback` when it is null or not JSON: SQLite's text parsed, or
- * Postgres's `jsonb` as the driver already parsed it (`jsonColumn`).
- */
-export function parseJson<T>(text: unknown, fallback: T): T {
-  if (text === null || text === undefined) return fallback;
-  try {
-    return jsonColumn<T>(text);
-  } catch {
-    return fallback;
-  }
-}
-
 /** The one draft, when there is one. */
 export async function loadDraft(db: Kysely<CoreDatabase>) {
   return (await db.selectFrom("core_build_draft").selectAll().executeTakeFirst()) ?? null;
@@ -140,11 +127,11 @@ export async function changeViews(
     askedBy: row.asked_by,
     askedByName: names.find((n) => n.id === row.asked_by)?.name ?? null,
     madeAt: row.made_at,
-    dependsOn: parseJson<string[]>(row.depends_on, []),
+    dependsOn: jsonColumnOr<string[]>(row.depends_on, []),
     state: row.state,
     error: row.error,
-    touches: parseJson<ChangeResult | null>(row.result, null)?.writes.length ?? 0,
-    live: parseJson<ChangeResult | null>(row.result, null)?.live ?? [],
+    touches: jsonColumnOr<ChangeResult | null>(row.result, null)?.writes.length ?? 0,
+    live: jsonColumnOr<ChangeResult | null>(row.result, null)?.live ?? [],
   }));
 }
 
@@ -244,7 +231,7 @@ export function dependenciesOf(
   const named = new Set(idsIn(input));
   return earlier
     .filter((row) => {
-      const result = parseJson<ChangeResult | null>(row.result, null);
+      const result = jsonColumnOr<ChangeResult | null>(row.result, null);
       if (extension && row.kind === "extension" && extensionIdOf(row) === extension) return true;
       if (result?.made.some((id) => named.has(id))) return true;
       return mentionsName(input, result?.names ?? []);
@@ -254,7 +241,7 @@ export function dependenciesOf(
 
 /** The extension an `extension` change installs or disables. */
 export function extensionIdOf(row: Pick<BuildChangeRow, "input">): string | null {
-  const id = parseJson<{ id?: unknown }>(row.input, {}).id;
+  const id = jsonColumnOr<{ id?: unknown }>(row.input, {}).id;
   return typeof id === "string" ? id : null;
 }
 
@@ -262,7 +249,7 @@ export function extensionIdOf(row: Pick<BuildChangeRow, "input">): string | null
 export function withDependents(id: string, rows: readonly BuildChangeRow[]): BuildChangeRow[] {
   const out = new Set<string>([id]);
   for (const row of rows) {
-    if (parseJson<string[]>(row.depends_on, []).some((d) => out.has(d))) out.add(row.id);
+    if (jsonColumnOr<string[]>(row.depends_on, []).some((d) => out.has(d))) out.add(row.id);
   }
   return rows.filter((row) => out.has(row.id));
 }
@@ -366,7 +353,7 @@ export async function dryRunDraft(
   for (const change of changes) {
     if (change.kind === "extension") {
       // Its check ran when it was recorded (build.extension), and runs again at Publish.
-      extensionNames.push(...(parseJson<ChangeResult | null>(change.result, null)?.names ?? []));
+      extensionNames.push(...(jsonColumnOr<ChangeResult | null>(change.result, null)?.names ?? []));
       earlier.push(
         change.state === "failed"
           ? { id: change.id, ok: false, message: change.error ?? "Its check failed." }
@@ -378,9 +365,9 @@ export async function dryRunDraft(
       earlier.push({ id: change.id, ok: true });
       continue;
     }
-    const input = withIds(parseJson(change.input, {}), ids);
+    const input = withIds(jsonColumnOr(change.input, {}), ids);
     try {
-      const recorded = parseJson<ChangeResult | null>(change.result, null);
+      const recorded = jsonColumnOr<ChangeResult | null>(change.result, null);
       const result = await run(change.operation, input);
       idsMapped(recorded?.output, result.output, ids);
       earlier.push({ id: change.id, ok: true });
@@ -438,7 +425,7 @@ export function checksOf(
  * checks sandbox (stage 87 step 4) have none, and say the tests did not run.
  */
 export function readChecks(text: string | null | undefined): BuildChecks | null {
-  const kept = parseJson<(Omit<BuildChecks, "sandbox"> & { sandbox?: BuildSandbox }) | null>(
+  const kept = jsonColumnOr<(Omit<BuildChecks, "sandbox"> & { sandbox?: BuildSandbox }) | null>(
     text,
     null,
   );

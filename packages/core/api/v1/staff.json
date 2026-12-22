@@ -443,8 +443,443 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.issues",
+        "accounting.log",
+        "accounting.options",
+        "accounting.paidInBooks.list",
         "accounting.settings.get"
       ]
+    },
+    {
+      "name": "accounting.contact.match",
+      "description": "Decide which contact in the books a customer is (a person): one of the candidates listed by accounting.contacts.pending, or a new contact. The customer's invoices then go under it. A chosen contact takes the customer's name, email, address and tax number from here. Nothing is merged or deleted in the books.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The match's id"
+          },
+          "choice": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "link"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ref"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "create"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            ],
+            "description": "Link one of the candidates by its ref, or create a new contact"
+          }
+        },
+        "required": [
+          "id",
+          "choice"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "linked",
+              "created"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.issues",
+        "accounting.log",
+        "accounting.options",
+        "accounting.paidInBooks.list",
+        "accounting.settings.get"
+      ]
+    },
+    {
+      "name": "accounting.contacts.pending",
+      "description": "The customers whose contact in the books a person must choose: each has contacts in the books that may be the same customer (the same email on several, or only a name alike). Their invoices wait until one is chosen or a new contact is asked for. Candidates carry the books' own name, email and tax number.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "object": {
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "organisation"
+                  ]
+                },
+                "objectId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The customer's name as the invoice bills it"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ref": {
+                        "type": "string",
+                        "description": "The contact's ref in the books"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "taxNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "archived": {
+                        "type": "boolean",
+                        "description": "Archived in the books: chosen only by a person"
+                      }
+                    },
+                    "required": [
+                      "ref",
+                      "name",
+                      "email",
+                      "taxNumber",
+                      "archived"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "object",
+                "objectId",
+                "name",
+                "candidates",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "matches"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "accounting.issues",
+      "description": "What needs a person before the books are right, as counts: entries held (by reason), entries waiting for a day to be approved, entries whose outcome is unknown, customers waiting to be matched to a contact, and payments the books show that nobody recorded here. Reads only this business's own record; the books are not called.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "held": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "code",
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "awaitingApproval": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "unknown": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "contactsToMatch": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "paidInBooks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "held",
+          "awaitingApproval",
+          "unknown",
+          "contactsToMatch",
+          "paidInBooks"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "accounting.log",
+      "description": "What was sent to the books and what waits: one entry per daily summary, payout, customer, invoice, payment, credit note and refund, newest day first, with its state, the books' record once sent, why it waits when it does, and its lines exactly as sent. Filter by state or by day. Reads only this business's own record; the books are not called.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "awaiting_approval",
+              "queued",
+              "sending",
+              "sent",
+              "retrying",
+              "held",
+              "unknown",
+              "skipped"
+            ]
+          },
+          "from": {
+            "description": "First day (YYYY-MM-DD)",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "description": "Last day (YYYY-MM-DD)",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "offset": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "summary, transfer, contact, invoice, credit_note, payment, refund"
+                },
+                "reference": {
+                  "type": "string",
+                  "description": "The reference the entry carries in the books"
+                },
+                "day": {
+                  "type": "string",
+                  "description": "The day it is dated in the books (YYYY-MM-DD)"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "In the currency's minor unit (cents)"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "awaiting_approval",
+                    "queued",
+                    "sending",
+                    "sent",
+                    "retrying",
+                    "held",
+                    "unknown",
+                    "skipped"
+                  ]
+                },
+                "problem": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "text": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Why it waits, when it does"
+                },
+                "booksRef": {
+                  "description": "The books' own record, once sent",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sentAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "skipReason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {},
+                  "description": "Exactly what was sent, or will be"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "reference",
+                "day",
+                "amount",
+                "state",
+                "problem",
+                "booksRef",
+                "sentAt",
+                "skipReason",
+                "lines"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "entries",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "accounting.map.clear",
@@ -502,6 +937,11 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.issues",
+        "accounting.log",
+        "accounting.options",
+        "accounting.paidInBooks.list",
         "accounting.settings.get"
       ]
     },
@@ -630,6 +1070,223 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.issues",
+        "accounting.log",
+        "accounting.options",
+        "accounting.paidInBooks.list",
+        "accounting.settings.get"
+      ]
+    },
+    {
+      "name": "accounting.options",
+      "description": "The books' own lists, read live from the connected books: their name, currency and lock date, their accounts and their tax rates, for choosing where each kind of money goes. Nothing is written. Fails when no books are connected or they cannot be reached.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "books": {
+            "description": "Name, base currency and lock date, as the books give them"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {}
+          },
+          "taxRates": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "required": [
+          "books",
+          "accounts",
+          "taxRates"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "accounting.paidInBooks.list",
+      "description": "The payments the books show on invoices sent from here that nobody recorded here: for each, the invoice, the day, the amount and the books' reference. Read twice a day. Nothing is marked paid by this: a person records each on its invoice, or dismisses it. Pass an invoice to see only its own.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "state": {
+            "default": "open",
+            "type": "string",
+            "enum": [
+              "open",
+              "recorded",
+              "dismissed"
+            ]
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "invoiceId": {
+                  "type": "string"
+                },
+                "paidOn": {
+                  "type": "string",
+                  "description": "The day the books show (YYYY-MM-DD)"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "In the currency's minor unit (cents)"
+                },
+                "booksRef": {
+                  "type": "string",
+                  "description": "The payment's own reference in the books"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "recorded",
+                    "dismissed"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "invoiceId",
+                "paidOn",
+                "amount",
+                "booksRef",
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "payments"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "accounting.paidInBooks.resolve",
+      "description": "Decide a payment the books show that nobody recorded here (a person). Either name the payment you have just recorded on the invoice for it (invoice.recordPayment, the same amount): the two are linked and that payment is not sent to the books a second time. Or dismiss it with why, when the books are wrong. Refused once the payment recorded here has already gone to the books.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The id from accounting.paidInBooks.list"
+          },
+          "choice": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "recorded"
+                  },
+                  "paymentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The payment recorded on the invoice"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "paymentId"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "dismiss"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "kind",
+                  "reason"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "choice"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "dismissed"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.issues",
+        "accounting.log",
+        "accounting.options",
+        "accounting.paidInBooks.list",
         "accounting.settings.get"
       ]
     },
@@ -676,6 +1333,11 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.issues",
+        "accounting.log",
+        "accounting.options",
+        "accounting.paidInBooks.list",
         "accounting.settings.get"
       ]
     },
@@ -726,6 +1388,11 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.issues",
+        "accounting.log",
+        "accounting.options",
+        "accounting.paidInBooks.list",
         "accounting.settings.get"
       ]
     },
@@ -1126,6 +1793,66 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.issues",
+        "accounting.log",
+        "accounting.options",
+        "accounting.paidInBooks.list",
+        "accounting.settings.get"
+      ]
+    },
+    {
+      "name": "accounting.void.request",
+      "description": "Ask for an invoice or a credit note the host sent to be voided in the books (a person), with why. Nothing is voided by this: the void waits in Approvals for a human admin, whatever the approval settings. Only a document the host posted can be voided, and only while no money is recorded against it in the books. Nothing is deleted, and the invoice here is not changed.",
+      "risk": "outbound",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The entry's id"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why it is voided, shown to the approver"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "The void waits in Approvals for a person"
+          }
+        },
+        "required": [
+          "id",
+          "waiting"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.issues",
+        "accounting.log",
+        "accounting.options",
+        "accounting.paidInBooks.list",
         "accounting.settings.get"
       ]
     },
@@ -1933,6 +2660,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -2396,6 +3126,9 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "sharedAt": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -2734,6 +3467,9 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "sharedAt": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -3539,6 +4275,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -3863,6 +4602,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -4167,6 +4909,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -4475,6 +5220,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -4885,6 +5633,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -35326,7 +36077,7 @@
     },
     {
       "name": "customer.settings.get",
-      "description": "Get the customer account settings: whether customer sign-up is open or invite only, whether anyone starting a subscription may sign in too (and whether a plan is on sale), how many days staff have to action a deleted account's erase request, how many days ahead a customer's Needs your attention looks, which email connection the host's mail goes out from (or, on a host of many clients, its built-in no-reply mail, hostMail), and whether sign-in codes go out through it now (signInMail: not until its sign-in kind applies without review). Read-only.",
+      "description": "Get the customer account settings: whether customer sign-up is open or invite only, whether anyone starting a subscription may sign in too (and whether a plan is on sale), how many days staff have to action a deleted account's erase request, how many days ahead a customer's Needs your attention looks, whether customers' calendar feeds show the names of what they booked, which email connection the host's mail goes out from (or, on a host of many clients, its built-in no-reply mail, hostMail), and whether sign-in codes go out through it now (signInMail: not until its sign-in kind applies without review). Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -35363,6 +36114,10 @@
             "minimum": 1,
             "maximum": 30,
             "description": "account.attentionDays: how many days ahead a customer's Needs your attention (me.attention) lists a pass about to expire with uses left and a free trial about to end (default 7, 1 to 30)."
+          },
+          "calendarNames": {
+            "type": "boolean",
+            "description": "Whether an event in a customer's private calendar feed carries the name of what they booked, such as the class type or the event (default true). False: every event is 'Booking at' the business, for a business whose service names are sensitive on a shared calendar. Times and places still show."
           },
           "emailConnectionId": {
             "anyOf": [
@@ -35476,6 +36231,7 @@
           "startingSubscription",
           "eraseDueDays",
           "attentionDays",
+          "calendarNames",
           "emailConnectionId",
           "signInMail",
           "hostMail",
@@ -35487,7 +36243,7 @@
     },
     {
       "name": "customer.settings.update",
-      "description": "Change whether customer sign-up is open or invite only, whether anyone starting a subscription may sign in too, the days staff have to action an erase request, the days ahead a customer's Needs your attention looks, or the email connection customer mail goes out from. Only what you pass changes. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.",
+      "description": "Change whether customer sign-up is open or invite only, whether anyone starting a subscription may sign in too, the days staff have to action an erase request, the days ahead a customer's Needs your attention looks, whether customers' calendar feeds show the names of what they booked, or the email connection customer mail goes out from. Only what you pass changes. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -35520,6 +36276,10 @@
             "minimum": 1,
             "maximum": 30,
             "description": "account.attentionDays: how many days ahead a customer's Needs your attention (me.attention) lists a pass about to expire with uses left and a free trial about to end (default 7, 1 to 30)."
+          },
+          "calendarNames": {
+            "type": "boolean",
+            "description": "Whether an event in a customer's private calendar feed carries the name of what they booked, such as the class type or the event (default true). False: every event is 'Booking at' the business, for a business whose service names are sensitive on a shared calendar. Times and places still show."
           },
           "emailConnectionId": {
             "anyOf": [
@@ -35564,6 +36324,10 @@
             "maximum": 30,
             "description": "account.attentionDays: how many days ahead a customer's Needs your attention (me.attention) lists a pass about to expire with uses left and a free trial about to end (default 7, 1 to 30)."
           },
+          "calendarNames": {
+            "type": "boolean",
+            "description": "Whether an event in a customer's private calendar feed carries the name of what they booked, such as the class type or the event (default true). False: every event is 'Booking at' the business, for a business whose service names are sensitive on a shared calendar. Times and places still show."
+          },
           "emailConnectionId": {
             "anyOf": [
               {
@@ -35605,6 +36369,10 @@
                 "maximum": 30,
                 "description": "account.attentionDays: how many days ahead a customer's Needs your attention (me.attention) lists a pass about to expire with uses left and a free trial about to end (default 7, 1 to 30)."
               },
+              "calendarNames": {
+                "type": "boolean",
+                "description": "Whether an event in a customer's private calendar feed carries the name of what they booked, such as the class type or the event (default true). False: every event is 'Booking at' the business, for a business whose service names are sensitive on a shared calendar. Times and places still show."
+              },
               "emailConnectionId": {
                 "anyOf": [
                   {
@@ -35624,6 +36392,7 @@
               "startingSubscription",
               "eraseDueDays",
               "attentionDays",
+              "calendarNames",
               "emailConnectionId"
             ],
             "additionalProperties": false
@@ -35634,6 +36403,7 @@
           "startingSubscription",
           "eraseDueDays",
           "attentionDays",
+          "calendarNames",
           "emailConnectionId",
           "previous"
         ],
@@ -66170,6 +66940,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -66190,6 +66963,112 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "note.share",
+      "description": "Share one note, and its files, with the client it is about: they (and a parent or guardian linked to a child) can then read it in their account. The note must be about exactly one person. Only a person who may read the note can share it, and a sensitive note only someone allowed to read sensitive notes. Nothing is shared until this is called; note.unshare takes it back at once.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^act_.*",
+            "description": "The note (act_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "personId": {
+            "type": "string",
+            "description": "The person the note is about, who reads it when it is shared"
+          },
+          "sharedAt": {
+            "description": "Since when it is shared; null when it is not",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "sharedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "note.kinds.list",
+        "note.open"
+      ]
+    },
+    {
+      "name": "note.unshare",
+      "description": "Stop sharing a note with the client it is about: from this moment they can no longer read it or its files in their account. Anyone who may read the note and write records can take it back, its author included.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^act_.*",
+            "description": "The note (act_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "personId": {
+            "type": "string",
+            "description": "The person the note is about, who reads it when it is shared"
+          },
+          "sharedAt": {
+            "description": "Since when it is shared; null when it is not",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "sharedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "note.kinds.list",
+        "note.open"
+      ]
     },
     {
       "name": "notification.deliverySettings",
@@ -83928,7 +84807,7 @@
     },
     {
       "name": "places.mine",
-      "description": "The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), Settings → Your business grouped by the same places, and for an admin the pages of Settings → Platform the product shows. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.",
+      "description": "The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), Settings → Your business grouped by the same places, and for an admin the pages of Settings → Platform the product shows, with the addresses of the host's own pages the product leaves out. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -84040,6 +84919,28 @@
                 "icon",
                 "group",
                 "tabs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "glossary": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "one": {
+                  "type": "string"
+                },
+                "other": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "one",
+                "other"
               ],
               "additionalProperties": false
             }
@@ -84195,7 +85096,7 @@
               "additionalProperties": false
             }
           },
-          "platformLeftOut": {
+          "leftOut": {
             "type": "array",
             "items": {
               "type": "string"
@@ -84206,12 +85107,13 @@
           "preset",
           "role",
           "places",
+          "glossary",
           "landing",
           "slices",
           "across",
           "settings",
           "platform",
-          "platformLeftOut"
+          "leftOut"
         ],
         "additionalProperties": false
       },
@@ -103747,7 +104649,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -103848,7 +104751,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -103911,7 +104815,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -103989,7 +104894,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -104035,7 +104941,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -104087,7 +104994,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -105309,7 +106217,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -105613,7 +106522,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -105703,8 +106613,132 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
+    },
+    {
+      "name": "subscription.payments",
+      "description": "One subscription's payments, newest first: each paid period with when the host recorded it paid, what was paid and what of it was refunded since, in minor units. While a payment is failing (past due), `failing` says since when, the period's price that is owed and when what the subscription gives stops if it stays unpaid; null otherwise. The provider retries on its own schedule: its next try and the card are not the host's. A signed-in customer asks about a subscription they pay for only; another's is not found. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Subscription id (sbs_…)"
+          },
+          "limit": {
+            "default": 12,
+            "description": "How many, newest first",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "orderId": {
+                  "type": "string",
+                  "description": "The order written for the paid period"
+                },
+                "paidAt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "What was paid, in the currency's minor unit"
+                },
+                "refunded": {
+                  "type": "number",
+                  "description": "What of it was refunded since, in minor units"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "periodStart": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "periodEnd": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "orderId",
+                "paidAt",
+                "amount",
+                "refunded",
+                "currency",
+                "periodStart",
+                "periodEnd"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "failing": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "since": {
+                    "type": "string",
+                    "description": "When the payment first failed"
+                  },
+                  "accessUntil": {
+                    "type": "string",
+                    "description": "When what the subscription gives stops if it is still unpaid"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "One period's price, in the currency's minor unit"
+                  },
+                  "currency": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "since",
+                  "accessUntil",
+                  "amount",
+                  "currency"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "payments",
+          "failing"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "subscription.resume",
@@ -105751,7 +106785,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -106000,7 +107035,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -106064,7 +107100,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -126009,7 +127046,14 @@
           },
           "since": {
             "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            ],
             "description": "Only count stage entries on or after this date (YYYY-MM-DD)"
           }
         },
@@ -126104,8 +127148,75 @@
       "pack": "deals"
     },
     {
+      "name": "x.equipment.closeMaintenance",
+      "description": "Close a maintenance that is still due without it being done: missed (it did not happen in time) or cancelled (it is not needed). A manager's (equipment:manage). The plan's next date does not move. The assistant or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "as": {
+            "type": "string",
+            "enum": [
+              "missed",
+              "cancelled"
+            ]
+          },
+          "why": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "as",
+          "why"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "missed",
+              "cancelled"
+            ]
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
+        "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
+        "x.equipment.register"
+      ],
+      "pack": "equipment"
+    },
+    {
       "name": "x.equipment.correctFault",
-      "description": "Correct a fault's report: how bad it is (safety_risk, not_working, worn) and what is wrong. Once reported these are fixed for everyone else, so a safety risk is never quietly lowered; a manager (equipment:manage) corrects them here. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
+      "description": "Correct a fault's report: how bad it is (safety_risk, not_working, worn) and what is wrong. Once reported these are fixed for everyone else, so a safety risk is never quietly lowered; a manager (equipment:manage) corrects them here. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -126174,14 +127285,19 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.correctOutReason",
-      "description": "Correct why an item that is out of service must not be used. Only the tools that take it out write the reason, so nobody can change it to 'fine now' while it is out; a manager (equipment:manage) corrects it here. To put the item back, use putBack. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
+      "description": "Correct why an item that is out of service must not be used. Only the tools that take it out write the reason, so nobody can change it to 'fine now' while it is out; a manager (equipment:manage) corrects it here. To put the item back, use putBack. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -126227,14 +127343,19 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.correctTag",
-      "description": "Change an item's tag (the code on its sticker), when a sticker is replaced or was entered wrong. Once an item is added its tag is changed only here, by a manager (equipment:manage), and only while the item is in service: the sticker of a machine out of service stays with it. The tag is unique in the register, whatever its case or spaces. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
+      "description": "Change an item's tag (the code on its sticker), when a sticker is replaced or was entered wrong. Once an item is added its tag is changed only here, by a manager (equipment:manage), and only while the item is in service: the sticker of a machine out of service stays with it. The tag is unique in the register, whatever its case or spaces. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -126280,14 +127401,462 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
+      "name": "x.equipment.costs",
+      "description": "What maintenance has cost, per item, for finished maintenance due from `from` to `to` (dates, both included; without them, everything): each item with its purchase cost, how many were done and their total cost, the most costly first. Narrow it to one item or one supplier. Costs are recorded, never paid. Read-only; every staff member's (decision 8). (Extension tool from Equipment 0.3.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "supplierId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "itemId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tag": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "purchaseCost": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "maintenanceDone": {
+                  "type": "number"
+                },
+                "maintenanceCost": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "itemId",
+                "name",
+                "tag",
+                "purchaseCost",
+                "maintenanceDone",
+                "maintenanceCost"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "The maintenance cost of the items listed"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.finishMaintenance",
+      "description": "Finish a maintenance assigned to you: how it went (passed, passed with faults, failed), and its cost, the supplier's reference and notes if any. Only while it is due. An inspection is refused until its checklist is marked done (inspectionDone). Report each problem found as a fault. A person's act: the assistant or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "passed_with_faults",
+              "failed"
+            ],
+            "description": "How it went. Report each problem found as a fault (reportFault)."
+          },
+          "cost": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000,
+            "description": "In the base currency"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The supplier's invoice number"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "outcome"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "const": "done"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "passed_with_faults",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "state",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
+        "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
+        "x.equipment.register"
+      ],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.finishMaintenanceFor",
+      "description": "Finish any maintenance, whoever it is assigned to (a supplier's technician did it, or its person is away): how it went, its cost, the supplier's reference and notes. A manager's (equipment:manage). Only while it is due; an inspection is refused until its checklist is marked done. The assistant or an automation may ask, and it waits for a person to approve. (Extension tool from Equipment 0.3.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "passed_with_faults",
+              "failed"
+            ],
+            "description": "How it went. Report each problem found as a fault (reportFault)."
+          },
+          "cost": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000,
+            "description": "In the base currency"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The supplier's invoice number"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "outcome"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "const": "done"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "passed_with_faults",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "state",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
+        "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
+        "x.equipment.register"
+      ],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.inspection",
+      "description": "An inspection's checklist and how it is going: each step, its tick (who ticked it, and for whom), what was missed, and corrections; before it opens, its steps. Its person and the equipment managers only; `canTick` says whether you may tick it now. A person's own read. (Extension tool from Equipment 0.3.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "maintenanceId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "invalidates": [],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.inspectionCorrect",
+      "description": "Add a correction beside a closed inspection checklist (done, missed or cancelled): a note kept with it, never a change to its ticks. The equipment managers, a person only. (Extension tool from Equipment 0.3.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "run",
+          "text"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "run": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "run"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
+        "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
+        "x.equipment.register"
+      ],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.inspectionDone",
+      "description": "Mark your inspection's checklist done, once every required step is ticked. Done is final: it never changes again. Then finish the maintenance with how it went (finishMaintenance). An equipment manager may mark someone's done for them, saying why. A person's own act. (Extension tool from Equipment 0.3.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "forWhy": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "maintenanceId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "const": "done"
+          }
+        },
+        "required": [
+          "run",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
+        "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
+        "x.equipment.register"
+      ],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.inspectionRuns",
+      "description": "How inspections went, by checklist and date: every run from `from` to `to` (local dates, at most 62 days), with its maintenance, its person, whether it is open, done, missed or cancelled, the steps ticked, those missed, and ticks made for the person by someone else. The equipment managers, a person only. (Extension tool from Equipment 0.3.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "template": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "invalidates": [],
+      "pack": "equipment"
+    },
+    {
       "name": "x.equipment.item",
-      "description": "One item of the register: its details, state (and why and since when it is out of service), keeper, who has it, supplier, purchase cost, warranty and renewal dates, and its faults newest first, each saying whether the item was under warranty when it was reported. Costs are for every staff member. Read-only. (Extension tool from Equipment 0.2.0.)",
+      "description": "One item of the register: its details, state (and why and since when it is out of service), keeper, who has it, supplier, purchase cost, warranty and renewal dates, and its faults newest first, each saying whether the item was under warranty when it was reported. Costs are for every staff member. Read-only. (Extension tool from Equipment 0.3.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -126591,8 +128160,283 @@
       "pack": "equipment"
     },
     {
+      "name": "x.equipment.maintenance",
+      "description": "One maintenance: its item, kind, window, who does it, its state, and once finished its outcome, cost, the supplier's reference and notes. How an inspection's checklist went is not here (inspection). (Extension tool from Equipment 0.3.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "maintenanceId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "itemId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "startsAt": {
+            "description": "ISO 8601, UTC: show it in `zone`",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dueBy": {
+            "description": "ISO 8601, UTC: show it in `zone`",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dueOn": {
+            "description": "The day it is due by, in `zone` (YYYY-MM-DD)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "Still due after its due-by time"
+          },
+          "assignee": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasChecklist": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cost": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "itemId",
+          "kind",
+          "state",
+          "startsAt",
+          "dueBy",
+          "dueOn",
+          "overdue",
+          "assignee",
+          "hasChecklist",
+          "outcome",
+          "cost",
+          "reference",
+          "notes",
+          "zone"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.myMaintenance",
+      "description": "The maintenance assigned to you that is still due (services, inspections, safety tests and repairs), soonest first, each with its item, when it is due by and whether it is overdue or carries a checklist. At most 100. (Extension tool from Equipment 0.3.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "itemId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "description": "ISO 8601, UTC: show it in `zone`",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dueBy": {
+                  "description": "ISO 8601, UTC: show it in `zone`",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dueOn": {
+                  "description": "The day it is due by, in `zone` (YYYY-MM-DD)",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "overdue": {
+                  "type": "boolean",
+                  "description": "Still due after its due-by time"
+                },
+                "assignee": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hasChecklist": {
+                  "type": "boolean"
+                },
+                "outcome": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "cost": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "reference": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "zone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "itemId",
+                "kind",
+                "state",
+                "startsAt",
+                "dueBy",
+                "dueOn",
+                "overdue",
+                "assignee",
+                "hasChecklist",
+                "outcome",
+                "cost",
+                "reference",
+                "notes",
+                "zone"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "equipment"
+    },
+    {
       "name": "x.equipment.putBack",
-      "description": "Put an item that is out of service back in service, once it is safe to use: a manager's own act (equipment:manage), never the assistant's or an automation's (decision 4). Its reason and time out of service are cleared; the state history keeps them. (Extension tool from Equipment 0.2.0.)",
+      "description": "Put an item that is out of service back in service, once it is safe to use: a manager's own act (equipment:manage), never the assistant's or an automation's (decision 4). Its reason and time out of service are cleared; the state history keeps them. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -126630,14 +128474,19 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.register",
-      "description": "The equipment register: items with their tag, category, location, state (in service, out of service with why and since when, retired), keeper, supplier, warranty end and how many faults are open. Out-of-service items and those with open safety risks come first. Retired items are left out unless state is retired. Narrow it with state, category, location or q (a name, tag, make, model or serial). Read-only. (Extension tool from Equipment 0.2.0.)",
+      "description": "The equipment register: items with their tag, category, location, state (in service, out of service with why and since when, retired), keeper, supplier, warranty end and how many faults are open. Out-of-service items and those with open safety risks come first. Retired items are left out unless state is retired. Narrow it with state, category, location or q (a name, tag, make, model or serial). Read-only. (Extension tool from Equipment 0.3.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -126802,7 +128651,7 @@
     },
     {
       "name": "x.equipment.reportFault",
-      "description": "Report a fault on an item and take it out of service in the same call: what is wrong (never an injury: that goes on the incident form), how bad (safety_risk, not_working, worn) and, in takeOut, why it must not be used. For a staff member who sees something unsafe (decision 3). To report without taking it out, use reportFaultOnly. The report is recorded as the caller's, once: a retry with the same requestId (or the same report while it is open) finds it. The answer says whether it was taken out, and why not if not. A fault on a retired item is refused. A person's act: the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
+      "description": "Report a fault on an item and take it out of service in the same call: what is wrong (never an injury: that goes on the incident form), how bad (safety_risk, not_working, worn) and, in takeOut, why it must not be used. For a staff member who sees something unsafe (decision 3). To report without taking it out, use reportFaultOnly. The report is recorded as the caller's, once: a retry with the same requestId (or the same report while it is open) finds it. The answer says whether it was taken out, and why not if not. A fault on a retired item is refused. A person's act: the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -126917,14 +128766,19 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.reportFaultOnly",
-      "description": "Report a fault on an item without taking it out of service: what is wrong (never an injury: that goes on the incident form) and how bad (safety_risk, not_working, worn). The report is recorded as the caller's, once: a retry with the same requestId (or the same report while it is open) finds it. Nothing else changes: the item stays as it is, and a manager triages the fault. To take the item out too, use reportFault or takeOut. A fault on a retired item is refused. (Extension tool from Equipment 0.2.0.)",
+      "description": "Report a fault on an item without taking it out of service: what is wrong (never an injury: that goes on the incident form) and how bad (safety_risk, not_working, worn). The report is recorded as the caller's, once: a retry with the same requestId (or the same report while it is open) finds it. Nothing else changes: the item stays as it is, and a manager triages the fault. To take the item out too, use reportFault or takeOut. A fault on a retired item is refused. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -127024,14 +128878,19 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.retire",
-      "description": "Retire an item for good (worn out, replaced, sold, lost), with why: it leaves the register's usual list, is no longer listed for members, and cannot come back. Its faults and history stay. A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
+      "description": "Retire an item for good (worn out, replaced, sold, lost), with why: it leaves the register's usual list, is no longer listed for members, and cannot come back. Its faults and history stay. A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -127075,14 +128934,19 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.setListed",
-      "description": "List an item for members, or stop listing it: a listed item is in the members' Out of order list while it is out of service (its name, category, location, state and since when, nothing else), and members may report a fault on it. Not listed, members see nothing of it. Once an item is added only a manager (equipment:manage) changes this, so nobody hides an item that must not be used from members. A retired item is never listed. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
+      "description": "List an item for members, or stop listing it: a listed item is in the members' Out of order list while it is out of service (its name, category, location, state and since when, nothing else), and members may report a fault on it. Not listed, members see nothing of it. Once an item is added only a manager (equipment:manage) changes this, so nobody hides an item that must not be used from members. A retired item is never listed. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -127127,14 +128991,19 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.takeOut",
-      "description": "Take an item out of service, with why it must not be used: any staff member may (decision 4). Only from in service; an item already out of service or retired is refused with its state. Only a manager puts it back (putBack). A person's act: the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
+      "description": "Take an item out of service, with why it must not be used: any staff member may (decision 4). Only from in service; an item already out of service or retired is refused with its state. Only a manager puts it back (putBack). A person's act: the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -127182,14 +129051,84 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
+        "x.equipment.register"
+      ],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.tick",
+      "description": "Tick one step of your inspection's checklist: done (with a note where the step asks for one), not done (with why), or clear your tick. Every tick is kept; the latest counts. From when the maintenance starts until 2 hours after it is due by. An equipment manager may tick someone's for them, saying why (forWhy): it is kept as ticked by them for that person. A person's own act. (Extension tool from Equipment 0.3.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "step": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 49
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "done",
+              "not_done",
+              "clear"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "why": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "forWhy": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "step",
+          "state"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
+        "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
     },
     {
       "name": "x.equipment.triage",
-      "description": "Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, not a fault or a duplicate, with why (what fixed it, or which report it repeats). A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. A closed fault stays closed. It does not put the item back in service: that is putBack. (Extension tool from Equipment 0.2.0.)",
+      "description": "Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, not a fault or a duplicate, with why (what fixed it, or which report it repeats); closing as fixed may name the repair that fixed it (maintenanceId). A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. A closed fault stays closed. It does not put the item back in service: that is putBack. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -127217,6 +129156,12 @@
             "minLength": 3,
             "maxLength": 1000,
             "description": "Why it is closed. Needed to close one; optional to acknowledge"
+          },
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "With fixed: the repair (a maintenance on the same item) that fixed it"
           }
         },
         "required": [
@@ -127249,7 +129194,12 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
+        "x.equipment.inspection",
+        "x.equipment.inspectionRuns",
         "x.equipment.item",
+        "x.equipment.maintenance",
+        "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
       "pack": "equipment"
@@ -144732,6 +146682,396 @@
       },
       "invalidates": [],
       "pack": "programs"
+    },
+    {
+      "name": "x.reviews.ask",
+      "description": "Asks one Person, or up to 25, for a review, by hand. Each gets one ask; a Person is left out, with the reason, when they are a child, have an ask they have not answered, were asked within the cool-down (180 days unless Settings says otherwise) or have no email address. Use it when staff want a review from someone in particular. `about` says what the review is about (a class type, a service), at most 60 characters. An AI's call waits for a person. (Extension tool from Reviews 0.1.0.)",
+      "risk": "bulk-write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personIds": {
+            "minItems": 1,
+            "maxItems": 25,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "about": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "personIds"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "asked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "askId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "personId",
+                "askId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "notAsked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "personId",
+                "reason",
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "asked",
+          "notAsked"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.reviews.feedback",
+        "x.reviews.links",
+        "x.reviews.list"
+      ],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.cancelAsk",
+      "description": "Cancels an ask the Person has not answered yet, so it can no longer be answered. A cancelled ask does not count towards the cool-down. Refused for an ask that is answered, expired or already cancelled. (Extension tool from Reviews 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "askId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "askId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "askId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "askId",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.reviews.feedback",
+        "x.reviews.links",
+        "x.reviews.list"
+      ],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.feedback",
+      "description": "What unhappy reviewers told the business privately, for up to 50 reviews by id: each review's private feedback, or none when they left none. Only a person holding the Reviews private feedback permission may call it, and every read is recorded. Read-only. (Extension tool from Reviews 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "reviewIds": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        "required": [
+          "reviewIds"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "feedback": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reviewId": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "reviewId",
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "feedback"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.links",
+      "description": "The public review sites the business listed in Settings (up to three, each a label and an https address), shown to everyone after they answer, happy or not. Read-only. Empty when the business listed none. (Extension tool from Reviews 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.list",
+      "description": "The reviews the business shows: only those whose author agreed to show them and a person approved, as approved. Newest first, at most 50 a page; `about` narrows to one subject (a class type, a service). Each has its rating, words, the name its author chose, what it is about and its date, and nothing else. Read-only. (Extension tool from Reviews 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "about": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "words": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "shownName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "about": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "rating",
+                "words",
+                "shownName",
+                "about",
+                "date"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "reviews",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.withdrawFor",
+      "description": "Records that the author asked, by phone or in person, for their review to be withdrawn: it stops being shown at once and cannot be shown again. Give the reason in a few words (\"asked at the front desk\"). Only a person on the staff may call it; it cannot be undone. (Extension tool from Reviews 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "reviewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "reviewId",
+          "reason"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "reviewId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviewId",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.reviews.feedback",
+        "x.reviews.links",
+        "x.reviews.list"
+      ],
+      "pack": "reviews"
     },
     {
       "name": "x.rostering.adjustBalance",

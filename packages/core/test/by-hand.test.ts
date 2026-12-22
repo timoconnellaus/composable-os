@@ -36,6 +36,8 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
     none: "reported with the reportFault tool, which takes the item out of service",
   },
   "equipment.item": "Add equipment | name, category, location, tag",
+  "equipment.maintenance": "New maintenance | item, title, kind, startsAt, dueBy, assignee",
+  "equipment.plan": "New service plan | item, title, kind, unit, every, firstDate, time, assignee",
   "feedback.comment": { none: "left on a screen in review mode" },
   "feedback.reply": { none: "written under a comment in review mode" },
   "forms.form": "New form | title, kind",
@@ -93,6 +95,8 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "signage.slide": {
     none: "added on the Slides screen through slideCreate, which checks its HTML",
   },
+  "reviews.ask": { none: "made by the ask tool or an automation, which decide who may be asked" },
+  "reviews.review": { none: "written by its author only: staff never write a review" },
   "ticketing.event": "New event | name, timezone, startsAt, endsAt, venue",
   "ticketing.ticket": "Give a ticket | event, tickettype, holder",
   "ticketing.tickettype": "New ticket type | event, name, price, places",

@@ -2,6 +2,7 @@
 // once per account and shared by the sidebar and a place's tab strip. Nothing here decides what
 // a person sees; it only finds which place and tab the current page is.
 import type { MyPlaces } from "@composable-os/core";
+import { DEFAULT_GLOSSARY, type Glossary } from "@composable-os/sdk/messages";
 import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { useRouteContext, useRouterState } from "@tanstack/react-router";
 import {
@@ -60,6 +61,15 @@ export function readMyPlaces(client: QueryClient, userId: string) {
 export function useMyPlaces() {
   const { user } = useRouteContext({ from: "/_app" });
   return useQuery(myPlacesQuery(user.id));
+}
+
+/**
+ * The words in force for the business's product (stage 78 step 10, ADR 1400): what a screen's
+ * messages fill `{term:customer}` from (`formatMessage`, `messagesIn`). The platform's words
+ * until the menu is read. Labels the host answers are in these words already.
+ */
+export function useGlossary(): Glossary {
+  return useMyPlaces().data?.glossary ?? DEFAULT_GLOSSARY;
 }
 
 /**

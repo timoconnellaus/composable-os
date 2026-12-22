@@ -1131,6 +1131,16 @@ export default defineExtension({
         // allowance spends the booking's Person's holders only.
         guardians: { write: true, madeBy: "madeBy" },
       },
+      // In the member's own calendar (stage 62 step 2, ADR 0891): a booking that holds a place, and
+      // one they came to, with the class type's name, the room and the class's times. A place on
+      // the waitlist is not an event; a cancelled or moved booking drops out on the next fetch.
+      calendarEntry: {
+        starts: "class.startsAt",
+        ends: "class.endsAt",
+        title: "classType.name",
+        place: "class.room.name",
+        live: ["booked", "attended"],
+      },
       timelineLinks: ["person"],
       indexes: [["class", "state"], ["person", "state"], ["state"]],
     },

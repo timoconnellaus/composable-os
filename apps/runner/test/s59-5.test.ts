@@ -39,7 +39,7 @@ const shippedHost: ExtensionHost = {
   ...host,
   shipped: async () => [
     ...(await host.shipped()).filter((s) => s.id !== "equipment"),
-    { id: "equipment", version: "0.2.0" },
+    { id: "equipment", version: "0.3.0" },
   ],
   commitShipped: (id) =>
     files[id]

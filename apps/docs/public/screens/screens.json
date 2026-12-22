@@ -81,121 +81,121 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "dadfe2ead8b5533e"
+    "fingerprint": "e2f20921e68884c5"
   },
   "content-native-rich-text": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "2cf7fde1bae504fc"
+    "fingerprint": "c94a5f523a62b405"
   },
   "content-post": {
     "skin": "web",
     "width": 860,
     "height": 1449,
-    "fingerprint": "c469d2fb97b0677e"
+    "fingerprint": "23882bde21873053"
   },
   "content-post-list": {
     "skin": "web",
     "width": 640,
     "height": 1871,
-    "fingerprint": "8d74786f4d44d7d3"
+    "fingerprint": "eeb486044d3801b4"
   },
   "content-rich-text": {
     "skin": "web",
     "width": 760,
     "height": 975,
-    "fingerprint": "f32bad9be44b6819"
+    "fingerprint": "b8fa32ff40f6218a"
   },
   "courses-builder": {
     "skin": "web",
     "width": 880,
     "height": 1577,
-    "fingerprint": "4693f3f182bc3d9e"
+    "fingerprint": "98205c8748872e88"
   },
   "courses-catalogue": {
     "skin": "web",
     "width": 1024,
     "height": 1927,
-    "fingerprint": "7850346ca093afea"
+    "fingerprint": "4000c36a3a4e2b16"
   },
   "courses-course": {
     "skin": "web",
     "width": 800,
     "height": 719,
-    "fingerprint": "ed785f8507290995"
+    "fingerprint": "4d29e1a5584c32e2"
   },
   "courses-my-courses": {
     "skin": "web",
     "width": 720,
     "height": 1002,
-    "fingerprint": "592fb46e83d4333d"
+    "fingerprint": "c308cd5a4728c4a6"
   },
   "courses-native-catalogue": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "1847643e1a27a007"
+    "fingerprint": "79a3dae2b1b797fd"
   },
   "courses-native-course": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "5abaa735e5512485"
+    "fingerprint": "ff4c3959640bbde5"
   },
   "courses-native-my-courses": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "2f10102dfba09e00"
+    "fingerprint": "cd74dc1154cf730d"
   },
   "courses-native-player": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "2de59b49d8226059"
+    "fingerprint": "ff2dcbd8df763ac6"
   },
   "courses-native-subscription": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "1166954d32823696"
+    "fingerprint": "cc4a4863de390099"
   },
   "courses-player": {
     "skin": "web",
     "width": 800,
     "height": 831,
-    "fingerprint": "921639ee9b6442c6"
+    "fingerprint": "fee415f1ffeeafda"
   },
   "courses-subscribe": {
     "skin": "web",
     "width": 720,
     "height": 540,
-    "fingerprint": "f80501e03776f43b"
+    "fingerprint": "92c382a17f4c4215"
   },
   "courses-subscription": {
     "skin": "web",
     "width": 640,
     "height": 238,
-    "fingerprint": "314ccd3e034ac79f"
+    "fingerprint": "b5da8527b0b62f40"
   },
   "dailychecks-history": {
     "skin": "web",
     "width": 1024,
     "height": 667,
-    "fingerprint": "bb2d78613d764164"
+    "fingerprint": "d56be0c0183d0973"
   },
   "dailychecks-native-today": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "dc14783ad2139342"
+    "fingerprint": "ebcfc73ad9bd3b87"
   },
   "dailychecks-today": {
     "skin": "web",
     "width": 720,
     "height": 1412,
-    "fingerprint": "5aeb9982c33e5bce"
+    "fingerprint": "47153e57d0bd5ed3"
   },
   "forms-form": {
     "skin": "web",
@@ -237,7 +237,7 @@
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "8022db872d7589b8"
+    "fingerprint": "5cccdbabffebdaf5"
   },
   "jobs-work-orders": {
     "skin": "web",
@@ -255,31 +255,31 @@
     "skin": "web",
     "width": 860,
     "height": 557,
-    "fingerprint": "20eba422cb7021a3"
+    "fingerprint": "129704141ba769e8"
   },
   "knowledge-native-help": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "3500e50fec0aaa0d"
+    "fingerprint": "9fe6b801ed23c492"
   },
   "knowledge-native-procedures": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "79f465c2166f2729"
+    "fingerprint": "c669d0a21b291b19"
   },
   "knowledge-native-to-read": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "f0a7eb17d5b35aa9"
+    "fingerprint": "d7dd6d3eb89befaa"
   },
   "knowledge-procedures": {
     "skin": "web",
     "width": 860,
     "height": 718,
-    "fingerprint": "70e17befd52114aa"
+    "fingerprint": "5b7e0e04fe342640"
   },
   "knowledge-read-status": {
     "skin": "web",
@@ -291,145 +291,145 @@
     "skin": "web",
     "width": 760,
     "height": 436,
-    "fingerprint": "b2803e9514d50592"
+    "fingerprint": "a196f1dd927816b7"
   },
   "memberships-mine": {
     "skin": "web",
     "width": 720,
     "height": 832,
-    "fingerprint": "bf7144689deb55c7"
+    "fingerprint": "96fc899d83028b78"
   },
   "memberships-native-mine": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "5dd9d82bec8c0539"
+    "fingerprint": "01bc83191eb01f8f"
   },
   "memberships-passes": {
     "skin": "web",
     "width": 720,
     "height": 610,
-    "fingerprint": "b3ba67e8a8131263"
+    "fingerprint": "93b1366f9cadc667"
   },
   "memberships-plans": {
     "skin": "web",
     "width": 720,
     "height": 710,
-    "fingerprint": "79bacd60216e8514"
+    "fingerprint": "ae0ad45d1a7e3aca"
   },
   "memberships-queue": {
     "skin": "web",
     "width": 1024,
     "height": 644,
-    "fingerprint": "306b3cfeac75e7b7"
+    "fingerprint": "c435f384fe6b6035"
   },
   "memberships-staff-holdings": {
     "skin": "web",
     "width": 720,
     "height": 1224,
-    "fingerprint": "fe7724f30df23d86"
+    "fingerprint": "a5cff77baa039637"
   },
   "native-account": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "bd1317ae49dd295c"
+    "fingerprint": "4aa9aae193b1ad7a"
   },
   "native-account-attention": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "30e3f8c5dd46b11e"
+    "fingerprint": "68a8a9cbea86ee93"
   },
   "native-account-contact": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "8532da8cedef8f28"
+    "fingerprint": "8766fb471b887267"
   },
   "native-account-delete": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "39a0cce7bc8d55cb"
+    "fingerprint": "4605d3665ade3ae7"
   },
   "native-account-details": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "2f26f2820800050d"
+    "fingerprint": "706cc93033d21ebf"
   },
   "native-account-devices": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "7b27664cfd6633a0"
+    "fingerprint": "e534cff2df636a7b"
   },
   "native-account-email": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "1562a9aaedf0fb69"
+    "fingerprint": "6f0a6fcc68fcd4c0"
   },
   "native-account-family": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "7598635ce5510eb0"
+    "fingerprint": "4a21b3cd73576ced"
   },
   "native-account-orders": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "2e3ddabc9a6e1714"
+    "fingerprint": "ee373726de18a0c1"
   },
   "native-account-payment": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "ed61dc742a438f80"
+    "fingerprint": "9700b55e11a7c032"
   },
   "native-account-subscriptions": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "cdb3b94f2c4937d6"
+    "fingerprint": "73ad1d33879a4215"
   },
   "native-agree": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "b4a998436a419cf7"
+    "fingerprint": "b9669051570a7cc0"
   },
   "native-agreements-due": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "ea1e72517b2bb584"
+    "fingerprint": "b2e4cad248a076c3"
   },
   "native-base": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "883954b79bbe2065"
+    "fingerprint": "240266e3e076ed66"
   },
   "native-my-agreements": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "0598c77606625c1d"
+    "fingerprint": "160f4e0368d31fd4"
   },
   "native-note-composer": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "0c56ac2375edd77d"
+    "fingerprint": "784828bc4bac9fd2"
   },
   "native-sign-in": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "0e73011a892675be"
+    "fingerprint": "b07ac519d045a019"
   },
   "programs-bank": {
     "skin": "web",
@@ -537,145 +537,145 @@
     "skin": "web",
     "width": 800,
     "height": 1059,
-    "fingerprint": "0f75537cfd4e1486"
+    "fingerprint": "dc6273cd79d308d9"
   },
   "rostering-checklist": {
     "skin": "web",
     "width": 720,
     "height": 984,
-    "fingerprint": "bb713b3691940cad"
+    "fingerprint": "e8bc149401f25f57"
   },
   "rostering-checklists": {
     "skin": "web",
     "width": 800,
     "height": 1786,
-    "fingerprint": "3787b9c65f6f6e38"
+    "fingerprint": "1ced42c3b20158c2"
   },
   "rostering-home": {
     "skin": "web",
     "width": 1440,
     "height": 1045,
-    "fingerprint": "132f16bfec7d91c4"
+    "fingerprint": "54a5c11784f910d1"
   },
   "rostering-my-availability": {
     "skin": "web",
     "width": 800,
     "height": 868,
-    "fingerprint": "8a52b5fcb1657375"
+    "fingerprint": "fd58ffb96c59cd95"
   },
   "rostering-my-calendar": {
     "skin": "web",
     "width": 720,
     "height": 365,
-    "fingerprint": "9255922878bc2a27"
+    "fingerprint": "5257a23c4c35b1d7"
   },
   "rostering-my-shifts": {
     "skin": "web",
     "width": 800,
     "height": 1106,
-    "fingerprint": "eedc0a8241ca0264"
+    "fingerprint": "244a4d6cf332f6b5"
   },
   "rostering-native-checklist": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "174021edf4cca6c2"
+    "fingerprint": "63dfaf82d2406b18"
   },
   "rostering-native-my-availability": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "26553c72eda8b81e"
+    "fingerprint": "616fd473ebe538b6"
   },
   "rostering-native-my-calendar": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "cf4292ad1f7da979"
+    "fingerprint": "da171f90edb9042b"
   },
   "rostering-native-my-shifts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "01d513e8f94c01f6"
+    "fingerprint": "18dea5babe3268eb"
   },
   "rostering-native-offers": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "f3a6601cd69c02bd"
+    "fingerprint": "f63c05b7bda352f0"
   },
   "rostering-native-roster": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "5db12fc4dd544afd"
+    "fingerprint": "25ace04ef1af615c"
   },
   "rostering-offers": {
     "skin": "web",
     "width": 720,
     "height": 472,
-    "fingerprint": "b801fd3d79dffb4e"
+    "fingerprint": "67dffa09e34890ad"
   },
   "rostering-patterns": {
     "skin": "web",
     "width": 1280,
     "height": 598,
-    "fingerprint": "0a706d9a5a6ae396"
+    "fingerprint": "1e29b2207a1c1c94"
   },
   "rostering-pay": {
     "skin": "web",
     "width": 900,
     "height": 1310,
-    "fingerprint": "6b806133aa77c534"
+    "fingerprint": "725b80bbbfab960d"
   },
   "rostering-qualifications": {
     "skin": "web",
     "width": 900,
     "height": 462,
-    "fingerprint": "256ed866f8481dd9"
+    "fingerprint": "5157169b1a66cbf4"
   },
   "rostering-settings": {
     "skin": "web",
     "width": 1024,
     "height": 1041,
-    "fingerprint": "4358afcd8fb0fedf"
+    "fingerprint": "db67ad2a083cf365"
   },
   "rostering-time": {
     "skin": "web",
     "width": 1440,
     "height": 611,
-    "fingerprint": "ff11118f21098d00"
+    "fingerprint": "d2680e65876e3173"
   },
   "rostering-week": {
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "fbeca8d6392e7135"
+    "fingerprint": "95550cd090a30d8b"
   },
   "shop-basket": {
     "skin": "web",
     "width": 640,
     "height": 409,
-    "fingerprint": "c93520e1f2efd622"
+    "fingerprint": "265219fd51839f5f"
   },
   "shop-checkout": {
     "skin": "web",
     "width": 640,
     "height": 1098,
-    "fingerprint": "e79d92f1bf07d466"
+    "fingerprint": "bf458f7497f274dc"
   },
   "shop-item": {
     "skin": "web",
     "width": 900,
     "height": 539,
-    "fingerprint": "9c92d9a60420068c"
+    "fingerprint": "78c23cddae3185dd"
   },
   "shop-items": {
     "skin": "web",
     "width": 900,
     "height": 467,
-    "fingerprint": "f2d07a626110b7f8"
+    "fingerprint": "54ab5e5518cc7317"
   },
   "signage-control": {
     "skin": "web",
@@ -701,562 +701,532 @@
     "height": 1073,
     "fingerprint": "fb94845794e807a1"
   },
-  "stockkeeping-native-my-stock": {
-    "skin": "native",
-    "width": 390,
-    "height": 844,
-    "fingerprint": "5c97926824a7df6d"
-  },
-  "stockkeeping-native-parts": {
-    "skin": "native",
-    "width": 390,
-    "height": 844,
-    "fingerprint": "2e046a7bf20cf3ee"
-  },
-  "stockkeeping-native-stocktakes": {
-    "skin": "native",
-    "width": 390,
-    "height": 844,
-    "fingerprint": "a3a98f88458c4341"
-  },
-  "stockkeeping-stock": {
-    "skin": "web",
-    "width": 960,
-    "height": 605,
-    "fingerprint": "29467d33e0ed3635"
-  },
-  "stockkeeping-stocktakes": {
-    "skin": "web",
-    "width": 960,
-    "height": 383,
-    "fingerprint": "b33a783e3e6365db"
-  },
   "ticketing-checkout": {
     "skin": "web",
     "width": 560,
     "height": 561,
-    "fingerprint": "829923927de56ddd"
+    "fingerprint": "f4c54f5bb3ceb23d"
   },
   "ticketing-events": {
     "skin": "web",
     "width": 720,
     "height": 930,
-    "fingerprint": "a34a4457eec2e038"
+    "fingerprint": "cb41eedccff6f112"
   },
   "ticketing-my-tickets": {
     "skin": "web",
     "width": 640,
     "height": 532,
-    "fingerprint": "0a1961f310688b21"
+    "fingerprint": "b0a894ef21c58f9a"
   },
   "ticketing-native-my-tickets": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "0c3d0583d516544a"
+    "fingerprint": "57b1e5a09a990684"
   },
   "ticketing-native-scanner": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "27333d2a3dd83c6e"
+    "fingerprint": "f9d70ba83c83730b"
   },
   "ticketing-native-ticket": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "0a34e1e20190fd08"
+    "fingerprint": "27fff18adcc577ba"
   },
   "ticketing-order": {
     "skin": "web",
     "width": 640,
     "height": 240,
-    "fingerprint": "d0eaa0dd3eba15b1"
+    "fingerprint": "7721b7137befae40"
   },
   "ui-alert": {
     "skin": "web",
     "width": 520,
     "height": 250,
-    "fingerprint": "f9805f388a61c7e0"
+    "fingerprint": "f68469cc47792cac"
   },
   "ui-alert-dialog": {
     "skin": "web",
     "width": 640,
     "height": 432,
-    "fingerprint": "656ead289955049a"
+    "fingerprint": "ee81a3533669711e"
   },
   "ui-assistant-message": {
     "skin": "web",
     "width": 480,
     "height": 196,
-    "fingerprint": "502978ab291b22aa"
+    "fingerprint": "6c59ac8663cd9045"
   },
   "ui-at-width": {
     "skin": "web",
     "width": 480,
     "height": 94,
-    "fingerprint": "2808c34a575c3bdf"
+    "fingerprint": "08e98348a3e0ba76"
   },
   "ui-avatar": {
     "skin": "web",
     "width": 480,
     "height": 88,
-    "fingerprint": "bfe1b8c985de1bd1"
+    "fingerprint": "33d4f921cd6ae600"
   },
   "ui-badge": {
     "skin": "web",
     "width": 480,
     "height": 70,
-    "fingerprint": "de0967df98f43007"
+    "fingerprint": "0edf349e0bedba5b"
   },
   "ui-button": {
     "skin": "web",
     "width": 720,
     "height": 148,
-    "fingerprint": "60bef727bd0c5761"
+    "fingerprint": "a6ed8e0ce72933fc"
   },
   "ui-card": {
     "skin": "web",
     "width": 520,
     "height": 302,
-    "fingerprint": "7ea7c8b4abd0fb61"
+    "fingerprint": "1b43b15f375fe4b6"
   },
   "ui-checkbox": {
     "skin": "web",
     "width": 480,
     "height": 160,
-    "fingerprint": "78af5af8edf684b7"
+    "fingerprint": "d78f02ea1dddc325"
   },
   "ui-command": {
     "skin": "web",
     "width": 400,
     "height": 218,
-    "fingerprint": "1de7af3728bf8bc8"
+    "fingerprint": "5628db59d7a5add0"
   },
   "ui-contents": {
     "skin": "web",
     "width": 240,
     "height": 321,
-    "fingerprint": "e59d27d42abaf5b9"
+    "fingerprint": "35c527e0014e45be"
   },
   "ui-dialog": {
     "skin": "web",
     "width": 640,
     "height": 432,
-    "fingerprint": "f60acfb84017fd4d"
+    "fingerprint": "5640862a6c252b36"
   },
   "ui-dropdown-menu": {
     "skin": "web",
     "width": 320,
     "height": 288,
-    "fingerprint": "10860f14cd3de87a"
+    "fingerprint": "05da4a6d169fd760"
   },
   "ui-empty": {
     "skin": "web",
     "width": 560,
     "height": 288,
-    "fingerprint": "bfc3ee72d9d35568"
+    "fingerprint": "5a24c8e7bd0f4183"
   },
   "ui-empty-state": {
     "skin": "web",
     "width": 560,
     "height": 382,
-    "fingerprint": "a25a002ec4c14283"
+    "fingerprint": "763430a5c35a5463"
   },
   "ui-field": {
     "skin": "web",
     "width": 480,
     "height": 406,
-    "fingerprint": "50d961d9b07dc12c"
+    "fingerprint": "3cda1c2b9800b144"
   },
   "ui-inline-edit": {
     "skin": "web",
     "width": 480,
     "height": 220,
-    "fingerprint": "8c4bf53bd0b907f4"
+    "fingerprint": "7520e56809f6dfd6"
   },
   "ui-input": {
     "skin": "web",
     "width": 480,
     "height": 368,
-    "fingerprint": "d6fe2d93b471635d"
+    "fingerprint": "76f4506486a0e463"
   },
   "ui-item": {
     "skin": "web",
     "width": 560,
     "height": 278,
-    "fingerprint": "6bcfb8c508ba1d9b"
+    "fingerprint": "eb639aaaee0f5487"
   },
   "ui-item-sheet": {
     "skin": "web",
     "width": 640,
     "height": 528,
-    "fingerprint": "048c291fbe5b43eb"
+    "fingerprint": "bd7ef9bd90a22573"
   },
   "ui-kbd": {
     "skin": "web",
     "width": 480,
     "height": 68,
-    "fingerprint": "f5fb8a7466d00a2c"
+    "fingerprint": "57c21ae6265c9b0e"
   },
   "ui-label": {
     "skin": "web",
     "width": 480,
     "height": 178,
-    "fingerprint": "ae2b61f2510dccab"
+    "fingerprint": "f0a48fd50fd1a03f"
   },
   "ui-messages": {
     "skin": "web",
     "width": 480,
     "height": 342,
-    "fingerprint": "714e58c36578ea82"
+    "fingerprint": "45437ea08a2377ad"
   },
   "ui-option-card": {
     "skin": "web",
     "width": 480,
     "height": 243,
-    "fingerprint": "456692657e0226c9"
+    "fingerprint": "5e8d27b3c14991c7"
   },
   "ui-outline": {
     "skin": "web",
     "width": 640,
     "height": 454,
-    "fingerprint": "bf3331a901306e5a"
+    "fingerprint": "6f67fe98d6cfe4ba"
   },
   "ui-page-header": {
     "skin": "web",
     "width": 240,
     "height": 100,
-    "fingerprint": "19ac713f854cadd2"
+    "fingerprint": "d69df8e7b080d096"
   },
   "ui-page-layout": {
     "skin": "web",
     "width": 640,
     "height": 304,
-    "fingerprint": "ebd195f40fc29811"
+    "fingerprint": "c221be24c5dd7f66"
   },
   "ui-paper": {
     "skin": "web",
     "width": 640,
     "height": 412,
-    "fingerprint": "d07d8f2ff0b8c6f9"
+    "fingerprint": "c1086728a114b9f8"
   },
   "ui-party-card": {
     "skin": "web",
     "width": 480,
     "height": 220,
-    "fingerprint": "ff2488fbeb06a0e4"
+    "fingerprint": "87090e1b705f9575"
   },
   "ui-photo": {
     "skin": "web",
     "width": 480,
     "height": 196,
-    "fingerprint": "98e344a99ef0b8ad"
+    "fingerprint": "194e5664c3344446"
   },
   "ui-picker": {
     "skin": "web",
     "width": 480,
     "height": 232,
-    "fingerprint": "4cca75bb484beefc"
+    "fingerprint": "8daac27787d5a85f"
   },
   "ui-plan-grid": {
     "skin": "web",
     "width": 720,
     "height": 226,
-    "fingerprint": "bd0c7d57dfc51b0f"
+    "fingerprint": "4c3f52cbd5562fe1"
   },
   "ui-popover": {
     "skin": "web",
     "width": 360,
     "height": 272,
-    "fingerprint": "825e648a2207e235"
+    "fingerprint": "cef38189b457b195"
   },
   "ui-pressable": {
     "skin": "web",
     "width": 480,
     "height": 228,
-    "fingerprint": "0dae22435f275843"
+    "fingerprint": "7f493585f7322171"
   },
   "ui-queue": {
     "skin": "web",
     "width": 640,
     "height": 325,
-    "fingerprint": "af8aea81b8475b48"
+    "fingerprint": "b9ab3eb0fac89222"
   },
   "ui-radio-group": {
     "skin": "web",
     "width": 480,
     "height": 120,
-    "fingerprint": "ec5452f18029b23a"
+    "fingerprint": "30ba5c4d3a6853fa"
   },
   "ui-record": {
     "skin": "web",
     "width": 320,
     "height": 136,
-    "fingerprint": "ea6bdef0589956c7"
+    "fingerprint": "57bd03aa90007b07"
   },
   "ui-schedule": {
     "skin": "web",
     "width": 640,
     "height": 186,
-    "fingerprint": "582bebdf9c7762ff"
+    "fingerprint": "2a1dac965a0e3f5a"
   },
   "ui-search-select": {
     "skin": "web",
     "width": 400,
     "height": 336,
-    "fingerprint": "2d20ad2abf39c533"
+    "fingerprint": "3f069a03c84dde42"
   },
   "ui-select": {
     "skin": "web",
     "width": 480,
     "height": 496,
-    "fingerprint": "e934cd64fdbefa8c"
+    "fingerprint": "7e210b5ffccf66e6"
   },
   "ui-separator": {
     "skin": "web",
     "width": 480,
     "height": 174,
-    "fingerprint": "bb9f1f852496acdc"
+    "fingerprint": "bec0f7726dd304c0"
   },
   "ui-set-line": {
     "skin": "web",
     "width": 480,
     "height": 154,
-    "fingerprint": "8e288f75deb11179"
+    "fingerprint": "a2f193a47400cf8c"
   },
   "ui-setting-sentence": {
     "skin": "web",
     "width": 480,
     "height": 166,
-    "fingerprint": "3c0e2653666c76d9"
+    "fingerprint": "efa8dffcaf7d6cea"
   },
   "ui-sheet": {
     "skin": "web",
     "width": 640,
     "height": 528,
-    "fingerprint": "92d9fdbb8c146c13"
+    "fingerprint": "f36bae0e12a952d6"
   },
   "ui-side-dock": {
     "skin": "web",
     "width": 1280,
     "height": 432,
-    "fingerprint": "acfbe36587ddfaae"
+    "fingerprint": "31cd81b7558f8663"
   },
   "ui-side-panel": {
     "skin": "web",
     "width": 400,
     "height": 432,
-    "fingerprint": "1539c723c53b94bf"
+    "fingerprint": "b7c1c1bcaf39fda0"
   },
   "ui-sidebar": {
     "skin": "web",
     "width": 320,
     "height": 168,
-    "fingerprint": "87fef57992d8e9e3"
+    "fingerprint": "e9c197b04cdf7d4e"
   },
   "ui-skeleton": {
     "skin": "web",
     "width": 480,
     "height": 200,
-    "fingerprint": "82159cb5c17f8f6a"
+    "fingerprint": "0fc52d215aad3342"
   },
   "ui-spending-limit": {
     "skin": "web",
     "width": 480,
     "height": 324,
-    "fingerprint": "a270cd9cf6f7c82e"
+    "fingerprint": "cca65239cea6c12f"
   },
   "ui-status-step": {
     "skin": "web",
     "width": 480,
     "height": 167,
-    "fingerprint": "153bf8fa00995f2c"
+    "fingerprint": "dbbd7b433fad4c6c"
   },
   "ui-step-track": {
     "skin": "web",
     "width": 560,
     "height": 106,
-    "fingerprint": "10d630f3a5f7adfd"
+    "fingerprint": "1d0e1425eba393ad"
   },
   "ui-switch": {
     "skin": "web",
     "width": 480,
     "height": 134,
-    "fingerprint": "81c12e01c3c5ee9e"
+    "fingerprint": "45b8f6cc1f68a2d4"
   },
   "ui-table": {
     "skin": "web",
     "width": 640,
     "height": 281,
-    "fingerprint": "d76221bfc70b02b1"
+    "fingerprint": "8ff1713c12e4112d"
   },
   "ui-tabs": {
     "skin": "web",
     "width": 480,
     "height": 132,
-    "fingerprint": "138dac81d96263b3"
+    "fingerprint": "4f26c3e017d33187"
   },
   "ui-textarea": {
     "skin": "web",
     "width": 480,
     "height": 374,
-    "fingerprint": "c9d83ae098c7250c"
+    "fingerprint": "19552f4f4a984473"
   },
   "ui-timeline": {
     "skin": "web",
     "width": 480,
     "height": 282,
-    "fingerprint": "7ad0f68a44fabd0f"
+    "fingerprint": "4a8049eb728cc3e1"
   },
   "ui-to-check": {
     "skin": "web",
     "width": 560,
     "height": 216,
-    "fingerprint": "f878e233e5a27d32"
+    "fingerprint": "4fae93c7c26fa039"
   },
   "ui-today": {
     "skin": "web",
     "width": 640,
     "height": 230,
-    "fingerprint": "fcc70997e824e0b3"
+    "fingerprint": "49924bcbccbb8174"
   },
   "ui-toggle": {
     "skin": "web",
     "width": 480,
     "height": 128,
-    "fingerprint": "49ffdf599cceba14"
+    "fingerprint": "d86271714f0e6088"
   },
   "ui-toggle-group": {
     "skin": "web",
     "width": 480,
     "height": 240,
-    "fingerprint": "3a8fa937ee48fcaf"
+    "fingerprint": "fef4bf32ae7b0c65"
   },
   "ui-told-card": {
     "skin": "web",
     "width": 480,
     "height": 228,
-    "fingerprint": "ddfa90c2184d5fc2"
+    "fingerprint": "591d772b25b9b406"
   },
   "ui-tooltip": {
     "skin": "web",
     "width": 320,
     "height": 144,
-    "fingerprint": "f490dc206fc7cfe0"
+    "fingerprint": "e8510616f4357496"
   },
   "ui-wall": {
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "4f4d12fed1c4bc28"
+    "fingerprint": "74bf94967113ea08"
   },
   "ui-week": {
     "skin": "web",
     "width": 640,
     "height": 188,
-    "fingerprint": "c8ebed9442d96e46"
+    "fingerprint": "421681cbb66713c1"
   },
   "ui-weekly-times": {
     "skin": "web",
     "width": 440,
     "height": 308,
-    "fingerprint": "024ec3d963756f9b"
+    "fingerprint": "aeb6c7ee5f85db74"
   },
   "web-account": {
     "skin": "web",
     "width": 1024,
     "height": 5899,
-    "fingerprint": "24e7448102fa29cd"
+    "fingerprint": "7189d23f8d8040d9"
   },
   "web-account-attention": {
     "skin": "web",
     "width": 720,
     "height": 348,
-    "fingerprint": "49f284449ad22ea4"
+    "fingerprint": "e0224fa1d948d117"
   },
   "web-account-contact": {
     "skin": "web",
     "width": 720,
     "height": 1050,
-    "fingerprint": "441848ea54badb20"
+    "fingerprint": "eca99a3464c79ba1"
   },
   "web-account-delete": {
     "skin": "web",
     "width": 720,
     "height": 447,
-    "fingerprint": "b41eeb22e279380d"
+    "fingerprint": "5d43273898d15197"
   },
   "web-account-details": {
     "skin": "web",
     "width": 720,
     "height": 681,
-    "fingerprint": "df0bd519f6f15fe7"
+    "fingerprint": "f9baae26ddd96491"
   },
   "web-account-devices": {
     "skin": "web",
     "width": 720,
     "height": 368,
-    "fingerprint": "2905810d00e5a2b9"
+    "fingerprint": "a2d2579512c62f36"
   },
   "web-account-email": {
     "skin": "web",
     "width": 720,
     "height": 179,
-    "fingerprint": "923b146a1097d005"
+    "fingerprint": "2252b41dd547614d"
   },
   "web-account-family": {
     "skin": "web",
     "width": 720,
     "height": 160,
-    "fingerprint": "cb09722837374dcc"
+    "fingerprint": "cdce7e4e623915f1"
   },
   "web-account-orders": {
     "skin": "web",
     "width": 720,
     "height": 1070,
-    "fingerprint": "da8e0b0ba2bf1bd8"
+    "fingerprint": "e80ce4c1a92125f8"
   },
   "web-account-payment": {
     "skin": "web",
     "width": 720,
     "height": 116,
-    "fingerprint": "526bbc87ea9d4566"
+    "fingerprint": "f0a7e7430b124449"
   },
   "web-account-subscriptions": {
     "skin": "web",
     "width": 720,
     "height": 844,
-    "fingerprint": "6ad436a7b950987b"
+    "fingerprint": "264e79619f82c947"
   },
   "web-agree": {
     "skin": "web",
     "width": 720,
     "height": 855,
-    "fingerprint": "763ec38d8870093b"
+    "fingerprint": "d4dff55cdad89212"
   },
   "web-agreements-due": {
     "skin": "web",
     "width": 720,
     "height": 796,
-    "fingerprint": "362eca02ddfd181a"
+    "fingerprint": "8a1a1e549a1871f6"
   },
   "web-my-agreements": {
     "skin": "web",
     "width": 720,
     "height": 988,
-    "fingerprint": "828f8107e486c7d4"
+    "fingerprint": "4984c57b500aeb62"
   },
   "web-note-composer": {
     "skin": "web",
     "width": 640,
     "height": 780,
-    "fingerprint": "d5ca7aaf9cf02b5b"
+    "fingerprint": "dfe8ca4947c4ef7b"
   },
   "web-sign-in": {
     "skin": "web",
     "width": 440,
     "height": 163,
-    "fingerprint": "c10b9a51b802fed0"
+    "fingerprint": "67950788dce0fd1a"
   }
 }
