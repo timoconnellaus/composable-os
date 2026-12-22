@@ -107,6 +107,7 @@ function fleet(options: { record?: FleetReleaseRecord | null; operator?: Operato
           units: { [`cos-${name}-web.service`]: "active" },
           containers: { [`${name}-web`]: "Up 2 hours" },
           previous: true,
+          disk: { totalBytes: 20 * 1024 ** 3, freeBytes: 12 * 1024 ** 3 },
         });
       }
       return { stdout: "", code: 127 };
@@ -316,6 +317,7 @@ describe("cos fleet rollback and status", () => {
     const status = await fleetStatus(context, name);
     expect(status.release?.version).toBe("1.1.0");
     expect(status.box.units).toEqual({ [`cos-${name}-web.service`]: "active" });
+    expect(status.box.disk).toEqual({ totalBytes: 20 * 1024 ** 3, freeBytes: 12 * 1024 ** 3 });
     expect(status.backups.base).toBe("2026-12-15T01:00:00.000Z");
     expect(status.backups.dump).toBe("2026-12-14T02:00:00.000Z");
     expect(status.health.ok).toBe(true);

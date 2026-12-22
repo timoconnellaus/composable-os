@@ -75,6 +75,7 @@ import { pollIntegrationEvents } from "./automations/integration-events.ts";
 import { runAutomationCron } from "./automations/schedule.ts";
 import { type ChecksEnv, runChecks } from "./checks/sandbox.ts";
 import { inClientScope, provideRunnerClientScope } from "./client-scope.ts";
+import { answerCallback } from "./connections/callback-door.ts";
 import { connectionsOf, passInbound } from "./connections/client.ts";
 import { connectionsClient, startConnections } from "./connections/node.ts";
 import { Executor, type ExecutorOptions } from "./executor/executor.ts";
@@ -419,17 +420,30 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
   /**
    * A gatekeeper's request at the deployment's callback address (a many-client host's only, from
    * the app's binding). The gatekeepers are modules of the connections process (stage 73), whose
-   * state is in each client's schema: a callback here would need the client its state names, and
-   * that routing is not built (stage 73 step 8's deviation 5). Until it is, none answers here.
+   * state is in each client's schema, so the callback's signed state names its client (ADR 1600,
+   * connections/callback-door.ts): checked with that client's own secret, then answered by that
+   * client's gatekeeper, in its scope. Anything else is a plain 404.
    */
-  async gatekeeperCallback(_vendor: string, _request: Request): Promise<Response> {
+  async gatekeeperCallback(vendor: string, request: Request): Promise<Response> {
     if (
       !servesManyClients(this.env) ||
       !isRunnerCaller((this.ctx as { props?: unknown }).props, this.env)
     ) {
       throw new NoClientError("gatekeeperCallback is offered only to the host's own app");
     }
-    return new Response("Not found", { status: 404 });
+    return answerCallback<Env>(vendor, request, {
+      environmentOf: async (client) => {
+        try {
+          return await clientEnvironment(this.env, client);
+        } catch (error) {
+          // Not a client, or not served now: the door answers both the same.
+          if (error instanceof NoClientError) return null;
+          throw error;
+        }
+      },
+      fetchAs: (clientEnv, v, inner) =>
+        inClientScope(clientEnv, () => new ClientRunner(clientEnv).gatekeeperFetch(v, inner)),
+    });
   }
 
   /**

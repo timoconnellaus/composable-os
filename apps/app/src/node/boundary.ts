@@ -112,7 +112,7 @@ export async function runBoundaryCheck(
   if (!client) {
     throw new Error("No client of this fleet has a sandbox function yet: cos client add one first");
   }
-  const version = parts.versions[client];
+  const version = Object.hasOwn(parts.versions, client) ? parts.versions[client] : undefined;
   if (!version) {
     throw new Error(
       `${client} has no sandbox function in this release (it has ${clients.join(", ") || "none"})`,

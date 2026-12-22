@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
+import { CLIENT_ID_LENGTH } from "@composable-os/db/registry";
 import { describe, expect, it } from "vitest";
+import { CLIENT_ID_MAX } from "../src/deployment-contract.ts";
 import {
   DEPLOYMENT_CONTRACT,
   DEPLOYMENT_CONTRACT_SCHEMA_FILE,
@@ -173,6 +175,29 @@ describe("the deployment contract", () => {
     ).toEqual([
       "sandbox.functionPrefix must start with the fleet's name composable-staging (got other-sandbox)",
     ]);
+    // 34 characters: with the longest client id the function's name would be 65.
+    const longPrefix = "composable-staging-sandbox-abcdefg";
+    expect(
+      problemsOf({ ...staging, sandbox: { ...staging.sandbox, functionPrefix: longPrefix } }),
+    ).toEqual([
+      "sandbox.functionPrefix must be 33 characters at most, so that <functionPrefix>-<client> is a Lambda function name for the longest client id (got 34)",
+    ]);
+    expect(
+      problemsOf({
+        ...staging,
+        sandbox: { ...staging.sandbox, functionPrefix: longPrefix.slice(0, 33) },
+      }),
+    ).toEqual([]);
+    // A checks function under the prefix would have the name of a client's sandbox function.
+    expect(
+      problemsOf({
+        ...staging,
+        checks: { ...staging.checks, functionName: "composable-staging-sandbox-checks" },
+      }),
+    ).toEqual([
+      "checks.functionName must not start with composable-staging-sandbox-: that is where each client's sandbox function is named (got composable-staging-sandbox-checks)",
+    ]);
+    expect(CLIENT_ID_MAX).toBe(CLIENT_ID_LENGTH.max);
     expect(problemsOf({ ...staging, image: { repository: staging.checks.repository } })).toEqual([
       "image.repository and checks.repository must be two repositories",
     ]);

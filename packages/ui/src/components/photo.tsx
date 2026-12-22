@@ -9,6 +9,9 @@ export interface PhotoProps extends Omit<ComponentProps<"div">, "children"> {
   picture?: string;
   hasCaption?: boolean;
   caption?: string;
+  checkboxProps?: Partial<ComponentProps<typeof Checkbox>> & {
+    [key: `data-${string}`]: string | undefined;
+  };
   className?: string;
 }
 
@@ -18,6 +21,7 @@ export function Photo({
   picture,
   hasCaption = true,
   caption,
+  checkboxProps,
   className,
   ...props
 }: PhotoProps) {
@@ -35,9 +39,9 @@ export function Photo({
       >
         {pick !== "none" &&
           (pick === "picked" ? (
-            <Checkbox className="w-4 shrink-0 h-4" defaultChecked />
+            <Checkbox className="w-4 shrink-0 h-4" defaultChecked {...checkboxProps} />
           ) : (
-            <Checkbox className="w-4 shrink-0 h-4" />
+            <Checkbox className="w-4 shrink-0 h-4" {...checkboxProps} />
           ))}
       </div>
       {hasCaption && <span className="self-stretch text-xs text-muted-foreground">{caption}</span>}

@@ -78,3 +78,11 @@ porting them.
   client on Node, which is not built: the runner's `gatekeeperCallback` answers 404.
 - The UPSTREAMS.md erasure proposal (V4) has no vendored store left to reach: disconnecting a
   connection deletes its state, secrets and journal (`forgetConnection`).
+
+## Amended 2026-12-22 (issue #924, ADR 1600)
+
+The consequence that a provider's callback at `COS_CALLBACK_HOSTNAME` has no routing to its client
+is taken up by [ADR 1600](1600-a-callback-names-its-client-in-a-signed-state.md) (proposed): the
+callback's signed state names the client, and `gatekeeperCallback` hands it to that client's
+gatekeeper. On a host of many clients the calendar modules read the provider's app from the
+connections process's own settings.

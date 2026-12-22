@@ -422,7 +422,10 @@ client's id.
   `NATIVE_REDIRECT_URIS` is a registry setting, with `cos … import`'s loopback redirects always
   added (issue #879, ADR 0616's note of 2026-12-11). Gatekeeper callbacks arrive on the deployment's
   one callback hostname (`COS_CALLBACK_HOSTNAME`, `@composable-os/db/callbacks`), no client's;
-  the gatekeeper checks the state or endpoint against what that client's connection stored. The
+  the gatekeeper checks the state or endpoint against what that client's connection stored. An
+  OAuth return's state names its client with a MAC under that client's own derived secret
+  (`CALLBACK_STATE_SECRET`), which the runner's door checks before it hands the request to that
+  client's gatekeeper (`connections/callback-door.ts`, ADR 1600, proposed). The
   payments, text, inbound webhook and email-receiving gatekeepers hold one deployment's
   credentials or state for every account, so they are left out of every client's environment
   until each is made per client. Email sending is per client (ADR 0616, "Email sending per
@@ -952,7 +955,8 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   business only. The calendars (step 8, `connections/modules/calendar.ts`) are our own small
   read-only gatekeepers: OAuth with PKCE, the tokens sealed under the account, a refused refresh
   marks the connection expired until its person reconnects; each is offered only where the host
-  has its provider's app (`GOOGLE_CALENDAR_*`, `MICROSOFT_CALENDAR_*`). Gmail, Drive, Docs, Sheets,
+  has its provider's app (`GOOGLE_CALENDAR_*`, `MICROSOFT_CALENDAR_*`; on a host of many clients
+  the operator's one app, in the connections process's own settings, ADR 1600). Gmail, Drive, Docs, Sheets,
   Slides, Chat, BigQuery, Outlook mail, SharePoint and OneDrive went with the vendored Workers
   (decision 29). An inbound request passes through web
   unchanged; a verified event is stored with its id in one transaction with the `connection-event`
@@ -4168,7 +4172,12 @@ the page (`components/places/place-tabs.tsx`, links to today's routes, so URLs d
 list opened on a saved view by `?view=` applies that view), the approvals count on the place
 holding Approvals and the duplicates count on the place holding Duplicates, and no entry for the
 machinery (Assistant: the header's Ask AI; Automations, Trash, System status: their addresses and
-search; Installed features: Settings, all in Settings → Platform). The fixed-role shell draws the
+search; Installed features: Settings, all in Settings → Platform). Settings → Platform is the
+product's too ([ADR 1430](adr/1430-settings-platform-pages-from-the-product.md)): its 13 pages are
+written once (`PLATFORM_PAGES` in `products/src/platform-pages.ts`), a menu names the ones it shows
+(`menu.platform`; left out, all of them), `places.mine` gives them to an admin (`platform`) with
+the addresses a product leaves out (`platformLeftOut`, which search does not offer), and the
+settings page draws that answer. A page left out is hidden, never forbidden. The fixed-role shell draws the
 same places (`PlacesSidebar`, step 12): a coach's are the preset's coach menu, each holding only
 what the role may open and no record list, and the route guard opens only the routes its places
 give.
