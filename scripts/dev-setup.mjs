@@ -361,6 +361,14 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       readFileSync(join(root, "packs/shop", file), "utf8"),
     ]),
   );
+  // And Feedback (stage 98), which requires nothing, the same way: review mode's comments, for
+  // its e2e spec (its tools are testOnly, which a local host allows).
+  const feedback = Object.fromEntries(
+    ["index.ts", "tools.ts"].map((file) => [
+      file,
+      readFileSync(join(root, "packs/feedback", file), "utf8"),
+    ]),
+  );
   // And Stock (stage 105), which requires nothing, the same way, for its e2e spec.
   const stockkeeping = Object.fromEntries(
     ["index.ts", "tools.ts"].map((file) => [
@@ -404,6 +412,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
     "shop",
     "jobs",
     "stockkeeping",
+    "feedback",
   ];
   const { host } = await import("../hosts/active.ts");
   const { loadCatalogue } = await import("../packages/product/src/node.ts");
@@ -470,6 +479,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       { id: "knowledge", version: "0.1.0", optional: true, files: knowledge },
       { id: "shop", version: "0.1.0", optional: true, files: shop },
       { id: "stockkeeping", version: "0.1.0", optional: true, files: stockkeeping },
+      { id: "feedback", version: "0.1.0", optional: true, files: feedback },
       { id: "jobs", version: "0.1.0", optional: true, files: jobs },
     ].filter((extension) => asOrgExtension(extension.id)),
   });
