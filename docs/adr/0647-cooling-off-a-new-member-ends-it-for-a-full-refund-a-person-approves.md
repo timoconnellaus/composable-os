@@ -302,3 +302,18 @@ Where this ADR says D1, read the client's Postgres schema, which the host reache
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are. Costs once measured on D1 are held as statements and round trips
 (`meterDatabase()`); D1's rows-read counts are gone.
+
+## Amended 2026-12-22: an ask still being made is not asked again
+
+Rule A lets a person ask again, and each ask by a person has its own key. Two callers at the same
+instant (the member and staff, a button pressed twice) could therefore both reach the provider:
+when the first call's ask had committed and its answer was not in yet, the second read an open
+cooling off, counted itself as the next ask and sent `cool-off-2` beside `cool-off-1`. Nothing was
+refunded twice (refunds are owed per order), but the provider was asked twice and, with approvals
+on, two cancels could wait for a person.
+
+Now an ask written and not yet answered (`call_outcome` null; for staff finishing a lapsed one,
+`finish_state` `asked`) refuses any other ask for `COOL_OFF_SWEEP_AFTER_MS` (five minutes) from
+when it was written, with the conflict the row's unique key already gives when both write the
+first ask. After that wait an answer that never came is the sweep's, with the same key, and a
+person may ask again as before. The rule's other cases stand.
