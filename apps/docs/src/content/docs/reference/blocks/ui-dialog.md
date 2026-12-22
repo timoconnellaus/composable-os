@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add ui-dialog` |
 | Files | `dialog.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-utils](/reference/blocks/ui-utils/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | `lucide-react`, `radix-ui` |
 
 ## Operations it calls

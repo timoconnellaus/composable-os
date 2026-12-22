@@ -265,6 +265,8 @@ export const emailGatekeeper: Gatekeeper = {
     };
   },
 
+  configureReads: ["resourceUrl"],
+
   /** The mailbox configurator: the URL for a name, checked here. */
   async configure(account: AccountContext, pattern, method, args) {
     if (pattern !== mailboxPattern(account.baseUrl)) {

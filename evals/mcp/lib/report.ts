@@ -22,7 +22,7 @@ export interface Report {
   startedAt: string;
   finishedAt: string;
   model: string;
-  /** Where the model was reached, e.g. "Workers AI". */
+  /** Where the model was reached, e.g. "Amazon Bedrock". */
   provider: string;
   params: ModelParams;
   baseUrl: string;

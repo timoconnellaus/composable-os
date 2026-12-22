@@ -251,6 +251,33 @@ describe("board data", () => {
     expect(tasks.groups.every((g) => g.sum === null)).toBe(true);
   });
 
+  // Issue #914: a GROUP BY with no ORDER BY gave the groups in the hash table's order, which
+  // follows the planner's estimate of how many there are, so it moved once the table was analysed.
+  it("gives record.groups in one order, by value, records without one last", async () => {
+    const org = await invoke("organisation.create", { name: unique("Order") }, context(alice));
+    for (const status of ["planned", null, "done", "active", "planned"] as const) {
+      await invoke(
+        "record.create",
+        {
+          object: project,
+          values: { name: unique("P"), status, budget: 1, spent: 1, organisation: org.id },
+        },
+        context(alice),
+      );
+    }
+    const input = {
+      object: project,
+      groupBy: "status",
+      sumField: "budget",
+      filter: { field: "organisation", op: "eq", value: org.id },
+    } as const;
+    const order = async () =>
+      (await invoke("record.groups", input, context(alice))).groups.map((g) => g.value);
+    expect(await order()).toEqual(["active", "done", "planned", null]);
+    await rawSql.run(`ANALYZE x_${ext}_project`);
+    expect(await order()).toEqual(["active", "done", "planned", null]);
+  });
+
   it("returns core fields from record.list when asked for", async () => {
     const task = await invoke(
       "task.create",

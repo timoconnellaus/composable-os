@@ -379,6 +379,17 @@ describe("the Trash (ADR 0863)", () => {
     }
   });
 
+  // The host joins the item's name and the pack's suffix as they are ("Floor matsfault" before).
+  it('a reported fault left untitled is named after its item: "Floor mats fault"', async () => {
+    const id = await newItem("Floor mats");
+    const { faultId } = await run<{ faultId: string }>(
+      "x.equipment.reportFaultOnly",
+      { itemId: id, description: "Torn at one corner", severity: "worn" },
+      staff(member),
+    );
+    expect((await get(FAULT, faultId)).values.title).toBe("Floor mats fault");
+  });
+
   it("an open fault is a manager's to Trash; a closed one anyone's", async () => {
     const id = await newItem("Probe sauna");
     const { faultId } = await run<{ faultId: string }>(
