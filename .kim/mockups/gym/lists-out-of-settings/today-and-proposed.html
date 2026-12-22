@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The gym's lists: today and proposed</title>
+<style>
+  :root { --ink:#16181d; --mute:#6b7280; --line:#e5e7eb; --bg:#f6f7f9; --card:#fff; --move:#1f6f4a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); padding:20px 24px 32px; }
+  h1 { font-size:20px; margin:0 0 16px; }
+  .cols { display:grid; grid-template-columns:1fr 1.3fr; gap:24px; align-items:start; }
+  @media (max-width:900px) { .cols { grid-template-columns:1fr; } body { padding:16px; } }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:0 0 8px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .sec { margin-bottom:16px; }
+  .sec:last-child { margin-bottom:0; }
+  .sec h3 { margin:0 0 6px; font-size:15px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chips span { border:1px solid var(--line); border-radius:6px; padding:4px 9px; background:#fafafa; font-size:13px; }
+  .chips span.m { border-color:var(--move); color:var(--move); font-weight:600; }
+  .path { color:var(--mute); font-size:13px; margin:0 0 6px; }
+  .key { margin:14px 0 0; font-size:13px; color:var(--mute); }
+  .key b { color:var(--move); }
+</style>
+</head>
+<body>
+<h1>Class types, rooms, coaches, plans and passes: today and proposed</h1>
+<div class="cols">
+  <div>
+    <h2>Today</h2>
+    <div class="panel" data-name="today">
+      <div class="sec"><h3>Settings, under Classes</h3>
+        <div class="chips"><span class="m">Class types</span><span class="m">Rooms</span><span class="m">Coaches</span><span>Closures</span><span>Services</span><span>Booking rules</span></div>
+      </div>
+      <div class="sec"><h3>Settings, under Members</h3>
+        <div class="chips"><span class="m">Membership plans</span><span class="m">Pass types</span></div>
+      </div>
+    </div>
+    <p class="key"><b>Green</b> moves. The rest stays where it is.</p>
+  </div>
+  <div>
+    <h2>Proposed</h2>
+    <div class="panel" data-name="proposed">
+      <div class="sec"><h3>Classes</h3>
+        <p class="path">Weekly classes has three tabs.</p>
+        <div class="chips"><span>Weekly classes</span><span class="m">Class types</span><span class="m">Rooms</span></div>
+      </div>
+      <div class="sec"><h3>Team</h3>
+        <p class="path">Coaches is a page of its own.</p>
+        <div class="chips"><span>Home</span><span>Roster</span><span>Time off</span><span>Pay</span><span class="m">Coaches</span></div>
+      </div>
+      <div class="sec"><h3>Members</h3>
+        <p class="path">Plans and passes is a third tab.</p>
+        <div class="chips"><span>People</span><span>Memberships</span><span class="m">Plans and passes</span></div>
+      </div>
+      <div class="sec"><h3>Class settings</h3>
+        <p class="path">Rules only.</p>
+        <div class="chips"><span>Booking rules</span><span>Closures</span><span>Services</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

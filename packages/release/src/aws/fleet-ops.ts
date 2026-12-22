@@ -8,7 +8,13 @@ import {
   sandboxFunctionName,
 } from "../deployment-contract.ts";
 import { healthSmoke } from "../update.ts";
-import { type FleetSettings, rollbackScript, sandboxVersionsScript, statusScript } from "./box.ts";
+import {
+  type BoxDisk,
+  type FleetSettings,
+  rollbackScript,
+  sandboxVersionsScript,
+  statusScript,
+} from "./box.ts";
 import {
   type AwsFleetContext,
   boxFailure,
@@ -239,14 +245,20 @@ export interface FleetStatus {
   region: string;
   release: FleetReleaseRecord | null;
   settings: FleetSettings | null;
-  box: { units: Record<string, string>; containers: Record<string, string>; previous: boolean };
+  box: {
+    units: Record<string, string>;
+    containers: Record<string, string>;
+    previous: boolean;
+    /** The box's root disk; absent when the box did not say (a release before issue #927's). */
+    disk?: BoxDisk | null;
+  };
   backups: { base: string | null; dump: string | null; error?: string };
   health: { ok: boolean; detail: string };
 }
 
 /**
  * `cos fleet status`: the parameter, `/<name>/release`, each process's unit and container on the
- * box, the last base backup and nightly dump in the backup bucket, and the health check through
+ * box and its root disk's free space, the last base backup and nightly dump in the backup bucket, and the health check through
  * CloudFront. Reads only.
  */
 export async function fleetStatus(context: AwsFleetContext, name: string): Promise<FleetStatus> {
@@ -261,6 +273,7 @@ export async function fleetStatus(context: AwsFleetContext, name: string): Promi
     units: Record<string, string>;
     containers: Record<string, string>;
     previous: boolean;
+    disk?: BoxDisk | null;
   }>(clients.ssm, deployment, "status", statusScript(name), 60);
   if (!result) throw boxFailure("status", run);
   let backups: FleetStatus["backups"];

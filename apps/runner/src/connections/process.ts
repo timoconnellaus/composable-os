@@ -176,7 +176,7 @@ export class ConnectionsProcess {
       case "supportedResources":
         return on((h) => h.supportedResources());
       case "configure":
-        return on((h) => h.configure(i.pattern, i.method, i.args ?? []));
+        return on((h) => h.configure(i.pattern, i.method, i.args ?? [], i.readsOnly === true));
       case "call":
         return on((h) =>
           h.call({ resource: i.resource, method: i.method, args: i.args ?? [], caller: i.caller }),
