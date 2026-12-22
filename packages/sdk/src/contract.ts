@@ -1915,6 +1915,13 @@ export interface ScreenSpec {
    */
   writes?: readonly string[];
   /**
+   * Other packs whose hooks the screen is given, each as the prop named for the pack (Jobs'
+   * schedule reads the roster: `uses: ["rostering"]`), over the same client as its own. Nothing
+   * is opened by it: the host decides every call as it does any other, and `opens` and `writes`
+   * stay this pack's. The screen is listed only where every pack named is installed (ADR 1385).
+   */
+  uses?: readonly string[];
+  /**
    * A record screen: a tab on this object's record page (one of this pack's objects, `person` or
    * `organisation`), given the record's id as the prop `as`. With `place` too, it is also listed
    * in the menu, opened without a record: its block then chooses one itself.

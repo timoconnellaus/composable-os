@@ -4154,7 +4154,7 @@ export interface CoreStaffGuardTable {
 export interface CoreStaffHoursTable {
   id: string;
   account_id: string;
-  kind: "weekly" | "extra";
+  kind: "weekly" | "extra" | "day";
   weekdays: ColumnType<string | null, string | null | undefined, string | null>;
   start_time: ColumnType<TimeOfDay | null, TimeOfDay | null | undefined, TimeOfDay | null>;
   end_time: ColumnType<TimeOfDay | null, TimeOfDay | null | undefined, TimeOfDay | null>;
@@ -4166,6 +4166,7 @@ export interface CoreStaffHoursTable {
   only_for: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   set_by: string;
   set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  break_minutes: Generated<number>;
 }
 
 export interface CoreStaffNotWorkedTable {

@@ -162,6 +162,8 @@ export function myScreens(
   rows: readonly { id: string; manifest: string }[],
 ): MyScreen[] {
   if (!built) return [];
+  // A screen that reads other packs (`uses`, ADR 1385) is listed only where each is installed.
+  const installed = new Set(rows.map((row) => row.id));
   const screens: MyScreen[] = [];
   for (const [key, screen] of Object.entries(CORE_SCREENS)) {
     const ops = screen.opens.map((name) => coreOperationNamed(name));
@@ -190,6 +192,7 @@ export function myScreens(
       const manifest = inProductWords(stored);
       for (const [key, screen] of Object.entries(manifest.screens ?? {})) {
         if (!mayOpenScreen(manifest, screen, user, rights)) continue;
+        if (!(screen.uses ?? []).every((pack) => installed.has(pack))) continue;
         theirs.push({
           pack: row.id,
           key,

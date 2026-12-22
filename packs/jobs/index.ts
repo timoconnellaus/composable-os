@@ -38,22 +38,37 @@
 // notes wait for a field only some staff read (ADR 0756).
 // Lines are `billable` (step 8, ADR 0757): stage 35's invoices take approved lines, once.
 import { adopt, adoptAlongside, archetypes, defineExtension } from "@composable-os/sdk";
+import { SETTINGS } from "./settings.ts";
 import {
   addLine,
   addMaterial,
+  addPriceListLine,
   approveLine,
   approveVariation,
   assignCrew,
+  assignCrewTeam,
+  bookDays,
   bookVisit,
   CREW,
+  CREW_MEMBER,
+  CREW_TEAM,
   cancelVisit,
+  clockIn,
+  clockOut,
+  crewDays,
   declineVariation,
+  draftLabour,
   editLine,
   enquire,
   exportUnbilled,
+  followQuote,
   JOB,
+  jobPrice,
+  jobQuote,
   jobSummary,
+  jobTime,
   LINE,
+  MANAGE,
   markDone,
   markMissed,
   markOnSite,
@@ -61,18 +76,24 @@ import {
   moveVisit,
   myJob,
   myVisits,
+  ORDER,
   PLACE,
+  PRICE,
   PRICES,
+  priceJob,
   proposeVariation,
+  quoteFor,
   recordAcceptance,
   removeCrew,
   SITE,
+  setPricing,
   startApproval,
   startSignOff,
   unbilled,
   VARIATION,
   VISIT,
   VISIT_TYPE,
+  visitsToArrange,
   voidLine,
   withdrawVariation,
   writeWorkDone,
@@ -172,6 +193,9 @@ const crew = adoptAlongside(scheduled, {
         // Its title names the customer's job: other staff see the visit type on the roster.
         private: true,
       },
+      // Time recorded on a visit is against the person's place on it, and counts to the
+      // visit's job (stage 58 step 7): a visit moved to another job takes its time with it.
+      workedOn: { live: PLACE_LIVE, title: "title", readers: MANAGE, partOf: "visit.job" },
       checklists: {
         template: "visitType.checklist",
         who: "staff",
@@ -239,20 +263,20 @@ const setup = adoptAlongside(staged, {
     board: {
       key: "jobsBoard",
       label: "Jobs board",
-      cardFields: ["customer", "site", "owner", "billing"],
+      cardFields: ["customer", "site", "owner", "billing", "urgent"],
       sort: { field: "updatedAt", direction: "desc" },
     },
     open: {
       key: "openJobs",
       label: "Open jobs",
       sort: { field: "updatedAt", direction: "desc" },
-      columns: ["title", "stage", "customer", "site", "owner", "billing"],
+      columns: ["title", "urgent", "stage", "customer", "site", "owner", "billing"],
     },
     mine: {
       key: "myJobs",
       label: "My jobs",
       sort: { field: "updatedAt", direction: "desc" },
-      columns: ["title", "stage", "customer", "site", "billing"],
+      columns: ["title", "urgent", "stage", "customer", "site", "billing"],
     },
   },
 });
@@ -278,6 +302,22 @@ export default defineExtension({
       "agreement.record.acceptances",
       // The client's name and phone on the crew's day (myVisits).
       "record.contacts",
+      // The call-out fee and what it includes (priceJob, jobPrice), from Jobs' own settings.
+      "extensionSettings.list",
+      // A job's quote is core's (stage 104 step 5): found by what it is about and read, never
+      // written, sent or decided here. A person who may write quotes does that in core.
+      "quote.get",
+      "quote.list",
+      // Which of the business's tax rates a line's tax code names (quoteFor).
+      "invoice.settings.get",
+      // Time on a job (stage 104 step 10): stage 58's time entries, through the Jobs seam.
+      "staffing.time.clockIn",
+      "staffing.time.clockOut",
+      "staffing.time.forRecord",
+      // A crew follows its people's hours (stage 104 step 8, ADR 1389): who works the day a
+      // visit is booked for, in the organisation's zone.
+      "staffing.hours.list",
+      "staffing.me",
     ],
     modules: ["ops"],
   },
@@ -324,6 +364,9 @@ export default defineExtension({
         "its pipeline. Charged at a fixed price (the accepted estimate and approved variations) " +
         "or by the time and materials used.",
       place: { key: "jobs", order: 30 },
+      // Time is recorded against a job while its stage is open (stage 58 step 7); whoever
+      // manages jobs reads it. The job keeps no hours of its own.
+      workedOn: { live: ["open"], title: "title", readers: MANAGE },
       // The customer signs the finished work off (stage 39 step 4, ADR 0753): asked for each job,
       // on the business's phone (whoever is there for them) or by their link. It covers what was
       // done, where and when, and the changes they approved: no prices, no lines.
@@ -398,6 +441,49 @@ export default defineExtension({
             { value: "time_and_materials", label: "Time and materials" },
           ],
         },
+        // How the job is priced (stage 104 step 2). Set by enquire and setPricing, which keep
+        // `billing` in step with it (pricing.ts, BILLING_OF): call-out then by the hour is time
+        // and materials, a fixed price and a quote are fixed. Empty on a plain project and on a
+        // job made before this field, which `billing` alone describes.
+        pricing: {
+          type: "select",
+          label: "Priced by",
+          readOnly: true,
+          description:
+            "The call-out fee then the hourly rate, the type of work's fixed price, or a quote " +
+            "first. Starts as the type of work's own way; the office changes it on one job " +
+            "with setPricing.",
+          options: [
+            { value: "callout", label: "Call-out, then by the hour" },
+            { value: "fixed", label: "Fixed price" },
+            { value: "quote", label: "Quote first" },
+          ],
+        },
+        workType: {
+          type: "relation",
+          label: "Type of work",
+          to: "jobs.visittype",
+          readOnly: true,
+          description:
+            "What the job is, from the price list: it gives the way the job is priced and, at " +
+            "a fixed price, the price. Set by enquire and setPricing.",
+        },
+        outOfHours: {
+          type: "boolean",
+          label: "Out of hours",
+          readOnly: true,
+          description:
+            "The work is done out of hours: its call-out is the out-of-hours one where the " +
+            "business has out-of-hours prices. Set by enquire and setPricing.",
+        },
+        urgent: {
+          type: "boolean",
+          label: "Urgent",
+          default: false,
+          description:
+            "First in its group in every list of jobs, and marked for the crew. The office " +
+            "sets it when the job is taken or at any time after.",
+        },
         defaultRate: {
           type: "relation",
           label: "Default rate",
@@ -466,6 +552,10 @@ export default defineExtension({
         "stage",
         "status",
         "billing",
+        "pricing",
+        "workType",
+        "outOfHours",
+        "urgent",
         "defaultRate",
         "owner",
         "description",
@@ -570,6 +660,29 @@ export default defineExtension({
           description: "Ticked off by each person on a visit of this type (a safety check).",
           personApproves: true,
         },
+        // The price list (stage 104 step 1): how work of this type is priced. No price is kept
+        // here, because a crew account reads visit types; a fixed price is its own record
+        // (`price`), which a crew account does not read.
+        pricing: {
+          type: "select",
+          label: "Priced by",
+          default: "callout",
+          description:
+            "How a job of this type is priced unless the office changes it on the job: the " +
+            "call-out fee then the hourly rate, the type's fixed price, or a quote first.",
+          options: [
+            { value: "callout", label: "Call-out, then by the hour" },
+            { value: "fixed", label: "Fixed price" },
+            { value: "quote", label: "Quote first" },
+          ],
+        },
+        doneBy: {
+          type: "text",
+          label: "Done by",
+          description:
+            "Who does it, where it takes a licence or a ticket (Gasfitter). Words only: who is " +
+            "qualified for a visit type is kept with the roster.",
+        },
       },
       seed: {
         siteVisit: { name: "Site visit", defaultMinutes: 60 },
@@ -620,6 +733,21 @@ export default defineExtension({
             { value: "cancelled", label: "Cancelled", color: "gray" },
           ],
         },
+        wholeDay: {
+          type: "boolean",
+          label: "A whole day",
+          readOnly: true,
+          description:
+            "Booked for the working day, not a window: the schedule draws it across the day.",
+        },
+        span: {
+          type: "text",
+          label: "Booked together",
+          readOnly: true,
+          description:
+            "Shared by the visits of one booking over several days (set by bookDays): the " +
+            "schedule draws them as one bar. Each day can still be moved or cancelled alone.",
+        },
         requestKey: {
           type: "text",
           label: "Request key",
@@ -649,12 +777,12 @@ export default defineExtension({
             tools: ["markMissed"],
             final: true,
           },
-          // bookVisit cancels a visit it just made when its crew cannot all be on it.
+          // bookVisit and bookDays cancel a visit they just made when its crew cannot all be on it.
           {
             from: VISIT_OPEN,
             to: "cancelled",
             by: ["host"],
-            tools: ["cancelVisit", "bookVisit"],
+            tools: ["cancelVisit", "bookVisit", "bookDays"],
             final: true,
           },
         ],
@@ -669,6 +797,8 @@ export default defineExtension({
         "arrivalWindow",
         "crewNotes",
         "state",
+        "wholeDay",
+        "span",
         "requestKey",
       ],
     }),
@@ -759,6 +889,40 @@ export default defineExtension({
         },
         recordedBy: { type: "user", label: "Recorded by", readOnly: true },
         recordedByName: { type: "text", label: "Recorded by (name)", readOnly: true },
+        // A labour line drafted from approved time (draftLabour, ADR 1384): whose time, how
+        // much and at which rate. The entries themselves are the line's jobs.labourtime records.
+        worker: {
+          type: "user",
+          label: "Whose time",
+          readOnly: true,
+          description: "On a labour line made from recorded time: the person who worked it.",
+        },
+        minutes: {
+          type: "number",
+          label: "Minutes",
+          readOnly: true,
+          min: 0,
+          max: 6_000_000,
+          description:
+            "On a labour line made from recorded time: the approved minutes it stands for.",
+        },
+        coveredMinutes: {
+          type: "number",
+          label: "Minutes the call-out covers",
+          readOnly: true,
+          min: 0,
+          max: 6_000_000,
+          description:
+            "On a labour line made from recorded time, on a job priced by call-out: the minutes " +
+            "of it the call-out fee includes for this person, left out of the hours charged.",
+        },
+        rate: {
+          type: "relation",
+          label: "Rate",
+          to: "jobs.rate",
+          readOnly: true,
+          description: "On a labour line made from recorded time: the rate it was priced at.",
+        },
         invoice: {
           type: "text",
           label: "Invoice",
@@ -977,6 +1141,202 @@ export default defineExtension({
         ],
       },
     },
+    // A type of work's fixed price (stage 104 step 1): one price a visit type, in the price list.
+    // Its own object and not a field of the visit type, which a crew account reads: the host
+    // hides by object, and no price reaches the crew.
+    price: {
+      label: "Fixed price",
+      plural: "Fixed prices",
+      icon: "tag",
+      titleField: "name",
+      byHand: { label: "New fixed price", fields: ["name", "visitType", "amount"] },
+      description:
+        "The price of a type of work that is charged at a fixed price (a gas appliance " +
+        "service, a ceiling fan install): one price for each visit type.",
+      navigation: "settings",
+      place: { key: "jobs" },
+      fields: {
+        name: {
+          type: "text",
+          label: "Name",
+          required: true,
+          description: "What is priced: usually the type of work's own name.",
+        },
+        visitType: {
+          type: "relation",
+          label: "Type of work",
+          to: "jobs.visittype",
+          required: true,
+        },
+        amount: {
+          type: "currency",
+          label: "Price",
+          required: true,
+          min: 0,
+          max: 10_000_000,
+          description: "In the base currency, before tax.",
+        },
+      },
+      unique: [{ fields: ["visitType"] }],
+    },
+    order: {
+      label: "Work order",
+      plural: "Work orders",
+      icon: "clipboard-list",
+      titleField: "title",
+      titleDefault: { from: ["job"], suffix: "work order" },
+      description:
+        "What another business sent when it ordered a job (an agency, a strata manager, a " +
+        "builder): its own number for the work and the most it lets be spent without asking. " +
+        "One for a job. The business itself is the job's organisation, and its people are the " +
+        "job's parties. The crew does not read it.",
+      // On its job's page, not a list in the menu.
+      fields: {
+        title: { type: "text", label: "Title" },
+        job: { type: "relation", label: "Job", to: "jobs.job", required: true },
+        number: {
+          type: "text",
+          label: "Their number",
+          description: "The ordering business's own reference, quoted on the invoice.",
+        },
+        spendingLimit: {
+          type: "currency",
+          label: "Spending limit",
+          min: 0,
+          max: 10_000_000,
+          description:
+            "The most the work may cost before the ordering business is asked, in the base " +
+            "currency, before tax. Empty: it gave none.",
+        },
+        received: {
+          type: "select",
+          label: "How it came",
+          options: [
+            { value: "typed", label: "Typed in" },
+            { value: "phone", label: "By phone" },
+            { value: "email", label: "By email" },
+          ],
+          default: "typed",
+        },
+      },
+      unique: [{ fields: ["job"] }],
+    },
+    crewteam: {
+      label: "Crew",
+      plural: "Crews",
+      icon: "truck",
+      titleField: "name",
+      byHand: { label: "New crew", fields: ["name"] },
+      description:
+        "The people who usually go out together, named for their vehicle (Van 2) or, for " +
+        "someone who works alone, for the person. The schedule has a row for each. A visit is " +
+        "still booked to people: a crew only says who is offered together.",
+      navigation: "settings",
+      place: { key: "jobs" },
+      fields: {
+        name: {
+          type: "text",
+          label: "Name",
+          required: true,
+          description: "What the office calls it: the vehicle, or the person.",
+        },
+        vehicle: {
+          type: "text",
+          label: "Vehicle",
+          description: "Its registration or what it is, when the name does not say.",
+        },
+        sort: {
+          type: "number",
+          label: "Order",
+          min: 0,
+          max: 10_000,
+          description: "Where its row sits on the schedule: lowest first, then by name.",
+        },
+      },
+      unique: [{ fields: ["name"] }],
+    },
+    crewmember: {
+      label: "Crew member",
+      plural: "Crew members",
+      icon: "user",
+      titleField: "title",
+      titleDefault: { from: ["crew"], suffix: "member" },
+      byHand: { label: "Add to a crew", fields: ["crew", "staff", "lead"] },
+      description:
+        "One person usually on a crew. A person is usually on one crew; the one who leads it " +
+        "is who the customer deals with on the day.",
+      navigation: "settings",
+      place: { key: "jobs" },
+      fields: {
+        title: { type: "text", label: "Title" },
+        crew: { type: "relation", label: "Crew", to: "jobs.crewteam", required: true },
+        staff: { type: "user", label: "Who", required: true },
+        lead: {
+          type: "boolean",
+          label: "Leads the crew",
+          description: "Leads each visit the crew is booked on.",
+        },
+        rate: {
+          type: "relation",
+          label: "Usual rate",
+          to: "jobs.rate",
+          description:
+            "The rate this person's time on a job is charged at (Standard, Apprentice). Left " +
+            "empty, the job's default rate is used.",
+        },
+      },
+      unique: [{ fields: ["staff"] }],
+      indexes: [["crew"]],
+    },
+    // The approved time a labour line stands for, one record an entry (stage 104 step 10, ADR
+    // 1384): an entry is on one live labour line at a time, refused by the database, so nobody's
+    // hours are charged twice. Made by draftLabour, released when its line is voided.
+    labourtime: {
+      label: "Time on a labour line",
+      plural: "Time on labour lines",
+      icon: "clock",
+      titleField: "entry",
+      description:
+        "One approved time entry a labour line stands for. An entry is on one labour line at a " +
+        "time; voiding the line frees it to be put on another.",
+      navigation: "none",
+      fields: {
+        entry: {
+          type: "text",
+          label: "Time entry",
+          readOnly: true,
+          description: "The time entry's id (the host keeps the entry itself).",
+        },
+        line: { type: "relation", label: "Labour line", to: "jobs.line", readOnly: true },
+        worker: { type: "user", label: "Whose time", readOnly: true },
+        minutes: { type: "number", label: "Minutes", readOnly: true, min: 0, max: 100_000 },
+        state: {
+          type: "select",
+          label: "State",
+          default: "counted",
+          options: [
+            { value: "counted", label: "On the line", color: "green" },
+            { value: "released", label: "Released", color: "gray" },
+          ],
+        },
+      },
+      indexes: [["line", "state"]],
+      unique: [{ fields: ["entry"], states: ["counted"] }],
+      states: {
+        field: "state",
+        initial: "counted",
+        create: { requires: ["entry", "line", "minutes"] },
+        moves: [
+          {
+            from: "counted",
+            to: "released",
+            by: ["host"],
+            tools: ["voidLine", "draftLabour"],
+            final: true,
+          },
+        ],
+      },
+    },
     rate: {
       label: "Rate",
       plural: "Rates",
@@ -1051,6 +1411,19 @@ export default defineExtension({
       },
       order: 10,
     },
+    jobOrder: {
+      label: "Work order",
+      on: JOB,
+      tab: "order",
+      view: {
+        type: "table",
+        object: ORDER,
+        relation: "job",
+        columns: ["number", "spendingLimit", "received"],
+        sort: { field: "createdAt", direction: "asc" },
+      },
+      order: 15,
+    },
     jobLines: {
       label: "Lines",
       on: JOB,
@@ -1086,6 +1459,32 @@ export default defineExtension({
         object: PLACE,
         relation: "visit",
         columns: ["staff", "lead", "state"],
+        sort: { field: "createdAt", direction: "asc" },
+      },
+      order: 10,
+    },
+    crewMembers: {
+      label: "Members",
+      on: CREW_TEAM,
+      tab: "members",
+      view: {
+        type: "table",
+        object: CREW_MEMBER,
+        relation: "crew",
+        columns: ["staff", "lead"],
+        sort: { field: "createdAt", direction: "asc" },
+      },
+      order: 10,
+    },
+    visitTypePrice: {
+      label: "Fixed price",
+      on: VISIT_TYPE,
+      tab: "price",
+      view: {
+        type: "table",
+        object: PRICE,
+        relation: "visitType",
+        columns: ["name", "amount"],
         sort: { field: "createdAt", direction: "asc" },
       },
       order: 10,
@@ -1131,15 +1530,20 @@ export default defineExtension({
     },
   },
   settingsPlace: "jobs",
-  settings: setup.settings,
+  // The pipeline a new job goes in (the staged archetype's), then how a trade business works
+  // (stage 104 step 1, settings.ts).
+  settings: { ...setup.settings, ...SETTINGS },
   tools: {
     enquire,
     jobSummary,
     recordAcceptance,
     bookVisit,
+    bookDays,
+    crewDays,
     moveVisit,
     cancelVisit,
     assignCrew,
+    assignCrewTeam,
     removeCrew,
     myVisits,
     myJob,
@@ -1152,6 +1556,17 @@ export default defineExtension({
     editLine,
     approveLine,
     voidLine,
+    setPricing,
+    priceJob,
+    jobPrice,
+    addPriceListLine,
+    quoteFor,
+    jobQuote,
+    followQuote,
+    clockIn,
+    clockOut,
+    jobTime,
+    draftLabour,
     proposeVariation,
     approveVariation,
     declineVariation,
@@ -1159,6 +1574,7 @@ export default defineExtension({
     writeWorkDone,
     startApproval,
     startSignOff,
+    visitsToArrange,
     unbilled,
     exportUnbilled,
   },
@@ -1166,6 +1582,18 @@ export default defineExtension({
   // list, the open jobs by stage. Gated by the office's read of a job (jobSummary, staff who manage
   // jobs); the host refuses anything else the screen asks.
   screens: {
+    // The office's schedule (stage 104 step 7): the week by crew, with booking and moving. The
+    // week is the roster's, so the screen is given Rostering's hooks too and is listed only where
+    // Rostering is installed (`uses`, ADR 1385). Gated by booking and moving a visit.
+    schedule: {
+      label: "Schedule",
+      block: "jobs-schedule",
+      export: "Schedule",
+      width: "wide",
+      place: { key: "jobs", order: 3 },
+      opens: ["bookVisit", "moveVisit"],
+      uses: ["rostering"],
+    },
     workOrders: {
       label: "Work orders",
       block: "jobs-work-orders",

@@ -1,0 +1,60 @@
+{
+  "name": "Set Liam's TAFE day",
+  "description": "Liam's Thursday starts as only not worked: the office opens his usual hours, adds TAFE as the reason, and the week then shows him at TAFE.",
+  "before": [
+    {
+      "click": "css:[data-jump=\"hoursbefore\"]"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 5000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 5500
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 6000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 2000
+    },
+    {
+      "press": "PageDown",
+      "pause": 3500
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 3000
+    },
+    {
+      "press": "PageDown",
+      "pause": 5000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 6000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 6500
+    }
+  ],
+  "video": {
+    "seconds": 50.1,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-22T06:24:47.756Z",
+    "flow": "eef9071b4e08e60e549deb9dbd5d1e1b70501dd7fe1a9bb9bf232a7c07f20b50",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/walkthrough/12-the-team.html": "2969de614ce7960e730bc9c41ecef914cdf45a761d542f4cf4021a72adefefcd"
+    }
+  }
+}

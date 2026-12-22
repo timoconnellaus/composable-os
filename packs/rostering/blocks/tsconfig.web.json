@@ -17,6 +17,7 @@
   "include": [
     "rostering-week/*.tsx",
     "rostering-patterns/*.tsx",
+    "rostering-hours/*.tsx",
     "rostering-qualifications/*.tsx",
     "rostering-away/*.tsx",
     "rostering-pay/*.tsx",

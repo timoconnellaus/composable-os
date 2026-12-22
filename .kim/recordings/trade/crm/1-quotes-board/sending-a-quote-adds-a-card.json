@@ -1,0 +1,49 @@
+{
+  "name": "Sending a quote adds a card",
+  "description": "Jo sends Ruby Chen's quote from the job, and Ruby appears on the Quotes board at Quote sent; the job says where its card is and opens it.",
+  "steps": [
+    {
+      "wait": 2000
+    },
+    {
+      "click": "css:[data-jump='job']",
+      "pause": 2500
+    },
+    {
+      "click": "Send quote",
+      "pause": 3500
+    },
+    {
+      "click": "css:[data-name='open card']",
+      "pause": 6000
+    },
+    {
+      "press": "Escape",
+      "pause": 4000
+    }
+  ],
+  "video": {
+    "seconds": 23.7,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-22T06:53:53.512Z",
+    "flow": "1d445dc32031eb7d6683b2aaec0900aa1c02e910865d35ead74b98ad73f0caba",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crm/1-quotes-board.html": "28fef775689739722188c2a712da23c1a8c6b5599cc362e8f23c091e3d2c8c08",
+      "mockups/trade/crm/board-quiet.css": "869c5c406daff63f6ad32bd78d9b5630f5e60ca46f7bcbc4d0e615c221257f7d",
+      "mockups/trade/crm/board.js": "b54e4dd69ebd6d1a6d1d5e59dcfd8f6efddffa442106b3afb8192055512f5998",
+      "mockups/trade/crm/crm.css": "7107f08a425e582144619dd92ebbd54cad91ba3b5565be510b273e6453aa9fbe",
+      "mockups/trade/crm/crm.js": "6fddb0f44397127430153e72cfb602dd8d8c07a22ba89f016074f7d24685151c",
+      "mockups/trade/crm/kit.js": "06d44ff019c90c1769498139a710aefde9e4b0bbd8294356c5ad070ca132fb47",
+      "mockups/trade/crm/marsh.js": "f0ab198b8cea0c3c0bb970c360644893deaa955f44ef59b5b520663bdb2f70c5",
+      "mockups/trade/crm/message-icons.js": "15f46e6858be4f6cd06165623250e43ce5b1869ac907cb4b314b46320a9192f6",
+      "mockups/trade/crm/message-writer.css": "cb81e9de1727a0f9d88add45ff3ebda1959c5047dd73d3b744d534776a4ea350",
+      "mockups/trade/crm/message-writer.js": "4617fdec6f7767f5a5c34e827425f46bb2a39b8e62f7b91097eceef317e61645",
+      "mockups/trade/crm/messages.css": "16b869df2bd0b9157e624157792af3078b88c2c15d152dea7d47ee651d39ec10",
+      "mockups/trade/crm/trade.css": "33bb927981ce937fc4915acd10350b193fd157583c0cf0077fc6fd3cbb141fc6"
+    }
+  }
+}

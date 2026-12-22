@@ -150,7 +150,8 @@ duplicates and recent activity.
 Settings by slice: Classes (streams, class types, rooms, coaches, closures, services), Members (plans, pass
 types), Online (courses), Events (ticket types), Shop (delivery), Team (duties, sections), Website
 (categories, help topics). Rostering's own Team settings screen (the trades' page) is left out:
-a gym sets Rostering on Settings, under Team.
+a gym sets Rostering on Settings, under Team. Rostering's Hours screen (usual hours, ADR 1389) is left
+out too: a gym fills shifts on the Roster.
 
 ## Theme
 

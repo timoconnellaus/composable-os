@@ -219,37 +219,37 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "d59720c4c118d8b9"
+    "fingerprint": "dbc80997154a3010"
   },
   "jobs-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "b08a6fdf80ca88b7"
+    "fingerprint": "19e3c8d33bd85a2b"
   },
   "jobs-parts": {
     "skin": "web",
     "width": 640,
     "height": 366,
-    "fingerprint": "d5d437bc9371c627"
+    "fingerprint": "c92bc8149b14ef57"
   },
   "jobs-schedule": {
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "51bccc5e3c216e20"
+    "fingerprint": "34c251cb26e9eab9"
   },
   "jobs-texts": {
     "skin": "web",
     "width": 900,
     "height": 604,
-    "fingerprint": "5dd73e13fad4b245"
+    "fingerprint": "94b1aac9e63348bc"
   },
   "jobs-work-orders": {
     "skin": "web",
     "width": 1024,
-    "height": 432,
-    "fingerprint": "465a79e40f8cc49f"
+    "height": 495,
+    "fingerprint": "c06eb266409cb61b"
   },
   "knowledge-help-centre": {
     "skin": "web",
@@ -561,121 +561,127 @@
     "skin": "web",
     "width": 800,
     "height": 1059,
-    "fingerprint": "215939be54d06ead"
+    "fingerprint": "7f5361daf25707b6"
   },
   "rostering-checklist": {
     "skin": "web",
     "width": 720,
     "height": 984,
-    "fingerprint": "baffb08fd830ee35"
+    "fingerprint": "aa5c743622e1c655"
   },
   "rostering-checklists": {
     "skin": "web",
     "width": 800,
     "height": 1786,
-    "fingerprint": "490468e4fbe68875"
+    "fingerprint": "754cd9bda88681c9"
   },
   "rostering-home": {
     "skin": "web",
     "width": 1440,
     "height": 1045,
-    "fingerprint": "a416b231e6554046"
+    "fingerprint": "6f610b3119bb34a1"
+  },
+  "rostering-hours": {
+    "skin": "web",
+    "width": 1280,
+    "height": 694,
+    "fingerprint": "8a1b86162a07002a"
   },
   "rostering-my-availability": {
     "skin": "web",
     "width": 800,
     "height": 868,
-    "fingerprint": "940e5d196903f3b2"
+    "fingerprint": "f4091b2d17eefbec"
   },
   "rostering-my-calendar": {
     "skin": "web",
     "width": 720,
     "height": 365,
-    "fingerprint": "0f20bfef017c9b05"
+    "fingerprint": "f01fbbcee0720ef6"
   },
   "rostering-my-shifts": {
     "skin": "web",
     "width": 800,
     "height": 1106,
-    "fingerprint": "6e59ec409b463275"
+    "fingerprint": "4069979ba0ad5712"
   },
   "rostering-native-checklist": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "49e3b9f2af70157b"
+    "fingerprint": "b69eaa79b77be3dc"
   },
   "rostering-native-my-availability": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "43d125bb1b23af91"
+    "fingerprint": "ab37f9747ee33369"
   },
   "rostering-native-my-calendar": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "475ff18b0914a13b"
+    "fingerprint": "596b8d78f6c37dec"
   },
   "rostering-native-my-shifts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "4f5d3dbc471bacfa"
+    "fingerprint": "d3700024134259bc"
   },
   "rostering-native-offers": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "3d1536c1307eb900"
+    "fingerprint": "2dd2e586dc23b2c3"
   },
   "rostering-native-roster": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "09c5cea9e8b0d411"
+    "fingerprint": "c6d3a04c2e2e6f94"
   },
   "rostering-offers": {
     "skin": "web",
     "width": 720,
     "height": 472,
-    "fingerprint": "c9985dd4f31dac90"
+    "fingerprint": "1d5d10ba3cf4733f"
   },
   "rostering-patterns": {
     "skin": "web",
     "width": 1280,
     "height": 598,
-    "fingerprint": "f0b3b5a36580486d"
+    "fingerprint": "1ac6e50e1006c572"
   },
   "rostering-pay": {
     "skin": "web",
     "width": 900,
     "height": 1310,
-    "fingerprint": "e9279391011dc15d"
+    "fingerprint": "2c899a50bbda494e"
   },
   "rostering-qualifications": {
     "skin": "web",
     "width": 900,
     "height": 462,
-    "fingerprint": "2be0edba5d32bf80"
+    "fingerprint": "a32eedb592376e8e"
   },
   "rostering-settings": {
     "skin": "web",
     "width": 1024,
     "height": 1041,
-    "fingerprint": "99faf01724326066"
+    "fingerprint": "9d1fe42ddfdceec0"
   },
   "rostering-time": {
     "skin": "web",
     "width": 1440,
     "height": 611,
-    "fingerprint": "f450ffb1a4c73a30"
+    "fingerprint": "4c904810d984bbef"
   },
   "rostering-week": {
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "91da098a10d377ab"
+    "fingerprint": "8412a9f02e331041"
   },
   "shop-basket": {
     "skin": "web",

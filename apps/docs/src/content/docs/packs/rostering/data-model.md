@@ -257,6 +257,47 @@ One dated duty shift: made by a duty series, or a one-off. Its person works it; 
 
 </details>
 
+## Day not worked (`rostering.dayoff`)
+
+A weekday someone does not usually work, and the reason when one was given (TAFE, training, a rostered day off). Set in the person's usual hours.
+
+|  |  |
+| --- | --- |
+| Plural | Days not worked |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique) |
+| Indexes | `staff` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `staff` | `user` | Person | yes |   |   |
+| `weekday` | `select` | Day | yes | one of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` |   |
+| `reason` | `select` | Reason | yes | one of `tafe`, `training`, `rdo`, `other` |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "staff",
+        "weekday"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
 ## Views
 
 | View | Object | Label |
