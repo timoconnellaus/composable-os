@@ -23,7 +23,7 @@
     "seconds": 14.4,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-21T20:15:40.721Z",
+    "recordedAt": "2026-12-22T01:07:55.922Z",
     "flow": "72ad8b19d14fd56cb5b8447a0321673b6cb6fd14dd180429496369fb511b3077",
     "files": {
       "mockups/shared/assets/1f2221347f717451.jpg": "1f2221347f717451a090a1064253794e1791349bfe61b0bbe42d2e436dc79bf6",
@@ -32,7 +32,7 @@
       "mockups/shared/assets/9de77fec4f941009.jpg": "9de77fec4f941009ae9a4bdee733e54643f3dbbcee9f5604941b91d63f0ae573",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/06-job-report-and-invoice.html": "ab14ca973c872ee39932cd3141a6878125706af833de17d01a09e9263ba9cca9"
+      "mockups/trade/walkthrough/06-job-report-and-invoice.html": "3c089cfe4ce014851a317386d3df449f098bb4e98988be437a289183a2f5ccdc"
     }
   }
 }

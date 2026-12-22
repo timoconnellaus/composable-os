@@ -145,7 +145,7 @@ export function customerJobs() {
   const list = first.parentElement;
   const like = H.row("Replace the kitchen tap");
   const red = H.other("work-orders/work-orders").querySelector("span.text-destructive");
-  const groups = [
+  const groups = window.JOBS ?? [
     ["New enquiries", [
       ["Sewer backing up in the back yard", "Hui Min Tan", "27 Terry Street, Tempe", "Rang today 8:40 am", "Call-out, then by the hour", "Urgent"],
       ["Replace the kitchen tap", "Karen Whitfield", "22 Frederick Street, Ashfield", "Rang Mon 4:55 pm", "Fixed price, $285.00"],
@@ -393,3 +393,335 @@ export function quotedJob() {
     ["2 earlier jobs here", "1 earlier job here"],
   ]);
 }
+
+// ---- Flow 13 ----
+
+// Jobs settings with the choices a business of any trade makes: its trade and its word for the
+// people who do the work, whether other businesses order work from it, quotes, and out-of-hours prices.
+export function jobsSettingsForEveryTrade() {
+  const section = (title) => [...document.querySelectorAll("h2")].find((h) => H.norm(h.textContent) === title).parentElement;
+  const sentenceLike = H.up(H.el("A visit's window is"), (x) => x.className.includes("py-1"));
+  const switchLike = H.up(H.el("Text them again when the plumber is on the way."), (x) => x.className.includes("py-1"));
+  const sentence = (before, value, after = "") => {
+    const r = sentenceLike.cloneNode(true);
+    H.put("A visit's window is", before, r);
+    for (const v of r.querySelectorAll("[data-slot=select-value]")) {
+      v.textContent = value;
+      v.parentElement.style.width = "auto";
+    }
+    const tail = H.el("long.", r);
+    if (after) tail.textContent = after;
+    else tail.remove();
+    return r;
+  };
+  const toggle = (words, note) => {
+    const r = switchLike.cloneNode(true);
+    H.put("Text them again when the plumber is on the way.", words, r);
+    if (note) {
+      const n = H.el("The text gives the day, the window and the plumber's name.").cloneNode(true);
+      n.textContent = note;
+      r.append(n);
+    }
+    return r;
+  };
+  const make = (title, rows) => {
+    const sec = section("Visits").cloneNode(true);
+    sec.querySelector("h2").textContent = title;
+    sec.children[1].replaceChildren(...rows);
+    return sec;
+  };
+  section("Work orders").before(
+    make("The business", [sentence("Our trade is", "Plumbing and gas"), sentence("The person who does the work is called a", "plumber")]),
+  );
+  section("Work orders").children[1].prepend(toggle("Other businesses order work from us.", "Agencies, by work order. Strata managers, builders and insurers can be added."));
+  section("Visits").children[1].prepend(sentence("First ask for a time by", "text"));
+  section("Job reports and invoices").before(
+    make("Quotes", [
+      sentence("A quote is valid for", "30 days"),
+      sentence("Ask for a deposit of", "10%", "when a quote is accepted."),
+      toggle("A bigger job can be paid in stages, set on its quote."),
+      toggle("Work that is not on the quote waits until the customer accepts it."),
+    ]),
+  );
+  section("Prices").children[1].append(
+    sentence("Out of hours, the call-out costs", "$180.00"),
+    sentence("Out of hours, a plumber's labour costs", "$165.00", "an hour."),
+    sentence("Out of hours is", "after 5 pm, weekends and public holidays"),
+  );
+}
+
+// A business with no work from agencies: an electrician. No Work orders tab, one list called Jobs.
+export function electricianRows() {
+  window.JOBS = [
+    ["New enquiries", [
+      ["Power out in half the house", "Greg Hollis", "12 Wattle Street, Bexley", "Rang today 7:15 am", "Call-out, then by the hour", "Urgent"],
+      ["Fit two ceiling fans", "Mei Ling Chow", "4/9 Harrow Road, Kogarah", "Web form Mon", "Fixed price, $390.00"],
+    ]],
+    ["To quote", [["Switchboard upgrade and safety switches", "Paul Sorensen", "31 Queen Victoria Street, Bexley", "Kim looked Mon", "Quote to write"]]],
+    ["Quote sent", [["Wire the granny flat", "Tania Haddad", "18 Forest Road, Arncliffe", "Sent Thu 3 Dec, opened", "$6,930.00, no answer yet"]]],
+    ["To book", [["Car charger in the garage", "Arjun Mehta", "7 Gloucester Road, Hurstville", "Accepted Mon", "$1,980.00, deposit paid"]]],
+    ["Visit booked", [["Downlights through the house, 22", "Sophie Brandt", "55 Stoney Creek Road, Bexley", "Thu 10 and Fri 11 Dec", "$2,640.00, deposit paid"]]],
+    ["Work done, to invoice", [
+      ["Oven circuit replaced", "Luca Ferraro", "2 Bayview Street, Arncliffe", "Work done Mon by Kim", "$318.00, by the hour"],
+      ["Smoke alarms tested, 4", "Carss Park Preschool", "80 Carwar Avenue, Carss Park", "Work done Mon by Ali", "$220.00, fixed price"],
+    ]],
+  ];
+}
+export function jobsWithoutWorkOrders() {
+  const strip = H.up(document.querySelector("[data-slot=tabs]"), (x) => x.tagName === "NAV" || x.className.includes("border-b"));
+  strip.remove();
+  H.puts([["Marsh Plumbing & Gas", "Bright Spark Electrical"], ["Jo Marsh", "Kim Tran"], ["JM", "KT"]]);
+  for (const b of document.querySelectorAll("[data-slot=sidebar-menu-button]")) {
+    if (H.norm(b.textContent) === "Work orders") H.put("Work orders", "Jobs", b);
+    if (H.norm(b.textContent) === "Properties") b.remove();
+  }
+  for (const h of document.querySelectorAll("[data-page-title]")) h.textContent = "Jobs";
+  H.put("New customer job", "New job");
+}
+
+// ---- Flow 2 ----
+
+// Booking whole days for a bigger job: the same panel, with days where the window was.
+export function bookDays() {
+  const sheet = document.querySelector("[data-slot=item-sheet]");
+  const grace = H.el("Grace O'Neill", sheet);
+  const told = H.up(H.el("Nadia Haddad", sheet), (x) => x.parentElement.contains(grace));
+  told.remove();
+  H.puts(
+    [
+      ["Book a visit for Grace O'Neill", "Book days for Fiona Walsh"],
+      ["104 Illawarra Road, Marrickville \u00b7 Leak under the bathroom vanity \u00b7 Cooks River M\u20112284", "33 Albert Street, Petersham \u00b7 Bathroom renovation, plumbing \u00b7 stage 2 of 3"],
+      ["Plumbing repair", "Bathroom fit-off"],
+      ["Window", "Days"],
+      ["Thu 10 Dec, 12 to 2 pm", "Thu 10 and Fri 11 Dec"],
+      ["Grace agreed this by text today at 8:41 am.", "Agreed by text on Mon."],
+      ["At this address then for M\u20112270, replace shower head and arm. M\u20112284 joins that visit: 45 min more.", "Did the rough-in here on Mon. Free both days."],
+      ["Free from 1:41 pm, after 101 Denison Road, Dulwich Hill. A second visit to this address that day.", "Free on Fri. 4 visits on Thu would have to move."],
+      ["Free from 1:47 pm, after 90 Liverpool Road, Ashfield. A second visit to this address that day.", "Free both days."],
+      ["45 min", "2 days"],
+      ["Grace O'Neill", "Fiona Walsh"],
+      ["Tenant \u00b7 text to 0447 555 126", "Customer \u00b7 text to 0402 555 671"],
+      ["Hi Grace, you're booked: Marsh Plumbing & Gas will come Thu 10 Dec between 12 and 2 pm and fix the leak under your bathroom vanity in the same visit as the shower head. Your plumber will text when they are on the way. Reply here if you need to change it.", "Hi Fiona, you're booked: Marsh Plumbing & Gas will be at 33 Albert Street on Thu 10 and Fri 11 Dec, from 7 am each day, to fit off the bathroom. Reply here if you need to change it."],
+      ["Book visit and tell Grace and Nadia", "Book 2 days and tell Fiona"],
+    ],
+    sheet,
+  );
+}
+
+// ---- Flow 6 ----
+
+// The last invoice of a quoted job: the quote's lines, with the deposit already paid taken off.
+export function quotedInvoice() {
+  H.group("Invoices ready to send").parentElement.remove();
+  H.puts([
+    ["Running toilet, inlet valve replaced", "Hot water unit replaced with a heat pump"],
+    ["17 Albermarle Street \u00b7 Inner West WO\u201148152", "8 Cecily Street, Lilyfield \u00b7 Dimitri Kostas, customer"],
+    ["$214.50, within the $300 limit", "$4,158.00 after the deposit"],
+    ["accounts@innerwest.example, copy to Hannah Lim", "dimitri.kostas@example.com, with a text to 0418 555 233"],
+    ["Spending limit on WO\u201148152", "Quote Q\u20110214"],
+    ["$300. This invoice is $85.50 under it. The job report went to Hannah Lim on Fri 4 Dec.", "$4,620.00, accepted Wed 9 Dec. No variations. The deposit of $462.00 was paid by card the same day."],
+    ["INV\u20111042 \u00b7 8 December 2026", "INV\u20111049 \u00b7 15 December 2026"],
+    ["Agency's work order", "Quote"],
+    ["Call-out and first half hour", "Heat pump hot water unit, 250 L"],
+    ["$95.00", "$3,150.00"],
+    ["30 minutes at $110.00 an hour", "6 hours at $110.00 an hour"],
+    ["$55.00", "$660.00"],
+    ["Cistern inlet valve", "Tempering valve and fittings"],
+    ["1 at $38.00", "1 at $210.00"],
+    ["$38.00", "$210.00"],
+    ["Flexi hose 300 mm", "Take away the old unit"],
+    ["1 at $7.00", "1 at $180.00"],
+    ["$7.00", "$180.00"],
+    ["$195.00", "$4,200.00"],
+    ["$19.50", "$420.00"],
+    ["$214.50", "$4,620.00"],
+    ["Send invoice to Inner West Property Co", "Send invoice to Dimitri Kostas"],
+  ]);
+  const dd = (dt) => H.el(dt).parentElement.querySelector("dd");
+  dd("Bill to").textContent = "Dimitri Kostas\n8 Cecily Street\nLilyfield NSW 2040";
+  dd("Quote").textContent = "Q\u20110214\nAccepted 9 December 2026";
+  dd("Property").textContent = "8 Cecily Street\nLilyfield";
+  dd("Work done").textContent = "Mon 14 Dec 2026\nSam Okafor\nGas hot water unit replaced with a 250 L heat pump";
+  const subtotal = H.up(H.el("Subtotal"), (x) => x.className.includes("self-stretch") && x.querySelector(".text-right") && x.className.includes("flex-col"));
+  const total = H.up(H.el("Total, including GST"), (x) => x.parentElement === subtotal.parentElement);
+  const paid = subtotal.cloneNode(true);
+  H.puts([["Subtotal", "Deposit paid 9 December 2026"], ["$4,200.00", "$462.00"]], paid);
+  const owing = total.cloneNode(true);
+  H.puts([["Total, including GST", "To pay"], ["$4,620.00", "$4,158.00"]], owing);
+  total.after(paid, owing);
+  const terms = H.all("Due 7 January 2027, 30 days from the invoice date. Pay by bank transfer to Marsh Plumbing & Gas, BSB 062 000, account 1234 5678, quoting INV\u20111042.")[0];
+  terms.textContent = "Due 29 December 2026, 14 days from the invoice date. Pay by card from the link in the email, or by bank transfer to Marsh Plumbing & Gas, BSB 062 000, account 1234 5678, quoting INV\u20111049.";
+}
+
+// ---- Every form ----
+
+// The rule the owner asked for on 22 December, the same on every form (it matches the gym CRM
+// mock-ups, where the rule is being written down for all products): each field says "required" or
+// "optional" in small grey words beside its label, and a person who is added has a First name
+// (required) and a Last name (optional), never one Name field.
+//   need:   { label: "required" | "optional" | "none" }, the one list for every form
+//   people: [{ field: the one name field's label, title: the words over the two names, titleNeed?, pair?: [label, label] }]
+//           pair puts two fields side by side after the names, to keep the form's height.
+export function formMarks(spec) {
+  const mark = (label, need) => {
+    const s = document.createElement("span");
+    s.className = "text-xs text-muted-foreground";
+    s.style.fontWeight = "400";
+    s.textContent = need;
+    label.append(s);
+  };
+  const labels = (words) => [...document.querySelectorAll("[data-slot=field-label]")].filter((l) => H.norm(l.firstChild?.nodeValue ?? l.textContent) === words);
+  const over = spec.pages?.[spec.src] ?? {};
+  const needs = { ...spec.need, ...over.need };
+  for (const person of spec.people ?? []) {
+    const optional = (over.optionalPeople ?? []).includes(person.field);
+    for (const label of labels(person.field)) {
+      const field = label.closest("[data-slot=field]");
+      // A person picked from a list is not being added: that field keeps its one label.
+      if (!field.querySelector("input[data-slot=input]")) continue;
+      const row = field.parentElement;
+      const twoCol = row.children.length === 2 && row.className.includes("gap-3") && !row.className.includes("flex-col");
+      const first = field;
+      const last = field.cloneNode(true);
+      const setLabel = (f, words, need) => {
+        const l = f.querySelector("[data-slot=field-label]");
+        l.textContent = words;
+        mark(l, need);
+        const input = f.querySelector("input");
+        const id = `${input.id || "person"}-${words.replace(" ", "-").toLowerCase()}`;
+        input.id = id;
+        l.setAttribute("for", id);
+        input.setAttribute("placeholder", "");
+      };
+      const whole = (first.querySelector("input").getAttribute("value") || "").trim();
+      // The family name is the last word: "Hui Min Tan" is Hui Min, then Tan.
+      const cut = whole.lastIndexOf(" ");
+      setLabel(first, "First name", optional ? "optional" : "required");
+      setLabel(last, "Last name", "optional");
+      first.querySelector("input").setAttribute("value", cut < 0 ? whole : whole.slice(0, cut));
+      last.querySelector("input").setAttribute("value", cut < 0 ? "" : whole.slice(cut + 1));
+      const title = label.cloneNode(false);
+      title.removeAttribute("for");
+      title.textContent = person.title;
+      title.dataset.people = "";
+      const names = document.createElement("div");
+      names.className = "flex gap-3 items-start self-stretch";
+      for (const f of [first, last]) f.className = f.className.replace("self-stretch", "min-w-0 flex-1").replace(/\bw-full\b(?= flex-col)/, "w-full");
+      const block = document.createElement("div");
+      block.className = "flex flex-col gap-1.5 self-stretch";
+      if (twoCol) {
+        const other = [...row.children].find((c) => c !== field);
+        row.before(block);
+        names.append(first, last);
+        block.append(title, names);
+        other.className = other.className.replace("min-w-0 flex-1", "self-stretch");
+        row.replaceWith(other);
+        block.after(other);
+      } else {
+        field.before(block);
+        names.append(first, last);
+        block.append(title, names);
+      }
+      if (person.pair) {
+        const [a, b] = person.pair.map((words) => labels(words)[0].closest("[data-slot=field]"));
+        const pair = document.createElement("div");
+        pair.className = "flex gap-3 items-start self-stretch";
+        a.before(pair);
+        for (const f of [a, b]) {
+          f.className = f.className.replace("self-stretch", "min-w-0 flex-1");
+          pair.append(f);
+        }
+      }
+    }
+  }
+  // Every label left on the page is marked from the one list, so the same field reads the same
+  // on every form. A label the list does not know stops the build.
+  for (const l of document.querySelectorAll("[data-slot=field-label]")) {
+    if (l.querySelector("span.text-xs")) continue;
+    const words = H.norm(l.textContent);
+    if ("people" in l.dataset) continue;
+    const need = needs[words] ?? Object.entries(needs).find(([k]) => (k.endsWith("*") && words.startsWith(k.slice(0, -1))) || (k.startsWith("*") && words.endsWith(k.slice(1))))?.[1];
+    if (!need) throw new Error(`no required or optional mark for the field "${words}"`);
+    if (need !== "none") mark(l, need);
+  }
+  // Two fields side by side whose label no longer fits on one line go one under the other.
+  for (const l of document.querySelectorAll("[data-slot=field-label]")) {
+    const row = l.closest("[data-slot=field]")?.parentElement;
+    if (!row || row.children.length !== 2 || !/\bflex\b/.test(row.className) || row.className.includes("flex-col")) continue;
+    if (l.offsetHeight === 0 || l.offsetHeight < 30) continue;
+    row.className = row.className.replace("items-start", "") + " flex-col";
+    for (const f of row.children) f.className = f.className.replace("min-w-0 flex-1", "self-stretch");
+  }
+}
+
+// What every field on every form says. "*" at the end matches a label that starts that way.
+export const FORMS = {
+  people: [
+    { field: "Tenant", title: "Tenant" },
+    { field: "Customer", title: "Customer" },
+    { field: "Property manager", title: "Property manager" },
+    { field: "Landlord", title: "Landlord" },
+  ],
+  need: {
+    // A work order
+    Agency: "required",
+    "Property manager": "optional",
+    "Agency's number": "optional",
+    Property: "required",
+    "What is wrong": "required",
+    "Tenant's mobile": "required",
+    "Spending limit": "optional",
+    // A customer job
+    Mobile: "required",
+    Address: "required",
+    "The work": "required",
+    "Type of work": "required",
+    Price: "required",
+    // Arranging a time and booking
+    "Time to offer": "required",
+    "Second time to offer": "optional",
+    Window: "required",
+    Days: "required",
+    Length: "required",
+    "*'s mobile": "required",
+    Reason: "required",
+    // Over the limit, the report, getting paid
+    "Amount to approve": "required",
+    "What to tell *": "required",
+    Recommendations: "optional",
+    "Amount paid": "required",
+    "Date paid": "required",
+    "How it was paid": "required",
+    // An agency, a property
+    "Agency name": "required",
+    Suburb: "optional",
+    "Payment terms": "required",
+    "Usual spending limit": "required",
+    "Accounts email": "required",
+    "Property manager's mobile": "optional",
+    "Property manager's email": "required",
+    "Getting in": "optional",
+    // Stock
+    From: "required",
+    To: "required",
+    Part: "required",
+    "How many": "required",
+    "Place to count": "required",
+    "Counted by": "required",
+    // The team
+    Who: "required",
+    Day: "required",
+    Starts: "required",
+    Finishes: "required",
+    "Unpaid break": "optional",
+    Where: "optional",
+    Kind: "required",
+    "First day": "required",
+    "Last day": "required",
+    Cover: "optional",
+  },
+  // A property can be the owner's own home, so nobody on it has to be named.
+  pages: {
+    "properties/new-property": { optionalPeople: ["Landlord", "Tenant"], need: { Agency: "optional", "Tenant's mobile": "optional" } },
+  },
+};

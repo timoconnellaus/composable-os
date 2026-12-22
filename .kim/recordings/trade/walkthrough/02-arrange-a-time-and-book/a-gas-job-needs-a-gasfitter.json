@@ -14,14 +14,14 @@
     "seconds": 12.1,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-21T20:07:48.938Z",
+    "recordedAt": "2026-12-22T00:52:23.632Z",
     "flow": "4078623e2b97d69dfd22bb90814c61d5355427cada41d19a434ef92ff1be5171",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/02-arrange-a-time-and-book.html": "daf23b187ee45c239cacd0af919902b756a78867ed3f7fe0dc6aaae01faea731"
+      "mockups/trade/walkthrough/02-arrange-a-time-and-book.html": "d4ac3acc380d845f04751861a7c2c79f7db8169de0bc83dd4eb3a9b7bc604d99"
     }
   }
 }

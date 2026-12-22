@@ -110,7 +110,7 @@ export const flows = [
         name: "Type in a work order",
         description: "The property manager rang: the office types the work order in and marks it urgent, and it goes to the top of its group.",
         start: "list",
-        steps: [{ wait: 1000 }, { go: "New work order", pause: 6000 }, { go: "Add work order", pause: 4500 }],
+        steps: [{ wait: 1000 }, { go: "New work order", pause: 5000 }, { press: "PageDown", pause: 3500 }, { go: "Add work order", pause: 4500 }],
       },
       {
         name: "Customer jobs",
@@ -122,19 +122,19 @@ export const flows = [
         name: "Add a customer job",
         description: "A householder rang: the office types the job in, picks call-out and hourly, fixed price or quote first, and marks it urgent.",
         start: "customer",
-        steps: [{ wait: 2500 }, { go: "New customer job", pause: 8000 }, { go: "Add customer job", pause: 3000 }],
+        steps: [{ wait: 2500 }, { go: "New customer job", pause: 5000 }, { press: "PageDown", pause: 6000 }, { go: "Add customer job", pause: 3000 }],
       },
       {
         name: "Send a quote",
         description: "A written quote with a 10% deposit goes to the customer by text and email, and the job waits under Quote sent.",
         start: "customer",
-        steps: [{ wait: 2000 }, { go: "Replace the hot water unit with a heat pump", pause: 6000 }, { scroll: "down", pause: 5000 }, { go: "Send quote to Dimitri Kostas", pause: 4500 }],
+        steps: [{ wait: 2000 }, { go: "Replace the hot water unit with a heat pump", pause: 6000 }, { press: "PageDown", pause: 5000 }, { go: "Send quote to Dimitri Kostas", pause: 4500 }],
       },
       {
         name: "A variation on a quoted job",
         description: "A bathroom job paid in three stages: the crew found extra work, and it waits until the customer accepts the extra $620.",
         start: "customer",
-        steps: [{ wait: 2000 }, { go: "Bathroom renovation, plumbing", pause: 6500 }, { scroll: "down", pause: 4000 }, { scroll: "down", pause: 5000 }],
+        steps: [{ wait: 2000 }, { go: "Bathroom renovation, plumbing", pause: 6500 }, { press: "PageDown", pause: 4000 }, { press: "PageDown", pause: 5000 }],
       },
     ],
   },
@@ -175,6 +175,7 @@ export const flows = [
       { id: "textfail", name: "The text did not send", src: "arrange-access/the-text-did-not-send", links: [["Send text to Karen Whitfield", "list"]] },
       { id: "booktextfail", name: "Booked, but the tenant did not get the text", src: "book-a-visit/the-text-did-not-send", links: [["Close", "list"]] },
       { id: "nobody", name: "Nobody to contact", src: "arrange-access/nobody-to-contact", links: [] },
+      { id: "days", name: "Book whole days for a bigger job", src: "book-a-visit/book-a-visit", dom: [d.bookDays], links: [["Book 2 days and tell Fiona", "list"], ["Cancel", "list"], ["Close", "list"]] },
     ],
     recordings: [
       {
@@ -196,6 +197,12 @@ export const flows = [
         name: "A gas job needs a gasfitter",
         description: "Booking the bakery's hot water: Dale is not licensed for gas, so only Sam and Priya can be chosen.",
         steps: [{ wait: 800 }, { go: "Leo Marchetti, Corner Bakehouse", pause: 7000 }],
+      },
+      {
+        name: "Book two days for a bigger job",
+        description: "Stage 2 of a bathroom job: whole days in place of a window, the crew who did the first stage, and the customer told.",
+        start: "days",
+        steps: [{ wait: 6000 }, { press: "PageDown", pause: 5000 }, { go: "Book 2 days and tell Fiona", pause: 2500 }],
       },
       {
         name: "Someone else booked the crew first",
@@ -380,7 +387,7 @@ export const flows = [
         name: "Ask the agency to go over the limit",
         description: "Sam quoted $1,840 against a $500 limit: the office asks the property manager to approve it, and the work order waits.",
         start: "ask",
-        steps: [{ wait: 6000 }, { go: "Ask Marcus to approve", pause: 4000 }, { scroll: "down", pause: 3500 }],
+        steps: [{ wait: 6000 }, { go: "Ask Marcus to approve", pause: 4000 }, { press: "PageDown", pause: 3500 }],
       },
       {
         name: "Chase an approval",
@@ -421,18 +428,25 @@ export const flows = [
       { id: "overapproved", name: "An invoice over the amount the agency approved", src: "agency-invoice/an-invoice-over-the-amount-the-agency-approved", links: [["Email Marcus Reid", "approvedinvoice"]] },
       { id: "approvedinvoice", name: "An invoice over the limit, approved by the agency", src: "agency-invoice/an-invoice-over-the-limit-approved-by-the-agency", links: [] },
       { id: "none", name: "No invoices to send", src: "agency-invoice/no-invoices-to-send", links: [] },
+      { id: "quoted", name: "The last invoice of a quoted job, the deposit taken off", src: "agency-invoice/invoices-to-send", dom: [d.quotedInvoice], links: [["Send invoice to Dimitri Kostas", "sent"]] },
     ],
     recordings: [
       {
         name: "Send the job report",
         description: "Dale's photos and notes become a job report, emailed to the property manager before the invoice.",
-        steps: [{ wait: 4000 }, { scroll: "down", pause: 4000 }, { go: "Email job report to Nadia Haddad", pause: 4000 }],
+        steps: [{ wait: 4000 }, { press: "PageDown", pause: 4000 }, { go: "Email job report to Nadia Haddad", pause: 4000 }],
       },
       {
         name: "Send the invoice",
         description: "From Invoices to send: open the invoice made out to the landlord care of the agency, and email it to the agency's accounts.",
         start: "tosend",
         steps: [{ wait: 3000 }, { go: "Running toilet, inlet valve replaced", pause: 6000 }, { go: "Send invoice to Inner West Property Co", pause: 3500 }],
+      },
+      {
+        name: "Invoice a quoted job",
+        description: "A customer's job that was quoted: the invoice carries the quote's lines, takes off the deposit already paid, and goes with a card link.",
+        start: "quoted",
+        steps: [{ wait: 6000 }, { press: "PageDown", pause: 6000 }, { go: "Send invoice to Dimitri Kostas", pause: 3000 }],
       },
       {
         name: "The invoice waits for its job report",
@@ -444,7 +458,7 @@ export const flows = [
         name: "The invoice is over what the agency approved",
         description: "The finished job came to $66 more than approved, so the invoice is held and the property manager is asked.",
         start: "overapproved",
-        steps: [{ wait: 5000 }, { scroll: "down", pause: 4000 }],
+        steps: [{ wait: 5000 }, { press: "PageDown", pause: 4000 }],
       },
     ],
   },
@@ -523,7 +537,7 @@ export const flows = [
         name: "Move a visit to another van",
         description: "One visit is moved to Van 1 by hand, and the plan says what it cost in driving time.",
         start: "byhand",
-        steps: [{ wait: 6000 }, { scroll: "down", pause: 3500 }],
+        steps: [{ wait: 6000 }, { press: "PageDown", pause: 3500 }],
       },
       {
         name: "A visit that fits no run",
@@ -760,10 +774,18 @@ export const flows = [
       { id: "property", name: "One property", src: "properties/one-property", links: [["Properties", "properties"], ["Jobs settings", "jobs"]] },
       { id: "first", name: "A property with its first work order", src: "properties/a-property-with-its-first-work-order", links: [["Properties", "properties"]] },
       { id: "new", name: "New property", src: "properties/new-property", links: [["Add property", "properties"], ["Cancel", "properties"], ["Close", "properties"]] },
-      { id: "jobs", name: "Jobs settings", src: "jobs-settings/jobs-settings", links: [["Properties", "properties"]] },
+      { id: "jobs", name: "Jobs settings, with what each trade chooses", src: "jobs-settings/jobs-settings", dom: [d.jobsSettingsForEveryTrade], links: [["Properties", "properties"]] },
       { id: "stock", name: "Stock settings", src: "stock-settings/stock-settings", links: [] },
       { id: "team", name: "Team settings", src: "team-settings/team-settings", links: [] },
       { id: "none", name: "No properties yet", src: "properties/no-properties-yet", links: [] },
+      {
+        id: "sparky",
+        name: "An electrician with no agency work: one list called Jobs",
+        src: "customer-jobs/customer-jobs",
+        uses: ["work-orders/work-orders"],
+        dom: [d.electricianRows, d.customerJobs, d.jobsWithoutWorkOrders],
+        links: [],
+      },
     ],
     recordings: [
       {
@@ -773,21 +795,27 @@ export const flows = [
       },
       {
         name: "Jobs settings",
-        description: "The rules the office sets for work orders, visits, invoices and prices, each written as a sentence.",
+        description: "The trade, whether other businesses order work, visits, quotes and deposits, invoices, and prices in and out of hours, each written as a sentence.",
         start: "jobs",
-        steps: [{ wait: 5000 }, { scroll: "down", pause: 5000 }, { scroll: "down", pause: 5000 }],
+        steps: [{ wait: 6000 }, { press: "PageDown", pause: 6000 }, { press: "PageDown", pause: 6000 }, { press: "PageDown", pause: 5000 }],
+      },
+      {
+        name: "An electrician with no agency work",
+        description: "A business that takes no work orders: no Work orders tab, no Properties, one list called Jobs.",
+        start: "sparky",
+        steps: [{ wait: 9000 }],
       },
       {
         name: "Stock settings",
         description: "Minimums, load lists, how often each place is counted, how a part is priced, and the stock places.",
         start: "stock",
-        steps: [{ wait: 6000 }, { scroll: "down", pause: 5000 }],
+        steps: [{ wait: 6000 }, { press: "PageDown", pause: 5000 }],
       },
       {
         name: "Team settings",
         description: "The roster, timesheet and pay rules, and the duties.",
         start: "team",
-        steps: [{ wait: 5000 }, { scroll: "down", pause: 5000 }, { scroll: "down", pause: 4000 }],
+        steps: [{ wait: 5000 }, { press: "PageDown", pause: 5000 }, { press: "PageDown", pause: 4000 }],
       },
     ],
   },

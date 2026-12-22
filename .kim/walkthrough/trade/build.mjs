@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { helpers } from "./dom.mjs";
+import { FORMS, formMarks, helpers } from "./dom.mjs";
 import { flows } from "./flows.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -39,8 +39,10 @@ async function redraw(screen) {
   await p.goto(`file://${resolve(trade, `${screen.src}.html`)}`);
   const pages = Object.fromEntries((screen.uses ?? []).map((src) => [src, bodyOf(read(src))]));
   await p.evaluate(`(${helpers.toString()})(${JSON.stringify(pages)})`);
-  for (const fn of screen.dom) {
-    await p.evaluate(`(${fn.toString()})()`).catch((e) => {
+  // An entry is a function, or [function, what to give it].
+  for (const entry of screen.dom) {
+    const [fn, arg] = Array.isArray(entry) ? entry : [entry];
+    await p.evaluate(`(${fn.toString()})(${JSON.stringify(arg ?? null)})`).catch((e) => {
       throw new Error(`${screen.id} (${screen.src}), ${fn.name}: ${e.message.split("\n")[0]}`);
     });
   }
@@ -52,7 +54,9 @@ async function redraw(screen) {
 async function screenParts(screen) {
   const html = read(screen.src);
   const css = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1]);
-  let body = screen.dom ? await redraw(screen) : bodyOf(html);
+  // Any screen with a form is redrawn so its fields say required or optional (dom.mjs, formMarks).
+  const form = html.includes('data-slot="field-label"') || screen.dom;
+  let body = form ? await redraw({ ...screen, dom: [...(screen.dom ?? []), [formMarks, { ...FORMS, src: screen.src }]] }) : bodyOf(html);
   body = body.replace(BUILD_LINK, "");
   for (const [find, put] of screen.edits ?? []) {
     if (!body.includes(find)) throw new Error(`${screen.src}: edit text not found: ${find}`);
