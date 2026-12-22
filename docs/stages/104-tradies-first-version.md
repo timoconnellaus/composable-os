@@ -391,6 +391,10 @@ Where the branch stands, for whoever builds next.
 - **One rule that is not Jobs' to build:** the last person qualified for a visit's work cannot
   be taken off it while others stay. Who is qualified is the roster's, and a pack does not hook
   writes, so it is a host rule on a crew place.
+- **Customer jobs has no red "Urgent" yet.** Its view is generated and its row has no place for
+  the mark; an urgent job is first in its group there. The product's menu chooses the lists: with
+  work ordered by other businesses on, Work orders (`only="ordered"`) and Customer jobs; with it
+  off, one list.
 - **A fault to fix in the shared row:** a work order row with no name and no line under its title
   draws a lone dot there.
 - **Running the real-host tests here:** `node scripts/bundle.mjs` in `apps/runner`, then
@@ -412,7 +416,7 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 2** — in progress — branch `timoconnellaus/tradies-build` — Ways to price, and urgent. Built (ADR 1383): the job's `pricing`, `workType`, `outOfHours` and `urgent`; `enquire` taking them; `setPricing`, `priceJob` and `jobPrice`; the sums (`packs/jobs/pricing.ts`); urgent first in the work orders list's groups and on the crew's day (`myVisits`). Tests: `packs/jobs/test/pricing.test.ts`. Not built: the screens that show it (the new job form's Price and Urgent, a row's price words, Urgent on the schedule and the phone), and urgent first on the general board and tables, which sort by one field
 
-- **Step 3** — in progress — branch `timoconnellaus/tradies-build` — Work orders. Built, the rules (ADR 1382): the work order beside its job (`jobs.order`: the ordering business's number, its spending limit, how it came), `enquire` taking one, the client's reads (`ordersByJob`, `useOrders`), the limit and number on each row of the work orders list, with how the job is priced and "Urgent" in red on an urgent one. Tests: `packs/jobs/test/orders.test.ts`. Not built: typing one in (its form waits for the shared name part and the side panel), the six groups by what a job is waiting on (they need quotes, step 5, and what was texted, step 4; the list groups by stage until then), search and one business's orders only
+- **Step 3** — in progress — branch `timoconnellaus/tradies-build` — Work orders. Built, the rules (ADR 1382): the work order beside its job (`jobs.order`: the ordering business's number, its spending limit, how it came), `enquire` taking one, the client's reads (`ordersByJob`, `useOrders`), the limit and number on each row of the work orders list, with how the job is priced and "Urgent" in red on an urgent one; the Customer jobs list (`blocks/jobs-work-orders/customer-jobs.tsx`): the open jobs with no work order, each row saying how it is priced, and Work orders able to show only the ordered ones. Tests: `packs/jobs/test/orders.test.ts`. Not built: typing one in (its form waits for the shared name part and the side panel), the six groups by what a job is waiting on (they need quotes, step 5, and what was texted, step 4; the list groups by stage until then), search and one business's orders only
 
 - **Step 4** — not built — needs: stage 98 step 6, blanks a pack declares — Texting inside the Tradies screens
 
