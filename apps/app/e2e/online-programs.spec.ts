@@ -66,15 +66,21 @@ test("a coach sets when people start an online program and starts someone who wa
   await expect(rule.getByLabel(/With fewer than 1 week to go/)).toBeVisible();
   await expect(line).toContainText("1 week before their competition date");
 
-  const listed = await op<{ items: Row[] }>(page.request, "record.list", {
-    object: "programs.program",
-    filter: { field: "title", op: "eq", value: title },
-  });
-  const program = listed.items[0];
-  expect(program?.values).toMatchObject({
-    starts: "rule",
-    startRule: { n: 1, unit: "weeks", side: "before", from: "own", own: "Competition" },
-  });
+  const read = async () =>
+    (
+      await op<{ items: Row[] }>(page.request, "record.list", {
+        object: "programs.program",
+        filter: { field: "title", op: "eq", value: title },
+      })
+    ).items[0];
+  // The panel shows a change at once and saves it behind: wait for the last save to land.
+  await expect
+    .poll(async () => (await read())?.values, { timeout: 15_000 })
+    .toMatchObject({
+      starts: "rule",
+      startRule: { n: 1, unit: "weeks", side: "before", from: "own", own: "Competition" },
+    });
+  const program = await read();
 
   // --- Someone gets it with no competition date: they wait, and start once it is kept ---
   await op(page.request, "record.publish", { object: "programs.program", id: program?.id });
