@@ -2,6 +2,10 @@
 
 Status: accepted, 2026-12-13 (stage 93, decisions 40 to 45).
 
+Amended 2026-12-22 by [ADR 1680](1680-sessions-run-in-turn-and-targets-as-written.md): a class program
+may run its sessions in turn, one list dealt across the week's class slots, in place of each
+weekly class running the same number every week.
+
 Amends [ADR 0448](0448-programs-the-layout-assignments-and-the-log.md) (Programs' layout and
 assignments). Records the owner's decisions 40 to 45 of stage 93, made in the interview of
 2026-12-13 about the program builder.

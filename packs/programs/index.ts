@@ -345,6 +345,15 @@ export default defineExtension({
             "A class program: every class of the week runs session 1, whatever number its " +
             "timetable line names.",
         },
+        // A list of sessions that rotates across the class's dates (ADR 1680): four sessions
+        // over three classes a week, each class taking the next.
+        inTurn: {
+          type: "boolean",
+          label: "Next session every class",
+          description:
+            "A class program: its sessions are one list, and each class of the week takes the " +
+            "next, starting again after the last. Never on with Same session every day.",
+        },
         // When each person starts an online program (stage 101, ADR 1360). Not part of what is
         // published: it is a setting of how the program is run, changed on the Online screen.
         starts: {
@@ -435,6 +444,7 @@ export default defineExtension({
           "where",
           "startLevel",
           "sameSession",
+          "inTurn",
         ],
         // The versions live assignments run (a class's running or queued program, a person's):
         // a phase one of them names is not deleted (#908, ADR 1340 amended 2026-12-22).
@@ -579,6 +589,12 @@ export default defineExtension({
         // The program's "Same session every day" as it was queued (stage 100): every class runs
         // session 1.
         sameSession: { type: "boolean", label: "Same session every day", readOnly: true },
+        // The program's "Next session every class" as it was queued (ADR 1680).
+        inTurn: { type: "boolean", label: "Next session every class", readOnly: true },
+        // The session numbers the class type's classes named when it was queued ("1,2,3"): the
+        // slots its sessions were dealt over, kept so a later change to the timetable does not
+        // move the weeks, the end date or a session already run.
+        turnNumbers: { type: "text", label: "Session numbers in turn", readOnly: true },
         // An online program's (stage 93 step 19): its sessions are done in order on any day, and
         // how a person's starting level is set, as the assigned version had it.
         numbered: { type: "boolean", label: "Done in order", readOnly: true },
@@ -690,6 +706,7 @@ export default defineExtension({
           "startLevel",
           "weekly",
           "sameSession",
+          "inTurn",
           "waitingOn",
           "waitingName",
         ],
@@ -706,6 +723,7 @@ export default defineExtension({
           "state",
           "weekly",
           "sameSession",
+          "inTurn",
         ],
         when: { field: "kind", in: ["class"] },
       },

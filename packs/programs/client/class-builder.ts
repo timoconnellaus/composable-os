@@ -6,6 +6,7 @@
 // list of changes Publish shows. Each returns new values and leaves those given unchanged. None
 // holds a rule the host holds: what a layout may hold is the schema's, and a class program's
 // refusals (a weekday, a load) are `classProblems`, which `programSave` applies.
+import { displayRx } from "../display.ts";
 import {
   type Block,
   type BlockFormat,
@@ -826,7 +827,8 @@ export function cardSummary(p: Prescription, inRounds = false): CardSummary {
   if (tempo && allSame((s) => (s.kind === "reps" ? (s.tempo ?? null) : null)))
     tail.push(tempoWords(tempo));
   const rest = allSame((s) => s.rest ?? null) && first.rest ? restText(first.rest) : null;
-  return { text: [head, ...tail].join(" "), rest };
+  // The coach's own wording stands in for the sets, as on the gym's TV.
+  return { text: p.rx ? displayRx(p.rx) : [head, ...tail].join(" "), rest };
 }
 
 // --- What a person did, beside the plan (stage 101) ---------------------------------------------
@@ -1316,6 +1318,46 @@ export function withLevelSets(item: Item, level: number, sets: SetTarget[]): Ite
       levels: item.levels.map((l) => (l.level === level ? levelWith(l, { sets }) : l)),
     };
   return item;
+}
+
+/** A level's target as the coach wrote it: its first exercise's, or a progression level's own. */
+export function levelRx(item: Item, level: number): string {
+  if (item.kind === "progression") return item.levels.find((l) => l.level === level)?.rx ?? "";
+  if (item.kind !== "levels") return "";
+  const found = item.levels.find((l) => l.level === level);
+  return (found ? levelExercises(found)[0]?.rx : undefined) ?? "";
+}
+
+/**
+ * A target as written after the coach's line is committed: the words; with no words, the empty
+ * target it already was (saved empty, it means no target is shown, and an empty line leaves that
+ * alone), otherwise none, so the sets are read out again.
+ */
+export function rxAfter(was: string | undefined, text: string): string | undefined {
+  const words = text.trim();
+  if (words) return words;
+  return was === "" ? "" : undefined;
+}
+
+/** A level with its target as written set; with no words it follows `rxAfter`. */
+export function withLevelRx(item: Item, level: number, text: string): Item {
+  const set = <T extends { rx?: string }>(x: T): T => {
+    const { rx: was, ...rest } = x;
+    const next = rxAfter(was, text);
+    return (next === undefined ? rest : { ...rest, rx: next }) as T;
+  };
+  if (item.kind === "progression")
+    return { ...item, levels: item.levels.map((l) => (l.level === level ? set(l) : l)) };
+  if (item.kind !== "levels") return item;
+  return {
+    ...item,
+    levels: item.levels.map((l): Level => {
+      if (l.level !== level) return l;
+      if (l.mode === "one") return { ...l, exercise: set(l.exercise) };
+      const [first, ...rest] = l.exercises;
+      return first ? { ...l, exercises: [set(first), ...rest] } : l;
+    }),
+  };
 }
 
 /** A program's own progression with one level's exercise changed, its sets kept. */

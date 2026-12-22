@@ -68,33 +68,66 @@ export function ClassBuilder({
   const sameSession = copy.setup.sameSession;
   const sameChanged =
     Boolean(published.data) && (published.data?.values.sameSession === true) !== sameSession;
+  const inTurn = copy.setup.inTurn;
+  const turnChanged =
+    Boolean(published.data) && (published.data?.values.inTurn === true) !== inTurn;
   const edge: ProgramEdge = {
     kind: "class",
     subtitle,
     loads: false,
     publish: true,
-    changes: sameChanged
-      ? [
-          {
-            id: "sameSession",
-            where: t("gym.programs.sameSession"),
-            what: sameSession
-              ? t("gym.programs.sameSession.on")
-              : t("gym.programs.sameSession.off"),
-          },
-        ]
-      : [],
+    changes: [
+      ...(sameChanged
+        ? [
+            {
+              id: "sameSession",
+              where: t("gym.programs.sameSession"),
+              what: sameSession
+                ? t("gym.programs.sameSession.on")
+                : t("gym.programs.sameSession.off"),
+            },
+          ]
+        : []),
+      ...(turnChanged
+        ? [
+            {
+              id: "inTurn",
+              where: t("gym.programs.inTurn"),
+              what: inTurn ? t("gym.programs.sameSession.on") : t("gym.programs.sameSession.off"),
+            },
+          ]
+        : []),
+    ],
     // A class that already runs it gets the new version's sessions from this week on.
     published: async () => {
       await refresh.mutateAsync({ programId });
     },
+    // One or the other: turning one on turns the other off.
     menu: (
-      <DropdownMenuCheckboxItem
-        checked={sameSession}
-        onCheckedChange={(on) => void copy.setSetup({ sameSession: on === true })}
-      >
-        {t("gym.programs.sameSession")}
-      </DropdownMenuCheckboxItem>
+      <>
+        <DropdownMenuCheckboxItem
+          checked={sameSession}
+          onCheckedChange={(on) =>
+            void copy.setSetup({
+              sameSession: on === true,
+              ...(on === true ? { inTurn: false } : {}),
+            })
+          }
+        >
+          {t("gym.programs.sameSession")}
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
+          checked={inTurn}
+          onCheckedChange={(on) =>
+            void copy.setSetup({
+              inTurn: on === true,
+              ...(on === true ? { sameSession: false } : {}),
+            })
+          }
+        >
+          {t("gym.programs.inTurn")}
+        </DropdownMenuCheckboxItem>
+      </>
     ),
   };
   return (

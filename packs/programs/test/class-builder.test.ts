@@ -13,6 +13,7 @@ import {
   fillDown,
   ladderOf,
   lastUsedSets,
+  levelRx,
   levelSets,
   makeWeekDifferent,
   moveBlock,
@@ -30,6 +31,7 @@ import {
   removeWeek,
   reorderInPhase,
   repeatWeekAgain,
+  rxAfter,
   savedToLibrary,
   setPhaseLength,
   undo,
@@ -38,6 +40,7 @@ import {
   weekTiles,
   withItemRest,
   withLevelExercise,
+  withLevelRx,
   withLevelSets,
 } from "../client/class-builder.ts";
 import {
@@ -475,5 +478,70 @@ describe("the Next program box's dates (review 2, finding 8)", () => {
     expect(next.get("rec_b")).toEqual({ startDate: "2026-12-14", endDate: null });
     // All over: no dates, never an old one.
     expect(next.has("rec_c")).toBe(false);
+  });
+});
+
+describe("a target as the coach wrote it (ADR 1680)", () => {
+  const sets = [{ kind: "time" as const, seconds: 60 }];
+  it("stands in for the sets on a card, tidied as on the gym's TV", () => {
+    expect(cardSummary({ exercise: "e", sets, rx: "20-30 sec (knees bent)" }).text).toBe(
+      "20–30 sec · knees bent",
+    );
+    expect(cardSummary({ exercise: "e", sets }).text).not.toContain("knees");
+  });
+
+  it("is set on a level's first exercise and taken away when emptied", () => {
+    const item: Item = {
+      kind: "levels",
+      label: "A1",
+      levels: [
+        { mode: "one", level: 1, exercise: { exercise: "a", sets } },
+        {
+          mode: "alternatives",
+          level: 2,
+          exercises: [
+            { exercise: "b", sets },
+            { exercise: "c", sets, rx: "2+1" },
+          ],
+        },
+      ],
+    };
+    const one = withLevelRx(item, 1, " 45 sec easy, then 4 x 6 sec hard ");
+    expect(levelRx(one, 1)).toBe("45 sec easy, then 4 x 6 sec hard");
+    const two = withLevelRx(one, 2, "4 reps with a 6 sec hold each rep");
+    expect(levelRx(two, 2)).toBe("4 reps with a 6 sec hold each rep");
+    // The level's other exercises keep theirs.
+    const l2 = two.kind === "levels" ? two.levels[1] : undefined;
+    expect(l2?.mode === "alternatives" ? l2.exercises[1]?.rx : null).toBe("2+1");
+    const none = withLevelRx(two, 1, "  ");
+    expect(levelRx(none, 1)).toBe("");
+    const l1 = none.kind === "levels" ? none.levels[0] : undefined;
+    expect(l1?.mode === "one" ? "rx" in l1.exercise : null).toBe(false);
+  });
+
+  it("an empty target saved as empty stays empty when the line is committed with no words", () => {
+    // Saved through x.programs.programSave with rx "": no target is shown for that level.
+    const item: Item = {
+      kind: "levels",
+      label: "A1",
+      levels: [
+        { level: 1, mode: "one", exercise: { exercise: "ex_a", sets: [], rx: "" } },
+        { level: 2, mode: "one", exercise: { exercise: "ex_b", sets: [], rx: "20-30 sec" } },
+      ],
+    };
+    const same = withLevelRx(item, 1, "  ");
+    const l1 = same.kind === "levels" ? same.levels[0] : undefined;
+    expect(l1?.mode === "one" ? l1.exercise.rx : null).toBe("");
+    // Words cleared from a target that had some: the sets are read out again.
+    const cleared = withLevelRx(item, 2, "");
+    const l2 = cleared.kind === "levels" ? cleared.levels[1] : undefined;
+    expect(l2?.mode === "one" ? "rx" in l2.exercise : null).toBe(false);
+    // The open card's line follows the same rule.
+    expect([
+      rxAfter("", " "),
+      rxAfter("20-30 sec", ""),
+      rxAfter(undefined, ""),
+      rxAfter("", " 2+1 "),
+    ]).toEqual(["", undefined, undefined, "2+1"]);
   });
 });
