@@ -378,6 +378,32 @@ export const clientProgram = defineTool({
             : {}),
         },
       });
+      // The same call made twice at one moment (a double press): neither saw the other's when it
+      // looked for a program starting then. Of the two, the one with the lower id goes on; this
+      // one is taken back before it has a session, with the program it made for it.
+      const twin = (await liveOf(ctx, client.id)).find(
+        (a) =>
+          a.id < assignment.id &&
+          !assignmentIds.includes(a.id) &&
+          text(a.values.person) === personId &&
+          text(a.values.startDate) === startDate,
+      );
+      if (twin) {
+        await ctx.ops.call("record.update", {
+          object: ASSIGNMENT,
+          id: assignment.id,
+          from: "generating",
+          values: { state: "cancelled" },
+        });
+        if (madeProgram) {
+          await ctx.ops.call("record.delete", { object: PROGRAM, id: programId });
+        }
+        throw new OpsCallError(
+          "invalid_input",
+          `${text(twin.values.title) ?? "Another program"} starts then. Choose another date.`,
+          { assignmentId: twin.id, startDate },
+        );
+      }
       const filled = await fillClient(
         ctx,
         { id: assignment.id, programId, personId, startDate },

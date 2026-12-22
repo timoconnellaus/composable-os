@@ -120,6 +120,26 @@ describe("a client's program", () => {
     expect(kept.map((s) => s.name).sort()).toEqual(["W1 S1", "W1 S2"]);
   });
 
+  it("clientProgram pressed twice at once lines the week up once", async () => {
+    const host = hostWith();
+    at("2026-12-07");
+    const press = () =>
+      run<Started>(host, "clientProgram", {
+        clientId: "rec_ada",
+        title: "Strength block",
+        weeks: 2,
+      });
+    const both = await Promise.allSettled([press(), press()]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const refused = both.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(String(refused.reason)).toMatch(/starts then/);
+    const live = rows(host, "programs.assignment").filter((a) => a.state !== "cancelled");
+    expect(live.map((a) => [a.state, a.startDate])).toEqual([["active", "2026-12-07"]]);
+    expect(rows(host, "programs.session")).toHaveLength(4);
+    // The program the second press made is taken back with it.
+    expect(rows(host, "programs.program").filter((p) => p.kind === "client")).toHaveLength(1);
+  });
+
   it("clients lists them with the program now and next; clientDid reads a session; clientUndo takes the next one back", async () => {
     const host = hostWith();
     at("2026-12-07");
