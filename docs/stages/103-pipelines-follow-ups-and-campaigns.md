@@ -165,6 +165,7 @@ Block **DL** in [`parallel-work.md`](../parallel-work.md): migrations 1950 to 19
 9. **Docs, e2e and the site.**
 10. **One pack for every product.** What moves a card, a product's starting boards and its
     words leave the pack (ADR 1370 as amended 2026-12-22). Built before steps 7 to 9.
+11. **The security review's fixes.** After the review of the build.
 
 ## Status
 
@@ -186,6 +187,8 @@ Working in parallel).
 - **Step 7** — built — commit ae5fdf39b — Campaigns: `core_campaign` and `core_campaign_recipient` (migration 1953), `campaign.check` (who a text would go to and why each other person is left out), `campaign.send` (a person's own act, refused in quiet hours; a first batch at once, the rest by the minute's step), `campaign.list` and `campaign.get`; Members → Campaigns in the gym (`packs/pipelines/blocks/pipelines-campaigns`): the campaigns sent, a new one in three steps and a sent one with who replied and who was left out. A campaign is a text; an email campaign is not built (see Deviations)
 
 - **Step 8** — not built — needs: a host rule for a free place (see Deviations) — Free trial booking
+
+- **Step 11** — in progress — branch `timoconnellaus/gym-crm-build` — The security review's seven fixes (ADR 1370 as amended after the review): who gets the first text without a yes, the Trash, a deleted card, the limit held as the text is written, sends left half done, consent answers read by people only, a guarded card move
 
 - **Step 9** — in progress — branch `timoconnellaus/gym-crm-build` — Docs, e2e and the site: the pack's overview and docs pages, the glossary, the site's card and `SITE.md`, and the three screens looked at 390 wide (a step's selects take the full row there). Not done: an end-to-end test of the journey in the running app
 
@@ -212,6 +215,9 @@ Working in parallel).
   setting and its page, and the form with the offers question and the terms summary, none of which
   was drawn. Until then a class booked by any way in (the desk booking someone, a paid single
   class) moves the card through the same signal, and an enquiry form asks the offers question.
+- **Someone already on file, added to a board by hand, gets no text without a yes** (after the
+  review, the safe default). Only a new person a staff member adds as an enquiry does. The
+  owner may decide otherwise for the hand-added case.
 - **A campaign is a text only.** The mock-up's choice of Text or Email is left out: an email
   campaign needs its own yes, sender and unsubscribe, which are not built. The mock-up's "Send a
   test to me" and the price of a campaign are left out too. A person is looked at, and left out,

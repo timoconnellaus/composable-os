@@ -48856,6 +48856,11 @@
                 "type": "null"
               }
             ]
+          },
+          "enquiry": {
+            "default": false,
+            "description": "True only when the person made this enquiry themselves (a form they sent, a new person staff added as an enquiry): the step's first text may then go without a yes to offers by text. Never for a person already on file added by hand, a card another pack's event made, or a card that came back",
+            "type": "boolean"
           }
         },
         "required": [
@@ -48895,7 +48900,7 @@
     },
     {
       "name": "followUp.stop",
-      "description": "A pack's code says a card ended: what was still lined up for it is stopped and listed as not sent, with the ending's name. Only a shipped pack's own code calls it, for its own keys.",
+      "description": "A pack's code says a card ended: what was still lined up for it is stopped and listed as not sent, with the ending's name. With `record` in place of `group`, everything lined up for that record, every round of it: for a card that was deleted. Only a shipped pack's own code calls it, for its own keys.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -48908,6 +48913,24 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9]*\\.[a-z][a-zA-Z0-9]*:[A-Za-z0-9_:-]{1,120}$",
             "description": "What the follow-ups are lined up for: <pack>.<what>:<id>:<round>"
+          },
+          "record": {
+            "description": "The pack's own record the follow-ups were lined up for",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "maxLength": 81
+              },
+              "id": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "object",
+              "id"
+            ]
           },
           "reason": {
             "default": "ended",
@@ -48930,9 +48953,6 @@
             ]
           }
         },
-        "required": [
-          "group"
-        ],
         "additionalProperties": false
       },
       "output": {

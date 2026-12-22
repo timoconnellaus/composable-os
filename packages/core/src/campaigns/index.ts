@@ -18,7 +18,10 @@ import {
   type FollowUpReason,
   type FollowUpSettings,
   followUpDecision,
+  IN_TRASH,
   loadFollowUpSettings,
+  reserveOutreach,
+  settleStuckOutreach,
 } from "../follow-ups/index.ts";
 import { newId } from "../ids.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
@@ -142,6 +145,8 @@ export async function runCampaignsDue(
 ): Promise<{ sent: number; leftOut: number; failed: number }> {
   const out = { sent: 0, leftOut: 0, failed: 0 };
   const { db } = deps;
+  // The minute's step also settles what a host that stopped left sending.
+  if (!campaignId) await settleStuckOutreach(db, now);
   let pending = db
     .selectFrom("core_campaign_recipient as r")
     .innerJoin("core_campaign as c", "c.id", "r.campaign_id")
@@ -158,7 +163,9 @@ export async function runCampaignsDue(
     const key = { campaignId: row.campaign_id, personId: row.person_id };
     const claimed = await db
       .updateTable("core_campaign_recipient")
-      .set({ outcome: "sending" })
+      // While it is sending, `settled_at` is when it was claimed: a host that stops leaves it
+      // for `settleStuckOutreach`.
+      .set({ outcome: "sending", settled_at: now })
       .where("campaign_id", "=", key.campaignId)
       .where("person_id", "=", key.personId)
       .where("outcome", "=", "pending")
@@ -175,30 +182,56 @@ export async function runCampaignsDue(
       break;
     }
     if (!answer.goes) {
+      // Moved to the Trash since the campaign was sent: it did not go, and is not a choice of theirs.
+      const failed = answer.detail === IN_TRASH;
       await settle(
         db,
         key,
         "sending",
-        { outcome: "left_out", reason: answer.reason, detail: answer.detail },
+        { outcome: failed ? "failed" : "left_out", reason: answer.reason, detail: answer.detail },
+        now,
+      );
+      if (failed) out.failed += 1;
+      else out.leftOut += 1;
+      continue;
+    }
+    const textId = newId("textMessage");
+    const text = {
+      id: textId,
+      personId: row.person_id,
+      userId: row.sent_by,
+      body: answer.body,
+      segments: answer.segments,
+      source: "campaign" as const,
+      sourceRef: row.campaign_id,
+      sourceLabel: row.name,
+    };
+    // The limit is held as the row is written: another send that reached the person in this
+    // moment leaves them out here.
+    const room = await reserveOutreach(
+      db,
+      { ...text, numberHash: answer.decided.standing.numberHash },
+      settings.weekLimit,
+      now,
+    );
+    if (!room) {
+      await settle(
+        db,
+        key,
+        "sending",
+        {
+          outcome: "left_out",
+          reason: "over_limit",
+          detail: "another text reached them at the same moment",
+        },
         now,
       );
       out.leftOut += 1;
       continue;
     }
-    const textId = newId("textMessage");
     const result = await deliverText(
       { db, integrations: deps.integrations },
-      {
-        id: textId,
-        personId: row.person_id,
-        userId: row.sent_by,
-        body: answer.body,
-        segments: answer.segments,
-        existing: false,
-        source: "campaign",
-        sourceRef: row.campaign_id,
-        sourceLabel: row.name,
-      },
+      { ...text, existing: true },
       answer.decided.standing,
       now,
     );

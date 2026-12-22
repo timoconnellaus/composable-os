@@ -19,20 +19,30 @@
 import type { CoreDatabase, CrmDb } from "@composable-os/db";
 import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { TEXT_MAX_SEGMENTS, textSegments, wrapText } from "@composable-os/sdk";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { offersChoice, offersYesCounts } from "../contact/offers.ts";
 import { newId } from "../ids.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { invokeByName } from "../invoke.ts";
 import { loadRoutineMailSettings } from "../routine-mail/index.ts";
-import { deliverText, fillText, textDetailValues, textStanding } from "../texts/send.ts";
+import { TEXT_BODY_MAX } from "../texts/history.ts";
+import {
+  deliverText,
+  fillText,
+  SENDING_GIVE_UP_MINUTES,
+  textDetailValues,
+  textStanding,
+} from "../texts/send.ts";
 import { SYSTEM_USER } from "../users.ts";
+import { hasLiveGuardian } from "../visibility/guardians.ts";
 
 type Db = Kysely<CoreDatabase>;
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
+/** The text rows that count against a person's limit: one waiting to be handed over counts too. */
+const COUNTED = ["scheduled", "sending", "sent", "delivered"] as const;
 
 /** When a follow-up may be due, in minutes after the card arrives: at once to a week. */
 export const FOLLOW_UP_DELAYS = [0, 60, 120, 1440, 2880, 4320, 7200, 10080] as const;
@@ -141,7 +151,7 @@ export async function outreachRoom(
     .where("person_id", "=", personId)
     .where("direction", "=", "out")
     .where("source", "in", ["follow_up", "campaign"])
-    .where("status", "in", ["sending", "sent", "delivered"])
+    .where("status", "in", [...COUNTED])
     .where("occurred_at", ">", new Date(at - 7 * DAY_MS).toISOString())
     .orderBy("occurred_at")
     .execute();
@@ -195,6 +205,12 @@ export interface FollowUpStart {
   /** Whoever looks after the card: tasks are theirs, and a reply is theirs to answer. */
   ownerId?: string | null | undefined;
   record?: { object: string; id: string } | null | undefined;
+  /**
+   * The person made this enquiry themselves (a form they sent, a new person staff added as an
+   * enquiry). Only then may the step's first text go without a yes. A card staff added for
+   * someone on file, one made by another pack's event and one that came back are not.
+   */
+  enquiry?: boolean | undefined;
 }
 
 /**
@@ -222,16 +238,20 @@ export async function startFollowUps(
     .executeTakeFirst();
   const plan = await loadFollowUpPlan(db, input.plan);
   if (!plan.items.length) return { started: 0, stopped: Number(stopped.numUpdatedRows) };
-  // The one text that answers the enquiry: an at-once text of the first step a card is put on.
-  const before = await db
-    .selectFrom("core_follow_up")
-    .select("id")
-    .where("group_key", "=", input.group)
-    .limit(1)
-    .executeTakeFirst();
-  const answering = before
-    ? null
-    : (plan.items.find((item) => item.kind === "text" && item.after === 0)?.id ?? null);
+  // The one text that answers the enquiry: an at-once text of the first step of a card the
+  // person's own enquiry made. Whoever made the card says so; nothing else gets one.
+  const before = input.enquiry
+    ? await db
+        .selectFrom("core_follow_up")
+        .select("id")
+        .where("group_key", "=", input.group)
+        .limit(1)
+        .executeTakeFirst()
+    : null;
+  const answering =
+    !input.enquiry || before
+      ? null
+      : (plan.items.find((item) => item.kind === "text" && item.after === 0)?.id ?? null);
   const at = Date.parse(now);
   const written = await db
     .insertInto("core_follow_up")
@@ -271,6 +291,8 @@ export async function stopFollowUps(
   db: Db,
   input: {
     group?: string | undefined;
+    /** Every round of one record's follow-ups: a card that was deleted. */
+    record?: { object: string; id: string } | undefined;
     id?: string | undefined;
     reason: FollowUpReason;
     detail?: string | null | undefined;
@@ -278,7 +300,7 @@ export async function stopFollowUps(
   },
   now = new Date().toISOString(),
 ): Promise<{ stopped: number }> {
-  if (!input.group && !input.id) return { stopped: 0 };
+  if (!input.group && !input.id && !input.record) return { stopped: 0 };
   let query = db
     .updateTable("core_follow_up")
     .set({
@@ -292,6 +314,11 @@ export async function stopFollowUps(
     .where("status", "in", ["due", "held"]);
   if (input.group) query = query.where("group_key", "=", input.group);
   if (input.id) query = query.where("id", "=", input.id);
+  if (input.record) {
+    query = query
+      .where("record_object", "=", input.record.object)
+      .where("record_id", "=", input.record.id);
+  }
   const done = await query.executeTakeFirst();
   return { stopped: Number(done.numUpdatedRows) };
 }
@@ -397,6 +424,7 @@ type Row = {
   person_id: string;
   kind: "text" | "task";
   words: string;
+  plan_key: string;
   assignee_id: string | null;
   owner_id: string | null;
   label: string | null;
@@ -416,6 +444,9 @@ export type FollowUpDecision =
   | { send: false; wait: string; why: "quiet_hours" | "day" | "week" }
   | { send: false; reason: FollowUpReason; detail: string };
 
+/** Why a text to a person in the Trash did not go. */
+export const IN_TRASH = "the person is in the Trash";
+
 /** The owner's name, for `{my first name}`. */
 async function ownerName(db: Db, userId: string | null): Promise<string | null> {
   if (!userId) return null;
@@ -433,10 +464,28 @@ async function ownerName(db: Db, userId: string | null): Promise<string | null> 
  */
 export async function followUpDecision(
   db: Db,
-  text: { personId: string; words: string; answers: boolean; ownerId: string | null },
+  text: {
+    personId: string;
+    words: string;
+    answers: boolean;
+    ownerId: string | null;
+    /**
+     * It answers the person's enquiry but its step's texts are offers: it needs no yes, and
+     * still never goes to a person who said no or to a child.
+     */
+    offer?: boolean;
+  },
   now: string,
   settings?: FollowUpSettings,
 ): Promise<FollowUpDecision> {
+  // Nobody in the Trash is texted, whatever the text is for.
+  const there = await db
+    .selectFrom("core_person")
+    .select("id")
+    .where("id", "=", text.personId)
+    .where("deleted_at", "is", null)
+    .executeTakeFirst();
+  if (!there) return { send: false, reason: "failed", detail: IN_TRASH };
   const routine = await loadRoutineMailSettings(db);
   const business = routine.senderName?.trim();
   if (!business) {
@@ -490,6 +539,15 @@ export async function followUpDecision(
                 : "no_number";
     return { send: false, reason: why, detail: refusal.detail };
   }
+  if (text.answers && text.offer) {
+    if (await hasLiveGuardian(db, text.personId)) {
+      return { send: false, reason: "child", detail: "news and offers never go to a child" };
+    }
+    const choice = await offersChoice(db, text.personId);
+    if (choice && choice.value !== "yes") {
+      return { send: false, reason: "said_no", detail: "they said no to offers by text" };
+    }
+  }
   const limits = settings ?? (await loadFollowUpSettings(db));
   // A yes that came from accepted terms counts only while the business says terms count.
   if (!text.answers && !limits.termsCount) {
@@ -506,6 +564,83 @@ export async function followUpDecision(
   const room = await outreachRoom(db, text.personId, now, limits.weekLimit);
   if (!room.ok) return { send: false, wait: room.until, why: room.why };
   return { send: true, body, segments, standing };
+}
+
+// --- The limit, held ----------------------------------------------------------------------------
+
+/**
+ * Writes a follow-up's or a campaign's text row only if the person still has room for it: one
+ * statement, and every write holds the client's lock, so of two sends reaching one person at
+ * the same moment one finds the other's row and is refused. The row waits as `scheduled` and
+ * `deliverText` moves it on (`existing`). False when there was no room: nothing was written.
+ */
+export async function reserveOutreach(
+  db: Db,
+  text: {
+    id: string;
+    personId: string;
+    userId: string | null;
+    body: string;
+    segments: number;
+    source: "follow_up" | "campaign";
+    sourceRef: string;
+    sourceLabel: string | null;
+    numberHash: string;
+  },
+  weekLimit: number,
+  now: string,
+): Promise<boolean> {
+  const at = Date.parse(now);
+  const limit = Math.min(Math.max(1, weekLimit), OUTREACH_WEEK_MAX);
+  const dayAgo = new Date(at - DAY_MS).toISOString();
+  const weekAgo = new Date(at - 7 * DAY_MS).toISOString();
+  const counted = sql`m.person_id = ${text.personId} AND m.direction = 'out' AND m.source IN ('follow_up', 'campaign') AND m.status IN ('scheduled', 'sending', 'sent', 'delivered')`;
+  const written = await sql<{ id: string }>`
+    INSERT INTO core_text_message
+      (id, person_id, direction, body, source, source_ref, source_label, author_user_id, status,
+       segments, number_hash, external_key, send_after, occurred_at, created_at, updated_at)
+    SELECT ${text.id}, ${text.personId}, 'out', ${text.body.slice(0, TEXT_BODY_MAX)}, ${text.source},
+      ${text.sourceRef}, ${text.sourceLabel?.slice(0, 200) ?? null}, ${text.userId}, 'scheduled',
+      ${Math.max(1, text.segments)}::bigint, ${text.numberHash}, ${`${text.source}:${text.id}`},
+      ${now}::timestamptz, ${now}::timestamptz, ${now}::timestamptz, ${now}::timestamptz
+    WHERE NOT EXISTS (SELECT 1 FROM core_text_message m WHERE ${counted} AND m.occurred_at > ${dayAgo}::timestamptz)
+      AND (SELECT count(*) FROM core_text_message m WHERE ${counted} AND m.occurred_at > ${weekAgo}::timestamptz) < ${limit}::bigint
+    RETURNING id`.execute(db);
+  return written.rows.length > 0;
+}
+
+/**
+ * Settles what a host that stopped left half done, as failed and not confirmed: a follow-up or a
+ * campaign's person still `sending`, and their text row. Nothing is sent again. A text that
+ * failed no longer counts against the person's limit.
+ */
+export async function settleStuckOutreach(db: Db, now = new Date().toISOString()): Promise<number> {
+  const before = new Date(Date.parse(now) - SENDING_GIVE_UP_MINUTES * 60_000).toISOString();
+  const error = "not confirmed: check before sending it again";
+  const texts = await db
+    .updateTable("core_text_message")
+    .set({ status: "failed", error, send_after: null, updated_at: now })
+    .where("source", "in", ["follow_up", "campaign"])
+    .where("direction", "=", "out")
+    .where("status", "in", ["scheduled", "sending"])
+    .where("updated_at", "<", before)
+    .executeTakeFirst();
+  const followUps = await db
+    .updateTable("core_follow_up")
+    .set({ status: "not_sent", reason: "failed", detail: error, settled_at: now, updated_at: now })
+    .where("status", "=", "sending")
+    .where("updated_at", "<", before)
+    .executeTakeFirst();
+  // A campaign's person, claimed (`settled_at` is when) and never settled.
+  const people = await db
+    .updateTable("core_campaign_recipient")
+    .set({ outcome: "failed", reason: "failed", detail: error, settled_at: now })
+    .where("outcome", "=", "sending")
+    .where("settled_at", "<", before)
+    .executeTakeFirst();
+  return (
+    Number(texts.numUpdatedRows) + Number(followUps.numUpdatedRows) + Number(people.numUpdatedRows)
+  );
 }
 
 // --- The minute's step --------------------------------------------------------------------------
@@ -560,7 +695,8 @@ async function sendOne(
   decided: Extract<FollowUpDecision, { send: true }>,
   by: string | null,
   now: string,
-): Promise<"sent" | "failed" | "taken"> {
+  weekLimit: number,
+): Promise<"sent" | "failed" | "taken" | "waiting"> {
   const { db } = deps;
   const claimed = await db
     .updateTable("core_follow_up")
@@ -570,19 +706,37 @@ async function sendOne(
     .executeTakeFirst();
   if (!Number(claimed.numUpdatedRows)) return "taken";
   const textId = newId("textMessage");
+  const text = {
+    id: textId,
+    personId: row.person_id,
+    userId: by,
+    body: decided.body,
+    segments: decided.segments,
+    source: "follow_up" as const,
+    sourceRef: row.id,
+    sourceLabel: [row.about, row.label].filter(Boolean).join(": ") || "Follow-up",
+  };
+  const room = await reserveOutreach(
+    db,
+    { ...text, numberHash: decided.standing.numberHash },
+    weekLimit,
+    now,
+  );
+  if (!room) {
+    // Another send reached the person first: this one waits for its next free day.
+    const next = await outreachRoom(db, row.person_id, now, weekLimit);
+    await settle(
+      db,
+      row.id,
+      "sending",
+      { status: from, wait_until: next.ok ? null : next.until },
+      now,
+    );
+    return "waiting";
+  }
   const result = await deliverText(
     { db, integrations: deps.integrations },
-    {
-      id: textId,
-      personId: row.person_id,
-      userId: by,
-      body: decided.body,
-      segments: decided.segments,
-      existing: false,
-      source: "follow_up",
-      sourceRef: row.id,
-      sourceLabel: [row.about, row.label].filter(Boolean).join(": ") || "Follow-up",
-    },
+    { ...text, existing: true },
     decided.standing,
     now,
   );
@@ -612,8 +766,24 @@ async function sendOne(
   return "failed";
 }
 
+/**
+ * What the decision is asked about one row. A text that needs no yes on a step whose texts are
+ * offers is the one answering an enquiry (`offer`); the step is read now, not when it lined up.
+ */
+async function asked(db: Db, row: Row) {
+  const answers = Number(row.answers) === 1;
+  return {
+    personId: row.person_id,
+    words: row.words,
+    answers,
+    ownerId: row.owner_id,
+    offer: answers && (await loadFollowUpPlan(db, row.plan_key)).marketing,
+  };
+}
+
 const ROW = [
   "id",
+  "plan_key",
   "person_id",
   "kind",
   "words",
@@ -637,6 +807,7 @@ export async function runFollowUpsDue(
 ): Promise<{ tasks: number; sent: number; held: number; waiting: number; notSent: number }> {
   const out = { tasks: 0, sent: 0, held: 0, waiting: 0, notSent: 0 };
   const db = deps.db.query;
+  out.notSent += await settleStuckOutreach(db, now);
   const due = (await db
     .selectFrom("core_follow_up")
     .select(ROW)
@@ -674,17 +845,7 @@ export async function runFollowUpsDue(
       else out.notSent += 1;
       continue;
     }
-    const decided = await followUpDecision(
-      db,
-      {
-        personId: row.person_id,
-        words: row.words,
-        answers: Number(row.answers) === 1,
-        ownerId: row.owner_id,
-      },
-      now,
-      settings,
-    );
+    const decided = await followUpDecision(db, await asked(db, row), now, settings);
     if (!decided.send && "reason" in decided) {
       await settle(
         db,
@@ -713,9 +874,11 @@ export async function runFollowUpsDue(
       decided,
       null,
       now,
+      settings.weekLimit,
     );
     if (sent === "sent") out.sent += 1;
     else if (sent === "failed") out.notSent += 1;
+    else if (sent === "waiting") out.waiting += 1;
   }
   return out;
 }
@@ -746,16 +909,8 @@ export async function sendFollowUpNow(
     .where("status", "in", ["due", "held"])
     .executeTakeFirst()) as (Row & { status: "due" | "held" }) | undefined;
   if (!row) return { status: "gone" };
-  const decided = await followUpDecision(
-    db,
-    {
-      personId: row.person_id,
-      words: row.words,
-      answers: Number(row.answers) === 1,
-      ownerId: row.owner_id,
-    },
-    now,
-  );
+  const settings = await loadFollowUpSettings(db);
+  const decided = await followUpDecision(db, await asked(db, row), now, settings);
   if (!decided.send && "reason" in decided) {
     await settle(
       db,
@@ -767,9 +922,17 @@ export async function sendFollowUpNow(
     return { status: "not_sent", reason: decided.reason, detail: decided.detail };
   }
   if (!decided.send) return { status: "wait", until: decided.wait, why: decided.why };
-  const sent = await sendOne(deps, row, row.status, decided, userId, now);
+  const sent = await sendOne(deps, row, row.status, decided, userId, now, settings.weekLimit);
   if (sent === "sent") return { status: "sent" };
   if (sent === "taken") return { status: "gone" };
+  if (sent === "waiting") {
+    const room = await outreachRoom(db, row.person_id, now, settings.weekLimit);
+    return {
+      status: "wait",
+      until: room.ok ? now : room.until,
+      why: room.ok ? "day" : room.why,
+    };
+  }
   const after = await db
     .selectFrom("core_follow_up")
     .select(["reason", "detail"])

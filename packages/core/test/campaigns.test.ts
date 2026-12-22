@@ -349,6 +349,102 @@ describe("sending a campaign", () => {
   });
 });
 
+describe("a person in the Trash", () => {
+  it("is not named by the check and gets no campaign text", async () => {
+    const stays = await keen("Aroha");
+    const gone = await keen("Ben");
+    await invoke("person.delete", { id: gone.id }, context(admin));
+    const checked = await invoke(
+      "campaign.check",
+      { words: WORDS, people: [stays.id, gone.id] },
+      at(MIDDAY),
+    );
+    expect(checked.people.map((p) => p.personId)).toEqual([stays.id]);
+    const sent = await send([stays.id, gone.id]);
+    expect(await texts(gone.id)).toEqual([]);
+    expect(await texts(stays.id)).toHaveLength(1);
+    const kept = await invoke("campaign.get", { id: sent.id }, at(MIDDAY));
+    expect(kept.people.map((p) => p.personId)).toEqual([stays.id]);
+  });
+
+  it("is left out when they are moved there before their turn", async () => {
+    const people = [];
+    for (let i = 0; i < 27; i++) people.push(await keen(`P${i}`));
+    const sent = await send(people.map((p) => p.id));
+    const pending = await rawSql.all<{ person_id: string }>(
+      "SELECT person_id FROM core_campaign_recipient WHERE campaign_id = ? AND outcome = 'pending'",
+      sent.id,
+    );
+    expect(pending).toHaveLength(2);
+    const gone = pending[0]?.person_id as string;
+    await invoke("person.delete", { id: gone }, context(admin));
+    await runCampaignsDue({ db: db.query, integrations }, later(1));
+    expect(await texts(gone)).toEqual([]);
+    const row = await rawSql.all<{ outcome: string; reason: string | null }>(
+      "SELECT outcome, reason FROM core_campaign_recipient WHERE campaign_id = ? AND person_id = ?",
+      sent.id,
+      gone,
+    );
+    expect(row).toMatchObject([{ outcome: "failed", reason: "failed" }]);
+  });
+});
+
+describe("the limit shared with follow-ups", () => {
+  it("holds when two campaigns reach one person at the same moment", async () => {
+    const p = await keen();
+    const both = await Promise.all([send([p.id]), send([p.id])]);
+    expect(both).toHaveLength(2);
+    expect(await texts(p.id)).toHaveLength(1);
+    expect(handed).toHaveLength(1);
+  });
+});
+
+describe("a host that stopped mid-send", () => {
+  it("settles a recipient left sending, so the campaign is not still going for ever", async () => {
+    const p = await keen();
+    const sent = await send([p.id]);
+    // As a host that stopped after claiming the person and writing the text left them.
+    await rawSql.run(
+      "UPDATE core_campaign_recipient SET outcome = 'sending', text_id = NULL, settled_at = ? WHERE campaign_id = ?",
+      MIDDAY,
+      sent.id,
+    );
+    await rawSql.run(
+      "UPDATE core_text_message SET status = 'sending', updated_at = ? WHERE person_id = ?",
+      MIDDAY,
+      p.id,
+    );
+    await runCampaignsDue({ db: db.query, integrations }, later(5));
+    expect(
+      await rawSql.all(
+        "SELECT outcome FROM core_campaign_recipient WHERE campaign_id = ?",
+        sent.id,
+      ),
+    ).toMatchObject([{ outcome: "sending" }]);
+    await runCampaignsDue({ db: db.query, integrations }, later(11));
+    const row = await rawSql.all<{ outcome: string; reason: string | null }>(
+      "SELECT outcome, reason FROM core_campaign_recipient WHERE campaign_id = ?",
+      sent.id,
+    );
+    expect(row).toMatchObject([{ outcome: "failed", reason: "failed" }]);
+    expect(await outreachRoom(db.query, p.id, later(12), 3)).toEqual({ ok: true });
+  });
+});
+
+describe("what a person answered", () => {
+  it("is not read through a campaign by an AI caller or MCP", async () => {
+    const p = await keen();
+    const sent = await send([p.id]);
+    for (const actor of ["assistant", "mcp"] as const) {
+      const as = context(admin, { actor, integrations });
+      expect(
+        (await refusal(invoke("campaign.check", { words: WORDS, people: [p.id] }, as))).code,
+      ).toBe("forbidden");
+      expect((await refusal(invoke("campaign.get", { id: sent.id }, as))).code).toBe("forbidden");
+    }
+  });
+});
+
 describe("two businesses", () => {
   it("keep their campaigns apart", async () => {
     const p = await keen();

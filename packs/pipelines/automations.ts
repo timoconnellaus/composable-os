@@ -12,7 +12,16 @@
 // back. A person with no card there gets one only when the pipeline's first step names it, and a
 // card that ended comes back only to that first step.
 import { type AutomationEvent, defineAutomation, type ExtensionContext } from "@composable-os/sdk";
-import { followStep, inOrder, listAll, movesList, placeCard, type Rec, stepOf } from "./tools.ts";
+import {
+  followStep,
+  inOrder,
+  listAll,
+  movesList,
+  placeCard,
+  placing,
+  type Rec,
+  stepOf,
+} from "./tools.ts";
 
 const CARD = "pipelines.card";
 const STEP = "pipelines.step";
@@ -50,31 +59,34 @@ export async function advance(
     const all = await listAll(ctx, STEP, { field: "pipeline", op: "eq", value: pipelineId }, 200);
     const byId = new Map(all.items.map((s) => [s.id, s]));
     const steps = inOrder(all.items.map(stepOf));
-    const found = await ctx.ops.call<{ items: Rec[] }>("record.list", {
-      object: CARD,
-      filter: {
-        and: [
-          { field: "person", op: "eq", value: personId },
-          { field: "pipeline", op: "eq", value: pipelineId },
-        ],
-      },
-      limit: 1,
+    // Read and moved in one go, again if the card moved in between: a signal that lost the race
+    // looks at where the card is now, so it never takes it back.
+    const placed = await placing(async () => {
+      const found = await ctx.ops.call<{ items: Rec[] }>("record.list", {
+        object: CARD,
+        filter: {
+          and: [
+            { field: "person", op: "eq", value: personId },
+            { field: "pipeline", op: "eq", value: pipelineId },
+          ],
+        },
+        limit: 1,
+      });
+      const card = found.items[0];
+      const first = steps[0];
+      let target = null;
+      if (card?.values.status !== "open") {
+        // No card, or one that ended: only the pipeline's first step takes them.
+        if (first && first.type === "open" && first.movesOn && waiting.has(first.movesOn))
+          target = first;
+      } else {
+        const at = steps.findIndex((s) => s.id === text(card.values.step));
+        target = steps.find((s, i) => i > at && !!s.movesOn && waiting.has(s.movesOn)) ?? null;
+      }
+      const step = target ? byId.get(target.id) : null;
+      return step ? placeCard(ctx, { personId, step, movedBy: "itself", movedWhy: why }) : null;
     });
-    const card = found.items[0];
-    const first = steps[0];
-    let target = null;
-    if (card?.values.status !== "open") {
-      // No card, or one that ended: only the pipeline's first step takes them.
-      if (first && first.type === "open" && first.movesOn && waiting.has(first.movesOn))
-        target = first;
-    } else {
-      const at = steps.findIndex((s) => s.id === text(card.values.step));
-      target = steps.find((s, i) => i > at && !!s.movesOn && waiting.has(s.movesOn)) ?? null;
-    }
-    const step = target ? byId.get(target.id) : null;
-    if (!step) continue;
-    const placed = await placeCard(ctx, { personId, step, movedBy: "itself", movedWhy: why });
-    if (placed.moved) {
+    if (placed?.moved) {
       await followStep(ctx, placed.id);
       moved.push(placed.id);
     }
@@ -141,6 +153,35 @@ export const cardMoved = defineAutomation({
   },
 });
 
+export const cardRemoved = defineAutomation({
+  label: "Stop a deleted card's follow-ups",
+  description:
+    "When a card is deleted, stops everything still lined up for it, so nobody is texted or " +
+    "chased about a card that is gone.",
+  trigger: { type: "record", object: CARD, on: ["deleted"] },
+  rails: { debounceSeconds: 0 },
+  steps: [
+    {
+      name: "stop",
+      label: "Stop what was lined up for the card",
+      reads: [CARD],
+      writes: [],
+      calls: ["followUp.stop"],
+    },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { stopped: 0 };
+    return step.do("stop", async () =>
+      ctx.ops.call<{ stopped: number }>("followUp.stop", {
+        record: { object: CARD, id },
+        reason: "ended",
+        detail: "Card deleted",
+      }),
+    );
+  },
+});
+
 /** What a signal is called by the pack that declares it: what the card's history says. */
 async function signalWords(ctx: ExtensionContext, signal: string): Promise<string> {
   const declared = await ctx.ops.call<{ items: { id: string; label: string }[] }>(
@@ -183,5 +224,6 @@ export const signalled = defineAutomation({
 export const pipelineAutomations = {
   cardAdded,
   cardMoved,
+  cardRemoved,
   signalled,
 };

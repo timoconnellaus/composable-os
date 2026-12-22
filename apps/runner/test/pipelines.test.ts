@@ -208,6 +208,35 @@ describe("Pipelines in the real host", () => {
     expect(checked.people[0]?.why).toBeTruthy();
   });
 
+  it("someone already on file added by hand gets no text without a yes, and a deleted card nothing at all", async () => {
+    const onFile = await run<{ id: string }>("person.create", {
+      displayName: `Hannah ${unique("W")}`,
+      givenName: "Hannah",
+      phones: [{ number: "+61400000125" }],
+    });
+    const added = await run<{ cardId: string; personCreated: boolean }>("x.pipelines.cardAdd", {
+      personId: onFile.id,
+      stepId: step("New"),
+    });
+    expect(added.personCreated).toBe(false);
+    expect(await lined(added.cardId)).toMatchObject([
+      { item_id: "hello", status: "due", answers: 0 },
+      { item_id: "call", status: "due", answers: 0 },
+    ]);
+    // Staff delete the card to stop chasing: the pack's automation stops what was lined up.
+    const { messages } = await withEvents(
+      admin,
+      "record.delete",
+      { object: "pipelines.card", id: added.cardId },
+      { extensionHost: shippedHost },
+    );
+    await runWorkflows(() => dispatch(messages));
+    expect(await lined(added.cardId)).toMatchObject([
+      { item_id: "hello", status: "not_sent", reason: "ended" },
+      { item_id: "call", status: "not_sent", reason: "ended" },
+    ]);
+  });
+
   it("a person cannot say a card reached a step, and a runtime extension cannot ask to", async () => {
     const direct = await refusal(
       run("followUp.start", {

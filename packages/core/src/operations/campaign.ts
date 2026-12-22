@@ -20,6 +20,7 @@ import {
 import { ConflictError, NotFoundError } from "../errors.ts";
 import { loadFollowUpSettings } from "../follow-ups/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { visibleSource } from "../visibility/index.ts";
 
 const DAY_MS = 86_400_000;
 /** A text in or out this recently is a conversation going on now. */
@@ -46,8 +47,9 @@ const REASON_WORDS: Record<CampaignReason, string> = {
 
 async function namesOf(ctx: HandlerContext, ids: readonly string[]) {
   if (!ids.length) return new Map<string, string>();
+  // Only people the caller may see, never one in the Trash.
   const rows = await ctx.db
-    .selectFrom("core_person")
+    .selectFrom(visibleSource(ctx, "person"))
     .select(["id", "display_name"])
     .where("id", "in", [...ids])
     .execute();
@@ -112,7 +114,9 @@ export const campaignCheck = defineOperation({
   }),
   permission: "texts:send",
   risk: "read",
-  mcp: { idempotent: true },
+  // Who said no and who asked for no texts: people only (ADR 0678).
+  actors: ["human"],
+  mcp: { expose: false },
   async handler(input, ctx) {
     const ids = [...new Set(input.people)];
     const left = new Set(input.leaveOut);
@@ -215,8 +219,16 @@ export const campaignSend = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const integrations = ctx.integrations;
+    // Only people the caller may see: never one in the Trash, never an id from somewhere else.
+    const seen = await namesOf(ctx, [...new Set(input.people)]);
+    const people = input.people.filter((id) => seen.has(id));
     return ctx.afterCommit(async () => {
-      const result = await sendCampaign({ db: ctx.db, integrations }, input, ctx.user.id, ctx.now);
+      const result = await sendCampaign(
+        { db: ctx.db, integrations },
+        { ...input, people },
+        ctx.user.id,
+        ctx.now,
+      );
       if (result.status === "quiet_hours") {
         throw new ConflictError("It is quiet hours for texts", {
           rule: "quiet_hours",
@@ -324,7 +336,9 @@ export const campaignGet = defineOperation({
   }),
   permission: "records:read",
   risk: "read",
-  mcp: { idempotent: true },
+  // Who said no and who asked for no texts: people only (ADR 0678).
+  actors: ["human"],
+  mcp: { expose: false },
   async handler(input, ctx) {
     const [campaign] = await summaries(ctx, input.id);
     if (!campaign) throw new NotFoundError("campaign", input.id);

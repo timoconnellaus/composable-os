@@ -172,3 +172,31 @@ and 15 are amended; the consent rules of decisions 9 to 12 are unchanged.
   later texts need no yes either ("Did you get our quote?"); a STOP, a blocked number and the
   weekly limit still hold. Only a person saves a plan, so only a person sets the mark; setup, an
   assistant and pack code cannot. The screen asks before it is switched off.
+
+## Amended 2026-12-22: after the security review
+
+A review of the build found seven faults. What changed, each with a test that failed first:
+
+- **Who gets the first text without a yes.** Only an enquiry the person made: a new person a
+  staff member adds as an enquiry, in the card's first round. The pack says so
+  (`followUp.start`'s `enquiry`) and the host keeps it only for a tool a person called
+  themselves, never an AI's run, an MCP client's or an automation's. A card added by hand for
+  someone already on file, a card another pack's signal made and a card that came back all need
+  a yes. A person who said no, and a child, never get it, whoever made the card.
+- **The Trash.** `followUpDecision` refuses a person in the Trash, so neither a follow-up nor a
+  campaign reaches them; the campaign operations name only people the caller may see.
+- **A deleted card.** The pack's `cardRemoved` automation stops everything lined up for the
+  card, every round (`followUp.stop` with `record`).
+- **The limit is held as the text is written.** `reserveOutreach` writes the text row only if
+  the person still has room, in one statement under the client's lock, so two sends reaching
+  one person in the same moment send one text. The row waits as `scheduled` and counts.
+- **A host that stops mid-send.** `settleStuckOutreach` (the minute's step) settles a follow-up,
+  a campaign's person and their text left `sending` for ten minutes as failed and not confirmed;
+  nothing is sent again, and a failed text no longer counts against the limit. While a
+  campaign's person is `sending`, `settled_at` is when they were claimed.
+- **What a person answered is read by people only.** `campaign.check`, `campaign.get`,
+  `followUp.list` and `followUp.preview` are `actors: ["human"]` and off MCP, as `contact.offers`
+  is (ADR 0678); names come through the visibility seam.
+- **A card moves only from where it was read** (`record.update`'s `from`); a move that lost the
+  race reads again, so a signal never takes a card back over a move it did not see.
+

@@ -92,6 +92,11 @@ words a business starts with come from its product's setup, and the business cha
 
 - Screens: the board, Pipeline settings, Follow-ups and Campaigns.
 
+Who gets a step's first text without a yes to offers by text: only a new person a staff member
+adds as an enquiry, in the card's first round. Someone already on file, a card another pack's
+event made and a card that came back all need a yes; a person who said no and a child never get
+it. Deleting a card stops everything lined up for it.
+
 Not built: a free trial booking page for visitors (the spec's step 8), an email campaign, a reply moving a card, pipelines only some roles can see, and connecting an outside
 source.
 

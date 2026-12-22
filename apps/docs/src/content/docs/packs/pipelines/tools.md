@@ -545,6 +545,15 @@ Works out who a campaign would go to: the people with an open card on a pipeline
 | Trigger | fieldChanged on pipelines.card, field step |
 | Steps | `follow` Stop the old follow-ups and line up the new |
 
+### cardRemoved
+
+**Stop a deleted card's follow-ups.** When a card is deleted, stops everything still lined up for it, so nobody is texted or chased about a card that is gone.
+
+|  |  |
+| --- | --- |
+| Trigger | record on pipelines.card (deleted) |
+| Steps | `stop` Stop what was lined up for the card |
+
 ### signalled
 
 **Move a card when something happens to its person.** When something an installed pack names happens to a person (a booking made, a quote accepted), moves their card to the next step that waits for it, or starts one on a pipeline whose first step does.

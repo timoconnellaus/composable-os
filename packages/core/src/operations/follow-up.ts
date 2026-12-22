@@ -38,6 +38,7 @@ import {
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { loadRoutineMailSettings } from "../routine-mail/index.ts";
 import { fillText, textDetailValues } from "../texts/send.ts";
+import { visibleSource } from "../visibility/index.ts";
 
 const planKey = z
   .string()
@@ -201,6 +202,15 @@ export const followUpStart = defineOperation({
       about: z.string().max(200).nullish().describe("The pipeline's name"),
       ownerId: z.string().max(64).nullish().describe("Whoever looks after the card"),
       record: z.object({ object: z.string().max(81), id: z.string().max(100) }).nullish(),
+      enquiry: z
+        .boolean()
+        .default(false)
+        .describe(
+          "True only when the person made this enquiry themselves (a form they sent, a new " +
+            "person staff added as an enquiry): the step's first text may then go without a " +
+            "yes to offers by text. Never for a person already on file added by hand, a card " +
+            "another pack's event made, or a card that came back",
+        ),
     })
     .strict(),
   output: z.object({ started: z.number().int(), stopped: z.number().int() }),
@@ -217,7 +227,14 @@ export const followUpStart = defineOperation({
       .where("deleted_at", "is", null)
       .executeTakeFirst();
     if (!person) throw new NotFoundError("person", input.personId);
-    return ctx.afterCommit(() => startFollowUps(ctx.db, input, ctx.now));
+    // An enquiry is a person's word: of a tool a person called themselves, never an AI's run,
+    // an MCP client's or an automation's, whatever the pack's code passed.
+    const byPerson =
+      ctx.actor === "extension" &&
+      ctx.markStanding !== "ai" &&
+      ctx.extension?.tool?.calledBy?.actor === "human";
+    const enquiry = input.enquiry && byPerson;
+    return ctx.afterCommit(() => startFollowUps(ctx.db, { ...input, enquiry }, ctx.now));
   },
 });
 
@@ -225,20 +242,28 @@ export const followUpStop = defineOperation({
   name: "followUp.stop",
   description:
     "A pack's code says a card ended: what was still lined up for it is stopped and listed as " +
-    "not sent, with the ending's name. Only a shipped pack's own code calls it, for its own keys.",
+    "not sent, with the ending's name. With `record` in place of `group`, everything lined up " +
+    "for that record, every round of it: for a card that was deleted. Only a shipped pack's own " +
+    "code calls it, for its own keys.",
   input: z
     .object({
-      group: groupKey,
+      group: groupKey.optional(),
+      record: z
+        .object({ object: z.string().max(81), id: z.string().max(100) })
+        .optional()
+        .describe("The pack's own record the follow-ups were lined up for"),
       reason: z.enum(["ended", "moved"]).default("ended"),
       detail: z.string().max(200).nullish().describe("The ending's name"),
     })
-    .strict(),
+    .strict()
+    .refine((input) => !!input.group !== !!input.record, "Give a group or a record, not both"),
   output: z.object({ stopped: z.number().int() }),
   permission: "records:write",
   risk: "write",
   mcp: { expose: false },
   async handler(input, ctx) {
-    ownKey(ctx, input.group, "group");
+    if (input.group) ownKey(ctx, input.group, "group");
+    if (input.record) ownKey(ctx, input.record.object, "record");
     return ctx.afterCommit(() => stopFollowUps(ctx.db, input, ctx.now));
   },
 });
@@ -293,7 +318,7 @@ async function shaped(ctx: HandlerContext, rows: Row[]): Promise<z.infer<typeof 
   const [people, users] = await Promise.all([
     personIds.length
       ? ctx.db
-          .selectFrom("core_person")
+          .selectFrom(visibleSource(ctx, "person"))
           .select(["id", "display_name", "given_name"])
           .where("id", "in", personIds)
           .execute()
@@ -350,7 +375,10 @@ export const followUpList = defineOperation({
   output: z.object({ items: z.array(followUpSchema), more: z.boolean() }),
   permission: "records:read",
   risk: "read",
-  mcp: { idempotent: true },
+  // Why a text did not go says what a person answered (said no, asked for no texts): people
+  // only, as `contact.offers` is (ADR 0678).
+  actors: ["human"],
+  mcp: { expose: false },
   async handler(input, ctx) {
     let query = ctx.db.selectFrom("core_follow_up").selectAll();
     if (input.group) query = query.where("group_key", "=", input.group);
@@ -595,7 +623,8 @@ export const followUpPreview = defineOperation({
   }),
   permission: "records:read",
   risk: "read",
-  mcp: { idempotent: true },
+  actors: ["human"],
+  mcp: { expose: false },
   async handler(input, ctx) {
     const business = (await loadRoutineMailSettings(ctx.db)).senderName?.trim() || "Your business";
     const values = input.personId

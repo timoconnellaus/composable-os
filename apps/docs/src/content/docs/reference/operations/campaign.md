@@ -15,6 +15,8 @@ Says, for each person a campaign names, whether its text would go to them now an
 | Permission | `texts:send` |
 | Risk | `read` |
 | Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input
 
@@ -51,6 +53,8 @@ One campaign: its name, words, who sent it and when, each person it named with w
 | Permission | `records:read` |
 | Risk | `read` |
 | Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input
 

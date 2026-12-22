@@ -529,7 +529,15 @@ export const card = defineTool({
  * from the last step stopped), an ending stops them. Marked on the card, so a second call for the
  * same step and round does nothing. Returns whether it told the host.
  */
-export async function followStep(ctx: ExtensionContext, cardId: string): Promise<boolean> {
+export async function followStep(
+  ctx: ExtensionContext,
+  cardId: string,
+  /**
+   * The person made this enquiry themselves and a person on staff added them as new: only then
+   * may the step's first text go without a yes to offers by text, and only in the first round.
+   */
+  enquiry = false,
+): Promise<boolean> {
   const record = await ctx.ops.call<Rec>("record.get", { object: "pipelines.card", id: cardId });
   const stepId = text(record.values.step);
   const personId = text(record.values.person);
@@ -553,6 +561,7 @@ export async function followStep(ctx: ExtensionContext, cardId: string): Promise
       about: text(pipeline.values.name) ?? "",
       ownerId: text(record.values.owner),
       record: { object: "pipelines.card", id: record.id },
+      enquiry: enquiry && round === 1,
     });
   } else {
     await ctx.ops.call("followUp.stop", { group, reason: "ended", detail: label });
@@ -709,6 +718,9 @@ export async function placeCard(
   await ctx.ops.call("record.update", {
     object: "pipelines.card",
     id: existing.id,
+    // Only from the step it was read on: a move made in the same moment is a conflict, and the
+    // caller looks again (`placing`), so a card never goes back over a move it did not see.
+    ...(from ? { from } : {}),
     values: {
       step: input.step.id,
       stepSince: now,
@@ -719,6 +731,22 @@ export async function placeCard(
     },
   });
   return { id: existing.id, created: false, from, moved: true };
+}
+
+const isConflict = (error: unknown) => error instanceof OpsCallError && error.code === "conflict";
+
+/**
+ * Runs a move that reads a card and then writes it, again when the card moved or was made in
+ * between (the host refuses the write as a conflict): `move` reads afresh each time.
+ */
+export async function placing<T>(move: () => Promise<T>): Promise<T> {
+  for (let tries = 0; ; tries += 1) {
+    try {
+      return await move();
+    } catch (error) {
+      if (!isConflict(error) || tries >= 2) throw error;
+    }
+  }
 }
 
 export const cardAdd = defineTool({
@@ -815,7 +843,9 @@ export const cardAdd = defineTool({
             allowDuplicates: input.confirmNew,
           });
           if (source) await addPersonSource(ctx, made.personId, source.id);
-          await followStep(ctx, made.id);
+          // A new person a staff member adds is their enquiry: the one card that may get the
+          // step's first text without a yes. Someone already on file needs one (below).
+          await followStep(ctx, made.id, ctx.caller?.kind === "staff");
           return answer({ id: made.personId, created: true }, { id: made.id, created: true });
         }
         const made = await ctx.ops.call<{
@@ -833,14 +863,17 @@ export const cardAdd = defineTool({
     if (source) await addPersonSource(ctx, who.id, source.id);
     // Not on a pipeline: the person is on file with their source, and that is all.
     if (!step) return answer(who, null);
-    const placed = await placeCard(ctx, {
-      personId: who.id,
-      step,
-      sourceId: source?.id ?? null,
-      note: input.note ?? null,
-      movedBy: "hand",
-      movedWhy,
-    });
+    const person = who.id;
+    const placed = await placing(() =>
+      placeCard(ctx, {
+        personId: person,
+        step,
+        sourceId: source?.id ?? null,
+        note: input.note ?? null,
+        movedBy: "hand",
+        movedWhy,
+      }),
+    );
     await followStep(ctx, placed.id);
     return answer(who, placed);
   },
@@ -876,12 +909,14 @@ export const cardMove = defineTool({
     const personId = text(record.values.person);
     if (!personId) throw new OpsCallError("not_found", "No such card");
     const by = staffName(ctx);
-    const placed = await placeCard(ctx, {
-      personId,
-      step,
-      movedBy: "hand",
-      movedWhy: by ? `Moved by ${by}` : null,
-    });
+    const placed = await placing(() =>
+      placeCard(ctx, {
+        personId,
+        step,
+        movedBy: "hand",
+        movedWhy: by ? `Moved by ${by}` : null,
+      }),
+    );
     if (placed.moved) await followStep(ctx, placed.id);
     return {
       cardId: placed.id,

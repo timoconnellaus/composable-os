@@ -233,6 +233,22 @@ function host(extra: Record<string, Row[]> = {}, people: Row[] = [NOAH]) {
       test.records.get("person")?.set(row.id, row);
       return row;
     },
+    // A new person and their card in one batch, as the host makes them.
+    "person.createWith": (input: Record<string, unknown>) => {
+      made += 1;
+      const person = { id: `per_new${made}`, ...(input.person as Record<string, unknown>) };
+      test.records.get("person")?.set(person.id, person);
+      const table = test.records.get("pipelines.card") ?? new Map<string, Row>();
+      test.records.set("pipelines.card", table);
+      const id = `crd_new${made}`;
+      table.set(id, {
+        id,
+        person: person.id,
+        status: "open",
+        ...(input.values as Record<string, unknown>),
+      });
+      return { personId: person.id, id };
+    },
   });
   return { test, followUps, activities };
 }
@@ -265,6 +281,7 @@ describe("pipelines (test host)", () => {
     expect(Object.keys(test.manifest.automations ?? {})).toEqual([
       "cardAdded",
       "cardMoved",
+      "cardRemoved",
       "signalled",
     ]);
     expect(test.manifest.objects.source?.seed).toBeUndefined();
@@ -297,12 +314,42 @@ describe("pipelines (test host)", () => {
           personId: "per_noah",
           label: "New",
           about: "Enquiries",
+          // Someone already on file: the step's first text needs their yes.
+          enquiry: false,
         }),
       },
     ]);
     expect(h.test.records.get("person")?.get("per_noah")?.["pipelines.sources"]).toEqual([
       "src_walkin",
     ]);
+  });
+
+  it("says a card is the person's own enquiry only for a new person staff add, in its first round", async () => {
+    const h = host();
+    const added = await h.test.runTool<{ cardId: string; personCreated: boolean }>("cardAdd", {
+      person: { firstName: "Mia", mobile: "0400 000 001" },
+      pipelineId: "pip_1",
+    });
+    expect(added.personCreated).toBe(true);
+    expect(h.followUps.at(-1)).toMatchObject({
+      operation: "start",
+      input: { group: cardGroupKey(added.cardId, 1), enquiry: true },
+    });
+    // It ends and comes back: a new round, which is not their enquiry again.
+    await h.test.runTool("cardMove", { cardId: added.cardId, stepId: "stp_notnow" });
+    await h.test.runTool("cardMove", { cardId: added.cardId, stepId: "stp_new" });
+    expect(h.followUps.at(-1)).toMatchObject({
+      operation: "start",
+      input: { group: cardGroupKey(added.cardId, 2), enquiry: false },
+    });
+    // Not a person calling: no text without a yes.
+    const byItself = host();
+    await byItself.test.runTool(
+      "cardAdd",
+      { person: { firstName: "Mia", mobile: "0400 000 002" }, pipelineId: "pip_1" },
+      { caller: { kind: "automation", automation: "pipelines.signalled" } as never },
+    );
+    expect(byItself.followUps.at(-1)).toMatchObject({ input: { enquiry: false } });
   });
 
   it("keeps one card per person on a pipeline: a second enquiry moves it", async () => {
@@ -631,6 +678,61 @@ describe("pipelines automations (test host)", () => {
     // A second booking does not take the card back to Trial booked.
     await happened(h, "bookings.booked", "rec_2");
     expect(cards(h)[0]).toMatchObject({ id: cardId, step: "stp_came" });
+  });
+
+  it("a card a signal made is not the person's enquiry: its first text needs a yes", async () => {
+    const h = host();
+    await happened(h, "memberships.ended");
+    expect(cards(h)).toHaveLength(1);
+    expect(h.followUps.at(-1)).toMatchObject({
+      operation: "start",
+      input: { plan: stepPlanKey("stp_ended"), enquiry: false },
+    });
+  });
+
+  it("a signal that lost the race to another never takes the card back", async () => {
+    const h = host();
+    await h.test.runTool("cardAdd", { personId: "per_noah", pipelineId: "pip_1" });
+    // Between this run reading the card on New and writing it, another run (the check-in at
+    // the class) moves it on to Came to trial.
+    const table = h.test.records.get("pipelines.card") as Map<string, Row>;
+    const values = table.values.bind(table);
+    let reads = 0;
+    table.values = () => {
+      const seen = [...values()];
+      reads += 1;
+      if (reads === 2) {
+        const card = seen[0] as Row;
+        table.set(card.id, { ...card, step: "stp_came", movedWhy: "Class attended" });
+      }
+      return seen[Symbol.iterator]() as ReturnType<typeof values>;
+    };
+    const run = await happened(h, "bookings.booked");
+    expect(run.error).toBeNull();
+    expect(reads).toBeGreaterThanOrEqual(3);
+    expect(cards(h)[0]).toMatchObject({ step: "stp_came", movedWhy: "Class attended" });
+  });
+
+  it("deleting a card stops everything lined up for it", async () => {
+    const h = host();
+    const { cardId } = await h.test.runTool<{ cardId: string }>("cardAdd", {
+      personId: "per_noah",
+      pipelineId: "pip_1",
+    });
+    const run = await h.test.runAutomation("cardRemoved", {
+      record: { object: "pipelines.card", id: cardId },
+      change: { action: "deleted", diff: {} },
+    });
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    expect(h.followUps.at(-1)).toEqual({
+      operation: "stop",
+      input: {
+        record: { object: "pipelines.card", id: cardId },
+        reason: "ended",
+        detail: "Card deleted",
+      },
+    });
   });
 
   it("a booking starts no card for someone with none", async () => {

@@ -50,6 +50,8 @@ Follow-ups across every card, or one card's (group): coming up (soonest first; h
 | Permission | `records:read` |
 | Risk | `read` |
 | Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input
 
@@ -165,6 +167,8 @@ One follow-up text as one person would get it: the business's name first, the de
 | Permission | `records:read` |
 | Risk | `read` |
 | Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input
 
@@ -308,6 +312,7 @@ A pack's code says a card reached a step: the step's follow-ups are lined up for
 | `record` | object or null |   |   |   |
 | `record.object` | string | yes | max length 81 |   |
 | `record.id` | string | yes | max length 100 |   |
+| `enquiry` | boolean |   | default `false` | True only when the person made this enquiry themselves (a form they sent, a new person staff added as an enquiry): the step's first text may then go without a yes to offers by text. Never for a person already on file added by hand, a card another pack's event made, or a card that came back |
 
 ### Output
 
@@ -318,7 +323,7 @@ A pack's code says a card reached a step: the step's follow-ups are lined up for
 
 ## followUp.stop
 
-A pack's code says a card ended: what was still lined up for it is stopped and listed as not sent, with the ending's name. Only a shipped pack's own code calls it, for its own keys.
+A pack's code says a card ended: what was still lined up for it is stopped and listed as not sent, with the ending's name. With `record` in place of `group`, everything lined up for that record, every round of it: for a card that was deleted. Only a shipped pack's own code calls it, for its own keys.
 
 |  |  |
 | --- | --- |
@@ -331,7 +336,10 @@ A pack's code says a card ended: what was still lined up for it is stopped and l
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `group` | string | yes | pattern `^[a-z][a-z0-9]*\.[a-z][a-zA-Z0-9]*:[A-Za-z0-9_:-]{1,120}$` | What the follow-ups are lined up for: &lt;pack&gt;.&lt;what&gt;:&lt;id&gt;:&lt;round&gt; |
+| `group` | string |   | pattern `^[a-z][a-z0-9]*\.[a-z][a-zA-Z0-9]*:[A-Za-z0-9_:-]{1,120}$` | What the follow-ups are lined up for: &lt;pack&gt;.&lt;what&gt;:&lt;id&gt;:&lt;round&gt; |
+| `record` | object |   |   | The pack's own record the follow-ups were lined up for |
+| `record.object` | string | yes | max length 81 |   |
+| `record.id` | string | yes | max length 100 |   |
 | `reason` | `"ended"`, `"moved"` |   | default `"ended"` |   |
 | `detail` | string or null |   |   | The ending's name |
 
