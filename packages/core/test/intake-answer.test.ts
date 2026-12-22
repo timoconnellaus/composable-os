@@ -350,7 +350,7 @@ describe("an answer by a personal link", () => {
     for (const values of [{ rating: 0 }, { rating: 6 }, { rating: "five" }]) {
       const sent = await answer(token, values);
       expect(sent, JSON.stringify(values)).toMatchObject({ ok: false });
-      expect((sent as { error: { code: string } }).error.code).not.toBe("not_found");
+      expect(sent, JSON.stringify(values)).not.toMatchObject(REFUSED);
     }
     expect(await reviewsOf(askId)).toHaveLength(0);
     expect(await askState(askId)).toBe("sent");
