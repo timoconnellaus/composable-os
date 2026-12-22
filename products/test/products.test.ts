@@ -9,8 +9,11 @@ import {
   checkHistory,
   checkProduct,
   DEMO_PENDING,
+  PLATFORM_PAGE_IDS,
+  PLATFORM_PAGES,
   type Product,
   placeForSuggestion,
+  platformPagesOf,
   type Released,
   SCENARIOS_PENDING,
   sliceOfPlace,
@@ -189,6 +192,31 @@ describe("the shipped products", () => {
   });
 });
 
+describe("Settings → Platform (ADR 1430)", () => {
+  it("is thirteen pages, each with its words, an address and a lucide icon", () => {
+    expect(PLATFORM_PAGE_IDS).toHaveLength(13);
+    const routes = new Set<string>();
+    for (const id of PLATFORM_PAGE_IDS) {
+      const page = PLATFORM_PAGES[id];
+      expect(page.label.trim(), id).not.toBe("");
+      expect(page.description.trim(), id).not.toBe("");
+      expect(page.route, id).toMatch(/^\/[a-z-/]+$/);
+      expect(iconNames, id).toContain(page.icon);
+      routes.add(page.route);
+    }
+    expect(routes.size).toBe(13);
+  });
+
+  it("is every page for a product that names none, as the shipped products do", () => {
+    for (const product of [gym, crm, fixture]) {
+      expect(product.menu.platform, product.id).toBeUndefined();
+      expect(platformPagesOf(product.menu)).toEqual(PLATFORM_PAGE_IDS);
+    }
+    expect(platformPagesOf(null)).toEqual(PLATFORM_PAGE_IDS);
+    expect(platformPagesOf({ platform: ["ai", "nope", "ai", "plan"] })).toEqual(["ai", "plan"]);
+  });
+});
+
 describe("the check refuses", () => {
   it("a screen that does not exist", () => {
     const p = copy(gym);
@@ -337,6 +365,20 @@ describe("the check refuses", () => {
       'settings.team: "team" is not one of the product\'s places or slices',
       "settings.team: pack lifecycle has no settings",
     ]);
+  });
+
+  it("a Platform page that does not exist, or named twice (ADR 1430)", () => {
+    const p = copy(crm);
+    p.menu.platform = ["status", "billing" as never, "status"];
+    const found = messages(p);
+    expect(found).toHaveLength(2);
+    expect(found[0]).toMatch(/^platform: "billing" is not a Platform page \(installedFeatures, /);
+    expect(found[1]).toBe('platform: "status" is named twice');
+    // Some of the pages, in the product's own order, and none at all, both pass.
+    p.menu.platform = ["trash", "installedFeatures"];
+    expect(messages(p)).toEqual([]);
+    p.menu.platform = [];
+    expect(messages(p)).toEqual([]);
   });
 
   it("a slice's place that does not exist, a place in two slices, or in none (stage 86, U2)", () => {

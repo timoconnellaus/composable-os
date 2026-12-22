@@ -30,7 +30,9 @@ step 9, for every product. This record is about what was left.
    that needs the page back is bespoke and takes it off the list (`cos product copy gym`), as it
    would change any other part of the menu.
 2. **A page left out is offered nowhere.** The menu puts it in no place, by suggestion either, and
-   the command palette does not list it. `places.mine` returns the routes left out (`without`) so
+   the command palette does not list it. `places.mine` returns the addresses left out (`leftOut`,
+   one list with the Platform pages of
+   [ADR 1430](1430-settings-platform-pages-from-the-product.md) a product does not show) so
    the app need not know the product.
 3. **Nothing else changes.** The page's route, its operations, their permissions and the data stay
    the host's. Leaving a page out is about what a business is shown, never about what it may do: a
@@ -58,5 +60,6 @@ wait for the owner:
 
 - A gym's People place loses the "To review" tab; Duplicates is a tab under its own name.
 - The gym's demo no longer explains an empty Suggested contacts.
-- `places.mine` has one more field, `without`. The API contract and the docs page are regenerated.
+- `places.mine` adds these addresses to `leftOut`, the list ADR 1430 brought. The API contract and
+  the docs page are regenerated.
 - A product that leaves nothing out behaves as before.

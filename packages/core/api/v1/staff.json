@@ -82639,7 +82639,7 @@
     },
     {
       "name": "places.mine",
-      "description": "The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), the routes of the host's own pages this kind of business does not have, and Settings → Your business grouped by the same places. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.",
+      "description": "The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), Settings → Your business grouped by the same places, and for an admin the pages of Settings → Platform the product shows, with the addresses of the host's own pages the product leaves out. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -82819,12 +82819,6 @@
               "type": "string"
             }
           },
-          "without": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "settings": {
             "type": "array",
             "items": {
@@ -82880,6 +82874,43 @@
               ],
               "additionalProperties": false
             }
+          },
+          "platform": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "icon": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "description",
+                "icon",
+                "route"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -82889,8 +82920,9 @@
           "landing",
           "slices",
           "across",
-          "without",
-          "settings"
+          "settings",
+          "platform",
+          "leftOut"
         ],
         "additionalProperties": false
       },
