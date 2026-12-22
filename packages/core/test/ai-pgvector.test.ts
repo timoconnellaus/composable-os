@@ -232,6 +232,38 @@ describe("pgvector", () => {
     await rawSql.run("DELETE FROM core_vectors");
   });
 
+  // The iterative scan stops after `hnsw.max_scan_tuples` rows (20,000 by default), so a rare
+  // object in a large table must not go through the index at all. The limit is set to 100 here
+  // in place of a table of 20,000 rows: 20 organisations behind 2,000 nearer people are found
+  // only by the exact path (the B-tree on the object, then a sort).
+  it("reads a rare object's rows exactly, however many nearer rows are another object's", async () => {
+    await rawSql.run("DELETE FROM core_vectors");
+    const url = new URL(env.HYPERDRIVE.connectionString);
+    url.searchParams.set("options", "-c hnsw.max_scan_tuples=100");
+    const cappedPool = createPostgresPool(url.href, { max: 2 });
+    onTestFinished(() => cappedPool.end());
+    const store = pgvectorStore(createPostgresCrmDb({ connection: cappedPool, schema }));
+    const fixture = (object: string, axis: number, count: number) =>
+      rawSql.run(
+        `INSERT INTO core_vectors (vector_id, object_type, record_id, embedding)
+         SELECT ?1 || ':' || i, ?1, CAST(i AS text),
+           (SELECT CAST(array_agg(CASE WHEN d = ?2 THEN 1.0 WHEN d = 3 + (i % 500) THEN i / 10000.0
+              ELSE 0 END ORDER BY d) AS vector) FROM generate_series(1, ${VECTOR_DIMENSIONS}) AS d)
+         FROM generate_series(1, ${count}) AS i`,
+        object,
+        axis,
+      );
+    await fixture("person", 1, 2000);
+    await fixture("organisation", 2, 20);
+    await rawSql.run("ANALYZE core_vectors");
+    const found = await store.query(direction(0), { topK: 5, objects: ["organisation"] });
+    expect(found).toHaveLength(5);
+    expect(found.every((m) => m.object === "organisation")).toBe(true);
+    const both = await store.query(direction(0), { topK: 3, objects: ["organisation", "person"] });
+    expect(both.map((m) => m.object)).toEqual(["person", "person", "person"]);
+    await rawSql.run("DELETE FROM core_vectors");
+  });
+
   it("keeps two clients' vectors in their own schemas: a query for one never returns the other's", async () => {
     const other = secondDatabase("other-client");
     await other.ready();

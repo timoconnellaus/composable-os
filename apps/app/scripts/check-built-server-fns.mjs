@@ -1,9 +1,11 @@
 // Every server function of a production build, called over HTTP with no session, as a signed-out
 // browser calls it: one in a `*.public.ts` file answers 200, every other one the 401 every
-// unauthorized request gets. The build is `vite build`, run by `vite preview` (the built Worker
-// in workerd), so the check is of the code a release ships, not of the dev server. Its database is
-// a schema of its own on the local Postgres, made fresh here and bound only in this build
-// (COS_BUILT_CHECK, vite.config.ts).
+// unauthorized request gets. The build is `vite build`, run by the Node host's own entry
+// (node/main.mjs, COS_ROLE=web), so the check is of the code a release ships, not of the dev
+// server. Its database is a schema of its own on the local Postgres, made fresh here and given to
+// that process (DATABASE_URL, COS_SCHEMA). `vite preview` no longer serves the build: since stage
+// 68 the server entry answers only once an entry has started the host (src/server.ts), which
+// `vite preview` never does (issue #919).
 //
 // Release v0.1.0-beta.16 refused the sign-in page's own functions (`session.public.ts`) 401 to a
 // signed-out browser: the request middleware judged a function by `serverFnMeta.filename`, which
@@ -13,6 +15,7 @@
 //
 //   node scripts/check-built-server-fns.mjs [--skip-build] [--port 5393]
 import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -51,14 +54,14 @@ async function call(id) {
 async function waitForHealth(child, timeoutMs = 120_000) {
   const until = Date.now() + timeoutMs;
   for (;;) {
-    if (child.exitCode !== null) throw new Error(`vite preview exited ${child.exitCode}`);
+    if (child.exitCode !== null) throw new Error(`the built host exited ${child.exitCode}`);
     try {
       const health = await fetch(`${ORIGIN}/api/health`);
       if (health.status === 200) return;
     } catch {
       // Not listening yet.
     }
-    if (Date.now() > until) throw new Error(`vite preview did not answer ${ORIGIN}/api/health`);
+    if (Date.now() > until) throw new Error(`the built host did not answer ${ORIGIN}/api/health`);
     await new Promise((r) => setTimeout(r, 1000));
   }
 }
@@ -68,19 +71,35 @@ async function builtCheckSchema() {
   const { ensureContainer, prepareDevPostgres } = await import("../../../scripts/dev-postgres.mjs");
   const { devPostgresUrl, devSchemaName } = await import("../dev-database.ts");
   ensureContainer();
+  const url = devPostgresUrl(process.env);
   const schema = devSchemaName(resolve(APP, "../.."), "e2e", PORT);
-  await prepareDevPostgres({ url: devPostgresUrl(process.env), schema, fresh: true });
-  return schema;
+  await prepareDevPostgres({ url, schema, fresh: true });
+  return { url, schema };
+}
+
+/**
+ * The built host's environment: a web process on this port and the check's schema, with only the
+ * secret a production start refuses to go without, made up here (it signs nothing anyone keeps).
+ */
+function hostEnvironment(database) {
+  return {
+    PATH: process.env.PATH ?? "",
+    HOME: process.env.HOME ?? "",
+    COS_ROLE: "web",
+    NODE_ENV: "production",
+    PORT: String(PORT),
+    HOST: "localhost",
+    DATABASE_URL: database.url,
+    COS_SCHEMA: database.schema,
+    APP_ORIGIN: ORIGIN,
+    BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
+  };
 }
 
 async function main() {
+  const database = await builtCheckSchema();
   if (!args.includes("--skip-build")) {
-    const schema = await builtCheckSchema();
-    const build = spawnSync("pnpm", ["exec", "vite", "build"], {
-      cwd: APP,
-      stdio: "inherit",
-      env: { ...process.env, COS_BUILT_CHECK: "1", COS_DEV_SCHEMA: schema },
-    });
+    const build = spawnSync("pnpm", ["exec", "vite", "build"], { cwd: APP, stdio: "inherit" });
     if (build.status !== 0) process.exit(build.status ?? 1);
   }
   const fns = builtServerFns(join(APP, "dist", "server"));
@@ -93,18 +112,15 @@ async function main() {
   ]) {
     if (!names.includes(want)) throw new Error(`the build holds no ${want} (found ${names})`);
   }
-  const preview = spawn(
-    "pnpm",
-    ["exec", "vite", "preview", "--port", String(PORT), "--strictPort"],
-    {
-      cwd: APP,
-      stdio: ["ignore", "inherit", "inherit"],
-      detached: true,
-    },
-  );
+  const host = spawn(process.execPath, ["node/main.mjs"], {
+    cwd: APP,
+    stdio: ["ignore", "inherit", "inherit"],
+    env: hostEnvironment(database),
+    detached: true,
+  });
   const problems = [];
   try {
-    await waitForHealth(preview);
+    await waitForHealth(host);
     for (const fn of fns) {
       const answer = await call(fn.id);
       const isPublic = PUBLIC_FILE.test(fn.filename);
@@ -116,9 +132,9 @@ async function main() {
       if (!ok) problems.push(line);
     }
   } finally {
-    // The preview's whole process group: pnpm, vite and workerd.
+    // The host's whole process group.
     try {
-      process.kill(-preview.pid, "SIGTERM");
+      process.kill(-host.pid, "SIGTERM");
     } catch {
       // Already gone.
     }

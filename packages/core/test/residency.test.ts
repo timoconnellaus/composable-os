@@ -83,8 +83,22 @@ describe("residency.get", () => {
     ]);
   });
 
-  it("is refused to a member", async () => {
+  it("is refused to a member, as forbidden", async () => {
     const member = await createUser("member");
-    await expect(invoke("residency.get", {}, context(member))).rejects.toThrow();
+    await expect(invoke("residency.get", {}, context(member))).rejects.toMatchObject({
+      code: "forbidden",
+    });
+  });
+
+  it("is a person's only: an admin's assistant, or an MCP client, is refused", async () => {
+    const admin = await createUser("admin");
+    for (const ctx of [
+      context(admin, { actor: "assistant", origin: { surface: "assistant" } }),
+      context(admin, { actor: "mcp", origin: { surface: "mcp" } }),
+    ]) {
+      await expect(invoke("residency.get", {}, ctx), ctx.actor).rejects.toMatchObject({
+        code: "forbidden",
+      });
+    }
   });
 });
