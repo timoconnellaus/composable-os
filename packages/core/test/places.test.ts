@@ -175,6 +175,9 @@ describe("places.mine with the fixture's menu and packs", () => {
     // The work orders (stage 96 step 2) first, by the Jobs pack's place.
     expect(jobs?.tabs.map((t) => t.parts[0]?.route)).toEqual([
       "/s/jobs/workOrders",
+      // The texts and their saved messages (stage 98 step 5).
+      "/s/jobs/texts",
+      "/s/jobs/savedMessages",
       "/x/jobs.job",
       "/x/jobs.visit",
       "/x/jobs.site",
