@@ -59,7 +59,10 @@ export const books = {
   recordPaymentInBooks: (name: string, document: string, amount: number, date: string) =>
     control(name, "recordPaymentInBooks", [document, amount, date]) as Promise<string>,
   state: (name: string) =>
-    control(name, "state", []) as Promise<{ records: FakeRecord[]; writes: Record<string, number> }>,
+    control(name, "state", []) as Promise<{
+      records: FakeRecord[];
+      writes: Record<string, number>;
+    }>,
 };
 export type { FakeBooksControl };
 

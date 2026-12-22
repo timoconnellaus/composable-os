@@ -5,14 +5,7 @@
 import { queueDocuments } from "@composable-os/core";
 import { env as testEnv } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
-import {
-  type Books,
-  books,
-  connectBooks,
-  op,
-  post,
-  runAt,
-} from "./accounting-fixture.ts";
+import { type Books, books, connectBooks, op, post, runAt } from "./accounting-fixture.ts";
 import { rawSql } from "./database.ts";
 import { unique } from "./helpers.ts";
 
@@ -141,7 +134,8 @@ describe("an invoice issued", () => {
     });
     // The host's own figures, to the minor unit, whichever way the business prices (with tax in
     // the price or on top).
-    const sent = (document?.input as { lines: { net: number; tax: number }[] }).lines;
+    const sent =
+      ((document?.input ?? {}) as { lines?: { net: number; tax: number }[] }).lines ?? [];
     expect(sent.reduce((sum, line) => sum + line.net + line.tax, 0)).toBe(invoice.total);
     const payment = state.records.find((r) => r.kind === "payment" && r.document === document?.ref);
     expect(payment?.input).toMatchObject({ account: "acc-bank", amount: 6000, date: TODAY });
@@ -190,8 +184,8 @@ describe("an invoice issued", () => {
       now: new Date().toISOString(),
     });
     expect(result).toEqual({ queued: 0, waiting: 0, more: false });
-    expect(await entries(invoice.id).then((rows) => rows.filter((r) => r.kind !== "contact"))).toEqual(
-      [],
-    );
+    expect(
+      await entries(invoice.id).then((rows) => rows.filter((r) => r.kind !== "contact")),
+    ).toEqual([]);
   });
 });
