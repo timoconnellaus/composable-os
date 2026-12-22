@@ -646,7 +646,7 @@ async function bookOne(
   key: string | null,
 ) {
   let visit = key ? await byKey(ctx, VISIT, key, VISIT_OPEN) : null;
-  const existing = visit !== null;
+  let existing = visit !== null;
   if (!visit) {
     let ends = at.ends;
     if (!ends) {
@@ -654,21 +654,29 @@ async function bookOne(
       const minutes = num(type.values.defaultMinutes) ?? 60;
       ends = new Date(Date.parse(at.starts) + minutes * 60_000).toISOString();
     }
-    visit = await ctx.ops.call<HostRecord>("record.create", {
-      object: VISIT,
-      values: {
-        job: at.jobId,
-        visitType: at.visitTypeId,
-        starts: at.starts,
-        ends,
-        ...(at.zone ? { zone: at.zone } : {}),
-        ...(at.arrivalWindow ? { arrivalWindow: at.arrivalWindow } : {}),
-        ...(at.crewNotes ? { crewNotes: at.crewNotes } : {}),
-        ...(at.wholeDay ? { wholeDay: true } : {}),
-        ...(at.span ? { span: at.span } : {}),
-        ...(key ? { requestKey: key } : {}),
-      },
-    });
+    try {
+      visit = await ctx.ops.call<HostRecord>("record.create", {
+        object: VISIT,
+        values: {
+          job: at.jobId,
+          visitType: at.visitTypeId,
+          starts: at.starts,
+          ends,
+          ...(at.zone ? { zone: at.zone } : {}),
+          ...(at.arrivalWindow ? { arrivalWindow: at.arrivalWindow } : {}),
+          ...(at.crewNotes ? { crewNotes: at.crewNotes } : {}),
+          ...(at.wholeDay ? { wholeDay: true } : {}),
+          ...(at.span ? { span: at.span } : {}),
+          ...(key ? { requestKey: key } : {}),
+        },
+      });
+    } catch (error) {
+      // The same request at once: the other call made it, and it is not this call's to cancel.
+      const other = key && isConflict(error) ? await byKey(ctx, VISIT, key, VISIT_OPEN) : null;
+      if (!other) throw error;
+      visit = other;
+      existing = true;
+    }
   }
   const places: z.infer<typeof placeOut>[] = [];
   try {
