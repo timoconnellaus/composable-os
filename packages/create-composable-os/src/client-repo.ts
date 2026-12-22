@@ -1876,7 +1876,7 @@ export async function productCopy(positional: string[], flags: Flags, deps: Deps
   );
   if (source.theme) io.out(`Its staff apps wear its theme too: ${source.theme}.`);
   if (source.build === false) {
-    io.out("Build is off, as it is for that product: build: false in product.ts.");
+    io.out(`Build stays off, as in the ${source.label ?? id} product: build: false in product.ts.`);
   }
   if (added.length) io.out(`Its packs are listed too: ${added.join(", ")}.`);
   io.out(
