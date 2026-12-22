@@ -157,6 +157,12 @@ const WHY = {
    * seam's customer fields read, for `me.birthday.get` and `me.birthday.set` only.
    */
   birthday: "a birthday: the caller's own Person's day and month, in no view the seam reads",
+  /**
+   * The accounting outbox's runner (stage 61 step 6, ADR 1660), org-wide with no caller: an issued
+   * invoice or credit note it sends to the books, its lines and its bill-to as printed, which the
+   * `rec_*` views do not carry (the bill-to's own columns; lines are no object).
+   */
+  accounting: "accounting: the runner's read of an issued document it sends to the books",
 } as const;
 type Why = (typeof WHY)[keyof typeof WHY];
 
@@ -173,6 +179,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // activities, found by the conversation in one statement.
   "ai/summaries.ts": [17, WHY.later],
   "finance/book.ts": [8, WHY.finance],
+  "accounting/documents.ts": [5, WHY.accounting],
+  "accounting/readback.ts": [1, WHY.accounting],
   // Stage 32b (ADR 0493): a spend checks its Person is not in the Trash, in the write's own path.
   "agreements/due.ts": [2, WHY.agreements],
   // Stage 44 step 4 (ADR 0645): the signed PDF names whom it is for, and a paper copy goes to
@@ -241,6 +249,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "invoices/numbering.ts": [1, WHY.invoices],
   // Stage 35 step 6 (ADR 0736): the quote a revision replaces, a quote by its link's token, and
   // the sent quotes past valid-until (the minute's one indexed read, also in schedule.ts).
+  // Stage 35 step 8 (ADR 1640): a quote and an invoice by a link's token, for a caller with no
+  // account the seam could scope: the token decides the one document, then its own row is read.
+  "invoices/links.ts": [4, WHY.documents],
   "invoices/quotes.ts": [3, WHY.documents],
   "invoices/schedule.ts": [1, WHY.documents],
   "notifications/delivery.ts": [1, WHY.org],
@@ -273,6 +284,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/import.ts": [8, WHY.write],
   "operations/inbox.ts": [2, WHY.inbox],
   "inbox/index.ts": [2, WHY.inbox],
+  // Stage 36 step 2 (ADR 0741): the host matches an inbound email's sender to the one Person who
+  // holds the address, and finds the conversation a reply names. It answers no reader.
+  "inbox/email-in.ts": [4, WHY.inbox],
   // Stage 44 (the review of PR #280): order.setPerson reads the People an order's address is
   // theirs (and merges of them) and the order's lines for their agreement points. Stage 37
   // step 3 (ADR 0682): order.delivery.get reads the delivery line's title with the delivery.
@@ -281,9 +295,15 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // principal's, never one from input), to send a code only to a number on their record.
   "operations/me-phone.ts": [1, WHY.part],
   "operations/organisation.ts": [9, WHY.write],
+  // Stage 35 step 8 (ADR 1640): the deposit invoice of the quote a link opened, and the number
+  // of the quote an invoice a link opened came from.
+  "operations/document-link.ts": [2, WHY.documents],
   "operations/person.ts": [7, WHY.write],
   // Stage 35 step 6: the deposit invoice's number and total, after an acceptance by the link.
   "operations/quote.ts": [1, WHY.documents],
+  // A record coming back from the Trash (ADR 1340): its own document, read to write a deleted
+  // record's replacement into it, after the restore's own checks of the caller.
+  "operations/record-references.ts": [1, WHY.write],
   // Stage 79 step 12: a coach's basics read a note's link to its one Person, a part of the note
   // read through the seam's note scope (`visibleTable(ctx, "activity")`).
   "operations/person-basics.ts": [1, WHY.part],
@@ -310,7 +330,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "stock/moves.ts": [7, WHY.write],
   // Whether an object gaining or losing `stock` has any record or counter (ADR 0680, the review
   // of #370): one row at most, read by the reconcile that would change it.
-  "extensions/reconciler.ts": [1, WHY.write],
+  "extensions/reconcile/data.ts": [1, WHY.write],
   // Stage 44 step 3 (ADR 0644): honouring a late payment reads the order's lines for their points.
   "orders/late.ts": [3, WHY.host],
   // ADR 0560: a record an order moves, read as the host (its values, a twin of it for its Person, who a buyer may point at, members' unpaid holds, unsettled guest holds, a Person in the Trash; ADR 0694: whether a payment taken another way moves one).
@@ -328,6 +348,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/access-mine.ts": [2, WHY.role],
   "orders/orders.ts": [2, WHY.host],
   "people-codes/identify.ts": [3, WHY.codes],
+  // What holds a record out of the Trash (ADR 1340): the documents and published versions that
+  // name it, whoever the caller is (what they cannot see still holds it); ids and where, and a
+  // title only through the seam. And a replacement followed from a deleted record.
+  "records/document-rules.ts": [6, WHY.write],
   "records/erase-log.ts": [1, WHY.write],
   // Erase (and, ADR 0590, the marks of the erased person's orders).
   "records/erase-stores.ts": [2, WHY.write],

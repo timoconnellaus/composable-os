@@ -55,6 +55,8 @@ export default defineExtension({
       export: "TodaysChecklists",
       width: "narrow",
       place: { key: "team", order: 150 },
+      // Today's checklists close Today's page (ADR 1410).
+      onToday: { order: 100 },
       opens: ["today", "tick"],
     },
     history: {

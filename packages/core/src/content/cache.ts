@@ -12,7 +12,7 @@
 import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
 import { clientScopesHeld, currentClientId } from "../client-scope.ts";
-import { sha256Hex } from "../digest.ts";
+import { sha256Hex, toHex } from "../digest.ts";
 import { getObject } from "../fields/index.ts";
 import type { RecordChange } from "../operation.ts";
 
@@ -54,8 +54,7 @@ export function contentGenerationWrites(changes: readonly RecordChange[], now: s
 
 /** 32 random hex digits: a new object's epoch (kept by every later bump). */
 function randomEpoch(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return toHex(crypto.getRandomValues(new Uint8Array(16)));
 }
 
 /** Bumps one object's generation: what the public read of it before is not read again. */

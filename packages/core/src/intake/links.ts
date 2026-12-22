@@ -17,7 +17,7 @@ import type { CoreDatabase } from "@composable-os/db";
 import { ruleCode } from "@composable-os/db/errors";
 import { PERSONAL_LINK_PARAM, PERSONAL_LINK_PATH } from "@composable-os/sdk";
 import { type Compilable, CompiledQuery, type Kysely } from "kysely";
-import { sha256Hex } from "../digest.ts";
+import { base64url, sha256Hex } from "../digest.ts";
 import { OperationError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { livePersonAfterMerges } from "../visibility/guardians.ts";
@@ -47,12 +47,6 @@ export interface LiveLink {
   expiresAt: string;
   /** Who the token's email went to (by a token only): who is answering it. */
   sentTo?: string;
-}
-
-function base64url(bytes: Uint8Array): string {
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 
 type LinkRow = CoreDatabase["core_intake_link"];

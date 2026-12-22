@@ -9,8 +9,13 @@ import { defineAutomation, formatMoment } from "@composable-os/sdk";
 import { EVENT, type HostPage, isConflict, TICKET, TICKET_TYPE } from "./tools.ts";
 
 const DAY_MS = 86_400_000;
-/** Most buyers reminded in one run of the daily balance reminders; the rest wait a day. */
+/** Orders read by one query of the daily balance reminders; a run asks until none are left. */
 export const BALANCE_BATCH = 200;
+/**
+ * Most queries in one run (20,000 orders). A day's reminders are sent on that day or not at all:
+ * tomorrow's run asks about other days, so nothing may be left for it.
+ */
+export const BALANCE_QUERIES = 100;
 
 /** The email-send connection the host sends from (the binding is a person's consent). */
 const MAIL = {
@@ -200,7 +205,8 @@ export const eventEnded = defineAutomation({
  * Part-paid orders with a ticket on them whose balance falls due in exactly 7 or 1 days, counted
  * in UTC days from the run's period. Read over the host's order views. Each day is the instants
  * `[?1, ?2)` and `[?3, ?4)` (ISO 8601 UTC), a form both databases compare as instants (an
- * instant is text on SQLite and `timestamptz` on Postgres).
+ * instant is text on SQLite and `timestamptz` on Postgres). In id order, after the order `?5`
+ * (empty for the first), so a run reads every one however many there are.
  */
 export const BALANCE_SQL = `
 SELECT o.id AS id, o.email AS email, o.balance AS balance, o.currency AS currency,
@@ -210,7 +216,8 @@ WHERE o.state = 'part_paid' AND o.balance > 0 AND o.email IS NOT NULL
   AND ((o.balance_due_at >= ?1 AND o.balance_due_at < ?2)
     OR (o.balance_due_at >= ?3 AND o.balance_due_at < ?4))
   AND EXISTS (SELECT 1 FROM rec_order_line l WHERE l.order_id = o.id AND l.object_type = '${TICKET_TYPE}')
-ORDER BY o.balance_due_at, o.id
+  AND o.id > ?5
+ORDER BY o.id
 LIMIT ${BALANCE_BATCH}`;
 
 /** The UTC day `ms` falls in, as its first instant and the next day's (ISO 8601). */
@@ -243,12 +250,18 @@ export const balanceReminders = defineAutomation({
   async run(event, step, ctx) {
     const due = await step.do("findDue", async () => {
       const today = periodMs(event.period);
-      const { rows } = await ctx.ops.call<{ rows: { id: string }[] }>("query.sql", {
-        sql: BALANCE_SQL,
-        params: [...dayInstants(today + 7 * DAY_MS), ...dayInstants(today + DAY_MS)],
-        maxRows: BALANCE_BATCH,
-      });
-      return rows.map((row) => row.id);
+      const days = [...dayInstants(today + 7 * DAY_MS), ...dayInstants(today + DAY_MS)];
+      const ids: string[] = [];
+      for (let query = 0; query < BALANCE_QUERIES; query += 1) {
+        const { rows } = await ctx.ops.call<{ rows: { id: string }[] }>("query.sql", {
+          sql: BALANCE_SQL,
+          params: [...days, ids.at(-1) ?? ""],
+          maxRows: BALANCE_BATCH,
+        });
+        ids.push(...rows.map((row) => row.id));
+        if (rows.length < BALANCE_BATCH) break;
+      }
+      return ids;
     });
     if (!due.length) return { sent: 0 };
     return step.do("sendReminders", async () => {

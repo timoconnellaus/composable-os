@@ -1,0 +1,28 @@
+{
+  "name": "invoicing-invoices",
+  "pack": "invoicing",
+  "skin": "web",
+  "operations": [
+    "x.invoicing.invoices",
+    "x.invoicing.invoice",
+    "invoice.issue",
+    "invoice.recordPayment"
+  ],
+  "files": ["invoices.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-page-layout",
+    "ui-paper",
+    "ui-pressable",
+    "ui-queue",
+    "ui-select",
+    "ui-sheet",
+    "ui-tabs"
+  ],
+  "packages": {
+    "@composable-os/pack-invoicing": "*"
+  }
+}

@@ -15,7 +15,7 @@
 // person when the call touched one of their shifts, one summary (how many, and the dates) when it
 // touched several (a change of a series, an import), never one per shift.
 
-import { sortedJson } from "../ai/sorted-json.ts";
+import { sameJson } from "../ai/sorted-json.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { NotificationLink } from "../notifications/types.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -26,7 +26,6 @@ import { kindObjectOf } from "./kinds.ts";
 import { cancelOpenOfferStatement, followShiftStatement, openOfferOn, whenOf } from "./offers.ts";
 import { actingAccount, queueNotice, rosterers, shiftLink, staffName } from "./rosterers.ts";
 
-const same = (a: unknown, b: unknown) => sortedJson(a ?? null) === sortedJson(b ?? null);
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 
 /** A read made at most once, when first asked for. */
@@ -185,12 +184,13 @@ export async function shiftWritten(ctx: HandlerContext, w: ShiftWrite): Promise<
   const title = shiftTitle(w.object, w.after);
   const link = shiftLink(w.object.name, w.id);
   const zone = shiftZone(w.object, w.after);
-  const whoChanged = w.before !== null && !same(w.before[def.who.field], w.after[def.who.field]);
+  const whoChanged =
+    w.before !== null && !sameJson(w.before[def.who.field], w.after[def.who.field]);
   const timeChanged =
     w.before !== null &&
-    (!same(w.before[def.starts], w.after[def.starts]) ||
-      !same(w.before[def.ends], w.after[def.ends]));
-  const kindChanged = w.before !== null && !same(w.before[def.kind], w.after[def.kind]);
+    (!sameJson(w.before[def.starts], w.after[def.starts]) ||
+      !sameJson(w.before[def.ends], w.after[def.ends]));
+  const kindChanged = w.before !== null && !sameJson(w.before[def.kind], w.after[def.kind]);
   const wasLive = w.beforeShift?.live ?? false;
   const ended = wasLive && !w.shift.live;
   // The shift's time as notices show it, read once (the org's zone is a read).

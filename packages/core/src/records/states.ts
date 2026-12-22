@@ -165,6 +165,11 @@ export function statesLifecycle(object: ObjectDefinition, states: StatesDefiniti
         write.by !== "host" &&
         (before === null || ruleSources({ staffOnly: closedPaths }).some((f) => write.changed(f)))
       ) {
+        // Read when the write is planned: a cancel committing before this write would leave it
+        // on a closed record the cancel never saw. The record each flag is read through must not
+        // move before this batch commits (migration 0670, ADR 0550). Its moves are counted
+        // before the flag is read, so a cancel landing between the two reads fails the batch too.
+        const unmoved = await unmovedGuards(write.ctx, o, after, closedPaths);
         if (await staffOnlySet(reader, closedPaths)) {
           throw refuse(
             write,
@@ -175,10 +180,7 @@ export function statesLifecycle(object: ObjectDefinition, states: StatesDefiniti
             from,
           );
         }
-        // Read when the write is planned: a cancel committing before this write would leave it
-        // on a closed record the cancel never saw. The record each flag is read through must not
-        // move before this batch commits (migration 0670, ADR 0550).
-        await queueUnmovedGuards(write.ctx, o, after, closedPaths);
+        unmoved.queue();
       }
       // Nor does a record take a place on what is closed (ADR 0553): a move from a state that
       // holds no place into one that does is refused while the same flags are set, for everyone,
@@ -188,6 +190,9 @@ export function statesLifecycle(object: ObjectDefinition, states: StatesDefiniti
         const holds = (state: string | null) =>
           state !== null && (claims.held.includes(state) || claims.confirmed.includes(state));
         if (holds(toId) && !holds(fromId)) {
+          // Counted before the flag is read (the reader has read it already only where the
+          // rule above did, behind a count of its own).
+          const unmoved = await unmovedGuards(write.ctx, o, after, closedPaths);
           if (await staffOnlySet(reader, closedPaths)) {
             throw refuse(
               write,
@@ -198,7 +203,7 @@ export function statesLifecycle(object: ObjectDefinition, states: StatesDefiniti
               from,
             );
           }
-          await queueUnmovedGuards(write.ctx, o, after, closedPaths);
+          unmoved.queue();
         }
       }
       // A customer creates a record only in its initial state, or in one `create.in` lists for
@@ -353,22 +358,28 @@ export function statesLifecycle(object: ObjectDefinition, states: StatesDefiniti
 }
 
 /**
- * For each `closed` path read through a relation (`class.closed`), a guard in the write's batch
- * that the related record has made no move since it was read (its state history keeps the number
- * of rows read now). Exported for the waitlist's move in, judged against the same flags.
+ * For each `closed` path read through a relation (`class.closed`), a guard for the write's batch
+ * that the related record has made no move since its moves were counted here (its state history
+ * keeps that number of rows). Call it before the flags are read, and `queue` once they are read
+ * as open: a move that commits between this count and the flag's read is then seen by the flag,
+ * and one that commits after the flag's read fails the batch. Counted after the flag, a move
+ * landing between the two was read as open and counted as already made, so the guard held and a
+ * booking stayed on a cancelled class. Exported for the waitlist's move in, judged against the
+ * same flags.
  */
-export async function queueUnmovedGuards(
+export async function unmovedGuards(
   ctx: HandlerContext,
   object: ObjectDefinition,
   after: Record<string, unknown>,
   paths: string | readonly string[],
-): Promise<void> {
-  if (ctx.simulation) return;
+): Promise<{ queue(): void }> {
+  if (ctx.simulation) return { queue: () => undefined };
   const relations = new Set(
     (typeof paths === "string" ? [paths] : paths)
       .filter((p) => p.includes("."))
       .map((p) => p.split(".")[0] as string),
   );
+  const guards: ReturnType<typeof guardStatement>[] = [];
   for (const relation of relations) {
     const id = after[relation];
     const to = object.fields.find((f) => f.name === relation)?.options?.to;
@@ -379,8 +390,9 @@ export async function queueUnmovedGuards(
       .where("object_type", "=", to)
       .where("record_id", "=", id)
       .executeTakeFirst();
-    ctx.write(guardStatement("unmoved", to, id, Number(row?.n ?? 0)));
+    guards.push(guardStatement("unmoved", to, id, Number(row?.n ?? 0)));
   }
+  return { queue: () => ctx.write(...guards) };
 }
 
 // --- Windows, staff-only rules and requests (stage 31, ADR 0503) ---------------------------------
@@ -550,14 +562,18 @@ export async function assertCreateRules(
       from: null,
       ...times,
     });
+  // As the engine does for every other creator (migration 0670, ADR 0550): what the flag is
+  // read through must not move before this batch commits (a class cancelled meanwhile). Its
+  // moves are counted before the flag is read.
+  const unmoved = states.create.closed
+    ? await unmovedGuards(ctx, object, after, states.create.closed)
+    : null;
   const reader = pathReader(ctx, object, after);
   if (states.create.closed) {
     if (await staffOnlySet(reader, states.create.closed)) {
       throw fail("state_closed", `${object.label} cannot be made now: what it is for is closed`);
     }
-    // As the engine does for every other creator (migration 0670, ADR 0550): what the flag is
-    // read through must not move before this batch commits (a class cancelled meanwhile).
-    await queueUnmovedGuards(ctx, object, after, states.create.closed);
+    unmoved?.queue();
   }
   if (by === "staff") return;
   const refusal = await customerRefusal(

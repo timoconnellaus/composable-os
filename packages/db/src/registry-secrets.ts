@@ -19,6 +19,7 @@
 // to leave with) and `resealClientSecrets` (every row moved to the current key after a rotation).
 // Nothing here logs a value or puts one in an error: an error names the client and the secret's
 // name, never what it holds. A single-client deployment never reads this module.
+import { toHex } from "./digest.ts";
 import {
   type ClientEnvironmentName,
   type ClientId,
@@ -26,7 +27,6 @@ import {
   validateClientId,
 } from "./registry.ts";
 import {
-  hex,
   hostKeyBytes,
   hostKeyPair,
   SEALING_SUITE,
@@ -118,7 +118,7 @@ export async function deriveClientSecret(
     await rootKey(root),
     256,
   );
-  return hex(new Uint8Array(bits));
+  return toHex(bits);
 }
 
 /** Every derived secret of a client, by env name. */

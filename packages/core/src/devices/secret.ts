@@ -9,6 +9,8 @@
 // window, with the old credential, gets the same new one, and the host stores no credential in the
 // clear to make that so. Without the secret nobody can work out the next one.
 
+import { base64url, toHex } from "../digest.ts";
+
 /** What each kind of secret is HMACed as. */
 export type SecretPurpose =
   | "enrol"
@@ -43,18 +45,9 @@ async function sign(secret: string, message: string): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(message)));
 }
 
-const hex = (bytes: Uint8Array) =>
-  Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-
-function base64url(bytes: Uint8Array): string {
-  let text = "";
-  for (const b of bytes) text += String.fromCharCode(b);
-  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
 /** The stored form of a secret: 64 hex characters. */
 export function secretHash(secret: string, purpose: SecretPurpose, value: string): Promise<string> {
-  return sign(secret, `cos-desk:${purpose}:${value}`).then(hex);
+  return sign(secret, `cos-desk:${purpose}:${value}`).then(toHex);
 }
 
 /** 256 random bits, base64url: a device credential or a session token. */

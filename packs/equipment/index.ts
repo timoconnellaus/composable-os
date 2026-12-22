@@ -90,7 +90,15 @@ export default defineExtension({
     // me.family: a member's own Person, for the key that holds one open report per member per
     // item (reportFaultAsMember). my.* is not listed: it is granted by object.
     // fieldOptions.list: a location's name in the notice of a member's report.
-    operations: ["query.sql", "me.family", "notification.send", "fieldOptions.list"],
+    // settings.get: the organisation's time zone, for the day a warranty ends and the day an item
+    // was retired.
+    operations: [
+      "query.sql",
+      "me.family",
+      "notification.send",
+      "fieldOptions.list",
+      "settings.get",
+    ],
     modules: ["ops"],
   },
   // Reporting (and taking out of service) is every staff member's, and a coach's or a cleaner's

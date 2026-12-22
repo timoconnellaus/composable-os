@@ -35,7 +35,7 @@ import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { dispatch, setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
-import { type FastEngines, fastEngines, waitWithJobs } from "./jobs.ts";
+import { drainJobs, type FastEngines, fastEngines, waitWithJobs } from "./jobs.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
 const integrations = integrationRuntime(env);
@@ -711,6 +711,10 @@ describe("a closure of more classes than the runs-per-minute rail (ADR 0573)", (
     limiter.reset();
     const drained = await runDeferredDue(limited, new Date(Date.now() + 2 * MINUTE));
     expect(drained.started).toBeGreaterThanOrEqual(COUNT - 60);
+    // The 70 runs are done here, in the test's own turn, before any wait is timed: inside the
+    // first wait below they took all of its 60 seconds on a slow machine, and the wait gave up
+    // with the runs still going.
+    await drainJobs();
     for (const person of people) {
       await waitWithJobs(
         async () =>

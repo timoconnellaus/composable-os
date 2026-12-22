@@ -232,8 +232,9 @@ export function CommandPalette({
     ),
     ...placed.map((c) => splitRoute(c.route).path),
   ]);
-  // A Platform page the product leaves out of Settings is not offered here either (ADR 1430).
-  const leftOut = new Set<string>(mine.data?.platformLeftOut ?? []);
+  // The host's own pages the product leaves out are not offered here either: a Platform page it
+  // does not show in Settings (ADR 1430) and a page its kind of business does not have (ADR 1440).
+  const leftOut = new Set<string>(mine.data?.leftOut ?? []);
   /**
    * A core page's older words (`MAIN_NAV`'s keywords: "contacts" for People), and a settings
    * page's older name and words (`SETTINGS_NAV`: "Notes" for Kinds of note, step 11), so each is
