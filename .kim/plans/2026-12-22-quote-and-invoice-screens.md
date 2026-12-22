@@ -55,19 +55,22 @@ in the staff app, or the page a customer opens from an email. Both are drawn.
 10. **The customer's record follows the agency's page:** number cards, then lists by what needs
     doing, with contact, where invoices go, payment terms and the site beside them.
 
-## For the owner to decide
+## Working defaults the owner can still change
 
-1. **Which reading of "customer page" was meant,** or both.
-2. **The quote tabs:** To send, Sent, Accepted, Not accepted. "Waiting on the customer" says more
-   than "Sent" but four tabs then run past a phone's width.
-3. **A reminder for a quote that is about to expire.** The model has reminders for overdue
+The owner has not answered these. On 2026-12-22 the first option of each was taken as the working
+default, so the mockups stand as drawn until the owner says otherwise.
+
+1. **"Customer page" was read both ways,** and both are drawn. The owner may have meant one.
+2. **The quote tabs are To send, Sent, Accepted and Not accepted.** "Waiting on the customer" says
+   more than "Sent", but four tabs then run past a phone's width.
+3. **A sent quote has no reminder and no main button.** The model has reminders for overdue
    invoices only. If quotes get one, a sent quote gains a main button.
-4. **"Customer's reference" on staff screens.** The shared model (stage 129, proposed) makes the
-   printed label a setting with the default "Your reference". That reads oddly to staff, so these
-   screens say "Customer's reference" and the document prints the setting.
-5. **Whether an invoice is sent in one step.** The drawn screens say "Send invoice to …". The
-   model issues (numbers) an invoice and then sends it. One button doing both keeps the screen as
-   drawn.
+4. **Staff screens say "Customer's reference".** The shared model (stage 129, proposed) makes the
+   printed label a setting with the default "Your reference". That reads oddly to staff, so the
+   document prints the setting and the staff screens keep their own label.
+5. **An invoice is sent in one step.** "Send invoice to …" issues (numbers) the invoice and sends
+   it, as the drawn screens already say.
+6. **A draft shows "Draft" where its number goes** (see the next section).
 
 ## Where these differ from what is already drawn
 
@@ -99,7 +102,7 @@ class resolves in the shared stylesheets; every word through the `avoid-ai-writi
 
 ## Next, once the owner has agreed the design
 
-1. Rounds with the owner on the choices above (the `design-screens` skill).
+1. Rounds with the owner on the working defaults above (the `design-screens` skill).
 2. The FigCraft frames in `design/apps/trade.figcraft`, drawn from the agreed mockups.
 3. The screens belong to the Invoicing pack (stage 35 step 10), which is not built. Tradies would
    declare where they sit in its menu.
