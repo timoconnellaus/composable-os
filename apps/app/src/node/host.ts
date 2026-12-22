@@ -195,7 +195,8 @@ function startSandbox(settings: HostSettings): {
     .catch((error: unknown) => console.error("cos-host: the sandbox door did not open:", error));
   const credentials = awsCredentialProvider({ env: settings.vars });
   const invokerFor = (client: string): Invoker => {
-    const version = fn.versions[client];
+    // An own property only: a client id may be a name every object has, such as "constructor".
+    const version = Object.hasOwn(fn.versions, client) ? fn.versions[client] : undefined;
     if (!version) return noFunction(client);
     return lambdaInvoker({
       region: fn.region,

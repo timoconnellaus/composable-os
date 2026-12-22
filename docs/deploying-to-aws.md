@@ -106,8 +106,10 @@ module still writes contract 2 deploys; on it `cos client add` makes no sender a
 | `mail` | Contract 3: `{ "domain": "<mail domain>" }`, the domain of the fleet's SES identity (staging `staging.composableos.dev`, live `composableos.dev`), or `null` |
 
 Beyond the schema, `cos` checks that the four ports are four different ports, that the two
-buckets are two buckets, that the two repositories are two repositories and that the sandbox
-prefix starts with `<name>`.
+buckets are two buckets, that the two repositories are two repositories, that the sandbox
+prefix starts with `<name>` and is 33 characters at most (a Lambda function's name is 64 at most,
+and the longest client id is 30), and that `checks.functionName` is not under
+`<functionPrefix>-`, where each client's sandbox function is named.
 
 An example (every id made up):
 
