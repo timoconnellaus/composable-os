@@ -4,7 +4,7 @@
 // (design/apps/gym.figcraft#106465, #106466); this file holds their data: the host's reads
 // (x.programs.progress, x.programs.history, the person's sessions this week), nothing worked out
 // here that the host decides.
-import { addDays, formatDay, plural, todayIn, weekOf } from "@composable-os/client";
+import { addDays, formatDay, plural, weekOf } from "@composable-os/client";
 import {
   type HistoryOut,
   type PastSession,
@@ -19,7 +19,7 @@ import { Text } from "../native-base/text.tsx";
 import { ExerciseProgressView, type ExerciseProgressViewProps } from "./exercise-progress-view.tsx";
 import { ProgressView, type ProgressViewProps } from "./progress-view.tsx";
 
-type Hooks = PastSessionsHooks & Pick<ProgramsHooks, "useHistory" | "useProgress">;
+type Hooks = PastSessionsHooks & Pick<ProgramsHooks, "useHistory" | "useProgress" | "useGymToday">;
 
 /** A day near today, as a row says it: "Tue 8 Dec". */
 const shortDay = (date: string | null) => formatDay(date, { weekday: "short", year: false });
@@ -131,12 +131,39 @@ export function ProgressScreen({
 }: {
   programs: Hooks;
   personId?: string;
-  /** The person's local date. Default the device's. */
+  /** The day shown. Default today, the gym's day. */
   today?: string;
   /** Back to where progress was opened from (Training). */
   onBack: () => void;
 }) {
-  const day = today ?? todayIn();
+  const gymToday = programs.useGymToday();
+  const day = today ?? gymToday;
+  // Not drawn until the gym's day is read: the week's sessions are counted on it.
+  if (!day) return <Loading />;
+  return <ProgressFor programs={programs} personId={personId} day={day} onBack={onBack} />;
+}
+
+function Loading() {
+  return (
+    <Screen title="Progress">
+      <Text tone="muted" accessibilityRole="progressbar">
+        Loading…
+      </Text>
+    </Screen>
+  );
+}
+
+function ProgressFor({
+  programs,
+  personId,
+  day,
+  onBack,
+}: {
+  programs: Hooks;
+  personId?: string | undefined;
+  day: string;
+  onBack: () => void;
+}) {
   const progress = programs.useProgress(personId ? { personId } : {});
   const usePastPage = pastSessionsHook(programs, personId);
   const week = usePastPage({ until: addDays(weekOf(day), 6) });

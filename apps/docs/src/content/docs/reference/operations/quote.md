@@ -8,7 +8,7 @@ editUrl: false
 
 ## quote.accept
 
-Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once. A quote past its valid-until cannot be accepted.
+Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once and emailed with its PDF. A quote past its valid-until cannot be accepted.
 
 |  |  |
 | --- | --- |
@@ -650,7 +650,7 @@ Revise a sent quote: copy it into a new draft that replaces it ("replaces Q-0041
 
 ## quote.send
 
-Send a draft quote: it takes the next number of the quote series (Q-0041), its bill-to as printed, its valid-until (the draft's, or today plus the settings' validity) and the token its link carries, which only the customer's email will show. From then on it is never changed: it is withdrawn, or revised as a new quote. A draft that revises a sent quote withdraws that one in the same step, and is refused if it was accepted meanwhile. Refused without lines, without whom it is for, past its valid-until, and while the business has no quote terms published (Settings, Agreements: the customer accepts them with the quote). An AI assistant can ask; a person approves. Returns the quote.
+Send a draft quote: it takes the next number of the quote series (Q-0041), its bill-to as printed, its valid-until (the draft's, or today plus the settings' validity) and the token its link carries, which only the customer's email will show. From then on it is never changed: it is withdrawn, or revised as a new quote. A draft that revises a sent quote withdraws that one in the same step, and is refused if it was accepted meanwhile. Refused without lines, without whom it is for, past its valid-until, and while the business has no quote terms published (Settings, Agreements: the customer accepts them with the quote). Once it is sent, the host emails it to the bill-to's email with its PDF attached and the link; `email` in the answer says whether that email went, waits for a person, or did not go and why. An AI assistant can ask; a person approves. Returns the quote.
 
 |  |  |
 | --- | --- |
@@ -738,6 +738,9 @@ Send a draft quote: it takes the next number of the quote series (Q-0041), its b
 | `declineReason` | string or null |   |   | Why the customer declined, as they put it |
 | `withdrawnAt` | string or null |   |   |   |
 | `expiredAt` | string or null |   |   |   |
+| `email` | object |   |   |   |
+| `email.status` | `"sent"`, `"waiting"`, `"not_sent"` | yes |   | sent: handed to the email provider. waiting: held for a person's approval. not_sent: it did not go; reason says why |
+| `email.reason` | string or null | yes |   | Why it was not sent, in plain words; null otherwise |
 
 ## quote.update
 

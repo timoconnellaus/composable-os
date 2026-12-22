@@ -178,7 +178,7 @@ function Controls() {
       </Field>
       <Field need="required" missing="Choose who it is for" empty={person === null}>
         <FieldTitle>Who it is for</FieldTitle>
-        <Button type="button" data-testid="pick" onClick={() => setPerson("per_1")}>
+        <Button type="button" name="pick" onClick={() => setPerson("per_1")}>
           Pick
         </Button>
       </Field>
@@ -186,13 +186,13 @@ function Controls() {
         <Checkbox id="agree" checked={agreed} onCheckedChange={(on) => setAgreed(on === true)} />
         <FieldLabel htmlFor="agree">I agree</FieldLabel>
       </Field>
-      <Button type="button" data-testid="fill">
+      <Button type="button" name="fill">
         Fill
       </Button>
       <Button type="submit">Send</Button>
       <Button
         type="button"
-        data-testid="rest"
+        name="rest"
         onClick={() => {
           setKind("class");
           setSize("s");
@@ -229,7 +229,7 @@ function Later() {
         <FieldLabel>Note</FieldLabel>
         <Input name="note" />
       </Field>
-      <Button type="button" data-testid="late" onClick={() => setLate(true)}>
+      <Button type="button" name="late" onClick={() => setLate(true)}>
         More
       </Button>
       <Button type="submit">Save</Button>
@@ -478,11 +478,11 @@ describe("3. a missed field", () => {
     expect(describedBy(one("[role=radiogroup]"))).toBe("Choose a size");
     expect(describedBy(one("[role=checkbox]"))).toBe("Tick the box to agree");
 
-    press(one("[data-testid=pick]"));
+    press(one("button[name=pick]"));
     expect(messages()).not.toContain("Choose who it is for");
     press(one("[role=checkbox]"));
     expect(messages()).toEqual(["Choose a kind", "Choose a size", "Choose a country"]);
-    press(one("[data-testid=rest]"));
+    press(one("button[name=rest]"));
     expect(messages()).toEqual([]);
     submit();
     expect(sent).toEqual(["sent"]);
@@ -491,7 +491,7 @@ describe("3. a missed field", () => {
   it("checks a field behind its link never, and a form's fields in the page's order", () => {
     draw(<Later />);
     // A field drawn later, above the rest, is still the first one gone to.
-    press(one("[data-testid=late]"));
+    press(one("button[name=late]"));
     submit();
     expect(document.activeElement).toBe(one("input[name=title]"));
     expect(all("[data-slot=field-error]").map((m) => m.textContent)).toEqual([

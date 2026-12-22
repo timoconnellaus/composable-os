@@ -139,11 +139,18 @@ Two shadcn parts gain a place of ours for a slot the library draws: `AlertAction
 can do about an alert, under its words) and `SheetBody` (a sheet's content between its header and
 footer, which scrolls).
 
-A generated part's own element takes the rest of its element's props (an `id`, a `data-testid`, an
+A generated part's own element takes the rest of its element's props (an `id`, a `data-cos`, an
 `aria-label`), and its headings, landmarks, roles and links follow the design's conventions
 ([`design/README.md`](../../design/README.md), What a part's layers mean). A part with a link takes
 the link component in its `link` prop (the app gives its router's; an anchor without), so nothing
 here imports a router.
+
+An element's name (ADR 1331, `data-cos="kind:key"`) is passed through to a part's own element
+untouched, as its other props are: the screens that draw from metadata write it with `named`
+(`src/lib/cos-name.ts`: `named("field", "bookings.series.staffMember")`), and `nameChain` reads
+an element's chain of names, the screen first. A part never writes a name of its own; it writes
+`data-slot` and `data-variant`, which say which part it is. A new `data-testid` is refused
+(`scripts/check-test-ids.mjs`).
 
 `pressable` (`Pressable`, `PressProps`) is the pressed layer of a generated part
 (`design/tools/gen.mjs --press`), and `useEditInPlace` (`src/hooks`) the typing in place; a

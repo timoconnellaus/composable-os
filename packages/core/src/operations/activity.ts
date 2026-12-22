@@ -615,7 +615,7 @@ async function queueAttachFiles(
     );
   }
   const since = new Date(Date.parse(ctx.now) - STAGED_FILE_HOURS * 3_600_000).toISOString();
-  const waiting = sql<boolean>`note_id IS NULL AND uploaded_by = ${ctx.user.id} AND created_at >= ${since} AND id IN ${jsonList(files)}`;
+  const waiting = sql<boolean>`attached_at IS NULL AND uploaded_by = ${ctx.user.id} AND created_at >= ${since} AND id IN ${jsonList(files)}`;
   const found = await ctx.db
     .selectFrom("core_record_file")
     .select(sql<number>`count(*)`.as("n"))

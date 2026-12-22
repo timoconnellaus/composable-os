@@ -11,6 +11,7 @@ const klass = (id: string, start: string, end: string, extra: Record<string, unk
   endsAt: end,
   timeZone: "Australia/Sydney",
   staffMember: "Tess Walker",
+  staffMemberId: "stf_1",
   room: null,
   places: 12,
   booked: 7,

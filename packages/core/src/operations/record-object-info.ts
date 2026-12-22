@@ -116,6 +116,11 @@ export const objectInfoSchema = z.object({
           made: z.string(),
         })
         .nullable(),
+      /**
+       * The fields asked together as rows, one per weekly time with the days it is on; each row
+       * makes a record of its own (record.createMany). Null: every field is asked once.
+       */
+      times: z.object({ weekdays: z.string(), time: z.string(), length: z.string() }).nullable(),
     })
     .nullable(),
   /**
@@ -223,6 +228,7 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
                   made: object.byHand.tool.made,
                 }
               : null,
+          times: object.byHand.times ? { ...object.byHand.times } : null,
         }
       : null,
     fields: object.fields.map((f) => ({

@@ -204,7 +204,7 @@ function SignInPage() {
                 : "Use your email and password."}
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4">
+        <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {methods.email && !withCode && !waitingForLink && (
             <Form className="grid gap-3" method="post" onSubmit={onSubmit}>
               {methods.firstAccount && (
@@ -255,6 +255,7 @@ function SignInPage() {
               <Button
                 type="button"
                 variant="ghost"
+                className="h-auto min-h-9 whitespace-normal"
                 disabled={!hydrated}
                 onClick={() => setWithCode(true)}
               >
