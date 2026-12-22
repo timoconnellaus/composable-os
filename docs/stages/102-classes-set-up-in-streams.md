@@ -57,7 +57,9 @@ with the class.
 
 **Data** (`packs/bookings/index.ts`; no migration, a pack's objects are `x_*` tables).
 `bookings.stream` (name, colour, icon, order) and `classtype.stream`. A stream's name and look, and
-a class type's name, order and stream, are public (ADR 1350, decision 4).
+the name, order and stream of a class type the public can book, are public (ADR 1350, decision 4
+and its amendment). A class type booked by staff only is read by staff and by a member booked into
+it.
 
 **Operations** (`packs/bookings/tools.ts`).
 
@@ -215,8 +217,10 @@ holds two merges of `timoconnellaus/overnight-programs-issues` (with main's move
   `packages/core/src/operations/recurring.ts`, the hand-over in `seriesChanged`
   (`packages/core/src/recurring/index.ts`, `handTo`). A handed record is written with
   `checkReferences: false`, because the series it names is made in the same batch.
-- Anyone, signed in or not, can read a class type's name, order and stream (decision 1): open to
-  the security review and the owner.
+- Anyone, signed in or not, can read the name, order and stream of a class type they can book. One
+  booked by staff only is read by staff and by a member booked into it (the owner, 2026-12-22;
+  `public.when` with the new `{ field, is }` condition, ADR 0438). A scheduled class of such a
+  class type is still on the public timetable under its own title: the owner's to decide.
 - `classTimes`, `classMove`, `closeGym` and `openGym` are a person's act; a coach is refused them.
 
 **Checks, and how they are run.**
@@ -271,3 +275,5 @@ reviewed.
 - **Step 12** — built — commit 0d2c84435 — An empty half hour of the calendar adds a class there; Undo after a class moved every week and after a class's saved change; the browser check presses a slot at 1024 and 390
 
 - **Step 13** — built — commit 9a20a9b4f — The review's findings fixed (a split keeps the last date, location and capacity of the time it leaves; `recurring.split` refuses a first date before the split; closing the gym says the bookings it cancelled); tests for a split across the end of daylight saving, another client refused, and a weekly move undone on the real host; a phone's side panel keeps focus when it opens as another closes
+
+- **Step 14** — built — A class type booked by staff only is no longer read by the public or by members, but for a member booked into it (the owner, 2026-12-22); `public.when` takes `{ field, is }` (ADR 0438 amended); tests in core and on the real host for a visitor, a member and a coach

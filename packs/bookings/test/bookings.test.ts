@@ -783,9 +783,13 @@ describe("bookings pack (test host)", () => {
                 },
               ],
             }
-          : {
-              items: [{ id: "cls_1", values: { ...CLASS, startsAt: "2099-01-01T00:00:00.000Z" } }],
-            },
+          : input.object === "bookings.class"
+            ? {
+                items: [
+                  { id: "cls_1", values: { ...CLASS, startsAt: "2099-01-01T00:00:00.000Z" } },
+                ],
+              }
+            : { items: [] },
       // The host's answer of until when a cancel is in time: the first in time, the second late.
       "state.resolve": (input) =>
         input.id === "bkg_1"
@@ -824,7 +828,13 @@ describe("bookings pack (test host)", () => {
     };
     expect(asked.filter.and).toEqual([{ field: "person", op: "eq", value: "per_me" }]);
     await h.runTool("mine", { personId: "per_kid" }, { caller: MEMBER });
-    const forKid = h.calls.filter((c) => c.operation === "my.list").at(-2)?.input as {
+    const forKid = h.calls
+      .filter(
+        (c) =>
+          c.operation === "my.list" &&
+          (c.input as { object?: string }).object === "bookings.booking",
+      )
+      .at(-1)?.input as {
       filter: { and: unknown[] };
     };
     expect(forKid.filter.and).toEqual([{ field: "person", op: "eq", value: "per_kid" }]);

@@ -29,7 +29,8 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 
 - **Stream** (`bookings.stream`): a group of classes with a name, a colour and an icon (Mobility,
   Strength). A class type is in one stream or none, and anyone who reads the timetable reads a
-  class's stream with it.
+  class's stream with it, unless its class type is booked by staff only: the public and members
+  do not read that class type, but for a member booked into it.
 - **Class type** (`bookings.classtype`): a kind of class (Strength, Yoga, Kids), with its name,
   order and colour, and its own rules when they differ from the organisation's: how many days
   ahead it opens, when booking closes, when a cancel is late, when the waitlist stops, when the

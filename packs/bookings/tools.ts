@@ -187,7 +187,8 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
     ROOM,
     classes.map((c) => text(c.values.room)),
   );
-  // A class type's name and stream are public (ADR 1350): the stream shows with the class.
+  // A class type the public can book shows its name and stream (ADR 1350); one booked by staff
+  // only is not read here, so its class shows with no stream.
   const types = await byIds(
     ctx,
     "public.list",
@@ -1052,10 +1053,11 @@ export const mine = defineTool({
     );
     const waitingIds = page.items.filter((b) => b.values.state === "waiting").map((b) => b.id);
     const bookedIds = page.items.filter((b) => b.values.state === "booked").map((b) => b.id);
-    // The stream each class is in, as the timetable shows it (ADR 1350).
+    // The stream each class is in, as the timetable shows it (ADR 1350). Their own read: a class
+    // type booked by staff only is theirs to read once they are booked into it.
     const types = await byIds(
       ctx,
-      "public.list",
+      "my.list",
       CLASS_TYPE,
       [...classes.values()].map((c) => text(c.classType)),
     );

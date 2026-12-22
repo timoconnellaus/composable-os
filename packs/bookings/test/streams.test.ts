@@ -110,9 +110,18 @@ describe("streams (test host)", () => {
       type: "relation",
       to: "bookings.stream",
     });
-    // Members and the public read a class type's stream with its name, and nothing of its rules.
+    // Members and the public read the name and stream of a class type they can book, and nothing
+    // of its rules; one booked by staff only is read by the member booked into it.
     expect(h.manifest.objects.classtype?.signedIn).toBeUndefined();
-    expect(h.manifest.objects.classtype?.public).toEqual({ read: ["name", "order", "stream"] });
+    expect(h.manifest.objects.classtype?.public).toEqual({
+      read: ["name", "order", "stream"],
+      when: { field: "staffOnly", is: false },
+    });
+    expect(h.manifest.objects.classtype?.customerVia).toEqual({
+      from: "bookings.booking",
+      field: "classType",
+      read: ["name", "order", "stream"],
+    });
   });
 
   it("offers colours with no red, and names days and times as a person reads them", () => {
@@ -157,7 +166,7 @@ describe("streams (test host)", () => {
     expect(h.calls.some((c) => c.operation.startsWith("record."))).toBe(false);
   });
 
-  it("mine gives a member each booking's stream through the public's reads", async () => {
+  it("mine gives a member each booking's stream through their own reads", async () => {
     const h = createTestHost(bookings, {
       records: RECORDS,
       operations: {
@@ -182,19 +191,26 @@ describe("streams (test host)", () => {
                   { id: "bkg_2", values: { class: "cls_2", state: "waiting", person: "per_me" } },
                 ],
               }
-            : {
-                items: [
-                  { id: "cls_1", values: { ...CLASS, startsAt: "2099-01-01T00:00:00.000Z" } },
-                  {
-                    id: "cls_2",
-                    values: {
-                      ...CLASS,
-                      classType: "ct_open",
-                      startsAt: "2099-01-02T00:00:00.000Z",
+            : input.object === "bookings.classtype"
+              ? {
+                  items: (RECORDS["bookings.classtype"] ?? []).map(({ id, ...values }) => ({
+                    id,
+                    values,
+                  })),
+                }
+              : {
+                  items: [
+                    { id: "cls_1", values: { ...CLASS, startsAt: "2099-01-01T00:00:00.000Z" } },
+                    {
+                      id: "cls_2",
+                      values: {
+                        ...CLASS,
+                        classType: "ct_open",
+                        startsAt: "2099-01-02T00:00:00.000Z",
+                      },
                     },
-                  },
-                ],
-              },
+                  ],
+                },
         "waitlist.position": () => ({ position: 1, waiting: 2 }),
       },
     });

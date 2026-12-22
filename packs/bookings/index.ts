@@ -334,11 +334,16 @@ export default defineExtension({
         "booking rules when they differ from the organisation's.",
       navigation: "settings",
       place: { key: "bookings" },
-      // Anyone reads a class type's name, order and stream (stage 102, ADR 1350; before it,
-      // signed-in members read the name and order): the public timetable shows the stream a class
-      // is in, and a class's own title, public already, is its class type's name. Its rules are
-      // read through the class by the host.
-      public: { read: ["name", "order", "stream"] },
+      // Anyone reads the name, order and stream of a class type they can book (stage 102, ADR
+      // 1350; the owner, 2026-12-22): the public timetable shows the stream a class is in. One
+      // booked by staff only is not theirs to read; a member staff booked in reads it through
+      // their booking. Its rules are read through the class by the host.
+      public: { read: ["name", "order", "stream"], when: { field: "staffOnly", is: false } },
+      customerVia: {
+        from: "bookings.booking",
+        field: "classType",
+        read: ["name", "order", "stream"],
+      },
       fields: {
         name: { type: "text", label: "Name", required: true },
         order: { type: "number", label: "Order" },

@@ -83,3 +83,18 @@ The owner asked for the rest of the click-through the same day. Decided with it:
     removes the closure (`openGym`). What a closure cancelled stays cancelled: the host does not
     bring a cancelled class back, and the people booked were told.
 12. **A member's bookings carry the stream** (`x.bookings.mine`), read as the timetable reads it.
+
+## Amendment, 2026-12-22 (the owner's decision the same day)
+Decision 4 opened a class type's `name`, `order` and `stream` to the public for every class type.
+The owner decided visitors see only what they can book. So:
+
+- The public and members read those three fields only of a class type that is not booked by staff
+  only (`public.when: { field: "staffOnly", is: false }`; the condition is new, ADR 0438's note
+  of this date). A staff-only class type is not found by its id, in a list or by its name.
+- A member reads those fields of a class type they are booked into, whatever its rule
+  (`customerVia` from their booking's `classType`), so their bookings show its stream.
+- Staff read every class type as before. A coach's role reads classes, not class types; their
+  day shows each class under its class type's name.
+- Not changed: a scheduled class of a staff-only class type is still on the public timetable
+  under its own title, with no stream, and booking it answers "This class is booked by the gym.
+  Ask at the desk." Hiding those classes is the owner's to decide.

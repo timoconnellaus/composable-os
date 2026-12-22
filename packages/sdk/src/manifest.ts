@@ -270,12 +270,14 @@ export const PUBLISHED_FIELD_NAMES = [
 ] as const;
 
 // One condition of `when` (ADRs 0438 and 0689): a state of the record, or of the one `via` points
-// to; or `via` alone, that the record it points to is public. Which shapes hold is checked below.
+// to; or `via` alone, that the record it points to is public; or a tick box of the record with
+// `is` (false: not ticked, empty included). Which shapes hold is checked below.
 const readConditionSchema = z
   .object({
     via: z.string().max(40).optional(),
     field: z.string().max(40).optional(),
     in: z.array(z.string().max(100)).min(1).max(20).optional(),
+    is: z.boolean().optional(),
   })
   .strict();
 
@@ -2769,6 +2771,14 @@ function validateWhole(
       const at = list ? `${path}.when.${i}` : `${path}.when`;
       let target = object;
       let targetName = name;
+      if (when.is !== undefined) {
+        // A tick box of the record itself: ticked, or not (empty included).
+        const box = when.field === undefined ? undefined : object.fields[when.field];
+        if (when.via !== undefined || when.in !== undefined || box?.type !== "boolean") {
+          contract(at, `${key}.when.is names a boolean field of ${name}, with no via and no in`);
+        }
+        return;
+      }
       if (when.via !== undefined) {
         const via = object.fields[when.via];
         const local =
