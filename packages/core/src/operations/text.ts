@@ -5,19 +5,24 @@
 //   text.send        staff (texts:send, a person)   one text to one person, decided by the host
 //   text.unmatched   admins (texts:read)            replies matched to nobody
 //   text.assign      admins (texts:read, a person)  an unmatched number's replies to a person
+//   text.people      staff (texts:read)             who the business has texts with, newest first
+//   text.preview     staff (texts:read and :send)   one text for many, as each would get it
 //
 // Who reads (decision 9, the strictest version): admins and members. A viewer, an account with a
 // pack's role (a coach, a technician) and a customer hold no `texts:read`; it is not grantable;
 // `actors: ["human"]` refuses the assistant, MCP, automations and extensions whatever they hold.
 
+import { TEXT_MAX_SEGMENTS, TEXT_STOP_LINE } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { base64UrlDecode, base64UrlEncode } from "../list.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { holdsPermission } from "../principals.ts";
+import { loadRoutineMailSettings } from "../routine-mail/index.ts";
 import { TEXT_STATUSES } from "../texts/history.ts";
 import {
+  fillText,
   sendStaffText,
   TEXT_DETAILS,
   TEXT_REFUSALS,
@@ -308,7 +313,9 @@ export const textSend = defineOperation({
     .strict(),
   output: textMessageSchema,
   permission: "texts:send",
-  risk: "write",
+  // A text leaves the business: outbound, so setup, a builder tool and an AI's own approval
+  // never reach it. A person's own send is not held (every preset lets a person's act through).
+  risk: "outbound",
   actors: ["human"],
   mcp: { expose: false },
   async handler(input, ctx) {
@@ -428,4 +435,243 @@ export const textAssign = defineOperation({
   },
 });
 
-export const textOperations = [textThread, textSend, textUnmatched, textAssign] as const;
+/** How long after a text a person is still "in a conversation" with the business. */
+const IN_CONVERSATION_MS = 2 * 86_400_000;
+
+type LastRow = {
+  person_id: string;
+  display_name: string;
+  direction: "in" | "out";
+  body: string;
+  source: TextMessage["source"];
+  source_label: string | null;
+  author_name: string | null;
+  keyword: string | null;
+  occurred_at: string | Date;
+};
+
+/** The newest text of each person asked for (or of everyone with a text), newest first. */
+async function lastTexts(ctx: HandlerContext, people: string[] | null, limit: number) {
+  const only =
+    people === null ? sql`` : sql`AND t.person_id IN (${sql.join(people.length ? people : [""])})`;
+  const rows = await sql<LastRow>`
+    SELECT * FROM (
+      SELECT DISTINCT ON (t.person_id)
+        t.person_id, p.display_name, t.direction, t.body, t.source, t.source_label,
+        u.name AS author_name, t.keyword, t.occurred_at, t.seq
+      FROM core_text_message t
+      JOIN core_person p ON p.id = t.person_id AND p.deleted_at IS NULL
+      LEFT JOIN core_user u ON u.id = t.author_user_id
+      WHERE t.person_id IS NOT NULL ${only}
+      ORDER BY t.person_id, t.occurred_at DESC, t.seq DESC
+    ) last
+    ORDER BY last.occurred_at DESC, last.seq DESC
+    LIMIT ${limit}
+  `.execute(ctx.db);
+  return rows.rows;
+}
+
+/** A reply the business has not answered: the newest text is theirs, and not STOP, START or HELP. */
+const needsReply = (row: Pick<LastRow, "direction" | "keyword">) =>
+  row.direction === "in" && row.keyword === null;
+
+const lastSchema = z.object({
+  direction: z.enum(["in", "out"]),
+  body: z.string(),
+  source: textMessageSchema.shape.source,
+  sourceLabel: z.string().nullable(),
+  authorName: z.string().nullable(),
+  occurredAt: z.string(),
+});
+
+const toLast = (row: LastRow): z.infer<typeof lastSchema> => ({
+  direction: row.direction,
+  body: row.body,
+  source: row.source,
+  sourceLabel: row.source_label,
+  authorName: row.author_name,
+  occurredAt: iso(row.occurred_at) as string,
+});
+
+export const textPeople = defineOperation({
+  name: "text.people",
+  description:
+    "The people the business has texts with, the one with the newest text first, each with " +
+    "that text and whether it is a reply nobody has answered (needsReply). needsReply: true " +
+    "lists only those. Up to 200. People only. Read-only.",
+  input: z
+    .object({
+      needsReply: z.boolean().default(false),
+      limit: z.number().int().min(1).max(200).default(100),
+    })
+    .strict(),
+  output: z.object({
+    items: z.array(
+      z.object({
+        person: z.object({ id: z.string(), name: z.string() }),
+        last: lastSchema,
+        needsReply: z.boolean(),
+      }),
+    ),
+    waiting: z.number().int().describe("How many of those listed need a reply"),
+  }),
+  permission: "texts:read",
+  risk: "read",
+  actors: ["human"],
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const rows = await lastTexts(ctx, null, 200);
+    const all = rows.map((row) => ({
+      person: { id: row.person_id, name: row.display_name },
+      last: toLast(row),
+      needsReply: needsReply(row),
+    }));
+    return {
+      items: (input.needsReply ? all.filter((item) => item.needsReply) : all).slice(0, input.limit),
+      waiting: all.filter((item) => item.needsReply).length,
+    };
+  },
+});
+
+export const textPreview = defineOperation({
+  name: "text.preview",
+  description:
+    "What one text written for many people would be for each of them, before anything is sent: " +
+    "the words with that person's details filled in, how many texts long it is, whether they " +
+    "would be left out and why, and what was last said between them and the business " +
+    "(lastSaid: 'replied_not_answered', 'texted' or 'none'). People in a conversation with the " +
+    "business in the last two days come first. leaveOut names people the sender leaves out: " +
+    "they stay listed and are not counted. campaign: true asks as a campaign does (the " +
+    "person's yes to news and offers) and adds the business's name and 'Reply STOP to stop'. " +
+    "Sends nothing. People only. Read-only.",
+  input: z
+    .object({
+      words: z.string().trim().min(1).max(1000),
+      personIds: z.array(personId).min(1).max(200),
+      campaign: z.boolean().default(true),
+      leaveOut: z
+        .array(personId)
+        .max(200)
+        .default([])
+        .describe("People the sender chose to leave out: listed, and not counted"),
+    })
+    .strict(),
+  output: z.object({
+    items: z.array(
+      z.object({
+        person: z.object({ id: z.string(), name: z.string() }),
+        text: z.string().describe("As this person would get it"),
+        texts: z.number().int().describe("How many texts long"),
+        leftOut: refusalSchema.nullable().describe("Why they would not get it, or null"),
+        lastSaid: z.enum(["replied_not_answered", "texted", "none"]),
+        last: lastSchema.nullable(),
+        inConversation: z.boolean().describe("A text either way in the last two days"),
+      }),
+    ),
+    going: z.number().int().describe("How many would get it"),
+    each: z.number().int().describe("How many texts long it is for the person it is longest for"),
+    texts: z.number().int().describe("How many texts in all, for those who would get it"),
+    priceMinor: z.number().int().nullable().describe("The price of one text, when it is set"),
+    costMinor: z
+      .number()
+      .int()
+      .nullable()
+      .describe("What sending it would cost, when a price is set"),
+  }),
+  permission: "texts:read",
+  risk: "read",
+  actors: ["human"],
+  mcp: { expose: false },
+  redact: ["words"],
+  async handler(input, ctx) {
+    if (!holdsPermission(ctx.user, ctx.permissionGrants, "texts:send")) {
+      throw new ForbiddenError("Checking a text before it is sent needs texts:send", {
+        permission: "texts:send",
+      });
+    }
+    const ids = [...new Set(input.personIds)];
+    const [people, last, settings] = await Promise.all([
+      ctx.db
+        .selectFrom("core_person")
+        .select(["id", "display_name"])
+        .where("id", "in", ids)
+        .where("deleted_at", "is", null)
+        .execute(),
+      lastTexts(ctx, ids, ids.length),
+      loadRoutineMailSettings(ctx.db),
+    ]);
+    const lastOf = new Map(last.map((row) => [row.person_id, row]));
+    const business = settings.senderName?.trim() || null;
+    const now = Date.parse(ctx.now);
+    const items = [];
+    for (const person of people) {
+      const [standing, values] = await Promise.all([
+        textStanding(ctx.db, person.id, ctx.now, input.campaign ? "news_and_offers" : "follow_up"),
+        textDetailValues(ctx.db, person.id, ctx.user.name),
+      ]);
+      const filled = fillText(
+        input.campaign
+          ? `${business ? `${business}: ` : ""}${input.words} ${TEXT_STOP_LINE}`
+          : input.words,
+        values,
+      );
+      const row = lastOf.get(person.id) ?? null;
+      let leftOut: z.infer<typeof refusalSchema> | null = standing.ok ? null : standing.refusal;
+      if (!leftOut && filled.missing.length) {
+        leftOut = {
+          code: "missing_detail",
+          detail: `nothing to put in for ${filled.missing.join(", ")}`,
+        };
+      }
+      if (!leftOut && filled.segments > TEXT_MAX_SEGMENTS) {
+        leftOut = {
+          code: "too_long",
+          detail: `this is ${filled.segments} texts long; the most is ${TEXT_MAX_SEGMENTS}`,
+        };
+      }
+      items.push({
+        person: { id: person.id, name: person.display_name },
+        text: filled.text,
+        texts: filled.segments,
+        leftOut,
+        lastSaid: !row
+          ? ("none" as const)
+          : needsReply(row)
+            ? ("replied_not_answered" as const)
+            : ("texted" as const),
+        last: row ? toLast(row) : null,
+        inConversation:
+          row !== null && now - new Date(row.occurred_at).getTime() <= IN_CONVERSATION_MS,
+      });
+    }
+    // Those mid-conversation first (the ones it would be awkward to text), then by name.
+    items.sort(
+      (a, b) =>
+        Number(b.inConversation) - Number(a.inConversation) ||
+        Number(b.lastSaid === "replied_not_answered") -
+          Number(a.lastSaid === "replied_not_answered") ||
+        a.person.name.localeCompare(b.person.name),
+    );
+    const chosenOut = new Set(input.leaveOut);
+    const going = items.filter((item) => item.leftOut === null && !chosenOut.has(item.person.id));
+    const total = going.reduce((n, item) => n + item.texts, 0);
+    const price = settings.textSegmentPriceMinor || null;
+    return {
+      items,
+      going: going.length,
+      each: going.reduce((most, item) => Math.max(most, item.texts), 0),
+      texts: total,
+      priceMinor: price,
+      costMinor: price === null ? null : total * price,
+    };
+  },
+});
+
+export const textOperations = [
+  textThread,
+  textSend,
+  textUnmatched,
+  textAssign,
+  textPeople,
+  textPreview,
+] as const;

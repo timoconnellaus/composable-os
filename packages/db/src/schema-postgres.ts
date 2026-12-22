@@ -3897,6 +3897,10 @@ export interface CoreSavedReplyTable {
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   version: ColumnType<number, number | undefined, number>;
+  starter_key: ColumnType<string | null, string | null | undefined, string | null>;
+  starter_title: ColumnType<string | null, string | null | undefined, string | null>;
+  starter_body: ColumnType<string | null, string | null | undefined, string | null>;
+  ready_when: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreScreenBlobTable {

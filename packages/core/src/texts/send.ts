@@ -142,7 +142,13 @@ export type TextStanding =
  * Whether a staff member may text `personId` now, without sending or counting anything: what the
  * message writer shows before a word is typed, and the first half of a send.
  */
-export async function textStanding(db: Db, personId: string, now: string): Promise<TextStanding> {
+export async function textStanding(
+  db: Db,
+  personId: string,
+  now: string,
+  /** `news_and_offers` for a text written once for many people: it needs the person's yes. */
+  purpose: "follow_up" | "news_and_offers" = "follow_up",
+): Promise<TextStanding> {
   const settings = await loadRoutineMailSettings(db);
   const price = settings.textSegmentPriceMinor;
   if (!price || settings.textLimitMinor <= 0 || !settings.textCountries.length) {
@@ -153,7 +159,7 @@ export async function textStanding(db: Db, personId: string, now: string): Promi
   }
   const decided = await contactDecision(
     db,
-    { person: personId, channel: "text", purpose: "follow_up", at: now },
+    { person: personId, channel: "text", purpose, at: now },
     { settings },
   );
   if (!decided.send) {

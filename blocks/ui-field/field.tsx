@@ -137,6 +137,28 @@ function FieldLabel({ className, htmlFor, ...props }: React.ComponentProps<typeo
   );
 }
 
+/**
+ * Not shadcn's: whether a field must be filled, as a grey word after its label (screen standard
+ * E2): `<FieldLabel>First name <FieldNeed need="required" /></FieldLabel>`. Every field of a form
+ * says one or the other.
+ */
+function FieldNeed({
+  need,
+  className,
+  ...props
+}: Omit<React.ComponentProps<"span">, "children"> & { need: "required" | "optional" }) {
+  return (
+    <span
+      data-slot="field-need"
+      data-need={need}
+      className={cn("font-normal text-muted-foreground text-xs", className)}
+      {...props}
+    >
+      {need === "required" ? "Required" : "Optional"}
+    </span>
+  );
+}
+
 function FieldTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -251,6 +273,7 @@ export {
   FieldGroup,
   FieldLabel,
   FieldLegend,
+  FieldNeed,
   FieldSeparator,
   FieldSet,
   FieldTitle,

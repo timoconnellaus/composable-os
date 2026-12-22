@@ -116,3 +116,27 @@ at the bottom. Before this ADR the host could not draw that window:
   when they are built; nothing else about the history changes.
 - A real provider is still not set up (ADR 1310 decision 36). Everything here runs against the
   stand-in provider.
+
+## Amendment, 2026-12-22 (stage 98 steps 3 to 5, as built)
+
+- **Decision 15, how.** A saved message is a row of `core_saved_reply` whose channels are
+  `["text"]`, with three columns of its own (migration 1891): `starter_key`, the starter's
+  original name and words, and `ready_when`, the moment a screen starts the box with it. It is
+  read and written by `text.saved.*` (`texts:read` to list, `texts:send` to write), never by
+  `savedReply.*`, which leaves it out: a saved reply is written `{{person.firstName}}` and a
+  saved message `{first name}`, and the two have different permissions. A product's setup makes
+  a starter with `text.saved.starter`, which does nothing when the key is there, so the
+  business's wording is never overwritten. One more than two texts long, counted with each name
+  twelve characters long, is refused.
+- **The Inbox lists people, not conversations.** `text.people` gives everyone the business has
+  texts with, the newest text first, and whether that text is a reply nobody answered. Texts are
+  not a channel of `core_conversation` (ADR 0740 is not amended): a person's texts have no end,
+  so no status, assignee or reply target.
+- **One text for many.** `text.preview` answers, for up to 200 people, the text as each would get
+  it, how long it is, who is left out and why, what was last said, and what it would cost. It
+  sends nothing. A campaign's send stays stage 36 step 7.
+- **`text.send` is an outbound operation.** A person's own act under every approval preset, and
+  so never a builder tool, a setup call or something an AI's own approval reaches.
+- **Every pack screen is given the texts hooks** (`texts`), as it is given its links, so a pack
+  places the conversation block without calling the gatekeeper. The host decides each call.
+

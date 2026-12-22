@@ -2920,6 +2920,11 @@ export interface CoreSavedReplyTable {
   created_at: Timestamp;
   updated_at: Timestamp;
   version: Defaulted<number>;
+  /** Migration 1891 (stage 98 step 4): a product's starter, and when a screen starts with it. */
+  starter_key: Defaulted<string | null>;
+  starter_title: Defaulted<string | null>;
+  starter_body: Defaulted<string | null>;
+  ready_when: Defaulted<string | null>;
 }
 
 /**

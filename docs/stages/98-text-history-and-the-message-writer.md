@@ -151,13 +151,48 @@ Working in parallel).
 
 - **Step 2** — built — commit a249c5956 — A staff member's text: `text.send`, the gatekeeper's `person-text` purpose and `sendPerson`, 20 texts a day to one number, quiet hours (refused with the time, or scheduled and sent by the minute's step); the stand-in provider only
 
-- **Step 3** — not built — The parts
+- **Step 3** — in progress — branch `timoconnellaus/text-messages-build` — The parts: `Conversation`, `MessageBubble`, `ConversationHead`, `Chat` and `MessageWriter` (emoji, details and saved messages menus, the count, what replaces the box) in `packages/ui` and the web base layer; counting and filling in `@composable-os/client` (`measureText`, `fillTextDetails`, the texts hooks); `FieldNeed` for required and optional (screen standard E2); previews and pictures
 
-- **Step 4** — not built — needs: step 2, step 3 — The Inbox, saved messages and the campaign check
+- **Step 4** — in progress — branch `timoconnellaus/text-messages-build` — needs: step 2, step 3 — The Inbox, saved messages and the campaign check: the `web-conversation` block (`PersonTexts`, `TextsInbox`, `SavedTexts`, `TextCheck`); the Inbox's Texts tab and its Saved messages page; `text.people`, `text.preview`, `text.saved.*`; migration 1891
 
-- **Step 5** — not built — needs: step 3, step 4 — Tradies
+- **Step 5** — in progress — branch `timoconnellaus/text-messages-build` — needs: step 3, step 4 — Tradies: the jobs pack's Texts and Saved messages screens (`jobs-texts`), its moments and starters; every pack screen is given the texts hooks. The fixed drafts inside the generated work order, schedule and my-day views are not replaced (Deviations)
 
 - **Step 6** — not built — needs: step 5 — Docs, e2e and the site
+
+## Deviations
+
+Recorded as built on 2026-12-22, for the owner to accept or change.
+
+- **Texts in the Inbox are a tab, not a conversation channel.** The spec said a text conversation
+  in the Inbox opens the person's history, and planned `text` as a channel of
+  `core_conversation` (migration 1891). Built instead: the Inbox has a Texts tab that lists the
+  people the business has texts with (`text.people`), as the agreed mock-up draws it. A person's
+  texts never end, so they have no status, nobody they are assigned to and no reply target, which
+  is what a conversation record is. Assigning a text thread to a staff member is therefore not
+  built. Migration 1891 is the saved messages' columns only.
+- **Saved messages have their own operations.** They are rows of `core_saved_reply` that fit the
+  `text` channel, as decided, but read and written by `text.saved.*` under `texts:read` and
+  `texts:send`, in the `{detail}` form. The inbox's saved replies keep `{{slot}}` and never list
+  one. Moving saved replies and automations to `{key}` (the plan's step 7) is not built.
+- **Details are the host's three.** `{first name}`, `{business name}` and `{my first name}`. A
+  pack cannot declare its own yet (a visit's time, a link to a quote, the trade's word for the
+  person who comes), so no starter uses one and no text names a trade. Links as details and
+  shortening a pasted link are not built.
+- **The jobs pack's generated views keep their fixed drafts.** The work order sheet, moving a
+  visit and the technician's day are generated from `design/apps/trade.figcraft`; lint refuses a
+  hand edit, and the FigCraft server did not connect. Tradies gets the chat as two Jobs screens
+  (Texts, Saved messages) from the shared block. Replacing the drafts in those views, the "Book
+  the visit" slot above the box, and the box starting written from a visit's times wait on the
+  design file. `MessageDraft` is not retired.
+- **The new parts are not in the FigCraft library.** They were agreed as HTML mock-ups; each is
+  listed in `design/parts-checks.json` (`codeOnly`) with that reason.
+- **No phone twins.** The native parts and block are out of scope here, so a technician's phone
+  has no chat (and the strictest read gives a technician none in any case).
+- **Not built from the plan:** `text.test` ("Send a test to me"), an AI's draft into the box, the
+  lint rule that only the conversation block may call `text.send`, a real campaign (stage 36
+  step 7: `TextCheck` and `text.preview` are ready for it), and the product's set-up calling
+  `text.saved.starter` (the gym's and a trades product's starters are written, not yet seeded:
+  no trades product exists, and the gym's wording is the owner's to agree).
 
 ## Questions for the owner
 
