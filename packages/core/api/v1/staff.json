@@ -47188,6 +47188,1096 @@
       ]
     },
     {
+      "name": "followUp.forGroups",
+      "description": "For a board of cards: each card's next follow-up (what it is, when it is due, whether it is held for a person to send) and whether its person replied and stopped the rest; and, for the people given, when a staff member last texted them and when they last texted the business. Times only, never a text's words. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*\\.[a-z][a-zA-Z0-9]*:[A-Za-z0-9_:-]{1,120}$",
+              "description": "What the follow-ups are lined up for: <pack>.<what>:<id>:<round>"
+            }
+          },
+          "people": {
+            "default": [],
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "starts_with",
+              "pattern": "^per_.*"
+            }
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group": {
+                  "type": "string"
+                },
+                "next": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "text",
+                            "task"
+                          ]
+                        },
+                        "dueAt": {
+                          "type": "string"
+                        },
+                        "held": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "dueAt",
+                        "held"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "coming": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "replied": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "group",
+                "next",
+                "coming",
+                "replied"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "lastStaffTextAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastReplyAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "personId",
+                "lastStaffTextAt",
+                "lastReplyAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "groups",
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "followUp.list",
+      "description": "Follow-ups across every card, or one card's (group): coming up (soonest first; held ones are due and wait for a person to send them), sent (texts that went and tasks that were made, newest first) or not sent (newest first, each with why in words). Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "tab": {
+            "default": "coming",
+            "type": "string",
+            "enum": [
+              "coming",
+              "sent",
+              "not_sent"
+            ]
+          },
+          "group": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*\\.[a-z][a-zA-Z0-9]*:[A-Za-z0-9_:-]{1,120}$",
+            "description": "What the follow-ups are lined up for: <pack>.<what>:<id>:<round>"
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "task"
+                  ]
+                },
+                "words": {
+                  "type": "string",
+                  "description": "The words as written, details unfilled"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "personName": {
+                  "type": "string"
+                },
+                "label": {
+                  "description": "The step",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "about": {
+                  "description": "The pipeline",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group": {
+                  "type": "string"
+                },
+                "record": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "dueAt": {
+                  "type": "string"
+                },
+                "waitUntil": {
+                  "description": "Quiet hours or the weekly limit hold it until then",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "due",
+                    "held",
+                    "sending",
+                    "sent",
+                    "done",
+                    "not_sent"
+                  ]
+                },
+                "held": {
+                  "type": "boolean",
+                  "description": "Due, and waiting for a person to send it"
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "moved",
+                        "ended",
+                        "replied",
+                        "skipped",
+                        "stopped",
+                        "no_consent",
+                        "said_no",
+                        "stopped_texts",
+                        "no_number",
+                        "texts_off",
+                        "not_set_up",
+                        "too_long",
+                        "missing_detail",
+                        "failed",
+                        "child"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "why": {
+                  "description": "Why it was not sent, in words",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "settledAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "words",
+                "personId",
+                "personName",
+                "label",
+                "about",
+                "group",
+                "record",
+                "dueAt",
+                "waitUntil",
+                "status",
+                "held",
+                "reason",
+                "why",
+                "settledAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "followUp.plan.get",
+      "description": "The follow-ups of one step: each a text or a task, how long after a card arrives it is due (minutes), its words, and whether a reply from the person stops what is left. A step with none answers an empty list. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*\\.[a-z][a-zA-Z0-9]*:[A-Za-z0-9_-]{1,80}$",
+            "description": "The plan's key: <pack>.<what>:<id>, e.g. pipelines.step:rec_…"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_-]{1,40}$",
+                  "description": "The item's own id within the plan, kept when it is edited"
+                },
+                "after": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Minutes after the card arrives: 0, 60, 120, 1440, 2880, 4320, 7200 or 10080"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "task"
+                  ]
+                },
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 600,
+                  "description": "The text, or the task's title"
+                },
+                "assigneeId": {
+                  "description": "A task: the staff member it is for; left out, whoever looks after the card",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "after",
+                "kind",
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "stopOnReply": {
+            "type": "boolean",
+            "description": "A reply from the person stops what is left"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "items",
+          "stopOnReply",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "followUp.plan.save",
+      "description": "Saves the follow-ups of one step as a whole: at most eight, each a text or a task, due at once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may hold {first name}, {business name} and {my first name}; the host adds the business's name first and the stop line last, and it must fit two texts. Cards already on the step keep what was lined up for them. Admins only, and only a person: these words go out with nobody pressing Send.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*\\.[a-z][a-zA-Z0-9]*:[A-Za-z0-9_-]{1,80}$",
+            "description": "The plan's key: <pack>.<what>:<id>, e.g. pipelines.step:rec_…"
+          },
+          "items": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_-]{1,40}$",
+                  "description": "The item's own id within the plan, kept when it is edited"
+                },
+                "after": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Minutes after the card arrives: 0, 60, 120, 1440, 2880, 4320, 7200 or 10080"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "task"
+                  ]
+                },
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 600,
+                  "description": "The text, or the task's title"
+                },
+                "assigneeId": {
+                  "description": "A task: the staff member it is for; left out, whoever looks after the card",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "after",
+                "kind",
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "stopOnReply": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_-]{1,40}$",
+                  "description": "The item's own id within the plan, kept when it is edited"
+                },
+                "after": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Minutes after the card arrives: 0, 60, 120, 1440, 2880, 4320, 7200 or 10080"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "task"
+                  ]
+                },
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 600,
+                  "description": "The text, or the task's title"
+                },
+                "assigneeId": {
+                  "description": "A task: the staff member it is for; left out, whoever looks after the card",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "after",
+                "kind",
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "stopOnReply": {
+            "type": "boolean",
+            "description": "A reply from the person stops what is left"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "items",
+          "stopOnReply",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "followUp.forGroups",
+        "followUp.list",
+        "followUp.plan.get",
+        "followUp.preview",
+        "followUp.settings.get"
+      ]
+    },
+    {
+      "name": "followUp.preview",
+      "description": "One follow-up text as one person would get it: the business's name first, the details filled, the stop line last, and how many texts long it is. With no person, as a made-up one would. Sends nothing. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "personId": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^per_.*"
+          }
+        },
+        "required": [
+          "words"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "segments": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "tooLong": {
+            "type": "boolean"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "text",
+          "segments",
+          "tooLong",
+          "missing"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "followUp.send",
+      "description": "Sends one follow-up text now, as the staff member calling: one that is held because follow-ups do not send by themselves, or one still to come. Every check is asked again (the number, a STOP, the person's yes to offers by text, two texts at most, quiet hours, the weekly limit): a refusal lists it under not sent with why; quiet hours and the limit leave it where it was and say when it may go. People only.",
+      "risk": "outbound",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^fup_.*"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "not_sent"
+            ]
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "why"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "followUp.forGroups",
+        "followUp.list",
+        "followUp.plan.get",
+        "followUp.preview",
+        "followUp.settings.get"
+      ]
+    },
+    {
+      "name": "followUp.settings.get",
+      "description": "How follow-ups and campaigns send: whether follow-up texts go by themselves, the most texts a week one person gets from follow-ups and campaigns together (also at most one a day), and whether accepted terms count as a yes to offers by text. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "sendOnOwn": {
+            "type": "boolean",
+            "description": "Follow-up texts go when due; off, each waits for a person"
+          },
+          "weekLimit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The most texts a week one person gets from follow-ups and campaigns"
+          },
+          "termsCount": {
+            "type": "boolean",
+            "description": "Accepted terms count as a yes to offers by text"
+          }
+        },
+        "required": [
+          "sendOnOwn",
+          "weekLimit",
+          "termsCount"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "followUp.settings.update",
+      "description": "Changes how follow-ups and campaigns send: sendOnOwn (follow-up texts go when due, with nobody pressing Send), weekLimit (1, 2 or 3 texts a week to one person, never more) and termsCount (accepted terms count as a yes to offers by text: get legal advice first; a no or a STOP always beats the terms). Only what you pass changes. Admins only, and only a person can call it.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "sendOnOwn": {
+            "type": "boolean"
+          },
+          "weekLimit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "termsCount": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "sendOnOwn": {
+            "type": "boolean",
+            "description": "Follow-up texts go when due; off, each waits for a person"
+          },
+          "weekLimit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The most texts a week one person gets from follow-ups and campaigns"
+          },
+          "termsCount": {
+            "type": "boolean",
+            "description": "Accepted terms count as a yes to offers by text"
+          }
+        },
+        "required": [
+          "sendOnOwn",
+          "weekLimit",
+          "termsCount"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "followUp.forGroups",
+        "followUp.list",
+        "followUp.plan.get",
+        "followUp.preview",
+        "followUp.settings.get"
+      ]
+    },
+    {
+      "name": "followUp.skip",
+      "description": "Skips one follow-up that is still to come: it is not sent and is listed under not sent with who skipped it. The rest of the card's stay. People only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^fup_.*"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "stopped": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "stopped"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "followUp.forGroups",
+        "followUp.list",
+        "followUp.plan.get",
+        "followUp.preview",
+        "followUp.settings.get"
+      ]
+    },
+    {
+      "name": "followUp.start",
+      "description": "A pack's code says a card reached a step: the step's follow-ups are lined up for it, and what was still due for the card from another step is stopped. Said twice for the same card and step, nothing more is lined up. Only a shipped pack's own code calls it, for its own keys; it sends nothing itself.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*\\.[a-z][a-zA-Z0-9]*:[A-Za-z0-9_-]{1,80}$",
+            "description": "The plan's key: <pack>.<what>:<id>, e.g. pipelines.step:rec_…"
+          },
+          "group": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*\\.[a-z][a-zA-Z0-9]*:[A-Za-z0-9_:-]{1,120}$",
+            "description": "What the follow-ups are lined up for: <pack>.<what>:<id>:<round>"
+          },
+          "personId": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^per_.*"
+          },
+          "label": {
+            "description": "The step's name",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "about": {
+            "description": "The pipeline's name",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ownerId": {
+            "description": "Whoever looks after the card",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "record": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "maxLength": 81
+                  },
+                  "id": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "plan",
+          "group",
+          "personId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "started": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "stopped": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "started",
+          "stopped"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "followUp.forGroups",
+        "followUp.list",
+        "followUp.plan.get",
+        "followUp.preview",
+        "followUp.settings.get"
+      ]
+    },
+    {
+      "name": "followUp.stop",
+      "description": "A pack's code says a card ended: what was still lined up for it is stopped and listed as not sent, with the ending's name. Only a shipped pack's own code calls it, for its own keys.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*\\.[a-z][a-zA-Z0-9]*:[A-Za-z0-9_:-]{1,120}$",
+            "description": "What the follow-ups are lined up for: <pack>.<what>:<id>:<round>"
+          },
+          "reason": {
+            "default": "ended",
+            "type": "string",
+            "enum": [
+              "ended",
+              "moved"
+            ]
+          },
+          "detail": {
+            "description": "The ending's name",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "group"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "stopped": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "stopped"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "followUp.forGroups",
+        "followUp.list",
+        "followUp.plan.get",
+        "followUp.preview",
+        "followUp.settings.get"
+      ]
+    },
+    {
+      "name": "followUp.stopGroup",
+      "description": "Stops every follow-up still to come for one card: none is sent, and each is listed under not sent with who stopped it. The card stays where it is. People only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*\\.[a-z][a-zA-Z0-9]*:[A-Za-z0-9_:-]{1,120}$",
+            "description": "What the follow-ups are lined up for: <pack>.<what>:<id>:<round>"
+          }
+        },
+        "required": [
+          "group"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "stopped": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "stopped"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "followUp.forGroups",
+        "followUp.list",
+        "followUp.plan.get",
+        "followUp.preview",
+        "followUp.settings.get"
+      ]
+    },
+    {
       "name": "import.csv.commit",
       "description": "Apply a CSV import planned by import.csv.preview: pass the same object, csv, mapping and any per-row overrides. The plan is recomputed against current data, then every create and update (people, emails, phones, tags, organisations, affiliations) is written in one transaction with an audit diff per record. Handles at least 5,000 rows. Bulk write: AI and automation callers may need approval above the policy's bulk threshold. Returns counts and the id written for each row.",
       "risk": "bulk-write",
@@ -132084,6 +133174,1443 @@
         "x.offers.discounts"
       ],
       "pack": "offers"
+    },
+    {
+      "name": "x.pipelines.audience",
+      "description": "Works out who a campaign would go to: the people with an open card on a pipeline (and, if given, on one step of it), narrowed to one source if given. Each comes with what they are on (“Enquiries: New”). It only lists people: the host decides, person by person, who may be sent to. Read-only. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "pipelineId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "stepId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mobile": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "instagram": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "about": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "firstName",
+                "mobile",
+                "email",
+                "instagram",
+                "about"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "people",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.board",
+      "description": "One pipeline's board: its steps and endings in order and every card on it, each with the person's name and contact details, the step, who looks after it, the last note, its source, when it reached the step and what moved it there. With no pipeline, the first. Cards that ended more than 30 days ago are left out. Read-only. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "pipelineId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A pipelines.pipeline id"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "pipelines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pipeline": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "newCardsGoTo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "won",
+                            "lost"
+                          ]
+                        },
+                        "position": {
+                          "type": "number"
+                        },
+                        "movesOn": {
+                          "type": "string",
+                          "enum": [
+                            "hand",
+                            "trialBooked",
+                            "trialAttended",
+                            "classBooked",
+                            "appointmentBooked",
+                            "joined",
+                            "membershipEnded"
+                          ]
+                        },
+                        "quietDays": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "type",
+                        "position",
+                        "movesOn",
+                        "quietDays"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "newCardsGoTo",
+                  "steps"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "person": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "firstName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "mobile": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "email": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "instagram": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "firstName",
+                    "mobile",
+                    "email",
+                    "instagram"
+                  ],
+                  "additionalProperties": false
+                },
+                "pipelineId": {
+                  "type": "string"
+                },
+                "stepId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "won",
+                    "lost"
+                  ]
+                },
+                "ownerId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stepSince": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "movedBy": {
+                  "type": "string",
+                  "enum": [
+                    "hand",
+                    "trialBooked",
+                    "trialAttended",
+                    "classBooked",
+                    "appointmentBooked",
+                    "joined",
+                    "membershipEnded"
+                  ]
+                },
+                "movedWhy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastContactAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "person",
+                "pipelineId",
+                "stepId",
+                "status",
+                "ownerId",
+                "sourceId",
+                "source",
+                "note",
+                "stepSince",
+                "movedBy",
+                "movedWhy",
+                "lastContactAt",
+                "group",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "now": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pipelines",
+          "pipeline",
+          "cards",
+          "more",
+          "now"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.card",
+      "description": "One card: the person and their contact details, the step, who looks after it, the last note, its source, and its history (moves, notes and contacts staff logged), newest first. Read-only. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "cardId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "cardId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "person": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "firstName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mobile": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "email": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "instagram": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "firstName",
+                  "mobile",
+                  "email",
+                  "instagram"
+                ],
+                "additionalProperties": false
+              },
+              "pipelineId": {
+                "type": "string"
+              },
+              "stepId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "won",
+                  "lost"
+                ]
+              },
+              "ownerId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sourceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stepSince": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "movedBy": {
+                "type": "string",
+                "enum": [
+                  "hand",
+                  "trialBooked",
+                  "trialAttended",
+                  "classBooked",
+                  "appointmentBooked",
+                  "joined",
+                  "membershipEnded"
+                ]
+              },
+              "movedWhy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastContactAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "group": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "person",
+              "pipelineId",
+              "stepId",
+              "status",
+              "ownerId",
+              "sourceId",
+              "source",
+              "note",
+              "stepSince",
+              "movedBy",
+              "movedWhy",
+              "lastContactAt",
+              "group",
+              "createdAt"
+            ],
+            "additionalProperties": false
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "won",
+                    "lost"
+                  ]
+                },
+                "position": {
+                  "type": "number"
+                },
+                "movesOn": {
+                  "type": "string",
+                  "enum": [
+                    "hand",
+                    "trialBooked",
+                    "trialAttended",
+                    "classBooked",
+                    "appointmentBooked",
+                    "joined",
+                    "membershipEnded"
+                  ]
+                },
+                "quietDays": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "type",
+                "position",
+                "movesOn",
+                "quietDays"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pipeline": {
+            "type": "string"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "moved",
+                    "note",
+                    "call",
+                    "email",
+                    "message",
+                    "other"
+                  ]
+                },
+                "words": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "words",
+                "by",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "now": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "card",
+          "steps",
+          "pipeline",
+          "history",
+          "now"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.cardAdd",
+      "description": "Adds an enquiry: puts a person on a pipeline's step. Give an existing person's id, or a new person's first name with one way to reach them (a mobile, an email or an Instagram name); an email someone already holds is that person, and someone who may already be on file (same name, same phone) is refused with the people it may be until confirmNew is true. With no step, the source's starting step, else the pipeline's first. A person already on that pipeline keeps their one card, which moves to the step. Starts the step's follow-ups. Returns the card and the person. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "An existing person"
+          },
+          "person": {
+            "type": "object",
+            "properties": {
+              "firstName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "Their first name"
+              },
+              "lastName": {
+                "type": "string",
+                "maxLength": 100,
+                "description": "Their last name, if known"
+              },
+              "mobile": {
+                "type": "string",
+                "maxLength": 50
+              },
+              "email": {
+                "type": "string",
+                "maxLength": 320
+              },
+              "instagram": {
+                "type": "string",
+                "maxLength": 100,
+                "description": "Their Instagram name, with or without the @"
+              }
+            },
+            "required": [
+              "firstName"
+            ],
+            "additionalProperties": {},
+            "description": "A new person, when personId is not given"
+          },
+          "pipelineId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "stepId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A pipelines.source id"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "confirmNew": {
+            "default": false,
+            "description": "True once a person has checked the possible duplicates and this is someone new",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "cardId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "personId": {
+            "type": "string"
+          },
+          "personCreated": {
+            "type": "boolean"
+          },
+          "cardCreated": {
+            "type": "boolean"
+          },
+          "stepId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "step": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "cardId",
+          "personId",
+          "personCreated",
+          "cardCreated",
+          "stepId",
+          "step"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.pipelines.audience",
+        "x.pipelines.board",
+        "x.pipelines.card",
+        "x.pipelines.pipelines",
+        "x.pipelines.sources"
+      ],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.cardMove",
+      "description": "Moves a card to another step or ending of its pipeline, by hand. What was still due from the step it leaves is stopped and the new step's follow-ups are lined up; an ending closes the card. Returns the step it came from, so the move can be undone by moving it back. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "cardId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "stepId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "A step or ending of the card's pipeline"
+          }
+        },
+        "required": [
+          "cardId",
+          "stepId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "cardId": {
+            "type": "string"
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": "string"
+          },
+          "step": {
+            "type": "string"
+          },
+          "moved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cardId",
+          "from",
+          "to",
+          "step",
+          "moved"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.pipelines.audience",
+        "x.pipelines.board",
+        "x.pipelines.card",
+        "x.pipelines.pipelines",
+        "x.pipelines.sources"
+      ],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.cardUpdate",
+      "description": "Changes who looks after a card, or adds a note to it. A note becomes the card's last note and a line in the card's and the person's history. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "cardId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "ownerId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A staff user, or null"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "cardId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "cardId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cardId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.pipelines.audience",
+        "x.pipelines.board",
+        "x.pipelines.card",
+        "x.pipelines.pipelines",
+        "x.pipelines.sources"
+      ],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.contactLog",
+      "description": "Records that a staff member contacted the person on a card by a call, an email or an Instagram message: a line in the card's history, and the card is no longer quiet. A text is not logged here: texts are sent from the conversation and kept there. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "cardId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "call",
+              "email",
+              "message"
+            ]
+          },
+          "words": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "What was said, in a few words"
+          }
+        },
+        "required": [
+          "cardId",
+          "kind"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "cardId": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cardId",
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.pipelines.audience",
+        "x.pipelines.board",
+        "x.pipelines.card",
+        "x.pipelines.pipelines",
+        "x.pipelines.sources"
+      ],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.pipelineSave",
+      "description": "Saves a pipeline as a whole: its name, its steps in order and where a card ends, each with what moves a card there (and, for a step, after how many days without contact a card is quiet), and who new cards go to. With no id, a new pipeline. A step left out is removed, which is refused while cards are on it. Returns the pipeline with its steps' ids. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "steps": {
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "description": "An existing step; left out, a new one"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "movesOn": {
+                  "default": "hand",
+                  "type": "string",
+                  "enum": [
+                    "hand",
+                    "trialBooked",
+                    "trialAttended",
+                    "classBooked",
+                    "appointmentBooked",
+                    "joined",
+                    "membershipEnded"
+                  ]
+                },
+                "quietDays": {
+                  "default": 0,
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "ends": {
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "description": "An existing step; left out, a new one"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "movesOn": {
+                  "default": "hand",
+                  "type": "string",
+                  "enum": [
+                    "hand",
+                    "trialBooked",
+                    "trialAttended",
+                    "classBooked",
+                    "appointmentBooked",
+                    "joined",
+                    "membershipEnded"
+                  ]
+                },
+                "type": {
+                  "default": "lost",
+                  "type": "string",
+                  "enum": [
+                    "won",
+                    "lost"
+                  ]
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "newCardsGoTo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "steps",
+          "ends"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "newCardsGoTo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "won",
+                    "lost"
+                  ]
+                },
+                "position": {
+                  "type": "number"
+                },
+                "movesOn": {
+                  "type": "string",
+                  "enum": [
+                    "hand",
+                    "trialBooked",
+                    "trialAttended",
+                    "classBooked",
+                    "appointmentBooked",
+                    "joined",
+                    "membershipEnded"
+                  ]
+                },
+                "quietDays": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "type",
+                "position",
+                "movesOn",
+                "quietDays"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "newCardsGoTo",
+          "steps"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.pipelines.audience",
+        "x.pipelines.board",
+        "x.pipelines.card",
+        "x.pipelines.pipelines",
+        "x.pipelines.sources"
+      ],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.pipelines",
+      "description": "Lists the business's pipelines in order, each with its steps and endings (what moves a card to each, and after how many days without contact a card there is quiet) and how many open cards it has. Read-only. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "newCardsGoTo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "open",
+                          "won",
+                          "lost"
+                        ]
+                      },
+                      "position": {
+                        "type": "number"
+                      },
+                      "movesOn": {
+                        "type": "string",
+                        "enum": [
+                          "hand",
+                          "trialBooked",
+                          "trialAttended",
+                          "classBooked",
+                          "appointmentBooked",
+                          "joined",
+                          "membershipEnded"
+                        ]
+                      },
+                      "quietDays": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "type",
+                      "position",
+                      "movesOn",
+                      "quietDays"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "open": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "newCardsGoTo",
+                "steps",
+                "open"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.sourceSave",
+      "description": "Adds a source staff pick when they add a person, or changes a source's name or the step a new person from it starts on (null: not on a pipeline). (Extension tool from Pipelines 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "startStepId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.pipelines.audience",
+        "x.pipelines.board",
+        "x.pipelines.card",
+        "x.pipelines.pipelines",
+        "x.pipelines.sources"
+      ],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.sources",
+      "description": "Lists the sources people arrive from (a website form, a walk-in, a phone call), each with whether staff add people from it or they arrive by themselves, the step a new person starts on, and how many cards came from it in the last 30 days. Read-only. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "how": {
+                  "type": "string",
+                  "enum": [
+                    "staff",
+                    "itself"
+                  ]
+                },
+                "startStepId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "thisMonth": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "how",
+                "startStepId",
+                "thisMonth"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "pipelines"
     },
     {
       "name": "x.programs.assign",

@@ -539,6 +539,7 @@
     "lifecycle": "general",
     "memberships": "general",
     "offers": "general",
+    "pipelines": "general",
     "programs": "domain",
     "rostering": "general",
     "shop": "general",

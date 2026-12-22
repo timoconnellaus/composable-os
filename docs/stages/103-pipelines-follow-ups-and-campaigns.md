@@ -170,7 +170,7 @@ Working in parallel).
 
 - **Step 1** — built — branch `timoconnellaus/gym-crm-build` — The Pipelines pack: `packs/pipelines` (pipeline, step, card and source; one card per person per pipeline; 11 tools; 8 automations, the booking and membership ones waiting for those packs), listed in the gym product and the hosted product. The test host keeps a staged record's status and closed date, and takes a declared call that writes no record (`packages/sdk/src/testing.ts`). No migration
 
-- **Step 2** — not built — Follow-ups in the host
+- **Step 2** — built — branch `timoconnellaus/gym-crm-build` — Follow-ups in the host: `packages/core/src/follow-ups` (plans, the queue, the send decision, the limit shared with campaigns, what a reply stops), the `followUp.*` operations, the minute's step in the runner and the reply hook; migration 1950. A follow-up's and a campaign's text go through the staff text's delivery (`deliverText`). `task.create` by the system makes a task with no author. Only the stand-in provider was used
 
 - **Step 3** — not built — needs: step 1, step 2 — What moves a card
 

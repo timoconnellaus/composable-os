@@ -30,6 +30,7 @@ import {
   runAgreementsDue,
   runChecklistDue,
   runDuplicateCron,
+  runFollowUpsDue,
   runOutsideListsDue,
   runPayoutsDue,
   runProductSetup,
@@ -570,6 +571,7 @@ export async function minuteTick(env: Env, at: Date) {
       customerSignup: null,
       deferredRuns: null,
       routineMessages: null,
+      followUps: null,
       accounting: null,
     };
   }
@@ -712,6 +714,13 @@ export async function minuteTick(env: Env, at: Date) {
     );
     return { ready: released.ready.length, expired: released.expired, texts, scheduled };
   });
+  // Follow-ups (stage 103, ADR 1370): what a step lined up for a card and is due now. A task is
+  // made; a text is decided at this moment (the register, quiet hours, the limit shared with
+  // campaigns, the switch) and sent, held, kept waiting or listed as not sent. A quiet minute is
+  // one indexed read.
+  const followUps = await minuteStep("follow-ups", () =>
+    runFollowUpsDue({ db: env.DB, integrations: integrationRuntime(env) }, at.toISOString()),
+  );
   // Accounting (stage 61 step 4, ADR 0882): the outbox's entries go to the books as the host, a
   // bounded number a minute, each once; from 02:00 in the business's zone the daily pass builds
   // the settled days. A quiet minute is one indexed read.
@@ -746,6 +755,7 @@ export async function minuteTick(env: Env, at: Date) {
 
     deferredRuns,
     routineMessages,
+    followUps,
     accounting,
   };
 }

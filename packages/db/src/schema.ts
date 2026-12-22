@@ -2220,6 +2220,49 @@ export interface CoreRoutineMailTable {
   updated_at: string;
 }
 
+/** Migration 1950 (stage 103 step 2, ADR 1370): a step's follow-ups, a person's words. */
+export interface CoreFollowUpPlanTable {
+  key: string;
+  /** JSON: the items, each `{ id, after, kind, words, assigneeId? }`. */
+  items: ColumnType<unknown, string, string>;
+  stop_on_reply: Defaulted<number>;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+/** Migration 1950: one follow-up lined up for one card, read by the minute's step when due. */
+export interface CoreFollowUpTable {
+  seq: Generated<number>;
+  id: string;
+  plan_key: string;
+  item_id: string;
+  /** The card and its round. */
+  group_key: string;
+  person_id: string;
+  kind: "text" | "task";
+  words: string;
+  assignee_id: Defaulted<string | null>;
+  owner_id: Defaulted<string | null>;
+  label: Defaulted<string | null>;
+  about: Defaulted<string | null>;
+  record_object: Defaulted<string | null>;
+  record_id: Defaulted<string | null>;
+  /** The one text that answers the enquiry: it needs no yes to offers by text. */
+  answers: Defaulted<number>;
+  stop_on_reply: Defaulted<number>;
+  due_at: string;
+  wait_until: Defaulted<string | null>;
+  status: "due" | "held" | "sending" | "sent" | "done" | "not_sent";
+  reason: Defaulted<string | null>;
+  detail: Defaulted<string | null>;
+  text_id: Defaulted<string | null>;
+  task_id: Defaulted<string | null>;
+  settled_at: Defaulted<string | null>;
+  settled_by: Defaulted<string | null>;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Migration 0911 (ADR 0672): the month's spend on texts, against the text limit. */
 /** Migration 1890 (stage 98 step 1, ADR 1320): one text to or from a person, whatever sent it. */
 export interface CoreTextMessageTable {
@@ -5550,6 +5593,8 @@ export interface CoreDatabase {
   core_sellable_refund_due: CoreSellableRefundDueTable;
   core_routine_mail: CoreRoutineMailTable;
   core_text_message: CoreTextMessageTable;
+  core_follow_up_plan: CoreFollowUpPlanTable;
+  core_follow_up: CoreFollowUpTable;
   core_text_spend: CoreTextSpendTable;
   core_phone_check: CorePhoneCheckTable;
   core_contact_choice: CoreContactChoiceTable;

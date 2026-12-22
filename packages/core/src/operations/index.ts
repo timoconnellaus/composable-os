@@ -57,6 +57,7 @@ import { extensionUiOperations } from "./extension-ui.ts";
 import { fieldOptionsOperations } from "./field-options.ts";
 import { fileOperations } from "./file.ts";
 import { financeOperations } from "./finance.ts";
+import { followUpOperations } from "./follow-up.ts";
 import { importOperations } from "./import.ts";
 import { importRecordsOperations } from "./import-records.ts";
 import { inboxOperations } from "./inbox.ts";
@@ -170,6 +171,7 @@ export const coreOperations = [
   ...inboxSettingsOperations,
   ...savedReplyOperations,
   ...textOperations,
+  ...followUpOperations,
   ...textSavedOperations,
   ...exportOperations,
   ...recordOperations,

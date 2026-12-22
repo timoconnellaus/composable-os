@@ -85,8 +85,8 @@ hang off a step, a mark on a card nobody has spoken to, campaigns, and a yes to 
    member sends it with `followUp.send`.
 
 10. **A follow-up text after the first needs a yes (amends ADR 0675).** A follow-up was
-    `follow_up`, which needs no yes. Now only one text per card may go as `follow_up`: an at-once
-    text of a plan marked as answering an enquiry, when no follow-up text has gone to that card
+    `follow_up`, which needs no yes. Now only one text per card may go as `follow_up`: the at-once
+    text of the first step a card is put on, when nothing has been lined up for that card
     before. Every other follow-up text, and every campaign text, is `news_and_offers` on the
     `text` channel. Nothing reads the words for an offer; the screen tells the gym to leave
     offers out of the answering text.

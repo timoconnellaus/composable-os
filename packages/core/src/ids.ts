@@ -121,6 +121,10 @@ export const ID_PREFIXES = {
   phoneCheck: "phk",
   /** One text to or from a person (stage 98, ADR 1320). */
   textMessage: "txm",
+  /** One follow-up lined up for a card (stage 103, ADR 1370). */
+  followUp: "fup",
+  /** A text written once for many people (stage 103, ADR 1370). */
+  campaign: "cmp",
   /** One contact choice on the consent register (stage 30, ADR 0675). */
   contactChoice: "cch",
   /** An agreement document (stage 44, ADR 0640). */

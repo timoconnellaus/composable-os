@@ -120,6 +120,17 @@ function host(extra: Record<string, Row[]> = {}, people: Row[] = [NOAH]) {
         followUps.push({ operation: "stop", input });
         return { stopped: 0 };
       },
+      "followUp.forGroups": (input) => ({
+        groups: (input.groups as string[]).map((group) => ({
+          group,
+          next: followUps.some((f) => f.operation === "start" && f.input.group === group)
+            ? { id: "fup_1", kind: "text", dueAt: "2026-12-23T00:00:00.000Z", held: false }
+            : null,
+          coming: 1,
+          replied: false,
+        })),
+        people: [],
+      }),
       "activity.log": (input) => {
         activities.push(input);
         return { id: `act_${activities.length}` };
@@ -351,6 +362,10 @@ describe("pipelines (test host)", () => {
         person: expect.objectContaining({ name: "Noah Kelly" }),
         source: "Walk-in",
         stepId: "stp_new",
+        // What the host has lined up for it, and it reached its step just now: not quiet.
+        next: expect.objectContaining({ kind: "text", held: false }),
+        replied: false,
+        quietDays: null,
       }),
     ]);
     const list = await h.test.runTool<{ items: { name: string; open: number }[] }>("pipelines", {});

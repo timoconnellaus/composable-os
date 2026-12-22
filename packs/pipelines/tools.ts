@@ -194,6 +194,64 @@ const cardSchema = z.object({
 });
 export type CardOut = z.infer<typeof cardSchema>;
 
+/** A card as a board shows it: with what the host has lined up for it, and whether it is quiet. */
+const boardCardSchema = cardSchema.extend({
+  /** The next follow-up still to come, or null. `held`: due, and waiting for a person to send. */
+  next: z
+    .object({
+      id: z.string(),
+      kind: z.enum(["text", "task"]),
+      dueAt: z.string(),
+      held: z.boolean(),
+    })
+    .nullable(),
+  /** The person replied, which stopped the rest of the step's follow-ups. */
+  replied: z.boolean(),
+  /** Whole days without contact, once past the step's number; null when the card is not quiet. */
+  quietDays: z.number().int().nullable(),
+});
+export type BoardCard = z.infer<typeof boardCardSchema>;
+
+interface FollowUpsRead {
+  groups: {
+    group: string;
+    next: { id: string; kind: "text" | "task"; dueAt: string; held: boolean } | null;
+    replied: boolean;
+  }[];
+  people: { personId: string; lastStaffTextAt: string | null; lastReplyAt: string | null }[];
+}
+
+/** Adds each card's next follow-up and whether it is quiet (ADR 1370, decision 14). */
+async function onBoard(
+  ctx: ExtensionContext,
+  cards: CardOut[],
+  steps: StepOut[],
+  now: string,
+): Promise<BoardCard[]> {
+  const open = cards.filter((c) => c.status === "open");
+  const read: FollowUpsRead = open.length
+    ? await ctx.ops.call<FollowUpsRead>("followUp.forGroups", {
+        groups: open.map((c) => c.group),
+        people: [...new Set(open.map((c) => c.person.id))],
+      })
+    : { groups: [], people: [] };
+  const byGroup = new Map(read.groups.map((g) => [g.group, g]));
+  const byPerson = new Map(read.people.map((p) => [p.personId, p]));
+  const stepById = new Map(steps.map((s) => [s.id, s]));
+  return cards.map((c) => {
+    const followUps = byGroup.get(c.group);
+    const quiet = quietFor(c, c.stepId ? stepById.get(c.stepId) : undefined, now, {
+      ...byPerson.get(c.person.id),
+    });
+    return {
+      ...c,
+      next: followUps?.next ?? null,
+      replied: followUps?.replied ?? false,
+      quietDays: quiet?.days ?? null,
+    };
+  });
+}
+
 function cardOf(
   record: Rec,
   people: Map<string, PersonOut>,
@@ -315,8 +373,10 @@ export const board = defineTool({
   description:
     "One pipeline's board: its steps and endings in order and every card on it, each with the " +
     "person's name and contact details, the step, who looks after it, the last note, its source, " +
-    "when it reached the step and what moved it there. With no pipeline, the first. Cards that " +
-    "ended more than 30 days ago are left out. Read-only.",
+    "when it reached the step, what moved it there, its next follow-up, whether the person " +
+    "replied, and for how many days it has been quiet (no contact for longer than its step " +
+    "allows). With no pipeline, the first. Cards that ended more than 30 days ago are left out. " +
+    "Read-only.",
   risk: "read",
   input: z.object({
     pipelineId: z.string().min(1).max(100).optional().describe("A pipelines.pipeline id"),
@@ -324,7 +384,7 @@ export const board = defineTool({
   output: z.object({
     pipelines: z.array(z.object({ id: z.string(), name: z.string() })),
     pipeline: pipelineSchema.nullable(),
-    cards: z.array(cardSchema),
+    cards: z.array(boardCardSchema),
     /** There are more cards than a board reads. */
     more: z.boolean(),
     now: z.string(),
@@ -369,7 +429,7 @@ export const board = defineTool({
         newCardsGoTo: text(chosen.values.newCardsGoTo),
         steps,
       },
-      cards,
+      cards: await onBoard(ctx, cards, steps, now),
       more: found.more,
       now,
     };
@@ -420,7 +480,7 @@ export const card = defineTool({
   risk: "read",
   input: z.object({ cardId: z.string().min(1).max(100) }),
   output: z.object({
-    card: cardSchema,
+    card: boardCardSchema,
     steps: z.array(stepSchema),
     pipeline: z.string(),
     history: z.array(historySchema),
@@ -448,12 +508,14 @@ export const card = defineTool({
     ]);
     const out = cardOf(record, new Map([[personId, personOf(person)]]), sources);
     if (!out) throw new OpsCallError("not_found", "No such card");
+    const now = new Date().toISOString();
+    const [shown] = await onBoard(ctx, [out], steps, now);
     return {
-      card: out,
+      card: shown as BoardCard,
       steps,
       pipeline: text(pipeline.values.name) ?? "",
       history: activities.items.map(historyOf).filter((h) => h.words),
-      now: new Date().toISOString(),
+      now,
     };
   },
 });

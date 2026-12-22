@@ -517,6 +517,7 @@ export * from "./subscriptions/index.ts";
 export * from "./support.ts";
 export * from "./sync/ingest.ts";
 export * from "./sync/signals.ts";
+export * from "./follow-ups/index.ts";
 export * from "./texts/history.ts";
 export * from "./texts/send.ts";
 export * from "./time/local.ts";

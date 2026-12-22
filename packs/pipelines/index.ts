@@ -42,7 +42,15 @@ export default defineExtension({
   permissions: {
     read: ["person"],
     write: ["person", "task"],
-    operations: ["activity.log", "activity.listForRecord", "followUp.start", "followUp.stop"],
+    operations: [
+      "activity.log",
+      "activity.listForRecord",
+      // The host's follow-ups: which card reached which step, and each card's next one. What a
+      // step sends is a person's words, saved and sent by the host (ADR 1370).
+      "followUp.start",
+      "followUp.stop",
+      "followUp.forGroups",
+    ],
     modules: ["ops", "log"],
   },
   objects: {

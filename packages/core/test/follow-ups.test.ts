@@ -1,0 +1,680 @@
+// Stage 103 step 2 (ADR 1370): a step's follow-ups, against real Postgres, with a stand-in for
+// the integration host that records what it was handed. No text is sent.
+//   - a step's words are a human admin's: a member, a viewer, an AI caller and a pack are refused;
+//   - only a pack's own code says a card reached a step, and only for its own keys;
+//   - a card that reaches a step gets the step's follow-ups once; another step stops the rest;
+//   - a task is made for whoever looks after the card;
+//   - a text is held until follow-ups send by themselves, then goes with the business's name
+//     first and the stop line last, as a follow-up in the person's history;
+//   - only the text that answers the enquiry goes without a yes; a no, a STOP and no number are
+//     listed as not sent with why;
+//   - quiet hours and the limit shared with campaigns make a text wait;
+//   - a reply stops the rest where the step says so and gives the card's owner a task;
+//   - a second business sees none of it.
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  type ActingUser,
+  applyTextEvent,
+  followUpsOnReply,
+  type IntegrationRuntime,
+  invoke,
+  invokeByName,
+  outreachRoom,
+  recordSentText,
+  runFollowUpsDue,
+} from "../src/index.ts";
+import { db, rawSql } from "./database.ts";
+import { context, createUser, refusal, unique } from "./helpers.ts";
+import { asOtherClient, otherClient, otherDb, otherRawSql } from "./other-client.ts";
+
+let admin: ActingUser;
+let member: ActingUser;
+let viewer: ActingUser;
+
+const handed: { method: string; args: unknown[]; purpose: string }[] = [];
+const integrations = {
+  callAsHost: async (input: { method: string; args: unknown[]; purpose: string }) => {
+    handed.push({ method: input.method, args: input.args, purpose: input.purpose });
+    return { value: { status: "sent", segments: 1 }, pending: [], applied: [], failed: [] };
+  },
+} as unknown as IntegrationRuntime;
+
+const ZONE = "Australia/Sydney";
+/** Midday in Sydney on 1 December 2026: outside quiet hours. */
+const MIDDAY = "2026-12-01T01:00:00.000Z";
+const later = (minutes: number, from = MIDDAY) =>
+  new Date(Date.parse(from) + minutes * 60_000).toISOString();
+/** 11 pm in Sydney the same day: quiet hours, which end at 7 am (20:00 UTC). */
+const NIGHT = "2026-12-01T12:00:00.000Z";
+const MORNING = "2026-12-01T20:00:00.000Z";
+
+let next = 0;
+const mobile = () => `+614${String(30_000_000 + next++).padStart(8, "0")}`;
+
+/** A pack's own code: a tool's run of Pipelines. */
+const asPack = (id = "pipelines") =>
+  context(admin, {
+    actor: "extension",
+    origin: { surface: "extension", extensionId: id },
+    extension: {
+      id,
+      permissions: {
+        read: ["person"],
+        write: [],
+        operations: ["followUp.start", "followUp.stop"],
+        modules: ["ops"],
+      },
+    },
+  });
+
+const TEXT_NOW = {
+  id: "hello",
+  after: 0,
+  kind: "text" as const,
+  words: "Hi {first name}, thanks for getting in touch.",
+};
+const TASK_DAY = {
+  id: "call",
+  after: 1440,
+  kind: "task" as const,
+  words: "Follow up with {first name}",
+};
+const TEXT_2D = {
+  id: "nudge",
+  after: 2880,
+  kind: "text" as const,
+  words: "Still keen to come in, {first name}?",
+};
+
+type Item = { id: string; after: number; kind: "text" | "task"; words: string };
+
+async function plan(items: Item[] = [TEXT_NOW, TASK_DAY, TEXT_2D], stopOnReply = true) {
+  const key = `pipelines.step:${unique("s")}`;
+  await invoke("followUp.plan.save", { key, items, stopOnReply }, context(admin));
+  return key;
+}
+
+async function person(number: string | null = mobile(), givenName = "Noah") {
+  return invoke(
+    "person.create",
+    {
+      displayName: `${givenName} ${unique("F")}`,
+      givenName,
+      ...(number ? { phones: [{ number }] } : {}),
+    },
+    context(member),
+  );
+}
+
+const start = (key: string, group: string, personId: string, at = MIDDAY, label = "New") =>
+  invoke(
+    "followUp.start",
+    { plan: key, group, personId, label, about: "Enquiries", ownerId: member.id },
+    { ...asPack(), clock: () => new Date(at) },
+  );
+
+const group = () => `pipelines.card:${unique("c")}:1`;
+
+const run = (at: string) => runFollowUpsDue({ db, integrations }, at);
+
+const rows = (g: string) =>
+  rawSql.all<{ item_id: string; status: string; reason: string | null; answers: number }>(
+    "SELECT item_id, status, reason, answers FROM core_follow_up WHERE group_key = ? ORDER BY due_at, seq",
+    g,
+  );
+
+const sendOnOwn = (on: boolean) =>
+  invoke("followUp.settings.update", { sendOnOwn: on }, context(admin));
+
+const sayYes = (personId: string, value: "yes" | "no" = "yes") =>
+  invoke(
+    "person.contact.record",
+    {
+      personId,
+      choices: [{ scope: "news_and_offers", channel: "text", value }],
+      how: "staff_on_request",
+      reason: "Asked at the desk",
+      wording: "Want free trials and offers by text?",
+    },
+    context(member),
+  );
+
+const texts = (personId: string) =>
+  rawSql.all<{ body: string; status: string; source: string; source_label: string | null }>(
+    "SELECT body, status, source, source_label FROM core_text_message WHERE person_id = ? ORDER BY occurred_at, seq",
+    personId,
+  );
+
+beforeAll(async () => {
+  admin = await createUser("admin");
+  member = await createUser("member");
+  viewer = await createUser("viewer");
+  await invokeByName(
+    "routineMail.settings.update",
+    {
+      textCountries: ["AU"],
+      textSegmentPriceMinor: 8,
+      textLimitMinor: 100_000,
+      quietZone: ZONE,
+      senderName: "Example Gym",
+    },
+    context(admin),
+  );
+  const now = new Date().toISOString();
+  await rawSql.run(
+    "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'text', 'org', ?, 'Texts', 'active', ?, ?, ?)",
+    "con_text_test",
+    admin.id,
+    JSON.stringify([{ key: "text://sender", pattern: "text://sender" }]),
+    now,
+    now,
+  );
+});
+
+beforeEach(async () => {
+  handed.length = 0;
+  await sendOnOwn(false);
+  await invoke("followUp.settings.update", { weekLimit: 3 }, context(admin));
+});
+
+describe("a step's words", () => {
+  it("are saved by a human admin, in the order they are due", async () => {
+    const key = `pipelines.step:${unique("s")}`;
+    const saved = await invoke(
+      "followUp.plan.save",
+      { key, items: [TEXT_2D, TEXT_NOW, TASK_DAY], stopOnReply: false },
+      context(admin),
+    );
+    expect(saved.items.map((item) => item.id)).toEqual(["hello", "call", "nudge"]);
+    const read = await invoke("followUp.plan.get", { key }, context(viewer));
+    expect(read).toMatchObject({ stopOnReply: false });
+    expect(read.items).toHaveLength(3);
+    // A step with none answers an empty plan.
+    expect(
+      await invoke("followUp.plan.get", { key: "pipelines.step:none" }, context(member)),
+    ).toMatchObject({ items: [], stopOnReply: true });
+  });
+
+  it("are nobody else's: a member, a viewer, an AI caller and a pack are refused", async () => {
+    const input = { key: `pipelines.step:${unique("s")}`, items: [TEXT_NOW] };
+    for (const user of [member, viewer]) {
+      expect((await refusal(invoke("followUp.plan.save", input, context(user)))).code).toBe(
+        "forbidden",
+      );
+    }
+    for (const actor of ["assistant", "mcp", "automation"] as const) {
+      expect(
+        (await refusal(invoke("followUp.plan.save", input, context(admin, { actor })))).code,
+      ).toBe("forbidden");
+    }
+    expect((await refusal(invoke("followUp.plan.save", input, asPack()))).code).toBe("forbidden");
+    expect((await invoke("followUp.plan.get", { key: input.key }, context(admin))).items).toEqual(
+      [],
+    );
+  });
+
+  it("are refused when a time is not offered, a text is too long or two share an id", async () => {
+    const key = `pipelines.step:${unique("s")}`;
+    const save = (items: unknown[]) =>
+      refusal(invokeByName("followUp.plan.save", { key, items }, context(admin)));
+    expect((await save([{ ...TEXT_NOW, after: 45 }])).code).toBe("invalid_input");
+    expect((await save([{ ...TEXT_NOW, words: "x".repeat(400) }])).code).toBe("invalid_input");
+    expect((await save([TEXT_NOW, { ...TEXT_2D, id: "hello" }])).code).toBe("invalid_input");
+    expect(
+      (await save(Array.from({ length: 9 }, (_, i) => ({ ...TASK_DAY, id: `t${i}` })))).code,
+    ).toBe("invalid_input");
+  });
+});
+
+describe("a card that reaches a step", () => {
+  it("is said only by a pack's own code, for its own keys", async () => {
+    const key = await plan();
+    const p = await person();
+    const input = { plan: key, group: group(), personId: p.id };
+    for (const ctx of [
+      context(admin),
+      context(member),
+      context(admin, { actor: "assistant" }),
+      context(admin, { actor: "mcp" }),
+    ]) {
+      expect((await refusal(invoke("followUp.start", input, ctx))).code).toBe("forbidden");
+      expect((await refusal(invoke("followUp.stop", { group: input.group }, ctx))).code).toBe(
+        "forbidden",
+      );
+    }
+    // Another pack cannot start Pipelines' plans, or stop its cards.
+    expect((await refusal(invoke("followUp.start", input, asPack("leads")))).code).toBe(
+      "forbidden",
+    );
+    expect(
+      (await refusal(invoke("followUp.stop", { group: input.group }, asPack("leads")))).code,
+    ).toBe("forbidden");
+    expect(await rows(input.group)).toEqual([]);
+  });
+
+  it("gets the step's follow-ups once, and another step stops what was left", async () => {
+    const first = await plan();
+    const second = await plan([TASK_DAY]);
+    const p = await person();
+    const g = group();
+    expect(await start(first, g, p.id)).toEqual({ started: 3, stopped: 0 });
+    // Said again (a retry, a card moved back): nothing more.
+    expect(await start(first, g, p.id, later(5))).toEqual({ started: 0, stopped: 0 });
+    expect(await rows(g)).toEqual([
+      { item_id: "hello", status: "due", reason: null, answers: 1 },
+      { item_id: "call", status: "due", reason: null, answers: 0 },
+      { item_id: "nudge", status: "due", reason: null, answers: 0 },
+    ]);
+    // The card moves to Contacted.
+    expect(await start(second, g, p.id, later(10), "Contacted")).toEqual({
+      started: 1,
+      stopped: 3,
+    });
+    const after = await rows(g);
+    expect(after.filter((r) => r.reason === "moved")).toHaveLength(3);
+    const notSent = await invoke("followUp.list", { tab: "not_sent", group: g }, context(member));
+    expect(notSent.items[0]?.why).toBe("Moved to Contacted first");
+    // The card ends.
+    expect(await invoke("followUp.stop", { group: g, detail: "Not now" }, asPack())).toEqual({
+      stopped: 1,
+    });
+    expect((await rows(g)).every((r) => r.status === "not_sent")).toBe(true);
+  });
+
+  it("a step with no follow-ups lines up nothing", async () => {
+    const p = await person();
+    const g = group();
+    expect(await start(`pipelines.step:${unique("empty")}`, g, p.id)).toEqual({
+      started: 0,
+      stopped: 0,
+    });
+  });
+});
+
+describe("what is due", () => {
+  it("a task is made for whoever looks after the card, about the person", async () => {
+    const key = await plan([TASK_DAY]);
+    const p = await person();
+    const g = group();
+    await start(key, g, p.id);
+    expect(await run(later(60))).toMatchObject({ tasks: 0 });
+    expect(await run(later(1441))).toMatchObject({ tasks: 1 });
+    const task = await rawSql.first<{ title: string; assignee_id: string }>(
+      "SELECT t.title, t.assignee_id FROM core_task t JOIN core_task_links l ON l.task_id = t.id WHERE l.record_id = ?",
+      p.id,
+    );
+    expect(task).toEqual({ title: "Follow up with Noah", assignee_id: member.id });
+    expect(await rows(g)).toEqual([{ item_id: "call", status: "done", reason: null, answers: 0 }]);
+    // Once: a second minute makes no second task.
+    expect(await run(later(1442))).toMatchObject({ tasks: 0 });
+  });
+
+  it("a text is held until follow-ups send by themselves, and a person sends it", async () => {
+    const key = await plan([TEXT_NOW]);
+    const p = await person();
+    const g = group();
+    await start(key, g, p.id);
+    expect(await run(later(1))).toMatchObject({ held: 1, sent: 0 });
+    expect(handed).toEqual([]);
+    const coming = await invoke("followUp.list", { tab: "coming", group: g }, context(member));
+    expect(coming.items).toMatchObject([{ held: true, kind: "text", personId: p.id }]);
+    const id = coming.items[0]?.id as string;
+    // A viewer and an AI caller send nothing.
+    expect((await refusal(invoke("followUp.send", { id }, context(viewer)))).code).toBe(
+      "forbidden",
+    );
+    expect(
+      (await refusal(invoke("followUp.send", { id }, context(admin, { actor: "assistant" })))).code,
+    ).toBe("forbidden");
+    expect(handed).toEqual([]);
+    const sent = await invoke(
+      "followUp.send",
+      { id },
+      context(member, { integrations, clock: () => new Date(later(2)) }),
+    );
+    expect(sent).toEqual({ status: "sent", why: null });
+    expect(handed).toHaveLength(1);
+    expect(handed[0]).toMatchObject({ method: "sendPerson", purpose: "person-text" });
+    const [message] = (handed[0]?.args ?? []) as [{ text: string; idempotencyKey: string }];
+    // The business's name first, the stop line last.
+    expect(message.text).toBe(
+      "Example Gym: Hi Noah, thanks for getting in touch. Reply STOP to stop",
+    );
+    expect(message.idempotencyKey).toMatch(/^follow_up:txm_/);
+    expect(await texts(p.id)).toEqual([
+      {
+        body: message.text,
+        status: "sent",
+        source: "follow_up",
+        source_label: "Enquiries: New",
+      },
+    ]);
+    // It cannot go twice.
+    expect(
+      (await refusal(invoke("followUp.send", { id }, context(member, { integrations })))).code,
+    ).toBe("conflict");
+  });
+
+  it("only the text that answers the enquiry goes without a yes", async () => {
+    await sendOnOwn(true);
+    const key = await plan([TEXT_NOW, TEXT_2D]);
+    const p = await person();
+    const g = group();
+    await start(key, g, p.id);
+    expect(await run(later(1))).toMatchObject({ sent: 1 });
+    expect(await run(later(2881))).toMatchObject({ sent: 0, notSent: 1 });
+    expect(handed).toHaveLength(1);
+    const notSent = await invoke("followUp.list", { tab: "not_sent", group: g }, context(member));
+    expect(notSent.items).toMatchObject([
+      { reason: "no_consent", why: "Not asked about offers by text" },
+    ]);
+    const sent = await invoke("followUp.list", { tab: "sent", group: g }, context(member));
+    expect(sent.items).toHaveLength(1);
+  });
+
+  it("with a yes the later text goes; a no is listed as said no", async () => {
+    await sendOnOwn(true);
+    const key = await plan([TEXT_2D]);
+    const yes = await person();
+    const no = await person();
+    await sayYes(yes.id);
+    await sayYes(no.id, "no");
+    const gYes = group();
+    const gNo = group();
+    await start(key, gYes, yes.id);
+    await start(key, gNo, no.id);
+    expect(await run(later(2881))).toMatchObject({ sent: 1, notSent: 1 });
+    expect((await texts(yes.id)).map((t) => t.body)).toEqual([
+      "Example Gym: Still keen to come in, Noah? Reply STOP to stop",
+    ]);
+    expect(await texts(no.id)).toEqual([]);
+    const listed = await invoke("followUp.list", { tab: "not_sent", group: gNo }, context(member));
+    expect(listed.items).toMatchObject([{ reason: "said_no", why: "Said no to offers by text" }]);
+  });
+
+  it("a person with no mobile, and one who replied STOP, are listed with why", async () => {
+    await sendOnOwn(true);
+    const key = await plan([TEXT_NOW]);
+    const none = await person(null);
+    const number = mobile();
+    const stopped = await person(number);
+    const gNone = group();
+    const gStopped = group();
+    await start(key, gNone, none.id);
+    await applyTextEvent(db.query, {
+      kind: "reply",
+      eventId: unique("evt"),
+      provider: "fake",
+      from: number,
+      keyword: "stop",
+      body: "STOP",
+      at: MIDDAY,
+    });
+    await start(key, gStopped, stopped.id, later(1));
+    expect(await run(later(2))).toMatchObject({ sent: 0, notSent: 2 });
+    expect(handed).toEqual([]);
+    const why = async (g: string) =>
+      (await invoke("followUp.list", { tab: "not_sent", group: g }, context(member))).items[0]?.why;
+    expect(await why(gNone)).toBe("No mobile number");
+    expect(await why(gStopped)).toBe("Asked for no texts");
+  });
+
+  it("waits for quiet hours to end", async () => {
+    await sendOnOwn(true);
+    const key = await plan([TEXT_NOW]);
+    const p = await person();
+    const g = group();
+    await start(key, g, p.id, NIGHT);
+    expect(await run(later(1, NIGHT))).toMatchObject({ waiting: 1, sent: 0 });
+    expect(await run(later(60, NIGHT))).toMatchObject({ waiting: 0, sent: 0 });
+    expect(await run(later(1, MORNING))).toMatchObject({ sent: 1 });
+  });
+});
+
+describe("the limit shared with campaigns", () => {
+  const went = (personId: string, source: "follow_up" | "campaign" | "staff", at: string) =>
+    recordSentText(db.query, {
+      personId,
+      body: "Earlier",
+      source,
+      ...(source === "staff" ? { authorUserId: member.id } : {}),
+      status: "sent",
+      segments: 1,
+      numberHash: "hash",
+      externalKey: unique("k"),
+      occurredAt: at,
+    });
+
+  it("is one a day and three a week across both; a staff member's text is not counted", async () => {
+    const p = await person();
+    expect(await outreachRoom(db.query, p.id, MIDDAY, 3)).toEqual({ ok: true });
+    await went(p.id, "staff", later(-60));
+    expect(await outreachRoom(db.query, p.id, MIDDAY, 3)).toEqual({ ok: true });
+    await went(p.id, "campaign", later(-60));
+    // One today: the next may go a day after it.
+    expect(await outreachRoom(db.query, p.id, MIDDAY, 3)).toEqual({
+      ok: false,
+      until: later(-60 + 1440),
+      why: "day",
+    });
+    await went(p.id, "follow_up", later(-3 * 1440));
+    await went(p.id, "follow_up", later(-5 * 1440));
+    // Three in the week: room when the oldest is a week old.
+    expect(await outreachRoom(db.query, p.id, later(1440), 3)).toEqual({
+      ok: false,
+      until: later(2 * 1440),
+      why: "week",
+    });
+    expect(await outreachRoom(db.query, p.id, later(2 * 1440 + 1), 3)).toEqual({ ok: true });
+    // A business that lowered it to one a week.
+    expect(await outreachRoom(db.query, p.id, later(2 * 1440 + 1), 1)).toMatchObject({
+      ok: false,
+      why: "week",
+    });
+  });
+
+  it("makes a follow-up wait for the next free day, never drops it", async () => {
+    await sendOnOwn(true);
+    const key = await plan([TEXT_NOW]);
+    const p = await person();
+    await went(p.id, "campaign", later(-30));
+    const g = group();
+    await start(key, g, p.id);
+    expect(await run(later(1))).toMatchObject({ waiting: 1, sent: 0 });
+    expect(handed).toEqual([]);
+    const coming = await invoke("followUp.list", { tab: "coming", group: g }, context(member));
+    expect(coming.items[0]?.waitUntil).toBe(later(-30 + 1440));
+    expect(await run(later(-29 + 1440))).toMatchObject({ sent: 1 });
+  });
+
+  it("can be lowered by a human admin and never raised past three", async () => {
+    expect(
+      await invoke("followUp.settings.update", { weekLimit: 1 }, context(admin)),
+    ).toMatchObject({ weekLimit: 1, sendOnOwn: false, termsCount: false });
+    expect(
+      (await refusal(invokeByName("followUp.settings.update", { weekLimit: 4 }, context(admin))))
+        .code,
+    ).toBe("invalid_input");
+    for (const ctx of [context(member), context(admin, { actor: "assistant" }), asPack()]) {
+      expect(
+        (await refusal(invoke("followUp.settings.update", { sendOnOwn: true }, ctx))).code,
+      ).toBe("forbidden");
+    }
+    expect(await invoke("followUp.settings.get", {}, context(viewer))).toMatchObject({
+      sendOnOwn: false,
+    });
+  });
+});
+
+describe("a reply", () => {
+  it("stops the rest where the step says so, and gives the card's owner a task", async () => {
+    const stops = await plan([TEXT_NOW, TASK_DAY, TEXT_2D], true);
+    const keeps = await plan([TASK_DAY], false);
+    const p = await person();
+    const gStops = group();
+    const gKeeps = group();
+    await start(stops, gStops, p.id);
+    await start(keeps, gKeeps, p.id);
+    expect(await followUpsOnReply(db, p.id, null, later(30))).toEqual({ stopped: 3, tasks: 1 });
+    expect((await rows(gStops)).map((r) => r.reason)).toEqual(["replied", "replied", "replied"]);
+    expect((await rows(gKeeps)).map((r) => r.status)).toEqual(["due"]);
+    const listed = await invoke(
+      "followUp.list",
+      { tab: "not_sent", group: gStops },
+      context(member),
+    );
+    expect(listed.items[0]?.why).toBe("Noah replied first");
+    const task = await rawSql.first<{ title: string; assignee_id: string }>(
+      "SELECT t.title, t.assignee_id FROM core_task t JOIN core_task_links l ON l.task_id = t.id WHERE l.record_id = ? AND t.title LIKE '%replied%'",
+      p.id,
+    );
+    expect(task).toEqual({ title: "Noah replied: answer them", assignee_id: member.id });
+    const board = await invoke(
+      "followUp.forGroups",
+      { groups: [gStops, gKeeps], people: [p.id] },
+      context(member),
+    );
+    expect(board.groups.find((x) => x.group === gStops)).toMatchObject({
+      replied: true,
+      next: null,
+      coming: 0,
+    });
+    expect(board.groups.find((x) => x.group === gKeeps)).toMatchObject({
+      replied: false,
+      coming: 1,
+      next: { kind: "task", held: false },
+    });
+  });
+
+  it("is told to follow-ups when the gatekeeper's event is applied, once", async () => {
+    const key = await plan([TEXT_2D]);
+    const number = mobile();
+    const p = await person(number);
+    const g = group();
+    await start(key, g, p.id);
+    const event = {
+      kind: "reply",
+      eventId: unique("evt"),
+      provider: "fake",
+      from: number,
+      keyword: null,
+      body: "Yes please, Thursday?",
+      at: later(5),
+    };
+    const told: string[] = [];
+    const onReply = async (personId: string, keyword: "stop" | "start" | "help" | null) => {
+      told.push(personId);
+      await followUpsOnReply(db, personId, keyword, later(5));
+    };
+    await applyTextEvent(db.query, event, later(5), onReply);
+    await applyTextEvent(db.query, event, later(6), onReply);
+    expect(told).toEqual([p.id]);
+    expect((await rows(g)).map((r) => r.reason)).toEqual(["replied"]);
+    const board = await invoke(
+      "followUp.forGroups",
+      { groups: [g], people: [p.id] },
+      context(member),
+    );
+    expect(board.people).toMatchObject([{ personId: p.id, lastStaffTextAt: null }]);
+    expect(board.people[0]?.lastReplyAt).toBeTruthy();
+  });
+
+  it("a STOP stops every text still lined up, whatever the step says", async () => {
+    const key = await plan([TASK_DAY, TEXT_2D], false);
+    const p = await person();
+    const g = group();
+    await start(key, g, p.id);
+    expect(await followUpsOnReply(db, p.id, "stop", later(5))).toEqual({ stopped: 1, tasks: 0 });
+    expect(await rows(g)).toEqual([
+      { item_id: "call", status: "due", reason: null, answers: 0 },
+      { item_id: "nudge", status: "not_sent", reason: "stopped_texts", answers: 0 },
+    ]);
+  });
+});
+
+describe("staff", () => {
+  it("skip one and stop a card's, each listed with who did it", async () => {
+    const key = await plan();
+    const p = await person();
+    const g = group();
+    await start(key, g, p.id);
+    const coming = await invoke("followUp.list", { tab: "coming", group: g }, context(member));
+    expect(coming.items.map((item) => item.kind)).toEqual(["text", "task", "text"]);
+    await invoke("followUp.skip", { id: coming.items[0]?.id as string }, context(member));
+    expect(
+      (
+        await refusal(
+          invoke("followUp.skip", { id: coming.items[0]?.id as string }, context(member)),
+        )
+      ).code,
+    ).toBe("conflict");
+    expect(await invoke("followUp.stopGroup", { group: g }, context(member))).toEqual({
+      stopped: 2,
+    });
+    const listed = await invoke("followUp.list", { tab: "not_sent", group: g }, context(member));
+    expect(listed.items.map((item) => item.why).sort()).toEqual([
+      "Skipped by member",
+      "Stopped by member",
+      "Stopped by member",
+    ]);
+    // A viewer and an AI caller change nothing.
+    expect((await refusal(invoke("followUp.stopGroup", { group: g }, context(viewer)))).code).toBe(
+      "forbidden",
+    );
+    expect(
+      (await refusal(invoke("followUp.stopGroup", { group: g }, context(admin, { actor: "mcp" }))))
+        .code,
+    ).toBe("forbidden");
+  });
+
+  it("see a text as a person would get it before saving it", async () => {
+    const p = await person();
+    expect(
+      await invoke(
+        "followUp.preview",
+        { words: "Hi {first name}, it's {my first name}.", personId: p.id },
+        context(member),
+      ),
+    ).toEqual({
+      text: "Example Gym: Hi Noah, it's member. Reply STOP to stop",
+      segments: 1,
+      tooLong: false,
+      missing: [],
+    });
+  });
+});
+
+describe("two businesses", () => {
+  it("keep their steps' words, their follow-ups and their switch apart", async () => {
+    const key = await plan([TEXT_NOW]);
+    const p = await person();
+    const g = group();
+    await start(key, g, p.id);
+    await sendOnOwn(true);
+    const otherAdmin = await otherClient();
+    const theirs = {
+      actor: "human" as const,
+      user: otherAdmin,
+      origin: { surface: "ui" as const },
+      db: otherDb,
+    };
+    await asOtherClient(async () => {
+      expect((await invoke("followUp.plan.get", { key }, theirs)).items).toEqual([]);
+      expect((await invoke("followUp.list", { tab: "coming" }, theirs)).items).toEqual([]);
+      expect(await invoke("followUp.settings.get", {}, theirs)).toMatchObject({ sendOnOwn: false });
+      expect(
+        (await invoke("followUp.forGroups", { groups: [g], people: [p.id] }, theirs)).groups,
+      ).toEqual([]);
+      // Their minute settles nothing of ours.
+      expect(await runFollowUpsDue({ db: otherDb, integrations }, later(5))).toMatchObject({
+        sent: 0,
+        held: 0,
+      });
+    });
+    expect(handed).toEqual([]);
+    expect(
+      await otherRawSql.first<{ n: number }>("SELECT count(*)::int AS n FROM core_follow_up"),
+    ).toEqual({ n: 0 });
+    expect(await rows(g)).toMatchObject([{ status: "due" }]);
+  });
+});
