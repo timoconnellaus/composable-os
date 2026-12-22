@@ -127,6 +127,14 @@ export interface Menu {
    */
   leaves?: string[];
   /**
+   * The host's own pages this kind of business does not have (ADR 1440): core page ids
+   * (`suggestedContacts`). The menu puts one in no place, by suggestion either, and the command
+   * palette does not offer it. Nothing else changes: the page, its operations and their
+   * permissions are the host's as before, so a business that adds to the product loses no data.
+   * A page named here is held by no place. Left out: none.
+   */
+  without?: CorePageId[];
+  /**
    * The order and labels of a record page's tabs, by object (`person`, `<pack>.<object>`): each a
    * tab key core or packs name (stage 79 step 9). A page the menu orders lists every key core and
    * the product's packs add to it; a key another pack brings follows, labelled by its words.

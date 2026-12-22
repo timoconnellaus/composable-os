@@ -226,7 +226,8 @@ export const gym = defineProduct({
         label: "People",
         icon: "users-round",
         holds: [
-          { label: "To review", parts: [{ core: "suggestedContacts" }, { core: "duplicates" }] },
+          // Suggested contacts is left out (`without`): its tab was "To review" with Duplicates.
+          { core: "duplicates" },
           { core: "activity", label: "Recent activity" },
         ],
       },
@@ -282,6 +283,10 @@ export const gym = defineProduct({
     ],
     across: ["people", "payments", "reports", "settings"],
     absorbs: { bookings: "timetable" },
+    // What a gym does not have (ADR 1440): Suggested contacts, the companies a business emails
+    // with, grouped by their domain and read from a connected mailbox. A gym's people are its
+    // members, and no mailbox connection ships (ADR 1310 decision 29).
+    without: ["suggestedContacts"],
     settings: {
       classes: {
         packs: ["bookings"],

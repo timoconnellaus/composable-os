@@ -180,6 +180,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "ai/summaries.ts": [17, WHY.later],
   "finance/book.ts": [8, WHY.finance],
   "accounting/documents.ts": [5, WHY.accounting],
+  "accounting/readback.ts": [1, WHY.accounting],
   // Stage 32b (ADR 0493): a spend checks its Person is not in the Trash, in the write's own path.
   "agreements/due.ts": [2, WHY.agreements],
   // Stage 44 step 4 (ADR 0645): the signed PDF names whom it is for, and a paper copy goes to
@@ -281,6 +282,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/import.ts": [8, WHY.write],
   "operations/inbox.ts": [2, WHY.inbox],
   "inbox/index.ts": [2, WHY.inbox],
+  // Stage 36 step 2 (ADR 0741): the host matches an inbound email's sender to the one Person who
+  // holds the address, and finds the conversation a reply names. It answers no reader.
+  "inbox/email-in.ts": [4, WHY.inbox],
   // Stage 44 (the review of PR #280): order.setPerson reads the People an order's address is
   // theirs (and merges of them) and the order's lines for their agreement points. Stage 37
   // step 3 (ADR 0682): order.delivery.get reads the delivery line's title with the delivery.

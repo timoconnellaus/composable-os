@@ -5168,6 +5168,8 @@ export interface CoreAccountingSettingsTable {
   /** What blocks every send now, so the admins are told once: the connection, or the currency. */
   blocked: Defaulted<"connection" | "currency" | "lock" | null>;
   blocked_at: Defaulted<Timestamp | null>;
+  /** When the runner last read the open invoices' payments in the books (migration 1960). */
+  readback_at: Defaulted<Timestamp | null>;
 }
 
 export type AccountingMapKind =
@@ -5274,6 +5276,26 @@ export interface CoreAccountingItemTable {
   post_id: string;
   belongs_date: string;
   amount: number;
+  created_at: Timestamp;
+}
+
+/** Migration 1960: a payment the books show that the host did not send, until a person decides. */
+export interface CoreAccountingReadbackTable {
+  id: string;
+  connection_id: string;
+  post_id: string;
+  invoice_id: string;
+  /** The payment's own ref in the books. */
+  books_ref: string;
+  paid_on: string;
+  amount: number;
+  state: Defaulted<"open" | "recorded" | "dismissed">;
+  /** The payment a person recorded here for it. */
+  payment_id: Defaulted<string | null>;
+  /** Why it was dismissed. */
+  reason: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+  decided_at: Defaulted<Timestamp | null>;
   created_at: Timestamp;
 }
 
@@ -5624,6 +5646,7 @@ export interface CoreDatabase {
   core_accounting_post: CoreAccountingPostTable;
   core_accounting_item: CoreAccountingItemTable;
   core_accounting_match: CoreAccountingMatchTable;
+  core_accounting_readback: CoreAccountingReadbackTable;
   core_journey: CoreJourneyTable;
   core_journey_version: CoreJourneyVersionTable;
   core_journey_entry: CoreJourneyEntryTable;
