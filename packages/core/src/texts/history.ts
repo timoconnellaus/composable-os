@@ -257,7 +257,16 @@ export async function recordReceivedText(
   const hash = await saltedHash(db, reply.from);
   const personId = await personOfNumber(db, reply.from, hash);
   // Postgres stores no NUL in text: one in a reply would fail the insert on every try.
-  const body = reply.body.replaceAll("\u0000", "").trim().slice(0, TEXT_BODY_MAX) || "(no words)";
+  // Nor half of an emoji (a lone surrogate, as sent or as the cut leaves it).
+  const body =
+    reply.body
+      .replaceAll("\u0000", "")
+      .trim()
+      .slice(0, TEXT_BODY_MAX)
+      .replace(
+        /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g,
+        "\ufffd",
+      ) || "(no words)";
   // A provider's time is often in whole seconds, while a text we sent is stamped to the
   // millisecond. A whole second is read as the end of that second, so an answer that comes back
   // in the same second as the text it answers still reads after it (ADR 1320 decision 8).

@@ -860,6 +860,24 @@ describe("the person's history (ADR 1320)", { timeout: 60_000 }, () => {
     expect(await stopped(phone.to)).toBe(false);
   });
 
+  it("a reply with half of an emoji is stored, and the replies after it", async () => {
+    const phone = mobile();
+    const who = await member("half-emoji", phone);
+    const res = await webhook([
+      { type: "reply", from: phone.to, text: "See you \ud83d there" },
+      { type: "reply", from: phone.to, text: "And a second one" },
+    ]);
+    expect(res.status).toBe(200);
+    await waitWithJobs(async () => expect((await thread(who.personId)).items).toHaveLength(2), {
+      timeout: 10_000,
+    });
+    // Both carry the same second, so their order is not what is tested here.
+    expect((await thread(who.personId)).items.map((m) => m.body).sort()).toEqual([
+      "And a second one",
+      "See you \ufffd there",
+    ]);
+  });
+
   it("a held text shows as waiting, then sent once a person approves it", async () => {
     const phone = mobile();
     const who = await member("history-held", phone);
