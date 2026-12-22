@@ -305,7 +305,7 @@ function sameOriginRefused(request: Request): boolean {
 /**
  * A request to the deployment's callback address (a gatekeeper's OAuth redirect or a provider's
  * push): only `/gatekeeper/<vendor>/*`, handed to the runner's host-level door for gatekeepers,
- * whose state says whose connection it is for. Anything else there is the plain 404.
+ * whose signed state names the client it is for (ADR 1600). Anything else there is the plain 404.
  */
 async function callbackFetch(request: Request, env: Env): Promise<Response> {
   // Step 6's routing (`@composable-os/db/callbacks`): the vendor, on a gatekeeper's path only.
