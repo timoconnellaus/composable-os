@@ -35,7 +35,7 @@ their figures in words.
    the same `prefers-reduced-motion` rule as `globals.css`. Every screen picture's fingerprint
    covers that file, so adding it makes all 202 pictures stale. It was left out here to keep the
    pictures other branches redraw from colliding; add it when the pictures are next redrawn.
-3. **Screen pictures.** The 49 pictures the changed parts made stale were redrawn here, on an
+3. **Screen pictures.** The 50 pictures the changed parts made stale were redrawn here, on an
    older Chromium build than the repository pins (1243, not 1248). They are the same size and
    differ by 1 to 2% of their pixels, the edges of letters. Redraw them on the Mac if that matters:
    `pnpm --filter @composable-os/screens shoot`.
