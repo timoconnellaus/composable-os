@@ -28,7 +28,10 @@ import { PageLayout, SaveBar } from "#/components/layout/page-layout";
 import { DemoDataCard } from "#/components/settings/demo-data-card";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/settings/general")({ component: GeneralPage });
+export const Route = createFileRoute("/_app/settings/general")({
+  staticData: { pageWidth: "narrow" },
+  component: GeneralPage,
+});
 
 function currencyName(code: string): string {
   try {
@@ -61,7 +64,6 @@ function GeneralPage() {
   return (
     <PageLayout
       title="General"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="Settings for the whole organisation."
       footer={

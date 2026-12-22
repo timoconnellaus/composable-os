@@ -1,18 +1,16 @@
 // /api/build/* (stage 87, ADR 1090): the Build page's way into the business's one builder chat.
 // The identity middleware has resolved the Principal; these handlers resolve the CRM user and
-// forward to the business's BuilderAgent (`build`), which checks again that the person may build
-// (`extensions:manage`). The draft, Undo, Publish and History are operations (build.*), called
-// like any other from the page. Framework-free so they are tested directly in workerd.
+// act on the business's one builder chat (chat.ts, rows since stage 72 step 3), which checks again
+// that the person may build (`extensions:manage`). The draft, Undo, Publish and History are
+// operations (build.*), called like any other from the page. Framework-free so they are tested
+// directly.
 import type { Principal } from "@composable-os/auth";
-import { resolveActingUser } from "@composable-os/core";
-import { getAgentByName } from "agents";
+import { BUILD_OFF_MESSAGE, productHasBuild, resolveActingUser } from "@composable-os/core";
 import { z } from "zod";
 import { MAX_POINTED, pointedSchema } from "../../lib/point.ts";
-import { BUILDER_NAME, type BuilderAgent, type BuilderEnv } from "./agent.ts";
+import { type BuildChat, type BuilderEnv, buildChat } from "./chat.ts";
 
-export interface BuilderHttpEnv extends BuilderEnv {
-  BUILDER?: DurableObjectNamespace<BuilderAgent>;
-}
+export type BuilderHttpEnv = BuilderEnv;
 
 const turnBody = z.object({
   text: z.string().trim().min(1).max(20_000),
@@ -38,21 +36,16 @@ function sameOrigin(request: Request): boolean {
   return origin === new URL(request.url).origin;
 }
 
-/** The business's builder object, initialised (the Agents SDK's start-up has run). */
-export function builderStub(
-  namespace: DurableObjectNamespace<BuilderAgent>,
-): Promise<DurableObjectStub<BuilderAgent>> {
-  return getAgentByName(namespace as never, BUILDER_NAME) as unknown as Promise<
-    DurableObjectStub<BuilderAgent>
-  >;
-}
-
-async function caller(env: BuilderHttpEnv, principal: Principal | null) {
+async function caller(
+  env: BuilderHttpEnv,
+  principal: Principal | null,
+): Promise<{ user: { id: string }; chat: BuildChat } | Response> {
   if (!principal) return problem(401, "Sign in to continue");
-  const namespace = env.BUILDER;
-  if (!namespace) return problem(503, "The builder is not available on this deployment");
+  if (!env.BUILDER) return problem(503, "The builder is not available on this deployment");
+  // The product's to turn off (ADR 1420): the address answers as one that does not exist.
+  if (!productHasBuild()) return problem(404, BUILD_OFF_MESSAGE);
   const user = await resolveActingUser(env.DB, principal);
-  return { user, stub: () => builderStub(namespace) };
+  return { user, chat: buildChat(env) };
 }
 
 /** POST /api/build/turn: a message to the builder; the reply streams back as SSE. */
@@ -66,7 +59,7 @@ export async function handleBuildTurn(
   if (c instanceof Response) return c;
   const parsed = turnBody.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return problem(400, "Expected { text, context?, pointed? }");
-  const start = await (await c.stub()).startTurn({ userId: c.user.id, ...parsed.data });
+  const start = await c.chat.startTurn({ userId: c.user.id, ...parsed.data });
   if (!start.ok) return problem(start.status, start.message);
   if (!start.stream) return Response.json({ queued: true }, { status: 202 });
   return new Response(start.stream, { headers: SSE_HEADERS });
@@ -80,7 +73,7 @@ export async function handleBuildChat(
   const c = await caller(env, principal);
   if (c instanceof Response) return c;
   try {
-    const state = await (await c.stub()).chatState(c.user.id);
+    const state = await c.chat.chatState(c.user.id);
     return Response.json(state, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     return problem(403, error instanceof Error ? error.message : "Not allowed");
@@ -95,7 +88,7 @@ export async function handleBuildStream(
 ): Promise<Response> {
   const c = await caller(env, principal);
   if (c instanceof Response) return c;
-  const stream = await (await c.stub()).stream(c.user.id, Number.isFinite(after) ? after : 0);
+  const stream = await c.chat.stream(c.user.id, Number.isFinite(after) ? after : 0);
   if (!stream) return new Response(null, { status: 204 });
   return new Response(stream, { headers: SSE_HEADERS });
 }
@@ -109,5 +102,5 @@ export async function handleBuildStop(
   if (!sameOrigin(request)) return problem(403, "Cross-site request refused");
   const c = await caller(env, principal);
   if (c instanceof Response) return c;
-  return Response.json({ stopped: await (await c.stub()).stop(c.user.id) });
+  return Response.json({ stopped: await c.chat.stop(c.user.id) });
 }

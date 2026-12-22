@@ -9,7 +9,7 @@ import { enqueueEmbeddings } from "../ai/embedding.ts";
 import { deleteSummariesStatement } from "../ai/summaries.ts";
 import { queueEraseAllowances } from "../allowance/people.ts";
 import { queueScrubAgentJobs } from "../assistant/agent-jobs.ts";
-import { queueScrubConversations } from "../assistant/erase.ts";
+import { queueScrubBuildChat, queueScrubConversations } from "../assistant/erase.ts";
 import { queueEraseMemory } from "../assistant/memory.ts";
 import { queueEraseRoutines } from "../assistant/routines.ts";
 import { emailRef } from "../assistant/scrub.ts";
@@ -480,6 +480,9 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
     terms: request.terms,
     names,
   });
+
+  // 3d''. The builder's chat (ADR 1090, stage 72 step 7): rows in this schema, in this batch.
+  await queueScrubBuildChat(ctx, { recordIds, terms: request.terms, names });
 
   // 3e. Everything else that copied the subject (ADR 0320): sync's suggestions, signatures and
   // job-change signals and the erased-address list; extension data; automation runs,

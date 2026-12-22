@@ -62,6 +62,9 @@ export interface MembershipSubscription {
   /** A plan change or a pause asked for and not over, or the pause it is in (stage 32b). */
   change?: SubscriptionChange | null;
   holderPersonId?: string | null;
+  /** Staff only: who pays, and since when a payment has been failing. */
+  payerPersonId?: string | null;
+  failingSince?: string | null;
 }
 
 /** A plan change or a pause, as the host shows it on the subscription (ADRs 0530, 0531). */
@@ -220,7 +223,11 @@ export type MembershipsOperations = {
   };
   "subscription.list": {
     kind: "query";
-    input: { filter?: unknown; limit?: number };
+    input: {
+      filter?: unknown;
+      sort?: { field: string; direction?: "asc" | "desc" };
+      limit?: number;
+    };
     output: { items: MembershipSubscription[]; nextCursor: string | null };
   };
   "subscription.cancel": {
@@ -272,6 +279,12 @@ export type MembershipsOperations = {
     kind: "mutation";
     input: { id: string; reason?: string };
     output: { id: string; asked: "sent" | "pending" | "unknown"; requested: true };
+  };
+  // Staff: the people a list names, by id (the memberships queue's names, stage 96 step 9).
+  "person.list": {
+    kind: "query";
+    input: { filter?: unknown; fields?: string[]; limit?: number };
+    output: { items: { id: string; displayName?: string }[]; nextCursor: string | null };
   };
 };
 
@@ -582,6 +595,10 @@ export const MEMBERSHIPS_HOOKS_CALL = {
   // membership in it (web only, like every billing action).
   useCoolingOff: ["subscription.coolingOff"],
   useCoolOff: ["subscription.coolOff"],
+  // Stage 96 step 9: the memberships that need someone (failing, not yet paid, ending, paused),
+  // and the names of the people who hold them (staff).
+  useMembershipsQueue: ["subscription.list"],
+  usePeopleNames: ["person.list"],
 } as const;
 
 /**
@@ -710,6 +727,49 @@ function allMembershipsHooks(
     /** End their own membership in its cooling-off period, for a full refund (web only). */
     useCoolOff() {
       return useMutation(api.mutation("subscription.coolOff"));
+    },
+    /**
+     * Staff: every membership that needs someone, as the host lists them: a payment failing or
+     * waiting to be confirmed, the first payment not made, set to end, or paused. The queue
+     * groups them; which state a subscription is in is the provider's, mirrored by the host.
+     */
+    useMembershipsQueue() {
+      return useQuery(
+        api.query("subscription.list", {
+          filter: {
+            and: [
+              { field: "planObject", op: "eq", value: PLAN },
+              {
+                or: [
+                  {
+                    field: "state",
+                    op: "in",
+                    value: ["past_due", "unpaid", "incomplete", "paused"],
+                  },
+                  {
+                    and: [
+                      { field: "cancelAtPeriodEnd", op: "eq", value: true },
+                      { field: "state", op: "in", value: ["active", "trialing"] },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          sort: { field: "createdAt", direction: "asc" },
+          limit: 100,
+        }),
+      );
+    },
+    /** Staff: the names of these people, for a list that holds their ids. */
+    usePeopleNames(ids: readonly string[]) {
+      const list = [...new Set(ids)].slice(0, 100);
+      const query = api.query("person.list", {
+        filter: { field: "id", op: "in", value: list },
+        fields: ["id", "displayName"],
+        limit: 100,
+      });
+      return useQuery({ ...query, enabled: list.length > 0 });
     },
     /** Staff: the membership subscriptions one person holds. */
     useSubscriptionsOf(personId: string) {

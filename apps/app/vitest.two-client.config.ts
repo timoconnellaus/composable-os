@@ -66,18 +66,19 @@ const webApp = (name: string, props?: Record<string, string>) => ({
 const config = mergeConfig(
   defineWorkersTestConfig({
     include: ["test-two-clients/**/*.test.ts"],
+    // The deployment's environment, which the Node host hands over at start (stage 68 step 7).
+    setupFiles: ["./test/deployment-env.ts"],
     // Two products (stage 92 Part D): gym-a runs the fixture, gym-b its variant fixture-b.
     catalogue: TEST_CATALOGUE,
     workers: async () => ({
-      wrangler: { configPath: "./wrangler.jsonc" },
+      wrangler: { configPath: "./wrangler.test.jsonc" },
       main: "./test-two-clients/worker.ts",
       // A fleet on Postgres: the registry and the clients' schemas in the run's own database
       // through HYPERDRIVE (stage 67 step 10).
       miniflare: twoClientRegistry({
-        // Each client's parked messages, counted and capped (client-parking.ts), as step 7 binds it.
-        durableObjects: {
-          CLIENT_PARKING_LEDGER: { className: "ParkingLedger", useSQLite: true },
-        },
+        // BLOBS in workerd: Miniflare's R2, a Bucket as the Node host's S3 is (packages/db bucket.ts).
+        // The S3 client does not run in workerd (it needs DOMParser); the Node suites use the local S3.
+        r2Buckets: ["BLOBS"],
         bindings: {
           COS_PROPS_KEY: TEST_PROPS_KEY,
           // Which of its clients' environments this deployment holds (ADR 0613).

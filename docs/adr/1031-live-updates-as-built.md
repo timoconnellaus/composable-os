@@ -73,3 +73,20 @@ and how often a caller's standing is read.
   batch. Refused for tool runs.
 - **A new secret for tickets:** another secret to set, seal and rotate on every deployment, for a
   key that can be derived. Refused.
+
+## Note, 2026-12-15: superseded on Postgres
+
+Stage 74 moved live updates onto the Node host. As built there:
+[ADR 1312](1312-live-updates-on-postgres-as-built.md).
+
+- **Decision 1 is superseded.** Every process commits through the same pipeline, and each write
+  puts its own `NOTIFY` in its transaction, so a tool's run no longer returns its topics
+  (`RunToolLive.changed` deleted) and nothing goes on the routine queue for a live change. Of the
+  "Not announced in this step" list, any commit made through the pipeline now announces itself,
+  in whichever process it runs.
+- **Decision 3 is replaced.** A socket's topics are in the web process's memory, numbered per
+  socket in the order its tickets name them, as the room numbered them.
+- **Decisions 2, 4 and 5 hold:** the ticket's key, the standing read once per caller per message
+  sent (now per flush of a scope's notices), and the client package's hub.
+- **Consequences.** `LIVE_ROOM` is gone; `wrangler.jsonc` records the class's deletion (v6). The
+  routine queue is gone with stage 68, its messages jobs in the client's schema.

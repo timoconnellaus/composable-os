@@ -38,6 +38,7 @@ import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { useProductName } from "../../../components/product-name.ts";
 
 export const Route = createFileRoute("/_app/settings/notification-delivery")({
+  staticData: { pageWidth: "narrow" },
   component: NotificationDeliveryPage,
 });
 
@@ -56,7 +57,6 @@ function NotificationDeliveryPage() {
   ) : (
     <PageLayout
       title="Notification delivery"
-      width="md"
       back={{ to: "/settings/notifications", label: "Notifications" }}
     >
       <p
@@ -129,7 +129,6 @@ function DeliverySettingsForm() {
   return (
     <PageLayout
       title="Notification delivery"
-      width="md"
       back={{ to: "/settings/notifications", label: "Notifications" }}
       description={`How notifications leave ${productName}: the org connections email and Slack go out through, escalation of unread approvals and the daily digest.`}
       footer={

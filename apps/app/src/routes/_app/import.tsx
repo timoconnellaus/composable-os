@@ -4,6 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { type ImportObject, ImportWizard } from "#/components/import/import-wizard";
 
 export const Route = createFileRoute("/_app/import")({
+  staticData: { pageWidth: "narrow" },
   validateSearch: (search: Record<string, unknown>): { object?: ImportObject } =>
     search.object === "person" || search.object === "organisation" ? { object: search.object } : {},
   component: ImportPage,

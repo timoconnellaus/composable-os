@@ -27,12 +27,25 @@ export function gluedUnits(text) {
     .filter((l) => /(\d|\})(s|kg)\b/.test(l.text));
 }
 
-/** Lines that read a record's `date` without passing it through `formatDay`. */
+/**
+ * Lines that show a record's `date` as it is: in a template's `${…}`, a JSX child or prop `{…}`
+ * or a list of words joined for a title, without `formatDay` (or `shortDay`, which calls it). A
+ * date compared, looked up or given to a view that formats it (`day=`, `date=`, `at=`) is not.
+ */
 export function rawDates(text) {
   return text
     .split("\n")
     .map((line, i) => ({ line: i + 1, text: line.trim() }))
-    .filter((l) => /\.date\b/.test(l.text.replace(/formatDay\([^)]*\.date\)/g, "")));
+    .filter((l) => {
+      const shown = l.text.replace(/(formatDay|shortDay)\([^)]*\.date\)/g, "");
+      return (
+        /\$\{[^}]*\.date\b/.test(shown) ||
+        [...shown.matchAll(/(\b[\w-]+=)?\{[^{}]*\.date\b[^{}]*\}/g)].some(
+          (m) => !/^(day|date|at)=$/.test(m[1] ?? ""),
+        ) ||
+        /\[[^\]]*\.date\b[^\]]*\]\.(filter|join)/.test(shown)
+      );
+    });
 }
 
 // The samples write a template placeholder as `#{…}`, so they read as source text, not templates.
@@ -46,6 +59,12 @@ test("the check finds the glued forms the screens used to write", () => {
   assert.equal(gluedUnits(src("`#{restFor} s rest` · `#{load} kg` · +30 s")).length, 0);
   assert.equal(rawDates(src('title={`#{s.date ?? ""} · #{s.name}`}')).length, 1);
   assert.equal(rawDates(src("[session.programTitle, formatDay(session.date)]")).length, 0);
+  // A JSX child or a prop that shows it is the date as it is; a view that formats it is given it.
+  assert.equal(rawDates(src("<span>{row.date}</span>")).length, 1);
+  assert.equal(rawDates(src("<Row title={row.date} />")).length, 1);
+  assert.equal(rawDates(src("<DayView day={row.date} />")).length, 0);
+  assert.equal(rawDates(src("<Stamp at={row.date} date={row.date} />")).length, 0);
+  assert.equal(rawDates(src("if (row.date < monday) continue;")).length, 0);
 });
 
 for (const { block, text } of sources) {

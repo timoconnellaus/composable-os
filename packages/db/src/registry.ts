@@ -454,7 +454,8 @@ const isUnderDomain = (host: string, domain: string) =>
 /** A native app's sign-in redirect's one shape: `<scheme>://staff-sign-in` (client-repo.ts). */
 const APP_REDIRECT = /^([a-z][a-z0-9+.-]{1,40}):\/\/staff-sign-in$/;
 /** The command-line tools' loopback sign-in (`cos … import`, ADR 0470): any port is allowed. */
-const LOOPBACK_REDIRECTS = ["http://127.0.0.1/cos-sign-in", "http://[::1]/cos-sign-in"];
+/** `cos … import`'s sign-in redirects (ADR 0455): every client allows them (issue #879). */
+export const LOOPBACK_REDIRECTS = ["http://127.0.0.1/cos-sign-in", "http://[::1]/cos-sign-in"];
 const NOT_APP_SCHEMES = new Set([
   "http",
   "https",
@@ -478,8 +479,7 @@ const NOT_APP_SCHEMES = new Set([
  * A changed setting is served within the registry's refresh (`REGISTRY_REFRESH_MS`, 10 seconds).
  * `policy` marks an identity or approval setting: who may sign in and how, which origins may call
  * the API with a session, what needs approval. AGENTS.md: those are not AI-configurable, so the
- * operator's workflow sets one only as the owner's own reviewed change (confirmed by
- * `<client id>:<NAME>`, scripts/fleet-operate.mjs), and never at `add`.
+ * operator sets one only as the owner's own reviewed change, and never at `add`.
  */
 export const OPERATOR_SETTINGS: Readonly<
   Record<

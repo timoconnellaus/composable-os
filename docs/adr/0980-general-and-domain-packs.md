@@ -91,7 +91,9 @@ only assigns a class program to it. So:
   another member's booking of the same class type stays refused, and the class still ties.
 - `cos programs import` keeps reading `classtypes.csv` from the programs folder and writes Bookings'
   class types: Programs requires Bookings, so they are always there, and a gym's converter does
-  not change. A Bookings import (stage 31 step 10) may read the same file later.
+  not change. A Bookings import (stage 31 step 10) may read the same file later. (Amended
+  2026-12-09: the command is removed, ADR 0448 amended; an agent makes a missing class type with
+  `record.create` on `bookings.classtype` while loading programs over MCP.)
 
 **5. Wording is configuration** (later, stage 78 steps 9 and 10): set per client, including on a
 host of many clients (ADR 0611), in the client's own database; rules stay in behaviours. This ADR

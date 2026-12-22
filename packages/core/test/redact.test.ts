@@ -43,18 +43,14 @@ const KEYS: [string, string, string, string] = [
   `s66e-${crypto.randomUUID()}-${crypto.randomUUID()}`,
 ];
 
-const GATEWAY_TOKEN = `s66e-gateway-token-${crypto.randomUUID()}`;
+const AWS_SECRET = `s66eAwsSecret${crypto.randomUUID().replace(/-/g, "")}`;
 
 const env = {
   AI_KEY_OPENAI: KEYS[0],
   AI_KEY_CUSTOM: KEYS[1],
   AI_KEY_GOOGLE: KEYS[2],
   TYPESAFE_API_KEY: KEYS[3],
-  AI_CUSTOMER_GATEWAY: JSON.stringify({
-    accountId: "0123456789abcdef0123456789abcdef",
-    gatewayId: "s66e-gateway",
-    token: GATEWAY_TOKEN,
-  }),
+  AWS_SECRET_ACCESS_KEY: AWS_SECRET,
   // Not credentials: never collected.
   AI_PROVIDERS: "openai,google",
   COS_PRODUCT_LABEL: "Composable OS",
@@ -63,14 +59,14 @@ const env = {
 describe("the provider-text redactor", () => {
   it("finds every credential of an env, the ones nested in its JSON values included", () => {
     const found = credentialsOf(env);
-    for (const key of [...KEYS, GATEWAY_TOKEN]) expect(found, key).toContain(key);
+    for (const key of [...KEYS, AWS_SECRET]) expect(found, key).toContain(key);
     expect(found).not.toContain("openai,google");
     expect(found).not.toContain("Composable OS");
   });
 
   it("never lets any form of any credential through", () => {
     const redact = redactorForEnv(env);
-    for (const key of [...KEYS, GATEWAY_TOKEN]) {
+    for (const key of [...KEYS, AWS_SECRET]) {
       for (const [form, text] of Object.entries(encodings(key))) {
         const out = redact(`The provider said: ${text} (status 401)`);
         expect(out, `${form} of ${key}`).not.toContain(text);
@@ -85,11 +81,11 @@ describe("the provider-text redactor", () => {
       `Authorization: Basic ${b64(`user:${KEYS[1]}`)}`,
       `https://api.example/v1?key=${encodeURIComponent(KEYS[2])}&alt=json`,
       `{"error":{"message":"bad key ${JSON.stringify(KEYS[1]).slice(1, -1).replace(/\//g, "\\/")}"}}`,
-      `cf-aig-authorization: ${GATEWAY_TOKEN}`,
+      `aws_secret_access_key = ${AWS_SECRET}`,
     ];
     for (const line of echoed) {
       const out = redact(line);
-      for (const key of [...KEYS, GATEWAY_TOKEN]) {
+      for (const key of [...KEYS, AWS_SECRET]) {
         for (const text of Object.values(encodings(key))) expect(out, line).not.toContain(text);
       }
     }
@@ -165,7 +161,7 @@ describe("the provider-text redactor", () => {
     expect(redact("Authorization: Basic dXNlcjpwYXNzd29yZA==")).toBe("Authorization: Basic …");
   });
 
-  it("collects *_KEY and *_PASSWORD names, never public ones, and only the gateway's token", () => {
+  it("collects *_KEY and *_PASSWORD names, never public ones, and not an id", () => {
     const secret = "s66e-Ab3dEf6hIj9kLm2n";
     const found = credentialsOf({
       SOME_SERVICE_KEY: `${secret}1`,
@@ -175,34 +171,57 @@ describe("the provider-text redactor", () => {
       COS_SUPPORT_PUBLIC_KEY: `${secret}5`,
       TURNSTILE_SITE_KEY: `${secret}6`,
       STREAM_SIGNING_KEY_ID: `${secret}7`,
-      AI_CUSTOMER_GATEWAY: JSON.stringify({
-        accountId: "a".repeat(32),
-        gatewayId: "production",
-        token: `${secret}8`,
-      }),
+      AWS_SECRET_ACCESS_KEY: `${secret}8`,
+      AWS_ACCESS_KEY_ID: "production",
     });
     expect(found.sort()).toEqual([1, 2, 3, 4, 8].map((n) => `${secret}${n}`).sort());
     const redact = redactorFor(found);
-    expect(redact("gateway production is down")).toBe("gateway production is down");
+    expect(redact("key production is out of date")).toBe("key production is out of date");
   });
 
-  it("stays fast on large adversarial text", () => {
+  it("grows linearly on large adversarial text: twice the text, under three times the time", () => {
     const keys = Array.from({ length: 30 }, (_, n) => `s66e-${n}-${crypto.randomUUID()}-Zx9`);
     const redact = redactorFor(keys);
-    const inputs = [
-      `Bearer ${"a".repeat(200_000)}`,
-      `api_key=${"=".repeat(200_000)}`,
-      "api_key ".repeat(25_000),
-      `api_key${" ".repeat(200_000)}`,
-      (keys[0] as string).slice(0, 11).repeat(18_000),
-      (keys[1] as string).slice(3, 15).repeat(16_000),
-      "x".repeat(200_000),
+    // Each shape at `n` times its base size (about 50 KB, so neither size is one of V8's large
+    // objects). One call is a fraction of a ms and workerd's clock counts whole ms, stalling and
+    // jumping on a busy machine, so a sample is many calls: some tens of ms on a laptop.
+    const shapes: [string, (n: number) => string][] = [
+      ["Bearer", (n) => `Bearer ${"a".repeat(50_000 * n)}`],
+      ["api_key=", (n) => `api_key=${"=".repeat(50_000 * n)}`],
+      ["api_key repeated", (n) => "api_key ".repeat(6_250 * n)],
+      ["api_key and spaces", (n) => `api_key${" ".repeat(50_000 * n)}`],
+      ["a key's prefix", (n) => (keys[0] as string).slice(0, 11).repeat(4_500 * n)],
+      ["a key's middle", (n) => (keys[1] as string).slice(3, 15).repeat(4_000 * n)],
+      ["plain text", (n) => "x".repeat(50_000 * n)],
     ];
-    for (const input of inputs) {
+    const CALLS = 50;
+    const ROUNDS = 11;
+    /** The time of one call, over `calls` of them. */
+    const perCall = (text: string, calls: number) => {
       const started = performance.now();
-      redact(input);
-      // About 1 to 3 ms on a laptop; room for a loaded CI machine, none for a quadratic regression.
-      expect(performance.now() - started, input.slice(0, 20)).toBeLessThan(40);
+      for (let i = 0; i < calls; i++) redact(text);
+      return (performance.now() - started) / calls;
+    };
+    for (const [shape, make] of shapes) {
+      const once = make(1);
+      const twice = make(2);
+      perCall(once, CALLS);
+      // N and 2N back to back, in samples of the same length (twice the calls at N): one ratio
+      // a round, from two samples a busy machine treats alike, and the median of ROUNDS of them,
+      // so a stalled clock or a slow core in one round does not decide it. Linear is about 2x a
+      // call; a quadratic regression is about 4x in every round.
+      const ratios: number[] = [];
+      for (let round = 0; round < ROUNDS; round++) {
+        const n = perCall(once, 2 * CALLS);
+        ratios.push(perCall(twice, CALLS) / n);
+      }
+      ratios.sort((x, y) => x - y);
+      const median = ratios[Math.floor(ROUNDS / 2)] as number;
+      expect(
+        median,
+        `${shape}: 2N over N, a call, each round: ${ratios.map((r) => r.toFixed(2))}`,
+      ).toBeLessThan(3);
     }
-  });
+    // About 12,000 calls: seconds on an idle laptop; a full run beside another took it to 55 s.
+  }, 120_000);
 });

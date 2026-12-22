@@ -3,21 +3,23 @@
 // recreates after a restart, outbound items through the approval queue, hooks, and sync with
 // restricted reads that are never written anywhere.
 
-import { abortAllDurableObjects, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { env, exports } from "cloudflare:workers";
 import { type ActingUser, invokeByName, PendingApprovalError } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { extensionHost } from "../src/index.ts";
-import { fakeProviderStub } from "../src/integrations/fake.ts";
-import { blobStore, hostFor, integrationRuntime } from "../src/integrations/runtime.ts";
+import { connectionsOf } from "../src/connections/client.ts";
+import { fakeProviderStub } from "../src/connections/modules/fake.ts";
+import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner, { extensionHost } from "../src/runner.ts";
+import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, createMember, db, unique } from "./helpers.ts";
+import { drainJobs } from "./jobs.ts";
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 
 let admin: ActingUser;
 let member: ActingUser;
@@ -202,8 +204,7 @@ describe("the host owns facets", () => {
     });
     expect(before.value.map((m) => m.subject)).toEqual(["Hello there"]);
 
-    // Restart every Durable Object: the host must rebuild facets from stored class stubs.
-    await abortAllDurableObjects();
+    // Nothing is held between calls: each call reads the connection's rows again.
     const after = await op<{ value: unknown[] }>(member, "integration.call", {
       connectionId: connection.id,
       resource: mailbox,
@@ -472,37 +473,49 @@ describe("sync", () => {
     expect(row).toMatchObject({ type: "meeting", subject: "Intro call", disclosure: "metadata" });
   });
 
-  it("an expired connection stops polling with no alarm left, and carries on once restored", async () => {
+  it("an expired connection stops polling with no wake-up left, and carries on once restored", async () => {
     const { connection, mailbox } = await syncedConnection(member);
     await op(member, "connection.setSync", { id: connection.id, mail: mailbox, calendar: null });
     await op(member, "connection.syncNow", { id: connection.id });
-    const stub = hostFor(env, connection.id);
-    const alarm = () => runInDurableObject(stub, (_host, state) => state.storage.getAlarm());
-    const lastRun = () =>
-      runInDurableObject(
-        stub,
-        async (_host, state) =>
-          (await state.storage.get<{ mail?: { lastRunAt?: string } }>("sync"))?.mail?.lastRunAt,
+    const process = connectionsOf(env);
+    const scope = jobScopeOf(env);
+    const wakeUp = () =>
+      rawSql.first<{ due_at: string }>(
+        "SELECT due_at FROM core_jobs WHERE kind = 'connection-wake' AND key = ? AND state = 'waiting'",
+        connection.id,
       );
-    expect(await alarm()).not.toBeNull();
+    const lastRun = async () => {
+      const row = await rawSql.first<{ value: unknown }>(
+        "SELECT value FROM core_connection_state WHERE connection_id = ? AND part = 'meta' AND key = 'sync'",
+        connection.id,
+      );
+      return (jsonColumn(row?.value) as { mail?: { lastRunAt?: string } } | null)?.mail?.lastRunAt;
+    };
+    const wakeNow = async () => {
+      await rawSql.run(
+        "UPDATE core_jobs SET due_at = now() WHERE kind = 'connection-wake' AND key = ? AND state = 'waiting'",
+        connection.id,
+      );
+      await drainJobs();
+    };
+    expect(await wakeUp()).not.toBeNull();
 
-    // The provider says the credentials expired: the next pass pulls nothing and sets no alarm,
-    // so the object is not woken every 15 minutes to fail (docs/cloudflare-costs.md).
-    await stub.credentialsChanged("expired");
+    // The provider says the credentials expired: the next pass pulls nothing and leaves no
+    // wake-up, so the connection is not woken every 15 minutes to fail.
+    await process?.credentialsChanged?.({ connectionId: connection.id, state: "expired" }, scope);
     const before = await lastRun();
-    await runInDurableObject(stub, (_host, state) => state.storage.setAlarm(Date.now()));
-    expect(await runDurableObjectAlarm(stub)).toBe(true);
-    expect(await alarm()).toBeNull();
+    await wakeNow();
+    expect(await wakeUp()).toBeNull();
     expect(await lastRun()).toBe(before);
 
     // Restored: the loop starts again within seconds and re-arms after its pass.
-    await stub.credentialsChanged("restored");
-    const soon = await alarm();
+    await process?.credentialsChanged?.({ connectionId: connection.id, state: "restored" }, scope);
+    const soon = await wakeUp();
     expect(soon).not.toBeNull();
-    expect(soon ?? 0).toBeLessThanOrEqual(Date.now() + 5_000);
-    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(Date.parse(String(soon?.due_at))).toBeLessThanOrEqual(Date.now() + 5_000);
+    await wakeNow();
     expect(await lastRun()).not.toBe(before);
-    expect(await alarm()).not.toBeNull();
+    expect(await wakeUp()).not.toBeNull();
   });
 
   it("disconnect revokes the account and stops the host", async () => {
@@ -576,7 +589,18 @@ describe("inbound webhooks (the real webhook gatekeeper)", () => {
       );
     const body = JSON.stringify({ id: "evt_1", amount: 42 });
     expect((await post(body, await sign("wrong-secret", body))).status).toBe(401);
-    expect((await post(body, await sign(secret, body))).status).toBe(200);
+    const accepted = await post(body, await sign(secret, body));
+    expect(accepted.status).toBe(200);
+    const { id: eventId } = (await accepted.json()) as { id: string };
+    // Stored with its id, in one transaction with the job that delivers it (stage 73 step 3).
+    expect(
+      await rawSql.first(
+        "SELECT type, delivered_at FROM core_connection_event WHERE connection_id = ? AND event_id = ?",
+        id,
+        eventId,
+      ),
+    ).toMatchObject({ type: "invoice.paid", delivered_at: null });
+    await drainJobs();
 
     const events = async () =>
       (
@@ -591,6 +615,146 @@ describe("inbound webhooks (the real webhook gatekeeper)", () => {
       type: "invoice.paid",
       payload: { payload: { amount: 42 } },
     });
+
+    // The provider sends it again (no webhook id, so its body's signature repeats): with a
+    // provider id it is acknowledged and stored once, and delivery applies once.
+    const again = JSON.stringify({ id: "evt_2", amount: 7 });
+    const twice = async () =>
+      runner.gatekeeperFetch(
+        "webhook",
+        new Request(`http://crm.test/gatekeeper/webhook/in/${endpointId}`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-webhook-signature": `sha256=${await sign(secret, again)}`,
+            "x-webhook-event": "invoice.paid",
+            "x-webhook-id": "evt_2",
+          },
+          body: again,
+        }),
+      );
+    expect(await (await twice()).json()).toEqual({ ok: true, id: "evt_2" });
+    expect(await (await twice()).json()).toEqual({ ok: true, id: "evt_2", duplicate: true });
+    await drainJobs();
+    expect(await events()).toHaveLength(2);
+    expect(
+      await rawSql.first(
+        "SELECT count(*)::int AS n FROM core_connection_event WHERE connection_id = ? AND delivered_at IS NULL",
+        id,
+      ),
+    ).toEqual({ n: 0 });
+  });
+
+  // Issue #921: a configurator method can save a connection's secret, so configure is a write.
+  it("audits saving an endpoint's secret as a write and keeps no argument", async () => {
+    await op(admin, "integration.setVendor", { vendor: "webhook", enabled: true });
+    const created = await op<{ connection: ConnectionView }>(admin, "connection.create", {
+      vendor: "webhook",
+      scope: "org",
+    });
+    const id = created.connection.id;
+    const endpointId = unique("keys").toLowerCase().slice(0, 30);
+    const input = {
+      id,
+      pattern: "webhook://endpoint/:endpointId",
+      method: "configure",
+      args: [{ endpointId, scheme: "hmac-sha256" }],
+    };
+    await op(admin, "connection.configure", input);
+    const row = await rawSql.first<{ risk: string; input: unknown; result: unknown }>(
+      "SELECT risk, input, result FROM core_audit WHERE operation = 'connection.configure' AND CAST(input AS text) LIKE ?",
+      `%${id}%`,
+    );
+    expect(row?.risk).toBe("write");
+    const audited = jsonColumn(row?.input) as Record<string, unknown>;
+    expect(audited.args).toBe("[redacted]");
+    expect(JSON.stringify(audited)).not.toContain(endpointId);
+    expect(jsonColumn(row?.result)).toEqual({ connection: id, method: "configure" });
+  });
+
+  // A waiting call keeps its whole input, and this one's may be a key: it is refused, not queued.
+  it("refuses a held change of keys and stores none of its arguments; the picker's reads go on", async () => {
+    await op(admin, "integration.setVendor", { vendor: "webhook", enabled: true });
+    const created = await op<{ connection: ConnectionView }>(admin, "connection.create", {
+      vendor: "webhook",
+      scope: "org",
+    });
+    const id = created.connection.id;
+    const pattern = "webhook://endpoint/:endpointId";
+    const endpointId = unique("held").toLowerCase().slice(0, 30);
+    const secret = `${unique("key")}0123456789abcdef0123456789abcdef`;
+    const floor = { human: { write: "review" } };
+    const input = {
+      id,
+      pattern,
+      method: "configure",
+      args: [{ endpointId, scheme: "hmac-sha256", secret }],
+    };
+    for (const preset of ["cautious", "balanced", "autonomous"] as const) {
+      await setPreset(preset);
+      const refused = await op(admin, "connection.configure", input, { floor }).then(
+        () => undefined,
+        (error: unknown) => error as { code?: string; details?: unknown; message?: string },
+      );
+      expect(refused, preset).not.toBeInstanceOf(PendingApprovalError);
+      expect(refused?.code, preset).toBe("denied");
+      expect(refused?.details).toMatchObject({ rule: "never_queued" });
+      expect(refused?.message).not.toContain(secret);
+    }
+    await setPreset("balanced");
+
+    // Nothing waits, and no row a held call writes (a pending action, the audit) holds an argument.
+    expect(
+      await rawSql.first<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM core_pending_action WHERE operation = 'connection.configure' AND CAST(input AS text) LIKE ?",
+        `%${id}%`,
+      ),
+    ).toEqual({ n: 0 });
+    for (const table of ["core_pending_action", "core_audit"]) {
+      for (const argument of [secret, endpointId]) {
+        expect(
+          await rawSql.first<{ n: number }>(
+            `SELECT COUNT(*) AS n FROM ${table} AS t WHERE CAST(row_to_json(t) AS text) LIKE ?`,
+            `%${argument}%`,
+          ),
+          `${table} holds ${argument === secret ? "the secret" : "the endpoint's id"}`,
+        ).toEqual({ n: 0 });
+      }
+    }
+    const denied = await rawSql.first<{ outcome: string; input: unknown }>(
+      "SELECT outcome, input FROM core_audit WHERE operation = 'connection.configure' AND outcome = 'denied' AND CAST(input AS text) LIKE ?",
+      `%${id}%`,
+    );
+    expect((jsonColumn(denied?.input) as Record<string, unknown>).args).toBe("[redacted]");
+
+    // The secret was not set, and the picker's reads still answer under the same hold.
+    const status = await op<{ value: { configured: boolean } }>(
+      admin,
+      "connection.configureRead",
+      { id, pattern, method: "status", args: [endpointId] },
+      { floor },
+    );
+    expect(status.value.configured).toBe(false);
+    const types = await op<{ items: { urlPattern: string; reads: string[] }[] }>(
+      admin,
+      "connection.resourceTypes",
+      { id },
+      { floor },
+    );
+    expect(types.items.find((t) => t.urlPattern === pattern)?.reads).toEqual([
+      "resourceUrl",
+      "status",
+    ]);
+
+    // A read never saves: the method that sets the secret is refused there, floor or none.
+    await expect(op(admin, "connection.configureRead", input)).rejects.toThrow(/only reads/);
+    const after = await op<{ value: { configured: boolean } }>(admin, "connection.configureRead", {
+      id,
+      pattern,
+      method: "status",
+      args: [endpointId],
+    });
+    expect(after.value.configured).toBe(false);
   });
 });
 
@@ -617,7 +781,7 @@ export default async function () {
           clientName: "Test",
           sessionId: `cap_${unique("s")}`,
         },
-        extensionHost: (await import("../src/index.ts")).extensionHost(env),
+        extensionHost: (await import("../src/runner.ts")).extensionHost(env),
       }),
     )) as {
       ok: boolean;
@@ -645,10 +809,17 @@ export default async function () {
     const unknown = await run(`import x from "codemode:nope"; export default x;`);
     expect(JSON.stringify(unknown)).toMatch(/may import only/);
     const other = await run(
-      `import { call } from "codemode:google"; export default () => call(${JSON.stringify(connection.id)}, "OUTBOX", "send", {});`,
+      `import { call } from "codemode:webhook"; export default () => call(${JSON.stringify(connection.id)}, "OUTBOX", "send", {});`,
     );
     expect(other.ok).toBe(false);
-    expect(JSON.stringify(other)).toMatch(/No usable google connection/);
+    expect(JSON.stringify(other)).toMatch(/No usable webhook connection/);
+    // A gatekeeper the host does not offer (no calendar settings here) is refused before any
+    // connection is read (stage 73 step 7).
+    const unoffered = await run(
+      `import { call } from "codemode:google"; export default () => call(${JSON.stringify(connection.id)}, "OUTBOX", "send", {});`,
+    );
+    expect(unoffered.ok).toBe(false);
+    expect(JSON.stringify(unoffered)).toMatch(/codemode:google is not available/);
     expect(PendingApprovalError).toBeDefined();
   });
 

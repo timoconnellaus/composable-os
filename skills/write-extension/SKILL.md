@@ -60,12 +60,16 @@ Read these before writing. They are the source of truth; this skill only gives t
    needs it: `cos ext check` and the install refuse both, naming the two packs.
 4. **Declare the objects** in `index.ts` with `defineExtension`. For each: `label`, `plural`,
    `icon`, `titleField`, `description`, `fields`. Use the field type that says what the value is
-   (`currency`, `date`, `user`, `select` with options), not `text` for everything. A `formula`
+   (`currency`, `date`, `user`, `select` with options), not `text` for everything. A value the
+   business names and reuses (where an item is, a lead's source) is a `select` with
+   `editableOptions: true`, a pick-or-add list, which may declare no options when they differ for
+   every business (Equipment: `objects.item.fields.location`). A `formula`
    reads only the same record's fields (and, on a `publishable` object, `publishedAt` and
    `publishedVersion`: a date from the last publish, ADR 0706). See Deals:
    `objects.deal.fields`, `weightedValue`.
    `ObjectSpec` has more than the examples use; read it for `owner` (the record's user field),
-   `titleDefault` (a title taken from a relation) and `requireOneOf` (Leads uses all three).
+   `titleDefault` (a title taken from a relation) and `requireOneOf` (Leads uses all three), and
+   `differ` (two fields that may not hold the same value: Programs' `type` and `secondType`).
    A number a person or a device records has bounds: `min`, `max` and `step` on a `number`,
    `currency` or `percent` field (an RPE `{ min: 1, max: 10, step: 0.5 }`, a count `{ min: 0,
    step: 1 }`); the host refuses a value outside them for every actor. Never bound it only in a
@@ -186,12 +190,14 @@ Read these before writing. They are the source of truth; this skill only gives t
    variant's usual supplier); never on a relation that owns its records (a deal's participants).
    A panel with a `tab` is a section of that tab, not a card; `settings` for what an admin chooses. See Deals from
    `views:` down. The host renders all of it. Nothing of the machinery may show (U14,
-   `docs/ui-rules.md`): a number of minutes after midnight declares `format: "timeOfDay"`, a
+   `docs/ui-rules.md`): a number of minutes after midnight declares `format: "timeOfDay"` (so does a
+   text holding `HH:MM`, such as a recurring rule's `time`: picked as a time, checked by the host), a
    weekday number `format: "weekday"`, an upper bound of the day `format: "timeOfDayEnd"` (with
    `min: 1`), an order's id `format: "order"`, another record's id `format: "record"` with
    `refersTo`, a reason code the host writes `format: "reason"`; a value with a known set is never
   plain text: a country is a `country` field, a state or postcode of it a text field with
-  `format: "region"` or `"postcode"` and `countryField` (ADR 0023, note of 2026-12-01); a name kept beside a user or
+  `format: "region"` or `"postcode"` and `countryField` (ADR 0023, note of 2026-12-01); a datetime of an object with two
+   or more `timezone` fields names its zone with `zoneField` (ADR 0460, note of 2026-12-08); a name kept beside a user or
    relation field is `snapshotOf: "<that field>"`; a key, hash or id the host keeps for itself is
    `internal: true` (the generic pages never show it). Give every record a
    name: a `titleField` people read, with `titleDefault` (a related record's name) when it may be
@@ -722,8 +728,12 @@ permissions are `records:publish` (a coach who is a member publishing programs) 
 
 A **shipped pack** (in `packs/<id>/`, never one written in the app) may show its staff web blocks
 in the product's admin by declaring **screens** (`screens`, `ScreenSpec` in `contract.ts`, ADR
-0660): `screens: { desk: { label: "Front desk", block: "<id>-desk", export: "FrontDesk", place:
-{ key: "bookings", order: 10 }, opens: ["findPeople", "bookFor"] } }`. `place` suggests where the
+0660): `screens: { desk: { label: "Front desk", block: "<id>-desk", export: "FrontDesk", width:
+"narrow", place: { key: "bookings", order: 10 }, opens: ["findPeople", "bookFor"] } }`. `width` is
+the page's width by the screen's kind (ADR 1316; `docs/screen-standards.md`, Page widths): `wide`
+for a table, a list, a board, a timetable, a roster or a builder, `standard` for a record's or a
+detail page and a dashboard, `narrow` for settings, a form or a feed. Every screen names one, the
+check refuses a screen without it, and a block never centres a column at a width of its own. `place` suggests where the
 screen goes, as an object's does (step 8): a neutral key, never a heading of the pack's own. `block` is a web
 block of the same pack and `export` a component one of its files exports; the admin's build fails
 if either is missing. `opens` names the pack's own tools that decide who may open it, its main read and the write its
@@ -737,6 +747,31 @@ leading it, given the record's id as that prop; with `place` too it is also in t
 the pack's hooks as the prop named for the pack and nothing else, so a screen whose block needs
 other props gets a small wrapper export that works them out (Bookings' `FrontDesk` around `Desk`).
 A runtime extension declaring `screens` is refused. See Bookings and Rostering: `screens`.
+
+### Live screens (shipped packs only)
+
+A screen that must show another person's change without a reload (a Front desk, a roster) is
+made live by its read, never by the screen or the block (ADR 1030, ADR 1312):
+
+1. **Declare the live field** on the object the screen lists: `live: ["<field>"]`, a relation to
+   one record or a user field, whose value is an id (Bookings' booking `live: ["class"]`,
+   Rostering's shift `live: ["duty"]`). A change to a record announces the topic
+   `<object>.<field>=<id>` for its value before and after; the notice never carries a field's
+   content. Pick the field the screen is scoped by, not one every record shares.
+2. **Mark the read tool `live: true`** and have it watch what it showed:
+   `ctx.live.watch("<id>.<object>", "<field>", value)` for each value its answer covers (each
+   class on the day, each duty with a shift in the week). A watch on an undeclared field is
+   refused. Watch what the answer depends on; a record added under a value the read did not
+   watch shows at the next read.
+3. **Nothing else.** The host answers the read with a ticket beside its data, the staff admin hands
+   it to the tab's socket and reads again when a watched topic changes (at most once a second),
+   and polls while the socket is down. Every write, in the web, the worker or a sandboxed tool,
+   announces its own topics in its own transaction; there is no relay to call for a record
+   change (`ctx.live.relay` is only for a topic that is not one, a screen's showing).
+
+Test it with the pack's tests: the read's answer names the topics it watched, and a write to a
+watched record changes that topic. A runtime extension declaring `live` is refused. See Bookings'
+`day` and `classList` and Rostering's `week`.
 
 ### Numbers on Today (shipped packs only)
 
@@ -875,6 +910,11 @@ packs/renewals/index.ts:18  objects.renewal.fields.total.expression
   `contract`, `formula` and `reconcile` (the schema change is refused, for example a lossy type
   change).
 - `fix:` appears when the check knows the fix. Most messages already say what to add or rename.
+- A field renamed keeps its values with `renamedFrom`. A free-text field that becomes a
+  pick-or-add list cannot change type in place: add the select (`editableOptions: true`), keep the
+  old field `internal` and `readOnly`, carry its values with `fieldOptions.carry` (an upgrade
+  entry of the product's setup runs it once per client), and remove the old field in a later
+  version. See Equipment's `location` (was `place`) and `products/gym/setup.ts`.
 
 Fix every issue and run it again until it prints `ok:`. `--json` gives the same issues as JSON.
 `test` runs the extension's Vitest tests and fails first if a tool or automation is named in no

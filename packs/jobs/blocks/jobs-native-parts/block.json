@@ -1,0 +1,17 @@
+{
+  "name": "jobs-native-parts",
+  "pack": "jobs",
+  "skin": "native",
+  "operations": [],
+  "files": [
+    "arrival.tsx",
+    "my-day-view.tsx",
+    "next-visit.tsx",
+    "trade-app-tabs.tsx",
+    "trade-app.tsx",
+    "visit-heading.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": ["native-base"],
+  "packages": {}
+}

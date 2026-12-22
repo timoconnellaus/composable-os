@@ -4,7 +4,8 @@
 //                              │  drained after the commit (waitUntil) and by the cron
 //                              ▼
 //   drainEmbeddingQueue: text per record ─► SHA-256 ─► unchanged? skip : embed (batches of ≤100)
-//                              ─► Vectorize upsert / delete ─► core_embedding (hash) ─► dequeue
+//                              ─► core_vectors upsert / delete, core_embedding (hash), dequeue:
+//                                 one unit of work (pgvectorStore's statements)
 //
 // The text is built here, from the live tables, so it is never embedded for a record that is
 // deleted, private (`private_to`, or in a private conversation), kept from the whole staff (a
@@ -37,7 +38,7 @@ import { type VectorStore, vectorId } from "./vectors.ts";
 
 /** Characters of text per record (the default embedding model reads 512 tokens). */
 export const EMBED_TEXT_CHARS = 2000;
-/** Texts per model call (Workers AI's bge models accept 100). */
+/** Texts per model call. */
 export const EMBED_BATCH = 100;
 /** Queue rows taken per drain round. */
 export const DRAIN_BATCH = 100;
@@ -336,7 +337,7 @@ export async function drainEmbeddingQueue(deps: EmbeddingDeps): Promise<DrainRes
 /**
  * Embeds records straight from stage 5's record events (ADR 0154 amendment): the event consumer
  * passes a batch of committed changes, and nothing is written to the queue unless the model or
- * Vectorize fails, in which case the records are queued for the cron to retry. Changes that do
+ * the vector store fails, in which case the records are queued for the cron to retry. Changes that do
  * not affect a record's text are skipped; an affiliation change re-embeds its person.
  */
 export async function embedRecordEvents(
@@ -461,6 +462,7 @@ async function embedRows(
   }
 
   const statements: Statement[] = [];
+  const inUnit = deps.vectors.statements;
   const dequeue = (
     list: readonly { object_type: string; record_id: string; queued_at: string }[],
   ) => {
@@ -477,7 +479,10 @@ async function embedRows(
   };
   try {
     if (toDelete.length) {
-      await deps.vectors.deleteByIds(toDelete.map((d) => d.vectorId));
+      const ids = toDelete.map((d) => d.vectorId);
+      // A store in the client's database deletes in this unit of work, with the bookkeeping rows.
+      if (inUnit) statements.push(...inUnit.deleteByIds(ids));
+      else await deps.vectors.deleteByIds(ids);
       result.deleted = toDelete.length;
       statements.push(
         sql`DELETE FROM core_embedding WHERE (object_type, record_id) IN
@@ -492,13 +497,13 @@ async function embedRows(
       const batch = toEmbed.slice(i, i + EMBED_BATCH);
       if (!deps.models.embed) throw new Error("The model runner cannot embed");
       const { vectors } = await deps.models.embed(batch.map((b) => b.text));
-      await deps.vectors.upsert(
-        batch.map((b, j) => ({
-          id: b.vectorId,
-          values: vectors[j] ?? [],
-          metadata: { object: b.object, id: b.id },
-        })),
-      );
+      const upserts = batch.map((b, j) => ({
+        id: b.vectorId,
+        values: vectors[j] ?? [],
+        metadata: { object: b.object, id: b.id },
+      }));
+      if (inUnit) statements.push(...inUnit.upsert(upserts));
+      else await deps.vectors.upsert(upserts);
       result.embedded += batch.length;
       // One JSON parameter, so a batch of any size stays under the 100 bound variables.
       const json = JSON.stringify(batch.map((b) => [b.object, b.id, b.vectorId, b.hash]));
@@ -517,6 +522,27 @@ async function embedRows(
   } catch (error) {
     console.error("embedding drain failed", error);
     result.failed = rows.length - result.embedded - result.deleted - result.unchanged;
+    // What succeeded before the failure is kept: each vector with its bookkeeping row.
+    statements.push(...failed());
+  }
+  if (!statements.length) return result;
+  try {
+    await db.batch(statements);
+  } catch (error) {
+    // Only a store in this unit of work fails here for its vectors: nothing was written, so the
+    // rows are left as a failed round leaves them.
+    if (!inUnit) throw error;
+    console.error("embedding drain failed", error);
+    result.failed = rows.length - result.unchanged;
+    result.embedded = 0;
+    result.deleted = 0;
+    const retry = failed();
+    if (retry.length) await db.batch(retry);
+  }
+  return result;
+
+  /** What a failed round writes: the rows queued again (direct) or one attempt more (queue). */
+  function failed(): Statement[] {
     if (source === "direct") {
       // Straight from events: queue the batch so the cron retries it.
       const retry = enqueueEmbeddings(
@@ -524,19 +550,17 @@ async function embedRows(
         rows.map((r) => ({ object: r.object_type, id: r.record_id })),
         now,
       );
-      if (retry) statements.push(retry);
-    } else
-      statements.push(
-        sql`UPDATE core_embedding_queue SET attempts = attempts + 1 WHERE (object_type, record_id) IN
+      return retry ? [retry] : [];
+    }
+    return [
+      sql`UPDATE core_embedding_queue SET attempts = attempts + 1 WHERE (object_type, record_id) IN
         (SELECT j.value ->> 0, j.value ->> 1
          FROM ${jsonRows(
            db.query,
            rows.map((r) => [r.object_type, r.record_id]),
          )})`.compile(db.query),
-      );
+    ];
   }
-  if (statements.length) await db.batch(statements);
-  return result;
 }
 
 /** Drains until the queue is empty or `maxRounds` is reached (cron catch-up). */

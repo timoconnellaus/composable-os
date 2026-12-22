@@ -4,7 +4,6 @@
 // today's explicit list (`COS_PACKS`, a client added before products). Each statement either
 // sends to a client's database is counted by client, by the schema it runs in.
 import { createExecutionContext } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import { runnerCallerProps } from "@composable-os/db/client-entries";
 import {
   clientSchemaName,
@@ -13,10 +12,11 @@ import {
 } from "@composable-os/db/postgres-fleet";
 import { clientPacks } from "@composable-os/db/registry";
 import { meterSchemas } from "@composable-os/db/testing/database-meter";
+import { env } from "@composable-os/db/testing/env";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
 import { twoClientRegistryDb } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
-import Runner from "../src/index.ts";
+import Runner from "../src/runner.ts";
 
 const { a, b } = TWO_CLIENTS;
 const TEST_PROPS_KEY = (env as unknown as { COS_PROPS_KEY: string }).COS_PROPS_KEY;

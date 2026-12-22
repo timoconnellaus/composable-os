@@ -751,11 +751,24 @@ export const removeCrew = defineTool({
 
 // --- The crew's day ------------------------------------------------------------------------------
 
+/** Who the crew deals with at the site: the job's tenant when it has one, else its customer. */
+const clientOut = z
+  .object({
+    as: z.enum(["tenant", "customer"]),
+    label: z.string(),
+    name: z.string().nullable(),
+    phone: z.string().nullable(),
+  })
+  .nullable();
+
 const myVisitOut = visitOut.extend({
   placeId: z.string(),
   lead: z.boolean(),
   crewNotes: z.string().nullable(),
   job: z.object({ id: z.string(), title: z.string().nullable() }).nullable(),
+  client: clientOut.describe(
+    "Who lets the crew in: the job's tenant, else its customer; name and phone only",
+  ),
   site: z
     .object({
       id: z.string(),
@@ -772,8 +785,9 @@ export const MY_VISITS_LIMIT = 50;
 export const myVisits = defineTool({
   description:
     "The caller's own visits from today for the next days (7 by default, at most 14), soonest " +
-    "first: each visit's time, arrival window, state, notes for the crew, the job and the " +
-    "site's address and hazards. No prices. Read-only.",
+    "first: each visit's time, arrival window, state, notes for the crew, the job, the " +
+    "site's address and hazards, and the client's name and phone (the tenant, else the " +
+    "customer). No prices. Read-only.",
   input: z.object({ days: z.number().int().min(1).max(14).default(7) }),
   output: z.object({ visits: z.array(myVisitOut), truncated: z.boolean() }),
   risk: "read",
@@ -813,6 +827,28 @@ export const myVisits = defineTool({
       SITE,
       [...jobs.values()].map((j) => text(j.values.site)).filter((s): s is string => s !== null),
     );
+    // The client of each job: the host answers only the customer and tenant of a job reached.
+    const clients = new Map<string, z.infer<typeof clientOut>>();
+    await Promise.all(
+      [...jobs.values()].map(async (j) => {
+        const { contacts } = await ctx.ops.call<{
+          contacts: { as: string; label: string; name: string | null; phone: string | null }[];
+        }>("record.contacts", { object: JOB, id: j.id });
+        const pick =
+          contacts.find((c) => c.as === "tenant") ?? contacts.find((c) => c.as === "customer");
+        clients.set(
+          j.id,
+          pick
+            ? {
+                as: pick.as === "tenant" ? "tenant" : "customer",
+                label: pick.label,
+                name: pick.name,
+                phone: pick.phone,
+              }
+            : null,
+        );
+      }),
+    );
     const out: z.infer<typeof myVisitOut>[] = [];
     for (const p of shown) {
       const visit = visits.get(String(p.values.visit));
@@ -827,6 +863,7 @@ export const myVisits = defineTool({
         crewNotes: text(visit.values.crewNotes),
         job: job ? { id: job.id, title: text(job.values.title) } : null,
         site: site ? siteOut(site) : null,
+        client: job ? (clients.get(job.id) ?? null) : null,
       });
     }
     return { visits: out, truncated: places.items.length > MY_VISITS_LIMIT };

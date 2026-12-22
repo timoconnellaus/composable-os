@@ -1,9 +1,9 @@
 // The registry's readers on a request's path besides the directory, on a fleet on Postgres (stage 67
-// step 10): cos-front's lookup of a web hostname, a workspace transfer's admission, and the level
+// step 10): cos-front's lookup of a web hostname and the level
 // a client's schema reports through its handle (`/api/health`). Each reads the `registry` schema
 // through HYPERDRIVE when `COS_REGISTRY = "postgres"`, and fails closed on a half-made deployment
 // as the directory does.
-import { env } from "cloudflare:workers";
+
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ClientDirectory, type HostBindings } from "../src/client-environment.ts";
@@ -20,7 +20,7 @@ import {
   registryDb,
 } from "../src/postgres-fleet.ts";
 import type { RegistryStatements } from "../src/registry-statements.ts";
-import { type TransferHost, transferClient } from "../src/workspace-transfer.ts";
+import { env } from "../testing/env.ts";
 import { baseline, read } from "../testing/postgres-baseline.ts";
 
 const connection = hyperdriveConnection(env.HYPERDRIVE);
@@ -120,50 +120,6 @@ describe("cos-front's lookup on Postgres", () => {
     const both = { ...front, REGISTRY: {} as RegistryStatements } as FrontEnv;
     const response = await frontFetch(new Request("https://www.gym-a.example/"), both);
     expect(response.status).toBe(503);
-  });
-});
-
-describe("a workspace transfer's admission on Postgres", () => {
-  const transfer = (client: string, direction: "export" | "import", on: TransferHost = host) =>
-    transferClient(on, client, direction, options);
-
-  it("admits an export of a moving client, and nothing of another environment or status", async () => {
-    expect(await transfer("gym-m", "export")).toMatchObject({ ok: true, client: { id: "gym-m" } });
-    expect(await transfer("gym-a", "export")).toMatchObject({ ok: false });
-    expect(await transfer("gym-s", "export")).toMatchObject({
-      ok: false,
-      why: "no client gym-s on this deployment",
-    });
-    expect(await transfer("gym-z", "export")).toMatchObject({ ok: false });
-  });
-
-  it("admits an import only into an imported, never-served client with its import running", async () => {
-    expect(await transfer("imp-new", "import")).toMatchObject({
-      ok: true,
-      client: { id: "imp-new", imported: true },
-    });
-    expect(await transfer("imp-old", "import")).toMatchObject({
-      ok: false,
-      why: "imp-old has been served: nothing is imported into it",
-    });
-    expect(await transfer("imp-idle", "import")).toMatchObject({
-      ok: false,
-      why: "imp-idle has no import running: nothing is imported into it",
-    });
-    expect(await transfer("gym-p", "import")).toMatchObject({
-      ok: false,
-      why: "gym-p was not added as imported: nothing is imported into it",
-    });
-  });
-
-  it("fails closed on a half-made deployment", async () => {
-    await expect(
-      transfer("gym-m", "export", { ...host, HYPERDRIVE: undefined } as TransferHost),
-    ).rejects.toThrow(/HYPERDRIVE/);
-    expect(await transfer("gym-m", "export", {})).toMatchObject({
-      ok: false,
-      why: "a transfer is a many-client host's only",
-    });
   });
 });
 

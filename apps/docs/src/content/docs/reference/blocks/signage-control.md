@@ -6,7 +6,7 @@ editUrl: false
 
 Screens (stage 83 step 5): the business's screens on the wall and what each shows, to change from the admin. A day's-work screen: each screen with what it shows now and who put it there, a button for each view, the running timer's controls, a class program's pages, a message to put up, and each screen's settings (its home view, its quiet hours, how long each slide shows). An admin pairs a new TV here by the code it shows. Everything here is core's screen operations (held to screens:control; pairing to an admin); what a screen may show is the host's.
 
-<img class="cos-screen" src="/screens/signage-control.png" alt="signage-control, drawn with dummy data" width="1024" height="909" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/signage-control.png" alt="signage-control, drawn with dummy data" width="1024" height="925" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

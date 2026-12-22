@@ -139,7 +139,7 @@ not this stage's (decision 9): it is booked work and invoices, stages 39 and 35.
 | Tasks | `core_task`, `core_task_links` (migration `0004_activities_tasks.sql`), `packages/core/src/operations/task.ts` (`task.create`, `task.update`, `task.complete`), `records/links.ts` | A to-do with an assignee and due date, linked to any record |
 | Automations | `packages/sdk/src/automation.ts` | `dateRelative`, `fieldChanged`, `record`, `schedule` triggers; steps that call operations and notify a user field or the admins |
 | Customer writes | `packages/core/src/operations/my-write.ts` (ADR 0414), `customer` in `packages/sdk/src/manifest.ts` | A member's fault report through a pack tool, the reporter set by the host; their own reports read back with `my.list` |
-| Signed-in scope | `signedIn: { read, when }` in `manifest.ts` (ADR 0447); `when` is one select field (`visibility/public.ts`) | Members read the items the business lists (name, place, state, since) with `my.list` |
+| Signed-in scope | `signedIn: { read, when }` in `manifest.ts` (ADR 0447); `when` is one select field (`visibility/public.ts`) | Members read the items the business lists (name, location, state, since) with `my.list` |
 | A customer's relation | `visibility/writes.ts` (ADR 0447) | Already refuses a member's write that points at a record they cannot see, for every pack. The draft's worry that `my.create` might not is unfounded |
 | Media | `packages/core/src/operations/media.ts` | Staff upload photos (`image` field). Members cannot upload: issue [#117](https://github.com/timoconnellaus/composable-os/issues/117), and Forms' step 8 (stage 29) |
 | Declared uniqueness | `packages/sdk/src/unique.ts` (ADR 0502) | An item's tag unique per business |
@@ -168,12 +168,21 @@ override any of them.
 | 9 | **Only the business's own equipment** in this stage. Customers' equipment is later, with Jobs and Invoices |
 | 10 | **No servicing by usage** (kilometres, hours) in the first version |
 
+Amended 2026-12-11 (the owner): an item's free-text **place** becomes **Location**, a pick-or-add
+list like the category (`location`, a select with `editableOptions`, starting empty), because the
+app calls the menu's sections places. Choosing shows the existing locations, and a new one added
+on the spot is offered next time. Equipment 0.2.0 adds `location`, keeps `place` internal and
+read-only until each client's values are copied by the core's `fieldOptions.carry` (the Gym
+product's setup, an upgrade entry, once), and removes it in a later version. `register`'s `place`
+filter became `location`, matched exactly, and its and `item`'s output field `place` became
+`location` (a breaking change for an MCP or tool caller).
+
 ## The design in one page
 
 - **A new pack, Equipment** (`packs/equipment`), needing no other pack. Four objects: **item**,
   **service plan**, **maintenance**, **fault**.
 - **An item** is in service, out of service (why, since when) or retired. Its details: name,
-  category, place, a **tag** (unique: the code on its sticker), make, model, serial, bought on,
+  category, location (amended 2026-12-11; was place), a **tag** (unique: the code on its sticker), make, model, serial, bought on,
   cost, supplier (an Organisation), warranty until, a photo, its **keeper** (who looks after it),
   who has it now (trades), whether it is **listed for members**, notes.
 - **A service plan** is a series: "Quarterly service of the treadmills by the supplier", "Weekly
@@ -197,7 +206,7 @@ override any of them.
   staff reporter may make it in the same call as the report (decision 3). **Back in service** is
   a manager's, and a person's own (decision 4).
 - **Members see** the listed items, and so what is out of order, through the signed-in scope:
-  name, place, state, since. Nothing else (decision 5).
+  name, location, state, since. Nothing else (decision 5).
 - **A Task per assigned maintenance**, made by the pack's automation, so people see it where they
   already look; finishing the maintenance completes it.
 - **Costs** are recorded on the item (purchase) and on maintenance (each service or repair),
@@ -260,14 +269,15 @@ permission recorded on a run, it is one column in a migration of its own (block 
 ### Records
 
 **`equipment.item`**: `name` (required), `category` (select, editable options; seeded: Cardio,
-Strength, Free weights, Studio, Wet area, Tool, Test gear, Vehicle, Other), `place` (text), `tag`
+Strength, Free weights, Studio, Wet area, Tool, Test gear, Vehicle, Other), `location` (select,
+editable options, none seeded; was `place`, text, until 2026-12-11), `tag`
 (text, unique), `make`, `model`, `serial`, `boughtOn` (date), `cost` (currency), `supplier`
 (relation to an Organisation), `warrantyUntil` (date), `warrantyNotes` (long text), `photo`
 (image), `keeper` (user), `issuedTo` (user: who has it now), `renewalDue` (date, optional: a van's
 registration), `listForMembers` (select: listed, not listed; default not listed), `state`,
 `outSince` (datetime, host-set), `outReason` (text), `notes` (long text). Read on its page, not
 stored: last inspection and its outcome, next maintenance due, open faults, cost this year.
-`signedIn: { read: ["name", "category", "place", "state", "outSince"], when: { field:
+`signedIn: { read: ["name", "category", "location", "state", "outSince"], when: { field:
 "listForMembers", in: ["listed"] } }`.
 
 **`equipment.plan`**: `item` (relation, required), `title`, `kind` (service, inspection, safety
@@ -340,7 +350,7 @@ ordinary record writes as well, with the same states and rules.
 
 ### Screens
 
-- **Web admin (stage 47 screens)**: Equipment (the register, filter by state, category, place); an
+- **Web admin (stage 47 screens)**: Equipment (the register, filter by state, category, location); an
   item's page with tabs Maintenance and Faults; Faults (newest safety risks first); Maintenance
   (due, overdue, by person); My maintenance; Inspection; Costs. Settings → Checklists is the
   existing core screen.
@@ -385,7 +395,7 @@ in this stage: they see their report's state in My account.
   ticks, notes and reasons read only by the person and the overseers, never an AI, redacted from
   the audit log. The outcome and date are ordinary fields every staff member reads: the evidence a
   business shows.
-- Members see only their own reports and the listed items' name, category, place, state and since.
+- Members see only their own reports and the listed items' name, category, location, state and since.
   Never costs, suppliers, notes, keepers, who reported what, or items not listed.
 
 ### Money
@@ -434,7 +444,7 @@ or reaches the books (stage 52's figures are sales, not this).
 8. A signed-in member reports a fault on a listed item from the website and the app; the manager is
    told; the item stays in service; the member sees it in My reports with its state, and cannot
    report on an item not listed, set the reporter, or read another member's report.
-9. A listed item out of service appears in the members' Out of order list with name, place and
+9. A listed item out of service appears in the members' Out of order list with name, location and
    since; no cost, supplier, note, keeper or reporter is in the answer; an unlisted one is absent.
 10. A new safety-risk fault tells the keeper (or the managers) within a minute; a maintenance a day
     overdue tells its assignee and the managers; a warranty ending in 30 days tells the managers.

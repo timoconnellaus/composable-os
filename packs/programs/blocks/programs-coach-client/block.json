@@ -4,7 +4,19 @@
   "skin": "web",
   "operations": ["record.list"],
   "files": ["coach-client.tsx", "LICENSE"],
-  "dependsOn": ["programs-session", "programs-progress", "ui-button", "ui-empty-state"],
+  "dependsOn": [
+    "programs-session",
+    "programs-progress",
+    "ui-button",
+    "ui-empty-state",
+    "programs-parts",
+    "ui-at-width",
+    "ui-page-layout",
+    "ui-queue",
+    "ui-record",
+    "ui-set-line",
+    "ui-sheet"
+  ],
   "packages": {
     "@composable-os/pack-programs": "*"
   }

@@ -8,8 +8,15 @@
     "x.bookings.markAttended",
     "x.bookings.undoAttended"
   ],
-  "files": ["class-list.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-field", "ui-empty-state"],
+  "files": ["class-list.tsx", "class-list-view.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-button",
+    "ui-field",
+    "ui-empty-state",
+    "ui-checkbox",
+    "ui-page-layout",
+    "ui-queue"
+  ],
   "packages": {
     "@composable-os/pack-bookings": "*"
   }

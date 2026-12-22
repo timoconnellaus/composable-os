@@ -46,3 +46,23 @@ connection, so extension code reaches org connections only.
 (not a guest, bot, app user, deactivated account or Slack Connect stranger) is auto-approvable, so
 an admin can let the CRM's fixed-template notices to colleagues through (cost audit U8). Other DMs
 remain `slack.dm` and channel posts `slack.post`, never auto-approvable.
+
+## Amended 2026-12-15 (stage 73 step 9, ADR 1314)
+
+Our own gatekeepers are modules of the connections process on our own interface, not Workers on
+the vendored kit. `gatekeeper-slack-post` is deleted with the vendored Slack gatekeeper (ADR 1310
+decision 29); the pickers and `codemode:<gatekeeper>` host modules stand, offered only for a
+gatekeeper the host offers ([ADR 1314](1314-connections-on-aws-as-built.md)).
+
+## Amended 2026-12-22 (issue #921): a picker's reads and a configurator's saves are two operations
+
+A configurator method may save a connection's keys (`setStripeKeys`, a webhook endpoint's
+`configure`), so `connection.configure` is a write. It is never queued (`neverQueued`, as
+[ADR 0923](0923-the-file-source.md)'s file load): a waiting call keeps its whole input, which here
+may be a key, so where a deploy floor or a policy would hold it, it is refused with the reason and
+`args` is stored nowhere (redacted in the audit row too). A picker's lookups go through
+`connection.configureRead`, a read: each gatekeeper names the methods that only read
+(`configureReads`), the connections process refuses any other method there before the gatekeeper is
+called, and `connection.resourceTypes` lists them (`reads`) so the picker knows which operation a
+call takes. A hold on people's writes therefore stops a change of keys and leaves the pickers
+working.

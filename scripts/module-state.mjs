@@ -25,9 +25,13 @@ const BY_ENV = "keyed by the environment object: on a many-client host each clie
 const CODE = "code registered at load (the release's), no record or setting";
 const ONCE = "worked out once from the code's own constants";
 const LOG = "only quiets a repeated log line; holds no record";
-const VENDOR_UI = "a gatekeeper's configurator page, run in the browser's frame for one connection";
 
 export const MODULE_STATE = {
+  // --- apps/app: the operator process (stage 70 step 4), one command a run ---------------------
+  "apps/app/src/node/operator.ts#unavailableBucket": [
+    "independent",
+    "a proxy that refuses every use: holds nothing, of any client's or otherwise",
+  ],
   // --- apps/app: the browser's -------------------------------------------------------------
   "apps/app/src/components/filter-builder/model.ts#nextId": ["call", BROWSER],
   "apps/app/src/components/integrations/configurator/configurator-form.tsx#specIds": [
@@ -39,13 +43,24 @@ export const MODULE_STATE = {
     BROWSER,
   ],
   "apps/app/src/components/screens/screens.tsx#lastRefusalAsk": ["call", BROWSER],
+  // A screen's code, loaded on hover (ADR 1250): the build's own modules, no record or setting.
+  "apps/app/src/components/screens/screens.tsx#loadedScreens": ["call", BROWSER],
+  "apps/app/src/components/screens/screens.tsx#loadingScreens": ["call", BROWSER],
   "apps/app/src/components/views/object-views.tsx#askedFor": ["call", BROWSER],
+  // The tab's one live socket and the queries it watches (stage 74 step 3).
+  "apps/app/src/lib/live.ts#hub": ["call", BROWSER],
+  "apps/app/src/lib/live.ts#liveKeys": ["call", BROWSER],
+  "apps/app/src/lib/live.ts#keyListeners": ["call", BROWSER],
   "apps/app/src/lib/scroll-memory.ts#offsets": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/checklists.tsx#nextKey": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/notes.tsx#nextRow": ["call", BROWSER],
   "apps/app/src/routes/blocks.tsx#linkedFormBlock": ["call", BROWSER],
 
   // --- apps/app: the server's --------------------------------------------------------------
+  "apps/app/src/server/live/upgrade.ts#offers": [
+    "call",
+    "keyed by one upgrade request, gone with it (stage 74 step 2)",
+  ],
   "apps/app/src/server/ai.ts#devVectors": [
     "client",
     "the in-memory stand-in (AI_FAKE_MODEL), one per client environment",
@@ -54,13 +69,13 @@ export const MODULE_STATE = {
     "client",
     "the embedding drain, one per client's database (one slot on a single client)",
   ],
-  "apps/app/src/server/assistant/agent.ts#AssistantAgent.options": [
-    "independent",
-    "the Agents SDK's options for the class, set in code",
+  "apps/app/src/server/assistant/thread.ts#outboxes": [
+    "call",
+    "keyed by one running turn (its events waiting to be written), gone with it (stage 72 step 3)",
   ],
-  "apps/app/src/server/build/agent.ts#BuilderAgent.options": [
-    "independent",
-    "the Agents SDK's options for the class, set in code",
+  "apps/app/src/server/assistant/thread.ts#holds": [
+    "call",
+    "keyed by one running turn (its hold on the thread's lock), gone with it (stage 72 step 3)",
   ],
   "apps/app/src/server/assistant/voice.ts#fakes": [
     "independent",
@@ -74,6 +89,10 @@ export const MODULE_STATE = {
   "apps/app/src/server/http/bound.ts#surfaces": ["client", BY_ENV],
   "apps/app/src/server/mcp/consent.ts#themeScriptHash": ["independent", ONCE],
   "apps/app/src/server/mcp/handler.ts#oauthEnvs": ["client", `${BY_ENV}, then by origin`],
+  "apps/app/src/server/mcp/handler.ts#storeEnvs": [
+    "client",
+    `${BY_ENV}: its copy with its own OAuth store`,
+  ],
   "apps/app/src/server/mcp/tools.ts#inputSchemas": [
     "independent",
     "a pure function of the operation object it is keyed by",
@@ -91,9 +110,46 @@ export const MODULE_STATE = {
     "keyed by the auth secret the keys are derived from: a client's keys are only its secret's",
   ],
   "apps/app/src/server/request-env.ts#current": ["call", "the request's environment"],
+  "apps/app/src/server/request-env.ts#deployment": [
+    "independent",
+    "the deployment's own environment, set once at start (stage 68 step 7)",
+  ],
+  "apps/app/src/server.ts#host": ["independent", "the process's one host, started once"],
+  "apps/app/src/server.ts#restarting": [
+    "independent",
+    "under pnpm dev, the one restart of the host after an edit; never in a deployment",
+  ],
+  "packages/core/src/held.ts#process_": [
+    "independent",
+    "the process's held work, which shutdown waits for; no record",
+  ],
+  "apps/runner/src/runner.ts#started": [
+    "independent",
+    "the deployment's own environment the runner was started with, once (stage 68 step 7)",
+  ],
   "apps/app/src/server/request-env.ts#inFlight": ["call", "one object per request in flight"],
 
   // --- apps/runner ---------------------------------------------------------------------------
+  "apps/runner/src/connections/lock.ts#held": [
+    "call",
+    "the connection locks one call holds (an AsyncLocalStorage), keyed by schema and connection",
+  ],
+  "apps/runner/src/connections/modules/fake.ts#mailboxes": [
+    "independent",
+    "the fake provider's mailboxes by address: development and tests only, never on a host of many clients (ADR 0616)",
+  ],
+  "apps/runner/src/connections/modules/payments.ts#sending": [
+    "independent",
+    "the fake payments provider's deliveries on their way, so a test can wait for them: development and tests only, never on a host of many clients (ADR 0616); holds no record",
+  ],
+  "apps/runner/src/automations/engine.ts#engines": [
+    "client",
+    "each scope's workflow engine, by the scope's database handle (stage 68 step 8)",
+  ],
+  "apps/runner/src/automations/engine.ts#testOptions": [
+    "independent",
+    "tests only: the engines' clock and step wrapper; empty in a deployment",
+  ],
   "apps/runner/src/extensions/shipped-list.ts#orgCache": [
     "client",
     "a client's own extensions, by client environment then content hash",
@@ -125,10 +181,6 @@ export const MODULE_STATE = {
     "client",
     "keyed by the secret the key is imported from",
   ],
-  "packages/auth/src/cloudflare-access.ts#remoteKeySets": [
-    "independent",
-    "Cloudflare Access's public keys, by the team's address",
-  ],
   "packages/auth/src/index.ts#betterAuthCache": ["client", BY_ENV],
   "packages/auth/src/index.ts#requestScopeOf": [
     "independent",
@@ -141,6 +193,10 @@ export const MODULE_STATE = {
   "packages/auth/src/index.ts#practitionerIdentityCache": ["client", BY_ENV],
 
   // --- packages/core -------------------------------------------------------------------------
+  "packages/core/src/ai/client.ts#instanceRole": [
+    "independent",
+    "the box's own role credentials (IMDS), the same for every client",
+  ],
   "packages/core/src/ai/roles.ts#warnedLegacy": ["independent", LOG],
   "packages/core/src/allowance/records.ts#recordUpdate": ["independent", CODE],
   "packages/core/src/allowance/records.ts#zones": ["client", PER_CALL],
@@ -156,6 +212,10 @@ export const MODULE_STATE = {
     "Intl formatters by time zone",
   ],
   "packages/core/src/automations/sources.ts#sources": ["independent", CODE],
+  "packages/core/src/build/copy.ts#rebuilding": [
+    "client",
+    "the preview copy's rebuilds under way, keyed by its client (BuildPreview.key), each gone once they end",
+  ],
   "packages/core/src/capacity/records.ts#simulated": ["client", PER_CALL],
   "packages/core/src/client-scope.ts#store": [
     "independent",
@@ -332,10 +392,6 @@ export const MODULE_STATE = {
     "independent",
     "whether the deployment's own pinned product was refused (it then runs with none), read only where no client scope is held: a single client",
   ],
-  "apps/app/src/server.ts#productRead": [
-    "independent",
-    "the one read of the deployment's own pinned product (COS_PRODUCT_DEFINITION, stage 81 step 6) per isolate; a many-client host's clients name theirs in their scope",
-  ],
 
   // --- packages/product and packages/sdk -----------------------------------------------------
   "packages/product/src/node.ts#warned": [
@@ -355,206 +411,16 @@ export const MODULE_STATE = {
     "the SDK's test harness's id counter; never in a Worker",
   ],
 
-  // --- gatekeepers: their Workers serve every client's connections --------------------------
-  "packages/gatekeeper-email/src/email.ts#emailConfiguratorEnvs": [
-    "client",
-    "keyed by the configurator object, one per connection's session",
-  ],
-  "packages/gatekeeper-google/src/configurator/drive-configurator-ui.tsx#access": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-google/src/configurator/drive-configurator-ui.tsx#listings": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-google/src/configurator/drive-configurator-ui.tsx#editAccess": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-google/src/configurator/drive-configurator-ui.tsx#flow": ["call", VENDOR_UI],
-  "packages/gatekeeper-google/src/configurator/drive-configurator-ui.tsx#generation": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-google/src/google-api.ts#parsedMimeReconstructionErrors": [
-    "client",
-    "keyed by one parsed message object",
-  ],
-  "packages/gatekeeper-google/src/google-api.ts#parsedAttachmentMetadata": [
-    "client",
-    "keyed by one parsed message object",
-  ],
-  "packages/gatekeeper-google/src/google-configurators.ts#googleTokenGetters": [
-    "client",
-    "keyed by the configurator object, one per connection's session",
-  ],
-  "packages/gatekeeper-google/src/google-configurators.ts#grantChecks": [
-    "client",
-    "keyed by the configurator object, one per connection's session",
-  ],
-  "packages/gatekeeper-google/src/google-configurators.ts#calendarConfiguratorCaches": [
-    "client",
-    "keyed by the configurator object, one per connection's session",
-  ],
-  "packages/gatekeeper-google/src/google-configurators.ts#bigQueryConfiguratorCaches": [
-    "client",
-    "keyed by the configurator object, one per connection's session",
-  ],
-  "packages/gatekeeper-google/src/google.ts#googleDocTypesCode": [
+  "packages/gatekeeper-text/src/fake.ts#ledger": [
     "independent",
-    "type declarations from the bundle",
+    "the fake text provider's phones (what it sent, the codes): development and tests only, never on a host of many clients (ADR 0616)",
   ],
-  "packages/gatekeeper-google/src/google.ts#driveAgentTypesCode": [
+  "apps/runner/src/connections/modules/email.ts#certificates": [
     "independent",
-    "type declarations from the bundle",
+    "Amazon SNS's public signing certificates by their URL: the same for every client, no record",
   ],
-  "packages/gatekeeper-google/src/google.ts#googleDriveTypesCode": [
+  "packages/gatekeeper-payments/src/kv.ts#lanes": [
     "independent",
-    "type declarations from the bundle",
-  ],
-  "packages/gatekeeper-google/src/sheets-simulation.ts#LOG_VIEWS": [
-    "client",
-    "keyed by one simulated grid object",
-  ],
-  "packages/gatekeeper-google/src/sheets.ts#sheetsTypesCode": [
-    "independent",
-    "type declarations from the bundle",
-  ],
-  "packages/gatekeeper-google/src/slides.ts#slidesTypesCode": [
-    "independent",
-    "type declarations from the bundle",
-  ],
-  "packages/gatekeeper-kit/src/actions.ts#submissions": [
-    "client",
-    "keyed by one connection's journal object",
-  ],
-  "packages/gatekeeper-microsoft/src/calendar-time.ts#formatters": [
-    "independent",
-    "Intl formatters by time zone",
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/calendar-configurator-ui.tsx#connection": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/calendar-configurator-ui.tsx#asked": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/calendar-configurator-ui.tsx#generation": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/calendar-configurator-ui.tsx#rerender": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/calendar-configurator-ui.tsx#calendarLists": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/calendar-configurator-ui.tsx#colleagueNotices": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/calendar-configurator-ui.tsx#colleague": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/calendar-configurator-ui.tsx#moreOpen": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/outlook-configurator-ui.tsx#connection": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/outlook-configurator-ui.tsx#asked": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/outlook-configurator-ui.tsx#generation": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/outlook-configurator-ui.tsx#rerender": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/outlook-configurator-ui.tsx#folderLists": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/outlook-configurator-ui.tsx#folderQuery": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/outlook-configurator-ui.tsx#folderRevealed": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/outlook-configurator-ui.tsx#shared": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/outlook-configurator-ui.tsx#people": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/outlook-configurator-ui.tsx#peopleTimer": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/outlook-configurator-ui.tsx#names": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/outlook-configurator-ui.tsx#conversations": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/outlook-configurator-ui.tsx#conversationTimer": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/sharepoint-configurator-ui.tsx#connection": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/sharepoint-configurator-ui.tsx#asked": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/sharepoint-configurator-ui.tsx#generation": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/sharepoint-configurator-ui.tsx#missing": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/sharepoint-configurator-ui.tsx#rerender": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/sharepoint-configurator-ui.tsx#picker": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/configurator/sharepoint-configurator-ui.tsx#announced": [
-    "call",
-    VENDOR_UI,
-  ],
-  "packages/gatekeeper-microsoft/src/content/zip.ts#crcTable": [
-    "independent",
-    "the CRC-32 table, worked out once",
-  ],
-  "packages/gatekeeper-microsoft/src/outlook-content.ts#tableKinds": [
-    "client",
-    "keyed by one parsed element of one message",
-  ],
-  "packages/gatekeeper-slack/src/slack-configurators.ts#apiByTarget": [
-    "client",
-    "keyed by the configurator object, one per connection's session",
+    "the last call waiting on each fake payments ledger, so its calls run one at a time: a promise's tail, no record; the fake is never on a host of many clients (ADR 0616)",
   ],
 };

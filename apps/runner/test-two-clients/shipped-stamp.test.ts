@@ -3,14 +3,14 @@
 // database, and then answers from the record; the record names its client, so another client's
 // (or a copy of it in another client's database) never matches.
 import { createExecutionContext } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import { runnerCallerProps } from "@composable-os/db/client-entries";
 import { environmentFor } from "@composable-os/db/client-environment";
+import { env } from "@composable-os/db/testing/env";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
 import { asD1, twoClientRegistryDb } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
-import Runner from "../src/index.ts";
+import Runner from "../src/runner.ts";
 
 const { a, b } = TWO_CLIENTS;
 const PACKS = ["deals", "jobs", "leads"];

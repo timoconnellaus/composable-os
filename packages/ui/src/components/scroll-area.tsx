@@ -1,3 +1,4 @@
+import { useScrollFocus } from "@composable-os/ui/hooks/use-scroll-focus";
 import { cn } from "@composable-os/ui/lib/utils";
 import { ScrollArea as ScrollAreaPrimitive } from "radix-ui";
 import type * as React from "react";
@@ -5,8 +6,14 @@ import type * as React from "react";
 function ScrollArea({
   className,
   children,
+  orientation = "vertical",
   ...props
-}: React.ComponentProps<typeof ScrollAreaPrimitive.Root>) {
+}: React.ComponentProps<typeof ScrollAreaPrimitive.Root> & {
+  /** Not shadcn's: which way the content runs past the area, so which scrollbar it has. */
+  orientation?: "vertical" | "horizontal";
+}) {
+  // Not shadcn's: a keyboard reaches the area while its content runs past it (U23).
+  const scroller = useScrollFocus<HTMLDivElement>();
   return (
     <ScrollAreaPrimitive.Root
       data-slot="scroll-area"
@@ -16,10 +23,11 @@ function ScrollArea({
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
         className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1"
+        {...scroller}
       >
         {children}
       </ScrollAreaPrimitive.Viewport>
-      <ScrollBar />
+      <ScrollBar orientation={orientation} />
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>
   );

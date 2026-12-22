@@ -39,6 +39,7 @@ import {
   type DispatchEnv,
   startRuns,
 } from "./dispatch.ts";
+import { automationWorkflow } from "./engine.ts";
 import { finishRun, stepOperations } from "./run.ts";
 
 export type AutomationHostEnv = DispatchEnv & ConstructorParameters<typeof Executor>[0];
@@ -616,7 +617,7 @@ export async function cancelRun(env: AutomationHostEnv, runId: string): Promise<
   const run = await loadRun(env, runId);
   if (run.workflow_id) {
     try {
-      const instance = await env.AUTOMATION_WORKFLOW.get(run.workflow_id);
+      const instance = await automationWorkflow(env as unknown as Env).get(run.workflow_id);
       await instance.terminate();
     } catch (error) {
       console.warn(`automation run ${runId}: terminate`, error);

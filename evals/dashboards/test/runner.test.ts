@@ -16,8 +16,11 @@ describe("runner CLI", () => {
   it("exits 2 with a clear message and writes no report when credentials are missing", () => {
     const before = existsSync(reportsDir) ? readdirSync(reportsDir).length : 0;
     const {
-      CLOUDFLARE_ACCOUNT_ID: _a,
-      CLOUDFLARE_API_TOKEN: _t,
+      AWS_ACCESS_KEY_ID: _a,
+      AWS_SECRET_ACCESS_KEY: _s,
+      AWS_SESSION_TOKEN: _t,
+      COS_AWS_CREDENTIALS_FILE: _f,
+      AI_BEDROCK: _r,
       EVAL_BASE_URL: _b,
       EVAL_API_KEY: _k,
       ...env
@@ -103,7 +106,7 @@ const report = (results: DashboardResult[]): DashboardsReport => ({
   finishedAt: "2026-11-05T01:10:00.000Z",
   mode: "agent",
   model: DEFAULT_MODEL,
-  provider: "Workers AI",
+  provider: "Amazon Bedrock",
   params: { temperature: 0 },
   baseUrl: "http://localhost:5173",
   target: TARGET,
@@ -128,7 +131,7 @@ describe("report", () => {
     const md = renderMarkdown(report([result("tasks-by-status"), failed]));
     expect(md).toContain("**1/2 passed (target ≥8: below)**");
     expect(md).toContain("- Mode: agent (MCP tool loop, widget.preview)");
-    expect(md).toContain("`@cf/moonshotai/kimi-k2.6` via Workers AI (temperature 0)");
+    expect(md).toContain(`\`${DEFAULT_MODEL}\` via Amazon Bedrock (temperature 0)`);
     expect(md).toContain("| `tasks-by-status` | pass | bar (bar) | 2 | 1 |  |");
     expect(md).toContain("| `overdue-tasks` | **fail** | bar (kpi) | error | 1 |");
     expect(md).toContain("- chart type does not fit the prompt: 1 (`overdue-tasks`)");

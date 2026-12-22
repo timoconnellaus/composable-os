@@ -6,6 +6,8 @@
 //     Bookings (its coach) and Memberships;
 //   - a menu with places, tabs, a tab of several parts, Settings by place, and a pack role's own
 //     menu (Bookings' coach, `staffmember`);
+//   - slices (stage 86, ADR 1080): Sales, Jobs, Bookings and Members across the top, the rest
+//     across every slice, and a coach who sees one slice and so no links;
 //   - a retired pack (Offers): updated where a business has it, installed for none anew;
 //   - setup with every kind of entry and reference, and an upgrade entry (setup.ts);
 //   - a small demo (demo/) and a scenario across two packs (scenarios/).
@@ -74,14 +76,19 @@ export const fixture = defineProduct({
         key: "jobs",
         label: "Jobs",
         icon: "wrench",
-        holds: [{ list: "jobs.job" }, { list: "jobs.visit" }, { list: "jobs.site" }],
+        holds: [
+          { screen: "jobs/workOrders" },
+          { list: "jobs.job" },
+          { list: "jobs.visit" },
+          { list: "jobs.site" },
+        ],
       },
       {
         key: "bookings",
         label: "Bookings",
         icon: "calendar-days",
         holds: [
-          { list: "bookings.class", label: "Timetable" },
+          { screen: "bookings/timetable" },
           { screen: "bookings/classList" },
           { screen: "bookings/desk", label: "Book someone in" },
           { list: "bookings.appointment" },
@@ -93,7 +100,11 @@ export const fixture = defineProduct({
         key: "members",
         label: "Members",
         icon: "contact",
-        holds: [{ list: "memberships.membership" }, { list: "memberships.pass" }],
+        holds: [
+          { screen: "memberships/queue" },
+          { list: "memberships.membership" },
+          { list: "memberships.pass" },
+        ],
       },
       {
         key: "payments",
@@ -108,9 +119,29 @@ export const fixture = defineProduct({
       admin: ALL,
       member: ALL,
       viewer: ALL,
-      // Bookings' coach: a menu of its own (ADR 1000).
+      // Bookings' coach: a menu of its own (ADR 1000), of one slice.
       staffmember: ["today", "people", "bookings"],
     },
+    landing: "today",
+    slices: [
+      { key: "sales", label: "Sales", icon: "handshake", places: ["sales"] },
+      { key: "jobs", label: "Jobs", icon: "wrench", places: ["jobs"] },
+      {
+        key: "bookings",
+        label: "Bookings",
+        icon: "calendar-days",
+        places: ["bookings"],
+        settingsLabel: "Booking settings",
+      },
+      {
+        key: "members",
+        label: "Members",
+        icon: "contact",
+        places: ["members"],
+        settingsLabel: "Member settings",
+      },
+    ],
+    across: ["inbox", "people", "organisations", "payments", "reports", "settings"],
     settings: {
       sales: { packs: ["deals", "leads"], lists: ["deals.pipeline", "deals.stage"] },
       jobs: {
@@ -130,6 +161,8 @@ export const fixture = defineProduct({
       members: { packs: ["memberships"], lists: ["memberships.plan", "memberships.passtype"] },
     },
     // A contact's page opens on its timeline; each pack's tab after.
+    // The timetable screen is the way in to classes (stage 96 step 7).
+    leaves: ["bookings.class"],
     recordTabs: {
       person: [
         { key: "messages", label: "Timeline" },

@@ -17,7 +17,7 @@ const knowledge = createKnowledgeHooks(
 export const width = 760;
 
 /** The picture shows one procedure's people: who has confirmed and who has not. */
-export const click = { role: "button", name: "Who has read When someone is hurt" };
+export const click = { role: "button", name: "Who has read it: When someone is hurt" };
 
 export default function Preview() {
   return <ReadStatus knowledge={knowledge} />;

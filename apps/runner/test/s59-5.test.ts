@@ -39,7 +39,7 @@ const shippedHost: ExtensionHost = {
   ...host,
   shipped: async () => [
     ...(await host.shipped()).filter((s) => s.id !== "equipment"),
-    { id: "equipment", version: "0.1.0" },
+    { id: "equipment", version: "0.2.0" },
   ],
   commitShipped: (id) =>
     files[id]
@@ -141,7 +141,7 @@ async function newItem(name: string, extra: Record<string, unknown> = {}) {
         values: {
           name,
           category: "cardio",
-          place: "Cardio floor",
+          location: "cardio_floor",
           tag: unique("EQ-"),
           make: "Techno",
           model: "Run 700",
@@ -198,6 +198,10 @@ beforeAll(async () => {
   admin = await createAdmin();
   await run("extension.install", { id: "equipment", shipped: true }, staff(admin));
   await refreshSchemaRegistry(db.query);
+  // Where items are: Location's options, added as an admin adds one from the field's picker.
+  for (const label of ["Cardio floor", "Upstairs"]) {
+    await run("fieldOptions.add", { object: ITEM, field: "location", label }, staff(admin));
+  }
   manager = await staffAccount("Mo Manager", ["equipment:manage"]);
   floor = await staffAccount("Flo Floor", ["equipment:report"]);
   supplier = (
@@ -312,8 +316,8 @@ describe("a member reports a fault (AC 8, decision 3)", () => {
 });
 
 describe("Out of order: what members read of the items (AC 9, decision 5)", () => {
-  it("a listed item out of service is in the members' list with its name, place and since; nothing else of it", async () => {
-    const listed = await newItem("Treadmill 9", { place: "Upstairs" });
+  it("a listed item out of service is in the members' list with its name, location and since; nothing else of it", async () => {
+    const listed = await newItem("Treadmill 9", { location: "upstairs" });
     const hidden = await newItem("Treadmill 10", { listForMembers: "not_listed" });
     const working = await newItem("Treadmill 11");
     for (const id of [listed, hidden]) {
@@ -335,12 +339,12 @@ describe("Out of order: what members read of the items (AC 9, decision 5)", () =
     const row = page.items.find((i) => i.id === listed);
     expect(row?.values).toMatchObject({
       name: "Treadmill 9",
-      place: "Upstairs",
+      location: "upstairs",
       state: "out_of_service",
     });
     expect(row?.values.outSince).toBeTruthy();
     for (const key of Object.keys(row?.values ?? {})) {
-      expect(["name", "category", "place", "state", "outSince"]).toContain(key);
+      expect(["name", "category", "location", "state", "outSince"]).toContain(key);
     }
     const answer = JSON.stringify(page);
     for (const secret of ["4200", "Staff note", "Motor cuts out", "Techno", supplier, manager.id]) {

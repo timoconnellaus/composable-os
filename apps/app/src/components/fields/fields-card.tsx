@@ -12,6 +12,7 @@ import { HrefLink } from "#/components/href-link";
 import { useEditingScreen } from "#/components/screens/screens";
 import { pointAt } from "#/lib/point";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
+import { keepClockTimes } from "#/lib/record-zone";
 import {
   type FieldInfo,
   fieldsByExtension,
@@ -21,6 +22,7 @@ import {
   useObjectInfo,
 } from "#/lib/schema";
 import { stateMoves } from "#/lib/states";
+import { useRecordZones } from "#/lib/use-record-zones";
 import { FieldDisplay, FieldEditor } from "./field-widgets.tsx";
 
 export interface FieldsCardProps {
@@ -61,6 +63,21 @@ export function FieldsCard({
   // The state field offers only where the record may move from here (ADR 1050, ADR 0425): the
   // moves staff make by an edit. Never a free choice of every state; the host refuses the rest.
   const moves = stateMoves(info, values);
+  // A date-and-time is entered and shown in the record's own zone, else its location's or the
+  // business's, never the device's (COS-59): read from the form's values as they are now.
+  const zones = useRecordZones(info, editing ? { ...values, ...draft } : values);
+  const zoneProps = (field: FieldInfo) =>
+    field.type === "datetime" ? { zone: zones.zoneOf(field) } : {};
+  /** A changed zone keeps the clock time of each date-and-time it governs (06:30 stays 06:30). */
+  const change = (field: FieldInfo, value: unknown) =>
+    setDraft((d) => {
+      const kept =
+        field.fieldType === "timezone" && info
+          ? keepClockTimes(info.fields, { ...values, ...d }, field.name, value, zones.fallback)
+          : {};
+      const inDraft = Object.fromEntries(Object.entries(kept).filter(([name]) => name in d));
+      return { ...d, ...inDraft, [field.name]: value };
+    });
 
   function start() {
     setDraft(Object.fromEntries(editable.map((f) => [f.name, values[f.name] ?? null])));
@@ -104,7 +121,7 @@ export function FieldsCard({
               <Field key={field.name} className="grid gap-1.5">
                 <FieldLabel htmlFor={`f-${field.name}`}>{field.label}</FieldLabel>
                 {moves && field.name === moves.field && moves.to.length < 2 ? (
-                  <FieldDisplay field={field} value={values[field.name]} />
+                  <FieldDisplay field={field} value={values[field.name]} {...zoneProps(field)} />
                 ) : (
                   <FieldEditor
                     id={`f-${field.name}`}
@@ -112,8 +129,9 @@ export function FieldsCard({
                     field={field}
                     value={field.readOnly ? values[field.name] : draft[field.name]}
                     values={{ ...values, ...draft }}
-                    onChange={(value) => setDraft((d) => ({ ...d, [field.name]: value }))}
+                    onChange={(value) => change(field, value)}
                     only={moves && field.name === moves.field ? moves.to : undefined}
+                    {...zoneProps(field)}
                   />
                 )}
               </Field>
@@ -142,7 +160,12 @@ export function FieldsCard({
               >
                 <dt className="text-muted-foreground">{field.label}</dt>
                 <dd className="min-w-0 truncate" data-field={field.name}>
-                  <FieldDisplay field={field} value={values[field.name]} {...keptFor(field.name)} />
+                  <FieldDisplay
+                    field={field}
+                    value={values[field.name]}
+                    {...keptFor(field.name)}
+                    {...zoneProps(field)}
+                  />
                   {field.fieldType === "document" && editor && (
                     <HrefLink
                       href={

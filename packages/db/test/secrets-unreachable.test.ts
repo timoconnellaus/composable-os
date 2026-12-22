@@ -95,10 +95,11 @@ describe("no Worker code, operation, tool or pack reaches a client's secrets", (
       "../../auth/src/index.ts",
       "../../auth/src/better-auth.ts",
       "../../../apps/app/src/server/support.ts",
-      // Live tickets name the client they were signed for, and the client's room checks it
-      // (stage 83, ADR 1031 decision 2). The ticket is signed and short-lived; it is never stored.
+      // Live tickets name the client they were signed for, and the web process's sockets check it
+      // (stage 83, ADR 1031 decision 2; stage 74). The ticket is signed and short-lived; it is
+      // never stored.
       "../../../apps/app/src/server/live/index.ts",
-      "../../../apps/app/src/server/live/room.ts",
+      "../../../apps/app/src/server/live/sockets.ts",
       // Preview tickets name the client they were signed for, checked at its preview hostname
       // (stage 87 step 2, ADR 1091), as live tickets are; signed, short-lived, never stored.
       "../../../apps/app/src/server/build/preview.ts",

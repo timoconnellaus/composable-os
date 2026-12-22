@@ -7,14 +7,7 @@
 // With step 6's secrets and addresses, every sign-in is driven end to end at one client and
 // refused at the other: device tokens, staff and customer browser sessions, MCP consent and
 // exchange, the native handoff, calendar feed addresses and support tokens.
-import {
-  createExecutionContext,
-  createMessageBatch,
-  createScheduledController,
-  env,
-  getQueueResult,
-  waitOnExecutionContext,
-} from "cloudflare:test";
+import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import {
   createIdentityProvider,
@@ -31,6 +24,7 @@ import {
 } from "@composable-os/core";
 import { unknownHostResponse } from "@composable-os/db/client-entries";
 import { clientOf, environmentFor } from "@composable-os/db/client-environment";
+import { jobScopeOf, scopeEnvironment, servedScopes } from "@composable-os/db/job-scopes";
 import {
   NOT_STAFF_HOSTNAMES,
   setUpTwoClients,
@@ -39,9 +33,7 @@ import {
 } from "@composable-os/db/testing/two-clients";
 import { asD1 } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { threadStub } from "../src/server/assistant/http.ts";
-import { builderStub } from "../src/server/build/http.ts";
-import { type AppParts, hostFetch, hostQueue, hostScheduled } from "../src/server/entry.ts";
+import { type AppParts, hostFetch } from "../src/server/entry.ts";
 import { createAppHandler } from "../src/server/mcp/handler.ts";
 import { requestEnv } from "../src/server/request-env.ts";
 import { SUPPORT_TOKEN_ISSUER } from "../src/server/support.ts";
@@ -181,7 +173,6 @@ describe("a hostname the host does not serve (criterion 8)", () => {
     for (const hostname of [
       "nobody.test",
       NOT_STAFF_HOSTNAMES.unverified,
-      NOT_STAFF_HOSTNAMES.web,
       "127.0.0.1",
       "gym-a",
       `x.${a.hostname}`,
@@ -204,6 +195,41 @@ describe("a hostname the host does not serve (criterion 8)", () => {
 
   it("is refused with a credential of a client too: the token is never read", async () => {
     const response = await op("nobody.test", "person.list", {}, A.staffToken);
+    expect(response.status).toBe(404);
+  });
+});
+
+describe("a client's own web hostname (stage 68 step 7: cos-front's routing, in the web process)", () => {
+  // The fleet's own domain, which no client's web hostname may be under (packages/db front.ts).
+  const fleetHost = { ...host, COS_FLEET_DOMAIN: "fleet.example" } as Env;
+  const webFetch = async (hostname: string, init: RequestInit = {}) => {
+    const ctx = createExecutionContext();
+    const response = await hostFetch(
+      new Request(`https://${hostname}/`, init),
+      fleetHost,
+      ctx,
+      parts,
+    );
+    await waitOnExecutionContext(ctx);
+    return response;
+  };
+
+  it("is answered by its web target, with its headers, and reaches no code of the app", async () => {
+    const before = reachedStart.length;
+    // A header naming the other client changes nothing: the client is the registry's.
+    const response = await webFetch(NOT_STAFF_HOSTNAMES.web, {
+      headers: { accept: "text/html", "x-forwarded-host": b.hostname },
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect(reachedStart.length).toBe(before);
+  });
+
+  it("is still the plain 404 where the fleet's domain is not set: nothing is served blind", async () => {
+    const response = await fetchAt(NOT_STAFF_HOSTNAMES.web, "/", {
+      headers: { accept: "text/html" },
+    });
     expect(response.status).toBe(404);
   });
 });
@@ -290,43 +316,6 @@ describe("each client's staff, at their own address (criterion 3)", () => {
     expect(await bEnv.BLOBS.get("media/logo")).toBeNull();
     expect(await (await aEnv.BLOBS.get("media/logo"))?.text()).toBe("A's logo");
   });
-
-  it("have their own assistant threads: the same user id is two threads", async () => {
-    const aEnv = await clientEnv(a.id);
-    const bEnv = await clientEnv(b.id);
-    const aThread = await threadStub(aEnv.ASSISTANT as never, "user-1");
-    await aThread.threadState("user-1", {});
-    // B's object of the same name is another object: it has no owner yet, so user-2 takes it.
-    const bThread = await threadStub(bEnv.ASSISTANT as never, "user-1");
-    await expect((async () => await bThread.threadState("user-2", {}))()).resolves.toBeTruthy();
-    // A's is user-1's: user-2 is refused there.
-    await expect((async () => await aThread.threadState("user-2", {}))()).rejects.toThrow(
-      /No such thread/,
-    );
-    // The raw namespace with a name that carries no client refuses.
-    const raw = host.ASSISTANT.get(host.ASSISTANT.idFromName("user:1"));
-    await expect((async () => await raw.threadState("user-1", {}))()).rejects.toThrow();
-  });
-});
-
-describe("the builder (stage 87, ADR 1090): one per client", () => {
-  it("each client has its own builder chat, and the raw namespace refuses a name with no proof", async () => {
-    const aEnv = await clientEnv(a.id);
-    const bEnv = await clientEnv(b.id);
-    const aBuilder = await builderStub(aEnv.BUILDER as never);
-    const bBuilder = await builderStub(bEnv.BUILDER as never);
-    // A's admin builds in A's chat; B's builder reads B's database, which has no such person.
-    // (The RPC stub's type cannot spell the chat's state: it is read as plain data.)
-    const chat = (await aBuilder.chatState(A.userId)) as unknown as { items: unknown[] };
-    expect(chat.items).toEqual([]);
-    await expect((async () => await bBuilder.chatState(A.userId))()).rejects.toThrow(
-      /cannot sign in/,
-    );
-    const raw = host.BUILDER.get(host.BUILDER.idFromName("build"));
-    await expect((async () => await raw.chatState("usr_nobody"))()).rejects.toThrow();
-    const forged = host.BUILDER.get(host.BUILDER.idFromName(`${b.id}:${"0".repeat(32)}:build`));
-    await expect((async () => await forged.chatState("usr_nobody"))()).rejects.toThrow();
-  });
 });
 
 describe("a credential issued for one client, at the other's address (criterion 4)", () => {
@@ -403,10 +392,13 @@ describe("a credential issued for one client, at the other's address (criterion 
       }),
     });
     expect(refreshed.status).toBeGreaterThanOrEqual(400);
-    // Everything the library stored is under A's prefix.
-    const keys = (await host.OAUTH_KV.list()).keys.map((k) => k.name);
-    expect(keys.length).toBeGreaterThan(0);
-    for (const key of keys) expect(key.startsWith(`clients/${a.id}/`), key).toBe(true);
+    // Everything the library stored is in A's own schema (core_oauth_kv, stage 68 step 4).
+    const stored = async (id: string) =>
+      (
+        await (await clientEnv(id)).DB.query.selectFrom("core_oauth_kv").select("key").execute()
+      ).map((row) => row.key);
+    expect((await stored(a.id)).length).toBeGreaterThan(0);
+    expect(await stored(b.id)).toEqual([]);
   });
 
   it("the deployment's callback address decides no client and reaches only the gatekeepers' door", async () => {
@@ -609,81 +601,18 @@ describe("what code below an entry could reach through exports (review of #512, 
       expect(response.status).toBe(404);
     }
   });
-
-  it("cannot open another client's object with the raw namespace: its name needs the proof", async () => {
-    const raw = (exports as unknown as { AssistantAgent: DurableObjectNamespace }).AssistantAgent;
-    for (const name of [`${b.id}:user:x`, `${b.id}:${"0".repeat(32)}:user:x`]) {
-      const stub = raw.get(raw.idFromName(name)) as unknown as {
-        threadState(u: string, o: object): Promise<unknown>;
-      };
-      await expect((async () => await stub.threadState("x", {}))()).rejects.toThrow();
-    }
-  });
 });
 
-describe("the crons and the queue (criterion 7)", () => {
-  it("a cron tick fans out one message per client served, and runs no client's work", async () => {
-    const sent: unknown[] = [];
-    const fanOut = {
-      sendBatch: async (messages: Iterable<{ body: unknown }>) => {
-        for (const m of messages) sent.push(m.body);
-      },
-    };
-    const ctx = createExecutionContext();
-    hostScheduled(
-      createScheduledController({ cron: "17 3 * * *", scheduledTime: 1_000 }),
-      { ...host, CLIENT_FANOUT: fanOut } as unknown as Env,
-      ctx,
-    );
-    await waitOnExecutionContext(ctx);
-    expect((sent as { client: string }[]).map((m) => m.client).sort()).toEqual(["gym-a", "gym-b"]);
-  });
-
-  it("each client's tick and each routine delivery runs as its client, acked or retried alone", async () => {
-    // A fleet binds the parking queue (step 7): the suite holds it.
-    const withParking = {
-      ...host,
-      CLIENT_PARKING: { send: async () => undefined },
-    } as unknown as Env;
-    const tick = (client: string) => ({
-      cosFanOut: 1,
-      client,
-      cron: "17 3 * * *",
-      scheduledTime: 1,
-    });
-    // The fan-out queue's batch: each tick in its client's environment, one at a time.
-    const ticks = createMessageBatch<unknown>("cos-app-fanout", [
-      { id: "t-a", timestamp: new Date(), attempts: 1, body: tick(a.id) },
-      { id: "t-b", timestamp: new Date(), attempts: 1, body: tick(b.id) },
-      { id: "t-p", timestamp: new Date(), attempts: 1, body: tick(paused.id) },
-    ]);
-    const tickCtx = createExecutionContext();
-    await hostQueue(ticks, withParking);
-    const ticked = await getQueueResult(ticks, tickCtx);
-    expect(ticked.explicitAcks.sort()).toEqual(["t-a", "t-b", "t-p"]);
-    // The delivery queue's batch: a tick-shaped body here is only a message with no stamp.
-    const batch = createMessageBatch<unknown>("cos-routine-delivery", [
-      // A routine's message for a user A does not have: A's delivery fails and is retried alone.
-      {
-        id: "r-a",
-        timestamp: new Date(),
-        attempts: 1,
-        body: { cosClient: a.id, body: { userId: "user-nobody", routineId: "r", runId: null } },
-      },
-      // No stamp: never acted on.
-      {
-        id: "r-none",
-        timestamp: new Date(),
-        attempts: 1,
-        body: { userId: A.userId, routineId: "r", runId: null },
-      },
-      { id: "r-tick", timestamp: new Date(), attempts: 1, body: tick(a.id) },
-    ]);
-    const ctx = createExecutionContext();
-    await hostQueue(batch, withParking);
-    const result = await getQueueResult(batch, ctx);
-    expect(result.explicitAcks).toEqual([]);
-    expect(result.retryMessages.map((m) => m.msgId).sort()).toEqual(["r-a", "r-none", "r-tick"]);
+describe("the worker's scopes (stage 68 step 8, criterion 8)", () => {
+  it("are the clients served: a paused client's work waits in its schema, and none is another's", async () => {
+    const served = await servedScopes(host as unknown as Env);
+    expect(served.map((s) => s.scope).sort()).toEqual([a.id, b.id].sort());
+    expect(await scopeEnvironment(host as unknown as Env, paused.id)).toBeNull();
+    expect(await scopeEnvironment(host as unknown as Env, "not-a-client")).toBeNull();
+    expect(await scopeEnvironment(host as unknown as Env, "single")).toBeNull();
+    const own = await scopeEnvironment(host as unknown as Env, a.id);
+    expect(own && jobScopeOf(own)).toBe(a.id);
+    expect(own?.DB).toBe(served.find((s) => s.scope === a.id)?.env.DB);
   });
 });
 

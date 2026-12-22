@@ -34,13 +34,7 @@ import {
   writeClientSecret,
   writeImportedSecret,
 } from "@composable-os/db/registry-sealing";
-import {
-  addSenderDomain,
-  listSenderDomains,
-  removeSenderDomain,
-  unverifySenderDomain,
-  verifySenderDomain,
-} from "@composable-os/db/registry-senders";
+import { addSenderDomain, listSenderDomains } from "@composable-os/db/registry-senders";
 import {
   addClientRows,
   addHostname,
@@ -63,14 +57,8 @@ import {
   verifyHostname,
   wasRemoved,
 } from "@composable-os/db/registry-writes";
-import {
-  flagsProblem,
-  transferPathProblem,
-  transferSizeProblem,
-  type WorkspaceFlags,
-} from "@composable-os/db/workspace-transfer";
 import { type KitProduct, kitProductLookup } from "@composable-os/products";
-import { type FleetState, fleetClientTarget, isSaasNotEnabled } from "@composable-os/release";
+import { type FleetState, fleetClientTarget } from "@composable-os/release";
 import type { Io } from "../io.ts";
 import {
   clientTxtName,
@@ -79,7 +67,6 @@ import {
   NotOursError,
   ownDomainWorker,
   recordsFor,
-  saasStep,
   type TxtLookup,
 } from "./hostnames.ts";
 import type { Operator } from "./operator-client.ts";
@@ -297,9 +284,8 @@ export function hostnameProblem(
     if (isUnder(hostname, registrable)) {
       return `${hostname}: a client's web hostname is never on the fleet's domain (${registrable}), where its code could set the staff hostnames' cookies; use the client's own domain`;
     }
-    // A custom hostname at a domain's apex needs a CNAME at the apex to validate and route, which
-    // Cloudflare for SaaS supports only with apex proxying, "only certain customers have access to
-    // this feature" (ADR 0619): a subdomain, and the bare domain redirected to it by the client.
+    // A client's own domain is reached by a CNAME to the edge (ADR 0619), which a domain's apex
+    // cannot hold at most DNS hosts: a subdomain, and the bare domain redirected to it by the client.
     return registrableDomain(hostname) === hostname
       ? `${hostname} is a bare domain: use a subdomain (www.${hostname}), and redirect the bare domain to it in the client's own DNS`
       : null;
@@ -732,7 +718,8 @@ export function dnsInstructions(
   hostname: string,
   surface: string = "web",
 ): string[] {
-  const target = fleetClientTarget(canonicalDomain(ctx.fleet.domain) ?? ctx.fleet.domain);
+  const target =
+    ctx.edge?.target ?? fleetClientTarget(canonicalDomain(ctx.fleet.domain) ?? ctx.fleet.domain);
   return [
     `  ${hostname}: unverified, served nowhere yet. The client adds, at its DNS provider:`,
     ...recordsFor(hostname, target, ctx.fleet.environment, id).map(
@@ -759,7 +746,7 @@ export function ownDomainsProblem(ctx: FleetContext): string | null {
     return "this fleet's zone is not known: run cos fleet install again to learn it";
   }
   if (!ctx.edge.clientDomains) {
-    return `this fleet's zone cannot serve clients' own domains yet: ${saasStep(ctx.fleet.zone?.name ?? ctx.fleet.domain)}`;
+    return ctx.edge.noClientDomains ?? "this fleet offers no client domains";
   }
   return null;
 }
@@ -775,17 +762,8 @@ export function ownDomainsProblem(ctx: FleetContext): string | null {
  * back to `clients.<domain>` by the next `hostname add` or `verify`, and said (review of #543, F1).
  */
 async function repairFallback(ctx: FleetContext): Promise<void> {
-  try {
-    const done = await (ctx.edge as FleetEdge).repairFallbackOrigin();
-    if (done) ctx.io.out(`  ${done}`);
-  } catch (error) {
-    if (isSaasNotEnabled(error)) {
-      throw new FleetError(
-        `Cloudflare for SaaS is not enabled on ${ctx.fleet.zone?.name ?? "the fleet's zone"}: ${saasStep(ctx.fleet.zone?.name ?? ctx.fleet.domain)}`,
-      );
-    }
-    throw error;
-  }
+  const done = await (ctx.edge as FleetEdge).repairFallbackOrigin();
+  if (done) ctx.io.out(`  ${done}`);
 }
 
 async function ownCustomHostname(
@@ -793,21 +771,23 @@ async function ownCustomHostname(
   id: ClientId,
   hostname: string,
   adopt = false,
-): Promise<void> {
+): Promise<string | null> {
   const edge = ctx.edge as FleetEdge;
   const row = (await listHostnames(ctx.registry, id)).find((h) => h.hostname === hostname);
   try {
     const made = await edge.addCustomHostname(hostname, row?.customHostnameId ?? null, adopt);
+    if (made.id === null) {
+      ctx.io.out(
+        `  ${hostname}: nothing made at CloudFront yet; it is made by cos client hostname verify once its CNAME is in place`,
+      );
+      return null;
+    }
     if (made.id !== row?.customHostnameId) {
       await recordCustomHostnameId(ctx.registry, id, hostname, made.id);
     }
+    return made.id;
   } catch (error) {
     if (error instanceof NotOursError) throw new FleetError(error.message);
-    if (isSaasNotEnabled(error)) {
-      throw new FleetError(
-        `Cloudflare for SaaS is not enabled on ${ctx.fleet.zone?.name ?? "the fleet's zone"}: ${saasStep(ctx.fleet.zone?.name ?? ctx.fleet.domain)}`,
-      );
-    }
     throw error;
   }
 }
@@ -949,7 +929,7 @@ export const REACHABLE_WAIT_MS = 15 * 60 * 1000;
 
 /**
  * The line, one per hostname, a command prints when a hostname it waited for still does not
- * answer: for a program reading cos's output (the operator's workflow, scripts/fleet-operate.mjs),
+ * answer: for a program reading cos's output (a script or workflow driving cos),
  * which then says so first, never "succeeded" alone. Its shape is fixed: `<marker> <hostname>`.
  */
 export const NOT_ANSWERING_MARKER = "cos-status: hostname-not-answering";
@@ -1176,8 +1156,19 @@ export async function hostnameCommand(
     );
   }
   const worker = ownDomainWorker(row.surface);
-  const ours = row.customHostnameId;
+  let ours = row.customHostnameId;
   if (verb === "verify") {
+    // Not made at `add` because the domain did not point at the fleet yet: made now.
+    if (!ours && edge.target) {
+      ours = await ownCustomHostname(ctx, id, hostname);
+      if (!ours) {
+        ctx.io.out(
+          `${hostname} is not verified: it does not point at the fleet yet (CNAME to ${edge.target}). Nothing was changed.`,
+        );
+        for (const line of dnsInstructions(ctx, id, hostname, row.surface)) ctx.io.out(line);
+        return 1;
+      }
+    }
     if (!ours) {
       throw new FleetError(
         `${hostname} has no custom hostname this deployment made: run cos client hostname add ${id} ${hostname} again`,
@@ -1217,7 +1208,7 @@ export async function hostnameCommand(
       ...(state.active
         ? []
         : [
-            `Cloudflare has not proved it (hostname ${state.status}, certificate ${state.certificate})`,
+            `its certificate is not issued yet (tenant ${state.status}, certificate ${state.certificate})`,
           ]),
       ...(named.includes(mine) ? [] : [`its TXT ${clientTxtName(hostname)} does not say ${mine}`]),
     ];
@@ -1243,7 +1234,9 @@ export async function hostnameCommand(
     }
     if (worker === "front") {
       await verifyHostname(ctx.registry, id, hostname);
-      ctx.io.out(`Verified ${hostname} for ${id}: cos-front serves it. ${REFRESH_NOTE}`);
+      ctx.io.out(
+        `Verified ${hostname} for ${id}: the web process serves it by the front rules. ${REFRESH_NOTE}`,
+      );
       await awaitReachable(ctx, [hostname]);
       return 0;
     }
@@ -1252,7 +1245,7 @@ export async function hostnameCommand(
     // replaces goes: detached first, then its row, so a re-run after a crash finishes it.
     await promoteHostname(ctx.registry, id, hostname);
     ctx.io.out(
-      `Verified ${hostname} for ${id}: cos-app serves it as its ${row.surface} hostname, its address. ${REFRESH_NOTE}`,
+      `Verified ${hostname} for ${id}: it is its ${row.surface} hostname, its address. ${REFRESH_NOTE}`,
     );
     for (const old of rows) {
       if (old.surface !== row.surface || old.hostname === hostname) continue;
@@ -1447,54 +1440,6 @@ function fleetRegistrable(ctx: FleetContext): string {
   return registrableDomain(canonicalDomain(ctx.fleet.domain) ?? ctx.fleet.domain);
 }
 
-/**
- * `cos client sender add|verify|unverify|remove <id> <domain>`: a client's sender domains
- * (`@composable-os/db/registry-senders`). Added unverified. Verifying is the operator's own
- * confirmation that the domain is onboarded to Email Sending in this deployment's Cloudflare
- * account with its sending records valid (nothing checks it automatically), so it is asked for by
- * the client's id; removing asks too.
- */
-export async function senderCommand(
-  ctx: FleetContext,
-  verb: string,
-  raw: string,
-  domain: string,
-): Promise<number> {
-  const id = idOf(raw);
-  if (!(await readClient(ctx.registry, id))) throw new FleetError(`No client ${id}`);
-  if (!["add", "verify", "unverify", "remove"].includes(verb)) {
-    throw new FleetError("cos client sender add|verify|unverify|remove <id> <domain>");
-  }
-  if (ctx.dryRun) {
-    ctx.io.out(
-      `Would ${verb} the sender domain ${domain} of ${id}. Nothing was changed (--dry-run).`,
-    );
-    return 0;
-  }
-  if (verb === "add") {
-    await addSenderDomain(ctx.registry, id, domain, { fleetDomain: fleetRegistrable(ctx) });
-    ctx.io.out(
-      `Added ${domain} to ${id}'s sender domains, unverified: it sends nothing from it yet.`,
-    );
-  } else if (verb === "verify") {
-    await confirmFor(
-      ctx,
-      id,
-      `This confirms that ${domain} is onboarded to Email Sending in this deployment's Cloudflare account, with its sending records valid, and lets ${id} send as it`,
-    );
-    await verifySenderDomain(ctx.registry, id, domain);
-    ctx.io.out(`Verified ${domain} for ${id}. ${REFRESH_NOTE}`);
-  } else if (verb === "unverify") {
-    await unverifySenderDomain(ctx.registry, id, domain);
-    ctx.io.out(`${id} no longer sends from ${domain}. ${REFRESH_NOTE}`);
-  } else {
-    await confirmFor(ctx, id, `This removes ${domain} from ${id}'s sender domains`);
-    await removeSenderDomain(ctx.registry, id, domain);
-    ctx.io.out(`Removed ${domain} from ${id}'s sender domains. ${REFRESH_NOTE}`);
-  }
-  return 0;
-}
-
 // --- export ----------------------------------------------------------------------------------------
 
 export const EXPORT_FORMAT = "cos-client-export/1";
@@ -1532,30 +1477,23 @@ export interface ExportManifest {
    */
   packs?: string;
   /**
-   * The client's extension workspace (stage 87 step 11): each file under `workspace/` (its
-   * extensions' git repositories and working copies, `extensions/<id>/…`) and which extensions
-   * were ejected and edited since their last commit. Absent in an export made before: an import
-   * then brings no workspace, as before.
+   * The extension workspace of an export made between stage 87 step 11 and stage 68 step 3: its
+   * git repositories as files. Extension source is rows in the client's schema since (ADR 1310
+   * decision 15), so it is in the database's parts; an import refuses an export that has this.
    */
-  workspace?: {
-    files: { path: string; size: number; sha256: string }[];
-    flags: WorkspaceFlags;
-  };
+  workspace?: unknown;
 }
 
 interface ExportState {
   exportKey: string;
   previousStatus: ClientStatus;
-  step: "database" | "files" | "workspace" | "manifest" | "done";
+  step: "database" | "files" | "manifest" | "done";
   cursor: unknown;
   parts: ExportManifest["database"]["parts"];
   counts: Record<string, number>;
   fileCursor: string | null;
   files: ExportManifest["files"];
   schemaVersion: number | null;
-  /** The workspace's pages so far (absent in an operation begun before stage 87 step 11). */
-  workspaceCursor?: string | null;
-  workspace?: NonNullable<ExportManifest["workspace"]>;
 }
 
 function stampOf(date: Date): string {
@@ -1588,8 +1526,8 @@ export interface ExportInput {
 }
 
 /**
- * `cos client export <id>`: the client's database as SQL parts, its files and its extension
- * workspace (stage 87 step 11), into the exports bucket under `<client>/<generation>/<stamp>/`,
+ * `cos client export <id>`: the client's database as SQL parts (its extension source among its
+ * rows, stage 68 step 3) and its files, into the exports bucket under `<client>/<generation>/<stamp>/`,
  * with a manifest of every part's and file's sha256 and the database's row counts; with `--out`, downloaded and checked, and the client's
  * secrets (derived, imported and given, opened by the operator's Worker) written beside it as
  * `secrets.json` (mode 0600; never in the bucket and never printed). The client is `moving` while
@@ -1612,7 +1550,7 @@ export async function exportClient(ctx: FleetContext, input: ExportInput): Promi
   let op = await unfinishedOperation<ExportState>(ctx.registry, "export", id);
   if (ctx.dryRun) {
     ctx.io.out(
-      `Would export ${id}: set it moving (now ${client.status}), its database, files and extension workspace into the exports bucket${input.out ? `, and down to ${input.out} with its secrets` : ""}, then ${input.leaving ? "leave it moving" : "put it back"}. Nothing was changed (--dry-run).`,
+      `Would export ${id}: set it moving (now ${client.status}), its database and files into the exports bucket${input.out ? `, and down to ${input.out} with its secrets` : ""}, then ${input.leaving ? "leave it moving" : "put it back"}. Nothing was changed (--dry-run).`,
     );
     return 0;
   }
@@ -1692,33 +1630,6 @@ export async function exportClient(ctx: FleetContext, input: ExportInput): Promi
       if (!page.next) break;
     }
     ctx.io.out(`  files: ${state.files.length}`);
-    state.step = "workspace";
-    await saveOperation(ctx.registry, op.id, state);
-  }
-  if (state.step === "workspace") {
-    // The extension workspace (stage 87 step 11): the runner reads it while the client is moving.
-    state.workspace ??= { files: [], flags: { ejected: {}, dirty: {} } };
-    const workspace = state.workspace;
-    for (;;) {
-      const page = await ctx.operator.op<{
-        files: NonNullable<ExportManifest["workspace"]>["files"];
-        next: string | null;
-        flags?: WorkspaceFlags;
-      }>("export-workspace-page", {
-        client: id,
-        exportKey: state.exportKey,
-        ...(state.workspaceCursor ? { cursor: state.workspaceCursor } : {}),
-      });
-      const seen = new Set(page.files.map((f) => f.path));
-      workspace.files = [...workspace.files.filter((f) => !seen.has(f.path)), ...page.files];
-      if (page.flags) workspace.flags = page.flags;
-      state.workspaceCursor = page.next;
-      await saveOperation(ctx.registry, op.id, state);
-      if (!page.next) break;
-    }
-    ctx.io.out(
-      `  extension workspace: ${workspace.files.length} files of ${workspaceExtensions(workspace.files).length} extensions`,
-    );
     state.step = "manifest";
     await saveOperation(ctx.registry, op.id, state);
   }
@@ -1737,14 +1648,6 @@ export async function exportClient(ctx: FleetContext, input: ExportInput): Promi
     videos: "not exported",
     senderDomains: (await listSenderDomains(ctx.registry, id)).map((d) => d.domain),
     ...(await exportedPacks(ctx.registry, id, ctx.packs)),
-    ...(state.workspace
-      ? {
-          workspace: {
-            files: [...state.workspace.files].sort((a, b) => a.path.localeCompare(b.path)),
-            flags: state.workspace.flags,
-          },
-        }
-      : {}),
   };
   await ctx.operator.op("export-manifest", { client: id, exportKey: state.exportKey, manifest });
   if (input.out) await downloadExport(ctx, id, state.exportKey, manifest, input.out);
@@ -1783,15 +1686,6 @@ async function downloadExport(
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, bytes);
   }
-  for (const file of manifest.workspace?.files ?? []) {
-    const bytes = await ctx.operator.getExport(`${exportKey}/workspace/${file.path}`);
-    if (sha256(bytes) !== file.sha256) {
-      throw new FleetError(`workspace file ${file.path} did not download whole`);
-    }
-    const path = inside(out, join("workspace", file.path));
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, bytes);
-  }
   const local = {
     ...manifest,
     database: {
@@ -1819,11 +1713,6 @@ async function downloadExport(
   ctx.io.out(
     `  downloaded to ${out}; secrets.json (mode 0600) holds ${Object.keys(secrets.derived).length + Object.keys(secrets.given).length} secrets by name: keep it as you keep a password`,
   );
-}
-
-/** The extension ids a workspace's files are of (`extensions/<id>/…`), sorted. */
-function workspaceExtensions(files: { path: string }[]): string[] {
-  return [...new Set(files.map((f) => f.path.split("/")[1] as string))].sort();
 }
 
 /** A client's own setting row, or undefined with none. */
@@ -1869,7 +1758,6 @@ export function readExportFolder(dir: string): {
   manifest: ExportManifest;
   parts: ExportPart[];
   files: { key: string; bytes: Uint8Array }[];
-  workspace: { files: { path: string; bytes: Uint8Array }[]; flags: WorkspaceFlags } | null;
   secrets: { derived: Record<string, string>; given: Record<string, string> } | null;
 } {
   const manifestPath = join(dir, "manifest.json");
@@ -1897,29 +1785,13 @@ export function readExportFolder(dir: string): {
       throw new FleetError(`file ${file.key} is not what was exported`);
     return { key: file.key, bytes };
   });
-  let workspace: { files: { path: string; bytes: Uint8Array }[]; flags: WorkspaceFlags } | null =
-    null;
   if (manifest.workspace !== undefined) {
-    const flagsWrong = flagsProblem(manifest.workspace?.flags);
-    if (flagsWrong || !Array.isArray(manifest.workspace.files)) {
-      throw new FleetError(
-        `${dir}/manifest.json: its workspace is not one (${flagsWrong ?? "files"})`,
-      );
-    }
-    workspace = {
-      flags: manifest.workspace.flags,
-      files: manifest.workspace.files.map((file) => {
-        const problem = transferPathProblem(file.path);
-        if (problem) throw new FleetError(`${dir}/manifest.json: workspace ${problem}`);
-        const bytes = new Uint8Array(readFileSync(inside(dir, join("workspace", file.path))));
-        if (sha256(bytes) !== file.sha256) {
-          throw new FleetError(`workspace file ${file.path} is not what was exported`);
-        }
-        const tooLarge = transferSizeProblem(file.path, bytes.byteLength);
-        if (tooLarge) throw new FleetError(`Cannot import: ${tooLarge}`);
-        return { path: file.path, bytes };
-      }),
-    };
+    // Its extensions' git repositories, from a host before stage 68 step 3: this release keeps
+    // extension source as rows of the client's schema and cannot read them (ADR 1310 decision 8:
+    // a client is installed again on the new host, not copied).
+    throw new FleetError(
+      `${dir} carries an extension workspace of git repositories, which this release cannot import: its extension source is in the database since stage 68`,
+    );
   }
   const secretsPath = join(dir, "secrets.json");
   const secrets = existsSync(secretsPath)
@@ -1928,15 +1800,13 @@ export function readExportFolder(dir: string): {
         given: Record<string, string>;
       })
     : null;
-  return { manifest, parts, files, workspace, secrets };
+  return { manifest, parts, files, secrets };
 }
 
 interface ImportState {
-  step: "rows" | "database" | "views" | "files" | "workspace" | "secrets" | "done";
+  step: "rows" | "database" | "views" | "files" | "secrets" | "done";
   partsDone: number;
   filesDone: number;
-  /** Workspace files written so far (absent in an operation begun before stage 87 step 11). */
-  workspaceDone?: number;
 }
 
 export interface ImportInput extends Omit<AddInput, "imported"> {
@@ -1944,10 +1814,6 @@ export interface ImportInput extends Omit<AddInput, "imported"> {
   /** Leave the export's secrets out: every secret of the client is derived (a planned sign-out). */
   withoutSecrets?: boolean;
 }
-
-/** A workspace import's call: at most this many files, and about this many bytes before base64. */
-const WORKSPACE_IMPORT_FILES = 200;
-const WORKSPACE_IMPORT_BYTES = 4 * 1024 * 1024;
 
 /**
  * Checks the videos an imported database names against Stream, before the client is served
@@ -1991,9 +1857,8 @@ async function checkImportedVideos(
  * `cos client import <id> --from <folder>`: an export (of this host's client, or of a single-client
  * deployment in the same format) brought in as a new client added as `imported`: its database
  * imported part by part (each part one transaction, the schema then checked against this code's
- * migrations, the row counts against the export's), its files, its extension workspace (stage 87
- * step 11: each extension's git repository and working copy, while the client is paused), and its
- * own secrets stored sealed
+ * migrations, the row counts against the export's; extension source is among its rows, stage 68
+ * step 3), its files, and its own secrets stored sealed
  * as `imported` rows so its sessions, cards, PINs, app codes and desk enrolments carry on (given
  * secrets as given ones), then migrated to this release, its search index queued for rebuilding,
  * and served. Its videos are not copied and none is re-stamped: each its records name must already
@@ -2078,7 +1943,7 @@ export async function importClient(ctx: FleetContext, input: ImportInput): Promi
   const total = Object.values(folder.manifest.database.counts).reduce((a, b) => a + b, 0);
   if (ctx.dryRun) {
     ctx.io.out(
-      `Would import ${folder.manifest.client}'s export as ${id} (imported): ${folder.parts.length} database parts, ${total} rows in ${Object.keys(folder.manifest.database.counts).length} tables, ${folder.files.length} files, ${folder.workspace ? `an extension workspace of ${folder.workspace.files.length} files` : "no extension workspace"}, ${folder.secrets && !input.withoutSecrets ? "its secrets" : "no secrets (all derived)"}. Nothing was changed (--dry-run).`,
+      `Would import ${folder.manifest.client}'s export as ${id} (imported): ${folder.parts.length} database parts, ${total} rows in ${Object.keys(folder.manifest.database.counts).length} tables, ${folder.files.length} files, ${folder.secrets && !input.withoutSecrets ? "its secrets" : "no secrets (all derived)"}. Nothing was changed (--dry-run).`,
     );
     return 0;
   }
@@ -2130,40 +1995,6 @@ export async function importClient(ctx: FleetContext, input: ImportInput): Promi
       if (i % 20 === 19) await saveOperation(ctx.registry, op.id, state);
     }
     ctx.io.out(`  files: ${folder.files.length}`);
-    state.step = "workspace";
-    await saveOperation(ctx.registry, op.id, state);
-  }
-  if (state.step === "workspace") {
-    // The extension workspace (stage 87 step 11), into the new client's while it is paused: a page
-    // of files a call, then its flags. An export made before carries none.
-    const workspace = folder.workspace;
-    if (workspace) {
-      let page: { path: string; base64: string }[] = [];
-      let size = 0;
-      const send = async (upTo: number) => {
-        if (!page.length) return;
-        await ctx.operator.op("import-workspace-page", { client: id, files: page });
-        state.workspaceDone = upTo;
-        await saveOperation(ctx.registry, op.id, state);
-        page = [];
-        size = 0;
-      };
-      for (const [i, file] of workspace.files.entries()) {
-        if (i < (state.workspaceDone ?? 0)) continue;
-        page.push({ path: file.path, base64: Buffer.from(file.bytes).toString("base64") });
-        size += file.bytes.byteLength;
-        if (page.length >= WORKSPACE_IMPORT_FILES || size >= WORKSPACE_IMPORT_BYTES) {
-          await send(i + 1);
-        }
-      }
-      await send(workspace.files.length);
-      await ctx.operator.op("import-workspace-page", { client: id, flags: workspace.flags });
-      ctx.io.out(
-        `  extension workspace: ${workspace.files.length} files of ${workspaceExtensions(workspace.files).length} extensions`,
-      );
-    } else {
-      ctx.io.out("  extension workspace: none in this export (made before exports carried it)");
-    }
     state.step = "secrets";
     await saveOperation(ctx.registry, op.id, state);
   }
@@ -2314,7 +2145,9 @@ export async function removeClient(ctx: FleetContext, raw: string): Promise<numb
       client: id,
     });
     if (!erased.ok) throw new FleetError(`${id}'s database was not erased: ${erased.error}`);
-    for (const action of ["files-delete-page", "kv-delete-page", "vectors-delete-page"]) {
+    // The MCP OAuth store is rows in its schema since stage 68 step 4, and its vectors since
+    // stage 71 step 3 (core_vectors): both erased with it.
+    for (const action of ["files-delete-page"]) {
       let deleted = 0;
       for (let page = 0; page < 10_000; page += 1) {
         const step = await ctx.operator.op<{ deleted: number; more: boolean }>(action, {

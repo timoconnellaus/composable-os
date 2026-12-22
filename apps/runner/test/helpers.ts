@@ -1,5 +1,5 @@
 // Helpers for runtime tests: real Postgres, the real extension workspace DO and Worker Loader.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type Actor,
@@ -9,8 +9,9 @@ import {
   newId,
   type OutsideInvocationContext,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { automationHost } from "../src/automations/host.ts";
-import { extensionHost } from "../src/index.ts";
+import { extensionHost } from "../src/runner.ts";
 import { rawSql, statementsDuring } from "./database.ts";
 
 export const db = env.DB;

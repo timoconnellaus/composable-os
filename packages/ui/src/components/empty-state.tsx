@@ -31,13 +31,13 @@ function EmptyState({
   return (
     <Empty
       data-slot="empty-state"
-      className={cn("gap-3 border px-6 py-8 md:p-10", className)}
+      className={cn("gap-3 border p-10 md:p-10", className)}
       {...props}
     >
       <EmptyHeader>
         {Icon ? (
-          <EmptyMedia variant="icon">
-            <Icon aria-hidden />
+          <EmptyMedia variant="icon" className="mb-0">
+            <Icon aria-hidden className="size-4" />
           </EmptyMedia>
         ) : null}
         <EmptyTitle className="text-base">{title}</EmptyTitle>

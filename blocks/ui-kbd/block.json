@@ -1,0 +1,14 @@
+{
+  "name": "ui-kbd",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "kbd.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

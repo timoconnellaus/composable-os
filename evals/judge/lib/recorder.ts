@@ -2,9 +2,9 @@
 // whether its answer came from TypeSafe or from disk.
 //
 // A call is keyed by a SHA-256 of the canonical JSON of what decides its answer: the service, the
-// model, the request body as sent, the run number and the case it is part of. Headers, URLs (direct
-// or through AI Gateway), timeouts and the key are transport and are left out, so a recording made
-// one way replays the other. Reword a question, change the state or move the model, and the key
+// model, the request body as sent, the run number and the case it is part of. Headers, URLs,
+// timeouts and the key are transport and are left out, so a recording made one way replays
+// another. Reword a question, change the state or move the model, and the key
 // changes: a stale recording stops matching, and nothing is invalidated by hand.
 //
 // Modes (JUDGE_RECORDING, or the runner's --mode):

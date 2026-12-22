@@ -325,6 +325,21 @@ describe("the app's identity from product.ts (criteria 1 and 10)", () => {
   });
 });
 
+describe("a product's staff theme on the phone (ADR 1041 as amended 2026-12-11)", () => {
+  it("brand.ts names product.ts's theme, which the native base theme takes its colours from", async () => {
+    await gym();
+    expect(read("apps/mobile/src/blocks/brand.ts")).not.toContain("product:");
+    write(
+      "product.ts",
+      read("product.ts").replace('label: "Gym",', 'label: "Gym",\n  theme: "Gym",'),
+    );
+    expect((await cos(["client", "generate"])).code).toBe(0);
+    expect(read("apps/mobile/src/blocks/brand.ts")).toContain(
+      'product: { name: "Gym", mode: "light" },',
+    );
+  });
+});
+
 describe("cos app check (criterion 2)", () => {
   it("passes a repo ready for the stores, and the template's own app buys nothing", async () => {
     await gym();

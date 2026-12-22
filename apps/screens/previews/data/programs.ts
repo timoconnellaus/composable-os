@@ -164,6 +164,27 @@ const BANK: BankEntry[] = [
   { id: "ex_hip", name: "90/90 hip switch", measure: "reps", theme: "mobility", level: "beginner" },
 ];
 
+/**
+ * Training types and body areas (stage 93 step 1), the second type only where one applies. Three
+ * are left without a type, as a bank from before has some, so the "No type" list shows.
+ */
+const TYPES: Record<string, { type: string; secondType?: string; area: string[] }> = {
+  ex_squat: { type: "strength", area: ["legs"] },
+  ex_goblet: { type: "strength", area: ["legs"] },
+  ex_rdl: { type: "strength", area: ["legs", "pull"] },
+  ex_lunge: { type: "muscle", secondType: "stability", area: ["legs"] },
+  ex_swing: { type: "power", secondType: "conditioning", area: ["fullBody"] },
+  ex_plank: { type: "stability", area: ["core"] },
+  ex_hollow: { type: "skill", secondType: "stability", area: ["core"] },
+  ex_wallplank: { type: "skill", area: ["push", "core"] },
+  ex_ctw: { type: "skill", area: ["push"] },
+  ex_kickup: { type: "skill", area: ["push"] },
+  ex_pike: { type: "muscle", secondType: "skill", area: ["push"] },
+  ex_elevpike: { type: "muscle", secondType: "skill", area: ["push"] },
+  ex_pullup: { type: "strength", area: ["pull"] },
+  ex_bandpull: { type: "muscularEndurance", area: ["pull"] },
+};
+
 const byId = new Map(BANK.map((e) => [e.id, e]));
 const nameOf = (id: string) => byId.get(id)?.name ?? id;
 
@@ -176,6 +197,9 @@ const exerciseRecord = (e: BankEntry): RecordOut => ({
     measure: e.measure,
     theme: e.theme,
     level: e.level,
+    type: TYPES[e.id]?.type ?? null,
+    secondType: TYPES[e.id]?.secondType ?? null,
+    area: TYPES[e.id]?.area ?? null,
     video: e.video ?? null,
     cues: e.cues ?? null,
     easier: e.easier ?? null,
@@ -262,6 +286,7 @@ export const lowerBodyA: Session = {
     {
       label: "C",
       rounds: 3,
+      roundsText: "Approx 3-4 rounds",
       notes: [
         {
           text: "Move straight from one to the other, rest at the end of the round.",
@@ -501,6 +526,7 @@ function exercisesOf(plan: Session): ExerciseOut[] {
   const ids = new Set<string>();
   for (const block of plan.blocks)
     for (const item of block.items) {
+      if (item.kind === "progression") continue;
       for (const p of item.exercises ?? []) ids.add(p.exercise);
       if (item.kind === "levels")
         for (const l of item.levels)
@@ -543,6 +569,8 @@ function logged(
     exercise,
     setNumber,
     level: done.level ?? null,
+    progression: null,
+    progressionLevel: null,
     target: {
       reps: target.reps ?? null,
       seconds: target.seconds ?? null,
@@ -654,7 +682,15 @@ export const classTypes: Out<"my.list"> = {
 
 export const classToday: Out<"x.programs.classToday"> = {
   date: TODAY,
-  sessions: [{ ...handstandToday, exercises: exercisesOf(handstandClass) }],
+  sessions: [
+    {
+      ...handstandToday,
+      label: handstandToday.name ?? "",
+      series: [],
+      exercises: exercisesOf(handstandClass),
+    },
+  ],
+  missing: [],
 };
 
 // --- Past sessions --------------------------------------------------------------------------------
@@ -708,7 +744,7 @@ const pastLogs = (
                 opts.by,
               ),
             );
-          } else {
+          } else if (set.kind === "time" || set.kind === "hold") {
             out.push(
               logged(
                 item.label,
@@ -1053,6 +1089,7 @@ const builderSession: Session = {
     {
       label: "B",
       rounds: 3,
+      roundsText: "Approx 3-4 rounds",
       items: [
         {
           kind: "all",

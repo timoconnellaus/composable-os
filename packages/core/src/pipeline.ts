@@ -12,7 +12,6 @@ import { ruleCode } from "@composable-os/db/errors";
 import { checkGrant } from "@composable-os/sdk";
 import { type Compilable, type CompiledQuery, sql } from "kysely";
 import { ADJUDICATOR_PRINCIPAL } from "./adjudicator/review.ts";
-import type { AiAdmin } from "./ai/admin.ts";
 import type { AiEnv } from "./ai/client.ts";
 import { embeddingQueueStatement, SELF_ENQUEUEING } from "./ai/embedding.ts";
 import type { VectorStore } from "./ai/vectors.ts";
@@ -39,15 +38,10 @@ import { type GrantGuard, outsideSession } from "./assistant/grants.ts";
 import type { AssistantThreadStore } from "./assistant/threads.ts";
 import { allowsAudience, isOpenOutside, OUTSIDE_RISK_CLASSES } from "./audiences.ts";
 import { eventOriginOf, isBulkOperation, recordEventMessages } from "./automations/events.ts";
-import {
-  deliverOutbox,
-  type OutboxEntry,
-  outboxEntries,
-  outboxInserts,
-} from "./automations/outbox.ts";
 import { createTestSimulation, type TestSimulation } from "./automations/simulate.ts";
-import type { AutomationHost, EventSink } from "./automations/types.ts";
+import type { AutomationHost, AutomationQueueMessage, EventSink } from "./automations/types.ts";
 import type { BuildPreview } from "./build/copy.ts";
+import { isBuildOperation } from "./build/tools.ts";
 import { checkCarriedClock } from "./carried-clock.ts";
 import { clientState, inDatabaseScope } from "./client-scope.ts";
 import { contentGenerationWrites } from "./content/cache.ts";
@@ -144,6 +138,7 @@ import {
   type Permission,
   staffPrincipal,
 } from "./principals.ts";
+import { BUILD_OFF_MESSAGE, productHasBuild } from "./product.ts";
 import {
   addressBinding,
   addressCountKey,
@@ -353,16 +348,14 @@ export interface InvocationContext {
    * evaluated and recorded, writes are dry-run, nothing is written and no events are sent.
    */
   simulate?: TestSimulation;
-  /** Record embeddings (Vectorize, ADR 0154); absent: semantic search is off. */
+  /** Record embeddings (`core_vectors`, ADR 0154, stage 71); absent: semantic search is off. */
   vectors?: VectorStore;
   /**
-   * Set where the automation events consumer embeds committed changes (a Vectorize binding on
-   * cos-runner, ADR 0154 amendment): with `events`, the pipeline then writes no embedding queue
+   * Set where the automation events consumer embeds committed changes (cos-runner with real
+   * models, ADR 0154 amendment): with `events`, the pipeline then writes no embedding queue
    * row, so every write is embedded exactly once, from its event.
    */
   embedViaEvents?: boolean;
-  /** Cloudflare API access for Settings → AI (keys, usage; ADR 0151, 0152). */
-  aiAdmin?: AiAdmin;
   /** The Worker's AI environment, for provider readiness in Settings → AI. */
   aiEnv?: AiEnv;
   /**
@@ -415,7 +408,8 @@ export interface CommitEvent {
   embeddingsQueued: boolean;
   /**
    * The live topics it changed (stage 83, ADR 1030): its records' declared live fields before
-   * and after, and those a tool's run committed in another Worker for it. Empty in test mode.
+   * and after, and those it relayed (a screen's showing). Its batch sent a notice for each (stage
+   * 74). Empty in test mode.
    */
   topics: string[];
 }
@@ -895,6 +889,12 @@ async function invokeOnce<O extends AnyOperation>(
   if (op.toolOnly && !isOpenOutside(op) && !(ctx.actor === "extension" && ctx.extension?.tool)) {
     throw new UnknownOperationError(op.name);
   }
+  // Build is the product's to turn off (ADR 1420): then every `build.*` operation is refused here,
+  // for every caller, before its input is looked at. Saved views and dashboards (view.*,
+  // dashboard.*) are not Build's: a person and the Assistant call them as before.
+  if (isBuildOperation(op.name) && !productHasBuild()) {
+    throw new ForbiddenError(BUILD_OFF_MESSAGE, { rule: "product_build_off" });
+  }
   const parsed = op.input.safeParse(rawInput);
   // A staff account with a pack role (ADR 0436) may call only what the role lists. Read from the
   // account on every call, not from what the adapter resolved (beside the registry's own read,
@@ -1231,7 +1231,6 @@ async function invokeOnce<O extends AnyOperation>(
     ...(ctx.widgetCache ? { widgetCache: ctx.widgetCache } : {}),
     ...(ctx.updater ? { updater: ctx.updater } : {}),
     ...(ctx.vectors ? { vectors: ctx.vectors } : {}),
-    ...(ctx.aiAdmin ? { aiAdmin: ctx.aiAdmin } : {}),
     ...(ctx.aiEnv ? { aiEnv: ctx.aiEnv } : {}),
     ...(ctx.events && !ctx.simulate ? { events: ctx.events } : {}),
     ...(ctx.automationHost ? { automationHost: ctx.automationHost } : {}),
@@ -1342,7 +1341,6 @@ async function invokeOnce<O extends AnyOperation>(
       ...(ctx.judge ? { judge: ctx.judge } : {}),
       ...(ctx.widgetCache ? { widgetCache: ctx.widgetCache } : {}),
       ...(ctx.vectors ? { vectors: ctx.vectors } : {}),
-      ...(ctx.aiAdmin ? { aiAdmin: ctx.aiAdmin } : {}),
       ...(ctx.aiEnv ? { aiEnv: ctx.aiEnv } : {}),
       ...(ctx.onCommitted ? { onCommitted: ctx.onCommitted } : {}),
       ...(ctx.onQueued ? { onQueued: ctx.onQueued } : {}),
@@ -1454,7 +1452,7 @@ async function invokeOnce<O extends AnyOperation>(
   if (op.neverQueued && decision === "review" && !ctx.approval) {
     const error = new GateDeniedError(
       `${op.name} would have to wait for approval here, and it cannot: a waiting call keeps its ` +
-        "input, and this one's input (a file of people) is never kept. Ask an admin to let a " +
+        "input, and this one's input is never kept. Ask an admin to let a " +
         "person run it without approval, or run it as a person whose calls do not wait.",
       { rule: "never_queued", operation: op.name, source: reviewSource },
     );
@@ -1469,6 +1467,31 @@ async function invokeOnce<O extends AnyOperation>(
       decision,
       reason: gate,
     }) as Promise<OperationOutput<O>>;
+  }
+
+  // A call the host makes as the system user from the system origin is never queued (COS-51, ADR
+  // 0520 amendment of 2026-12-08): nobody could apply it (approving re-runs it as its user, and the
+  // system user is no one's), so it would sit unseen. Host steps and bookkeeping never get here;
+  // any other such call the gate would queue is refused, saying why, audited and logged.
+  if (
+    decision === "review" &&
+    !ctx.approval &&
+    ctx.origin.surface === "system" &&
+    ctx.user.id === SYSTEM_USER.id
+  ) {
+    const error = new GateDeniedError(
+      `${op.name} was refused: a system step cannot wait for review, because nobody could ` +
+        "approve it. Make it a host step if it carries out what a person or a declaration " +
+        "already set, or change the approval floor or policy that sends it to review.",
+      { rule: "system_review", operation: op.name, source: reviewSource },
+    );
+    await auditAlone({ ...base, gate: "review", outcome: "denied", error });
+    console.error(`system step refused: ${op.name} would wait for review`, {
+      operation: op.name,
+      source: reviewSource,
+      origin: ctx.origin,
+    });
+    throw error;
   }
 
   if (decision === "review" && !ctx.approval) {
@@ -1651,7 +1674,7 @@ async function invokeOnce<O extends AnyOperation>(
   statements.push(...activities);
   // Records whose text changed must be re-embedded exactly once (ADR 0154 amendment): where the
   // stage 5 events consumer embeds (`embedViaEvents`), it does so from the record events this call
-  // emits and no queue row is written; otherwise (no Vectorize, local dev, tests, scripts) they
+  // emits and no queue row is written; otherwise (no embed role, local dev, tests, scripts) they
   // are queued in this batch for the post-commit drain and the cron.
   // Operations that queue their own embeddings (erase, sync) decide exactly what to queue.
   const embedding =
@@ -1703,9 +1726,9 @@ async function invokeOnce<O extends AnyOperation>(
     );
   }
 
-  // The record changes become automation events (ADR 0130), written to the outbox in this same
-  // batch (ADR 0171) and sent after commit: a failed send is retried by cos-runner's cron.
-  let outbox: OutboxEntry[] = [];
+  // The record changes become automation events (ADR 0130), jobs in this same batch (stage 68
+  // step 8): they exist if and only if the change commits, and the commit's notice wakes the worker.
+  let events: AutomationQueueMessage[] = [];
   if (ctx.events && changes.length) {
     const origin = eventOriginOf({
       actor: ctx.actor,
@@ -1715,12 +1738,16 @@ async function invokeOnce<O extends AnyOperation>(
       auditId,
       bulk: isBulkOperation(op.name, bulkSize),
     });
-    outbox = outboxEntries(recordEventMessages(auditId, now, origin, changes));
-    statements.push(...outboxInserts(ctx.db, outbox, now));
+    events = recordEventMessages(auditId, now, origin, changes);
+    statements.push(...ctx.events.statements(ctx.db, events, now));
   }
   if (op.risk !== "read" && ctx.inBatch) {
     statements.push(...ctx.inBatch({ kind: "applied", output, deferred: Boolean(deferred) }));
   }
+  // The live topics it changed (stage 74, ADR 1310 decision 37): a notice each, in this batch, so
+  // a socket hears of it only once it commits, from whichever process made it.
+  const topics = op.risk === "read" ? [] : announcedTopics(changes, relayed, Boolean(ctx.simulate));
+  if (topics.length && ctx.events?.announce) statements.push(...ctx.events.announce(topics));
 
   if (statements.length) {
     try {
@@ -1749,8 +1776,7 @@ async function invokeOnce<O extends AnyOperation>(
   // Committed: a call an approved action made reports what it made, for that action's bindings.
   ctx.applying?.report(applyingLog);
 
-  const topics = announcedTopics(changes, relayed, Boolean(ctx.simulate));
-  if ((statements.length || topics.length) && ctx.onCommitted) {
+  if (statements.length && ctx.onCommitted) {
     try {
       ctx.onCommitted({
         operation: op.name,
@@ -1763,8 +1789,8 @@ async function invokeOnce<O extends AnyOperation>(
     }
   }
 
-  // Committed: send the events (one send per outbox row, usually one per operation).
-  if (ctx.events && outbox.length) await deliverOutbox(ctx.db, ctx.events, outbox);
+  // Committed: the events' jobs with it.
+  if (events.length) ctx.events?.committed?.(events);
 
   if (deferred) {
     const checked = op.output.safeParse(await runAfterCommit(deferred));
@@ -2180,6 +2206,11 @@ export interface OutsideInvocationContext {
    * `hostInternal` core operation's handler: `me.code`, `me.pin.set`.
    */
   personCodes?: PersonCodeKeys;
+  /**
+   * Where media originals are kept, given only to a `hostInternal` core operation's handler
+   * called by a paired screen: `screen.picture` (issue #851) hands it a slide's pictures.
+   */
+  media?: MediaStore;
   /**
    * The public-write door's runtime (stage 29, ADR 0722), built by the adapter from the env-only
    * Turnstile secret: given only to the `intake.*` operations' handlers.
@@ -2852,6 +2883,13 @@ async function invokeOutside<O extends AnyOperation>(
         ...(op.hostInternal === true && !op.name.startsWith("x.") && ctx.personCodes
           ? { personCodes: ctx.personCodes }
           : {}),
+        // A screen's pictures (issue #851): only for a device's call, never the public's.
+        ...(op.hostInternal === true &&
+        !op.name.startsWith("x.") &&
+        principal.kind === "device" &&
+        ctx.media
+          ? { media: ctx.media }
+          : {}),
         // The pack tool whose run made this call (ADR 0414), from the runner.
         ...(ctx.tool ? { callingTool: { ...ctx.tool } } : {}),
         // A tool's run counts its calls against the caller's address too (ADR 0940).
@@ -2997,7 +3035,7 @@ async function invokeOutside<O extends AnyOperation>(
     );
   }
 
-  let outbox: OutboxEntry[] = [];
+  let events: AutomationQueueMessage[] = [];
   if (ctx.events && changes.length) {
     const eventOrigin = eventOriginOf({
       actor,
@@ -3007,12 +3045,15 @@ async function invokeOutside<O extends AnyOperation>(
       auditId,
       bulk: false,
     });
-    outbox = outboxEntries(recordEventMessages(auditId, now, eventOrigin, changes));
-    statements.push(...outboxInserts(ctx.db, outbox, now));
+    events = recordEventMessages(auditId, now, eventOrigin, changes);
+    statements.push(...ctx.events.statements(ctx.db, events, now));
   }
   if (!isRead && ctx.inBatch) {
     statements.push(...ctx.inBatch({ kind: "applied", output, deferred: Boolean(deferred) }));
   }
+  // Its live topics, a notice each in this batch, as on a staff call (stage 74).
+  const topics = isRead ? [] : announcedTopics(changes, relayed, false);
+  if (topics.length && ctx.events?.announce) statements.push(...ctx.events.announce(topics));
 
   if (statements.length) {
     try {
@@ -3033,8 +3074,7 @@ async function invokeOutside<O extends AnyOperation>(
   }
   if (isRead) await countOutsideRead(ctx.db, op, actor, subjectId, now);
 
-  const topics = announcedTopics(changes, relayed, false);
-  if ((statements.length || topics.length) && ctx.onCommitted) {
+  if (statements.length && ctx.onCommitted) {
     try {
       ctx.onCommitted({
         operation: op.name,
@@ -3046,7 +3086,7 @@ async function invokeOutside<O extends AnyOperation>(
       console.error("post-commit hook failed", op.name, errorForLog(error));
     }
   }
-  if (ctx.events && outbox.length) await deliverOutbox(ctx.db, ctx.events, outbox);
+  if (events.length) ctx.events?.committed?.(events);
 
   if (deferred) {
     let late: unknown;

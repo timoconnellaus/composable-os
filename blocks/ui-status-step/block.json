@@ -1,0 +1,14 @@
+{
+  "name": "ui-status-step",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "status-step.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

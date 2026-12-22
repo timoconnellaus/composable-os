@@ -13,7 +13,7 @@
 //   - a text not handed over (a full pending pool) is back as it was, its spend given back, and
 //     goes on the next try (criterion 12);
 //   - the textable number and the claim read a bounded number of statements (criterion 21).
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -21,21 +21,27 @@ import {
   type ExtensionHost,
   type InvocationContext,
   invokeByName,
+  jobsEventSink,
   newId,
   type OutsideInvocationContext,
   prepareRoutineMail,
-  queueEventSink,
   refreshSchemaRegistry,
   sendReadyTexts,
   settleRoutineText,
   textReach,
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { env } from "@composable-os/db/testing/env";
+import { beforeAll, describe, expect, it } from "vitest";
+import { fakeTextLedger } from "../../../packages/gatekeeper-text/src/fake.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
+import { waitWithJobs } from "./jobs.ts";
 import { meterStatements } from "./statement-meter.ts";
 
 const packFiles = (glob: Record<string, string>) =>
@@ -88,6 +94,7 @@ const shippedHost: ExtensionHost = {
 };
 
 const integrations = integrationRuntime(env);
+const runner = new Runner(executionContext(), env as unknown as Env);
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const SITE = "https://gym.example";
@@ -110,7 +117,7 @@ let admin: ActingUser;
 let mailConnection: string;
 let textConnection: string;
 let type: string;
-const sink = queueEventSink(env.AUTOMATION_EVENTS);
+const sink = jobsEventSink(jobScopeOf(env));
 const staff = (extra: Partial<InvocationContext> = {}): InvocationContext => ({
   actor: "human",
   user: admin,
@@ -274,7 +281,7 @@ async function confirmAndText(bookingId: string): Promise<Row> {
   return rowById(text.id);
 }
 
-const sentTo = async (to: string) => (await env.TEST_TEXT_PHONES.sent()).filter((s) => s.to === to);
+const sentTo = async (to: string) => (await fakeTextLedger().sent()).filter((s) => s.to === to);
 
 // The fake provider's webhook, signed as the provider signs it.
 async function webhook(events: unknown[]): Promise<Response> {
@@ -291,7 +298,8 @@ async function webhook(events: unknown[]): Promise<Response> {
     await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${t}.${body}`)),
   );
   const v1 = [...mac].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return env.GATEKEEPER_TEXT.fetch(
+  return runner.gatekeeperFetch(
+    "text",
     new Request("http://crm.test/gatekeeper/text/in/fake", {
       method: "POST",
       headers: { "content-type": "application/json", "x-fake-signature": `t=${t},v1=${v1}` },
@@ -416,7 +424,7 @@ describe("which number is textable (ADR 0673)", { timeout: 60_000 }, () => {
       as(who),
     );
     expect(started.number).not.toContain(phone.to.slice(4, -3));
-    const code = (await env.TEST_TEXT_PHONES.codeFor(phone.to)) as string;
+    const code = (await fakeTextLedger().codeFor(phone.to)) as string;
     expect(code).toMatch(/^\d{6}$/);
     expect(
       await run(
@@ -437,7 +445,7 @@ describe("which number is textable (ADR 0673)", { timeout: 60_000 }, () => {
     const phone = mobile();
     const who = await member("ai-then-checked", phone, mcp);
     await run("me.phone.startCheck", { number: phone.typed }, as(who));
-    const code = (await env.TEST_TEXT_PHONES.codeFor(phone.to)) as string;
+    const code = (await fakeTextLedger().codeFor(phone.to)) as string;
     expect(await run("me.phone.check", { number: phone.typed, code }, as(who))).toEqual({
       checked: true,
     });
@@ -448,7 +456,7 @@ describe("which number is textable (ADR 0673)", { timeout: 60_000 }, () => {
     const phone = mobile();
     const owner = await member("checker", phone);
     await run("me.phone.startCheck", { number: phone.typed }, as(owner));
-    const code = (await env.TEST_TEXT_PHONES.codeFor(phone.to)) as string;
+    const code = (await fakeTextLedger().codeFor(phone.to)) as string;
     await run("me.phone.check", { number: phone.typed, code }, as(owner));
     const other = await member("other", phone);
     const row = await confirmAndText(await booking(other));
@@ -525,7 +533,7 @@ describe("receipts, STOP and START (ADR 0672)", { timeout: 60_000 }, () => {
     expect(
       (await webhook([{ type: "receipt", ref, status: "delivered", costMinor: 7 }])).status,
     ).toBe(200);
-    await vi.waitFor(async () => expect((await rowById(row.id)).status).toBe("delivered"), {
+    await waitWithJobs(async () => expect((await rowById(row.id)).status).toBe("delivered"), {
       timeout: 10_000,
     });
     expect(await rowById(row.id)).toMatchObject({ provider_ref: ref });
@@ -537,14 +545,16 @@ describe("receipts, STOP and START (ADR 0672)", { timeout: 60_000 }, () => {
     const who = await member("stop", phone);
     expect((await confirmAndText(await booking(who))).status).toBe("sent");
     await webhook([{ type: "reply", from: phone.to, text: "STOP" }]);
-    await vi.waitFor(async () => expect(await stopped(phone.to)).toBe(true), { timeout: 10_000 });
+    await waitWithJobs(async () => expect(await stopped(phone.to)).toBe(true), { timeout: 10_000 });
     const next = await confirmAndText(await booking(who));
     expect(next.status).toBe("stopped");
     // The same number entered on someone else, by a person: still not texted.
     const other = await member("stop-other", phone);
     expect((await confirmAndText(await booking(other))).status).toBe("stopped");
     await webhook([{ type: "reply", from: phone.to, text: "start" }]);
-    await vi.waitFor(async () => expect(await stopped(phone.to)).toBe(false), { timeout: 10_000 });
+    await waitWithJobs(async () => expect(await stopped(phone.to)).toBe(false), {
+      timeout: 10_000,
+    });
     expect((await confirmAndText(await booking(who))).status).toBe("sent");
     expect(await sentTo(phone.to)).toHaveLength(2);
   });
@@ -557,7 +567,7 @@ describe("receipts, STOP and START (ADR 0672)", { timeout: 60_000 }, () => {
     const text = await textOf(bookingId, runId);
     expect(text.status).toBe("ready");
     await webhook([{ type: "reply", from: phone.to, text: "Stop" }]);
-    await vi.waitFor(async () => expect(await stopped(phone.to)).toBe(true), { timeout: 10_000 });
+    await waitWithJobs(async () => expect(await stopped(phone.to)).toBe(true), { timeout: 10_000 });
     await sendReadyTexts({ db: db.query, integrations }, { ids: [text.id] });
     expect((await rowById(text.id)).status).toBe("stopped");
     expect(await sentTo(phone.to)).toEqual([]);
@@ -775,7 +785,7 @@ describe("the review of PR #435", { timeout: 60_000 }, () => {
     const phone = mobile();
     const who = await member("guesses", phone);
     await run("me.phone.startCheck", { number: phone.typed }, as(who));
-    const code = (await env.TEST_TEXT_PHONES.codeFor(phone.to)) as string;
+    const code = (await fakeTextLedger().codeFor(phone.to)) as string;
     const wrong = code === "111111" ? "222222" : "111111";
     for (let i = 0; i < 3; i += 1) {
       expect(await run("me.phone.check", { number: phone.typed, code: wrong }, as(who))).toEqual({

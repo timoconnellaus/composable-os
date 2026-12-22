@@ -22,14 +22,10 @@ test("the repository's Workers and the packages bundled into them pass", () => {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   assert.deepEqual(checkModuleEnv(root), []);
   assert.ok(SCANNED.dirs.includes("packs"));
-  // What the Workers import is read wherever it lives (review of #520, M2): packages/db's objects
-  // and parking, packages/core, packages/release.
+  // What the Workers import is read wherever it lives (review of #520, M2): packages/db's objects,
+  // packages/core, packages/release.
   const scanned = scannedFiles(root);
-  for (const file of [
-    "packages/db/src/client-objects.ts",
-    "packages/db/src/client-parking.ts",
-    "packages/core/src/index.ts",
-  ]) {
+  for (const file of ["packages/db/src/client-objects.ts", "packages/core/src/index.ts"]) {
     assert.ok(scanned.includes(file), file);
   }
   assert.ok(scanned.some((file) => file.startsWith("packages/release/")));
@@ -124,7 +120,6 @@ test("a real env reached from a class that should hold a client's is caught (#51
     "export class X extends ClientDurableObject(DurableObject<Env>) { m() { return this.env.DB; } }",
     "export class X extends ClientDurableObject(withVoice(Agent<Env>)) { m() { return this.env; } }",
     "export class E extends WorkerEntrypoint<Env> { m() { return this.env; } }",
-    "export class W extends WorkflowEntrypoint<Env, P> { run() { return this.env; } }",
     "class Compiler { constructor(readonly env: Scope) {} m() { return this.env.fields; } }",
     "class Compiler { env: Scope; m() { return this.env; } }",
     'import { requestEnv } from "./server/request-env.ts";',
@@ -203,4 +198,30 @@ test("a client object's constructor passes its env (the host's) straight to supe
   ]) {
     assert.equal(reachesHostEnv(text), false, text);
   }
+});
+
+test("only the Node host's entry reads the process environment (stage 68 step 7)", () => {
+  const rules = (text) => findingsOf(text).map((found) => found.rule);
+  for (const text of [
+    "const url = process.env.DATABASE_URL;",
+    'const url = process.env["DATABASE_URL"];',
+    'const all = process["env"];',
+    "const url = globalThis.process.env.DATABASE_URL;",
+    "const { env } = process;",
+    "const { env: e } = process;",
+    "const url = (process as any).env.X;",
+  ]) {
+    assert.ok(rules(text).includes("process-env"), text);
+  }
+  for (const text of [
+    "const x = settings.env;",
+    "process.exit(1);",
+    "const { argv } = process;",
+    "const env = requestEnv();",
+  ]) {
+    assert.ok(!rules(text).includes("process-env"), text);
+  }
+  // Nobody below the entries imports the module env or deploymentEnv any more.
+  assert.deepEqual(SCANNED.moduleEnv, []);
+  assert.deepEqual(SCANNED.deploymentEnv, []);
 });

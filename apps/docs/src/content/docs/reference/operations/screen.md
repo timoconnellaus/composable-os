@@ -233,6 +233,30 @@ No fields.
 | `code` | string | yes |   | The code to show on the TV |
 | `expiresAt` | string | yes |   |   |
 
+## screen.picture
+
+Called by a screen (the TV) on the desk origin: one picture of the media library, as base64 with its type, for a slide it draws. A slide's frame is sandboxed and loads nothing from the host itself, so the screen's page fetches each picture a slide names (/api/media/&lt;id&gt;) and hands the frame its own copy (issue #851). A live picture only: never a file, a video or a deleted one. Only a paired screen.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `device` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | pattern `^med_[A-Za-z0-9]{1,60}$` | The picture's media id |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `type` | string | yes |   | The picture's type, e.g. image/webp |
+| `data` | string | yes |   | The picture's bytes, base64 |
+
 ## screen.select
 
 Called by a screen (the TV) from its remote: show a view that declares selfSelect (one about no one person: the timer, the slides, a class's program), with its arguments, on this screen only; and run one that declares over (a timer) over it, or stop it (over: null). Given basis (the version it chose on), refused when the screen has changed since, so a TV back online never undoes what staff did while it was away. A view about one person is staff's to put on a screen (screen.show). Only the screen itself.

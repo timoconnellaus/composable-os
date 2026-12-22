@@ -1,0 +1,40 @@
+{
+  "name": "bookings-staff-timetable",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": [
+    "x.bookings.day",
+    "x.bookings.classList",
+    "x.bookings.cancelFor",
+    "x.bookings.move",
+    "x.bookings.bookFor",
+    "x.bookings.findPeople",
+    "x.bookings.cancelClass"
+  ],
+  "files": ["timetable.tsx", "timetable-view.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-alert-dialog",
+    "ui-at-width",
+    "ui-button",
+    "ui-dialog",
+    "ui-dropdown-menu",
+    "ui-empty-state",
+    "ui-field",
+    "ui-hooks",
+    "ui-input",
+    "ui-item-sheet",
+    "ui-page-layout",
+    "ui-queue",
+    "ui-record",
+    "ui-schedule",
+    "ui-search-select",
+    "ui-separator",
+    "ui-toggle-group",
+    "ui-utils",
+    "ui-week"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-bookings": "*"
+  }
+}

@@ -717,7 +717,9 @@ describe("criterion 8: what capacity.get shows", () => {
     }
   });
 
-  it("exact: outsiders get the number left and nothing else", async () => {
+  // ADR 0433 amended 2026-12-10 (stage 96 step 7): and of how many ("5 of 8 left"); never held,
+  // taken or the pool's.
+  it("exact: outsiders get the number left, of how many, and nothing else", async () => {
     const event = await create(EVENT, { name: unique("Exact"), places: 20 });
     const ticket = await sold(TICKET, { name: "GA", places: 8, event }, 3);
     for (const ctx of [customer(), visitor()]) {
@@ -726,6 +728,7 @@ describe("criterion 8: what capacity.get shows", () => {
         id: ticket,
         status: "available",
         available: 5,
+        places: 8,
       });
     }
   });

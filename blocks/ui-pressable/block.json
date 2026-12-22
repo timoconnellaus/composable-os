@@ -1,0 +1,14 @@
+{
+  "name": "ui-pressable",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "pressable.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

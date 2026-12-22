@@ -9,6 +9,7 @@ import {
   expectNoHorizontalScroll,
   isPhone,
   open,
+  openFromBar,
   openPlace,
   pressUntil,
   unique,
@@ -184,7 +185,8 @@ test.describe("docked (tablet and desktop)", () => {
 test("on a phone it is a full-screen sheet", { tag: "@phone" }, async ({ page }) => {
   test.skip(!isPhone(page), "Phones only");
   await open(page, "/people");
-  await page.getByTestId("open-assistant").click();
+  // Ask AI is in the drawer on a phone (the bar holds notices only).
+  await openFromBar(page, "open-assistant");
   const sheet = page.getByRole("dialog", { name: "Assistant" });
   await expect(sheet).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Assistant" })).toHaveCount(0);

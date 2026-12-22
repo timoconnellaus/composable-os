@@ -38,6 +38,7 @@
 // customer) session as a matter of hygiene, and is limited per client address. The operations
 // themselves decide everything else (`deskOnly`, ADR 0649): what the credential and the token may
 // do, the limits, the lock-outs.
+
 import {
   createIdentityProvider,
   hostOnlyCookies,
@@ -45,6 +46,7 @@ import {
   isSessionCookie,
 } from "@composable-os/auth";
 import {
+  callerAddress,
   type DeskRequest,
   type DeviceCaller,
   dataReply,
@@ -62,6 +64,7 @@ import {
 } from "@composable-os/core";
 import { type DeskEnv, deskOrigin } from "../desk.ts";
 import { DESK_LIVE_PATH, type LiveEnv, liveSignerFor, liveSocket } from "../live/index.ts";
+import { type MediaEnv, mediaStoreFor } from "../media.ts";
 import { type SupportEnv, supportPrincipal } from "../support.ts";
 import { type ApiEnv, connectionAddress, outsideContext } from "./api.ts";
 
@@ -129,7 +132,7 @@ export const DESK_HEADERS: Readonly<Record<string, string>> = Object.freeze({
   "permissions-policy": "camera=(), microphone=(), geolocation=()",
 });
 
-export type DeskHandlerEnv = ApiEnv & DeskEnv & IdentityEnv & SupportEnv & LiveEnv;
+export type DeskHandlerEnv = ApiEnv & DeskEnv & IdentityEnv & SupportEnv & LiveEnv & MediaEnv;
 
 function cookies(request: Request): Map<string, string> {
   const out = new Map<string, string>();
@@ -198,7 +201,7 @@ export async function handleDesk(
     return withDeskHeaders(await page(request));
   }
   // A screen's live socket (stage 83, ADR 1030): its first message is a ticket a device's read
-  // gave it, checked by the client's live room; no cookie is read here.
+  // gave it, checked by the live sockets; no cookie is read here.
   if (url.pathname === DESK_LIVE_PATH) return liveSocket(request, env, "desk");
   const call = /^\/api\/desk\/([a-z][a-zA-Z0-9.]*)$/.exec(url.pathname)?.[1];
   const deviceCall = Boolean(call && DEVICE_CALL_RE.test(call));
@@ -221,7 +224,7 @@ export async function handleDesk(
         rule: "desk_session_cookie",
       });
     }
-    const address = request.headers.get("cf-connecting-ip");
+    const address = callerAddress(request);
     const limited = await rateLimit(env.DESK_RATE_LIMIT, `desk:${address ?? "unknown"}`);
     if (!limited.ok) {
       throw new RateLimitedError(`Too many requests; retry in ${limited.retryAfterSeconds}s`, {
@@ -273,10 +276,14 @@ export async function handleDesk(
     // credential and holds it to its device role (ADR 0781).
     // A device's live read answers a ticket for its socket (ADR 1030).
     const live = deviceCall ? liveRead() : undefined;
+    // A screen's pictures (`screen.picture`, issue #851) are read from the media library's store.
+    const media = deviceCall ? mediaStoreFor(env) : undefined;
     const data = await invokeByName(
       call,
       input,
-      deviceCall ? { ...ctx, principal: DEVICE, desk, live } : { ...ctx, desk },
+      deviceCall
+        ? { ...ctx, principal: DEVICE, desk, live, ...(media ? { media } : {}) }
+        : { ...ctx, desk },
     );
     const signer = live?.caller && live.topics.size ? liveSignerFor(env) : undefined;
     const ticket =

@@ -6,12 +6,12 @@
   "type": "module",
   "scripts": {
     "predev": "node ../../scripts/dev-setup.mjs",
-    "dev": "vite dev",
+    "dev": "node node/dev.mjs",
     "build": "vite build",
-    "preview": "vite preview",
+    "start": "node node/main.mjs",
     "deploy": "node ../../scripts/deploy.mjs",
-    "types": "wrangler types --strict-vars=false",
-    "typecheck": "wrangler types --strict-vars=false --check && tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "types": "wrangler types -c wrangler.test.jsonc --strict-vars=false",
+    "typecheck": "wrangler types -c wrangler.test.jsonc --strict-vars=false --check && tsgo --noEmit && tsgo --noEmit -p tsconfig.node.json",
     "test": "node scripts/test.mjs",
     "test:e2e": "node ../../scripts/dev-setup.mjs && playwright test",
     "test:built": "node ../../scripts/dev-setup.mjs && node scripts/check-built-server-fns.mjs && node scripts/check-dev-only-absent.mjs --skip-build"
@@ -22,6 +22,7 @@
     "@composable-os/agent-core": "workspace:*",
     "@composable-os/agent-voice": "workspace:*",
     "@composable-os/auth": "workspace:*",
+    "@composable-os/aws": "workspace:*",
     "@composable-os/calendar-file": "workspace:*",
     "@composable-os/core": "workspace:*",
     "@composable-os/db": "workspace:*",
@@ -40,6 +41,7 @@
     "@composable-os/pdf": "workspace:*",
     "@composable-os/product": "workspace:*",
     "@composable-os/release": "workspace:*",
+    "@composable-os/sandbox": "workspace:*",
     "@composable-os/sdk": "workspace:*",
     "@composable-os/ui": "workspace:*",
     "@modelcontextprotocol/client": "2.4.0",
@@ -52,7 +54,6 @@
     "@tiptap/pm": "3.32.3",
     "@tiptap/react": "3.32.3",
     "@tiptap/starter-kit": "3.32.3",
-    "agents": "0.33.0",
     "better-auth": "1.7.16",
     "lucide-react": "1.67.0",
     "react": "19.3.1",
@@ -60,11 +61,11 @@
     "react-markdown": "10.1.0",
     "recharts": "3.10.1",
     "sonner": "2.0.8",
+    "ws": "8.22.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
-    "@cloudflare/vite-plugin": "1.67.0",
     "@cloudflare/vitest-plugin": "1.5.1",
     "@composable-os/client": "workspace:*",
     "@composable-os/config": "workspace:*",
@@ -75,6 +76,7 @@
     "@types/node": "24.19.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "@types/ws": "8.18.2",
     "@vitejs/plugin-react": "6.2.1",
     "esbuild": "0.28.2",
     "jose": "6.2.15",
@@ -97,12 +99,6 @@
       },
       "GOOGLE_CLIENT_SECRET": {
         "description": "Optional. Google OAuth client secret for Google sign-in."
-      },
-      "CF_ACCESS_TEAM_DOMAIN": {
-        "description": "Only with IDENTITY_PROVIDER=cloudflare-access: your team domain."
-      },
-      "CF_ACCESS_AUD": {
-        "description": "Only with IDENTITY_PROVIDER=cloudflare-access: the Access application's AUD tag."
       },
       "DESK_SECRET": {
         "description": "Optional. The key the desk's codes, enrolled devices' credentials and desk session tokens are kept under (HMAC): at least 32 random characters, e.g. `openssl rand -hex 32`. With DESK_HOSTNAME, turns on signing at the desk (Settings → Devices)."

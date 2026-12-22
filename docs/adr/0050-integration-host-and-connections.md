@@ -18,3 +18,9 @@ Status: accepted, 2026-11-04 (stage 6 interview). Context: `docs/research/gateke
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-15 (stage 73 step 9, ADR 1314)
+
+The integration host Durable Object is deleted. The connections process holds each connection's
+account, state, journal and events as rows in the client's schema and takes the connection's
+advisory lock per call; connections themselves are unchanged ([ADR 1314](1314-connections-on-aws-as-built.md)).

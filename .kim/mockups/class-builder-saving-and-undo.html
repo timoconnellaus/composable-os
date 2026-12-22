@@ -1,0 +1,82 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#0e0e10;color:#f2f2f2;min-height:100%}
+.app{display:flex;min-height:100vh}
+.main{flex:1;max-width:760px;margin:0 auto;padding:20px 16px 60px}
+.title{font-size:13px;color:#8a8a92;margin-bottom:4px}
+h1{font-size:22px;font-weight:700}
+.blk{display:flex;align-items:baseline;gap:10px;margin:22px 0 10px}
+.blk .L{font-weight:800;font-size:18px;color:#5aa9ff}
+.blk .n{font-weight:700;font-size:16px}
+.blk .r{margin-left:auto;font-size:13px;color:#8a8a92}
+.ex{background:#1b1b1f;border-radius:14px;padding:14px;margin-bottom:10px}
+.exh{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.av{width:36px;height:36px;border-radius:50%;background:#2a2a31;display:grid;place-items:center;font-size:12px;color:#5aa9ff;font-weight:700;flex:none}
+.nm{color:#5aa9ff;font-weight:600;font-size:15px}
+.mt{font-size:12.5px;color:#8a8a92}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{color:#7d7d86;font-weight:500;text-align:left;padding:4px 0;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+td{padding:8px 0;border-top:1px solid #26262c}
+.lv{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#5aa9ff;color:#0b1a2b;font-weight:700;font-size:12px}
+.add{color:#5aa9ff;font-size:14px;font-weight:600;padding:10px 0}
+.pill{border-radius:999px;padding:7px 14px;font-size:14px;color:#c9c9d1;background:#1b1b1f;white-space:nowrap;cursor:pointer}
+.pill.on{background:#5aa9ff;color:#0b1a2b;font-weight:600}
+.row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.note{font-size:12px;color:#8a8a92;margin-top:28px;border-top:1px solid #222;padding-top:12px;line-height:1.5}
+@media(max-width:700px){.rail{display:none!important}}
+
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(500px,1fr));gap:22px;margin-top:16px;align-items:start}
+.sc{font-size:11px;color:#6d6d76;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+.f{background:#0e0e10;border:1px solid #1f1f24;border-radius:14px;padding:14px;position:relative;min-height:250px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:5px 14px 5px 5px;background:#1b1b1f;color:#c9c9d1;font-size:14px;white-space:nowrap}
+.sp b{width:24px;height:24px;border-radius:50%;background:#2a2a31;display:grid;place-items:center;font-size:12px;color:#d6d6dc}
+.sp.on{background:#5aa9ff;color:#0b1a2b;font-weight:600}.sp.on b{background:#0b1a2b;color:#5aa9ff}
+.sp.plus{padding:6px 12px;color:#5aa9ff}
+.sp.ghost{opacity:.35;outline:1px dashed #5aa9ff}
+.sp.lift{transform:rotate(-3deg) translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.5)}
+.sp input{background:transparent;border:0;outline:0;color:#0b1a2b;font:inherit;font-weight:600;width:52px}
+.sp input::placeholder{color:#2b4c70}
+.caret{display:inline-block;width:1.5px;height:15px;background:#0b1a2b;vertical-align:-2px;animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+.pop{position:absolute;z-index:4;background:#26262c;border:1px solid #33333b;border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.5);min-width:180px}
+.pop div{padding:8px 10px;border-radius:7px;font-size:13.5px;color:#d6d6dc}.pop div.red{color:#ff6b6b}.pop div.hr{height:1px;padding:0;margin:4px 6px;background:#33333b}
+.empty{margin-top:26px;display:flex;gap:18px;align-items:center}
+.empty .add{padding:0}
+.ghostbtn{font-size:14px;color:#9a9aa3;display:inline-flex;gap:6px;align-items:center}
+.toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#2c2c33;border-radius:10px;padding:10px 14px;font-size:13.5px;display:flex;gap:18px;box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:nowrap}
+.toast b{color:#5aa9ff;font-weight:600}
+.wu{background:#16161a;border:1px solid #232329;border-radius:14px;padding:11px 14px;margin-top:18px;display:flex;align-items:center;gap:10px}
+.wu .ic{width:28px;height:28px;border-radius:50%;background:#222227;display:grid;place-items:center;color:#9a9aa3}
+.wu .t{font-weight:600;font-size:14.5px}.wu .m{font-size:12.5px;color:#7d7d86}
+.wu .lnk{color:#5aa9ff;margin-left:5px;vertical-align:-1px}
+.wl{margin:8px 0 0 52px;font-size:13.5px;color:#c9c9d1;line-height:2}
+.wl span{color:#7d7d86;margin-left:8px}
+.blk{margin:18px 0 8px}
+.mini{background:#1b1b1f;border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.mini .av{width:30px;height:30px;font-size:11px}
+.mini .big{margin-left:auto;font-weight:700}
+
+.f{min-height:150px}
+.hd{display:flex;align-items:center;gap:10px}
+.hd h1{font-size:20px}
+.st{font-size:12px;color:#6d6d76;display:inline-flex;align-items:center;gap:4px}
+.st.err{color:#ff9b6b}
+.tools{margin-left:auto;display:flex;gap:6px;align-items:center}
+.icb{width:32px;height:32px;border-radius:9px;background:#1b1b1f;display:grid;place-items:center;color:#c9c9d1}
+.icb.off{color:#45454d}
+.pub{background:#5aa9ff;color:#0b1a2b;font-weight:600;font-size:13.5px;border-radius:9px;padding:7px 12px;display:inline-flex;gap:8px;align-items:center}
+.pub i{font-style:normal;background:#0b1a2b;color:#5aa9ff;border-radius:999px;font-size:11px;padding:1px 7px}
+.dot{width:7px;height:7px;border-radius:50%;background:#5aa9ff;display:inline-block}
+.tip{position:absolute;background:#2c2c33;color:#e6e6ea;font-size:12.5px;padding:6px 9px;border-radius:7px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.chg{position:absolute;right:56px;top:96px;width:330px;background:#26262c;border:1px solid #33333b;border-radius:12px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.chg .li{display:flex;gap:10px;padding:7px 8px;font-size:13px;color:#d6d6dc;border-radius:7px}
+.chg .li span{color:#7d7d86;min-width:62px}
+.chg .li b{font-weight:600;color:#8cc4ff}
+.chg .ft{display:flex;gap:8px;justify-content:flex-end;padding:8px 6px 2px;border-top:1px solid #33333b;margin-top:6px}
+.chg .ft .ds{color:#9a9aa3;font-size:13.5px;padding:7px 10px}
+.vh{position:absolute;right:14px;top:58px;width:290px;background:#26262c;border:1px solid #33333b;border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.vh div{display:flex;padding:8px 10px;font-size:13px;color:#d6d6dc;border-radius:7px}.vh div span{margin-left:auto;color:#7d7d86}
+.vh div.on{background:#2f2f37}
+</style></head>
+<body><div class="wrap"><h1>Saving and undo</h1><div class="grid"><div><div class="sc">Saved as you go</div><div class="f" data-name="Saved as you go" style=""><div class="title">Handstands · Nov–Dec</div><div class="hd"><h1>Week 1 · Press day</h1><span class="st"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>Saved</span><div class="tools"><span class="icb"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></span><span class="icb off"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></span><span class="icb">⇅</span><span class="icb">⋯</span></div></div><div class="row"><span class="sp on"><b>1</b>Press day</span><span class="sp"><b>2</b>Balance day</span><span class="sp"><b>3</b>Press day 2</span><span class="sp plus">+</span></div></div></div><div><div class="sc">Undo, hovered</div><div class="f" data-name="Undo, hovered" style=""><div class="title">Handstands · Nov–Dec</div><div class="hd"><h1>Week 1 · Press day</h1><span class="st"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>Saved</span><div class="tools"><span class="icb"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></span><span class="icb off"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></span><span class="icb">⇅</span><span class="icb">⋯</span></div></div><div class="row"><span class="sp on"><b>1</b>Press day</span><span class="sp"><b>2</b>Balance day</span><span class="sp"><b>3</b>Press day 2</span><span class="sp plus">+</span></div><div class="tip" style="right:118px;top:72px">Undo: Compression lift 8 → 10 <span style="color:#7d7d86;margin-left:6px">⌘Z</span></div></div></div><div><div class="sc">Couldn't save</div><div class="f" data-name="Couldn't save" style=""><div class="title">Handstands · Nov–Dec</div><div class="hd"><h1>Week 1 · Press day</h1><span class="st err"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/><path d="M3 3l18 18"/></svg>Not saved · <u>Retry</u></span><div class="tools"><span class="icb"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></span><span class="icb off"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></span><span class="icb">⇅</span><span class="icb">⋯</span></div></div><div class="row"><span class="sp on"><b>1</b>Press day</span><span class="sp"><b>2</b>Balance day</span><span class="sp"><b>3</b>Press day 2</span><span class="sp plus">+</span></div></div></div><div style="grid-column:1/-1"><div class="sc">A live program with changes</div><div class="f" data-name="A live program with changes" style="min-height:290px"><div class="title">Handstands · Nov–Dec</div><div class="hd"><h1><span class="dot" style="margin-right:8px;vertical-align:3px"></span>Week 6 · Press day</h1><span class="st"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>Saved</span><div class="tools"><span class="icb"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></span><span class="icb off"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></span><span class="icb">⇅</span><span class="pub">Publish<i>3</i></span><span class="icb">⋯</span></div></div><div class="row"><span class="sp on"><b>1</b>Press day</span><span class="sp"><b>2</b>Balance day</span><span class="sp"><b>3</b>Press day 2</span><span class="sp plus">+</span></div><div class="chg"><div class="li"><span>Week 6</span>Compression lift <b>8 → 10</b></div><div class="li"><span>Week 6</span>Wall-free hold <b>0:20 → 0:30</b></div><div class="li"><span>Every week</span>Session 3 added</div><div class="ft"><span class="ds">Discard</span><span class="pub">Publish</span></div></div></div></div><div><div class="sc">Versions (in ⋯)</div><div class="f" data-name="Versions (in ⋯)" style="min-height:260px"><div class="title">Handstands · Nov–Dec</div><div class="hd"><h1>Week 1 · Press day</h1><span class="st"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>Saved</span><div class="tools"><span class="icb"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></span><span class="icb off"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></span><span class="icb">⇅</span><span class="icb">⋯</span></div></div><div class="row"><span class="sp on"><b>1</b>Press day</span><span class="sp"><b>2</b>Balance day</span><span class="sp"><b>3</b>Press day 2</span><span class="sp plus">+</span></div><div class="vh"><div class="on">Working copy<span>now</span></div><div>Version 4<span>Tim · 2 Dec</span></div><div>Version 3<span>Tim · 18 Nov</span></div><div>Version 2<span>Sam · 4 Nov</span></div></div></div></div></div></div></body></html>

@@ -7,7 +7,7 @@
 //
 // Clocks: a tool's own calls read the real clock, so the records that are ticked are placed around
 // now; the minute cron is run with an explicit clock (as rostering-checklists.test.ts does).
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   coreOperations,
@@ -17,6 +17,7 @@ import {
   refreshSchemaRegistry,
   runChecklistDue,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";

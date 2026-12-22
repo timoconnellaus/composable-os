@@ -1,0 +1,80 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#0e0e10;color:#f2f2f2;min-height:100%}
+.app{display:flex;min-height:100vh}
+.main{flex:1;max-width:760px;margin:0 auto;padding:20px 16px 60px}
+.title{font-size:13px;color:#8a8a92;margin-bottom:4px}
+h1{font-size:22px;font-weight:700}
+.blk{display:flex;align-items:baseline;gap:10px;margin:22px 0 10px}
+.blk .L{font-weight:800;font-size:18px;color:#5aa9ff}
+.blk .n{font-weight:700;font-size:16px}
+.blk .r{margin-left:auto;font-size:13px;color:#8a8a92}
+.ex{background:#1b1b1f;border-radius:14px;padding:14px;margin-bottom:10px}
+.exh{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.av{width:36px;height:36px;border-radius:50%;background:#2a2a31;display:grid;place-items:center;font-size:12px;color:#5aa9ff;font-weight:700;flex:none}
+.nm{color:#5aa9ff;font-weight:600;font-size:15px}
+.mt{font-size:12.5px;color:#8a8a92}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{color:#7d7d86;font-weight:500;text-align:left;padding:4px 0;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+td{padding:8px 0;border-top:1px solid #26262c}
+.lv{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#5aa9ff;color:#0b1a2b;font-weight:700;font-size:12px}
+.add{color:#5aa9ff;font-size:14px;font-weight:600;padding:10px 0}
+.pill{border-radius:999px;padding:7px 14px;font-size:14px;color:#c9c9d1;background:#1b1b1f;white-space:nowrap;cursor:pointer}
+.pill.on{background:#5aa9ff;color:#0b1a2b;font-weight:600}
+.row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.note{font-size:12px;color:#8a8a92;margin-top:28px;border-top:1px solid #222;padding-top:12px;line-height:1.5}
+@media(max-width:700px){.rail{display:none!important}}
+
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(500px,1fr));gap:22px;margin-top:16px;align-items:start}
+.sc{font-size:11px;color:#6d6d76;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+.f{background:#0e0e10;border:1px solid #1f1f24;border-radius:14px;padding:14px;position:relative;min-height:250px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:5px 14px 5px 5px;background:#1b1b1f;color:#c9c9d1;font-size:14px;white-space:nowrap}
+.sp b{width:24px;height:24px;border-radius:50%;background:#2a2a31;display:grid;place-items:center;font-size:12px;color:#d6d6dc}
+.sp.on{background:#5aa9ff;color:#0b1a2b;font-weight:600}.sp.on b{background:#0b1a2b;color:#5aa9ff}
+.sp.plus{padding:6px 12px;color:#5aa9ff}
+.sp.ghost{opacity:.35;outline:1px dashed #5aa9ff}
+.sp.lift{transform:rotate(-3deg) translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.5)}
+.sp input{background:transparent;border:0;outline:0;color:#0b1a2b;font:inherit;font-weight:600;width:52px}
+.sp input::placeholder{color:#2b4c70}
+.caret{display:inline-block;width:1.5px;height:15px;background:#0b1a2b;vertical-align:-2px;animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+.pop{position:absolute;z-index:4;background:#26262c;border:1px solid #33333b;border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.5);min-width:180px}
+.pop div{padding:8px 10px;border-radius:7px;font-size:13.5px;color:#d6d6dc}.pop div.red{color:#ff6b6b}.pop div.hr{height:1px;padding:0;margin:4px 6px;background:#33333b}
+.empty{margin-top:26px;display:flex;gap:18px;align-items:center}
+.empty .add{padding:0}
+.ghostbtn{font-size:14px;color:#9a9aa3;display:inline-flex;gap:6px;align-items:center}
+.toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#2c2c33;border-radius:10px;padding:10px 14px;font-size:13.5px;display:flex;gap:18px;box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:nowrap}
+.toast b{color:#5aa9ff;font-weight:600}
+.wu{background:#16161a;border:1px solid #232329;border-radius:14px;padding:11px 14px;margin-top:18px;display:flex;align-items:center;gap:10px}
+.wu .ic{width:28px;height:28px;border-radius:50%;background:#222227;display:grid;place-items:center;color:#9a9aa3}
+.wu .t{font-weight:600;font-size:14.5px}.wu .m{font-size:12.5px;color:#7d7d86}
+.wu .lnk{color:#5aa9ff;margin-left:5px;vertical-align:-1px}
+.wl{margin:8px 0 0 52px;font-size:13.5px;color:#c9c9d1;line-height:2}
+.wl span{color:#7d7d86;margin-left:8px}
+.blk{margin:18px 0 8px}
+.mini{background:#1b1b1f;border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.mini .av{width:30px;height:30px;font-size:11px}
+.mini .big{margin-left:auto;font-weight:700}
+
+.f{min-height:300px}
+.lane{display:flex;gap:0;margin-top:14px;height:56px}
+.wk1{width:120px;border-radius:9px;background:#24496f;color:#cfe3fb;padding:8px 10px;font-size:13px;display:flex;flex-direction:column;justify-content:space-between;outline:2px solid #5aa9ff;outline-offset:-2px}
+.wk1 b{font-weight:700}.wk1 span{font-size:11.5px;opacity:.8}
+.addw{width:56px;margin-left:6px;border:1px dashed #3a3a44;border-radius:9px;display:grid;place-items:center;color:#5aa9ff}
+.ttl{font-size:22px;font-weight:700;color:#4d4d56;display:flex;align-items:center;gap:2px}.ttl .caret{background:#f2f2f2;height:22px}
+.ta{background:#1b1b1f;border-radius:12px;padding:10px 12px;margin-top:6px;outline:2px solid #5aa9ff}
+.ta .q{font-size:15px;color:#f2f2f2}.ta .q .ph{color:#5d5d66}.ta .q .caret{background:#f2f2f2;height:16px}
+.sug{background:#202025;border-radius:12px;margin-top:6px;padding:4px}
+.sug div{padding:8px 10px;border-radius:8px;font-size:14px;color:#d6d6dc;display:flex;gap:10px;align-items:center}
+.sug div.on{background:#2a2a31}.sug div span{margin-left:auto;font-size:12px;color:#6d6d76}
+.sug div.cr{color:#5aa9ff;font-weight:600}
+.bh{display:flex;align-items:baseline;gap:10px;margin-top:20px}.bh .L{font-weight:800;font-size:18px;color:#5aa9ff}.bh .n{font-weight:700;color:#5d5d66}.bh .r{margin-left:auto;font-size:13px;color:#8a8a92}
+.MG{display:grid;grid-template-columns:110px repeat(4,1fr);gap:6px;margin-top:14px}
+.MG .ph{grid-column:2/6;border-radius:8px 8px 0 0;padding:5px 10px;font-weight:700;font-size:12.5px;background:#24496f;color:#cfe3fb}
+.MG .c{background:#1b1b1f;border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.5;color:#8a8a92;min-height:62px;border-top:3px solid #2c6bb8}
+.MG .c b{color:#f2f2f2}.MG .c b i{font-style:normal;color:#5aa9ff;margin-right:4px}
+.MG .e{border:1px dashed #2e2e36;border-radius:10px;display:grid;place-items:center;color:#3e5e80;font-size:18px;min-height:62px}
+.MG .sl{font-size:12.5px;color:#c9c9d1;display:flex;align-items:center}
+</style></head>
+<body><div class="wrap"><h1>Empty states</h1><div class="grid"><div><div class="sc">A new program</div><div class="f" data-name="A new program" style=""><div class="title">Programs</div><div class="ttl"><span class="caret"></span>Name</div><div class="lane"><div class="wk1"><b>Base</b><span>Week 1</span></div><div class="addw">+</div></div><div class="row" style="margin-top:14px"><span class="sp on"><b>1</b>Session 1</span><span class="sp plus">+</span></div><div class="empty"><span class="add">+ Block</span><span class="ghostbtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Copy a program</span></div></div></div><div><div class="sc">An empty session</div><div class="f" data-name="An empty session" style=""><div class="row"><span class="sp"><b>1</b>Press day</span><span class="sp"><b>2</b>Balance day</span><span class="sp on"><b>3</b>Session 3</span><span class="sp plus">+</span></div><div class="empty"><span class="add">+ Block</span><span class="ghostbtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Copy a session</span></div></div></div><div><div class="sc">A block just added</div><div class="f" data-name="A block just added" style=""><div class="row"><span class="sp on"><b>1</b>Press day</span><span class="sp"><b>2</b>Balance day</span><span class="sp"><b>3</b>Press day 2</span><span class="sp plus">+</span></div><div class="bh"><span class="L">C</span><span class="n">Name</span><span class="r">3 rounds</span></div><div class="ta"><div class="q" style="display:flex;gap:8px;align-items:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="color:#7d7d86"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="caret"></span><span class="ph">Exercise</span></div></div><div class="sug"><div class="on">Hollow body rock<span>used last week</span></div><div>Wall walks</div><div>Pike press negatives</div></div></div></div><div><div class="sc">Nothing matches</div><div class="f" data-name="Nothing matches" style=""><div class="row"><span class="sp on"><b>1</b>Press day</span><span class="sp"><b>2</b>Balance day</span><span class="sp"><b>3</b>Press day 2</span><span class="sp plus">+</span></div><div class="ta" style="margin-top:20px"><div class="q" style="display:flex;gap:8px;align-items:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="color:#7d7d86"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Ring muscle-up<span class="caret"></span></div></div><div class="sug"><div class="cr on">+ Create “Ring muscle-up”</div><div>Ring dip<span>closest</span></div><div>Muscle-up negative</div></div></div></div><div><div class="sc">Whole program, partly filled</div><div class="f" data-name="Whole program, partly filled" style=""><div class="MG"><div></div><div class="ph" style="grid-column:2/3">Base</div><div class="ph" style="grid-column:3/4;background:#5a3a1c;color:#fde3c8">Build</div><div class="ph" style="grid-column:4/5;background:#5a2a36;color:#f6d2db">Peak</div><div class="ph" style="grid-column:5/6;background:#2d4a31;color:#d3ecd5">Deload</div><div class="sl"><span class="sp"><b>1</b>Press day</span></div><div class="c"><b><i>A</i>Press</b><br>Press to handstand</div><div class="e">+</div><div class="e">+</div><div class="e">+</div><div class="sl"><span class="sp"><b>2</b>Session 2</span></div><div class="e">+</div><div class="e">+</div><div class="e">+</div><div class="e">+</div></div></div></div></div></div></body></html>

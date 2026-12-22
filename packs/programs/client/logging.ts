@@ -133,18 +133,20 @@ export function logExercisesOf(
   for (const block of plan?.blocks ?? []) {
     for (const item of block.items) {
       const entries =
-        item.kind === "all"
-          ? item.exercises.map((p) => ({ p, level: null as number | null }))
-          : [
-              // Everyone's exercises beside the levels, then each level's.
-              ...(item.exercises ?? []).map((p) => ({ p, level: null as number | null })),
-              ...item.levels.flatMap((l) =>
-                (l.mode === "one" ? [l.exercise] : l.exercises).map((p) => ({
-                  p,
-                  level: l.level as number | null,
-                })),
-              ),
-            ];
+        item.kind === "progression"
+          ? []
+          : item.kind === "all"
+            ? item.exercises.map((p) => ({ p, level: null as number | null }))
+            : [
+                // Everyone's exercises beside the levels, then each level's.
+                ...(item.exercises ?? []).map((p) => ({ p, level: null as number | null })),
+                ...item.levels.flatMap((l) =>
+                  (l.mode === "one" ? [l.exercise] : l.exercises).map((p) => ({
+                    p,
+                    level: l.level as number | null,
+                  })),
+                ),
+              ];
       for (const { p, level } of entries) {
         out.push({
           item: item.label,
@@ -173,7 +175,7 @@ export function numberIn(text: string | undefined): number | undefined {
 
 /** Whether a set counts seconds (time, hold) or reps. */
 export const timed = (target: SetTarget | undefined) =>
-  target !== undefined && target.kind !== "reps";
+  target !== undefined && (target.kind === "time" || target.kind === "hold");
 
 const countField = (target: SetTarget | undefined): "reps" | "seconds" =>
   timed(target) ? "seconds" : "reps";
@@ -182,7 +184,7 @@ const targetOf = (target: SetTarget | undefined, field: SetField): number | unde
   if (!target) return undefined;
   if (field === "load") return target.load;
   if (field === "reps") return target.kind === "reps" ? target.reps : undefined;
-  return target.kind === "reps" ? undefined : target.seconds;
+  return target.kind === "time" || target.kind === "hold" ? target.seconds : undefined;
 };
 
 /** What a set's row shows: its numbers, and whether they are a suggestion (greyed). */

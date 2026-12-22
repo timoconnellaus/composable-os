@@ -160,6 +160,14 @@ function flag(args, name) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  // CI's quick check on a pull request that reaches neither core's nor the products' tests (the
+  // "What changed" job decides): nothing it changed can make these files stale.
+  if (process.env.COS_SKIP_GENERATED === "1") {
+    process.stdout.write(
+      "Generated files: not checked (the change reaches neither core nor the products).\n",
+    );
+    process.exit(0);
+  }
   const args = process.argv.slice(2);
   const snapshot = flag(args, "--snapshot");
   const contractDir = flag(args, "--contract-dir");

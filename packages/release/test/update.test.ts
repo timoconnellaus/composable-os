@@ -370,3 +370,56 @@ describe("preflight", () => {
     expect(result.warnings.map((w) => w.code)).toEqual(["gatekeeper_removed"]);
   });
 });
+
+describe("a Workflow the new release adds (issue COS-30)", () => {
+  const SYNC = { binding: "SYNC_WORKFLOW", name: "demo-sync", className: "SyncWorkflow" };
+  const syncRelease = async (version: string) =>
+    openBundle((await buildFixtureRelease({ version, workflows: [SYNC] })).bundle);
+
+  it("on a host with a client product's names, is made and bound under the host's prefix, and recorded", async () => {
+    const probe = await release("1.0.0");
+    const workerNames = { "demo-app": "gym-app", "demo-runner": "gym-runner" };
+    const resourceNames: Record<string, string> = {
+      demo: "gym",
+      ...Object.fromEntries(
+        probe.manifest.resources.map((r) => [r.name, r.name.replace(/^demo-/, "gym-")]),
+      ),
+    };
+    const w = await setup("1.0.0", {
+      hostname: "gym-app.example.workers.dev",
+      workerNames,
+      resourceNames,
+    });
+    expect(w.cf.workflows.get("gym-automation")).toMatchObject({ script: "gym-runner" });
+
+    const outcome = await update(w, await syncRelease("1.1.0"), w.bundle, {
+      state: (await w.database.readState()) as DeploymentState,
+    });
+    expect(outcome.status, outcome.error).toBe("succeeded");
+    expect(w.cf.workflows.get("gym-sync")).toEqual({
+      className: "SyncWorkflow",
+      script: "gym-runner",
+    });
+    expect(w.cf.workflows.has("demo-sync")).toBe(false);
+    expect(w.cf.liveBinding("gym-runner", "SYNC_WORKFLOW")).toMatchObject({
+      workflow_name: "gym-sync",
+    });
+    const kept = await w.database.readState();
+    expect(kept?.resourceNames).toEqual({ ...resourceNames, "demo-sync": "gym-sync" });
+  });
+
+  it("on a host that kept the release's names, is made and bound under the release's name; nothing is recorded", async () => {
+    const w = await setup();
+    const outcome = await update(w, await syncRelease("1.1.0"), w.bundle);
+    expect(outcome.status, outcome.error).toBe("succeeded");
+    expect(w.cf.workflows.get("demo-sync")).toEqual({
+      className: "SyncWorkflow",
+      script: "demo-runner",
+    });
+    expect(w.cf.liveBinding("demo-runner", "SYNC_WORKFLOW")).toMatchObject({
+      workflow_name: "demo-sync",
+    });
+    const kept = await w.database.readState();
+    expect(kept?.resourceNames?.["demo-sync"]).toBeUndefined();
+  });
+});

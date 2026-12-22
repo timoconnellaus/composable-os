@@ -637,3 +637,24 @@ registry check, and the gatekeeper's per-client checks are unchanged.
 The registry is a Postgres schema; `cos` writes it with the fleet's connection string instead of
 D1's REST API. Who may write it is still who holds the operator's credentials, now that string and
 the Cloudflare token.
+
+## Amended 2026-12-11 (issue #879): `cos … import`'s sign-in on a host of many clients
+
+A client's `NATIVE_REDIRECT_URIS` is its registry setting with `cos … import`'s loopback redirects
+(`http://127.0.0.1/cos-sign-in`, `http://[::1]/cos-sign-in`, ADR 0455) always added
+(`withLoopbackRedirects`), as a single install allows by default. Before this, a client with no
+row allowed no native sign-in at all, so an import on the live fleet could sign in only by an
+emailed staff code. The redirect stays bound to the request's PKCE challenge, and the signed-in
+person still confirms the sign-in (ADR 0457).
+
+## Amended 2026-12-22 (issue #924, ADR 1600): a callback's state names its client
+
+"The host chooses no client from a callback" held while a gatekeeper was one Worker for the
+deployment that found a connection from the state on its own. Since stage 73 a connection is rows
+in its client's schema, so the host must know the client before a gatekeeper can look. It still
+does not choose: on a host of many clients the state a connect flow sends to a provider names its
+client and carries a MAC under that client's own derived secret, `CALLBACK_STATE_SECRET` (purpose
+`callback-state`, a sixth row of "Derived secrets"), and the host hands the callback to that
+client's gatekeeper only when the MAC is that client's. The gatekeeper's own checks (the
+single-use token, the ticket and its nonce) are unchanged and still decide whether anything
+happens. Proposed in [ADR 1600](1600-a-callback-names-its-client-in-a-signed-state.md).

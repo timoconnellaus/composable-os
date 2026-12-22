@@ -39,8 +39,11 @@ type OrgMergeFieldName = (typeof MERGE_FIELDS.organisation)[number]["name"];
 export interface MergeRecord {
   object: MergeObject;
   id: string;
+  /** The record's name: never empty, never its id. */
   title: string;
   subtitle: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
   /** Chooser field values (raw: ids stay ids). */
   values: Record<string, string | null>;
   /** Display text for id-valued fields (e.g. parentId → parent name). */
@@ -71,11 +74,13 @@ export function personToMergeRecord(p: Person): MergeRecord {
   return {
     object: "person",
     id: p.id,
-    title: p.displayName,
+    title: p.displayName.trim() || "Person",
     subtitle:
       [p.emails.find((e) => e.primary)?.email, p.primaryAffiliation?.organisationName]
         .filter(Boolean)
         .join(" · ") || null,
+    createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
     values,
     display: {},
     lists: {
@@ -99,8 +104,10 @@ export function organisationToMergeRecord(o: Organisation): MergeRecord {
   return {
     object: "organisation",
     id: o.id,
-    title: o.name,
+    title: o.name.trim() || "Organisation",
     subtitle: o.domains.find((d) => d.primary)?.domain ?? null,
+    createdAt: o.createdAt,
+    updatedAt: o.updatedAt,
     values,
     display: { parentId: o.parentId ? (o.parentName ?? o.parentId) : null },
     lists: {

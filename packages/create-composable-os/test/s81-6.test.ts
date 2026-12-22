@@ -252,6 +252,13 @@ describe("cos deploy with a bespoke menu", () => {
       holds: [{ list: "studio.lesson" }],
     });
     menu.menus.admin = [...(menu.menus.admin ?? []), "lessons"];
+    // A menu in slices files every place in one (stage 86): Lessons is a slice of its own.
+    menu.slices?.push({
+      key: "lessons",
+      label: "Lessons",
+      icon: "graduation-cap",
+      places: ["lessons"],
+    });
     setProduct(dir, [...fixture.packs], menu);
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);

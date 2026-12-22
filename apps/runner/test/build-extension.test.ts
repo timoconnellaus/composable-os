@@ -8,7 +8,7 @@
 // and the builder has no eject. A check that fails is recorded as needing a fix, with its issues,
 // and Publish stays disabled until a later commit passes. A field removed in a later change is
 // hidden on publish, never dropped, and going back reinstalls the earlier commit with its data.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type BuildPreview,
@@ -22,8 +22,9 @@ import {
 } from "@composable-os/core";
 import { type CrmDb, catalogue, tableColumns } from "@composable-os/db";
 import { previewCopyOf } from "@composable-os/db/client-draft";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { extensionHost } from "../src/index.ts";
+import { extensionHost } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { context, createAdmin, db, install, refusal, source, unique } from "./helpers.ts";
 

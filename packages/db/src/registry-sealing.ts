@@ -95,6 +95,8 @@ export const DERIVED_SECRETS: Readonly<Record<string, { purpose: string; version
     SUPPORT_COOKIE_SECRET: { purpose: "support-cookie", version: 1 },
     // Keys the HMAC of a client address for rate limits (ADR 0940): not the staff secret either.
     CLIENT_ADDRESS_SECRET: { purpose: "client-address", version: 1 },
+    // MACs the state a connect flow sends to a provider, which names the client (ADR 1600).
+    CALLBACK_STATE_SECRET: { purpose: "callback-state", version: 1 },
   });
 
 export function isDerivedSecretName(name: unknown): name is string {
@@ -108,8 +110,6 @@ export function isDerivedSecretName(name: unknown): name is string {
 export const GIVEN_SECRET_NAMES: ReadonlySet<string> = new Set([
   "GOOGLE_CLIENT_ID",
   "GOOGLE_CLIENT_SECRET",
-  "CF_ACCESS_TEAM_DOMAIN",
-  "CF_ACCESS_AUD",
   "TYPESAFE_API_KEY",
   "TURNSTILE_SITE_KEY",
   "TURNSTILE_SECRET_KEY",

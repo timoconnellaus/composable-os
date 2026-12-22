@@ -218,8 +218,6 @@ export function toolOperation(
                   ...(ctx.clientAddress ? { clientAddress: ctx.clientAddress } : {}),
                 },
       });
-      // What the run committed in cos-runner is announced with this call's own commit (ADR 1030).
-      if (result.live?.changed?.length) ctx.live?.relay(result.live.changed);
       if (!result.ok) {
         // A read tool in a dry run reached what the dry run does not touch: not run (dry-run.ts).
         if (result.error.code === "runs_on_approval") {

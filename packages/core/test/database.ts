@@ -6,14 +6,15 @@
 // Also: `meterDatabase()`, a handle that counts the statements and round trips a call costs
 // (./database-meter.ts), and `secondDatabase(name)`, a second client's database
 // (./second-database.ts), a second schema beside the file's own.
-import { env } from "cloudflare:workers";
+
 import { CORE_SCHEMA_VERSION, type CrmDb, databaseOf, numberPlaceholders } from "@composable-os/db";
 import { createPostgresCrmDb } from "@composable-os/db/postgres";
 import { copySchema, dropSchemaCopy } from "@composable-os/db/postgres-draft";
+import { env } from "@composable-os/db/testing/env";
 import { buildSchema, createEmptySchema } from "@composable-os/db/testing/postgres-baseline";
 import { CompiledQuery } from "kysely";
 import { type DatabaseMeter, meterPostgres } from "./database-meter.ts";
-import { alsoDrop, db, pool, schema } from "./postgres/schema.ts";
+import { db, pool, schema } from "./postgres/schema.ts";
 import type { RawSql, RawStatement } from "./raw-sql.ts";
 import type {
   SecondDatabase,
@@ -70,8 +71,8 @@ const seconds = new Map<SecondDatabaseName, SecondDatabase>();
 
 /**
  * A second client's database: here a second schema beside the file's own, built from the whole
- * baseline by `ready()` (about as long as the file's own, a few seconds) and dropped with it. One
- * per name and test file.
+ * baseline by `ready()` (a few seconds) and dropped with the file's database. One per name and test
+ * file.
  */
 export function secondDatabase(
   name: SecondDatabaseName,
@@ -89,7 +90,6 @@ export function secondDatabase(
     name: second,
     ready() {
       made ??= (async () => {
-        alsoDrop(second);
         const url = env.HYPERDRIVE.connectionString;
         if (options.empty) await createEmptySchema(url, second);
         else await buildSchema(url, second, { schemaVersion: CORE_SCHEMA_VERSION });
@@ -97,7 +97,6 @@ export function secondDatabase(
       return made;
     },
     async copyOfRun() {
-      alsoDrop(second);
       const copied = await copySchema(pool, schema, second);
       return { filledAt: copied.filledAt, method: "copy" };
     },

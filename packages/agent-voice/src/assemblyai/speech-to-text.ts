@@ -3,13 +3,14 @@
 //
 // Barge-in is "the first transcribed word" (ADR 0349, decision 7), so `onSpeechStart` fires on a
 // turn's first word, not on AssemblyAI's voice-activity `SpeechStarted`, which a cough also trips.
-import type { TranscriberSessionOptions } from "agents/voice/types";
+
 import {
   INPUT_BYTES_PER_SECOND,
   type SpeechToText,
   type SpeechToTextSession,
   type SpeechUsage,
 } from "../providers.ts";
+import type { TranscriberSessionOptions } from "../vendor/types.ts";
 import { openProviderSocket, type ProviderSocket, type SocketOpener } from "./socket.ts";
 
 const DEFAULT_HOST = "streaming.assemblyai.com";

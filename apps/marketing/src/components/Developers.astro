@@ -1,6 +1,6 @@
 ---
 // The toolkit, for developers and agencies: the second part of the offer, kept to one section.
-// The commands match docs/deploying.md ("A company's own product"), docs/importing.md (the import
+// The commands match docs/deploying.md ("A client repo"), docs/importing.md (the import
 // commands) and the start-client-app, add-block and import-content skills. Update them together.
 import { REPO_URL } from "../links.ts";
 import Icon from "./Icon.astro";
@@ -9,7 +9,7 @@ import Text from "./Text.astro";
 const checks = [
   "Source available, free to self-host",
   "Skills that teach your coding agent to write extensions",
-  "Workers and R2 on Cloudflare and a Postgres database, with no servers to manage",
+  "Extension code runs in a sandbox with no network access",
 ];
 
 // One line each; a "#" line is a comment. Each is its own block, so on a phone a long command
@@ -20,10 +20,9 @@ const lines = [
   'npm create composable-os harbour -- --label "Harbour Roasters"',
   "cd harbour",
   "pnpm cos add web-sign-in",
-  "pnpm cos deploy",
-  "# the host and the web app, in a Cloudflare account",
+  "# a sign-in page for its customers, copied into the repository to restyle",
   "pnpm cos content import ./old-blog --host https://admin.example.com",
-  "# posts and pictures from the old blog; cos courses import, cos subscriptions offers import, cos rostering import and cos programs import do the same for courses, subscribers, the roster and training programs",
+  "# posts and pictures from the old blog; cos courses import, cos subscriptions offers import and cos rostering import do the same for courses, subscribers and the roster",
 ];
 ---
 
@@ -34,7 +33,7 @@ const lines = [
       <h2 id="developers-title">Or build on it yourself.</h2>
       <p class="lead">
         Composable OS is the same toolkit we use. Start a client product from the template, choose
-        its packs, and deploy it to a Cloudflare account with a Postgres database.
+        its packs, and add the screens it needs.
       </p>
       <ul class="checks">
         {

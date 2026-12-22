@@ -333,7 +333,7 @@
     },
     {
       "name": "capacity.get",
-      "description": "How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. Read-only; claims nothing.",
+      "description": "How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. A record something can wait for (a class) also says how many wait, never who, and when its waitlist stops moving people in, and until when a place taken now may be cancelled in time. With show exact, outsiders are also told how many places it has. Read-only; claims nothing.",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -419,6 +419,34 @@
                 "type": "null"
               }
             ]
+          },
+          "waitlist": {
+            "description": "Only on a record something can wait for (a class whose bookings have a waitlist)",
+            "type": "object",
+            "properties": {
+              "waiting": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many wait for a place (never who)"
+              },
+              "closesAt": {
+                "description": "When the waitlist stops moving people in (ISO 8601); null when it cannot be worked out",
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["waiting", "closesAt"],
+            "additionalProperties": false
+          },
+          "requests": {
+            "description": "Only when what takes the places declares requests (a booking's cancel): until when each, made by one holding a place, enters its first state (cancelled in time), ISO 8601; null when that has no end or cannot be worked out",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": ["string", "null"]
+            }
           }
         },
         "required": ["object", "id", "status"],
@@ -8075,7 +8103,7 @@
     },
     {
       "name": "x.bookings.classGet",
-      "description": "One scheduled class of the timetable: its name, class type, start and end in its own time zone, coach, room, notes for members and how many places are left. Not found once it is not scheduled. Never who is booked. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "One scheduled class of the timetable: its name, class type, start and end in its own time zone, coach, room, notes for members, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Not found once it is not scheduled. Never who is booked. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -8191,10 +8219,43 @@
                   "available": {
                     "description": "Places left; null when unlimited",
                     "type": ["number", "null"]
+                  },
+                  "places": {
+                    "description": "How many places the class has; null when unlimited",
+                    "type": ["number", "null"]
                   }
                 },
                 "required": ["status"],
                 "additionalProperties": false
+              },
+              "waitlist": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "waiting": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "How many wait for a place (never who)"
+                      },
+                      "closesAt": {
+                        "description": "When the waitlist stops moving people in (ISO 8601); null when not known",
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["waiting", "closesAt"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The class's waitlist, as the host tells anyone; null when the host gave none"
+              },
+              "cancelBy": {
+                "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
+                "type": ["string", "null"]
               }
             },
             "required": [
@@ -8207,7 +8268,9 @@
               "room",
               "staffMember",
               "notes",
-              "places"
+              "places",
+              "waitlist",
+              "cancelBy"
             ],
             "additionalProperties": false
           }
@@ -8387,7 +8450,7 @@
     },
     {
       "name": "x.bookings.mine",
-      "description": "The signed-in member's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, coach, room, whether it still runs). With personId, a child's the gym linked to them instead (see family). Only their own and their children's bookings exist here. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "The signed-in member's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, coach, room, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late). With personId, a child's the gym linked to them instead (see family). Only their own and their children's bookings exist here. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -8443,6 +8506,14 @@
                 "holderId": {
                   "type": ["string", "null"]
                 },
+                "bookedAt": {
+                  "description": "When the booking was made (ISO 8601)",
+                  "type": ["string", "null"]
+                },
+                "cancelBy": {
+                  "description": "While booked: until when a cancel is in time and gives the class back (ISO 8601), as the host says; null once a cancel would be late, or when not booked",
+                  "type": ["string", "null"]
+                },
                 "dropInOrderId": {
                   "description": "A drop-in's order (pending: pay it with order.checkout); null otherwise",
                   "type": ["string", "null"]
@@ -8480,6 +8551,8 @@
                 "state",
                 "position",
                 "holderId",
+                "bookedAt",
+                "cancelBy",
                 "dropInOrderId",
                 "classId",
                 "title",
@@ -8502,7 +8575,7 @@
     },
     {
       "name": "x.bookings.timetable",
-      "description": "The gym's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, coach, room, notes for members and how many places are left. Filter by class type or coach. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the gym books it) are the host's: book answers with them. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "The gym's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, coach, room, notes for members, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Filter by class type or coach. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the gym books it) are the host's: book answers with them. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -8654,10 +8727,43 @@
                     "available": {
                       "description": "Places left; null when unlimited",
                       "type": ["number", "null"]
+                    },
+                    "places": {
+                      "description": "How many places the class has; null when unlimited",
+                      "type": ["number", "null"]
                     }
                   },
                   "required": ["status"],
                   "additionalProperties": false
+                },
+                "waitlist": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "waiting": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "How many wait for a place (never who)"
+                        },
+                        "closesAt": {
+                          "description": "When the waitlist stops moving people in (ISO 8601); null when not known",
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["waiting", "closesAt"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The class's waitlist, as the host tells anyone; null when the host gave none"
+                },
+                "cancelBy": {
+                  "description": "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late.",
+                  "type": ["string", "null"]
                 }
               },
               "required": [
@@ -8670,7 +8776,9 @@
                 "room",
                 "staffMember",
                 "notes",
-                "places"
+                "places",
+                "waitlist",
+                "cancelBy"
               ],
               "additionalProperties": false
             }
@@ -9646,7 +9754,7 @@
     },
     {
       "name": "x.equipment.reportFaultAsMember",
-      "description": "Report a problem with a piece of equipment, as a signed-in member: which item (one the business lists for members), what is wrong and how bad (safety_risk, not_working, worn). Do not describe an injury: tell a member of staff. The staff are told at once and look at it; nothing is taken out of use by a member's report. One open report per member per item: reporting the same item again while staff have not closed the first answers with it (alreadyReported). An item that is not listed, or not there, is not found. Your reports and their state are in My reports (my.list of equipment.fault). (Extension tool from Equipment 0.1.0.)",
+      "description": "Report a problem with a piece of equipment, as a signed-in member: which item (one the business lists for members), what is wrong and how bad (safety_risk, not_working, worn). Do not describe an injury: tell a member of staff. The staff are told at once and look at it; nothing is taken out of use by a member's report. One open report per member per item: reporting the same item again while staff have not closed the first answers with it (alreadyReported). An item that is not listed, or not there, is not found. Your reports and their state are in My reports (my.list of equipment.fault). (Extension tool from Equipment 0.2.0.)",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -10534,7 +10642,7 @@
     },
     {
       "name": "x.programs.classToday",
-      "description": "A class type's sessions on a date (default today, UTC), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. Notes for coaches only are left out for members. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A class type's sessions on a date (default today, UTC), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId: that one class's), with the classes whose number the week lacks in `missing`; a member, who does not read the timetable, gets every session of the week. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -10549,6 +10657,12 @@
           "date": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "seriesId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "One weekly class (bookings.series): the session it runs"
           }
         },
         "required": ["classTypeId"],
@@ -10576,6 +10690,14 @@
                 },
                 "week": {
                   "type": ["number", "null"]
+                },
+                "number": {
+                  "description": "Session 1, 2, 3 of its assignment, in order (stage 93 step 19); of its week when weekly",
+                  "type": ["number", "null"]
+                },
+                "weekly": {
+                  "type": "boolean",
+                  "description": "A queued class program's session (stage 93 step 20): run on any day of its week; its sets are logged with the class's date"
                 },
                 "day": {
                   "type": ["number", "null"]
@@ -10673,6 +10795,17 @@
                     "required": ["id", "name", "video", "cues", "measure", "last"],
                     "additionalProperties": false
                   }
+                },
+                "label": {
+                  "type": "string",
+                  "description": "How a person reads it: Handstands 1 · Press day, or Bodyweight for one a week"
+                },
+                "series": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The weekly classes (bookings.series) that run it that day; empty when not known (a member, or a session dated by weekday)"
                 }
               },
               "required": [
@@ -10690,13 +10823,35 @@
                 "focus",
                 "state",
                 "plan",
-                "exercises"
+                "exercises",
+                "label",
+                "series"
               ],
               "additionalProperties": false
             }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seriesId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": ["string", "null"]
+                },
+                "number": {
+                  "type": "number"
+                }
+              },
+              "required": ["seriesId", "title", "number"],
+              "additionalProperties": false
+            },
+            "description": "Weekly classes that day whose session number the week does not have: they run none"
           }
         },
-        "required": ["date", "sessions"],
+        "required": ["date", "sessions", "missing"],
         "additionalProperties": false
       },
       "invalidates": [],
@@ -10770,6 +10925,14 @@
                 "level": {
                   "type": ["number", "null"]
                 },
+                "progression": {
+                  "description": "An item naming a progression: which one",
+                  "type": ["string", "null"]
+                },
+                "progressionLevel": {
+                  "description": "The progression's level the set was done at",
+                  "type": ["number", "null"]
+                },
                 "target": {
                   "type": "object",
                   "properties": {
@@ -10828,6 +10991,8 @@
                 "exercise",
                 "setNumber",
                 "level",
+                "progression",
+                "progressionLevel",
                 "target",
                 "actual",
                 "rpe",
@@ -10870,6 +11035,309 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.levelMove",
+      "description": "Move a person up one level on a progression, or down one. A member moves only their own: up one, or back down one to undo their own last move up. A coach moves anyone's up or down one (x.programs.levelSet sets any level). The starting level is the coach's to set: with none set, nobody moves it. Writes a move the coaches see. Returns the position. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "progressionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "direction": {
+            "type": "string",
+            "enum": ["up", "down"]
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          }
+        },
+        "required": ["progressionId", "direction"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "progressionId": {
+            "type": "string"
+          },
+          "progressionName": {
+            "type": ["string", "null"]
+          },
+          "level": {
+            "type": "number"
+          },
+          "levels": {
+            "type": "number",
+            "description": "How many levels the progression has"
+          },
+          "exerciseId": {
+            "description": "The bank exercise at this level",
+            "type": ["string", "null"]
+          },
+          "changedByName": {
+            "type": ["string", "null"]
+          },
+          "changedAt": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": [
+          "progressionId",
+          "progressionName",
+          "level",
+          "levels",
+          "exerciseId",
+          "changedByName",
+          "changedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levels",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.levelPick",
+      "description": "Pick a starting level on a progression, from its levels' videos and standards (read with x.programs.levels and the bank): once, only on a progression an online program assigned to the person names, and only where that program has each person pick. A level already set is moved with x.programs.levelMove. Writes a move. Returns the position. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "progressionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          }
+        },
+        "required": ["progressionId", "level"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "progressionId": {
+            "type": "string"
+          },
+          "progressionName": {
+            "type": ["string", "null"]
+          },
+          "level": {
+            "type": "number"
+          },
+          "levels": {
+            "type": "number",
+            "description": "How many levels the progression has"
+          },
+          "exerciseId": {
+            "description": "The bank exercise at this level",
+            "type": ["string", "null"]
+          },
+          "changedByName": {
+            "type": ["string", "null"]
+          },
+          "changedAt": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": [
+          "progressionId",
+          "progressionName",
+          "level",
+          "levels",
+          "exerciseId",
+          "changedByName",
+          "changedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levels",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.levels",
+      "description": "A person's levels on their progressions, each with its history of moves, newest first. A member reads their own; staff name the person. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          },
+          "progressionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "progressionId": {
+                  "type": "string"
+                },
+                "progressionName": {
+                  "type": ["string", "null"]
+                },
+                "level": {
+                  "type": "number"
+                },
+                "levels": {
+                  "type": "number",
+                  "description": "How many levels the progression has"
+                },
+                "exerciseId": {
+                  "description": "The bank exercise at this level",
+                  "type": ["string", "null"]
+                },
+                "changedByName": {
+                  "type": ["string", "null"]
+                },
+                "changedAt": {
+                  "type": ["string", "null"]
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "progressionId": {
+                        "type": ["string", "null"]
+                      },
+                      "from": {
+                        "type": ["number", "null"]
+                      },
+                      "to": {
+                        "type": ["number", "null"]
+                      },
+                      "byName": {
+                        "type": ["string", "null"]
+                      },
+                      "byRole": {
+                        "type": ["string", "null"]
+                      },
+                      "reason": {
+                        "type": ["string", "null"]
+                      },
+                      "note": {
+                        "type": ["string", "null"]
+                      },
+                      "at": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "progressionId",
+                      "from",
+                      "to",
+                      "byName",
+                      "byRole",
+                      "reason",
+                      "note",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "progressionId",
+                "progressionName",
+                "level",
+                "levels",
+                "exerciseId",
+                "changedByName",
+                "changedAt",
+                "moves"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["positions"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.logAdd",
       "description": "Log one set done on a session: the item (A1), the exercise when the item has more than one, the level taken when it has levels, which set (1, 2, …), what was done (reps, seconds, load) and how hard it felt (RPE). The target is taken from the session's plan, and who recorded it is the caller. A member logs on their own sessions and their class types'; a coach logs for a client (on a class session, naming them). Nobody logs on a session that is not theirs. A set already logged (a retried save, a second device) is not logged twice: its numbers and effort become these, and its note is kept unless one is given. Returns the set. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
@@ -10897,6 +11365,12 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 5
+          },
+          "progressionLevel": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "An item naming a progression: the level done, when not the person's own (default)"
           },
           "setNumber": {
             "type": "integer",
@@ -10940,6 +11414,11 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Staff: the person. A member is always themselves."
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "A queued class session (weekly): the class's date, in the session's week (default today)"
           }
         },
         "required": ["sessionId", "item", "setNumber", "actual"],
@@ -10961,6 +11440,14 @@
             "type": ["number", "null"]
           },
           "level": {
+            "type": ["number", "null"]
+          },
+          "progression": {
+            "description": "An item naming a progression: which one",
+            "type": ["string", "null"]
+          },
+          "progressionLevel": {
+            "description": "The progression's level the set was done at",
             "type": ["number", "null"]
           },
           "target": {
@@ -11018,6 +11505,8 @@
           "exercise",
           "setNumber",
           "level",
+          "progression",
+          "progressionLevel",
           "target",
           "actual",
           "rpe",
@@ -11045,6 +11534,7 @@
         "my.list",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.today"
@@ -11125,6 +11615,7 @@
         "my.list",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.today"
@@ -11206,6 +11697,14 @@
           "level": {
             "type": ["number", "null"]
           },
+          "progression": {
+            "description": "An item naming a progression: which one",
+            "type": ["string", "null"]
+          },
+          "progressionLevel": {
+            "description": "The progression's level the set was done at",
+            "type": ["number", "null"]
+          },
           "target": {
             "type": "object",
             "properties": {
@@ -11261,6 +11760,8 @@
           "exercise",
           "setNumber",
           "level",
+          "progression",
+          "progressionLevel",
           "target",
           "actual",
           "rpe",
@@ -11288,6 +11789,7 @@
         "my.list",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.today"
@@ -11446,6 +11948,14 @@
               "week": {
                 "type": ["number", "null"]
               },
+              "number": {
+                "description": "Session 1, 2, 3 of its assignment, in order (stage 93 step 19); of its week when weekly",
+                "type": ["number", "null"]
+              },
+              "weekly": {
+                "type": "boolean",
+                "description": "A queued class program's session (stage 93 step 20): run on any day of its week; its sets are logged with the class's date"
+              },
               "day": {
                 "type": ["number", "null"]
               },
@@ -11529,6 +12039,7 @@
         "my.list",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.today"
@@ -11554,6 +12065,11 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Staff: the person. A member is always themselves."
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "A queued class session (weekly): the class's date, whose sets are read"
           }
         },
         "required": ["sessionId"],
@@ -11576,6 +12092,14 @@
               },
               "week": {
                 "type": ["number", "null"]
+              },
+              "number": {
+                "description": "Session 1, 2, 3 of its assignment, in order (stage 93 step 19); of its week when weekly",
+                "type": ["number", "null"]
+              },
+              "weekly": {
+                "type": "boolean",
+                "description": "A queued class program's session (stage 93 step 20): run on any day of its week; its sets are logged with the class's date"
               },
               "day": {
                 "type": ["number", "null"]
@@ -11713,6 +12237,14 @@
                 "level": {
                   "type": ["number", "null"]
                 },
+                "progression": {
+                  "description": "An item naming a progression: which one",
+                  "type": ["string", "null"]
+                },
+                "progressionLevel": {
+                  "description": "The progression's level the set was done at",
+                  "type": ["number", "null"]
+                },
                 "target": {
                   "type": "object",
                   "properties": {
@@ -11768,6 +12300,8 @@
                 "exercise",
                 "setNumber",
                 "level",
+                "progression",
+                "progressionLevel",
                 "target",
                 "actual",
                 "rpe",
@@ -11788,7 +12322,7 @@
     },
     {
       "name": "x.programs.today",
-      "description": "A person's own sessions on a date (default today, UTC: pass the person's local date), each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A person's own sessions on a date (default today, UTC: pass the person's local date); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -11830,6 +12364,14 @@
                 },
                 "week": {
                   "type": ["number", "null"]
+                },
+                "number": {
+                  "description": "Session 1, 2, 3 of its assignment, in order (stage 93 step 19); of its week when weekly",
+                  "type": ["number", "null"]
+                },
+                "weekly": {
+                  "type": "boolean",
+                  "description": "A queued class program's session (stage 93 step 20): run on any day of its week; its sets are logged with the class's date"
                 },
                 "day": {
                   "type": ["number", "null"]
@@ -11948,6 +12490,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "coachName": {
+            "type": "string"
           }
         },
         "required": ["date", "sessions"],

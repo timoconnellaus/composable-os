@@ -98,5 +98,5 @@ export function MySubscriptions<S extends AccountSubscription>({
 
 const styles = StyleSheet.create({
   part: { gap: theme.space.md },
-  body: { fontSize: theme.font.body, color: theme.color.text },
+  body: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
 });

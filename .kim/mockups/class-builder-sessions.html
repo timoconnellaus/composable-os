@@ -1,0 +1,60 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#0e0e10;color:#f2f2f2;min-height:100%}
+.app{display:flex;min-height:100vh}
+.main{flex:1;max-width:760px;margin:0 auto;padding:20px 16px 60px}
+.title{font-size:13px;color:#8a8a92;margin-bottom:4px}
+h1{font-size:22px;font-weight:700}
+.blk{display:flex;align-items:baseline;gap:10px;margin:22px 0 10px}
+.blk .L{font-weight:800;font-size:18px;color:#5aa9ff}
+.blk .n{font-weight:700;font-size:16px}
+.blk .r{margin-left:auto;font-size:13px;color:#8a8a92}
+.ex{background:#1b1b1f;border-radius:14px;padding:14px;margin-bottom:10px}
+.exh{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.av{width:36px;height:36px;border-radius:50%;background:#2a2a31;display:grid;place-items:center;font-size:12px;color:#5aa9ff;font-weight:700;flex:none}
+.nm{color:#5aa9ff;font-weight:600;font-size:15px}
+.mt{font-size:12.5px;color:#8a8a92}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{color:#7d7d86;font-weight:500;text-align:left;padding:4px 0;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+td{padding:8px 0;border-top:1px solid #26262c}
+.lv{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#5aa9ff;color:#0b1a2b;font-weight:700;font-size:12px}
+.add{color:#5aa9ff;font-size:14px;font-weight:600;padding:10px 0}
+.pill{border-radius:999px;padding:7px 14px;font-size:14px;color:#c9c9d1;background:#1b1b1f;white-space:nowrap;cursor:pointer}
+.pill.on{background:#5aa9ff;color:#0b1a2b;font-weight:600}
+.row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.note{font-size:12px;color:#8a8a92;margin-top:28px;border-top:1px solid #222;padding-top:12px;line-height:1.5}
+@media(max-width:700px){.rail{display:none!important}}
+
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(500px,1fr));gap:22px;margin-top:16px;align-items:start}
+.sc{font-size:11px;color:#6d6d76;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+.f{background:#0e0e10;border:1px solid #1f1f24;border-radius:14px;padding:14px;position:relative;min-height:250px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:5px 14px 5px 5px;background:#1b1b1f;color:#c9c9d1;font-size:14px;white-space:nowrap}
+.sp b{width:24px;height:24px;border-radius:50%;background:#2a2a31;display:grid;place-items:center;font-size:12px;color:#d6d6dc}
+.sp.on{background:#5aa9ff;color:#0b1a2b;font-weight:600}.sp.on b{background:#0b1a2b;color:#5aa9ff}
+.sp.plus{padding:6px 12px;color:#5aa9ff}
+.sp.ghost{opacity:.35;outline:1px dashed #5aa9ff}
+.sp.lift{transform:rotate(-3deg) translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.5)}
+.sp input{background:transparent;border:0;outline:0;color:#0b1a2b;font:inherit;font-weight:600;width:52px}
+.sp input::placeholder{color:#2b4c70}
+.caret{display:inline-block;width:1.5px;height:15px;background:#0b1a2b;vertical-align:-2px;animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+.pop{position:absolute;z-index:4;background:#26262c;border:1px solid #33333b;border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.5);min-width:180px}
+.pop div{padding:8px 10px;border-radius:7px;font-size:13.5px;color:#d6d6dc}.pop div.red{color:#ff6b6b}.pop div.hr{height:1px;padding:0;margin:4px 6px;background:#33333b}
+.empty{margin-top:26px;display:flex;gap:18px;align-items:center}
+.empty .add{padding:0}
+.ghostbtn{font-size:14px;color:#9a9aa3;display:inline-flex;gap:6px;align-items:center}
+.toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#2c2c33;border-radius:10px;padding:10px 14px;font-size:13.5px;display:flex;gap:18px;box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:nowrap}
+.toast b{color:#5aa9ff;font-weight:600}
+.wu{background:#16161a;border:1px solid #232329;border-radius:14px;padding:11px 14px;margin-top:18px;display:flex;align-items:center;gap:10px}
+.wu .ic{width:28px;height:28px;border-radius:50%;background:#222227;display:grid;place-items:center;color:#9a9aa3}
+.wu .t{font-weight:600;font-size:14.5px}.wu .m{font-size:12.5px;color:#7d7d86}
+.wu .lnk{color:#5aa9ff;margin-left:5px;vertical-align:-1px}
+.wl{margin:8px 0 0 52px;font-size:13.5px;color:#c9c9d1;line-height:2}
+.wl span{color:#7d7d86;margin-left:8px}
+.blk{margin:18px 0 8px}
+.mini{background:#1b1b1f;border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.mini .av{width:30px;height:30px;font-size:11px}
+.mini .big{margin-left:auto;font-weight:700}
+</style></head>
+<body><div class="wrap"><h1>Sessions</h1><div class="grid"><div><div class="sc">Adding a session</div><div class="f" data-name="Adding a session" style=""><div class="row"><span class="sp"><b>1</b>Press day</span><span class="sp"><b>2</b>Balance day</span><span class="sp"><b>3</b>Press day 2</span><span class="sp on"><b>4</b><span class="caret"></span><input placeholder="Name"></span></div><h1 style="margin-top:22px;font-size:20px">Week 1 · Session 4</h1><div class="empty"><span class="add">+ Block</span><span class="ghostbtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Copy a session</span></div></div></div><div><div class="sc">Session menu (right-click or long-press a pill)</div><div class="f" data-name="Session menu (right-click or long-press a pill)" style=""><div class="row"><span class="sp"><b>1</b>Press day</span><span class="sp on"><b>2</b>Balance day</span><span class="sp"><b>3</b>Press day 2</span><span class="sp plus">+</span></div><div class="pop" style="left:150px;top:56px"><div>Rename</div><div>Duplicate</div><div>Copy to another week</div><div class="hr"></div><div class="red">Delete</div></div></div></div><div><div class="sc">Dragging to reorder</div><div class="f" data-name="Dragging to reorder" style=""><div class="row"><span class="sp"><b>1</b>Press day</span><span class="sp ghost"><b>2</b>Press day 2</span><span class="sp"><b>3</b>Balance day</span><span class="sp plus">+</span></div><div class="row" style="position:absolute;left:300px;top:44px"><span class="sp on lift"><b>2</b>Press day 2</span></div></div></div><div><div class="sc">Deleted, with undo</div><div class="f" data-name="Deleted, with undo" style=""><div class="row"><span class="sp on"><b>1</b>Press day</span><span class="sp"><b>2</b>Balance day</span><span class="sp plus">+</span></div><div class="toast">Session 3 deleted<b>Undo</b></div></div></div><div><div class="sc">Warm-up, folded</div><div class="f" data-name="Warm-up, folded" style=""><div class="row"><span class="sp on"><b>1</b>Press day</span><span class="sp"><b>2</b>Balance day</span><span class="sp"><b>3</b>Press day 2</span><span class="sp plus">+</span></div><div class="wu"><div class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 3"/></svg></div><div><div class="t">Warm-up<span class="lnk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span></div><div class="m">8 min · 5 exercises</div></div></div><div class="blk"><span class="L">A</span><span class="n">Press</span><span class="r">4 rounds</span></div><div class="mini"><div class="av">A1</div><div class="nm">Press to handstand</div><span class="big"></span></div><div class="mini"><div class="av">A2</div><div class="nm">Compression lift</div><span class="big">8</span></div></div></div><div><div class="sc">Warm-up, open</div><div class="f" data-name="Warm-up, open" style=""><div class="row"><span class="sp on"><b>1</b>Press day</span><span class="sp"><b>2</b>Balance day</span><span class="sp"><b>3</b>Press day 2</span><span class="sp plus">+</span></div><div class="wu" style="flex-wrap:wrap"><div class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 3"/></svg></div><div><div class="t">Warm-up<span class="lnk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span></div><div class="m">8 min · 5 exercises</div></div><div class="wl" style="flex-basis:100%;margin:6px 0 0 38px">Wrist circles<span>0:30</span><br>Cat cow<span>8</span><br>Scap push-ups<span>10</span><br>Hollow hold<span>0:20</span><br>Wall plank<span>0:30</span></div></div></div></div></div></div></body></html>

@@ -15,6 +15,10 @@ declare module "virtual:cos-screens" {
       }>
     >
   >;
+  /** The screens that draw their own page header (`<pack>/<screen>`): the page draws none. */
+  export const OWN_HEADER: readonly string[];
+  /** Each screen's page width as its pack's manifest gives it, by `<pack>/<screen>` (ADR 1316). */
+  export const SCREEN_WIDTHS: Readonly<Record<string, "wide" | "standard" | "narrow">>;
   /** Every pack's hooks factory by pack id, for the development page (`/blocks`). */
   export const PACK_HOOKS: Readonly<
     Record<
@@ -44,4 +48,11 @@ declare module "node:async_hooks" {
     getStore(): T | undefined;
     run<R>(store: T, callback: () => R): R;
   }
+}
+
+// The runner, called in process (stage 68 step 7, src/server/runner.ts): the Node host binds the
+// runner's entry itself as RUNNER, in place of the service binding. On the generated base, so the
+// Workers test pool's `env` (Cloudflare.Env) has it too until the suites move (step 11).
+interface __BaseEnv_Env {
+  RUNNER: import("@composable-os/runner/rpc").RunnerRpc;
 }

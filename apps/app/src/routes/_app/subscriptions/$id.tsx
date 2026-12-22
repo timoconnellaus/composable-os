@@ -50,7 +50,10 @@ import { formatDate, formatDateTime } from "#/lib/format";
 import { formatMoney } from "#/lib/money";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/subscriptions/$id")({ component: SubscriptionPage });
+export const Route = createFileRoute("/_app/subscriptions/$id")({
+  staticData: { pageWidth: "standard" },
+  component: SubscriptionPage,
+});
 
 type SubscriptionData = CoreOutput<"subscription.get">;
 
@@ -63,14 +66,14 @@ function SubscriptionPage() {
   const back = { to: "/subscriptions", label: "Subscriptions" } as const;
   if (sub.isPending) {
     return (
-      <PageLayout title="Subscription" width="lg" back={back}>
+      <PageLayout title="Subscription" back={back}>
         <Skeleton className="h-40" aria-busy="true" />
       </PageLayout>
     );
   }
   if (sub.isError) {
     return (
-      <PageLayout title="Subscription" width="lg" back={back}>
+      <PageLayout title="Subscription" back={back}>
         <ErrorState
           title="Could not load this subscription"
           error={sub.error}
@@ -84,7 +87,6 @@ function SubscriptionPage() {
     <PageLayout
       title={s.planTitle}
       titleAddon={<SubscriptionStateBadge state={s.state} testId="subscription-state" />}
-      width="lg"
       back={back}
       actions={<SubscriptionActions subscription={s} />}
     >

@@ -52,7 +52,12 @@ export function YourFamily({ account }: { account: Pick<AccountHooks, "useFamily
 
 const styles = StyleSheet.create({
   part: { gap: theme.space.sm },
-  heading: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.text },
-  body: { fontSize: theme.font.body, color: theme.color.text },
-  muted: { fontSize: theme.font.body, color: theme.color.muted },
+  heading: {
+    fontSize: theme.font.body,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  body: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
+  muted: { fontSize: theme.font.body, color: theme.color.muted, fontFamily: theme.font.family },
 });

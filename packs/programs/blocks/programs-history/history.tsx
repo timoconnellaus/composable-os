@@ -6,6 +6,7 @@
 // It holds no rules: which sessions are the person's, the sets on each and what a correction may
 // change are the host's (the seam for a member, `x.programs.logUpdate` for both: the numbers done,
 // effort and the note, never the target, the exercise or who recorded it).
+import { formatDay } from "@composable-os/client";
 import {
   correctionOf,
   describeDone,
@@ -57,19 +58,19 @@ export function SessionHistory({
           <li key={s.id} className="grid gap-2" data-testid="past-session">
             <Button
               variant={open === s.id ? "default" : "outline"}
-              className="h-auto justify-between gap-3 py-2 text-left"
+              className="h-auto justify-between gap-3 py-2 text-left whitespace-normal"
               aria-expanded={open === s.id}
               onClick={() => setOpen(open === s.id ? null : s.id)}
             >
-              <span className="grid">
+              <span className="grid min-w-0">
                 <span className="font-medium">{s.name ?? "Session"}</span>
                 <span className="text-xs opacity-80">
-                  {[s.date, s.programTitle, s.state === "skipped" ? "skipped" : null]
+                  {[formatDay(s.date), s.programTitle, s.state === "skipped" ? "skipped" : null]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
               </span>
-              <span className="text-sm tabular-nums" data-testid="sets-done">
+              <span className="shrink-0 text-sm tabular-nums" data-testid="sets-done">
                 {s.setsDone} of {s.setsPlanned} sets
               </span>
             </Button>
@@ -124,7 +125,9 @@ function PastSession({
       <CardHeader>
         <CardTitle>{session.name}</CardTitle>
         <CardDescription>
-          {[session.programTitle, session.date, session.focus].filter(Boolean).join(" · ")}
+          {[session.programTitle, formatDay(session.date), session.focus]
+            .filter(Boolean)
+            .join(" · ")}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -151,7 +154,11 @@ function PastSession({
                 <LoggedRow
                   programs={programs}
                   set={s.logged}
-                  timed={s.target ? s.target.kind !== "reps" : s.logged.actual.seconds !== null}
+                  timed={
+                    s.target
+                      ? s.target.kind === "time" || s.target.kind === "hold"
+                      : s.logged.actual.seconds !== null
+                  }
                   onCorrected={() => detail.refetch?.()}
                 />
               ) : (

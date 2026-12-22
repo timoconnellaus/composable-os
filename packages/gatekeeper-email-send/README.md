@@ -1,32 +1,31 @@
 # @composable-os/gatekeeper-email-send
 
-Worker `cos-gatekeeper-email-send`: an outbound gatekeeper that sends email through
-[Cloudflare Email Service](https://developers.cloudflare.com/email-service/). It is ours, not
-vendored. It is built on `@composable-os/gatekeeper-kit` and implements the Cloudflare OS gatekeeper interface
-(`@composable-os/gatekeeper-interface`). Every email is an approval-queue action, and nothing is sent until
-the host applies that action. See `docs/stages/06-integrations.md`, "Own outbound gatekeepers".
+The outbound email gatekeeper's rules: email through
+[Amazon SES](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html) in Sydney
+(stage 71, ADR 1310 decision 22). It is ours, not vendored. Every email is an approval-queue
+action, and nothing is sent until the host applies that action. See
+`docs/stages/06-integrations.md`, "Own outbound gatekeepers".
+
+Since stage 73 step 6 it is a module of the connections process
+(`apps/runner/src/connections/modules/email-send.ts`, ADR 1310 decision 17), not a Worker: the
+`cos-gatekeeper-email-send` Worker, its `EmailSendGatekeeper` Durable Object and its Workers tests
+are deleted (the tests are ported to `apps/runner/test/email-send-module-*.test.ts`). This package
+keeps the message's shape, the sender's domain, consent and stop links, the calendar file, the
+agreement's copy, the SES transport, the configurator and the types, with no Worker imports.
 
 ## Shape
 
-| Piece | Name |
-| --- | --- |
-| Vendor entrypoint (default export) | `GatekeeperVendor` |
-| Account entrypoint (from `createAccount()`) | `EmailSendAccount` |
-| Verifier entrypoint | `EmailSendVerifier`, which admits everyone |
-| Facet (Durable Object class, reached through `ctx.exports`) | `EmailSendGatekeeper` |
-| Migration | `v1`: `new_sqlite_classes: ["EmailSendGatekeeper"]` |
-
-- **Vendor**: `describe()` returns display name "Email sending" with `autoProvisionsAccount: true`.
-  `createAccount()` mints an account with no OAuth, and `connectAccount()` throws.
+- **Vendor**: display name "Email sending", auto-provisioned (no connect flow).
 - **Resource**: one grantable type, **Sender address**, with URL pattern
   `email-send://sender/:address`. The address is URL-encoded, e.g.
-  `email-send://sender/crm%40example.com`. `getGatekeeperClassFor()` refuses a sender whose domain
-  is not in `ALLOWED_SENDER_DOMAINS`.
-- **Configurator**: `startResourceConfigurator()` returns a minimal fallback iframe plus a `ui`
-  capability with `allowedDomains(): Promise<string[]>`. The CRM renders the spec module
-  `@composable-os/gatekeeper-email-send/configurator/sender` (`src/configurator/sender-configurator-ui.tsx`,
-  written against `@composable-os/gatekeeper-configurator-ui`): a text input for the address, whose
-  `resourceUrl` builds the URL above.
+  `email-send://sender/crm%40example.com`. A sender is allowed on a host of one business when its
+  domain is in `ALLOWED_SENDER_DOMAINS`; on a host of many, only on the client's own verified
+  sender domains (`COS_SENDER_DOMAINS` in the client's environment), checked at bind, send and
+  apply.
+- **Configurator**: the spec module `@composable-os/gatekeeper-email-send/configurator/sender`
+  (`src/configurator/sender-configurator-ui.tsx`, written against
+  `@composable-os/gatekeeper-configurator-ui`): a text input for the address, whose `resourceUrl`
+  builds the URL above, and the allowed domains from the gatekeeper.
 
 ## Session API (`EmailSendSession`, types in `src/types.d.ts`)
 
@@ -56,7 +55,7 @@ one of the host's own, and not mail only to colleagues), the gatekeeper asks the
 who) and refuses with `recipient_stopped` when nobody is left. A send with a purpose takes `to`
 only; each recipient gets their own copy, ending with their own stop link. The journal keeps only
 who gets one: the host makes the links when it applies the send (`applyStoppable(action, links)`,
-a facet method beside `applyAction`), they are held only while it is sent, and a stoppable send
+a gatekeeper method beside `apply`), they are held only while it is sent, and a stoppable send
 applied without them is refused. They are never in the approval's words, `listSent()` or the
 receipt. A queue that cannot answer (an older host) still has the host's own check at submit,
 but a send with a purpose is refused there, as its stop links cannot be made.
@@ -81,7 +80,7 @@ Every other queue is refused.
 `email.signin` is decided from the session's approval queue, which only the CRM's integration host
 answers, for its own `callAsHost` with purpose `sign-in`: nothing in the message can claim it. A
 send from any other session, or any message that differs from the template, is `email.send` or
-`email.internal` as before. cos-runner's fake outbox imports the same `src/sign-in.ts`.
+`email.internal` as before.
 
 `getAutoApprovableActions()` returns `[email.internal, email.signin]`. The description is a rendered preview
 built with the kit's `buildDescription`:
@@ -93,37 +92,43 @@ built with the kit's `buildDescription`:
 
 Agent text never goes into the prose.
 
-`applyAction(n)` sends once through the kit's journal, with `claimBeforeApply`:
+Applying an action sends once, claimed in the journal (`core_connection_action`) before the send:
 
 - Applying an id again is a no-op.
-- If the activation dies mid-send, the outcome becomes unknown and is never retried.
-- An Email Service refusal (`E_SENDER_NOT_VERIFIED` and similar) fails terminally.
-- `E_RATE_LIMIT_EXCEEDED` and `E_DAILY_LIMIT_EXCEEDED` are retryable.
+- If the process dies mid-send, the outcome becomes unknown and is never retried.
+- An SES refusal (`MessageRejected`, an unverified MAIL FROM, a paused or suspended account, a
+  request AWS did not let in, any other 4xx) fails terminally.
+- SES's limits (`TooManyRequestsException`, `LimitExceededException`, a 429) are retryable.
 
 Other errors are an unknown outcome, so the email is not resent. Resolution is serialized, and the
 host applies in its own order. The gatekeeper does not block a later action behind an earlier
 pending one, because an auto-approved internal email must not wait for an external one under
-review. `rejectAction(n)` drops the email, and `revertAction` throws.
+review. A rejection drops the email. Once a send is settled, its journal row keeps only what it
+was (the class, the copy's key), never the message.
 
 ## Transport
 
-`src/transport.ts` is the only code that touches Email Service. It uses the `send_email` binding
-`EMAIL` and its structured `send()`:
+`src/transport.ts` is the only code that touches the mail service: `sesTransport`, SES v2's
+`SendEmail` (`POST https://email.ap-southeast-2.amazonaws.com/v2/email/outbound-emails`) with
+`Content.Simple`, signed with SigV4 by `@composable-os/aws`. The structured send carries every
+part of a message (from, to, cc, bcc, reply-to, subject, text, HTML, the two unsubscribe headers
+and the attachments), so no MIME is built here. `SES_ERRORS` maps each error SES answers to what
+it proves: refused, refused for now (a limit) or unknown; a 5xx or no answer is unknown. A
+recipient on SES's suppression list is not an error: SES accepts the message and drops it for
+that address. Sources, checked 2026-12-14:
 
-```ts
-env.EMAIL.send({ from, to, cc, bcc, subject, text, html, replyTo })
-// → Promise<{ messageId: string }>
-```
+- <https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html>
+- <https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_Message.html> (headers, attachments)
 
-The binding throws `Error`s with a `code` such as `E_SENDER_NOT_VERIFIED`. The binding is declared
-in `wrangler.jsonc` as `"send_email": [{ "name": "EMAIL" }]`, and `wrangler types` gives `SendEmail`
-with `send(builder: EmailMessageBuilder)`. Sources, checked 2026-11-05:
+The keys are the connections process's own: the box's instance role, read by `@composable-os/aws`
+from the instance metadata (or `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` where set). A
+client's environment carries none; the module reads them from the process (`processVars`). With no
+keys, a send is refused before anything leaves.
 
-- <https://developers.cloudflare.com/email-service/api/send-emails/workers-api/>
-- <https://developers.cloudflare.com/email-service/> (onboard each sender domain first)
-
-The tests bind `EMAIL` to a fake entrypoint with the same `send()` shape (`test/worker.ts`,
-`FakeEmail`). They do that through miniflare's current-worker service binding.
+`test/ses.test.ts` is the transport's contract: the request it builds and the error table, against
+recorded SES answers. The module's tests (`apps/runner/test/email-send-module-*.test.ts`) send
+through `SES_FETCHER` (tests only) to a fake SES (`apps/runner/test/fake-ses.ts`), which also
+answers the instance metadata as the box's role; no test calls SES.
 
 ## Configuration
 
@@ -131,12 +136,12 @@ The tests bind `EMAIL` to a fake entrypoint with the same `send()` shape (`test/
 | --- | --- |
 | `ALLOWED_SENDER_DOMAINS` | Comma-separated sender domains. If empty, every sender is refused with a clear error. |
 | `INTERNAL_DOMAINS` | Comma-separated colleague domains for `email.internal`. If empty, nothing is internal. |
+| `SES_REGION` | SES's region; `ap-southeast-2` (Sydney) when empty. |
 
-There are no secrets and no public routes. The Worker is reached only through a service binding
-from the integration host.
+These are the connections process's settings. There are no public routes: the host reaches the
+gatekeeper only through the connections process.
 
 ## Scripts
 
-`pnpm typecheck` runs `wrangler types --check` and `tsc`. `pnpm test` runs the workerd tests via
-`@cloudflare/vitest-plugin`, through a host-like `TestHost` DO that creates the facet with
-`ctx.facets.get()`. `pnpm build` runs `wrangler deploy --dry-run`.
+`pnpm typecheck` runs `tsgo`. `pnpm test` runs the package's own tests in Node (the transport, the
+sender's address, the configurator's spec).

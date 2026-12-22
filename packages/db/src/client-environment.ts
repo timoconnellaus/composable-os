@@ -33,6 +33,7 @@ import {
   hasBindingWrapper,
   keepRateLimitApart,
   withOAuthHelpers,
+  withOAuthStore,
 } from "./client-environment-build.ts";
 import type { CrmDb } from "./handle.ts";
 import { expectedSchemaVersion } from "./migrate.ts";
@@ -89,6 +90,7 @@ export {
   postgresRegistryOf,
   registryKind,
   withOAuthHelpers,
+  withOAuthStore,
 };
 
 /** One client, or many: whether the deployment has a registry. */

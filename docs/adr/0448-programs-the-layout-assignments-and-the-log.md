@@ -236,9 +236,104 @@ objects are now `exercise`, `program`, `assignment`, `session` and `log`. `cos p
 still reads `classtypes.csv` and writes Bookings' class types. A plain move with no migration: no
 host held Programs data.
 
+## Amendment, 2026-12-09 (owner): programs are data, with no text form
+
+The owner, on the Programs screen's text editor (the program shorthand, with its parsed view
+beside it): "This is a legacy quirk. We don't need programs represented as text. It's just data in
+the DB - and getting it in there can be done with claude outside of the product through the MCP."
+
+- **Programs are data,** made and changed through the Programs pack's operations, which an agent
+  reaches over MCP (`describe_operations`, `call_operation`); the product has no text form of a
+  program. Removed: the shorthand reader (`readProgramText`, `authoring.ts`, no longer exported),
+  `x.programs.importText`, the builder's "Paste a program" box, and `cos programs import` with its
+  folder (`docs/importing.md` no longer has a Programs section). The amendments above that
+  describe them are kept as the record of what was built.
+- **`x.programs.programSave { program, programId?, key?, dryRun? }`** (staff, `write`) makes or
+  changes a program from data: `PROGRAM_DATA` (`packs/programs/program-data.ts`), the layout in
+  a coach's document's words. Each exercise is named by its bank id or its exact bank name, case
+  and punctuation aside; a name the bank does not have, or has twice, is a problem with its path,
+  never guessed. A level's exercises are one list with a `mode` (together, the default, or
+  alternatives); an item has exercises for everyone, levels, or both. What is saved is still the
+  layout schema's to accept: its faults are problems too. With `key`, `importText`'s rule holds
+  unchanged (`importKey` and `importedHash`, one program per key, a declared unique rule;
+  `updated`, `unchanged`, or a `conflict` left alone when someone has edited it since; the
+  read-then-write window above still stands); the hash now covers `theme` too, which the save
+  writes (a program saved with no theme hashes as before). With `programId` it replaces that
+  program's title, kind, theme, guidance and layout. A dry run lists the problems and says what
+  would happen; a save with problems is refused, naming them. It never publishes.
+- **`x.programs.programGet { programId }`** (staff, `read`) reads a program back as the same data,
+  each exercise by its id, with the names of the bank exercises it uses, its published version and
+  its key: what an agent checks a saved program against its document with, and changes one from.
+- **A block's rounds as written and its loading:** `roundsText` (up to 160 characters) and
+  `loading` (up to 600), both optional beside `rounds` in the layout schema, came in with the
+  designed screens (stage 96); `PROGRAM_DATA` carries both, so "Approx 4-7 rounds" is
+  saved as the coach wrote it. Additive: every stored layout and plan stays valid.
+- **Kept:** the draft from a brief (`x.programs.draft`, its functions now `draft.ts`): a starting
+  point the host lays out from the bank, not a text form of a program. A session's and a set's
+  `source: import`, the session's `requireOneOf` and its `imported` formula, and the rules on
+  them: the shape past training has when the door (`record.import`, ADR 0470) writes it. Nothing in
+  the product writes it now; the door's rules are proved on it in `apps/app/test/import-door.test.ts`.
+- **Not kept, and why.** `cos programs import` also read the exercise bank, class types and past
+  training. The bank and the class types are a few dozen records an agent makes with
+  `record.create` while it loads the programs that name them, so a folder format for them adds
+  nothing. Past training has no source anyone has named; a way to bring it in is a new piece when a
+  gym asks for it. `record.import` stays a person's door, never MCP's: an agent's writes are
+  ordinary ones, audited as the person and under the approval policy.
+- `skills/import-programs` is the way now: read the documents, check the bank and class types,
+  `programSave` with a key (a dry run, then for real), `programGet` against the document, then a
+  person publishes and assigns. Proof: `packs/programs/test/program-save.test.ts` and
+  `apps/runner/test/programs-authoring.test.ts` (a whole class program with warm-up, rounds as
+  written, labels B1, B3, B4, five levels, together and alternatives, an item with both, tempo,
+  load, holds and coaches' notes, saved, read back and saved again unchanged).
+
 ## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are. Costs once measured on D1 are held as statements and round trips
 (`meterDatabase()`); D1's rows-read counts are gone.
+
+## Amended 2026-12-12 (the sheet): whose program it is, a block's name, and where a person stands
+
+The program builder was redrawn as "the sheet" (the owner, 2026-12-12; stage 93's note of that
+day). Three things changed in the data and the operations, each the least that the design needs:
+
+- **A program says who it was written for.** `programs.program` gains two optional relations:
+  `person` (a client program written for one person) and `classType` (the class a class program
+  is written for). Which programs are in the program library is its own flag, `library` (stage
+  93 step 19, ADR 1280), not the absence of a person; a program started from another names it in
+  `copiedFrom`. Neither changes who a program may be assigned to; an assignment still names
+  its own person or class type, and the builder's assign sheet starts from the program's. The
+  class's current program, which a new class program starts from a copy of, is the one its
+  latest live assignment follows.
+- **A block has a name beside its letter** ("A Strength"): `name`, optional, in the layout's
+  block and in the program data shape (`programSave`, `programGet`).
+- **Where one person stands on an exercise is a read in the host:** `x.programs.standing`
+  (staff and the coach role, risk read). From the person's logged sets of the last 90 days it
+  answers, for each exercise named, the measure (an estimated one-rep max by Epley's formula,
+  a single rep taken as lifted; else the most reps, or the longest hold or time), the latest
+  day's figure, how far it has moved, the figures day by day and the latest days as history, and
+  each percentage asked for as kilograms of that one-rep max to the nearest 2.5 kg. The builder
+  draws it beside each exercise of one person's program; no screen works a figure out from raw
+  sets. `history` and `progress` were considered and do not cover it: neither answers a trend,
+  an estimate or a percentage in kilograms. Stage 93's `profile` (chart G) is a different read,
+  over training types and goals, and is still to build.
+
+- **`x.programs.levelCounts` counts a draft's own people** (stage 93 step 2's read): the person
+  a program was written for, and the class it was written for, beside those it is assigned to.
+  The builder marks a person's level, and counts a class, before the program is published.
+
+A new program's layout (a copy of another program on the days chosen, made harder by a rule, its
+weeks named by their phases) is made by the pack's client (`startingLayout`) and saved by
+`record.create`, as every builder edit is one of `layoutEdits` saved by `record.update`: the
+layout schema stays the rule. Proof: `packs/programs/test/standing.test.ts`, `sheet.test.ts`,
+`apps/runner/test/programs-history.test.ts` and `programs-coach.test.ts`, and
+`apps/app/e2e/programs.spec.ts`.
+
+*Amended 2026-12-13:* a class program's sessions are numbered, not tied to weekdays; each weekly
+class in the timetable runs one session number, and a class type runs a queue of programs, each
+from a start week. See [ADR 1290](1290-class-programs-follow-the-timetable.md). Not built yet.
+
+*Amended 2026-12-13:* the class program builder is redesigned, and the layout gains the gym's
+phases by reference, block kinds, a card's two notes and saved warm-ups; class programs carry no
+weights. See [ADR 1300](1300-the-class-program-builder.md). Not built yet.

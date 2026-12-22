@@ -514,7 +514,8 @@ export default defineExtension({
         time: {
           type: "text",
           label: "Starts at (local time)",
-          description: "HH:MM in the series' time zone, e.g. 06:00.",
+          description: "In the series' time zone.",
+          format: "timeOfDay",
           required: true,
         },
         length: {
@@ -767,6 +768,9 @@ export default defineExtension({
       titleDefault: { from: ["person"] },
       description: "One person's place in one class.",
       place: { key: "bookings", order: 32 },
+      // Live (stage 74, ADR 1030): a change to a class's bookings tells whoever reads that class's
+      // bookings (the front desk's day, a class's list) that it changed, never what.
+      live: ["class"],
       fields: {
         title: { type: "text", label: "Title" },
         class: { type: "relation", label: "Class", to: "bookings.class", required: true },
@@ -1265,6 +1269,8 @@ export default defineExtension({
         "One booked one-to-one session: a client, a coach, a service, a start and an end, and " +
         "the room it takes.",
       place: { key: "bookings", order: 33 },
+      // Live (stage 74): a change to a coach's appointments tells whoever reads that coach's day.
+      live: ["staffMember"],
       fields: {
         // Required when it is made (states.create.requires); not `required`, so erasing the client
         // keeps the appointment for pay and the business's books with the client cleared.
@@ -2057,10 +2063,21 @@ export default defineExtension({
   // host refuses the rest): the desk, any member of staff or a coach granted `bookings:desk`; the
   // list, the coach role or any member (a viewer cannot tick). Never a customer's tool.
   screens: {
+    // The staff timetable (stage 96 step 7): the week's classes from the day view; a class opens
+    // its class list. In the gym's menu as "Timetable", in place of the classes' list.
+    timetable: {
+      label: "Timetable",
+      block: "bookings-staff-timetable",
+      export: "StaffTimetable",
+      width: "wide",
+      place: { key: "bookings", order: 5 },
+      opens: ["day"],
+    },
     desk: {
       label: "Front desk",
       block: "bookings-desk",
       export: "FrontDesk",
+      width: "narrow",
       place: { key: "bookings", order: 10 },
       opens: ["findPeople", "bookFor"],
     },
@@ -2068,9 +2085,19 @@ export default defineExtension({
       label: "Class list",
       block: "bookings-class-list",
       export: "TodayClassList",
+      width: "wide",
       place: { key: "bookings", order: 20 },
       opens: ["roster", "markAttended"],
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
+    },
+    // Today's classes on Today (stage 96 step 7): still to run and done, from the day view. Placed
+    // in no menu: Today lists it (apps/app's TODAY_SCREENS) for whoever reads the day.
+    today: {
+      label: "Today's classes",
+      block: "bookings-today",
+      export: "TodayClasses",
+      width: "standard",
+      opens: ["day"],
     },
   },
   // Today's classes on a screen on the wall (stage 83 step 5; decision 17): from the booking
@@ -2085,11 +2112,19 @@ export default defineExtension({
       selfSelect: true,
     },
   },
-  // Its section of My account (stage 48, ADR 0710): shown to a member with a booking, or whose child
-  // linked to them has one (a booking opens to guardians), the timetable with their bookings.
+  // Its sections of My account (stage 48, ADR 0710): shown to a member with a booking, or whose
+  // child linked to them has one (a booking opens to guardians). What they are booked into, first
+  // (stage 96 step 8), then the timetable to book from.
   portal: {
+    mine: {
+      label: "My bookings",
+      web: { block: "bookings-timetable", export: "MyBookings" },
+      native: { block: "bookings-native-timetable", export: "BookingsScreen" },
+      order: 9,
+      has: ["bookings.booking"],
+    },
     bookings: {
-      label: "Bookings",
+      label: "Timetable",
       web: { block: "bookings-timetable", export: "Timetable" },
       native: { block: "bookings-native-timetable", export: "TimetableScreen" },
       order: 10,

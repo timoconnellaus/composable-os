@@ -21,12 +21,14 @@ export {
   checkBespokeProduct,
   checkHistory,
   checkProduct,
+  checkSlices,
   DEMO_PENDING,
   type ProductIssue,
   type Released,
   type ReleasedProduct,
   type ReleasedSetupEntry,
   SCENARIOS_PENDING,
+  SLICE_PLACES_MAX,
 } from "./check.ts";
 export {
   CORE_PAGES,
@@ -48,16 +50,30 @@ export {
   kitProducts,
 } from "./kit.ts";
 export {
+  isPlatformPageId,
+  PLATFORM_PAGE_IDS,
+  PLATFORM_PAGES,
+  type PlatformPage,
+  type PlatformPageId,
+  platformPagesOf,
+  platformProblems,
+} from "./platform-pages.ts";
+export {
   defineProduct,
+  isProductTheme,
   itemRef,
   type Menu,
   type MenuPlace,
   type MenuPlaceSettings,
   type MenuRecordTab,
+  type MenuSlice,
   type PlaceItem,
   type PlaceTab,
+  PRODUCT_THEMES,
   type Product,
+  type ProductTheme,
   placeForSuggestion,
+  sliceOfPlace,
   tabItems,
 } from "./product.ts";
 export {

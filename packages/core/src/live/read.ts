@@ -31,8 +31,8 @@ export interface LiveHandle {
    */
   watch(object: string, field: string, value: string): void;
   /**
-   * Host code only (an extension tool's operation): topics a commit made in another Worker on
-   * this call's behalf (a tool's run in cos-runner), announced with this call's own commit.
+   * Host code only (`screen.show`, `screen.select`): topics this call changed that are no record's
+   * live field (a screen's showing), announced in its own batch as its records' topics are.
    */
   relay(topics: readonly string[]): void;
   /**

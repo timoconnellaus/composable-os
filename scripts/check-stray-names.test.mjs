@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ALLOW, checkStrayNames, HOST_RENAME_ALLOW, RULES } from "./check-stray-names.mjs";
+import {
+  ALLOW,
+  CLOUDFLARE_AI_ALLOW,
+  checkStrayNames,
+  HOST_RENAME_ALLOW,
+  RULES,
+} from "./check-stray-names.mjs";
 
 /** The host rename's rules share one list (stage 81 step 1): its first entry marks them. */
 const SELF_FOR_HOST = HOST_RENAME_ALLOW[0];
@@ -58,18 +64,19 @@ test("the booking system's name is allowed in no file but this check, stage 65's
       `The first source is ${booking().toUpperCase()}.`,
     ],
     ["docs/adr/0921-no-named-connector-and-a-file-source.md", booking(" ").toLowerCase()],
-    ["packages/gatekeeper-booking-system/src/file.ts", booking()],
+    ["packages/booking-system/src/file.ts", booking()],
     ["scripts/check-stray-names.test.mjs", booking()],
   ];
   const problems = checkStrayNames(files);
   assert.equal(problems.length, 3);
   assert.ok(problems[0].startsWith("docs/stages/65-booking-system-connection.md:1:"));
   assert.ok(problems[1].startsWith("docs/adr/0921-no-named-connector-and-a-file-source.md:1:"));
-  assert.ok(problems[2].startsWith("packages/gatekeeper-booking-system/src/file.ts:1:"));
+  assert.ok(problems[2].startsWith("packages/booking-system/src/file.ts:1:"));
 });
 
 test("the supplier rules are allowed only in this check and its tests", () => {
-  for (const rule of RULES.filter((r) => r.allow && !r.allow.includes(SELF_FOR_HOST))) {
+  const shared = [SELF_FOR_HOST, CLOUDFLARE_AI_ALLOW[0]];
+  for (const rule of RULES.filter((r) => r.allow && !shared.some((s) => r.allow.includes(s)))) {
     assert.equal(rule.allow.length, 1, rule.name);
     assert.ok(rule.allow[0].test("scripts/check-stray-names.mjs"), rule.name);
     assert.ok(rule.allow[0].test("scripts/check-stray-names.test.mjs"), rule.name);
@@ -110,4 +117,50 @@ test("the host's old names are refused outside the records and the one-release a
     checkStrayNames([["docs/adr/0400-x.md", "products/crm/product.ts --product"]], RULES, ALLOW),
     [],
   );
+});
+
+test("the Cloudflare AI, search and mail services are refused in host source, not in tests or docs (stage 71)", () => {
+  const lines = [
+    'const ref = { provider: "workers-ai", model: "@cf/x" };',
+    "// through AI Gateway",
+    "env.VECTORIZE.query(values)",
+    "a send_email binding",
+    'headers: { "cf-aig-authorization": token }',
+  ];
+  for (const line of lines) {
+    const problems = checkStrayNames([["packages/core/src/ai/client.ts", line]], RULES, ALLOW);
+    assert.equal(problems.length, 1, line);
+    // Tests, docs and the deploy engine keep them until stage 97.
+    for (const path of [
+      "packages/core/test/ai-bedrock.test.ts",
+      "apps/app/src/server/ai.test.ts",
+      "docs/architecture.md",
+      "packages/release/src/fleet.ts",
+    ]) {
+      assert.deepEqual(checkStrayNames([[path, line]], RULES, ALLOW), [], `${path}: ${line}`);
+    }
+  }
+  assert.deepEqual(
+    checkStrayNames([["apps/app/src/server/ai.ts", 'provider: "bedrock"']], RULES, ALLOW),
+    [],
+  );
+});
+
+test("Cloudflare Access and Cloudflare Images are refused in host source, not in tests or docs (stage 71)", () => {
+  for (const line of [
+    'IDENTITY_PROVIDER: "cloudflare-access"',
+    "env.CF_ACCESS_AUD",
+    'request.headers.get("cf-access-jwt-assertion")',
+    "// Cloudflare Images resizes it",
+  ]) {
+    const problems = checkStrayNames([["packages/auth/src/index.ts", line]], RULES, ALLOW);
+    assert.equal(problems.length, 1, line);
+    for (const path of [
+      "packages/auth/test/better-auth.test.ts",
+      "docs/deploying.md",
+      "packages/create-composable-os/src/main.ts",
+    ]) {
+      assert.deepEqual(checkStrayNames([[path, line]], RULES, ALLOW), [], `${path}: ${line}`);
+    }
+  }
 });

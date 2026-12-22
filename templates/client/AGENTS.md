@@ -21,6 +21,9 @@ common work are in `skills/` (start with `start-client-app` and `add-block`).
 - **When the platform lacks something:** stop that part, say exactly what the platform needs (a
   behaviour, an operation, a gatekeeper), and build the rest. Never work around it in client code:
   no direct database access, no outside calls past a gatekeeper, no rule enforced in a screen.
+- **Install every app before `cos deploy`,** locally and in CI: an app with its own lockfile
+  (its own install) is not installed by the root's, and `cos deploy` stops on an app whose packages
+  are not installed, naming the command to run.
 - **The org's own extensions** live in `extensions/` and are checked with `cos ext check` and
   tested with `cos ext test`. `cos deploy` installs them.
 - **The mobile app's identity is product.ts's** (`mobile.app`, stage 63): its name, store ids,
@@ -33,6 +36,4 @@ common work are in `skills/` (start with `start-client-app` and `add-block`).
 - **Signing and store keys are a person's.** Never create, see, hold or set a signing key, a store
   key or the deploy credential, never approve the app workflow's run, submit for review or release
   to the public. `cos app credentials` names what a person sets.
-- **Before opening the web app to the public,** add the rate limiting rule for public calls on the
-  web app's zone (`cos create` and `cos init` print it).
 <!-- /composable-os: client repo rules -->

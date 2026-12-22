@@ -19,7 +19,13 @@
 // no product for is none too; the registry refuses one when it is written.
 
 import { host } from "@composable-os/hosts/active";
-import type { Product } from "@composable-os/products";
+import {
+  isProductTheme,
+  PRODUCT_THEMES,
+  type Product,
+  type ProductTheme,
+  platformProblems,
+} from "@composable-os/products";
 import { productById } from "@composable-os/products/built";
 import { clientScopesHeld, currentClientScope } from "./client-scope.ts";
 import { sha256Hex } from "./digest.ts";
@@ -93,7 +99,17 @@ export function parseBespokeProduct(value: unknown): Product | string {
   }
   if (menu.leaves !== undefined && !isStrings(menu.leaves))
     return "its menu's leaves is not a list";
+  const platform = platformProblems(menu.platform);
+  if (platform[0]) return `its menu's platform: ${platform[0]}`;
   if (product.words !== undefined && !isRecord(product.words)) return "its words are not a map";
+  // Its theme, when it names one, is a product theme: never a client's brand (ADR 1041).
+  if (product.theme !== undefined && !isProductTheme(product.theme)) {
+    return `its theme is not a product theme (${PRODUCT_THEMES.join(", ")})`;
+  }
+  // Whether it has Build (ADR 1420) is yes or no; left out, it has.
+  if (product.build !== undefined && typeof product.build !== "boolean") {
+    return "its build is not true or false";
+  }
   return product as unknown as Product;
 }
 
@@ -155,3 +171,26 @@ export function currentProduct(): Product | null {
   if (clientScopesHeld()) return productById(currentClientScope()?.product);
   return deployedProductNow();
 }
+
+/**
+ * The theme the staff app wears for the product the code runs under (ADR 1041 as amended
+ * 2026-12-11): the product's `theme`, a mode of the library's Brand, or null for the default look.
+ * Never a client's own brand.
+ */
+export function currentProductTheme(): ProductTheme | null {
+  const theme = currentProduct()?.theme;
+  return isProductTheme(theme) ? theme : null;
+}
+
+/**
+ * Whether the business the code runs under has Build (ADR 1420; the builder, ADR 1090): yes
+ * unless its product says `build: false`. With no product it has. Read by the host wherever Build
+ * is reached: the `build.*` operations (the pipeline), the builder's chat, the session the frame
+ * draws its Build link from, and the Assistant's instructions.
+ */
+export function productHasBuild(): boolean {
+  return currentProduct()?.build !== false;
+}
+
+/** What a caller is told when Build is off for the business's product. */
+export const BUILD_OFF_MESSAGE = "Build is not part of this product";

@@ -9,7 +9,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { gatekeeperBaseUrl, isCallbackHostname, isCallbackRequest } from "../src/callbacks.ts";
 import { ENV_NAMES } from "../src/client-env-names.ts";
 import { ClientDirectory, envNameUse } from "../src/client-environment.ts";
-import { buildClientEnvironment } from "../src/client-environment-build.ts";
+import { buildClientEnvironment, withLoopbackRedirects } from "../src/client-environment-build.ts";
 import type { CrmDb } from "../src/handle.ts";
 import type { ClientId, ClientRecord } from "../src/registry.ts";
 import { base64url, hex, SEALING_SUITE } from "../src/registry-hpke.ts";
@@ -482,7 +482,7 @@ describe("given secrets, sealed to the host", () => {
   it("are left out, named, when the host has no private key or a row's name does not fit its kind", async () => {
     await seedTwoClients();
     const keyring = await openingKeyring(PRIVATE);
-    await writeClientSecret(real.REGISTRY, PUBLIC, live(A, "CF_ACCESS_AUD"), known("aud"));
+    await writeClientSecret(real.REGISTRY, PUBLIC, live(A, "TYPESAFE_API_KEY"), known("judge"));
     const without = await readClientSecrets(real.REGISTRY, null, "live", A);
     expect(without.given).toEqual({});
     expect(without.problems).toEqual([expect.stringMatching(/COS_SECRETS_PRIVATE_KEY is not set/)]);
@@ -493,7 +493,7 @@ describe("given secrets, sealed to the host", () => {
       .bind(A, new Uint8Array(32), new Uint8Array(32), PUBLIC.id)
       .run();
     const opened = await readClientSecrets(real.REGISTRY, keyring, "live", A);
-    expect(Object.keys(opened.given)).toEqual(["CF_ACCESS_AUD"]);
+    expect(Object.keys(opened.given)).toEqual(["TYPESAFE_API_KEY"]);
     expect(opened.problems).toEqual([expect.stringMatching(/BETTER_AUTH_SECRET .*not a given/)]);
   });
 });
@@ -661,7 +661,8 @@ describe("addresses", () => {
     expect(b.BETTER_AUTH_URL).toBe("https://gym-b-admin.fleet.example");
     expect(b.CUSTOMER_AUTH_URL).toBe("https://gym-b-admin.fleet.example");
     expect("DESK_HOSTNAME" in b).toBe(false);
-    expect("NATIVE_REDIRECT_URIS" in b).toBe(false);
+    // Never the host's own native redirects; only `cos … import`'s loopback ones (issue #879).
+    expect(b.NATIVE_REDIRECT_URIS).toBe("http://127.0.0.1/cos-sign-in,http://[::1]/cos-sign-in");
     for (const value of Object.values(a)) {
       if (typeof value === "string") expect(value).not.toContain("the-host-wide");
     }
@@ -1048,3 +1049,12 @@ function deepText(value: unknown, seen = new Set<unknown>()): string {
     .map(([k, v]) => ` ${k}${deepText(v, seen)}`)
     .join("");
 }
+
+describe("a client's native redirects (issue #879)", () => {
+  it("always allow cos … import's loopback sign-in, beside the client's own app's, once each", () => {
+    expect(withLoopbackRedirects("")).toBe("http://127.0.0.1/cos-sign-in,http://[::1]/cos-sign-in");
+    expect(withLoopbackRedirects("gymapp://staff-sign-in, http://127.0.0.1/cos-sign-in")).toBe(
+      "gymapp://staff-sign-in,http://127.0.0.1/cos-sign-in,http://[::1]/cos-sign-in",
+    );
+  });
+});

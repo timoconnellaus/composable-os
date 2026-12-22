@@ -6,14 +6,10 @@ import {
   type ClientObjectNamer,
   clientObjectNamer,
   keepBucketApart,
-  keepChecksApart,
-  keepKeyValueApart,
+  keepLiveSocketsApart,
   keepLoaderApart,
-  keepObjectsApart,
-  keepQueueApart,
   keepRunnerApart,
-  keepVectorsApart,
-  keepWorkflowApart,
+  keepScopedApart,
 } from "./client-bindings.ts";
 import {
   adoptDraftMark,
@@ -43,6 +39,7 @@ import {
   clientStamp,
   isClientId,
   isUnder,
+  LOOPBACK_REDIRECTS,
   registrableDomain,
 } from "./registry.ts";
 
@@ -144,36 +141,13 @@ export const BINDING_WRAPPERS: ReadonlyArray<{
     },
     // Stage 66 step 4 (client-bindings.ts, ADR 0615).
     { applies: named("BLOBS"), wrap: keepBucketApart as BindingWrapper },
-    { applies: named("OAUTH_KV"), wrap: keepKeyValueApart as BindingWrapper },
-    { applies: named("VECTORIZE"), wrap: keepVectorsApart as BindingWrapper },
-    {
-      applies: named("AUTOMATION_EVENTS", "ROUTINE_DELIVERY"),
-      wrap: keepQueueApart as BindingWrapper,
-    },
-    {
-      applies: named("AUTOMATION_WORKFLOW", "HELLO_WORKFLOW"),
-      wrap: keepWorkflowApart as BindingWrapper,
-    },
-    {
-      applies: named(
-        "ASSISTANT",
-        "AGENT_JOB",
-        "LIVE_ROOM",
-        "BUILDER",
-        "EXTENSION_WORKSPACE",
-        "CODE_MODE_GATE",
-        "INTEGRATION_HOST",
-        "FAKE_ACCOUNT",
-        "FAKE_PROVIDER",
-      ),
-      wrap: ((namespace: DurableObjectNamespace, client: ClientId, context: WrapperContext) =>
-        keepObjectsApart(namespace, client, context.objectNamer)) as BindingWrapper,
-    },
     { applies: named("RUNNER"), wrap: keepRunnerApart as BindingWrapper },
-    // Review of #520, M3: the client in every Worker Loader id.
-    { applies: named("LOADER"), wrap: keepLoaderApart as BindingWrapper },
-    // Stage 87 step 4 (ADR 1092): the client names its own checks container.
-    { applies: named("CHECKS_SANDBOX"), wrap: keepChecksApart as BindingWrapper },
+    // Review of #520, M3, and stage 69 decision 13: the client's own sandbox function.
+    { applies: named("SANDBOX"), wrap: keepLoaderApart as BindingWrapper },
+    // Stage 72 step 3: the process's threads and chats, under the client's own scope only.
+    { applies: named("ASSISTANT", "BUILDER"), wrap: keepScopedApart as BindingWrapper },
+    // Stage 74: a socket under its own client's scope only.
+    { applies: named("LIVE_SOCKETS"), wrap: keepLiveSocketsApart as BindingWrapper },
   ].map((entry) => Object.freeze(entry)),
 );
 
@@ -316,12 +290,11 @@ function openSchemaCopy(
   live: object,
   copy: SchemaPreviewCopy,
 ) {
-  const raw = env as unknown as { VECTORIZE?: VectorizeIndex; RUNNER?: DraftRunnerEntry };
+  const raw = env as unknown as { RUNNER?: DraftRunnerEntry };
   return copy((database) =>
     buildDraftEnvironment(live, {
       database: frozen(database),
       client: client.id,
-      ...(raw.VECTORIZE ? { vectors: raw.VECTORIZE } : {}),
       ...(raw.RUNNER ? { runner: raw.RUNNER } : {}),
     }),
   );
@@ -361,6 +334,17 @@ export function withoutFleetOrigins(
     .join(",");
 }
 
+/** A client's native redirects with `cos … import`'s loopback ones added, once each. */
+export function withLoopbackRedirects(value: string): string {
+  const entries = value
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const loopback of LOOPBACK_REDIRECTS)
+    if (!entries.includes(loopback)) entries.push(loopback);
+  return entries.join(",");
+}
+
 /**
  * The client's environment on a host that serves many clients: a new, frozen object shaped like
  * `env`, holding only what `envNameUse` lets through.
@@ -370,7 +354,7 @@ export function withoutFleetOrigins(
  *   deployment's own value (`inherit`), nothing (`empty`) or an empty value (`blank`: no
  *   `COS_PACKS` is no pack, never the deployment's `"*"`).
  * - A shared value (`shared`) is the same object as in `env`, so a cache keyed by it (a WeakMap
- *   on `env.LOADER`, `env.AI`, a `GATEKEEPER_*` binding) is one cache for every client.
+ *   on `env.SANDBOX`, `env.AI`, a `GATEKEEPER_*` binding) is one cache for every client.
  * - A kept-apart binding is its wrapper's result, frozen, or left out when it has none.
  * - The client's secrets are its derived and given ones (`part.derived`, `part.given`), and its
  *   addresses come from its verified hostnames (`part.addresses`); the host's own value of such a
@@ -424,6 +408,12 @@ export function buildClientEnvironment<E extends HostBindings>(env: E, part: Cli
           : undefined);
     if (typeof value === "string") out[name] = value;
   }
+  // `cos … import` signs a person in through the browser and a loopback redirect (ADR 0455), as a
+  // single install allows by default: every client allows it beside its own native app's
+  // redirects (issue #879). The sign-in is still confirmed by the signed-in person (ADR 0457).
+  out.NATIVE_REDIRECT_URIS = withLoopbackRedirects(
+    typeof out.NATIVE_REDIRECT_URIS === "string" ? out.NATIVE_REDIRECT_URIS : "",
+  );
   // A client's packs are its product's and its additions (stage 81 step 3, ADR 1002); a client not
   // yet given a product keeps its own `COS_PACKS` row (above) until it is moved.
   const product = typeof out.COS_PRODUCT === "string" ? out.COS_PRODUCT : undefined;
@@ -495,10 +485,28 @@ export function buildClientEnvironment<E extends HostBindings>(env: E, part: Cli
 }
 
 /**
+ * An environment with the MCP OAuth library's store beside it as `OAUTH_KV` (stage 68 step 4): the
+ * library reads its store from that name, and the store is now a table in the environment's own
+ * schema (`oauthStore(env.DB)` in `@composable-os/core`), not a binding. The copy is the same
+ * client's, keeps a draft scope's mark, and is frozen when `env` is; a single-client deployment's
+ * stays extensible, as the library sets its helpers on it.
+ */
+export function withOAuthStore<E extends object>(env: E, store: unknown): E {
+  if ("OAUTH_KV" in env) throw new Error("This environment has an OAuth store already");
+  const out = { ...env, OAUTH_KV: store };
+  const client = clientOf(env);
+  if (client) clientOfEnvironment.set(out, client);
+  adoptDraftMark(out, env);
+  const environment = environmentNameOf.get(env);
+  if (environment) environmentNameOf.set(out, environment);
+  return (Object.isFrozen(env) ? Object.freeze(out) : out) as E;
+}
+
+/**
  * A client's environment with the OAuth library's helpers beside it (stage 66 step 4, ADR 0615).
  * `@cloudflare/workers-oauth-provider` puts its helpers on the `env` it is handed
  * (`env.OAUTH_PROVIDER = ...`) when there are none, which a frozen environment refuses; the app
- * makes them for the client (over the client's own OAUTH_KV) and hands the library this copy:
+ * makes them for the client (over the client's own store, `withOAuthStore`) and hands the library this copy:
  * frozen too, the same client, and nothing else added. The helpers reach only what the client's
  * environment already reaches.
  */

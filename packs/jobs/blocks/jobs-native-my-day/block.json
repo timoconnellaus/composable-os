@@ -1,0 +1,13 @@
+{
+  "name": "jobs-native-my-day",
+  "pack": "jobs",
+  "skin": "native",
+  "screens": ["myDay"],
+  "operations": ["x.jobs.myVisits", "x.jobs.markOnTheWay", "x.jobs.markOnSite"],
+  "files": ["my-day.tsx", "LICENSE"],
+  "dependsOn": ["jobs-native-parts", "native-base"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-jobs": "*"
+  }
+}

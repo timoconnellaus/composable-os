@@ -7,9 +7,19 @@
 // ADR 0433): a ticket type the public scope shows them (while its event is on sale), or one of
 // their own. Any other record is not found, as one that does not exist. The answer is limited to
 // `show`.
+//
+// A record something can wait for (a class whose bookings have a waitlist, ADR 0520) also says
+// how many wait, never who, and when the waitlist stops moving people in: the class's own facts,
+// given to everyone who may ask about its places (stage 96 step 7, for the owner's review). With
+// `show: "exact"` they are also told how many places it has, and, when what takes its places
+// declares requests (a booking's cancel), until when each enters its first state (in time).
+import { moveOrigins } from "@composable-os/sdk";
+import type { Kysely } from "kysely";
+import { waitlistOf } from "../capacity/waitlist.ts";
 import { NotFoundError } from "../errors.ts";
-import { getObject } from "../fields/index.ts";
+import { getObject, listObjects } from "../fields/index.ts";
 import type { CapacityDefinition, ObjectDefinition } from "../fields/types.ts";
+import { boundMoment, pathReader } from "../records/windows.ts";
 import { unknownObject } from "./customer.ts";
 import {
   type AnyRow,
@@ -42,6 +52,87 @@ export interface CapacityView {
     taken: number;
     available: number | null;
   } | null;
+  /** Only on a record something can wait for: how many wait, and the waitlist's cut-off. */
+  waitlist?: WaitlistFacts;
+  /**
+   * Only when what takes the record's places declares requests (a booking's `cancel`): until when
+   * each, made by one holding a place, enters its first state (cancelled in time), ISO 8601;
+   * null when that has no end or cannot be worked out.
+   */
+  requests?: Record<string, string | null>;
+}
+
+/**
+ * Until when each request of the object that takes `name`'s places (a booking's cancel) enters its
+ * first state for one holding a place on `id` (the window of the move from its first confirmed
+ * state), read as the host; undefined when nothing that claims it declares requests.
+ */
+async function requestEnds(
+  reader: Reader,
+  name: string,
+  id: string,
+): Promise<Record<string, string | null> | undefined> {
+  const claimant = listObjects().find(
+    (o) => o.claims?.object === name && o.states?.requests && o.states.field,
+  );
+  const states = claimant?.states;
+  const claims = claimant?.claims;
+  if (!claimant || !states?.requests || !claims) return undefined;
+  const org = orgReader(reader.db);
+  const holding = claims.confirmed[0] ?? states.initial;
+  const out: Record<string, string | null> = {};
+  for (const [request, into] of Object.entries(states.requests)) {
+    const to = into[0];
+    const move = states.moves.find(
+      (m) => m.to === to && holding !== undefined && moveOrigins(m).includes(holding),
+    );
+    const until = move?.window?.until;
+    const moment = until
+      ? await boundMoment(
+          org,
+          pathReader(org, claimant, { [claims.on]: id, [states.field]: to }),
+          until,
+        )
+      : null;
+    out[request] = moment === null ? null : new Date(moment).toISOString();
+  }
+  return out;
+}
+
+/** A waitlist on a record's places: how many wait (never who) and when it stops (ISO 8601). */
+export interface WaitlistFacts {
+  waiting: number;
+  /** When the waitlist stops moving people in; null when it cannot be worked out. */
+  closesAt: string | null;
+}
+
+/** The waitlist on `name`'s places (the claimant object that waits for them), read as the host. */
+async function waitlistFacts(
+  reader: Reader,
+  name: string,
+  id: string,
+): Promise<WaitlistFacts | undefined> {
+  const t = listObjects()
+    .map(waitlistOf)
+    .find((w) => w?.claims.object === name);
+  if (!t) return undefined;
+  const org = orgReader(reader.db);
+  // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
+  const row = (await (org.db as Kysely<any>)
+    .selectFrom(t.source)
+    .select((eb) => eb.fn.countAll<number>().as("n"))
+    .where(t.onColumn, "=", id)
+    .where(t.stateColumn, "=", t.waitlist.state)
+    .executeTakeFirst()) as { n: number | string } | undefined;
+  const closes = await boundMoment(
+    org,
+    pathReader(org, t.object, { [t.claims.on]: id }),
+    t.waitlist.until,
+  );
+  return {
+    waiting: Number(row?.n ?? 0),
+    closesAt: closes === null ? null : new Date(closes).toISOString(),
+  };
 }
 
 interface Row {
@@ -76,12 +167,14 @@ export function outsideView(
   object: ObjectDefinition & { capacity: CapacityDefinition },
   id: string,
   available: number | null,
+  places?: number | null,
 ): CapacityView {
   const status = capacityStatus(object.capacity, available);
   const base = { object: object.name, id, status };
   switch (object.capacity.show) {
     case "exact":
-      return { ...base, available };
+      // The number left, and of how many (stage 96 step 7: "5 of 14 places left").
+      return { ...base, available, ...(places === undefined ? {} : { places }) };
     case "low":
       return status === "low" ? { ...base, available } : base;
     default:
@@ -168,7 +261,12 @@ export async function readCapacity(
       : pool?.available == null
         ? own
         : Math.min(own, pool.available);
-  if (reader.principal.kind !== "staff") return outsideView(withCapacity, id, available);
+  const waitlist = await waitlistFacts(reader, name, id);
+  const requests = await requestEnds(reader, name, id);
+  const also = { ...(waitlist ? { waitlist } : {}), ...(requests ? { requests } : {}) };
+  if (reader.principal.kind !== "staff") {
+    return { ...outsideView(withCapacity, id, available, row?.places ?? null), ...also };
+  }
   return {
     object: name,
     id,
@@ -180,5 +278,6 @@ export async function readCapacity(
     show: object.capacity.show,
     lowAt: object.capacity.lowAt ?? null,
     pool,
+    ...also,
   };
 }

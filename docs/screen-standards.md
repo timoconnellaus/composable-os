@@ -25,20 +25,58 @@ used).
   1081). No screen hand-writes a primitive a shared part holds (a select, a labelled field, an
   error line, a button, a sheet); when the part is missing, adding it to the shared set is part of
   the work. Patterns (a queue row, a catalogue card, a calendar) are reused where they fit, chosen
-  in the screen's mockup, and a part made for one screen is fine. A generic screen made from an
-  object's fields is used only for set-up lists, and only where the mockup chose it.
+  in the screen's design (its FigCraft frame, U33), and a part made for one screen is fine. A generic screen made from an
+  object's fields is used only for set-up lists, and only where the design chose it.
 - **A screen that fits a named pattern is a binding** (U37, ADR 1120, added 2026-12-03): the pack
   declares what fills each of the pattern's slots ([screen-patterns.md](screen-patterns.md)). The
   pattern meets its kind's lines that are about behaviour (D2's undo, D4, L3, L4, E2, E5, R4); the
   binding meets the ones about content (D1, D3, D5, L1, L2, L5, L6, E1, R1 to R3). Its PR names the
-  pattern, and the owner approves it in the workbench in place of a mockup. A screen no pattern fits is a
-  hand-written block and keeps the mockup.
-- **Every screen passes the tailoring tests (U34)** and is built from a mockup the owner agreed
-  (U33). Money, dates and clock times come from
+  pattern and links its FigCraft frame, which the owner agreed before the build (amended
+  2026-12-08: the frame takes the place of the workbench approval; the workbench is dropped). A
+  screen no pattern fits is a hand-written block, designed as a FigCraft frame the same way.
+- **Every screen passes the tailoring tests (U34)** and is built from a FigCraft frame the owner
+  agreed (U33, amended 2026-12-08; [`design/README.md`](../design/README.md)). The frame is drawn
+  from the shared parts' components, and the built screen is checked against it. Money, dates and clock times come from
   the display helpers (`packages/sdk/src/display.ts`), never a formatter of the screen's own:
   `pnpm lint` refuses one (`scripts/check-display.mjs`).
 - **Before a place is built or rebuilt,** its screens get a short "what good looks like", written
   from these standards and agreed with the owner.
+
+## Page widths
+
+A page has one of three widths, by its kind ([ADR 1316](adr/1316-three-page-widths.md), agreed
+2026-12-22). There is no fourth, and a page's width does not change with its tab or its state.
+
+- **Wide** fills the window, with no cap on any screen.
+- **Standard** is centred, at most 1280 px.
+- **Narrow** is centred, at most 768 px.
+- On a phone all three are the full width with 16 px of padding.
+
+| Kind of page | Width |
+| --- | --- |
+| A table or a list (People, Orders, Automations, Tasks, a library) | Wide |
+| A board | Wide |
+| A timetable or a calendar | Wide |
+| A roster | Wide |
+| A builder or an editor | Wide |
+| A record page (a person, an organisation, a pack's record) | Standard |
+| A dashboard, and Today | Standard |
+| A detail page (an order, a subscription, an automation, a conversation) | Standard |
+| A settings page that is mainly a table (Users, Audit log, Integrations) | Standard |
+| Any other settings or set-up page | Narrow |
+| A form or a wizard | Narrow |
+| A feed (Inbox, Notifications, Activity, Approvals) | Narrow |
+| A public page (Enrol, Order, Accept, Desk) | Narrow |
+
+- **A page says its width once.** A page in the shell says it on its route
+  (`staticData: { pageWidth }`); a pack's screen says it in the pack's manifest
+  (`screens.<key>.width`). The page frame (`PageLayout`) applies it to the header, the body and
+  the save bar, and the loading page takes the same one.
+- **No width is written by hand.** A page outside the frame takes `pageWidthClass` from
+  `packages/ui`. `pnpm lint` refuses a column centred at a `max-w-*` of its own in the app or a
+  web block (`scripts/check-page-widths.mjs`).
+- **A PR that adds a page names its width** beside its kind.
+- **A design shows the page at 1440 px or wider** as well as at 1024 px.
 
 ## 1. A library: things you keep and pick from
 

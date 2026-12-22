@@ -11,8 +11,9 @@
     "./postgres-database": "./src/postgres-database.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsgo --noEmit",
+    "test": "vitest run",
+    "contract-schema": "node scripts/deployment-contract-schema.ts"
   },
   "devDependencies": {
     "@composable-os/config": "workspace:*",
@@ -23,8 +24,10 @@
     "@types/pg": "8.23.1"
   },
   "dependencies": {
+    "@composable-os/aws": "workspace:*",
     "@composable-os/product": "workspace:*",
     "@composable-os/db": "workspace:*",
-    "kysely": "0.29.8"
+    "kysely": "0.29.8",
+    "zod": "4.6.7"
   }
 }

@@ -82,7 +82,7 @@ Web. One lesson, for a holder (stage 42): a video with its captions that resumes
 
 Web. Subscribing to every course on a studio's site (stage 32a): the course plans with the host's price per month and trial days, and a button that opens the payment provider's page. [The block](/reference/blocks/courses-subscribe/).
 
-<img class="cos-screen" src="/screens/courses-subscribe.png" alt="courses-subscribe, drawn with dummy data" width="720" height="516" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/courses-subscribe.png" alt="courses-subscribe, drawn with dummy data" width="720" height="540" loading="lazy" decoding="async" />
 
 ### courses-subscription
 

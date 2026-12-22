@@ -174,7 +174,7 @@ function Choice({
 
 const styles = StyleSheet.create({
   form: { gap: theme.space.md, padding: theme.space.md },
-  heading: { fontSize: theme.font.small, color: theme.color.muted },
+  heading: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: theme.space.sm },
   choice: {
     minHeight: 44,
@@ -186,8 +186,8 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.background,
   },
   choiceChosen: { backgroundColor: theme.color.primary, borderColor: theme.color.primary },
-  choiceLabel: { color: theme.color.text },
-  choiceLabelChosen: { color: theme.color.onPrimary },
+  choiceLabel: { color: theme.color.text, fontFamily: theme.font.family },
+  choiceLabelChosen: { color: theme.color.onPrimary, fontFamily: theme.font.family },
   section: { gap: theme.space.xs },
   level: {
     gap: theme.space.xs,
@@ -197,6 +197,11 @@ const styles = StyleSheet.create({
     borderColor: theme.color.border,
   },
   levelChosen: { borderColor: theme.color.primary, backgroundColor: theme.color.surface },
-  levelLabel: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.text },
-  small: { fontSize: theme.font.small, color: theme.color.muted },
+  levelLabel: {
+    fontSize: theme.font.body,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  small: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
 });

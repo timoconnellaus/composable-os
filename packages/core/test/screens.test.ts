@@ -78,7 +78,8 @@ async function mine(
   return out.screens.map((s) => `${s.pack}/${s.key}`).sort();
 }
 
-const BOOKINGS = ["bookings/classList", "bookings/desk"];
+// Today's classes (stage 96 step 7) is for whoever reads the day.
+const BOOKINGS = ["bookings/classList", "bookings/desk", "bookings/timetable", "bookings/today"];
 const TEAM = [
   "rostering/myCalendar",
   "rostering/myShifts",
@@ -88,13 +89,20 @@ const TEAM = [
 ];
 const ROSTERERS = [
   "rostering/checklists",
+  // Team home (stage 96 step 4): what waits on whoever approves.
+  "rostering/home",
   "rostering/patterns",
   "rostering/qualifications",
   "rostering/timeOff",
 ];
+// Team settings: a rosterer's who may also add duties (a team account, which writes no records,
+// does not see it).
+const TEAM_SETTINGS = "rostering/settings";
 const MEMBER_ELSE = [
   "courses/builder",
   "memberships/holdings",
+  // The memberships queue (stage 96).
+  "memberships/queue",
   "programs/bank",
   "programs/builder",
   "programs/client",
@@ -122,7 +130,15 @@ describe("screens.mine (ADR 0660)", () => {
     const admin = await createUser("admin");
     // Core's own Sign at the desk too (stage 44 step 6, ADR 0649): an admin holds agreements:desk.
     expect(await mine(admin)).toEqual(
-      [...BOOKINGS, ...MEMBER_ELSE, ...TEAM, ...ROSTERERS, "rostering/pay", "core/desk"].sort(),
+      [
+        ...BOOKINGS,
+        ...MEMBER_ELSE,
+        ...TEAM,
+        ...ROSTERERS,
+        TEAM_SETTINGS,
+        "rostering/pay",
+        "core/desk",
+      ].sort(),
     );
     const { screens } = await invoke("screens.mine", {}, context(admin));
     expect(screens.find((s) => s.pack === "core")).toEqual({
@@ -134,6 +150,7 @@ describe("screens.mine (ADR 0660)", () => {
       route: "/s/core/desk",
       record: null,
       writes: [],
+      page: null,
     });
     expect(screens.find((s) => s.pack === "bookings" && s.key === "desk")).toEqual({
       pack: "bookings",
@@ -144,11 +161,18 @@ describe("screens.mine (ADR 0660)", () => {
       route: "/s/bookings/desk",
       record: null,
       writes: [],
+      page: null,
     });
     expect(screens.find((s) => s.pack === "memberships")).toMatchObject({
       place: null,
       nav: null,
       record: { object: "person", as: "personId" },
+    });
+    // The builder is a program's page (ADR 1260): a link to a program opens it there.
+    expect(screens.find((s) => s.pack === "programs" && s.key === "builder")).toMatchObject({
+      label: "Programs",
+      writes: ["programs.program"],
+      page: { object: "programs.program" },
     });
   });
 
@@ -159,13 +183,19 @@ describe("screens.mine (ADR 0660)", () => {
 
   it("a viewer sees only what reads: no desk, no ticking, no pass given", async () => {
     const viewer = await createUser("viewer");
-    expect(await mine(viewer)).toEqual(["rostering/roster"]);
+    // What reads: the day's classes, the memberships queue and the roster.
+    expect(await mine(viewer)).toEqual([
+      "bookings/timetable",
+      "bookings/today",
+      "memberships/queue",
+      "rostering/roster",
+    ]);
   });
 
   it("a granted rosterer sees the rosterers' screens; only a pay holder sees Pay", async () => {
     const rosterer = await account("member", undefined, ["rostering:manage"]);
     expect(await mine(rosterer)).toEqual(
-      [...BOOKINGS, ...MEMBER_ELSE, ...TEAM, ...ROSTERERS].sort(),
+      [...BOOKINGS, ...MEMBER_ELSE, ...TEAM, ...ROSTERERS, TEAM_SETTINGS].sort(),
     );
     const payer = await account("member", undefined, ["rostering:pay"]);
     expect(await mine(payer)).toEqual(
@@ -384,6 +414,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
       route: "/s/memberships/holdings",
       record: { object: "person", as: "personId" },
       writes: [],
+      page: null,
     });
     expect(tab(await invoke("screens.mine", {}, context(viewer)))).toBeUndefined();
     // A screen gated by a write of its object: any member, never a viewer or a pack role.

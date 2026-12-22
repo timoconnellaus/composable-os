@@ -16,7 +16,8 @@ const bookings = createBookingsHooks(
   }),
 );
 
-export const width = 720;
+// The design's desk width: the page's own margins leave its rows too narrow at less.
+export const width = 1280;
 
 export default function Preview() {
   return <Timetable bookings={bookings} payReturnUrl="https://studio.example.com/timetable" />;

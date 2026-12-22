@@ -286,7 +286,8 @@
         "type": "multiSelect"
       },
       "time": {
-        "description": "HH:MM in the series' time zone, e.g. 06:00.",
+        "description": "In the series' time zone.",
+        "format": "timeOfDay",
         "label": "Starts at (local time)",
         "required": true,
         "type": "text"
@@ -1038,6 +1039,9 @@
       ]
     ],
     "label": "Booking",
+    "live": [
+      "class"
+    ],
     "place": {
       "key": "bookings",
       "order": 32
@@ -1793,6 +1797,9 @@
       ]
     ],
     "label": "Appointment",
+    "live": [
+      "staffMember"
+    ],
     "occupies": {
       "after": {
         "field": "service.bufferAfter"
@@ -2311,6 +2318,14 @@
           "options": {
             "covers": "all",
             "plans": "courses.plan"
+          }
+        },
+        {
+          "kind": "subscription",
+          "options": {
+            "covers": "all",
+            "plans": "memberships.plan",
+            "where": "includesOnline"
           }
         }
       ]
@@ -4039,7 +4054,7 @@
       "fields": [
         "name",
         "category",
-        "place",
+        "location",
         "tag"
       ],
       "label": "Add equipment"
@@ -4094,9 +4109,18 @@
         ],
         "type": "select"
       },
+      "location": {
+        "description": "Where it is: a room, an area of the floor, a van. Pick one, or add a new one, which is then offered for every item.",
+        "editableOptions": true,
+        "label": "Location",
+        "options": [],
+        "type": "select"
+      },
       "place": {
-        "description": "Where it is: a room, an area of the floor, a van.",
-        "label": "Place",
+        "description": "The free-text place an item had before Location, copied into Location once.",
+        "internal": true,
+        "label": "Place (before Location)",
+        "readOnly": true,
         "type": "text"
       },
       "tag": {
@@ -4262,7 +4286,7 @@
       "read": [
         "name",
         "category",
-        "place",
+        "location",
         "state",
         "outSince"
       ],
@@ -4555,7 +4579,7 @@
       "from": [
         "item"
       ],
-      "suffix": "fault"
+      "suffix": " fault"
     },
     "titleField": "title",
     "unique": [
@@ -6785,7 +6809,7 @@
       "from": [
         "job"
       ],
-      "suffix": "visit"
+      "suffix": " visit"
     },
     "titleField": "title",
     "unique": [
@@ -8287,6 +8311,11 @@
         "step": 1,
         "type": "number"
       },
+      "includesOnline": {
+        "description": "Members on this plan get every online course, online programs included, at no extra cost.",
+        "label": "Includes online courses",
+        "type": "boolean"
+      },
       "pauseMinDays": {
         "description": "Staff pause a membership for at least this long. Empty: 1 day.",
         "label": "Shortest pause (days)",
@@ -9670,11 +9699,18 @@
     "byHand": {
       "fields": [
         "name",
+        "type",
         "measure"
       ],
       "label": "New exercise"
     },
     "description": "One exercise of the bank every program is built from.",
+    "differ": [
+      [
+        "type",
+        "secondType"
+      ]
+    ],
     "fields": {
       "name": {
         "label": "Name",
@@ -9777,9 +9813,130 @@
         ],
         "type": "multiSelect"
       },
-      "bodyAreas": {
-        "editableOptions": true,
+      "type": {
+        "description": "The main kind of training it is: one of ten, the same in every gym.",
+        "label": "Training type",
+        "options": [
+          {
+            "label": "Strength",
+            "value": "strength"
+          },
+          {
+            "label": "Power",
+            "value": "power"
+          },
+          {
+            "label": "Muscle",
+            "value": "muscle"
+          },
+          {
+            "label": "Muscular endurance",
+            "value": "muscularEndurance"
+          },
+          {
+            "label": "Conditioning",
+            "value": "conditioning"
+          },
+          {
+            "label": "Aerobic endurance",
+            "value": "aerobicEndurance"
+          },
+          {
+            "label": "Skill",
+            "value": "skill"
+          },
+          {
+            "label": "Mobility",
+            "value": "mobility"
+          },
+          {
+            "label": "Stability and balance",
+            "value": "stability"
+          },
+          {
+            "label": "Recovery and prehab",
+            "value": "recovery"
+          }
+        ],
+        "type": "select"
+      },
+      "secondType": {
+        "description": "Another kind of training it also is, never the main one. Counts half.",
+        "label": "Second type",
+        "options": [
+          {
+            "label": "Strength",
+            "value": "strength"
+          },
+          {
+            "label": "Power",
+            "value": "power"
+          },
+          {
+            "label": "Muscle",
+            "value": "muscle"
+          },
+          {
+            "label": "Muscular endurance",
+            "value": "muscularEndurance"
+          },
+          {
+            "label": "Conditioning",
+            "value": "conditioning"
+          },
+          {
+            "label": "Aerobic endurance",
+            "value": "aerobicEndurance"
+          },
+          {
+            "label": "Skill",
+            "value": "skill"
+          },
+          {
+            "label": "Mobility",
+            "value": "mobility"
+          },
+          {
+            "label": "Stability and balance",
+            "value": "stability"
+          },
+          {
+            "label": "Recovery and prehab",
+            "value": "recovery"
+          }
+        ],
+        "type": "select"
+      },
+      "area": {
+        "description": "What it works: one or two of push, pull, legs, core and full body.",
         "label": "Body areas",
+        "options": [
+          {
+            "label": "Push",
+            "value": "push"
+          },
+          {
+            "label": "Pull",
+            "value": "pull"
+          },
+          {
+            "label": "Legs",
+            "value": "legs"
+          },
+          {
+            "label": "Core",
+            "value": "core"
+          },
+          {
+            "label": "Full body",
+            "value": "fullBody"
+          }
+        ],
+        "type": "multiSelect"
+      },
+      "joints": {
+        "editableOptions": true,
+        "label": "Joints and regions",
         "options": [
           {
             "label": "Shoulders",
@@ -9810,6 +9967,7 @@
             "value": "upper"
           }
         ],
+        "renamedFrom": "bodyAreas",
         "type": "multiSelect"
       },
       "measure": {
@@ -9832,6 +9990,10 @@
           {
             "label": "Hold",
             "value": "hold"
+          },
+          {
+            "label": "Distance",
+            "value": "distance"
           }
         ],
         "required": true,
@@ -9857,6 +10019,9 @@
       ],
       [
         "measure"
+      ],
+      [
+        "type"
       ]
     ],
     "label": "Exercise",
@@ -9873,7 +10038,10 @@
         "theme",
         "level",
         "equipment",
-        "bodyAreas",
+        "type",
+        "secondType",
+        "area",
+        "joints",
         "measure",
         "easier",
         "harder"
@@ -9890,7 +10058,7 @@
       ],
       "label": "New program"
     },
-    "description": "A plan of weeks of sessions, built from the bank: a class program, a client's own, or the sessions of an online course. Coaches edit the working copy; people are given a published version.",
+    "description": "A plan of weeks of sessions, built from the bank: a class program, a client's own, or an online program, sold as a course and done by each person from the day they join. Coaches edit the working copy; people are given a published version.",
     "fields": {
       "title": {
         "label": "Title",
@@ -9910,16 +10078,79 @@
             "value": "client"
           },
           {
-            "label": "Course",
+            "label": "Online",
             "value": "course"
           }
         ],
         "required": true,
         "type": "select"
       },
+      "person": {
+        "description": "Whose program it is, for a client program written for one person. Left empty, a client program is one to reuse: it can be given to several people unchanged.",
+        "label": "For",
+        "to": "person",
+        "type": "relation"
+      },
+      "classType": {
+        "description": "The class a class program is written for.",
+        "label": "Class",
+        "to": "bookings.classtype",
+        "type": "relation"
+      },
       "theme": {
         "label": "Theme",
         "type": "text"
+      },
+      "sessionsPerWeek": {
+        "description": "Online: how the sessions' suggested days are spread from the day a person joins.",
+        "label": "Sessions a week",
+        "max": 7,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "where": {
+        "label": "Where",
+        "options": [
+          {
+            "label": "At home",
+            "value": "home"
+          },
+          {
+            "label": "At the gym",
+            "value": "gym"
+          }
+        ],
+        "type": "select"
+      },
+      "startLevel": {
+        "description": "Online: how each person's starting level on a progression is set. A test on day 1 comes with assessments.",
+        "label": "Starting level",
+        "options": [
+          {
+            "label": "Each person picks",
+            "value": "pick"
+          },
+          {
+            "label": "A test on day 1",
+            "value": "test"
+          },
+          {
+            "label": "Everyone at level 1",
+            "value": "first"
+          }
+        ],
+        "type": "select"
+      },
+      "copiedFrom": {
+        "label": "Copied from",
+        "to": "programs.program",
+        "type": "relation"
+      },
+      "library": {
+        "description": "A named program to start others from, or to give to several people as it is.",
+        "label": "In the program library",
+        "type": "boolean"
       },
       "guidance": {
         "description": "For whoever runs it. Never shown to members.",
@@ -9946,6 +10177,163 @@
                   "description": "A, B, …",
                   "max": 4,
                   "min": 1,
+                  "type": "text"
+                },
+                "format": {
+                  "description": "The kind of block and its settings",
+                  "optional": true,
+                  "tag": "kind",
+                  "type": "union",
+                  "variants": {
+                    "amrap": {
+                      "description": "As many rounds as possible in the time",
+                      "fields": {
+                        "minutes": {
+                          "description": "Minutes",
+                          "integer": true,
+                          "max": 180,
+                          "min": 1,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "deathBy": {
+                      "description": "One more rep each minute until the person cannot finish the minute's reps",
+                      "fields": {
+                        "from": {
+                          "description": "Reps in the first minute (one when left out)",
+                          "integer": true,
+                          "max": 50,
+                          "min": 1,
+                          "optional": true,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "everyMinute": {
+                      "description": "Every N minutes on the minute (EMOM, or every 2 or 3 minutes)",
+                      "fields": {
+                        "every": {
+                          "description": "Minutes",
+                          "integer": true,
+                          "max": 10,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "minutes": {
+                          "description": "Minutes in all",
+                          "integer": true,
+                          "max": 180,
+                          "min": 1,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "forTime": {
+                      "description": "Done as fast as possible, with an optional cap",
+                      "fields": {
+                        "cap": {
+                          "description": "The cap in minutes",
+                          "integer": true,
+                          "max": 180,
+                          "min": 1,
+                          "optional": true,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "intervals": {
+                      "description": "Work and rest, round after round (Tabata: 8 of 20 s on and 10 s off)",
+                      "fields": {
+                        "rounds": {
+                          "integer": true,
+                          "max": 100,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "work": {
+                          "description": "Seconds of work",
+                          "integer": true,
+                          "max": 1800,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "rest": {
+                          "description": "Seconds of rest",
+                          "integer": true,
+                          "max": 1800,
+                          "min": 0,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "ladder": {
+                      "description": "Reps that climb (or fall) by a step each round: 1 to 10",
+                      "fields": {
+                        "from": {
+                          "integer": true,
+                          "max": 100,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "to": {
+                          "integer": true,
+                          "max": 100,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "step": {
+                          "integer": true,
+                          "max": 50,
+                          "min": 1,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "practice": {
+                      "description": "Time to practise a skill",
+                      "fields": {
+                        "minutes": {
+                          "description": "Minutes",
+                          "integer": true,
+                          "max": 180,
+                          "min": 1,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "rounds": {
+                      "fields": {
+                        "rounds": {
+                          "integer": true,
+                          "max": 50,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "rest": {
+                          "description": "Seconds of rest after each round",
+                          "integer": true,
+                          "max": 1800,
+                          "min": 0,
+                          "optional": true,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  }
+                },
+                "name": {
+                  "description": "What the block is, beside its letter: Strength, Skill, Core circuit",
+                  "max": 60,
+                  "optional": true,
                   "type": "text"
                 },
                 "rounds": {
@@ -10059,6 +10447,61 @@
                       "min": 1,
                       "of": {
                         "def": "level",
+                        "type": "use"
+                      },
+                      "type": "array",
+                      "unique": "level"
+                    },
+                    "notes": {
+                      "max": 10,
+                      "of": {
+                        "def": "note",
+                        "type": "use"
+                      },
+                      "optional": true,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "progression": {
+                  "description": "A progression's levels, each person doing their own: the levels the week covers and the sets for each",
+                  "fields": {
+                    "label": {
+                      "max": 6,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "name": {
+                      "description": "The movement's name, shown above it; left out, the progression's",
+                      "max": 80,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "progression": {
+                      "to": "programs.progression",
+                      "type": "ref"
+                    },
+                    "from": {
+                      "description": "The first level the week covers",
+                      "integer": true,
+                      "max": 12,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "to": {
+                      "description": "The last level the week covers",
+                      "integer": true,
+                      "max": 12,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "levels": {
+                      "description": "The sets for each level. A person at a level with none does the nearest level below's (else the first's)",
+                      "max": 12,
+                      "min": 1,
+                      "of": {
+                        "def": "progressionLevel",
                         "type": "use"
                       },
                       "type": "array",
@@ -10203,10 +10646,34 @@
                   "type": "array"
                 },
                 "note": {
-                  "description": "The coach's wording beside the numbers: legs as straight as possible",
+                  "description": "The coach's wording beside the numbers, which members see: legs as straight as possible",
                   "max": 300,
                   "optional": true,
                   "type": "text"
+                },
+                "eachSide": {
+                  "description": "Done on each side: 8 each side",
+                  "optional": true,
+                  "type": "boolean"
+                },
+                "byRound": {
+                  "description": "In a rounds block, changed by round: one set a round (R1, R2, R3). Left out, its one set is done every round",
+                  "optional": true,
+                  "type": "boolean"
+                },
+                "coachNote": {
+                  "description": "For coaches only: never read by a member or shown on a screen",
+                  "fields": {
+                    "text": {
+                      "max": 600,
+                      "min": 1,
+                      "multiline": true,
+                      "type": "text"
+                    }
+                  },
+                  "optional": true,
+                  "private": true,
+                  "type": "object"
                 },
                 "rx": {
                   "description": "The prescription as the coach writes it, shown as written on the wall and to members: 8-12 sec (legs as straight as possible), 3 reps with a 5 sec hold each rep. The sets stay the numbers a set is logged against. Empty: no target shown here (a level that is only a choice of set-up, the movement's own target applying).",
@@ -10217,11 +10684,47 @@
               },
               "type": "object"
             },
+            "progressionLevel": {
+              "fields": {
+                "level": {
+                  "description": "The progression's level, 1 its first",
+                  "integer": true,
+                  "max": 12,
+                  "min": 1,
+                  "type": "number"
+                },
+                "sets": {
+                  "max": 12,
+                  "min": 1,
+                  "of": {
+                    "def": "set",
+                    "type": "use"
+                  },
+                  "type": "array"
+                },
+                "rx": {
+                  "description": "The target as the coach writes it, shown as written: 3 x 10 s clean",
+                  "max": 160,
+                  "optional": true,
+                  "type": "text"
+                },
+                "note": {
+                  "description": "The coach's wording beside the numbers",
+                  "max": 300,
+                  "optional": true,
+                  "type": "text"
+                }
+              },
+              "type": "object"
+            },
             "session": {
+              "description": "Session 1, 2, 3 of its week, by its place in the week",
               "fields": {
                 "name": {
+                  "description": "Its name, shown after its number: Press day",
                   "max": 60,
                   "min": 1,
+                  "optional": true,
                   "type": "text"
                 },
                 "focus": {
@@ -10231,14 +10734,22 @@
                   "type": "text"
                 },
                 "day": {
-                  "description": "Day of its week, 1 to 7: a session is dated from the start date with it",
+                  "description": "Day of its week, 1 to 7, in versions from before sessions were numbered (ADR 1290): such a version's sessions are dated from the start date with it. A class program saved now has none; a client program may still date its sessions with it",
                   "integer": true,
                   "max": 7,
                   "min": 1,
+                  "optional": true,
                   "type": "number"
                 },
                 "warmup": {
+                  "description": "Done before block A, with no letter: written here, or a saved warm-up",
                   "fields": {
+                    "saved": {
+                      "description": "A saved warm-up, reused by reference: its words and exercises are read from it",
+                      "optional": true,
+                      "to": "programs.warmup",
+                      "type": "ref"
+                    },
                     "text": {
                       "max": 1200,
                       "multiline": true,
@@ -10284,6 +10795,41 @@
               "tag": "kind",
               "type": "union",
               "variants": {
+                "distance": {
+                  "fields": {
+                    "metres": {
+                      "integer": true,
+                      "max": 100000,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "load": {
+                      "description": "Kilograms, added to the body",
+                      "max": 1000,
+                      "min": 0,
+                      "optional": true,
+                      "step": 0.25,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rest": {
+                      "description": "Seconds of rest after the set",
+                      "integer": true,
+                      "max": 1800,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
                 "hold": {
                   "fields": {
                     "seconds": {
@@ -10307,6 +10853,67 @@
                       "min": 0,
                       "optional": true,
                       "step": 0.25,
+                      "type": "number"
+                    },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rest": {
+                      "description": "Seconds of rest after the set",
+                      "integer": true,
+                      "max": 1800,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "max": {
+                  "description": "As many as the person can: reps, or as long as they can",
+                  "fields": {
+                    "of": {
+                      "options": [
+                        "reps",
+                        "time"
+                      ],
+                      "type": "choice"
+                    },
+                    "load": {
+                      "description": "Kilograms, added to the body",
+                      "max": 1000,
+                      "min": 0,
+                      "optional": true,
+                      "step": 0.25,
+                      "type": "number"
+                    },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
                       "type": "number"
                     },
                     "rest": {
@@ -10344,6 +10951,22 @@
                       "step": 0.25,
                       "type": "number"
                     },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
                     "tempo": {
                       "chars": "0123456789X",
                       "description": "Four characters, down-pause-up-pause: 32X1",
@@ -10379,6 +11002,22 @@
                       "step": 0.25,
                       "type": "number"
                     },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
                     "rest": {
                       "description": "Seconds of rest after the set",
                       "integer": true,
@@ -10405,6 +11044,11 @@
                       "optional": true,
                       "type": "text"
                     },
+                    "repeat": {
+                      "description": "Repeats the first week of its phase, carrying no sessions of its own. Made different, it is a copy of that week",
+                      "optional": true,
+                      "type": "boolean"
+                    },
                     "sessions": {
                       "max": 14,
                       "of": {
@@ -10416,6 +11060,33 @@
                   },
                   "type": "object"
                 },
+                "type": "array"
+              },
+              "phases": {
+                "description": "The program's phases in order, each one of the gym's phases over a run of weeks (1 is the first week), never overlapping",
+                "max": 52,
+                "of": {
+                  "fields": {
+                    "phase": {
+                      "to": "programs.phase",
+                      "type": "ref"
+                    },
+                    "from": {
+                      "integer": true,
+                      "max": 52,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "to": {
+                      "integer": true,
+                      "max": 52,
+                      "min": 1,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "optional": true,
                 "type": "array"
               },
               "notes": {
@@ -10434,14 +11105,14 @@
         "type": "document"
       },
       "importKey": {
-        "description": "The name its text had where it came from: one program per key.",
+        "description": "The key it was saved under (its document's name in the source): one program per key.",
         "internal": true,
         "label": "Import key",
         "readOnly": true,
         "type": "text"
       },
       "importedHash": {
-        "description": "What the text import last wrote, so a re-run never overwrites an edit.",
+        "description": "What was last saved under its key, so a save again never overwrites an edit.",
         "internal": true,
         "label": "Imported content",
         "readOnly": true,
@@ -10452,6 +11123,15 @@
     "indexes": [
       [
         "kind"
+      ],
+      [
+        "person"
+      ],
+      [
+        "classType"
+      ],
+      [
+        "library"
       ]
     ],
     "label": "Program",
@@ -10466,7 +11146,10 @@
         "kind",
         "theme",
         "guidance",
-        "layout"
+        "layout",
+        "sessionsPerWeek",
+        "where",
+        "startLevel"
       ]
     },
     "titleField": "title",
@@ -10488,7 +11171,10 @@
         "classType",
         "startDate",
         "endDate",
-        "state"
+        "state",
+        "numbered",
+        "startLevel",
+        "weekly"
       ],
       "write": []
     },
@@ -10552,6 +11238,36 @@
         "readOnly": true,
         "step": 1,
         "type": "number"
+      },
+      "weekly": {
+        "description": "A class program in its class type's queue: each weekly class runs the session its timetable line names, from the start week until the next program starts.",
+        "label": "Runs by session number",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "numbered": {
+        "label": "Done in order",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "startLevel": {
+        "label": "Starting level",
+        "options": [
+          {
+            "label": "Each person picks",
+            "value": "pick"
+          },
+          {
+            "label": "A test on day 1",
+            "value": "test"
+          },
+          {
+            "label": "Everyone at level 1",
+            "value": "first"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
       },
       "state": {
         "label": "State",
@@ -10634,7 +11350,8 @@
         "classType",
         "startDate",
         "endDate",
-        "state"
+        "state",
+        "weekly"
       ],
       "when": {
         "field": "kind",
@@ -10707,6 +11424,8 @@
         "classTypeName",
         "date",
         "week",
+        "number",
+        "weekly",
         "day",
         "position",
         "focus",
@@ -10792,6 +11511,19 @@
         "step": 1,
         "type": "number"
       },
+      "number": {
+        "label": "Session",
+        "min": 1,
+        "readOnly": true,
+        "step": 1,
+        "type": "number"
+      },
+      "weekly": {
+        "description": "A queued class program's session: dated by its week's first day, run on any day of that week by the classes whose series names its number.",
+        "label": "Run at every class of its week",
+        "readOnly": true,
+        "type": "boolean"
+      },
       "day": {
         "format": "weekday",
         "label": "Day of the week",
@@ -10832,6 +11564,163 @@
                   "description": "A, B, …",
                   "max": 4,
                   "min": 1,
+                  "type": "text"
+                },
+                "format": {
+                  "description": "The kind of block and its settings",
+                  "optional": true,
+                  "tag": "kind",
+                  "type": "union",
+                  "variants": {
+                    "amrap": {
+                      "description": "As many rounds as possible in the time",
+                      "fields": {
+                        "minutes": {
+                          "description": "Minutes",
+                          "integer": true,
+                          "max": 180,
+                          "min": 1,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "deathBy": {
+                      "description": "One more rep each minute until the person cannot finish the minute's reps",
+                      "fields": {
+                        "from": {
+                          "description": "Reps in the first minute (one when left out)",
+                          "integer": true,
+                          "max": 50,
+                          "min": 1,
+                          "optional": true,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "everyMinute": {
+                      "description": "Every N minutes on the minute (EMOM, or every 2 or 3 minutes)",
+                      "fields": {
+                        "every": {
+                          "description": "Minutes",
+                          "integer": true,
+                          "max": 10,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "minutes": {
+                          "description": "Minutes in all",
+                          "integer": true,
+                          "max": 180,
+                          "min": 1,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "forTime": {
+                      "description": "Done as fast as possible, with an optional cap",
+                      "fields": {
+                        "cap": {
+                          "description": "The cap in minutes",
+                          "integer": true,
+                          "max": 180,
+                          "min": 1,
+                          "optional": true,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "intervals": {
+                      "description": "Work and rest, round after round (Tabata: 8 of 20 s on and 10 s off)",
+                      "fields": {
+                        "rounds": {
+                          "integer": true,
+                          "max": 100,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "work": {
+                          "description": "Seconds of work",
+                          "integer": true,
+                          "max": 1800,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "rest": {
+                          "description": "Seconds of rest",
+                          "integer": true,
+                          "max": 1800,
+                          "min": 0,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "ladder": {
+                      "description": "Reps that climb (or fall) by a step each round: 1 to 10",
+                      "fields": {
+                        "from": {
+                          "integer": true,
+                          "max": 100,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "to": {
+                          "integer": true,
+                          "max": 100,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "step": {
+                          "integer": true,
+                          "max": 50,
+                          "min": 1,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "practice": {
+                      "description": "Time to practise a skill",
+                      "fields": {
+                        "minutes": {
+                          "description": "Minutes",
+                          "integer": true,
+                          "max": 180,
+                          "min": 1,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "rounds": {
+                      "fields": {
+                        "rounds": {
+                          "integer": true,
+                          "max": 50,
+                          "min": 1,
+                          "type": "number"
+                        },
+                        "rest": {
+                          "description": "Seconds of rest after each round",
+                          "integer": true,
+                          "max": 1800,
+                          "min": 0,
+                          "optional": true,
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  }
+                },
+                "name": {
+                  "description": "What the block is, beside its letter: Strength, Skill, Core circuit",
+                  "max": 60,
+                  "optional": true,
                   "type": "text"
                 },
                 "rounds": {
@@ -10945,6 +11834,61 @@
                       "min": 1,
                       "of": {
                         "def": "level",
+                        "type": "use"
+                      },
+                      "type": "array",
+                      "unique": "level"
+                    },
+                    "notes": {
+                      "max": 10,
+                      "of": {
+                        "def": "note",
+                        "type": "use"
+                      },
+                      "optional": true,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "progression": {
+                  "description": "A progression's levels, each person doing their own: the levels the week covers and the sets for each",
+                  "fields": {
+                    "label": {
+                      "max": 6,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "name": {
+                      "description": "The movement's name, shown above it; left out, the progression's",
+                      "max": 80,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "progression": {
+                      "to": "programs.progression",
+                      "type": "ref"
+                    },
+                    "from": {
+                      "description": "The first level the week covers",
+                      "integer": true,
+                      "max": 12,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "to": {
+                      "description": "The last level the week covers",
+                      "integer": true,
+                      "max": 12,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "levels": {
+                      "description": "The sets for each level. A person at a level with none does the nearest level below's (else the first's)",
+                      "max": 12,
+                      "min": 1,
+                      "of": {
+                        "def": "progressionLevel",
                         "type": "use"
                       },
                       "type": "array",
@@ -11089,14 +12033,71 @@
                   "type": "array"
                 },
                 "note": {
-                  "description": "The coach's wording beside the numbers: legs as straight as possible",
+                  "description": "The coach's wording beside the numbers, which members see: legs as straight as possible",
                   "max": 300,
                   "optional": true,
                   "type": "text"
                 },
+                "eachSide": {
+                  "description": "Done on each side: 8 each side",
+                  "optional": true,
+                  "type": "boolean"
+                },
+                "byRound": {
+                  "description": "In a rounds block, changed by round: one set a round (R1, R2, R3). Left out, its one set is done every round",
+                  "optional": true,
+                  "type": "boolean"
+                },
+                "coachNote": {
+                  "description": "For coaches only: never read by a member or shown on a screen",
+                  "fields": {
+                    "text": {
+                      "max": 600,
+                      "min": 1,
+                      "multiline": true,
+                      "type": "text"
+                    }
+                  },
+                  "optional": true,
+                  "private": true,
+                  "type": "object"
+                },
                 "rx": {
                   "description": "The prescription as the coach writes it, shown as written on the wall and to members: 8-12 sec (legs as straight as possible), 3 reps with a 5 sec hold each rep. The sets stay the numbers a set is logged against. Empty: no target shown here (a level that is only a choice of set-up, the movement's own target applying).",
                   "max": 160,
+                  "optional": true,
+                  "type": "text"
+                }
+              },
+              "type": "object"
+            },
+            "progressionLevel": {
+              "fields": {
+                "level": {
+                  "description": "The progression's level, 1 its first",
+                  "integer": true,
+                  "max": 12,
+                  "min": 1,
+                  "type": "number"
+                },
+                "sets": {
+                  "max": 12,
+                  "min": 1,
+                  "of": {
+                    "def": "set",
+                    "type": "use"
+                  },
+                  "type": "array"
+                },
+                "rx": {
+                  "description": "The target as the coach writes it, shown as written: 3 x 10 s clean",
+                  "max": 160,
+                  "optional": true,
+                  "type": "text"
+                },
+                "note": {
+                  "description": "The coach's wording beside the numbers",
+                  "max": 300,
                   "optional": true,
                   "type": "text"
                 }
@@ -11108,6 +12109,41 @@
               "tag": "kind",
               "type": "union",
               "variants": {
+                "distance": {
+                  "fields": {
+                    "metres": {
+                      "integer": true,
+                      "max": 100000,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "load": {
+                      "description": "Kilograms, added to the body",
+                      "max": 1000,
+                      "min": 0,
+                      "optional": true,
+                      "step": 0.25,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rest": {
+                      "description": "Seconds of rest after the set",
+                      "integer": true,
+                      "max": 1800,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
                 "hold": {
                   "fields": {
                     "seconds": {
@@ -11131,6 +12167,67 @@
                       "min": 0,
                       "optional": true,
                       "step": 0.25,
+                      "type": "number"
+                    },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rest": {
+                      "description": "Seconds of rest after the set",
+                      "integer": true,
+                      "max": 1800,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "max": {
+                  "description": "As many as the person can: reps, or as long as they can",
+                  "fields": {
+                    "of": {
+                      "options": [
+                        "reps",
+                        "time"
+                      ],
+                      "type": "choice"
+                    },
+                    "load": {
+                      "description": "Kilograms, added to the body",
+                      "max": 1000,
+                      "min": 0,
+                      "optional": true,
+                      "step": 0.25,
+                      "type": "number"
+                    },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
                       "type": "number"
                     },
                     "rest": {
@@ -11168,6 +12265,22 @@
                       "step": 0.25,
                       "type": "number"
                     },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
                     "tempo": {
                       "chars": "0123456789X",
                       "description": "Four characters, down-pause-up-pause: 32X1",
@@ -11203,6 +12316,22 @@
                       "step": 0.25,
                       "type": "number"
                     },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
                     "rest": {
                       "description": "Seconds of rest after the set",
                       "integer": true,
@@ -11218,10 +12347,13 @@
             }
           },
           "root": {
+            "description": "Session 1, 2, 3 of its week, by its place in the week",
             "fields": {
               "name": {
+                "description": "Its name, shown after its number: Press day",
                 "max": 60,
                 "min": 1,
+                "optional": true,
                 "type": "text"
               },
               "focus": {
@@ -11231,14 +12363,22 @@
                 "type": "text"
               },
               "day": {
-                "description": "Day of its week, 1 to 7: a session is dated from the start date with it",
+                "description": "Day of its week, 1 to 7, in versions from before sessions were numbered (ADR 1290): such a version's sessions are dated from the start date with it. A class program saved now has none; a client program may still date its sessions with it",
                 "integer": true,
                 "max": 7,
                 "min": 1,
+                "optional": true,
                 "type": "number"
               },
               "warmup": {
+                "description": "Done before block A, with no letter: written here, or a saved warm-up",
                 "fields": {
+                  "saved": {
+                    "description": "A saved warm-up, reused by reference: its words and exercises are read from it",
+                    "optional": true,
+                    "to": "programs.warmup",
+                    "type": "ref"
+                  },
                   "text": {
                     "max": 1200,
                     "multiline": true,
@@ -11372,6 +12512,8 @@
         "classTypeName",
         "date",
         "week",
+        "number",
+        "weekly",
         "day",
         "position",
         "focus",
@@ -11420,6 +12562,765 @@
     },
     "titleField": "name"
   },
+  "programs.progression": {
+    "byHand": {
+      "fields": [
+        "name",
+        "ladder"
+      ],
+      "label": "New progression"
+    },
+    "description": "An ordered list of levels, each an exercise of the bank (tuck, advanced tuck, straddle, full). A program item names one, and each person does their own level.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "description": {
+        "label": "Description",
+        "type": "longText"
+      },
+      "ladder": {
+        "description": "2 to 12 levels in order, each a bank exercise, with the standard to move on.",
+        "label": "Levels",
+        "required": true,
+        "schema": {
+          "defs": {},
+          "root": {
+            "fields": {
+              "levels": {
+                "max": 12,
+                "min": 2,
+                "of": {
+                  "fields": {
+                    "exercise": {
+                      "to": "programs.exercise",
+                      "type": "ref"
+                    },
+                    "label": {
+                      "description": "The level's own name, when it is not the exercise's: Advanced tuck",
+                      "max": 60,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "moveOn": {
+                      "description": "The coach's standard to move up: 3 x 10 s clean",
+                      "max": 200,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      }
+    },
+    "icon": "trending-up",
+    "label": "Progression",
+    "place": {
+      "key": "programs",
+      "order": 24
+    },
+    "plural": "Progressions",
+    "signedIn": {
+      "read": [
+        "name",
+        "description",
+        "ladder"
+      ]
+    },
+    "titleField": "name"
+  },
+  "programs.position": {
+    "customer": {
+      "field": "person",
+      "read": [
+        "label",
+        "progression",
+        "level",
+        "changedByName",
+        "changedAt"
+      ],
+      "write": []
+    },
+    "description": "One person's current level on one progression. Changed only by the level operations; every change is a move.",
+    "fields": {
+      "label": {
+        "label": "Level",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "progression": {
+        "label": "Progression",
+        "required": true,
+        "to": "programs.progression",
+        "type": "relation"
+      },
+      "level": {
+        "label": "Level",
+        "max": 12,
+        "min": 1,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "changedBy": {
+        "label": "Changed by (coach)",
+        "type": "user"
+      },
+      "changedByName": {
+        "label": "Changed by",
+        "type": "text"
+      },
+      "changedAt": {
+        "label": "Changed",
+        "type": "datetime"
+      }
+    },
+    "icon": "signal",
+    "indexes": [
+      [
+        "progression",
+        "level"
+      ]
+    ],
+    "label": "Level",
+    "place": {
+      "key": "programs",
+      "order": 25
+    },
+    "plural": "Levels",
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "label",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "progression"
+        ]
+      }
+    ]
+  },
+  "programs.move": {
+    "customer": {
+      "field": "person",
+      "read": [
+        "label",
+        "progression",
+        "from",
+        "to",
+        "byName",
+        "byRole",
+        "reason",
+        "note",
+        "at"
+      ],
+      "write": []
+    },
+    "description": "One change of a person's level on a progression: from, to, who and why. A position's history.",
+    "fields": {
+      "label": {
+        "label": "Change",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "progression": {
+        "label": "Progression",
+        "required": true,
+        "to": "programs.progression",
+        "type": "relation"
+      },
+      "from": {
+        "label": "From level",
+        "max": 12,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "to": {
+        "label": "To level",
+        "max": 12,
+        "min": 1,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "byUser": {
+        "label": "By (coach)",
+        "type": "user"
+      },
+      "byName": {
+        "label": "By",
+        "type": "text"
+      },
+      "byRole": {
+        "label": "By whom",
+        "options": [
+          {
+            "label": "A coach",
+            "value": "coach"
+          },
+          {
+            "label": "Themselves",
+            "value": "member"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "reason": {
+        "label": "Why",
+        "options": [
+          {
+            "label": "Set",
+            "value": "set"
+          },
+          {
+            "label": "Up a level",
+            "value": "up"
+          },
+          {
+            "label": "Down a level",
+            "value": "down"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "note": {
+        "label": "Note",
+        "type": "text"
+      },
+      "at": {
+        "label": "When",
+        "required": true,
+        "type": "datetime"
+      }
+    },
+    "icon": "history",
+    "indexes": [
+      [
+        "person",
+        "progression",
+        "at"
+      ]
+    ],
+    "label": "Level change",
+    "place": {
+      "key": "programs",
+      "order": 26
+    },
+    "plural": "Level changes",
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "label"
+  },
+  "programs.phase": {
+    "byHand": {
+      "fields": [
+        "name",
+        "colour",
+        "purpose"
+      ],
+      "label": "New phase"
+    },
+    "description": "One of the gym's phases (Base, Build, Peak): a name, a colour and what it is for. A program's weeks are put in them, and they look the same in every program.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "colour": {
+        "default": "sky",
+        "label": "Colour",
+        "options": [
+          {
+            "label": "Sky",
+            "value": "sky"
+          },
+          {
+            "label": "Emerald",
+            "value": "emerald"
+          },
+          {
+            "label": "Violet",
+            "value": "violet"
+          },
+          {
+            "label": "Amber",
+            "value": "amber"
+          },
+          {
+            "label": "Rose",
+            "value": "rose"
+          },
+          {
+            "label": "Teal",
+            "value": "teal"
+          },
+          {
+            "label": "Orange",
+            "value": "orange"
+          },
+          {
+            "label": "Indigo",
+            "value": "indigo"
+          },
+          {
+            "label": "Grey",
+            "value": "grey"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "purpose": {
+        "label": "What it is for",
+        "type": "text"
+      },
+      "order": {
+        "internal": true,
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "tag",
+    "label": "Phase",
+    "place": {
+      "key": "programs",
+      "order": 27
+    },
+    "plural": "Phases",
+    "seed": {
+      "base": {
+        "colour": "sky",
+        "name": "Base",
+        "order": 0,
+        "purpose": "Steady volume to build on"
+      },
+      "build": {
+        "colour": "emerald",
+        "name": "Build",
+        "order": 1,
+        "purpose": "More sets, harder levels"
+      },
+      "deload": {
+        "colour": "amber",
+        "name": "Deload",
+        "order": 3,
+        "purpose": "Lighter weeks to recover"
+      },
+      "peak": {
+        "colour": "violet",
+        "name": "Peak",
+        "order": 2,
+        "purpose": "The hardest weeks"
+      },
+      "test": {
+        "colour": "rose",
+        "name": "Test",
+        "order": 4,
+        "purpose": "Testing where each person is"
+      }
+    },
+    "signedIn": {
+      "read": [
+        "name",
+        "colour",
+        "purpose"
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "name"
+        ]
+      }
+    ]
+  },
+  "programs.warmup": {
+    "byHand": {
+      "fields": [
+        "name",
+        "content"
+      ],
+      "label": "New warm-up"
+    },
+    "description": "A warm-up written once and reused by sessions of any program.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "content": {
+        "description": "Its words and its exercises with their sets.",
+        "label": "Warm-up",
+        "maxBytes": 65536,
+        "required": true,
+        "schema": {
+          "defs": {
+            "prescription": {
+              "fields": {
+                "exercise": {
+                  "to": "programs.exercise",
+                  "type": "ref"
+                },
+                "sets": {
+                  "max": 12,
+                  "min": 1,
+                  "of": {
+                    "def": "set",
+                    "type": "use"
+                  },
+                  "type": "array"
+                },
+                "note": {
+                  "description": "The coach's wording beside the numbers, which members see: legs as straight as possible",
+                  "max": 300,
+                  "optional": true,
+                  "type": "text"
+                },
+                "eachSide": {
+                  "description": "Done on each side: 8 each side",
+                  "optional": true,
+                  "type": "boolean"
+                },
+                "byRound": {
+                  "description": "In a rounds block, changed by round: one set a round (R1, R2, R3). Left out, its one set is done every round",
+                  "optional": true,
+                  "type": "boolean"
+                },
+                "coachNote": {
+                  "description": "For coaches only: never read by a member or shown on a screen",
+                  "fields": {
+                    "text": {
+                      "max": 600,
+                      "min": 1,
+                      "multiline": true,
+                      "type": "text"
+                    }
+                  },
+                  "optional": true,
+                  "private": true,
+                  "type": "object"
+                },
+                "rx": {
+                  "description": "The prescription as the coach writes it, shown as written on the wall and to members: 8-12 sec (legs as straight as possible), 3 reps with a 5 sec hold each rep. The sets stay the numbers a set is logged against. Empty: no target shown here (a level that is only a choice of set-up, the movement's own target applying).",
+                  "max": 160,
+                  "optional": true,
+                  "type": "text"
+                }
+              },
+              "type": "object"
+            },
+            "set": {
+              "description": "One set's target",
+              "tag": "kind",
+              "type": "union",
+              "variants": {
+                "distance": {
+                  "fields": {
+                    "metres": {
+                      "integer": true,
+                      "max": 100000,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "load": {
+                      "description": "Kilograms, added to the body",
+                      "max": 1000,
+                      "min": 0,
+                      "optional": true,
+                      "step": 0.25,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rest": {
+                      "description": "Seconds of rest after the set",
+                      "integer": true,
+                      "max": 1800,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "hold": {
+                  "fields": {
+                    "seconds": {
+                      "description": "Each hold",
+                      "integer": true,
+                      "max": 600,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "holds": {
+                      "description": "Holds in the set (one when left out)",
+                      "integer": true,
+                      "max": 10,
+                      "min": 2,
+                      "optional": true,
+                      "type": "number"
+                    },
+                    "load": {
+                      "description": "Kilograms, added to the body",
+                      "max": 1000,
+                      "min": 0,
+                      "optional": true,
+                      "step": 0.25,
+                      "type": "number"
+                    },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rest": {
+                      "description": "Seconds of rest after the set",
+                      "integer": true,
+                      "max": 1800,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "max": {
+                  "description": "As many as the person can: reps, or as long as they can",
+                  "fields": {
+                    "of": {
+                      "options": [
+                        "reps",
+                        "time"
+                      ],
+                      "type": "choice"
+                    },
+                    "load": {
+                      "description": "Kilograms, added to the body",
+                      "max": 1000,
+                      "min": 0,
+                      "optional": true,
+                      "step": 0.25,
+                      "type": "number"
+                    },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rest": {
+                      "description": "Seconds of rest after the set",
+                      "integer": true,
+                      "max": 1800,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "reps": {
+                  "fields": {
+                    "reps": {
+                      "integer": true,
+                      "max": 999,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "repsMax": {
+                      "description": "The top of a range: 8 to 12",
+                      "integer": true,
+                      "max": 999,
+                      "min": 1,
+                      "optional": true,
+                      "type": "number"
+                    },
+                    "load": {
+                      "description": "Kilograms, added to the body",
+                      "max": 1000,
+                      "min": 0,
+                      "optional": true,
+                      "step": 0.25,
+                      "type": "number"
+                    },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "tempo": {
+                      "chars": "0123456789X",
+                      "description": "Four characters, down-pause-up-pause: 32X1",
+                      "max": 4,
+                      "min": 4,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "rest": {
+                      "description": "Seconds of rest after the set",
+                      "integer": true,
+                      "max": 1800,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "time": {
+                  "fields": {
+                    "seconds": {
+                      "integer": true,
+                      "max": 7200,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "load": {
+                      "description": "Kilograms, added to the body",
+                      "max": 1000,
+                      "min": 0,
+                      "optional": true,
+                      "step": 0.25,
+                      "type": "number"
+                    },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rpe": {
+                      "description": "How hard the set should feel, 1 to 10 in halves (RPE)",
+                      "max": 10,
+                      "min": 1,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
+                    "rest": {
+                      "description": "Seconds of rest after the set",
+                      "integer": true,
+                      "max": 1800,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "root": {
+            "fields": {
+              "text": {
+                "max": 1200,
+                "multiline": true,
+                "optional": true,
+                "type": "text"
+              },
+              "exercises": {
+                "max": 15,
+                "of": {
+                  "def": "prescription",
+                  "type": "use"
+                },
+                "optional": true,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      }
+    },
+    "icon": "flame",
+    "label": "Warm-up",
+    "place": {
+      "key": "programs",
+      "order": 28
+    },
+    "plural": "Warm-ups",
+    "signedIn": {
+      "read": [
+        "name",
+        "content"
+      ]
+    },
+    "titleField": "name"
+  },
   "programs.log": {
     "customer": {
       "delete": true,
@@ -11433,6 +13334,8 @@
         "item",
         "setNumber",
         "level",
+        "progression",
+        "progressionLevel",
         "date",
         "targetReps",
         "targetSeconds",
@@ -11505,6 +13408,20 @@
       "level": {
         "label": "Level taken",
         "max": 5,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "progression": {
+        "description": "The progression a set of a progression item was on (stage 93 step 2).",
+        "label": "Progression",
+        "to": "programs.progression",
+        "type": "relation"
+      },
+      "progressionLevel": {
+        "description": "The person's level on that progression when they did the set.",
+        "label": "Progression level",
+        "max": 12,
         "min": 1,
         "step": 1,
         "type": "number"
@@ -11803,7 +13720,8 @@
         "type": "multiSelect"
       },
       "time": {
-        "description": "HH:MM in the series' time zone, e.g. 18:00.",
+        "description": "In the series' time zone.",
+        "format": "timeOfDay",
         "label": "Starts at (local time)",
         "required": true,
         "type": "text"
@@ -12026,6 +13944,9 @@
       ]
     ],
     "label": "Duty shift",
+    "live": [
+      "duty"
+    ],
     "place": {
       "key": "team",
       "order": 95
@@ -12817,6 +14738,7 @@
     "byHand": {
       "fields": [
         "name",
+        "timezone",
         "startsAt",
         "endsAt",
         "venue"

@@ -13,16 +13,16 @@
     "description": "Inbound interest worked from a leads inbox, qualified or disqualified, and converted into deals. Requires Deals."
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
     "@composable-os/sdk": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.5.1",
     "@cloudflare/workers-types": "5.20261104.1",
     "@composable-os/config": "workspace:*",
+    "@types/node": "24.19.2",
     "@composable-os/pack-deals": "workspace:*",
     "typescript": "6.0.3",
     "vitest": "5.1.0"

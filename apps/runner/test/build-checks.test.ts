@@ -1,14 +1,14 @@
-// Stage 87 step 4 (ADR 1090 Part H, ADR 1092): the checks sandbox in the builder's draft. The
-// runner reads each extension's files at its commit from the workspace and sends them to the
-// sandbox (CHECKS_SANDBOX); `build.extension` fails a change whose tests or screen rules fail and
-// says which, the draft's checks keep the answer, a change that leaves the extensions as they were
-// does not run it again, and Publish runs it again and is refused when it fails.
+// Stage 87 step 4 (ADR 1090 Part H, ADR 1092), stage 69 step 8: the builder's checks in the
+// builder's draft. The runner reads each extension's files at its commit from the workspace and
+// has the checks function check them (CHECKS); `build.extension` fails a change whose tests or
+// screen rules fail and says which, the draft's checks keep the answer, a change that leaves the
+// extensions as they were does not run it again, and Publish runs it again and is refused when it
+// fails.
 //
-// The sandbox here is a stand-in that answers the way the container does (apps/checks, whose own
-// tests run the real checks on real extensions): a tool no test names, a test marked to fail, and
-// a hand-written <select>. Everything on this side of the binding is the real code.
+// The function here is a stand-in that answers the way the checks do (apps/checks, whose own tests
+// run the real checks on real extensions, through the door): a tool no test names, a test marked
+// to fail, and a hand-written <select>. Everything on this side of the port is the real code.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type ExtensionHost,
@@ -16,18 +16,19 @@ import {
   type SandboxIssue,
 } from "@composable-os/core";
 import { catalogue, jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
+import type { ChecksPort } from "@composable-os/sandbox";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runChecks, timingLine } from "../src/checks/sandbox.ts";
-import { extensionHost } from "../src/index.ts";
+import { extensionHost } from "../src/runner.ts";
 import { context, createAdmin, db, unique } from "./helpers.ts";
 
-type Mode = "answers" | "down";
+type Mode = "answers" | "down" | "late";
 
 /** What the stand-in sandbox was sent, and how it answers. */
 const sandbox = {
   mode: "answers" as Mode,
   runs: [] as {
-    instance: string | null;
     extensions: Sent[];
   }[],
 };
@@ -83,27 +84,27 @@ function answer(extensions: Sent[]) {
   };
 }
 
-const standIn = {
-  async fetch(input: RequestInfo | URL, init?: RequestInit) {
-    const request = new Request(input, init);
-    const body = (await request.json()) as { extensions: Sent[] };
-    sandbox.runs.push({
-      instance: request.headers.get("cos-checks-instance"),
-      extensions: body.extensions,
-    });
-    if (sandbox.mode === "down") return new Response("container failed to start", { status: 503 });
-    return Response.json(answer(body.extensions), {
-      headers: { "cos-checks-start": "cold;ms=4200" },
-    });
+const standIn: ChecksPort = {
+  async run(input) {
+    const body = JSON.parse(JSON.stringify(input)) as { extensions: Sent[] };
+    sandbox.runs.push({ extensions: body.extensions });
+    if (sandbox.mode === "down") {
+      return {
+        state: "failed",
+        reason: "The checks function could not be started: Lambda answered 503",
+      };
+    }
+    if (sandbox.mode === "late") return { state: "timed_out", deadlineMs: 300_000 };
+    return { state: "answered", answer: answer(body.extensions) };
   },
-} as unknown as Fetcher;
+};
 
 const realHost = extensionHost(env);
 /** The runner's host, with its sandbox bound to the stand-in. */
 const withSandbox: ExtensionHost = {
   ...realHost,
   runChecks: (input) =>
-    runChecks({ CHECKS_SANDBOX: standIn }, input.extensions, {
+    runChecks({ CHECKS: standIn }, input.extensions, {
       files: (id, commit) => realHost.files(id, commit),
       evaluate: (target) => realHost.evaluate(target),
     }),
@@ -372,7 +373,7 @@ describe("without a sandbox, or with one that does not answer", () => {
     const built = await asBuilder<Built>("build.extension", { id });
     expect(built.status).toBe("recorded");
     expect(built.checks.sandbox.tests).toBe("not_run");
-    expect(built.checks.sandbox.reason).toContain("no checks sandbox");
+    expect(built.checks.sandbox.reason).toContain("no checks function");
     expect((await draft()).canPublish).toBe(true);
   });
 
@@ -384,13 +385,33 @@ describe("without a sandbox, or with one that does not answer", () => {
     expect(built.status).toBe("recorded");
     expect(built.change.state).toBe("draft");
     expect(built.checks.state).toBe("failed");
-    expect(built.checks.sandbox.reason).toContain("The checks sandbox did not answer: 503");
+    expect(built.checks.sandbox.reason).toContain(
+      "The checks function did not answer: The checks function could not be started: Lambda answered 503",
+    );
     expect((await draft()).canPublish).toBe(false);
 
     // Back up: Check again runs it, and Publish is enabled.
     sandbox.mode = "answers";
     await asPerson("build.check", {});
     expect((await draft()).canPublish).toBe(true);
+  });
+});
+
+describe("a check run past its deadline", () => {
+  it("fails the checks as a test that never ends, naming the extension", async () => {
+    sandbox.mode = "late";
+    try {
+      const id = unique("late").slice(0, 16);
+      await asBuilder("extension.write", { id, files: projects(id, TESTED) });
+      const built = await asBuilder<Built>("build.extension", { id });
+      expect(built.status).toBe("check_failed");
+      expect(built.issues?.map((i) => i.message)).toEqual([
+        expect.stringContaining("Tests: The checks took longer than 300 s and were stopped"),
+      ]);
+      expect((await draft()).canPublish).toBe(false);
+    } finally {
+      sandbox.mode = "answers";
+    }
   });
 });
 
@@ -424,14 +445,8 @@ describe("the run's times, in the runner's log", () => {
     screens: { ok: true, issues: [] },
     ms: 3100,
   };
-  it("names a cold container's start, the checks' time and the whole", () => {
-    const line = timingLine(2, "cold;ms=4200", ran, Date.now() - 7500);
-    expect(line).toMatch(
-      /^checks sandbox: 2 extension\(s\), cold container ready in 4200 ms, checks 3100 ms, total 75\d\d ms$/,
-    );
-  });
-
-  it("says so when the answer did not say how the container started", () => {
-    expect(timingLine(1, null, ran, Date.now())).toContain("container n/a, checks 3100 ms");
+  it("names the checks' time and the whole", () => {
+    const line = timingLine(2, ran, Date.now() - 7500);
+    expect(line).toMatch(/^checks: 2 extension\(s\), checks 3100 ms, total 75\d\d ms$/);
   });
 });

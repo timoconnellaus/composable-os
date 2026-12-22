@@ -12,7 +12,7 @@ Each tool is called as `x.programs.<tool>`. Its description is the one a model r
 
 ### assign
 
-Give a published program to a person or to a class type from a start date: pins the program's current published version and makes one dated session per session of its layout (week w's session on day d is dated start + 7(w-1) + (d-1)). Editing the program later changes none of them; publish a new version and assign again. Refused when the program has never been published. Safe to call again with the same program, person or class type and start date: it finishes what an interrupted call began.
+Give a published program to a person or to a class type from a start date: pins the program's current published version and makes one session per session of its layout, numbered 1, 2, 3 in order (week w's session on day d is dated start + 7(w-1) + (d-1)). A class program numbered by session (no weekdays, ADR 1290) joins its class type's queue from the start week (a Monday): each week's sessions are made once, numbered 1, 2, 3 in the week, and each weekly class runs the number its timetable line names. No two programs of a class type share a week: one that would is refused, unless cutShort ends the one running the week before this starts. An online program goes to a person only; its sessions are done in order on any day, each dated only as a suggestion, spread by its sessions a week from the start. Editing the program later changes none of them; publish a new version and assign again. Refused when the program has never been published. Safe to call again with the same program, person or class type and start date: it finishes what an interrupted call began.
 
 |  |  |
 | --- | --- |
@@ -28,6 +28,7 @@ Give a published program to a person or to a class type from a start date: pins 
 | `personId` | string |   | min length 1, max length 64 | A person: a client program |
 | `classTypeId` | string |   | min length 1, max length 64 | A class type: a class program |
 | `startDate` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `cutShort` | boolean |   |   | A class type's queue: end the program running then the week before this one starts |
 
 #### Output
 
@@ -38,10 +39,14 @@ Give a published program to a person or to a class type from a start date: pins 
 | `sessions` | number | yes |   |   |
 | `startDate` | string | yes |   |   |
 | `endDate` | string | yes |   |   |
+| `weekly` | boolean | yes |   | In the class type's queue, its classes running sessions by number |
+| `shortened` | object or null | yes |   | The queued program cutShort ended early, and its new last day |
+| `shortened.assignmentId` | string | yes |   |   |
+| `shortened.endDate` | string | yes |   |   |
 
 ### today
 
-A person's own sessions on a date (default today, UTC: pass the person's local date), each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. Read-only.
+A person's own sessions on a date (default today, UTC: pass the person's local date); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -66,6 +71,8 @@ A person's own sessions on a date (default today, UTC: pass the person's local d
 | `sessions[].name` | string or null | yes |   |   |
 | `sessions[].date` | string or null | yes |   |   |
 | `sessions[].week` | number or null | yes |   |   |
+| `sessions[].number` | number or null |   |   | Session 1, 2, 3 of its assignment, in order (stage 93 step 19); of its week when weekly |
+| `sessions[].weekly` | boolean |   |   | A queued class program's session (stage 93 step 20): run on any day of its week; its sets are logged with the class's date |
 | `sessions[].day` | number or null | yes |   |   |
 | `sessions[].kind` | string or null | yes |   |   |
 | `sessions[].classType` | string or null | yes |   |   |
@@ -89,6 +96,7 @@ A person's own sessions on a date (default today, UTC: pass the person's local d
 | `sessions[].exercises[].last[].load` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].rpe` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].level` | number or null | yes |   |   |
+| `coachName` | string |   |   |   |
 
 ### sessionGet
 
@@ -106,6 +114,7 @@ One session: its plan, the bank exercises it uses with the person's last numbers
 | --- | --- | --- | --- | --- |
 | `sessionId` | string | yes | min length 1, max length 64 |   |
 | `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | A queued class session (weekly): the class's date, whose sets are read |
 
 #### Output
 
@@ -116,6 +125,8 @@ One session: its plan, the bank exercises it uses with the person's last numbers
 | `session.name` | string or null | yes |   |   |
 | `session.date` | string or null | yes |   |   |
 | `session.week` | number or null | yes |   |   |
+| `session.number` | number or null |   |   | Session 1, 2, 3 of its assignment, in order (stage 93 step 19); of its week when weekly |
+| `session.weekly` | boolean |   |   | A queued class program's session (stage 93 step 20): run on any day of its week; its sets are logged with the class's date |
 | `session.day` | number or null | yes |   |   |
 | `session.kind` | string or null | yes |   |   |
 | `session.classType` | string or null | yes |   |   |
@@ -145,6 +156,8 @@ One session: its plan, the bank exercises it uses with the person's last numbers
 | `logged[].exercise` | string or null | yes |   |   |
 | `logged[].setNumber` | number or null | yes |   |   |
 | `logged[].level` | number or null | yes |   |   |
+| `logged[].progression` | string or null | yes |   | An item naming a progression: which one |
+| `logged[].progressionLevel` | number or null | yes |   | The progression's level the set was done at |
 | `logged[].target` | object | yes |   |   |
 | `logged[].target.reps` | number or null | yes |   |   |
 | `logged[].target.seconds` | number or null | yes |   |   |
@@ -161,7 +174,7 @@ One session: its plan, the bank exercises it uses with the person's last numbers
 
 ### classToday
 
-A class type's sessions on a date (default today, UTC), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. Notes for coaches only are left out for members. Read-only.
+A class type's sessions on a date (default today, UTC), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId: that one class's), with the classes whose number the week lacks in `missing`; a member, who does not read the timetable, gets every session of the week. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only.
 
 |  |  |
 | --- | --- |
@@ -174,6 +187,7 @@ A class type's sessions on a date (default today, UTC), with their plans: every 
 | --- | --- | --- | --- | --- |
 | `classTypeId` | string | yes | min length 1, max length 64 |   |
 | `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `seriesId` | string |   | min length 1, max length 64 | One weekly class (bookings.series): the session it runs |
 
 #### Output
 
@@ -185,6 +199,8 @@ A class type's sessions on a date (default today, UTC), with their plans: every 
 | `sessions[].name` | string or null | yes |   |   |
 | `sessions[].date` | string or null | yes |   |   |
 | `sessions[].week` | number or null | yes |   |   |
+| `sessions[].number` | number or null |   |   | Session 1, 2, 3 of its assignment, in order (stage 93 step 19); of its week when weekly |
+| `sessions[].weekly` | boolean |   |   | A queued class program's session (stage 93 step 20): run on any day of its week; its sets are logged with the class's date |
 | `sessions[].day` | number or null | yes |   |   |
 | `sessions[].kind` | string or null | yes |   |   |
 | `sessions[].classType` | string or null | yes |   |   |
@@ -208,6 +224,12 @@ A class type's sessions on a date (default today, UTC), with their plans: every 
 | `sessions[].exercises[].last[].load` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].rpe` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].level` | number or null | yes |   |   |
+| `sessions[].label` | string | yes |   | How a person reads it: Handstands 1 · Press day, or Bodyweight for one a week |
+| `sessions[].series` | array of string | yes |   | The weekly classes (bookings.series) that run it that day; empty when not known (a member, or a session dated by weekday) |
+| `missing` | array of object | yes |   | Weekly classes that day whose session number the week does not have: they run none |
+| `missing[].seriesId` | string | yes |   |   |
+| `missing[].title` | string or null | yes |   |   |
+| `missing[].number` | number | yes |   |   |
 
 ### logAdd
 
@@ -227,6 +249,7 @@ Log one set done on a session: the item (A1), the exercise when the item has mor
 | `item` | string | yes | min length 1, max length 6 |   |
 | `exerciseId` | string |   | min length 1, max length 64 |   |
 | `level` | integer |   | ≥ 1, ≤ 5 |   |
+| `progressionLevel` | integer |   | ≥ 1, ≤ 12 | An item naming a progression: the level done, when not the person's own (default) |
 | `setNumber` | integer | yes | ≥ 1, ≤ 30 |   |
 | `actual` | object | yes |   |   |
 | `actual.reps` | integer |   | ≥ 0, ≤ 999 |   |
@@ -235,6 +258,7 @@ Log one set done on a session: the item (A1), the exercise when the item has mor
 | `rpe` | number |   | ≥ 1, ≤ 10 | How hard it felt, 1 to 10 in halves |
 | `note` | string |   | max length 500 |   |
 | `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | A queued class session (weekly): the class's date, in the session's week (default today) |
 
 #### Output
 
@@ -245,6 +269,8 @@ Log one set done on a session: the item (A1), the exercise when the item has mor
 | `exercise` | string or null | yes |   |   |
 | `setNumber` | number or null | yes |   |   |
 | `level` | number or null | yes |   |   |
+| `progression` | string or null | yes |   | An item naming a progression: which one |
+| `progressionLevel` | number or null | yes |   | The progression's level the set was done at |
 | `target` | object | yes |   |   |
 | `target.reps` | number or null | yes |   |   |
 | `target.seconds` | number or null | yes |   |   |
@@ -317,6 +343,8 @@ Change a logged set's numbers, effort or note. A member changes their own sets o
 | `exercise` | string or null | yes |   |   |
 | `setNumber` | number or null | yes |   |   |
 | `level` | number or null | yes |   |   |
+| `progression` | string or null | yes |   | An item naming a progression: which one |
+| `progressionLevel` | number or null | yes |   | The progression's level the set was done at |
 | `target` | object | yes |   |   |
 | `target.reps` | number or null | yes |   |   |
 | `target.seconds` | number or null | yes |   |   |
@@ -358,6 +386,8 @@ Mark one of a person's sessions done or skipped (or back to planned). A member m
 | `session.name` | string or null | yes |   |   |
 | `session.date` | string or null | yes |   |   |
 | `session.week` | number or null | yes |   |   |
+| `session.number` | number or null |   |   | Session 1, 2, 3 of its assignment, in order (stage 93 step 19); of its week when weekly |
+| `session.weekly` | boolean |   |   | A queued class program's session (stage 93 step 20): run on any day of its week; its sets are logged with the class's date |
 | `session.day` | number or null | yes |   |   |
 | `session.kind` | string or null | yes |   |   |
 | `session.classType` | string or null | yes |   |   |
@@ -401,6 +431,8 @@ Every set a person logged of one exercise, oldest first (date, set, level, targe
 | `sets[].exercise` | string or null | yes |   |   |
 | `sets[].setNumber` | number or null | yes |   |   |
 | `sets[].level` | number or null | yes |   |   |
+| `sets[].progression` | string or null | yes |   | An item naming a progression: which one |
+| `sets[].progressionLevel` | number or null | yes |   | The progression's level the set was done at |
 | `sets[].target` | object | yes |   |   |
 | `sets[].target.reps` | number or null | yes |   |   |
 | `sets[].target.seconds` | number or null | yes |   |   |
@@ -461,6 +493,86 @@ A person's training at a glance: for each exercise they logged, how many sets, t
 | `assignments[].planned` | number | yes |   |   |
 | `capped` | boolean | yes |   |   |
 
+### standing
+
+Where one person stands on each exercise named, from the sets they logged in the last 90 days: the measure (an estimated one-rep max in kilograms for a loaded exercise, worked out from each set by Epley's formula and taken as lifted when the set was one rep; else the most reps in a set, or the longest hold or time in seconds), the latest day's figure with its date, how far it has moved since the first day of the window, the figures day by day for a trend, and the latest days as history with the best marked; and the person's name. Give percents for an exercise to get each as kilograms of the person's one-rep max, to the nearest 2.5 kg. An exercise with no sets in the window has no measure. What the program builder shows beside each exercise of one person's program. Read-only. Staff, and a coach for a client they look after; never a member.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person |
+| `exercises` | array of object | yes | at most 60 | The exercises to answer; none answers the person's name alone |
+| `exercises[].exerciseId` | string | yes | min length 1, max length 64 |   |
+| `exercises[].percents` | array of number |   | at most 20 | Percentages of the one-rep max to answer in kilograms |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `person` | object | yes |   |   |
+| `person.id` | string | yes |   |   |
+| `person.name` | string or null | yes |   |   |
+| `from` | string | yes |   | The first day of the window |
+| `exercises` | array of object | yes |   |   |
+| `exercises[].exerciseId` | string | yes |   |   |
+| `exercises[].measure` | `"oneRepMax"`, `"reps"`, `"seconds"` or null | yes |   | What the figures are; null with no sets in the window |
+| `exercises[].latest` | object or null | yes |   |   |
+| `exercises[].latest.date` | string | yes |   | The day, YYYY-MM-DD |
+| `exercises[].latest.value` | number | yes |   | The day's figure, in the measure's unit |
+| `exercises[].latest.reps` | number or null | yes |   | The reps of the set the figure comes from |
+| `exercises[].latest.load` | number or null | yes |   | Its load in kilograms |
+| `exercises[].latest.seconds` | number or null | yes |   | Its time or hold in seconds |
+| `exercises[].latest.tested` | boolean | yes |   | A one-rep max lifted for one rep, not estimated |
+| `exercises[].latest.best` | boolean | yes |   | The best day of the window |
+| `exercises[].change` | object or null | yes |   | Null with one day only |
+| `exercises[].change.by` | number | yes |   | The latest figure less the first, in the measure's unit |
+| `exercises[].change.since` | string | yes |   | The first day of the window with a figure |
+| `exercises[].trend` | array of number | yes |   | The day's figures, oldest first, the latest last |
+| `exercises[].history` | array of object | yes |   | The latest days, newest first |
+| `exercises[].history[].date` | string | yes |   | The day, YYYY-MM-DD |
+| `exercises[].history[].value` | number | yes |   | The day's figure, in the measure's unit |
+| `exercises[].history[].reps` | number or null | yes |   | The reps of the set the figure comes from |
+| `exercises[].history[].load` | number or null | yes |   | Its load in kilograms |
+| `exercises[].history[].seconds` | number or null | yes |   | Its time or hold in seconds |
+| `exercises[].history[].tested` | boolean | yes |   | A one-rep max lifted for one rep, not estimated |
+| `exercises[].history[].best` | boolean | yes |   | The best day of the window |
+| `exercises[].loads` | array of object | yes |   | Each percent asked for as kilograms; empty without a one-rep max |
+| `exercises[].loads[].percent` | number | yes |   |   |
+| `exercises[].loads[].kg` | number | yes |   |   |
+| `capped` | boolean | yes |   | More sets than were read: a figure may be out of date |
+
+### bankUsage
+
+How many programs use each bank exercise: the working copy of every program this person may read, counted once a program however often it names the exercise. Give exerciseIds for those only; an exercise no program uses is 0. What the bank's list shows beside each exercise. Read-only. Whoever may read the bank: any member of staff, and a coach.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `exerciseIds` | array of string |   | at most 500 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `usage` | array of object | yes |   |   |
+| `usage[].exerciseId` | string | yes |   |   |
+| `usage[].programs` | number | yes |   |   |
+| `capped` | boolean | yes |   | More programs than were read: the counts may be low |
+
 ### draft
 
 Draft a program from a brief ("12 weeks of handstand strength, 3 sessions a week") as a working copy for a coach to edit: weeks of sessions of blocks of exercises taken only from the bank, with default sets. The assistant reads the brief with the extract model role when the deployment has AI, and the numbers and words in it otherwise. It never publishes: a person with the publish permission does, after editing. Returns the new program.
@@ -491,9 +603,49 @@ Draft a program from a brief ("12 weeks of handstand strength, 3 sessions a week
 | `exercises[].id` | string | yes |   |   |
 | `exercises[].name` | string | yes |   |   |
 
-### importText
+### exercisesUpsert
 
-Turn pasted program shorthand, or a document's text, into a working copy with structured targets: Title:, Kind:, Guidance:, Week:, Session: (a weekday names its day), Focus:, Warm-up: with - lines, Block A: with its rounds, items A1: with an exercise (for everyone), with level lines 1: to 5: ("+" done together, "|" alternatives), or with both, * notes for coaches and TV: notes shown to members. Exercises are matched to the bank by name. Every line it could not read is listed with why, for the coach to fix; nothing is guessed. With a key (the text's name in its source), running it again changes the same program: updated while it still holds what the import last wrote, unchanged when the text is the same, and a conflict, left alone, when someone has edited it since. dryRun reads and checks the text and says what would happen, writing nothing. Never publishes. Returns the program and the unread lines.
+Add exercises to the bank, or change ones already in it, many at once: what loading a gym's programs starts with, before x.programs.programSave names them. Each is matched by id, or else by its exact name (case, spaces and punctuation aside); a name the bank has twice is a problem, never guessed. Give each its training type (one of ten, with an optional second that is never the same) and one or two body areas. A new exercise left without a measure is measured as its type is (strength: weight and reps; skill: a hold). Only the fields given change. Answers each as made, changed or unchanged; with dryRun, says so and writes nothing. Run it twice with the same input and the second run changes nothing. Example: { exercises: [{ name: "Back squat", type: "strength", area: ["legs"] }] }
+
+|  |  |
+| --- | --- |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Permission | `programs:bank` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `exercises` | array of object | yes | at least 1, at most 200 |   |
+| `exercises[].id` | string |   | min length 1, max length 64 | The bank exercise to change, by id; left out, matched by name |
+| `exercises[].name` | string | yes | min length 1, max length 120 | Its name. Matched case, spaces and punctuation aside; never guessed |
+| `exercises[].type` | `"strength"`, `"power"`, `"muscle"`, `"muscularEndurance"`, `"conditioning"`, `"aerobicEndurance"`, `"skill"`, `"mobility"`, `"stability"`, `"recovery"` |   |   | The main kind of training it is: strength, power, muscle, muscularEndurance, conditioning, aerobicEndurance, skill, mobility, stability or recovery |
+| `exercises[].secondType` | `"strength"`, `"power"`, `"muscle"`, `"muscularEndurance"`, `"conditioning"`, `"aerobicEndurance"`, `"skill"`, `"mobility"`, `"stability"`, `"recovery"` |   |   | Another kind it also is, never the main one |
+| `exercises[].area` | array of `"push"`, `"pull"`, `"legs"`, `"core"`, `"fullBody"` |   | at least 1, at most 2 | What it works, one or two of: push, pull, legs, core, fullBody |
+| `exercises[].joints` | array of string |   | at most 10 | The gym's joints and regions for filtering: shoulders, wrists, hips |
+| `exercises[].measure` | `"weight_reps"`, `"reps"`, `"time"`, `"hold"` |   |   | What one set records. A new exercise left without it is measured as its type is |
+| `exercises[].theme` | string |   | max length 40 | The gym's own grouping: mobility, handstands |
+| `exercises[].level` | `"beginner"`, `"intermediate"`, `"advanced"` |   |   |   |
+| `exercises[].equipment` | array of string |   | at most 10 |   |
+| `exercises[].video` | string (uri) |   | max length 500 | A link to a demo video |
+| `exercises[].cues` | string |   | max length 2000 | The coach's cues, one a line |
+| `dryRun` | boolean |   |   | Say what would happen, and write nothing |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `exercises` | array of object | yes |   |   |
+| `exercises[].name` | string | yes |   |   |
+| `exercises[].id` | string or null | yes |   | Its bank id; null on a dry run of a new one |
+| `exercises[].outcome` | `"made"`, `"changed"`, `"unchanged"`, `"problem"` | yes |   |   |
+| `exercises[].problem` | string |   |   |   |
+| `dryRun` | boolean | yes |   |   |
+
+### programSave
+
+Make or change a program from structured data: how an agent loads a coach's program from their document (programs are data; there is no text form). Give the whole program: title, kind (class, client or course), guidance, its phases (the gym's, by name, over runs of weeks; a later week of a phase may repeat its first) and weeks of sessions, numbered by their order (an optional name, a focus, a warm-up or a saved one; a client program may give a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or rounds as a number and as words such as 'Approx 4-7 rounds') and items (labels as written, A1, B3). An item has exercises for everyone, up to five levels (a level is one exercise, or two or three done together or as alternatives), both, or a progression. Each exercise is a bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class program), each side, its note (members see it) and a coach's note (they never do). Notes are for coaches only unless marked members: true. A name the bank lacks is a problem, never guessed. With programId it replaces that program; with key it makes one program per key, changed while it holds what was last saved under it, unchanged when the same, and a conflict when edited since. dryRun checks and writes nothing. Always a working copy, which a person publishes. Read it back with x.programs.programGet.
 
 |  |  |
 | --- | --- |
@@ -504,34 +656,158 @@ Turn pasted program shorthand, or a document's text, into a working copy with st
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `text` | string | yes | min length 1, max length 200000 |   |
-| `title` | string |   | min length 1, max length 200 |   |
-| `kind` | `"class"`, `"client"`, `"course"` |   |   | Left out: what a Kind: line says, else class |
-| `key` | string |   | min length 1, max length 200 | The text's import key (its file name in the source): one program per key |
-| `dryRun` | boolean |   | default `false` | Read and check only; write nothing |
+| `program` | object | yes |   |   |
+| `program.title` | string | yes | min length 1, max length 200 |   |
+| `program.kind` | `"class"`, `"client"`, `"course"`, `"online"` | yes |   | class: run in a class type's classes (a person assigns it to the class type); client: one person's own; online (stored and read back as course): done by each person on their own from the day they join, sold as a course |
+| `program.theme` | string |   | min length 1, max length 200 |   |
+| `program.sessionsPerWeek` | integer |   | ≥ 1, ≤ 7 | Online: sessions a week, which spreads the suggested days |
+| `program.where` | `"home"`, `"gym"` |   |   | Online: where it is done |
+| `program.startLevel` | `"pick"`, `"test"`, `"first"` |   |   | Online: how a person's starting level on a progression is set: each picks, a test on day 1 (refused until assessments are built), or everyone at level 1 |
+| `program.guidance` | string |   | min length 1, max length 5000 | Guidance for coaches on running it; never shown to members |
+| `program.weeks` | array of object | yes | at least 1, at most 52 | Its weeks in order, each with its sessions; a program of one repeating week is one week |
+| `program.weeks[].label` | string |   | min length 1, max length 60 | Week 1, Deload week |
+| `program.weeks[].repeat` | boolean |   |   | Repeats the first week of its phase: no sessions of its own |
+| `program.weeks[].sessions` | array of object | yes | at most 14 |   |
+| `program.weeks[].sessions[].name` | string |   | min length 1, max length 60 | Its name, after its number: Press day, Pull day. Sessions are numbered by their order in the week |
+| `program.weeks[].sessions[].day` | integer |   | ≥ 1, ≤ 7 | A client program only: day of its week, Monday 1 to Sunday 7, which dates the session from the start date. A class program has none: each weekly class runs a session by number |
+| `program.weeks[].sessions[].focus` | string |   | min length 1, max length 200 | What the session is about |
+| `program.weeks[].sessions[].warmup` | object |   |   |   |
+| `program.weeks[].sessions[].warmup.saved` | string |   | min length 1, max length 200 | A saved warm-up, by its id or exact name: reused as it is, no words or exercises here |
+| `program.weeks[].sessions[].warmup.text` | string |   | min length 1, max length 1200 | The warm-up's words as written |
+| `program.weeks[].sessions[].warmup.exercises` | array of object |   | at most 15 | Bank exercises of the warm-up, with their sets |
+| `program.weeks[].sessions[].warmup.exercises[].exercise` | string | yes | min length 1, max length 200 | The bank exercise: its id, or its exact name in the bank (case and punctuation aside). A name the bank does not have is a problem, never guessed: add the exercise to the bank first (record.create on programs.exercise) or use the bank's name for it |
+| `program.weeks[].sessions[].warmup.exercises[].sets` | array of object | yes | at least 1, at most 12 | One entry per set. An exercise in a block of 4 rounds has four sets: 4 rounds of 8 reps is four of {"kind":"reps","reps":8} |
+| `program.weeks[].sessions[].warmup.exercises[].note` | string |   | min length 1, max length 300 | The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link |
+| `program.weeks[].sessions[].warmup.exercises[].eachSide` | boolean |   |   | Done on each side: 8 each side |
+| `program.weeks[].sessions[].warmup.exercises[].byRound` | boolean |   |   | In a rounds block: one set a round (R1, R2, R3); left out, one set done each round |
+| `program.weeks[].sessions[].warmup.exercises[].coachNote` | string |   | min length 1, max length 600 | For coaches only: never shown to a member or on the TV |
+| `program.weeks[].sessions[].blocks` | array of object | yes | at most 10 |   |
+| `program.weeks[].sessions[].blocks[].label` | string | yes | min length 1, max length 4 | A, B, …; unique in its session |
+| `program.weeks[].sessions[].blocks[].format` | object |   |   | The kind of block and its settings: rounds, everyMinute (EMOM), amrap, intervals (work and rest, Tabata), forTime (optional cap), practice, ladder or deathBy |
+| `program.weeks[].sessions[].blocks[].rounds` | integer |   | ≥ 1, ≤ 50 | The number of rounds when the coach gives one number |
+| `program.weeks[].sessions[].blocks[].name` | string |   | max length 60 | What the block is, beside its letter: Strength, Skill, Core circuit |
+| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members |
+| `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps |
+| `program.weeks[].sessions[].blocks[].items` | array of object | yes | at least 1, at most 12 |   |
+| `program.weeks[].sessions[].blocks[].items[].label` | string | yes | min length 1, max length 6 | Its label as written (A1, B3, B4: numbers may skip); unique in its block |
+| `program.weeks[].sessions[].blocks[].items[].exercises` | array of object |   | at least 1, at most 3 | For everyone: one exercise, or two or three done together. Beside levels: what everyone does whatever level they take |
+| `program.weeks[].sessions[].blocks[].items[].levels` | array of object |   | at least 1, at most 5 | Up to five levels, each its own number; a member takes one |
+| `program.weeks[].sessions[].blocks[].items[].progression` | object |   |   | A progression's levels instead of exercises: each person does their own level's exercise |
+| `program.weeks[].sessions[].blocks[].items[].name` | string |   | min length 1, max length 80 | The movement's name, shown above it |
+| `program.weeks[].sessions[].blocks[].items[].notes` | array of object |   | at most 10 | At most ten notes |
+| `program.weeks[].sessions[].blocks[].notes` | array of object |   | at most 10 | At most ten notes |
+| `program.weeks[].sessions[].blocks[].notes[].text` | string | yes | min length 1, max length 800 |   |
+| `program.weeks[].sessions[].blocks[].notes[].members` | boolean |   |   | true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV |
+| `program.weeks[].sessions[].notes` | array of object |   | at most 10 | At most ten notes |
+| `program.weeks[].sessions[].notes[].text` | string | yes | min length 1, max length 800 |   |
+| `program.weeks[].sessions[].notes[].members` | boolean |   |   | true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV |
+| `program.phases` | array of object |   | at most 52 | The program's phases in order, never sharing a week |
+| `program.phases[].phase` | string | yes | min length 1, max length 200 | One of the gym's phases, by its id or exact name: Base, Build, Deload |
+| `program.phases[].from` | integer | yes | ≥ 1, ≤ 52 | Its first week, 1 the program's first |
+| `program.phases[].to` | integer | yes | ≥ 1, ≤ 52 | Its last week |
+| `program.notes` | array of object |   | at most 10 | At most ten notes |
+| `program.notes[].text` | string | yes | min length 1, max length 800 |   |
+| `program.notes[].members` | boolean |   |   | true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV |
+| `programId` | string |   | min length 1, max length 64 | Change this program; leave out to make one |
+| `key` | string |   | min length 1, max length 200 | The program's key in the source (its document's name): one program per key |
+| `dryRun` | boolean |   | default `false` | Check only and say what would happen; write nothing |
 
 #### Output
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `programId` | string or null | yes |   | Null only for a dry run that would create one |
+| `programId` | string or null | yes |   | Null only for a dry run that would make one |
 | `title` | string | yes |   |   |
 | `weeks` | number | yes |   |   |
 | `sessions` | number | yes |   |   |
 | `published` | `false` | yes |   | Always false: a person publishes it |
 | `outcome` | `"created"`, `"updated"`, `"unchanged"`, `"conflict"`, `"invalid"` | yes |   |   |
 | `items` | number | yes |   |   |
-| `unread` | array of object | yes |   |   |
-| `unread[].line` | number | yes |   |   |
-| `unread[].text` | string | yes |   |   |
-| `unread[].reason` | string | yes |   |   |
-| `faults` | array of object | yes |   | Where the layout breaks the schema (a dry run's check; a write is refused) |
-| `faults[].path` | string | yes |   |   |
-| `faults[].message` | string | yes |   |   |
+| `problems` | array of object | yes |   | What keeps it from being saved, with where it is (a dry run's check) |
+| `problems[].path` | string | yes |   |   |
+| `problems[].message` | string | yes |   |   |
+
+### programGet
+
+Read a program as data, in the shape x.programs.programSave takes: its title, kind, theme, guidance and weeks of sessions, blocks, items, levels and sets, each exercise by its bank id, with the names of the bank exercises it uses beside it. The working copy, as a coach last saved it, and which version is published. Use it to check a program after saving it, or to change one: read it, change the data, and save it with its programId.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes |   |   |
+| `program` | object | yes |   |   |
+| `program.title` | string | yes | min length 1, max length 200 |   |
+| `program.kind` | `"class"`, `"client"`, `"course"`, `"online"` | yes |   | class: run in a class type's classes (a person assigns it to the class type); client: one person's own; online (stored and read back as course): done by each person on their own from the day they join, sold as a course |
+| `program.theme` | string |   | min length 1, max length 200 |   |
+| `program.sessionsPerWeek` | integer |   | ≥ 1, ≤ 7 | Online: sessions a week, which spreads the suggested days |
+| `program.where` | `"home"`, `"gym"` |   |   | Online: where it is done |
+| `program.startLevel` | `"pick"`, `"test"`, `"first"` |   |   | Online: how a person's starting level on a progression is set: each picks, a test on day 1 (refused until assessments are built), or everyone at level 1 |
+| `program.guidance` | string |   | min length 1, max length 5000 | Guidance for coaches on running it; never shown to members |
+| `program.weeks` | array of object | yes | at least 1, at most 52 | Its weeks in order, each with its sessions; a program of one repeating week is one week |
+| `program.weeks[].label` | string |   | min length 1, max length 60 | Week 1, Deload week |
+| `program.weeks[].repeat` | boolean |   |   | Repeats the first week of its phase: no sessions of its own |
+| `program.weeks[].sessions` | array of object | yes | at most 14 |   |
+| `program.weeks[].sessions[].name` | string |   | min length 1, max length 60 | Its name, after its number: Press day, Pull day. Sessions are numbered by their order in the week |
+| `program.weeks[].sessions[].day` | integer |   | ≥ 1, ≤ 7 | A client program only: day of its week, Monday 1 to Sunday 7, which dates the session from the start date. A class program has none: each weekly class runs a session by number |
+| `program.weeks[].sessions[].focus` | string |   | min length 1, max length 200 | What the session is about |
+| `program.weeks[].sessions[].warmup` | object |   |   |   |
+| `program.weeks[].sessions[].warmup.saved` | string |   | min length 1, max length 200 | A saved warm-up, by its id or exact name: reused as it is, no words or exercises here |
+| `program.weeks[].sessions[].warmup.text` | string |   | min length 1, max length 1200 | The warm-up's words as written |
+| `program.weeks[].sessions[].warmup.exercises` | array of object |   | at most 15 | Bank exercises of the warm-up, with their sets |
+| `program.weeks[].sessions[].warmup.exercises[].exercise` | string | yes | min length 1, max length 200 | The bank exercise: its id, or its exact name in the bank (case and punctuation aside). A name the bank does not have is a problem, never guessed: add the exercise to the bank first (record.create on programs.exercise) or use the bank's name for it |
+| `program.weeks[].sessions[].warmup.exercises[].sets` | array of object | yes | at least 1, at most 12 | One entry per set. An exercise in a block of 4 rounds has four sets: 4 rounds of 8 reps is four of {"kind":"reps","reps":8} |
+| `program.weeks[].sessions[].warmup.exercises[].note` | string |   | min length 1, max length 300 | The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link |
+| `program.weeks[].sessions[].warmup.exercises[].eachSide` | boolean |   |   | Done on each side: 8 each side |
+| `program.weeks[].sessions[].warmup.exercises[].byRound` | boolean |   |   | In a rounds block: one set a round (R1, R2, R3); left out, one set done each round |
+| `program.weeks[].sessions[].warmup.exercises[].coachNote` | string |   | min length 1, max length 600 | For coaches only: never shown to a member or on the TV |
+| `program.weeks[].sessions[].blocks` | array of object | yes | at most 10 |   |
+| `program.weeks[].sessions[].blocks[].label` | string | yes | min length 1, max length 4 | A, B, …; unique in its session |
+| `program.weeks[].sessions[].blocks[].format` | object |   |   | The kind of block and its settings: rounds, everyMinute (EMOM), amrap, intervals (work and rest, Tabata), forTime (optional cap), practice, ladder or deathBy |
+| `program.weeks[].sessions[].blocks[].rounds` | integer |   | ≥ 1, ≤ 50 | The number of rounds when the coach gives one number |
+| `program.weeks[].sessions[].blocks[].name` | string |   | max length 60 | What the block is, beside its letter: Strength, Skill, Core circuit |
+| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members |
+| `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps |
+| `program.weeks[].sessions[].blocks[].items` | array of object | yes | at least 1, at most 12 |   |
+| `program.weeks[].sessions[].blocks[].items[].label` | string | yes | min length 1, max length 6 | Its label as written (A1, B3, B4: numbers may skip); unique in its block |
+| `program.weeks[].sessions[].blocks[].items[].exercises` | array of object |   | at least 1, at most 3 | For everyone: one exercise, or two or three done together. Beside levels: what everyone does whatever level they take |
+| `program.weeks[].sessions[].blocks[].items[].levels` | array of object |   | at least 1, at most 5 | Up to five levels, each its own number; a member takes one |
+| `program.weeks[].sessions[].blocks[].items[].progression` | object |   |   | A progression's levels instead of exercises: each person does their own level's exercise |
+| `program.weeks[].sessions[].blocks[].items[].name` | string |   | min length 1, max length 80 | The movement's name, shown above it |
+| `program.weeks[].sessions[].blocks[].items[].notes` | array of object |   | at most 10 | At most ten notes |
+| `program.weeks[].sessions[].blocks[].notes` | array of object |   | at most 10 | At most ten notes |
+| `program.weeks[].sessions[].blocks[].notes[].text` | string | yes | min length 1, max length 800 |   |
+| `program.weeks[].sessions[].blocks[].notes[].members` | boolean |   |   | true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV |
+| `program.weeks[].sessions[].notes` | array of object |   | at most 10 | At most ten notes |
+| `program.weeks[].sessions[].notes[].text` | string | yes | min length 1, max length 800 |   |
+| `program.weeks[].sessions[].notes[].members` | boolean |   |   | true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV |
+| `program.phases` | array of object |   | at most 52 | The program's phases in order, never sharing a week |
+| `program.phases[].phase` | string | yes | min length 1, max length 200 | One of the gym's phases, by its id or exact name: Base, Build, Deload |
+| `program.phases[].from` | integer | yes | ≥ 1, ≤ 52 | Its first week, 1 the program's first |
+| `program.phases[].to` | integer | yes | ≥ 1, ≤ 52 | Its last week |
+| `program.notes` | array of object |   | at most 10 | At most ten notes |
+| `program.notes[].text` | string | yes | min length 1, max length 800 |   |
+| `program.notes[].members` | boolean |   |   | true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV |
+| `exercises` | array of object | yes |   | The bank exercises it uses, by id |
+| `exercises[].id` | string | yes |   |   |
+| `exercises[].name` | string | yes |   |   |
+| `publishedVersion` | number or null | yes |   | The published version, or null if none |
+| `key` | string or null | yes |   | The key it was saved under, if any |
 
 ### screenClass
 
-A class's program on a screen on the wall: with no class type, the class types with a class session on the date (to pick from); with one, its session that day as pages (the warm-up, then each block) and the page showing. Only notes written for everyone. Called by a screen showing it, with exactly these arguments.
+A class's program on a screen on the wall: with no class type, the class types with a class session on the date (to pick from); with one, its session that day as pages (the warm-up, then each block) and the page showing. A class type running its queue's program (stage 93 step 20) shows the session the weekly class names (seriesId), or else the first session its classes run that day. Only notes written for everyone; a coach's notes never. Called by a screen showing it, with exactly these arguments.
 
 |  |  |
 | --- | --- |
@@ -545,6 +821,7 @@ A class's program on a screen on the wall: with no class type, the class types w
 | --- | --- | --- | --- | --- |
 | `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The business's date (the screen's today); left out, today in UTC until it sets it |
 | `classTypeId` | string |   | min length 1, max length 64 | The class type; left out, the screen's list of them |
+| `seriesId` | string |   | min length 1, max length 64 | The weekly class (bookings.series) on now: its session |
 | `page` | integer |   | ≥ 0, ≤ 40, default `0` | The page showing: 0 is the first |
 
 #### Output
@@ -559,6 +836,7 @@ A class's program on a screen on the wall: with no class type, the class types w
 | `session.classTypeId` | string | yes |   |   |
 | `session.classTypeName` | string or null | yes |   |   |
 | `session.name` | string or null | yes |   |   |
+| `session.label` | string | yes |   | Handstands 1 · Press day; Bodyweight for one a week |
 | `session.focus` | string or null | yes |   |   |
 | `session.programTitle` | string or null | yes |   |   |
 | `session.notes` | array of string | yes |   |   |
@@ -603,6 +881,375 @@ A class's program on a screen on the wall: with no class type, the class types w
 | `session.pages[].groups[].rows[].gap` | array of number |   |   |   |
 | `session.pages[].notes` | array of string | yes |   | Notes written for everyone in the class |
 | `page` | number | yes |   |   |
+
+### progressionWrite
+
+Make a progression, or change one: a name and its levels in order, 2 to 12, each an exercise of the bank (front lever: tuck, advanced tuck, straddle, full). Level 1 is the first. Each exercise is named by its bank id or its exact bank name (case, spaces and punctuation aside); a name the bank does not have, or has twice, is refused, never guessed: add it first with x.programs.exercisesUpsert. With id it changes that progression; without, a progression of the same name is changed rather than made twice. A program item names it next, through x.programs.programSave. Example: { name: "Front lever", levels: [{ exercise: "Tuck front lever", moveOn: "3 x 10 s" }, { exercise: "Straddle front lever" }] }
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:bank` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string |   | min length 1, max length 64 | The progression to change |
+| `name` | string | yes | min length 1, max length 120 |   |
+| `description` | string |   | max length 2000 |   |
+| `levels` | array of object | yes | at least 2, at most 12 |   |
+| `levels[].exercise` | string | yes | min length 1, max length 200 | The level's bank exercise: its id, or its exact name (case and punctuation aside) |
+| `levels[].label` | string |   | min length 1, max length 60 | Its own name, if not the exercise's |
+| `levels[].moveOn` | string |   | min length 1, max length 200 | The standard to move up from it: 3 x 10 s clean |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `progressionId` | string | yes |   |   |
+| `outcome` | `"made"`, `"changed"`, `"unchanged"` | yes |   |   |
+
+### levelSet
+
+Set a person's level on a progression, their starting level included: a coach's to set, at any level of it. Writes a move (who, from, to) the coaches see. Returns the position.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 |   |
+| `progressionId` | string | yes | min length 1, max length 64 |   |
+| `level` | integer | yes | ≥ 1, ≤ 12 | The level, 1 the progression's first |
+| `note` | string |   | max length 300 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `progressionId` | string | yes |   |   |
+| `progressionName` | string or null | yes |   |   |
+| `level` | number | yes |   |   |
+| `levels` | number | yes |   | How many levels the progression has |
+| `exerciseId` | string or null | yes |   | The bank exercise at this level |
+| `changedByName` | string or null | yes |   |   |
+| `changedAt` | string or null | yes |   |   |
+
+### levelMove
+
+Move a person up one level on a progression, or down one. A member moves only their own: up one, or back down one to undo their own last move up. A coach moves anyone's up or down one (x.programs.levelSet sets any level). The starting level is the coach's to set: with none set, nobody moves it. Writes a move the coaches see. Returns the position.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `progressionId` | string | yes | min length 1, max length 64 |   |
+| `direction` | `"up"`, `"down"` | yes |   |   |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `progressionId` | string | yes |   |   |
+| `progressionName` | string or null | yes |   |   |
+| `level` | number | yes |   |   |
+| `levels` | number | yes |   | How many levels the progression has |
+| `exerciseId` | string or null | yes |   | The bank exercise at this level |
+| `changedByName` | string or null | yes |   |   |
+| `changedAt` | string or null | yes |   |   |
+
+### levels
+
+A person's levels on their progressions, each with its history of moves, newest first. A member reads their own; staff name the person. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+| `progressionId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `positions` | array of object | yes |   |   |
+| `positions[].progressionId` | string | yes |   |   |
+| `positions[].progressionName` | string or null | yes |   |   |
+| `positions[].level` | number | yes |   |   |
+| `positions[].levels` | number | yes |   | How many levels the progression has |
+| `positions[].exerciseId` | string or null | yes |   | The bank exercise at this level |
+| `positions[].changedByName` | string or null | yes |   |   |
+| `positions[].changedAt` | string or null | yes |   |   |
+| `positions[].moves` | array of object | yes |   |   |
+| `positions[].moves[].id` | string | yes |   |   |
+| `positions[].moves[].progressionId` | string or null | yes |   |   |
+| `positions[].moves[].from` | number or null | yes |   |   |
+| `positions[].moves[].to` | number or null | yes |   |   |
+| `positions[].moves[].byName` | string or null | yes |   |   |
+| `positions[].moves[].byRole` | string or null | yes |   |   |
+| `positions[].moves[].reason` | string or null | yes |   |   |
+| `positions[].moves[].note` | string or null | yes |   |   |
+| `positions[].moves[].at` | string or null | yes |   |   |
+
+### levelCounts
+
+For a program item that names a progression: where its people are. A class program: how many of the people of its class types (those who logged a set on one of their latest 400 sessions) are at each level, and how many have no level set. An online program: the same for the people it is assigned to. A person's program: each person it is assigned to or was written for, with their level and when they reached it. A class program counts the class it was written for too. Staff only. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes | min length 1, max length 64 |   |
+| `progressionId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `kind` | `"class"`, `"online"`, `"personal"` | yes |   |   |
+| `progression` | object | yes |   |   |
+| `progression.id` | string | yes |   |   |
+| `progression.name` | string | yes |   |   |
+| `progression.levels` | array of object | yes |   |   |
+| `progression.levels[].level` | number | yes |   |   |
+| `progression.levels[].exerciseId` | string | yes |   |   |
+| `counts` | array of object | yes |   | A class program: people at each level (levels with none included) |
+| `counts[].level` | number | yes |   |   |
+| `counts[].people` | number | yes |   |   |
+| `notSet` | number | yes |   | A class program: its people with no level set |
+| `people` | array of object | yes |   | A person's program: each person it is assigned to |
+| `people[].personId` | string | yes |   |   |
+| `people[].name` | string or null | yes |   |   |
+| `people[].level` | number or null | yes |   |   |
+| `people[].since` | string or null | yes |   | When they reached it |
+
+### levelPick
+
+Pick a starting level on a progression, from its levels' videos and standards (read with x.programs.levels and the bank): once, only on a progression an online program assigned to the person names, and only where that program has each person pick. A level already set is moved with x.programs.levelMove. Writes a move. Returns the position.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `progressionId` | string | yes | min length 1, max length 64 |   |
+| `level` | integer | yes | ≥ 1, ≤ 12 |   |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `progressionId` | string | yes |   |   |
+| `progressionName` | string or null | yes |   |   |
+| `level` | number | yes |   |   |
+| `levels` | number | yes |   | How many levels the progression has |
+| `exerciseId` | string or null | yes |   | The bank exercise at this level |
+| `changedByName` | string or null | yes |   |   |
+| `changedAt` | string or null | yes |   |   |
+
+### programCopy
+
+Start a program from another (decision 39): a working copy of it, with its layout and set-up, that names the program it was copied from. With library, the copy is put in the program library under its title. Returns the copy, never published: a person publishes it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes | min length 1, max length 64 | The program to start from |
+| `title` | string |   | min length 1, max length 200 | Left out: the same title |
+| `library` | boolean |   | default `false` | Put the copy in the program library |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes |   |   |
+| `title` | string | yes |   |   |
+| `copiedFrom` | string | yes |   |   |
+
+### classQueue
+
+A class type's programs (stage 93 step 20): its queue of class programs, each from a start week (the current one first, then those to come), the program running on the date and its week, and each weekly class of the timetable with the session number it runs, saying which run no session because the week has no such number. With nothing running, `current` is null: the classes run without a program. Set a weekly class's number with record.update on bookings.series, field programs.sessionNumber (empty runs 1). Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classTypeId` | string | yes | min length 1, max length 64 |   |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day the current program is read for; default today |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string | yes |   |   |
+| `classTypeName` | string or null | yes |   |   |
+| `current` | object or null | yes |   |   |
+| `current.assignmentId` | string | yes |   |   |
+| `current.programId` | string or null | yes |   |   |
+| `current.title` | string or null | yes |   |   |
+| `current.programVersion` | number or null | yes |   |   |
+| `current.startDate` | string | yes |   |   |
+| `current.endDate` | string or null | yes |   |   |
+| `current.weeks` | number or null | yes |   | Weeks it runs, from its start date to its end |
+| `current.state` | string or null | yes |   |   |
+| `week` | number or null | yes |   | The current program's week on the date, 1 the first |
+| `sessionsInWeek` | number | yes |   | Sessions the current week has, numbered 1 to this |
+| `queue` | array of object | yes |   | Running or to come, by start date |
+| `queue[].assignmentId` | string | yes |   |   |
+| `queue[].programId` | string or null | yes |   |   |
+| `queue[].title` | string or null | yes |   |   |
+| `queue[].programVersion` | number or null | yes |   |   |
+| `queue[].startDate` | string | yes |   |   |
+| `queue[].endDate` | string or null | yes |   |   |
+| `queue[].weeks` | number or null | yes |   | Weeks it runs, from its start date to its end |
+| `queue[].state` | string or null | yes |   |   |
+| `series` | array of object | yes |   |   |
+| `series[].seriesId` | string | yes |   |   |
+| `series[].title` | string or null | yes |   |   |
+| `series[].weekdays` | array of string | yes |   |   |
+| `series[].time` | string or null | yes |   |   |
+| `series[].number` | number | yes |   | The session it runs (1 when it names none) |
+| `series[].named` | boolean | yes |   | Its number is set, not the default 1 |
+| `series[].runs` | boolean | yes |   | The current week has that session |
+| `missing` | array of object | yes |   | Weekly classes whose number the current week lacks: they run no session |
+| `missing[].seriesId` | string | yes |   |   |
+| `missing[].title` | string or null | yes |   |   |
+| `missing[].number` | number | yes |   |   |
+
+### classMove
+
+The one-off move of live class programs to numbered sessions (stage 93 decision 45, ADR 1290). For each class program still written with weekdays: its working copy's weeks have their sessions numbered in weekday order (Tuesday 1, Thursday 2, Saturday 3) and their weekdays dropped, and each weekly class of its class type is set to the number its weekdays' session became. A dry run by default: it says what it would do, writes nothing, and names what a person settles (a weekly class on days that became different numbers, a week numbered differently from week 1, kilograms a class program no longer carries). Run with dryRun false to write it; then a person checks the working copy, publishes it, and queues it for the class type (x.programs.assign). Running it again changes nothing.
+
+|  |  |
+| --- | --- |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string |   | min length 1, max length 64 | One program; left out, every class program |
+| `dryRun` | boolean |   | default `true` | Say what would happen; write nothing (default) |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `dryRun` | boolean | yes |   |   |
+| `programs` | array of object | yes |   |   |
+| `programs[].programId` | string | yes |   |   |
+| `programs[].title` | string or null | yes |   |   |
+| `programs[].classTypeId` | string or null | yes |   |   |
+| `programs[].moved` | boolean | yes |   | Numbered by this run (false on a dry run, or when it already was) |
+| `programs[].alreadyNumbered` | boolean | yes |   |   |
+| `programs[].numbers` | array of object | yes |   | Week 1's weekdays and the numbers they became |
+| `programs[].numbers[].weekday` | string | yes |   |   |
+| `programs[].numbers[].number` | number | yes |   |   |
+| `programs[].weeksNumberedDifferently` | array of number | yes |   |   |
+| `programs[].series` | array of object | yes |   |   |
+| `programs[].series[].seriesId` | string | yes |   |   |
+| `programs[].series[].title` | string or null | yes |   |   |
+| `programs[].series[].weekdays` | array of string | yes |   |   |
+| `programs[].series[].from` | number or null | yes |   | The number it names now (empty runs 1) |
+| `programs[].series[].to` | number or null | yes |   | The number it should run; null: a person settles it |
+| `programs[].series[].problem` | string or null | yes |   |   |
+| `programs[].toCheck` | array of string | yes |   | What a person checks before publishing |
+
+### phaseList
+
+The gym's phases (Base, Build, Peak, Deload, Test and its own), each with its name, colour, what it is for and how many programs' working copies use it. Change one with record.update on programs.phase (it changes in every program), add one with record.create, and delete one with x.programs.phaseDelete. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `phases` | array of object | yes |   |   |
+| `phases[].id` | string | yes |   |   |
+| `phases[].name` | string | yes |   |   |
+| `phases[].colour` | string or null | yes |   |   |
+| `phases[].purpose` | string or null | yes |   |   |
+| `phases[].programs` | number | yes |   | Programs whose working copy uses it |
+
+### phaseDelete
+
+Delete one of the gym's phases (decision 47). One that programs use needs the phase that replaces it (replacementId): every working copy using it then names the replacement, and the phase goes to the Trash. Published versions keep what they were published with. Refused, naming the programs, when it is in use and no replacement is given.
+
+|  |  |
+| --- | --- |
+| Risk | `destructive` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `phaseId` | string | yes | min length 1, max length 64 |   |
+| `replacementId` | string |   | min length 1, max length 64 | The phase that takes its place in every program |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `deleted` | boolean | yes |   |   |
+| `programs` | array of object | yes |   |   |
+| `programs[].programId` | string | yes |   |   |
+| `programs[].title` | string or null | yes |   |   |
+| `replacementId` | string or null | yes |   |   |
 
 ## Automations
 

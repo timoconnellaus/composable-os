@@ -7,10 +7,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./compaction": "./src/compaction/index.ts"
+    "./compaction": "./src/compaction/index.ts",
+    "./testing": "./test/message-store-cases.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "vitest run"
   },
   "dependencies": {

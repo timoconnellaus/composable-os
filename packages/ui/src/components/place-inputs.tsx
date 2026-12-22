@@ -67,7 +67,7 @@ function TimeZonePicker({
   const same =
     emptyLabel ?? (businessZone ? `Same as the business: ${businessZone}` : "Same as the business");
   return (
-    <div className="grid gap-1.5">
+    <div data-slot="time-zone-picker" className="grid gap-1.5">
       <SearchSelect
         id={id}
         label={label}
@@ -131,7 +131,7 @@ function CountryPicker({
       )
     : undefined;
   return (
-    <div className="grid gap-1.5">
+    <div data-slot="country-picker" className="grid gap-1.5">
       <SearchSelect
         id={id}
         label={label}
@@ -204,7 +204,7 @@ function RegionInput({
       )
     : undefined;
   return (
-    <div className="grid gap-1.5">
+    <div data-slot="region-input" className="grid gap-1.5">
       <SearchSelect
         id={id}
         label={label}
@@ -251,7 +251,7 @@ function PostcodeInput({
   disabled?: boolean | undefined;
 }) {
   return (
-    <div className="grid gap-1.5">
+    <div data-slot="postcode-input" className="grid gap-1.5">
       <Input
         id={id}
         aria-label={label}

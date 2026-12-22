@@ -11,32 +11,63 @@ import {
   defineTool,
   type ExtensionContext,
   OpsCallError,
-  validateDocument,
+  redactDocument,
   z,
 } from "@composable-os/sdk";
+import { laneExercise, laneGroups, openNotes, parseLoading, splitRounds } from "./display.ts";
 import {
   type BankExercise,
   type DraftPlan,
   draftLayout,
+  norm,
   pickExercises,
   readBrief,
-  readProgramText,
-} from "./authoring.ts";
-import { laneExercise, laneGroups, openNotes, parseLoading, splitRounds } from "./display.ts";
+} from "./draft.ts";
 import {
-  LAYOUT_SCHEMA,
+  classProblems,
+  datedByDay,
+  type Ladder,
   type Layout,
   type Prescription,
+  type ProgressionFacts,
+  type ProgressionShape,
   prescriptions,
+  progressionsIn,
+  resolveProgressions,
+  SESSION_PLAN_SCHEMA,
   type Session,
   type SetTarget,
+  setReps,
+  setSeconds,
+  type WarmupContent,
+  weeksAsRun,
 } from "./layout.ts";
+import { dataOf, layoutOf, PROGRAM_DATA, type ProgramData } from "./program-data.ts";
+import {
+  currentOf,
+  mondayOf,
+  numberedLayout,
+  overlapsOf,
+  runsOn,
+  type SeriesShape,
+  seriesNumbers,
+  seriesRuns,
+  sessionLabel,
+  WEEKDAYS,
+  weekOfProgram,
+} from "./timetable.ts";
+import { BODY_AREAS, defaultMeasure, TRAINING_TYPES } from "./training.ts";
 
 const EXERCISE = "programs.exercise";
 const PROGRAM = "programs.program";
 const ASSIGNMENT = "programs.assignment";
 const SESSION = "programs.session";
 const LOG = "programs.log";
+const SERIES = "bookings.series";
+const WARMUP = "programs.warmup";
+const PHASE = "programs.phase";
+/** Programs' own field on Bookings' series: the session number it runs (stage 93 step 20). */
+const SESSION_NUMBER = "programs.sessionNumber";
 /**
  * The coach role's tools (ADR 0889): a client's training, read and logged for them. Any member of
  * staff calls them as before; the coach role holds them for the People it looks after only.
@@ -139,13 +170,110 @@ const and = (...filters: (Filter | null | undefined)[]): Filter | undefined => {
   return kept.length === 0 ? undefined : kept.length === 1 ? kept[0] : { and: kept };
 };
 
+/** A test on day 1 needs assessments, stage 93 step 3: refused until they are built. */
+const TEST_START_PROBLEM = {
+  path: "startLevel",
+  message:
+    "A test on day 1 sets the starting level once assessments are built: choose each person " +
+    "picks, or everyone at level 1",
+};
+
+// --- Class programs and the timetable (stage 93 step 20, ADR 1290) -------------------------------
+
+/** A weekly class as the timetable functions read it. */
+function seriesOf(record: RecordShape): SeriesShape {
+  const v = record.values;
+  return {
+    id: record.id,
+    title: text(v.title) ?? record.title ?? null,
+    classType: text(v.classType),
+    weekdays: Array.isArray(v.weekdays) ? v.weekdays.map(String) : [],
+    time: text(v.time),
+    firstDate: text(v.firstDate),
+    lastDate: text(v.lastDate),
+    state: text(v.state),
+    sessionNumber: num(v[SESSION_NUMBER]),
+  };
+}
+
+/** A class type's weekly classes (staff and screens only: a member does not read the timetable's lines). */
+async function seriesFor(ctx: ExtensionContext, classTypeId: string): Promise<SeriesShape[]> {
+  if (isCustomer(ctx)) return [];
+  const page = await all(
+    ctx,
+    SERIES,
+    { field: "classType", op: "eq", value: classTypeId },
+    { field: "time", direction: "asc" },
+    200,
+  );
+  return page.items.map(seriesOf);
+}
+
+/** A class type's queue: its class programs that run by session number, newest start first. */
+async function queueOf(ctx: ExtensionContext, classTypeId: string): Promise<RecordShape[]> {
+  const page = await list(ctx, ASSIGNMENT, {
+    filter: and(
+      { field: "kind", op: "eq", value: "class" },
+      { field: "classType", op: "eq", value: classTypeId },
+      { field: "weekly", op: "eq", value: true },
+    ),
+    sort: { field: "startDate", direction: "desc" },
+    limit: 100,
+  });
+  return page.items;
+}
+
+const queued = (r: RecordShape) => ({
+  id: r.id,
+  startDate: text(r.values.startDate) ?? "",
+  endDate: text(r.values.endDate),
+  state: text(r.values.state),
+  record: r,
+});
+
+/** The saved warm-ups the sessions name, by id. */
+async function savedWarmups(
+  ctx: ExtensionContext,
+  sessions: readonly Session[],
+): Promise<Map<string, WarmupContent>> {
+  const ids = [...new Set(sessions.map((s) => s.warmup?.saved).filter((x): x is string => !!x))];
+  if (!ids.length) return new Map();
+  const page = await list(ctx, WARMUP, {
+    filter: { field: "id", op: "in", value: ids },
+    limit: 200,
+  });
+  return new Map(page.items.map((r) => [r.id, (r.values.content ?? {}) as WarmupContent]));
+}
+
+/** A session with its saved warm-up's words and exercises copied in, as a session made keeps them. */
+function withWarmup(session: Session, saved: ReadonlyMap<string, WarmupContent>): Session {
+  const id = session.warmup?.saved;
+  const content = id ? saved.get(id) : undefined;
+  if (!id || !content) return session;
+  return {
+    ...session,
+    warmup: {
+      saved: id,
+      ...(content.text ? { text: content.text } : {}),
+      ...(content.exercises?.length ? { exercises: content.exercises } : {}),
+    },
+  };
+}
+
 // --- Assign --------------------------------------------------------------------------------------
 
 export const assign = defineTool({
   description:
     "Give a published program to a person or to a class type from a start date: pins the " +
-    "program's current published version and makes one dated session per session of its " +
-    "layout (week w's session on day d is dated start + 7(w-1) + (d-1)). Editing the program " +
+    "program's current published version and makes one session per session of its layout, " +
+    "numbered 1, 2, 3 in order (week w's session on day d is dated start + 7(w-1) + (d-1)). " +
+    "A class program numbered by session (no weekdays, ADR 1290) joins its class type's queue " +
+    "from the start week (a Monday): each week's sessions are made once, numbered 1, 2, 3 in the " +
+    "week, and each weekly class runs the number its timetable line names. No two programs of a " +
+    "class type share a week: one that would is refused, unless cutShort ends the one running " +
+    "the week before this starts. " +
+    "An online program goes to a person only; its sessions are done in order on any day, each " +
+    "dated only as a suggestion, spread by its sessions a week from the start. Editing the program " +
     "later changes none of them; publish a new version and assign again. Refused when the " +
     "program has never been published. Safe to call again with the same program, person or " +
     "class type and start date: it finishes what an interrupted call began.",
@@ -155,6 +283,12 @@ export const assign = defineTool({
       personId: id.optional().describe("A person: a client program"),
       classTypeId: id.optional().describe("A class type: a class program"),
       startDate: date,
+      cutShort: z
+        .boolean()
+        .optional()
+        .describe(
+          "A class type's queue: end the program running then the week before this one starts",
+        ),
     })
     .refine((v) => Boolean(v.personId) !== Boolean(v.classTypeId), {
       message: "Name a person or a class type, not both",
@@ -165,6 +299,13 @@ export const assign = defineTool({
     sessions: z.number(),
     startDate: z.string(),
     endDate: z.string(),
+    weekly: z
+      .boolean()
+      .describe("In the class type's queue, its classes running sessions by number"),
+    shortened: z
+      .object({ assignmentId: z.string(), endDate: z.string() })
+      .nullable()
+      .describe("The queued program cutShort ended early, and its new last day"),
   }),
   // Many sessions in one call.
   risk: "bulk-write",
@@ -190,9 +331,39 @@ export const assign = defineTool({
       throw error;
     }
     const layout = version.values.layout as Layout;
+    const runWeeks = weeksAsRun(layout);
     const weeks = layout.weeks.length;
-    const endDate = addDays(input.startDate, weeks * 7 - 1);
+    let endDate = addDays(input.startDate, weeks * 7 - 1);
     const kind = input.personId ? "personal" : "class";
+    // A class program numbered by session joins its class type's queue (ADR 1290); one written
+    // with weekdays (a version from before the move) is still dated by them.
+    const weekly = kind === "class" && !datedByDay(layout);
+    // An online program (stage 93 step 19): one person's, done in order from the day they join.
+    const online = text(version.values.kind) === "course";
+    if (online && !input.personId) {
+      throw new OpsCallError(
+        "invalid_input",
+        "An online program is given to a person, from the day they join, never to a class type",
+      );
+    }
+    if (weekly && mondayOf(input.startDate) !== input.startDate) {
+      throw new OpsCallError(
+        "invalid_input",
+        "A class program starts on a Monday, the first day of its first week",
+        { startDate: input.startDate, monday: mondayOf(input.startDate) },
+      );
+    }
+    const perWeek =
+      num(version.values.sessionsPerWeek) ??
+      Math.max(1, Math.min(7, layout.weeks[0]?.sessions.length ?? 1));
+    const startLevel = online ? (text(version.values.startLevel) ?? "pick") : null;
+    if (startLevel === "test") {
+      throw new OpsCallError("invalid_input", TEST_START_PROBLEM.message);
+    }
+    if (online) {
+      const total = runWeeks.reduce((n, w) => n + w.sessions.length, 0);
+      endDate = addDays(input.startDate, Math.max(0, Math.floor(((total - 1) * 7) / perWeek)));
+    }
     const programTitle = text(version.values.title) ?? program.title ?? "Program";
     const forWhom = input.personId
       ? text(
@@ -228,6 +399,38 @@ export const assign = defineTool({
       },
       limit: 1,
     });
+    // The class type's queue: no two programs share a week (decision 43).
+    let shortened: { assignmentId: string; endDate: string } | null = null;
+    if (weekly && !earlier.items[0]) {
+      const queue = (await queueOf(ctx, input.classTypeId as string)).map(queued);
+      const clashes = overlapsOf(queue, input.startDate, endDate);
+      const later = clashes.find((q) => q.startDate >= input.startDate);
+      const running = clashes.find((q) => q.startDate < input.startDate);
+      const clash = later ?? (input.cutShort ? null : running);
+      if (clash) {
+        const title = text(clash.record.values.title);
+        throw new OpsCallError(
+          "invalid_input",
+          clash === later
+            ? `${title ?? "Another program"} is queued from ${clash.startDate}: two programs of a class type never share a week`
+            : `${title ?? "Another program"} runs until ${clash.endDate ?? "it ends"}: two programs of a class type never share a week. Start after it, or end it the week before (cutShort)`,
+          {
+            assignmentId: clash.id,
+            title,
+            startDate: clash.startDate,
+            endDate: clash.endDate,
+          },
+        );
+      }
+      if (running) {
+        shortened = { assignmentId: running.id, endDate: addDays(input.startDate, -1) };
+        await ctx.ops.call("record.update", {
+          object: ASSIGNMENT,
+          id: running.id,
+          values: { endDate: shortened.endDate },
+        });
+      }
+    }
     const assignmentId =
       earlier.items[0]?.id ??
       (
@@ -241,6 +444,8 @@ export const assign = defineTool({
             [who.field]: who.value,
             startDate: input.startDate,
             endDate,
+            ...(online ? { numbered: true, startLevel } : {}),
+            ...(weekly ? { weekly: true } : {}),
             ...(ctx.caller?.kind === "staff"
               ? { assignedBy: ctx.caller.userId, assignedByName: ctx.caller.name }
               : {}),
@@ -259,21 +464,48 @@ export const assign = defineTool({
         )
       ).items.map((s) => text(s.values.key)),
     );
+    const saved = await savedWarmups(
+      ctx,
+      runWeeks.flatMap((w) => w.sessions),
+    );
     const wanted: Record<string, unknown>[] = [];
-    layout.weeks.forEach((week, w) => {
-      week.sessions.forEach((session, position) => {
+    let number = 0;
+    runWeeks.forEach((week, w) => {
+      week.sessions.forEach((written, position) => {
+        number += 1;
         const key = `${assignmentId}:${w + 1}:${position}`;
         if (made.has(key)) return;
+        const session = withWarmup(written, saved);
+        const inWeek = week.sessions.length;
+        // A queued class program's session: dated by its week's Monday, run on any day of it.
+        const dated = weekly
+          ? addDays(input.startDate, w * 7)
+          : online
+            ? // Online: a suggested day, the sessions spread evenly over each week from the start.
+              addDays(input.startDate, Math.floor(((number - 1) * 7) / perWeek))
+            : addDays(
+                input.startDate,
+                w * 7 + (session.day ?? Math.floor((position * 7) / inWeek) + 1) - 1,
+              );
         wanted.push({
-          name: session.name,
+          name: weekly
+            ? sessionLabel({
+                classTypeName: forWhom,
+                number: position + 1,
+                name: session.name,
+                sessionsInWeek: inWeek,
+              })
+            : (session.name ?? `Session ${number}`),
           assignment: assignmentId,
           program: input.programId,
           programVersion: version.version,
           kind,
           [who.field]: who.value,
-          date: addDays(input.startDate, w * 7 + session.day - 1),
+          date: dated,
           week: w + 1,
-          day: session.day,
+          number: weekly ? position + 1 : number,
+          ...(weekly ? { weekly: true } : {}),
+          ...(session.day ? { day: session.day } : {}),
           position,
           key,
           ...(session.focus ? { focus: session.focus } : {}),
@@ -307,6 +539,8 @@ export const assign = defineTool({
       sessions,
       startDate: input.startDate,
       endDate,
+      weekly,
+      shortened,
     };
   },
 });
@@ -337,6 +571,8 @@ const loggedSet = z.object({
   exercise: z.string().nullable(),
   setNumber: z.number().nullable(),
   level: z.number().nullable(),
+  progression: z.string().nullable().describe("An item naming a progression: which one"),
+  progressionLevel: z.number().nullable().describe("The progression's level the set was done at"),
   target: z.object({
     reps: z.number().nullable(),
     seconds: z.number().nullable(),
@@ -358,6 +594,19 @@ const sessionOut = z.object({
   name: z.string().nullable(),
   date: z.string().nullable(),
   week: z.number().nullable(),
+  number: z
+    .number()
+    .nullable()
+    .optional()
+    .describe(
+      "Session 1, 2, 3 of its assignment, in order (stage 93 step 19); of its week when weekly",
+    ),
+  weekly: z
+    .boolean()
+    .optional()
+    .describe(
+      "A queued class program's session (stage 93 step 20): run on any day of its week; its sets are logged with the class's date",
+    ),
   day: z.number().nullable(),
   kind: z.string().nullable(),
   classType: z.string().nullable(),
@@ -381,6 +630,8 @@ function sessionOf(record: RecordShape): SessionOut {
     name: text(v.name),
     date: text(v.date),
     week: num(v.week),
+    number: num(v.number),
+    weekly: v.weekly === true,
     day: num(v.day),
     kind: text(v.kind),
     classType: text(v.classType),
@@ -402,6 +653,8 @@ function loggedOf(record: RecordShape): z.infer<typeof loggedSet> {
     exercise: text(v.exercise),
     setNumber: num(v.setNumber),
     level: num(v.level),
+    progression: text(v.progression),
+    progressionLevel: num(v.progressionLevel),
     target: { reps: num(v.targetReps), seconds: num(v.targetSeconds), load: num(v.targetLoad) },
     actual: { reps: num(v.actualReps), seconds: num(v.actualSeconds), load: num(v.actualLoad) },
     rpe: num(v.rpe),
@@ -478,16 +731,69 @@ async function exercisesFor(
 
 const personInput = id.optional().describe("Staff: the person. A member is always themselves.");
 
+/**
+ * A person's sessions of a day, with their online programs' (stage 93 step 19, decisions 33 and
+ * 38): an online program's sessions are done in order on any day, so its session for today is the
+ * next one not yet done, with any marked done that day, never one by its suggested date.
+ */
+async function withNumbered(
+  ctx: ExtensionContext,
+  dated: RecordShape[],
+  person: Filter | null,
+  day: string,
+): Promise<RecordShape[]> {
+  const numbered = await list(ctx, ASSIGNMENT, {
+    filter: and(
+      { field: "numbered", op: "eq", value: true },
+      { field: "state", op: "eq", value: "active" },
+      person,
+    ) as Filter,
+    sort: { field: "startDate", direction: "asc" },
+    limit: 50,
+  });
+  if (!numbered.items.length) return dated;
+  const ids = new Set(numbered.items.map((a) => a.id));
+  const out = dated.filter((r) => !ids.has(text(r.values.assignment) ?? ""));
+  for (const assignment of numbered.items) {
+    const mine = { field: "assignment", op: "eq", value: assignment.id };
+    const [done, next] = await Promise.all([
+      list(ctx, SESSION, {
+        filter: and(
+          mine,
+          { field: "completedAt", op: "gte", value: `${day}T00:00:00.000Z` },
+          { field: "completedAt", op: "lt", value: `${addDays(day, 1)}T00:00:00.000Z` },
+          person,
+        ) as Filter,
+        sort: { field: "number", direction: "asc" },
+        limit: 20,
+      }),
+      list(ctx, SESSION, {
+        filter: and(mine, { field: "state", op: "eq", value: "planned" }, person) as Filter,
+        sort: { field: "number", direction: "asc" },
+        limit: 1,
+      }),
+    ]);
+    for (const r of [...done.items, ...next.items]) {
+      if (!out.some((o) => o.id === r.id)) out.push(r);
+    }
+  }
+  return out;
+}
+
 export const today = defineTool({
   description:
-    "A person's own sessions on a date (default today, UTC: pass the person's local date), " +
-    "each with its plan (blocks, items, levels and typed targets), the bank exercises it uses " +
+    "A person's own sessions on a date (default today, UTC: pass the person's local date); for " +
+    "an online program, done in order on any day, its next session not yet done and any done " +
+    "that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses " +
     "and the numbers of the last time they did each. A member sees their own; staff name the " +
-    "person. A class type's sessions are programs.classToday. Read-only.",
+    "person. A class type's sessions are programs.classToday. coachName is who assigned the " +
+    "person's latest active program, when someone did, so an empty day can name who programs " +
+    "them. Read-only.",
   input: z.object({ date: date.optional(), personId: personInput }),
   output: z.object({
     date: z.string(),
     sessions: z.array(sessionOut.extend({ exercises: z.array(exerciseOut) })),
+    coachName: z.string().optional(),
   }),
   risk: "read",
   audiences: ["staff", "customer"],
@@ -505,11 +811,23 @@ export const today = defineTool({
       limit: 50,
     });
     const sessions = [];
-    for (const record of page.items) {
-      const session = sessionOf(record);
+    for (const record of await withNumbered(ctx, page.items, person, day)) {
+      // A progression item is the person's own level of it.
+      const session = await resolvedSession(ctx, sessionOf(record), person);
       sessions.push({ ...session, exercises: await exercisesFor(ctx, session, person) });
     }
-    return { date: day, sessions };
+    // Who programs the person: the one who assigned their latest active program.
+    const latest = await list(ctx, ASSIGNMENT, {
+      filter: and(
+        { field: "kind", op: "eq", value: "personal" },
+        { field: "state", op: "eq", value: "active" },
+        person,
+      ),
+      sort: { field: "startDate", direction: "desc" },
+      limit: 1,
+    });
+    const coachName = text(latest.items[0]?.values.assignedByName);
+    return { date: day, sessions, ...(coachName ? { coachName } : {}) };
   },
 });
 
@@ -519,7 +837,13 @@ export const sessionGet = defineTool({
     "and the sets logged on it so far. A member reads their own sessions and their class " +
     "types' (where `personId` is never given); staff read any, and name the person for a " +
     "class session's logs. Read-only.",
-  input: z.object({ sessionId: id, personId: personInput }),
+  input: z.object({
+    sessionId: id,
+    personId: personInput,
+    date: date
+      .optional()
+      .describe("A queued class session (weekly): the class's date, whose sets are read"),
+  }),
   output: z.object({
     session: sessionOut,
     exercises: z.array(exerciseOut),
@@ -530,7 +854,6 @@ export const sessionGet = defineTool({
   permission: COACH,
   async handler(input, ctx) {
     const record = await get(ctx, SESSION, input.sessionId);
-    const session = sessionOf(record);
     const owner = sessionPerson(ctx, record, input.personId);
     // A coach reading a class session for no one in particular: every logged set, no last times.
     const person = owner
@@ -538,10 +861,18 @@ export const sessionGet = defineTool({
       : isCustomer(ctx)
         ? null
         : false;
+    // A progression item is the person's own level of it; read about no one, every level it covers.
+    const read = sessionOf(record);
+    const on = read.weekly && input.date ? classDateOf(read, input.date) : null;
+    const session = await resolvedSession(ctx, on ? { ...read, date: on } : read, person);
     const logged = await all(
       ctx,
       LOG,
-      and({ field: "session", op: "eq", value: input.sessionId }, person || null),
+      and(
+        { field: "session", op: "eq", value: input.sessionId },
+        on ? { field: "date", op: "eq", value: on } : null,
+        person || null,
+      ),
       { field: "setNumber", direction: "asc" },
       400,
     );
@@ -583,20 +914,139 @@ function sessionPerson(
   return own;
 }
 
+const classSessionOut = sessionOut.extend({
+  exercises: z.array(exerciseOut),
+  label: z
+    .string()
+    .describe("How a person reads it: Handstands 1 · Press day, or Bodyweight for one a week"),
+  series: z
+    .array(z.string())
+    .describe(
+      "The weekly classes (bookings.series) that run it that day; empty when not known (a member, or a session dated by weekday)",
+    ),
+});
+
+/** A class type's name, for the words a person reads. */
+async function classTypeName(ctx: ExtensionContext, classTypeId: string): Promise<string | null> {
+  try {
+    return text((await get(ctx, "bookings.classtype", classTypeId)).title);
+  } catch (error) {
+    if (error instanceof OpsCallError && error.code === "not_found") return null;
+    throw error;
+  }
+}
+
+/**
+ * The sessions a class type's classes run on a date, from its queue (stage 93 step 20): the week
+ * of the current program the date is in, and of it the numbers the weekly classes running that day
+ * name (one weekly class, when `seriesId` is given). For a member, who does not read the
+ * timetable's lines, every session of the week. Null when no queued program runs that day.
+ */
+async function queuedOn(
+  ctx: ExtensionContext,
+  classTypeId: string,
+  day: string,
+  seriesId?: string,
+): Promise<{
+  assignment: RecordShape;
+  week: number;
+  sessions: { record: RecordShape; series: string[] }[];
+  missing: { seriesId: string; title: string | null; number: number }[];
+  inWeek: number;
+} | null> {
+  const current = currentOf((await queueOf(ctx, classTypeId)).map(queued), day);
+  if (!current) return null;
+  const week = weekOfProgram(current.startDate, day) as number;
+  const page = await list(ctx, SESSION, {
+    filter: and(
+      { field: "assignment", op: "eq", value: current.id },
+      { field: "week", op: "eq", value: week },
+    ),
+    sort: { field: "number", direction: "asc" },
+    limit: 20,
+  });
+  const inWeek = page.items.length;
+  const series = (await seriesFor(ctx, classTypeId)).filter((s) =>
+    seriesId ? s.id === seriesId : runsOn(s, day),
+  );
+  if (seriesId && !isCustomer(ctx) && !series.length) {
+    throw new OpsCallError("not_found", "This class type has no such weekly class", { seriesId });
+  }
+  const known = !isCustomer(ctx);
+  const runs = seriesRuns(series, inWeek);
+  const sessions = page.items
+    .map((record) => {
+      const n = num(record.values.number) ?? 0;
+      return {
+        record,
+        series: runs.filter((r) => r.runs && r.number === n).map((r) => r.series.id),
+      };
+    })
+    .filter((s) => !known || s.series.length > 0);
+  return {
+    assignment: current.record,
+    week,
+    sessions,
+    missing: runs
+      .filter((r) => !r.runs)
+      .map((r) => ({ seriesId: r.series.id, title: r.series.title, number: r.number })),
+    inWeek,
+  };
+}
+
 export const classToday = defineTool({
   description:
     "A class type's sessions on a date (default today, UTC), with their plans: every level of " +
     "every item, typed targets, and the bank exercises. What a coach runs a class from and a " +
-    "member reads before it. Notes for coaches only are left out for members. Read-only.",
-  input: z.object({ classTypeId: id, date: date.optional() }),
+    "member reads before it. A class program in the class type's queue (stage 93 step 20) " +
+    "answers from the week of the program running that day: the session each weekly class " +
+    "running that day names (seriesId: that one class's), with the classes whose number the " +
+    "week lacks in `missing`; a member, who does not read the timetable, gets every session of " +
+    "the week. Each session's `date` is the date asked. Notes for coaches only are left out for " +
+    "members. Read-only.",
+  input: z.object({
+    classTypeId: id,
+    date: date.optional(),
+    seriesId: id.optional().describe("One weekly class (bookings.series): the session it runs"),
+  }),
   output: z.object({
     date: z.string(),
-    sessions: z.array(sessionOut.extend({ exercises: z.array(exerciseOut) })),
+    sessions: z.array(classSessionOut),
+    missing: z
+      .array(z.object({ seriesId: z.string(), title: z.string().nullable(), number: z.number() }))
+      .describe(
+        "Weekly classes that day whose session number the week does not have: they run none",
+      ),
   }),
   risk: "read",
   audiences: ["staff", "customer"],
   async handler(input, ctx) {
     const day = input.date ?? todayUtc();
+    // A member's own last numbers and levels on a class's exercises are theirs; a coach's call
+    // is about no one, so a progression item shows every level it covers.
+    const person = isCustomer(ctx) ? null : false;
+    const queuedToday = await queuedOn(ctx, input.classTypeId, day, input.seriesId);
+    if (queuedToday) {
+      const typeName = await classTypeName(ctx, input.classTypeId);
+      const sessions = [];
+      for (const { record, series } of queuedToday.sessions) {
+        const session = await resolvedSession(ctx, { ...sessionOf(record), date: day }, person);
+        const plan = session.plan as Session | null;
+        sessions.push({
+          ...session,
+          exercises: await exercisesFor(ctx, session, person),
+          label: sessionLabel({
+            classTypeName: typeName ?? session.classTypeName,
+            number: session.number ?? 1,
+            name: plan?.name,
+            sessionsInWeek: queuedToday.inWeek,
+          }),
+          series,
+        });
+      }
+      return { date: day, sessions, missing: queuedToday.missing };
+    }
+    // A class program dated by weekday (a version from before the move): its dated sessions.
     const page = await list(ctx, SESSION, {
       filter: {
         and: [
@@ -610,14 +1060,16 @@ export const classToday = defineTool({
     });
     const sessions = [];
     for (const record of page.items) {
-      const session = sessionOf(record);
-      // A member's own last numbers on a class's exercises are theirs; a coach's call is about no one.
+      if (record.values.weekly === true) continue;
+      const session = await resolvedSession(ctx, sessionOf(record), person);
       sessions.push({
         ...session,
-        exercises: await exercisesFor(ctx, session, isCustomer(ctx) ? null : false),
+        exercises: await exercisesFor(ctx, session, person),
+        label: session.name ?? session.classTypeName ?? "",
+        series: [],
       });
     }
-    return { date: day, sessions };
+    return { date: day, sessions, missing: [] };
   },
 });
 
@@ -690,18 +1142,43 @@ const rpe = z
  * exercise and the set's number. The log declares it unique per person, so the database keeps one
  * row per set however many saves of it arrive at once.
  */
-const setKeyOf = (sessionId: string, item: string, exercise: string, setNumber: number) =>
-  `${sessionId}/${item}/${exercise}/${setNumber}`;
+const setKeyOf = (
+  sessionId: string,
+  item: string,
+  exercise: string,
+  setNumber: number,
+  // A queued class session runs on several days of its week: each day's class is its own set.
+  on?: string,
+) => `${sessionId}${on ? `@${on}` : ""}/${item}/${exercise}/${setNumber}`;
+
+/**
+ * The date a set on a session is logged with: its own date; for a queued class session, the
+ * class's date (given, else today), which must be in the session's week.
+ */
+function classDateOf(session: SessionOut, given: string | undefined): string | null {
+  if (!session.weekly) return session.date;
+  const on = given ?? todayUtc();
+  const from = session.date ?? on;
+  if (on < from || on > addDays(from, 6)) {
+    throw new OpsCallError(
+      "invalid_input",
+      `This session runs in the week of ${from}: give the class's date in that week`,
+      { from, to: addDays(from, 6) },
+    );
+  }
+  return on;
+}
 
 /** The live rows of one set: the caller's own for a member, the named person's for staff. */
 async function setRows(
   ctx: ExtensionContext,
-  set: { sessionId: string; item: string; exercise: string; setNumber: number },
+  set: { sessionId: string; item: string; exercise: string; setNumber: number; on?: string },
   person: string | null,
 ): Promise<RecordShape[]> {
   const page = await list(ctx, LOG, {
     filter: and(
       { field: "session", op: "eq", value: set.sessionId },
+      set.on ? { field: "date", op: "eq", value: set.on } : null,
       { field: "item", op: "eq", value: set.item },
       { field: "exercise", op: "eq", value: set.exercise },
       { field: "setNumber", op: "eq", value: set.setNumber },
@@ -728,11 +1205,25 @@ export const logAdd = defineTool({
     item: z.string().min(1).max(6),
     exerciseId: id.optional(),
     level: z.number().int().min(1).max(5).optional(),
+    progressionLevel: z
+      .number()
+      .int()
+      .min(1)
+      .max(12)
+      .optional()
+      .describe(
+        "An item naming a progression: the level done, when not the person's own (default)",
+      ),
     setNumber: z.number().int().min(1).max(30),
     actual,
     rpe,
     note: z.string().max(500).optional(),
     personId: personInput,
+    date: date
+      .optional()
+      .describe(
+        "A queued class session (weekly): the class's date, in the session's week (default today)",
+      ),
   }),
   output: loggedSet,
   risk: "write",
@@ -748,6 +1239,8 @@ export const logAdd = defineTool({
       "item",
       "setNumber",
       "level",
+      "progression",
+      "progressionLevel",
       "date",
       "targetReps",
       "targetSeconds",
@@ -765,8 +1258,17 @@ export const logAdd = defineTool({
       throw new OpsCallError("invalid_input", "A class session: name the person (personId)");
     }
     if (!session.plan) throw new OpsCallError("invalid_input", "This session has no plan");
+    const on = classDateOf(session, input.date);
+    // A progression item is logged at the person's own level, or the level they say they did.
+    const resolved = await resolvedSession(
+      ctx,
+      session,
+      person ? { field: "person", op: "eq", value: person } : null,
+      input.progressionLevel ? { item: input.item, level: input.progressionLevel } : undefined,
+    );
+    const facts = factsOf(resolved.plan, input.item);
     const { prescription, target, level } = targetIn(
-      session.plan as unknown as Session,
+      resolved.plan as unknown as Session,
       input.item,
       input.exerciseId,
       input.level,
@@ -781,9 +1283,11 @@ export const logAdd = defineTool({
       item: input.item,
       setNumber: input.setNumber,
       level,
-      date: session.date,
-      targetReps: target?.kind === "reps" ? target.reps : null,
-      targetSeconds: target && target.kind !== "reps" ? target.seconds : null,
+      progression: facts?.id ?? null,
+      progressionLevel: facts?.level ?? null,
+      date: on,
+      targetReps: target ? setReps(target) : null,
+      targetSeconds: target ? setSeconds(target) : null,
       targetLoad: target?.load ?? null,
       actualReps: input.actual.reps ?? null,
       actualSeconds: input.actual.seconds ?? null,
@@ -791,13 +1295,20 @@ export const logAdd = defineTool({
       rpe: input.rpe ?? null,
       note: input.note ?? null,
       recordedAs: isCustomer(ctx) ? "self" : "staff",
-      setKey: setKeyOf(input.sessionId, input.item, prescription.exercise, input.setNumber),
+      setKey: setKeyOf(
+        input.sessionId,
+        input.item,
+        prescription.exercise,
+        input.setNumber,
+        session.weekly ? (on ?? undefined) : undefined,
+      ),
     };
     const set = {
       sessionId: input.sessionId,
       item: input.item,
       exercise: prescription.exercise,
       setNumber: input.setNumber,
+      ...(session.weekly && on ? { on } : {}),
     };
     // Logged already: the same set again changes its numbers, so a save sent twice logs it once.
     const again = async () => {
@@ -809,6 +1320,8 @@ export const logAdd = defineTool({
           id: row.id,
           values: {
             level,
+            progression: values.progression,
+            progressionLevel: values.progressionLevel,
             actualReps: values.actualReps,
             actualSeconds: values.actualSeconds,
             actualLoad: values.actualLoad,
@@ -1050,6 +1563,50 @@ export const history = defineTool({
   },
 });
 
+/** Every bank exercise a layout names, wherever it is (a warm-up, an item, a level). */
+function exercisesNamed(layout: unknown, into = new Set<string>()): Set<string> {
+  if (Array.isArray(layout)) for (const v of layout) exercisesNamed(v, into);
+  else if (layout && typeof layout === "object")
+    for (const [k, v] of Object.entries(layout)) {
+      if (k === "exercise" && typeof v === "string") into.add(v);
+      else exercisesNamed(v, into);
+    }
+  return into;
+}
+
+export const bankUsage = defineTool({
+  description:
+    "How many programs use each bank exercise: the working copy of every program this person " +
+    "may read, counted once a program however often it names the exercise. Give exerciseIds for " +
+    "those only; an exercise no program uses is 0. What the bank's list shows beside each " +
+    "exercise. Read-only. Whoever may read the bank: any member of staff, and a coach.",
+  input: z.object({ exerciseIds: z.array(id).max(500).optional() }),
+  output: z.object({
+    usage: z.array(z.object({ exerciseId: z.string(), programs: z.number() })),
+    capped: z.boolean().describe("More programs than were read: the counts may be low"),
+  }),
+  risk: "read",
+  audiences: ["staff"],
+  permission: COACH,
+  async handler(input, ctx) {
+    const programs = await all(
+      ctx,
+      PROGRAM,
+      undefined,
+      { field: "updatedAt", direction: "desc" },
+      2000,
+    );
+    const counts = new Map<string, number>();
+    for (const p of programs.items)
+      for (const e of exercisesNamed(p.values.layout)) counts.set(e, (counts.get(e) ?? 0) + 1);
+    const ids = input.exerciseIds ?? [...counts.keys()].sort();
+    return {
+      usage: ids.map((exerciseId) => ({ exerciseId, programs: counts.get(exerciseId) ?? 0 })),
+      capped: programs.capped,
+    };
+  },
+});
+
 export const progress = defineTool({
   description:
     "A person's training at a glance: for each exercise they logged, how many sets, the first " +
@@ -1158,9 +1715,202 @@ export const progress = defineTool({
   },
 });
 
-// --- Drafting and importing (step 6) ---------------------------------------------------------------
+// --- Where a person stands on an exercise (the builder's column beside each exercise) -------------
 
-/** The bank, as the authoring functions read it. */
+/** The window a standing is worked out over: the last three months. */
+const STANDING_DAYS = 90;
+/** How many days of a standing's trend and history are answered. */
+const STANDING_TREND = 12;
+const STANDING_HISTORY = 8;
+
+/**
+ * An estimated one-rep max from a set of several reps (Epley: load × (1 + reps ÷ 30)); a single
+ * rep is the max itself. Past twelve reps the estimate is no guide, so those sets give none.
+ */
+export function oneRepMaxOf(load: number, reps: number): number | null {
+  if (!(load > 0) || !(reps >= 1) || reps > 12) return null;
+  return reps === 1 ? load : load * (1 + reps / 30);
+}
+
+/** A load a bar can be set to: the nearest 2.5 kg. */
+const toBarStep = (kg: number) => Math.round(kg / 2.5) * 2.5;
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+const standingDay = z.object({
+  date: z.string().describe("The day, YYYY-MM-DD"),
+  value: z.number().describe("The day's figure, in the measure's unit"),
+  reps: z.number().nullable().describe("The reps of the set the figure comes from"),
+  load: z.number().nullable().describe("Its load in kilograms"),
+  seconds: z.number().nullable().describe("Its time or hold in seconds"),
+  tested: z.boolean().describe("A one-rep max lifted for one rep, not estimated"),
+  best: z.boolean().describe("The best day of the window"),
+});
+
+export const standing = defineTool({
+  description:
+    "Where one person stands on each exercise named, from the sets they logged in the last 90 " +
+    "days: the measure (an estimated one-rep max in kilograms for a loaded exercise, worked " +
+    "out from each set by Epley's formula and taken as lifted when the set was one rep; else " +
+    "the most reps in a set, or the longest hold or time in seconds), the latest day's figure " +
+    "with its date, how far it has moved since the first day of the window, the figures day by " +
+    "day for a trend, and the latest days as history with the best marked; and the person's " +
+    "name. Give percents for " +
+    "an exercise to get each as kilograms of the person's one-rep max, to the nearest 2.5 kg. " +
+    "An exercise with no sets in the window has no measure. What the program builder shows " +
+    "beside each exercise of one person's program. Read-only. Staff, and a coach for a client " +
+    "they look after; never a member.",
+  input: z.object({
+    personId: id.describe("The person"),
+    exercises: z
+      .array(
+        z.object({
+          exerciseId: id,
+          percents: z
+            .array(z.number().min(1).max(200))
+            .max(20)
+            .optional()
+            .describe("Percentages of the one-rep max to answer in kilograms"),
+        }),
+      )
+      .max(60)
+      .describe("The exercises to answer; none answers the person's name alone"),
+  }),
+  output: z.object({
+    person: z.object({ id: z.string(), name: z.string().nullable() }),
+    from: z.string().describe("The first day of the window"),
+    exercises: z.array(
+      z.object({
+        exerciseId: z.string(),
+        measure: z
+          .enum(["oneRepMax", "reps", "seconds"])
+          .nullable()
+          .describe("What the figures are; null with no sets in the window"),
+        latest: standingDay.nullable(),
+        change: z
+          .object({
+            by: z.number().describe("The latest figure less the first, in the measure's unit"),
+            since: z.string().describe("The first day of the window with a figure"),
+          })
+          .nullable()
+          .describe("Null with one day only"),
+        trend: z.array(z.number()).describe("The day's figures, oldest first, the latest last"),
+        history: z.array(standingDay).describe("The latest days, newest first"),
+        loads: z
+          .array(z.object({ percent: z.number(), kg: z.number() }))
+          .describe("Each percent asked for as kilograms; empty without a one-rep max"),
+      }),
+    ),
+    capped: z.boolean().describe("More sets than were read: a figure may be out of date"),
+  }),
+  risk: "read",
+  audiences: ["staff"],
+  permission: COACH,
+  async handler(input, ctx) {
+    const from = addDays(todayUtc(), -STANDING_DAYS);
+    // A coach asking about someone they do not look after gets no name, as they get no sets.
+    const person = await ctx.ops
+      .call<{ displayName?: string | null }>("person.get", { id: input.personId })
+      .catch((error: unknown) => {
+        if (error instanceof OpsCallError) return null;
+        throw error;
+      });
+    const who = { id: input.personId, name: text(person?.displayName) };
+    const asked = [...new Set(input.exercises.map((e) => e.exerciseId))];
+    if (!asked.length) return { person: who, from, exercises: [], capped: false };
+    const sets = await all(
+      ctx,
+      LOG,
+      and(
+        { field: "person", op: "eq", value: input.personId },
+        { field: "exercise", op: "in", value: asked },
+        { field: "date", op: "gte", value: from },
+      ),
+      { field: "date", direction: "asc" },
+      SETS_READ_MAX,
+    );
+    const byExercise = new Map<string, RecordShape[]>();
+    for (const set of sets.items) {
+      const exercise = text(set.values.exercise);
+      if (exercise) byExercise.set(exercise, [...(byExercise.get(exercise) ?? []), set]);
+    }
+    return {
+      person: who,
+      from,
+      exercises: input.exercises.map((e) => ({
+        exerciseId: e.exerciseId,
+        ...standingOf(byExercise.get(e.exerciseId) ?? [], e.percents ?? []),
+      })),
+      capped: sets.capped,
+    };
+  },
+});
+
+type StandingDay = z.infer<typeof standingDay>;
+
+/** One exercise's standing from a person's sets of it, oldest first. */
+function standingOf(sets: RecordShape[], percents: readonly number[]) {
+  const loaded = sets.some(
+    (s) => (num(s.values.actualLoad) ?? 0) > 0 && (num(s.values.actualReps) ?? 0) > 0,
+  );
+  const counted = sets.some((s) => (num(s.values.actualReps) ?? 0) > 0);
+  const measure = loaded ? "oneRepMax" : counted ? "reps" : "seconds";
+  // The best set of each day, by the measure.
+  const days = new Map<string, StandingDay>();
+  for (const set of sets) {
+    const day = text(set.values.date);
+    if (!day) continue;
+    const reps = num(set.values.actualReps);
+    const load = num(set.values.actualLoad);
+    const seconds = num(set.values.actualSeconds);
+    const value =
+      measure === "oneRepMax"
+        ? oneRepMaxOf(load ?? 0, reps ?? 0)
+        : measure === "reps"
+          ? reps
+          : seconds;
+    if (value === null || !(value > 0)) continue;
+    const was = days.get(day);
+    if (was && was.value >= value) continue;
+    days.set(day, {
+      date: day,
+      value: measure === "oneRepMax" ? round1(value) : value,
+      reps,
+      load,
+      seconds,
+      tested: measure === "oneRepMax" && reps === 1,
+      best: false,
+    });
+  }
+  const byDay = [...days.values()];
+  const latest = byDay.at(-1) ?? null;
+  const first = byDay[0];
+  if (!latest || !first)
+    return { measure: null, latest: null, change: null, trend: [], history: [], loads: [] };
+  const top = Math.max(...byDay.map((d) => d.value));
+  const marked = byDay.map((d) => ({ ...d, best: d.value === top }));
+  // The first day at the top is the best: a later day that only equals it is not marked.
+  let seen = false;
+  for (const d of marked) {
+    if (d.best && seen) d.best = false;
+    if (d.best) seen = true;
+  }
+  const last = marked.at(-1) ?? latest;
+  return {
+    measure: measure as "oneRepMax" | "reps" | "seconds",
+    latest: last,
+    change: byDay.length > 1 ? { by: round1(latest.value - first.value), since: first.date } : null,
+    trend: marked.slice(-STANDING_TREND).map((d) => d.value),
+    history: marked.slice(-STANDING_HISTORY).reverse(),
+    loads:
+      measure === "oneRepMax"
+        ? percents.map((percent) => ({ percent, kg: toBarStep((latest.value * percent) / 100) }))
+        : [],
+  };
+}
+
+// --- Drafting, saving and reading a program ------------------------------------------------------------
+
+/** The bank, as a draft and a saved program find exercises in it. */
 async function bankOf(ctx: ExtensionContext): Promise<BankExercise[]> {
   const rows = await all(ctx, EXERCISE, undefined, { field: "name", direction: "asc" }, 2000);
   return rows.items.map((e) => ({
@@ -1276,100 +2026,139 @@ function contentHash(text: string): string {
   return `${one(1)}${one(2)}`;
 }
 
-/** What a text import writes of a program, as one hash: what it last wrote, kept beside it. */
-function importedHashOf(values: Record<string, unknown>): string {
+/** What a save writes of a program, as one hash: kept beside a keyed program, so a re-run never overwrites an edit. */
+function savedHashOf(values: Record<string, unknown>): string {
   return contentHash(
     canonical({
       title: values.title,
       kind: values.kind,
+      theme: values.theme,
       guidance: values.guidance,
       layout: values.layout,
+      // An online program's set-up, only when it has one, so an earlier save's hash still holds.
+      ...(values.sessionsPerWeek != null || values.where != null || values.startLevel != null
+        ? {
+            setup: [
+              values.sessionsPerWeek ?? null,
+              values.where ?? null,
+              values.startLevel ?? null,
+            ],
+          }
+        : {}),
     }),
   );
 }
 
-export const importText = defineTool({
+const PROBLEM = z.object({ path: z.string(), message: z.string() });
+
+export const programSave = defineTool({
   description:
-    "Turn pasted program shorthand, or a document's text, into a working copy with structured " +
-    "targets: Title:, Kind:, Guidance:, Week:, Session: (a weekday names its day), Focus:, " +
-    "Warm-up: with - lines, Block A: with its rounds, items A1: with an exercise (for everyone), " +
-    'with level lines 1: to 5: ("+" done together, "|" alternatives), or with both, * notes for ' +
-    "coaches and TV: notes shown to members. Exercises are matched to the bank by name. Every " +
-    "line it could not read is listed with why, for the coach to fix; nothing is guessed. With " +
-    "a key (the text's name in its source), running it again changes the same program: updated " +
-    "while it still holds what the import last wrote, unchanged when the text is the same, and a " +
-    "conflict, left alone, when someone has edited it since. dryRun reads and checks the text " +
-    "and says what would happen, writing nothing. Never publishes. Returns the program and the " +
-    "unread lines.",
+    "Make or change a program from structured data: how an agent loads a coach's program from " +
+    "their document (programs are data; there is no text form). Give the whole program: title, " +
+    "kind (class, client or course), guidance, its phases (the gym's, by name, over runs of " +
+    "weeks; a later week of a phase may repeat its first) and weeks of sessions, numbered by " +
+    "their order (an optional name, a focus, a warm-up or a saved one; a client program may give " +
+    "a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or " +
+    "rounds as a number and as words such as 'Approx 4-7 rounds') and items (labels as written, " +
+    "A1, B3). An item has exercises for everyone, up to five levels (a level is one exercise, or " +
+    "two or three done together or as alternatives), both, or a progression. Each exercise is a " +
+    "bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, " +
+    "a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class " +
+    "program), each side, its note (members see it) and a coach's note (they never do). Notes " +
+    "are for coaches only unless marked members: true. A name the bank lacks is a problem, never " +
+    "guessed. With programId it replaces that program; with key it makes one program per key, " +
+    "changed while it holds what was last saved under it, unchanged when the same, and a " +
+    "conflict when edited since. dryRun checks and writes nothing. Always a working copy, which " +
+    "a person publishes. Read it back with x.programs.programGet.",
   input: z.object({
-    text: z.string().min(1).max(200_000),
-    title: z.string().trim().min(1).max(200).optional(),
-    kind: z
-      .enum(["class", "client", "course"])
-      .optional()
-      .describe("Left out: what a Kind: line says, else class"),
+    program: PROGRAM_DATA,
+    programId: id.optional().describe("Change this program; leave out to make one"),
     key: z
       .string()
       .trim()
       .min(1)
       .max(200)
       .optional()
-      .describe("The text's import key (its file name in the source): one program per key"),
-    dryRun: z.boolean().default(false).describe("Read and check only; write nothing"),
+      .describe("The program's key in the source (its document's name): one program per key"),
+    dryRun: z
+      .boolean()
+      .default(false)
+      .describe("Check only and say what would happen; write nothing"),
   }),
   output: workingCopy.extend({
-    programId: z.string().nullable().describe("Null only for a dry run that would create one"),
+    programId: z.string().nullable().describe("Null only for a dry run that would make one"),
     outcome: z.enum(["created", "updated", "unchanged", "conflict", "invalid"]),
     items: z.number(),
-    unread: z.array(z.object({ line: z.number(), text: z.string(), reason: z.string() })),
-    faults: z
-      .array(z.object({ path: z.string(), message: z.string() }))
-      .describe("Where the layout breaks the schema (a dry run's check; a write is refused)"),
+    problems: z
+      .array(PROBLEM)
+      .describe("What keeps it from being saved, with where it is (a dry run's check)"),
   }),
   risk: "write",
   async handler(input, ctx) {
+    if (input.programId && input.key) {
+      throw new OpsCallError("invalid_input", "Give programId or key, not both");
+    }
     const bank = await bankOf(ctx);
-    const read = readProgramText(input.text, bank);
-    const title = input.title ?? read.title ?? "Imported program";
+    // An item naming a progression names one the host has, by its id or its name.
+    const named = await list(ctx, "programs.progression", { limit: 200 });
+    const progressions = named.items.map((r) => ({ id: r.id, name: text(r.values.name) ?? "" }));
+    // The gym's phases and saved warm-ups, which a program names by id or name (stage 93 step 21).
+    const [phaseRows, warmupRows] = await Promise.all([
+      list(ctx, PHASE, { limit: 200 }),
+      list(ctx, WARMUP, { limit: 200 }),
+    ]);
+    const nameOf = (r: RecordShape) => ({ id: r.id, name: text(r.values.name) ?? "" });
+    const { layout, problems } = layoutOf(input.program, bank, progressions, {
+      phases: phaseRows.items.map(nameOf),
+      warmups: warmupRows.items.map(nameOf),
+    });
+    if (input.program.startLevel === "test") problems.push(TEST_START_PROBLEM);
     const values: Record<string, unknown> = {
-      title,
-      kind: input.kind ?? read.kind ?? "class",
-      // Null when the text has none, so an update clears what an earlier text said.
-      guidance: read.guidance,
-      layout: read.layout,
+      title: input.program.title,
+      // Online is stored as stage 42's `course` kind (stage 93 step 19).
+      kind: input.program.kind === "online" ? "course" : input.program.kind,
+      // Null when the data has none, so a change clears what an earlier save said.
+      theme: input.program.theme ?? null,
+      guidance: input.program.guidance ?? null,
+      layout,
+      ...(input.program.sessionsPerWeek !== undefined
+        ? { sessionsPerWeek: input.program.sessionsPerWeek }
+        : {}),
+      ...(input.program.where !== undefined ? { where: input.program.where } : {}),
+      ...(input.program.startLevel !== undefined ? { startLevel: input.program.startLevel } : {}),
     };
-    const sessions = read.layout.weeks.flatMap((w) => w.sessions);
+    const sessions = layout.weeks.flatMap((w) => w.sessions);
     const summary = {
-      title,
-      weeks: read.layout.weeks.length,
+      title: input.program.title,
+      weeks: layout.weeks.length,
       sessions: sessions.length,
       items: sessions.reduce((n, s) => n + s.blocks.reduce((m, b) => m + b.items.length, 0), 0),
       published: false as const,
-      unread: read.unread,
+      problems,
     };
-    const checked = validateDocument(LAYOUT_SCHEMA, read.layout);
-    const faults = checked.ok
-      ? []
-      : checked.issues.map((i) => ({ path: ["layout", ...i.path].join("."), message: i.message }));
-    const hash = importedHashOf(values);
-    const existing = input.key
-      ? (
-          await ctx.ops.call<ListShape>("record.list", {
-            object: PROGRAM,
-            filter: { field: "importKey", op: "eq", value: input.key },
-            limit: 1,
-          })
-        ).items[0]
-      : undefined;
-    // Someone edited it since the import wrote it: left alone (a save between this read and the
-    // update below is not seen: record.update has no version guard, ADR 0448).
+    const hash = savedHashOf(values);
+    const existing = input.programId
+      ? await ctx.ops.call<RecordShape>("record.get", { object: PROGRAM, id: input.programId })
+      : input.key
+        ? (
+            await ctx.ops.call<ListShape>("record.list", {
+              object: PROGRAM,
+              filter: { field: "importKey", op: "eq", value: input.key },
+              limit: 1,
+            })
+          ).items[0]
+        : undefined;
+    // Under a key: someone edited it since it was last saved under that key, so it is left alone
+    // (a save between this read and the update below is not seen: record.update has no version
+    // guard, ADR 0448).
     const edited =
+      input.key !== undefined &&
       existing !== undefined &&
-      importedHashOf(existing.values) !== text(existing.values.importedHash);
+      savedHashOf(existing.values) !== text(existing.values.importedHash);
     const outcome = existing
       ? edited
         ? "conflict"
-        : hash === text(existing.values.importedHash)
+        : hash === savedHashOf(existing.values)
           ? "unchanged"
           : "updated"
       : "created";
@@ -1377,24 +2166,86 @@ export const importText = defineTool({
       ...summary,
       programId,
       outcome: said,
-      faults,
     });
-    if (input.dryRun) return answer(existing?.id ?? null, faults.length ? "invalid" : outcome);
+    if (input.dryRun) return answer(existing?.id ?? null, problems.length ? "invalid" : outcome);
+    if (problems.length) {
+      const shown = problems.slice(0, 20).map((p) => `${p.path}: ${p.message}`);
+      const more = problems.length > 20 ? ` (and ${problems.length - 20} more)` : "";
+      throw new OpsCallError(
+        "invalid_input",
+        `The program cannot be saved: ${shown.join("; ")}${more}`,
+      );
+    }
     if (existing && outcome !== "updated") return answer(existing.id, outcome);
-    const imported = input.key ? { importKey: input.key, importedHash: hash } : {};
+    const keyed = input.key ? { importKey: input.key, importedHash: hash } : {};
     if (existing) {
       await ctx.ops.call<RecordShape>("record.update", {
         object: PROGRAM,
         id: existing.id,
-        values: { ...values, importedHash: hash },
+        values: { ...values, ...(input.key ? { importedHash: hash } : {}) },
       });
       return answer(existing.id, "updated");
     }
     const created = await ctx.ops.call<RecordShape>("record.create", {
       object: PROGRAM,
-      values: { ...values, ...imported },
+      values: { ...values, ...keyed },
     });
     return answer(created.id, "created");
+  },
+});
+
+export const programGet = defineTool({
+  description:
+    "Read a program as data, in the shape x.programs.programSave takes: its title, kind, theme, " +
+    "guidance and weeks of sessions, blocks, items, levels and sets, each exercise by its bank " +
+    "id, with the names of the bank exercises it uses beside it. The working copy, as a coach " +
+    "last saved it, and which version is published. Use it to check a program after saving it, " +
+    "or to change one: read it, change the data, and save it with its programId.",
+  input: z.object({ programId: id }),
+  output: z.object({
+    programId: z.string(),
+    program: PROGRAM_DATA,
+    exercises: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .describe("The bank exercises it uses, by id"),
+    publishedVersion: z.number().nullable().describe("The published version, or null if none"),
+    key: z.string().nullable().describe("The key it was saved under, if any"),
+  }),
+  risk: "read",
+  async handler(input, ctx) {
+    const record = await ctx.ops.call<RecordShape>("record.get", {
+      object: PROGRAM,
+      id: input.programId,
+    });
+    const layout = (record.values.layout ?? { weeks: [{ sessions: [] }] }) as Layout;
+    const kind = text(record.values.kind);
+    const program: ProgramData = dataOf(
+      {
+        title: text(record.values.title) ?? "",
+        kind: kind === "class" || kind === "course" ? kind : "client",
+        theme: text(record.values.theme),
+        guidance: text(record.values.guidance),
+        sessionsPerWeek: num(record.values.sessionsPerWeek),
+        where: text(record.values.where),
+        startLevel: text(record.values.startLevel),
+      },
+      layout,
+    );
+    const used = new Set<string>();
+    for (const w of layout.weeks) {
+      for (const s of w.sessions) {
+        for (const p of s.warmup?.exercises ?? []) used.add(p.exercise);
+        for (const x of prescriptions(s)) used.add(x.prescription.exercise);
+      }
+    }
+    const bank = used.size > 0 ? await bankOf(ctx) : [];
+    return {
+      programId: record.id,
+      program,
+      exercises: bank.filter((e) => used.has(e.id)).map((e) => ({ id: e.id, name: e.name })),
+      publishedVersion: num(record.values.publishedVersion),
+      key: text(record.values.importKey),
+    };
   },
 });
 
@@ -1500,8 +2351,10 @@ export const screenClass = defineTool({
   description:
     "A class's program on a screen on the wall: with no class type, the class types with a class " +
     "session on the date (to pick from); with one, its session that day as pages (the warm-up, " +
-    "then each block) and the page showing. Only notes written for everyone. Called by a screen " +
-    "showing it, with exactly these arguments.",
+    "then each block) and the page showing. A class type running its queue's program (stage 93 " +
+    "step 20) shows the session the weekly class names (seriesId), or else the first session its " +
+    "classes run that day. Only notes written for everyone; a coach's notes never. Called by a " +
+    "screen showing it, with exactly these arguments.",
   input: z.object({
     date: date
       .optional()
@@ -1509,6 +2362,7 @@ export const screenClass = defineTool({
         "The business's date (the screen's today); left out, today in UTC until it sets it",
       ),
     classTypeId: id.optional().describe("The class type; left out, the screen's list of them"),
+    seriesId: id.optional().describe("The weekly class (bookings.series) on now: its session"),
     page: z.number().int().min(0).max(40).default(0).describe("The page showing: 0 is the first"),
   }),
   output: z.object({
@@ -1521,6 +2375,7 @@ export const screenClass = defineTool({
         classTypeId: z.string(),
         classTypeName: z.string().nullable(),
         name: z.string().nullable(),
+        label: z.string().describe("Handstands 1 · Press day; Bodyweight for one a week"),
         focus: z.string().nullable(),
         programTitle: z.string().nullable(),
         notes: z.array(z.string()),
@@ -1544,22 +2399,65 @@ export const screenClass = defineTool({
       sort: { field: "week", direction: "asc" },
       limit: 100,
     });
+    const dated = day.items.filter((r) => r.values.weekly !== true).map(sessionOf);
     const types = new Map<string, string>();
-    for (const record of day.items) {
-      const s = sessionOf(record);
+    for (const s of dated) {
       if (s.classType && !types.has(s.classType)) {
         types.set(s.classType, s.classTypeName ?? s.name ?? "Class");
       }
     }
+    // Class types running a queued program that day, with a weekly class on it.
+    const live = await list(ctx, ASSIGNMENT, {
+      filter: and(
+        { field: "kind", op: "eq", value: "class" },
+        { field: "weekly", op: "eq", value: true },
+        { field: "state", op: "eq", value: "active" },
+        { field: "startDate", op: "lte", value: on },
+        { field: "endDate", op: "gte", value: on },
+      ),
+      sort: { field: "startDate", direction: "desc" },
+      limit: 100,
+    });
+    const queuedTypes = new Set<string>();
+    for (const a of live.items) {
+      const type = text(a.values.classType);
+      if (!type || queuedTypes.has(type)) continue;
+      const found = await queuedOn(ctx, type, on);
+      if (!found?.sessions.length) continue;
+      queuedTypes.add(type);
+      const record = found.sessions[0]?.record;
+      types.set(type, text(record?.values.classTypeName) ?? text(record?.values.name) ?? "Class");
+    }
     const classTypes = [...types].map(([id, name]) => ({ id, name }));
     classTypes.sort((a, b) => a.name.localeCompare(b.name));
-    const found = input.classTypeId
-      ? day.items.map(sessionOf).find((s) => s.classType === input.classTypeId)
-      : undefined;
-    if (!found || !input.classTypeId) {
-      return { date: on, classTypes, session: null, page: 0 };
+    if (!input.classTypeId) return { date: on, classTypes, session: null, page: 0 };
+    let found: SessionOut | undefined;
+    let label = "";
+    if (queuedTypes.has(input.classTypeId)) {
+      const q = await queuedOn(ctx, input.classTypeId, on, input.seriesId);
+      const first = q?.sessions[0];
+      if (q && first) {
+        found = { ...sessionOf(first.record), date: on };
+        label = sessionLabel({
+          classTypeName: found.classTypeName,
+          number: found.number ?? 1,
+          name: (found.plan as Session | null)?.name,
+          sessionsInWeek: q.inWeek,
+        });
+      }
+    } else {
+      found = dated.find((s) => s.classType === input.classTypeId);
+      label = found?.name ?? found?.classTypeName ?? "";
     }
-    const plan = found.plan as Session | null;
+    if (!found) return { date: on, classTypes, session: null, page: 0 };
+    // On the wall, as no one in particular reads it: the seam's own redaction removes every part
+    // the layout marks private (a coach's note on a card, a note not shown to members), then a
+    // progression item is every level it covers.
+    const open = {
+      ...found,
+      plan: redactDocument(SESSION_PLAN_SCHEMA, found.plan) as Record<string, unknown> | null,
+    };
+    const plan = (await resolvedSession(ctx, open, false)).plan as Session | null;
     const ids = plan
       ? [
           ...new Set([
@@ -1580,6 +2478,7 @@ export const screenClass = defineTool({
         classTypeId: input.classTypeId,
         classTypeName: found.classTypeName,
         name: found.name,
+        label,
         focus: found.focus,
         programTitle: found.programTitle,
         notes: openNotes(plan?.notes),
@@ -1587,5 +2486,1270 @@ export const screenClass = defineTool({
       },
       page: Math.min(input.page, Math.max(0, pages.length - 1)),
     };
+  },
+});
+
+// --- The bank in bulk (stage 93 step 1, ADR 1270) ----------------------------------------------------
+
+/** Who adds to and changes the bank in bulk: staff, and coaches through their role. */
+const BANK = "programs:bank";
+
+const typeKey = z.enum(TRAINING_TYPES);
+const areaKey = z.enum(BODY_AREAS);
+const exerciseIn = z
+  .object({
+    id: id.optional().describe("The bank exercise to change, by id; left out, matched by name"),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .describe("Its name. Matched case, spaces and punctuation aside; never guessed"),
+    type: typeKey
+      .optional()
+      .describe(
+        "The main kind of training it is: strength, power, muscle, muscularEndurance, " +
+          "conditioning, aerobicEndurance, skill, mobility, stability or recovery",
+      ),
+    secondType: typeKey.optional().describe("Another kind it also is, never the main one"),
+    area: z
+      .array(areaKey)
+      .min(1)
+      .max(2)
+      .optional()
+      .describe("What it works, one or two of: push, pull, legs, core, fullBody"),
+    joints: z
+      .array(z.string().min(1).max(40))
+      .max(10)
+      .optional()
+      .describe("The gym's joints and regions for filtering: shoulders, wrists, hips"),
+    measure: z
+      .enum(["weight_reps", "reps", "time", "hold"])
+      .optional()
+      .describe("What one set records. A new exercise left without it is measured as its type is"),
+    theme: z.string().max(40).optional().describe("The gym's own grouping: mobility, handstands"),
+    level: z.enum(["beginner", "intermediate", "advanced"]).optional(),
+    equipment: z.array(z.string().min(1).max(40)).max(10).optional(),
+    video: z.string().url().max(500).optional().describe("A link to a demo video"),
+    cues: z.string().max(2000).optional().describe("The coach's cues, one a line"),
+  })
+  .refine((e) => !e.type || !e.secondType || e.type !== e.secondType, {
+    message: "The second type cannot be the main type",
+    path: ["secondType"],
+  });
+
+const FIELDS = [
+  "name",
+  "type",
+  "secondType",
+  "area",
+  "joints",
+  "measure",
+  "theme",
+  "level",
+  "equipment",
+  "video",
+  "cues",
+] as const;
+
+const exerciseOutcome = z.object({
+  name: z.string(),
+  id: z.string().nullable().describe("Its bank id; null on a dry run of a new one"),
+  outcome: z.enum(["made", "changed", "unchanged", "problem"]),
+  problem: z.string().optional(),
+});
+
+/** A bank value as the upsert compares it: arrays in order, empty as nothing. */
+const same = (a: unknown, b: unknown) =>
+  JSON.stringify(a ?? null) === JSON.stringify(Array.isArray(b) && !b.length ? null : (b ?? null));
+
+export const exercisesUpsert = defineTool({
+  description:
+    "Add exercises to the bank, or change ones already in it, many at once: what loading a " +
+    "gym's programs starts with, before x.programs.programSave names them. Each is matched by " +
+    "id, or else by its exact name (case, spaces and punctuation aside); a name the bank has " +
+    "twice is a problem, never guessed. Give each its training type (one of ten, with an " +
+    "optional second that is never the same) and one or two body areas. A new exercise left " +
+    "without a measure is measured as its type is (strength: weight and reps; skill: a hold). " +
+    "Only the fields given change. Answers each as made, changed or unchanged; with dryRun, " +
+    "says so and writes nothing. Run it twice with the same input and the second run changes " +
+    'nothing. Example: { exercises: [{ name: "Back squat", type: "strength", area: ["legs"] }] }',
+  input: z.object({
+    exercises: z.array(exerciseIn).min(1).max(200),
+    dryRun: z.boolean().optional().describe("Say what would happen, and write nothing"),
+  }),
+  output: z.object({
+    exercises: z.array(exerciseOutcome),
+    dryRun: z.boolean(),
+  }),
+  risk: "bulk-write",
+  permission: BANK,
+  async handler(input, ctx) {
+    const rows = await all(ctx, EXERCISE, undefined, { field: "name", direction: "asc" }, 5000);
+    const byId = new Map(rows.items.map((r) => [r.id, r]));
+    const byName = new Map<string, RecordShape[]>();
+    for (const r of rows.items) {
+      const key = norm(text(r.values.name) ?? "");
+      byName.set(key, [...(byName.get(key) ?? []), r]);
+    }
+    const out: z.infer<typeof exerciseOutcome>[] = [];
+    const seen = new Set<string>();
+    for (const e of input.exercises) {
+      const key = norm(e.name);
+      if (seen.has(e.id ?? key)) {
+        out.push({ name: e.name, id: null, outcome: "problem", problem: "Given twice" });
+        continue;
+      }
+      seen.add(e.id ?? key);
+      const named = byName.get(key) ?? [];
+      const found = e.id ? byId.get(e.id) : named.length === 1 ? named[0] : undefined;
+      if (e.id && !found) {
+        out.push({ name: e.name, id: e.id, outcome: "problem", problem: "No such exercise" });
+        continue;
+      }
+      if (!e.id && named.length > 1) {
+        out.push({
+          name: e.name,
+          id: null,
+          outcome: "problem",
+          problem: `The bank has ${named.length} exercises with this name: give the id`,
+        });
+        continue;
+      }
+      const given: Record<string, unknown> = {};
+      for (const field of FIELDS) if (e[field] !== undefined) given[field] = e[field];
+      if (!found) {
+        const values = { ...given, measure: e.measure ?? defaultMeasure(e.type) };
+        if (input.dryRun) {
+          out.push({ name: e.name, id: null, outcome: "made" });
+          continue;
+        }
+        const made = await ctx.ops.call<RecordShape>("record.create", { object: EXERCISE, values });
+        out.push({ name: e.name, id: made.id, outcome: "made" });
+        continue;
+      }
+      // What changes: only the fields given, and only those whose value differs.
+      const changes = Object.fromEntries(
+        Object.entries(given).filter(([field, value]) => !same(value, found.values[field])),
+      );
+      const next = { ...found.values, ...changes };
+      if (next.type && next.type === next.secondType) {
+        out.push({
+          name: e.name,
+          id: found.id,
+          outcome: "problem",
+          problem: "The second type cannot be the main type",
+        });
+        continue;
+      }
+      if (!Object.keys(changes).length) {
+        out.push({ name: e.name, id: found.id, outcome: "unchanged" });
+        continue;
+      }
+      if (!input.dryRun) {
+        await ctx.ops.call("record.update", { object: EXERCISE, id: found.id, values: changes });
+      }
+      out.push({ name: e.name, id: found.id, outcome: "changed" });
+    }
+    return { exercises: out, dryRun: Boolean(input.dryRun) };
+  },
+});
+
+// --- Progressions and each person's level (stage 93 step 2, ADR 1270) ----------------------------
+//
+// The owner calls a progression's rungs levels (2026-12-12); the spec's "step" operations are the
+// level operations here. A position is one person's level on one progression, changed only by
+// these tools; every change is a move.
+
+const PROGRESSION = "programs.progression";
+const POSITION = "programs.position";
+const MOVE = "programs.move";
+
+/** A progression's ladder as the host keeps it: level n is `levels[n - 1]`. */
+function ladderOf(record: RecordShape): Ladder["levels"] {
+  const ladder = record.values.ladder as Ladder | null | undefined;
+  return Array.isArray(ladder?.levels) ? ladder.levels : [];
+}
+
+/** The progressions a session's plan names, as the reads resolve them. */
+async function progressionShapes(
+  ctx: ExtensionContext,
+  ids: readonly string[],
+): Promise<Map<string, ProgressionShape>> {
+  if (!ids.length) return new Map();
+  const page = await list(ctx, PROGRESSION, {
+    filter: { field: "id", op: "in", value: [...ids] },
+    limit: 200,
+  });
+  return new Map(
+    page.items.map((r) => [
+      r.id,
+      { id: r.id, name: text(r.values.name) ?? "", levels: ladderOf(r) },
+    ]),
+  );
+}
+
+/**
+ * Each progression's level for one person: a member's own (`person` null, the seam holds them to
+ * it), the named person's for staff (a filter), or none for a read about no one (`false`).
+ */
+async function levelsFor(
+  ctx: ExtensionContext,
+  ids: readonly string[],
+  person: Filter | null | false,
+): Promise<Map<string, number> | null> {
+  if (person === false) return null;
+  if (!ids.length) return new Map();
+  const page = await list(ctx, POSITION, {
+    filter: and({ field: "progression", op: "in", value: [...ids] }, person) as Filter,
+    limit: 200,
+  });
+  return new Map(
+    page.items.map((r) => [text(r.values.progression) ?? "", num(r.values.level) ?? 1]),
+  );
+}
+
+/**
+ * A session with each progression item made the person's own level (or, read about no one, every
+ * level it covers). `asked` is a level the caller names for one item (a set logged at it).
+ */
+async function resolvedSession(
+  ctx: ExtensionContext,
+  session: SessionOut,
+  person: Filter | null | false,
+  asked?: { item: string; level: number },
+): Promise<SessionOut> {
+  const plan = session.plan as Session | null;
+  if (!plan) return session;
+  const ids = progressionsIn(plan);
+  if (!ids.length) return session;
+  const [shapes, levels] = await Promise.all([
+    progressionShapes(ctx, ids),
+    levelsFor(ctx, ids, person),
+  ]);
+  const levelOf =
+    levels === null && !asked
+      ? null
+      : (progressionId: string, item: string) =>
+          asked && asked.item === item ? asked.level : (levels?.get(progressionId) ?? null);
+  return {
+    ...session,
+    plan: resolveProgressions(plan, shapes, levelOf) as unknown as Record<string, unknown>,
+  };
+}
+
+/** The progression facts a resolved item carries, by its label. */
+function factsOf(plan: unknown, item: string): ProgressionFacts | null {
+  for (const block of (plan as Session | null)?.blocks ?? []) {
+    for (const i of block.items) {
+      if (i.label === item) {
+        return ((i as { progression?: unknown }).progression as ProgressionFacts) ?? null;
+      }
+    }
+  }
+  return null;
+}
+
+const ladderLevelIn = z.object({
+  exercise: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .describe("The level's bank exercise: its id, or its exact name (case and punctuation aside)"),
+  label: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    .optional()
+    .describe("Its own name, if not the exercise's"),
+  moveOn: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("The standard to move up from it: 3 x 10 s clean"),
+});
+
+export const progressionWrite = defineTool({
+  description:
+    "Make a progression, or change one: a name and its levels in order, 2 to 12, each an " +
+    "exercise of the bank (front lever: tuck, advanced tuck, straddle, full). Level 1 is the " +
+    "first. Each exercise is named by its bank id or its exact bank name (case, spaces and " +
+    "punctuation aside); a name the bank does not have, or has twice, is refused, never " +
+    "guessed: add it first with x.programs.exercisesUpsert. With id it changes that progression; " +
+    "without, a progression of the same name is changed rather than made twice. A program item " +
+    'names it next, through x.programs.programSave. Example: { name: "Front lever", levels: ' +
+    '[{ exercise: "Tuck front lever", moveOn: "3 x 10 s" }, { exercise: "Straddle front lever" }] }',
+  input: z.object({
+    id: id.optional().describe("The progression to change"),
+    name: z.string().trim().min(1).max(120),
+    description: z.string().max(2000).optional(),
+    levels: z.array(ladderLevelIn).min(2).max(12),
+  }),
+  output: z.object({
+    progressionId: z.string(),
+    outcome: z.enum(["made", "changed", "unchanged"]),
+  }),
+  risk: "write",
+  permission: BANK,
+  async handler(input, ctx) {
+    const bank = await bankOf(ctx);
+    const byName = new Map<string, BankExercise[]>();
+    for (const e of bank) byName.set(norm(e.name), [...(byName.get(norm(e.name)) ?? []), e]);
+    const problems: string[] = [];
+    const levels = input.levels.map((l, i) => {
+      const hit = bank.find((e) => e.id === l.exercise);
+      const named = byName.get(norm(l.exercise)) ?? [];
+      const found = hit ?? (named.length === 1 ? named[0] : undefined);
+      if (!found) {
+        problems.push(
+          named.length > 1
+            ? `level ${i + 1}: ${named.length} exercises are called "${l.exercise}": name it by its id`
+            : `level ${i + 1}: no exercise in the bank is called "${l.exercise}"`,
+        );
+      }
+      return {
+        exercise: found?.id ?? l.exercise,
+        ...(l.label ? { label: l.label } : {}),
+        ...(l.moveOn ? { moveOn: l.moveOn } : {}),
+      };
+    });
+    if (problems.length) {
+      throw new OpsCallError("invalid_input", problems.join("; "), { problems });
+    }
+    const values = {
+      name: input.name,
+      description: input.description ?? null,
+      ladder: { levels },
+    };
+    let existing: RecordShape | undefined;
+    if (input.id) existing = await get(ctx, PROGRESSION, input.id);
+    else {
+      const all = await list(ctx, PROGRESSION, { limit: 200 });
+      const same = all.items.filter((r) => norm(text(r.values.name) ?? "") === norm(input.name));
+      if (same.length > 1) {
+        throw new OpsCallError(
+          "invalid_input",
+          `${same.length} progressions are called "${input.name}": give its id`,
+        );
+      }
+      existing = same[0];
+    }
+    if (!existing) {
+      const made = await ctx.ops.call<RecordShape>("record.create", {
+        object: PROGRESSION,
+        values,
+      });
+      return { progressionId: made.id, outcome: "made" as const };
+    }
+    const unchanged =
+      text(existing.values.name) === values.name &&
+      (text(existing.values.description) ?? null) === values.description &&
+      canonical(existing.values.ladder) === canonical(values.ladder);
+    if (unchanged) return { progressionId: existing.id, outcome: "unchanged" as const };
+    await ctx.ops.call("record.update", { object: PROGRESSION, id: existing.id, values });
+    return { progressionId: existing.id, outcome: "changed" as const };
+  },
+});
+
+const positionOut = z.object({
+  progressionId: z.string(),
+  progressionName: z.string().nullable(),
+  level: z.number(),
+  levels: z.number().describe("How many levels the progression has"),
+  exerciseId: z.string().nullable().describe("The bank exercise at this level"),
+  changedByName: z.string().nullable(),
+  changedAt: z.string().nullable(),
+});
+const moveOut = z.object({
+  id: z.string(),
+  progressionId: z.string().nullable(),
+  from: z.number().nullable(),
+  to: z.number().nullable(),
+  byName: z.string().nullable(),
+  byRole: z.string().nullable(),
+  reason: z.string().nullable(),
+  note: z.string().nullable(),
+  at: z.string().nullable(),
+});
+
+const moveOf = (r: RecordShape): z.infer<typeof moveOut> => ({
+  id: r.id,
+  progressionId: text(r.values.progression),
+  from: num(r.values.from),
+  to: num(r.values.to),
+  byName: text(r.values.byName),
+  byRole: text(r.values.byRole),
+  reason: text(r.values.reason),
+  note: text(r.values.note),
+  at: text(r.values.at),
+});
+
+/** One person's position on a progression, with the ladder; null when they have none. */
+async function positionAt(
+  ctx: ExtensionContext,
+  progressionId: string,
+  person: Filter | null,
+): Promise<{ progression: RecordShape; ladder: Ladder["levels"]; position: RecordShape | null }> {
+  const progression = await get(ctx, PROGRESSION, progressionId);
+  const page = await list(ctx, POSITION, {
+    filter: and({ field: "progression", op: "eq", value: progressionId }, person) as Filter,
+    limit: 1,
+  });
+  return { progression, ladder: ladderOf(progression), position: page.items[0] ?? null };
+}
+
+/**
+ * Sets a person's level and writes the move that says so: the position made or changed (one per
+ * person and progression, declared unique), as the caller (a member's own, or staff for anyone).
+ */
+async function writeLevel(
+  ctx: ExtensionContext,
+  at: {
+    progression: RecordShape;
+    position: RecordShape | null;
+    personId: string | null;
+    to: number;
+    reason: "set" | "up" | "down";
+    note?: string | undefined;
+  },
+): Promise<z.infer<typeof positionOut>> {
+  const customer = isCustomer(ctx);
+  const staff = ctx.caller?.kind === "staff" ? ctx.caller : null;
+  const now = new Date().toISOString();
+  const name = text(at.progression.values.name) ?? "";
+  const from = at.position ? num(at.position.values.level) : null;
+  const ladder = ladderOf(at.progression);
+  const values = {
+    label: `${name}: level ${at.to}`,
+    level: at.to,
+    changedAt: now,
+    changedByName: customer ? null : (staff?.name ?? null),
+    ...(staff ? { changedBy: staff.userId } : {}),
+  };
+  const make = { ...values, progression: at.progression.id };
+  if (at.position) {
+    await ctx.ops.call(customer ? "my.update" : "record.update", {
+      object: POSITION,
+      id: at.position.id,
+      values,
+    });
+  } else if (customer) {
+    await ctx.ops.call("my.create", { object: POSITION, values: make });
+  } else {
+    await ctx.ops.call("record.create", {
+      object: POSITION,
+      values: { ...make, person: at.personId },
+    });
+  }
+  const move = {
+    label: `${name}: ${from ?? "-"} to ${at.to}`,
+    progression: at.progression.id,
+    from,
+    to: at.to,
+    byRole: customer ? "member" : "coach",
+    byName: customer ? null : (staff?.name ?? null),
+    ...(staff ? { byUser: staff.userId } : {}),
+    reason: at.reason,
+    note: at.note ?? null,
+    at: now,
+  };
+  await ctx.ops.call(customer ? "my.create" : "record.create", {
+    object: MOVE,
+    values: customer ? move : { ...move, person: at.personId },
+  });
+  return {
+    progressionId: at.progression.id,
+    progressionName: name,
+    level: at.to,
+    levels: ladder.length,
+    exerciseId: ladder[at.to - 1]?.exercise ?? null,
+    changedByName: values.changedByName,
+    changedAt: now,
+  };
+}
+
+export const levelSet = defineTool({
+  description:
+    "Set a person's level on a progression, their starting level included: a coach's to set, " +
+    "at any level of it. Writes a move (who, from, to) the coaches see. Returns the position.",
+  input: z.object({
+    personId: id,
+    progressionId: id,
+    level: z.number().int().min(1).max(12).describe("The level, 1 the progression's first"),
+    note: z.string().max(300).optional(),
+  }),
+  output: positionOut,
+  risk: "write",
+  permission: COACH,
+  async handler(input, ctx) {
+    const person = { field: "person", op: "eq", value: input.personId };
+    const at = await positionAt(ctx, input.progressionId, person);
+    if (input.level > at.ladder.length) {
+      throw new OpsCallError(
+        "invalid_input",
+        `This progression has ${at.ladder.length} levels: choose 1 to ${at.ladder.length}`,
+      );
+    }
+    return writeLevel(ctx, {
+      progression: at.progression,
+      position: at.position,
+      personId: input.personId,
+      to: input.level,
+      reason: "set",
+      note: input.note,
+    });
+  },
+});
+
+export const levelMove = defineTool({
+  description:
+    "Move a person up one level on a progression, or down one. A member moves only their own: up " +
+    "one, or back down one to undo their own last move up. A coach moves anyone's up or down one " +
+    "(x.programs.levelSet sets any level). The starting level is the coach's to set: with none " +
+    "set, nobody moves it. Writes a move the coaches see. Returns the position.",
+  input: z.object({
+    progressionId: id,
+    direction: z.enum(["up", "down"]),
+    personId: personInput,
+  }),
+  output: positionOut,
+  risk: "write",
+  audiences: ["staff", "customer"],
+  permission: COACH,
+  customerFields: {
+    [POSITION]: ["label", "progression", "level", "changedByName", "changedAt"],
+    [MOVE]: ["label", "progression", "from", "to", "byName", "byRole", "reason", "note", "at"],
+  },
+  async handler(input, ctx) {
+    const person = personFilter(ctx, input.personId);
+    const at = await positionAt(ctx, input.progressionId, person);
+    if (!at.position) {
+      throw new OpsCallError(
+        "invalid_input",
+        isCustomer(ctx)
+          ? "Your coach sets your starting level first"
+          : "No level set yet: set the starting level (x.programs.levelSet)",
+      );
+    }
+    const level = num(at.position.values.level) ?? 1;
+    const to = input.direction === "up" ? level + 1 : level - 1;
+    if (to < 1 || to > at.ladder.length) {
+      throw new OpsCallError(
+        "invalid_input",
+        input.direction === "up" ? "Already at the last level" : "Already at the first level",
+      );
+    }
+    if (isCustomer(ctx) && input.direction === "down") {
+      // A member's move down only undoes their own last move up.
+      const last = await list(ctx, MOVE, {
+        filter: { field: "progression", op: "eq", value: input.progressionId },
+        sort: { field: "at", direction: "desc" },
+        limit: 1,
+      });
+      const m = last.items[0]?.values;
+      if (!m || m.byRole !== "member" || m.reason !== "up" || num(m.to) !== level) {
+        throw new OpsCallError(
+          "forbidden",
+          "You can move back down only to undo your own last move up: ask your coach",
+        );
+      }
+    }
+    return writeLevel(ctx, {
+      progression: at.progression,
+      position: at.position,
+      personId: input.personId ?? null,
+      to,
+      reason: input.direction,
+    });
+  },
+});
+
+export const levels = defineTool({
+  description:
+    "A person's levels on their progressions, each with its history of moves, newest first. A " +
+    "member reads their own; staff name the person. Read-only.",
+  input: z.object({ personId: personInput, progressionId: id.optional() }),
+  output: z.object({
+    positions: z.array(positionOut.extend({ moves: z.array(moveOut) })),
+  }),
+  risk: "read",
+  audiences: ["staff", "customer"],
+  permission: COACH,
+  async handler(input, ctx) {
+    const person = personFilter(ctx, input.personId);
+    const only = input.progressionId
+      ? { field: "progression", op: "eq", value: input.progressionId }
+      : null;
+    const positions = await all(
+      ctx,
+      POSITION,
+      and(only, person),
+      { field: "changedAt", direction: "desc" },
+      200,
+    );
+    const ids = [...new Set(positions.items.map((p) => text(p.values.progression) ?? ""))];
+    const [shapes, moves] = await Promise.all([
+      progressionShapes(ctx, ids),
+      ids.length
+        ? all(
+            ctx,
+            MOVE,
+            and({ field: "progression", op: "in", value: ids }, person),
+            { field: "at", direction: "desc" },
+            400,
+          )
+        : Promise.resolve({ items: [] as RecordShape[], capped: false }),
+    ]);
+    return {
+      positions: positions.items.map((p) => {
+        const progressionId = text(p.values.progression) ?? "";
+        const shape = shapes.get(progressionId);
+        const level = num(p.values.level) ?? 1;
+        return {
+          progressionId,
+          progressionName: shape?.name ?? null,
+          level,
+          levels: shape?.levels.length ?? 0,
+          exerciseId: shape?.levels[level - 1]?.exercise ?? null,
+          changedByName: text(p.values.changedByName),
+          changedAt: text(p.values.changedAt),
+          moves: moves.items.filter((m) => m.values.progression === progressionId).map(moveOf),
+        };
+      }),
+    };
+  },
+});
+
+export const levelCounts = defineTool({
+  description:
+    "For a program item that names a progression: where its people are. A class program: how " +
+    "many of the people of its class types (those who logged a set on one of their latest 400 " +
+    "sessions) are at each level, and how many have no level set. An online program: the same " +
+    "for the people it is assigned to. A person's program: each person it is assigned to or " +
+    "was written for, with their level and when they reached it. A class program counts the " +
+    "class it was written for too. Staff only. Read-only.",
+  input: z.object({ programId: id, progressionId: id }),
+  output: z.object({
+    kind: z.enum(["class", "online", "personal"]),
+    progression: z.object({
+      id: z.string(),
+      name: z.string(),
+      levels: z.array(z.object({ level: z.number(), exerciseId: z.string() })),
+    }),
+    counts: z
+      .array(z.object({ level: z.number(), people: z.number() }))
+      .describe("A class program: people at each level (levels with none included)"),
+    notSet: z.number().describe("A class program: its people with no level set"),
+    people: z
+      .array(
+        z.object({
+          personId: z.string(),
+          name: z.string().nullable(),
+          level: z.number().nullable(),
+          since: z.string().nullable().describe("When they reached it"),
+        }),
+      )
+      .describe("A person's program: each person it is assigned to"),
+  }),
+  risk: "read",
+  permission: COACH,
+  async handler(input, ctx) {
+    const program = await get(ctx, PROGRAM, input.programId);
+    const progression = await get(ctx, PROGRESSION, input.progressionId);
+    const ladder = ladderOf(progression);
+    const shape = {
+      id: progression.id,
+      name: text(progression.values.name) ?? "",
+      levels: ladder.map((l, i) => ({ level: i + 1, exerciseId: l.exercise })),
+    };
+    const assignments = await all(
+      ctx,
+      ASSIGNMENT,
+      and(
+        { field: "program", op: "eq", value: input.programId },
+        { field: "state", op: "eq", value: "active" },
+      ),
+      { field: "startDate", direction: "desc" },
+      200,
+    );
+    const positionsOf = async (people: string[]) =>
+      people.length
+        ? (
+            await all(
+              ctx,
+              POSITION,
+              and(
+                { field: "progression", op: "eq", value: input.progressionId },
+                { field: "person", op: "in", value: people },
+              ),
+              { field: "level", direction: "asc" },
+              2000,
+            )
+          ).items
+        : [];
+    if (text(program.values.kind) === "class") {
+      // The class types it is assigned to, and the one it was written for (ADR 0448, amended
+      // 2026-12-12): a draft's class has people before the draft is assigned.
+      const classTypes = [
+        ...new Set(
+          [
+            ...assignments.items.map((a) => text(a.values.classType)),
+            text(program.values.classType),
+          ].filter(Boolean),
+        ),
+      ] as string[];
+      const sessions = classTypes.length
+        ? await all(
+            ctx,
+            SESSION,
+            and(
+              { field: "kind", op: "eq", value: "class" },
+              { field: "classType", op: "in", value: classTypes },
+            ),
+            { field: "date", direction: "desc" },
+            400,
+          )
+        : { items: [] as RecordShape[] };
+      const sessionIds = sessions.items.map((s) => s.id);
+      const sets = sessionIds.length
+        ? await all(
+            ctx,
+            LOG,
+            { field: "session", op: "in", value: sessionIds },
+            { field: "date", direction: "desc" },
+            SETS_READ_MAX,
+          )
+        : { items: [] as RecordShape[] };
+      const people = [
+        ...new Set(sets.items.map((l) => text(l.values.person)).filter(Boolean)),
+      ] as string[];
+      const positions = await positionsOf(people);
+      return {
+        kind: "class" as const,
+        progression: shape,
+        counts: shape.levels.map(({ level }) => ({
+          level,
+          people: positions.filter((p) => num(p.values.level) === level).length,
+        })),
+        notSet: people.length - positions.length,
+        people: [],
+      };
+    }
+    // Each person it is assigned to, and the one it was written for.
+    const people = [
+      ...new Set(
+        [
+          ...assignments.items.map((a) => text(a.values.person)),
+          text(program.values.person),
+        ].filter(Boolean),
+      ),
+    ] as string[];
+    const positions = await positionsOf(people);
+    // An online program (stage 93 step 19, decision 35): "Members at this level", as a class's.
+    if (text(program.values.kind) === "course") {
+      return {
+        kind: "online" as const,
+        progression: shape,
+        counts: shape.levels.map(({ level }) => ({
+          level,
+          people: positions.filter((p) => num(p.values.level) === level).length,
+        })),
+        notSet: people.length - positions.length,
+        people: [],
+      };
+    }
+    const out = [];
+    for (const personId of people) {
+      const p = positions.find((x) => x.values.person === personId);
+      const who = await ctx.ops
+        .call<{ displayName?: string | null }>("person.get", { id: personId })
+        .catch(() => null);
+      out.push({
+        personId,
+        name: who?.displayName ?? null,
+        level: p ? num(p.values.level) : null,
+        since: p ? text(p.values.changedAt) : null,
+      });
+    }
+    return { kind: "personal" as const, progression: shape, counts: [], notSet: 0, people: out };
+  },
+});
+
+// --- Online programs and reuse (stage 93 step 19) ----------------------------------------------
+
+export const levelPick = defineTool({
+  description:
+    "Pick a starting level on a progression, from its levels' videos and standards (read with " +
+    "x.programs.levels and the bank): once, only on a progression an online program assigned to " +
+    "the person names, and only where that program has each person pick. A level already set is " +
+    "moved with x.programs.levelMove. Writes a move. Returns the position.",
+  input: z.object({
+    progressionId: id,
+    level: z.number().int().min(1).max(12),
+    personId: personInput,
+  }),
+  output: positionOut,
+  risk: "write",
+  audiences: ["staff", "customer"],
+  permission: COACH,
+  customerFields: {
+    [POSITION]: ["label", "progression", "level", "changedByName", "changedAt"],
+    [MOVE]: ["label", "progression", "from", "to", "byName", "byRole", "reason", "note", "at"],
+  },
+  async handler(input, ctx) {
+    const person = personFilter(ctx, input.personId);
+    const at = await positionAt(ctx, input.progressionId, person);
+    if (at.position) {
+      throw new OpsCallError(
+        "invalid_input",
+        "A starting level is already set: move it a level at a time",
+      );
+    }
+    if (input.level > at.ladder.length) {
+      throw new OpsCallError(
+        "invalid_input",
+        `This progression has ${at.ladder.length} levels: choose 1 to ${at.ladder.length}`,
+      );
+    }
+    // The person's active online programs that have them pick, and whose sessions name it.
+    const assignments = await list(ctx, ASSIGNMENT, {
+      filter: and(
+        { field: "numbered", op: "eq", value: true },
+        { field: "startLevel", op: "eq", value: "pick" },
+        { field: "state", op: "eq", value: "active" },
+        person,
+      ) as Filter,
+      sort: { field: "startDate", direction: "desc" },
+      limit: 20,
+    });
+    let named = false;
+    for (const a of assignments.items) {
+      const sessions = await all(
+        ctx,
+        SESSION,
+        and({ field: "assignment", op: "eq", value: a.id }, person),
+        { field: "number", direction: "asc" },
+        400,
+      );
+      if (
+        sessions.items.some((r) =>
+          progressionsIn((r.values.plan ?? { blocks: [] }) as Session).includes(
+            input.progressionId,
+          ),
+        )
+      ) {
+        named = true;
+        break;
+      }
+    }
+    if (!named) {
+      throw new OpsCallError(
+        "forbidden",
+        "Your starting level on this progression is your coach's to set",
+      );
+    }
+    return writeLevel(ctx, {
+      progression: at.progression,
+      position: null,
+      personId: input.personId ?? null,
+      to: input.level,
+      reason: "set",
+    });
+  },
+});
+
+export const programCopy = defineTool({
+  description:
+    "Start a program from another (decision 39): a working copy of it, with its layout and " +
+    "set-up, that names the program it was copied from. With library, the copy is put in the " +
+    "program library under its title. Returns the copy, never published: a person publishes it.",
+  input: z.object({
+    programId: id.describe("The program to start from"),
+    title: z.string().trim().min(1).max(200).optional().describe("Left out: the same title"),
+    library: z.boolean().default(false).describe("Put the copy in the program library"),
+  }),
+  output: z.object({ programId: z.string(), title: z.string(), copiedFrom: z.string() }),
+  risk: "write",
+  async handler(input, ctx) {
+    const source = await ctx.ops.call<RecordShape>("record.get", {
+      object: PROGRAM,
+      id: input.programId,
+    });
+    const v = source.values;
+    const title = input.title ?? text(v.title) ?? "Program";
+    const made = await ctx.ops.call<RecordShape>("record.create", {
+      object: PROGRAM,
+      values: {
+        title,
+        kind: v.kind,
+        theme: v.theme ?? null,
+        guidance: v.guidance ?? null,
+        layout: v.layout,
+        ...(v.sessionsPerWeek != null ? { sessionsPerWeek: v.sessionsPerWeek } : {}),
+        ...(v.where != null ? { where: v.where } : {}),
+        ...(v.startLevel != null ? { startLevel: v.startLevel } : {}),
+        copiedFrom: input.programId,
+        library: input.library,
+      },
+    });
+    return { programId: made.id, title, copiedFrom: input.programId };
+  },
+});
+
+// --- A class type's queue and the timetable (stage 93 step 20, ADR 1290) -------------------------
+
+const queueEntry = z.object({
+  assignmentId: z.string(),
+  programId: z.string().nullable(),
+  title: z.string().nullable(),
+  programVersion: z.number().nullable(),
+  startDate: z.string(),
+  endDate: z.string().nullable(),
+  weeks: z.number().nullable().describe("Weeks it runs, from its start date to its end"),
+  state: z.string().nullable(),
+});
+const queueEntryOf = (r: RecordShape): z.infer<typeof queueEntry> => {
+  const start = text(r.values.startDate) ?? "";
+  const end = text(r.values.endDate);
+  return {
+    assignmentId: r.id,
+    programId: text(r.values.program),
+    title: text(r.values.title),
+    programVersion: num(r.values.programVersion),
+    startDate: start,
+    endDate: end,
+    weeks: end ? Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000 / 7) : null,
+    state: text(r.values.state),
+  };
+};
+
+export const classQueue = defineTool({
+  description:
+    "A class type's programs (stage 93 step 20): its queue of class programs, each from a start " +
+    "week (the current one first, then those to come), the program running on the date and its " +
+    "week, and each weekly class of the timetable with the session number it runs, saying which " +
+    "run no session because the week has no such number. With nothing running, `current` is " +
+    "null: the classes run without a program. Set a weekly class's number with record.update on " +
+    `bookings.series, field ${SESSION_NUMBER} (empty runs 1). Read-only.`,
+  input: z.object({
+    classTypeId: id,
+    date: date.optional().describe("The day the current program is read for; default today"),
+  }),
+  output: z.object({
+    date: z.string(),
+    classTypeName: z.string().nullable(),
+    current: queueEntry.nullable(),
+    week: z.number().nullable().describe("The current program's week on the date, 1 the first"),
+    sessionsInWeek: z.number().describe("Sessions the current week has, numbered 1 to this"),
+    queue: z.array(queueEntry).describe("Running or to come, by start date"),
+    series: z.array(
+      z.object({
+        seriesId: z.string(),
+        title: z.string().nullable(),
+        weekdays: z.array(z.string()),
+        time: z.string().nullable(),
+        number: z.number().describe("The session it runs (1 when it names none)"),
+        named: z.boolean().describe("Its number is set, not the default 1"),
+        runs: z.boolean().describe("The current week has that session"),
+      }),
+    ),
+    missing: z
+      .array(z.object({ seriesId: z.string(), title: z.string().nullable(), number: z.number() }))
+      .describe("Weekly classes whose number the current week lacks: they run no session"),
+  }),
+  risk: "read",
+  async handler(input, ctx) {
+    const day = input.date ?? todayUtc();
+    const records = await queueOf(ctx, input.classTypeId);
+    const shaped = records.map(queued);
+    const current = currentOf(shaped, day);
+    const week = current ? weekOfProgram(current.startDate, day) : null;
+    let sessionsInWeek = 0;
+    if (current && week) {
+      const page = await list(ctx, SESSION, {
+        filter: and(
+          { field: "assignment", op: "eq", value: current.id },
+          { field: "week", op: "eq", value: week },
+        ),
+        sort: { field: "number", direction: "asc" },
+        limit: 20,
+      });
+      sessionsInWeek = page.items.length;
+    }
+    const series = (await seriesFor(ctx, input.classTypeId)).filter((s) => s.state !== "ended");
+    const runs = seriesRuns(series, sessionsInWeek);
+    return {
+      date: day,
+      classTypeName: await classTypeName(ctx, input.classTypeId),
+      current: current ? queueEntryOf(current.record) : null,
+      week,
+      sessionsInWeek,
+      queue: shaped
+        .filter(
+          (q) =>
+            (q.state === "active" || q.state === "generating") && (!q.endDate || q.endDate >= day),
+        )
+        .sort((a, b) => a.startDate.localeCompare(b.startDate))
+        .map((q) => queueEntryOf(q.record)),
+      series: runs.map((r) => ({
+        seriesId: r.series.id,
+        title: r.series.title,
+        weekdays: [...r.series.weekdays],
+        time: r.series.time,
+        number: r.number,
+        named: r.series.sessionNumber !== null,
+        runs: current ? r.runs : false,
+      })),
+      missing: current
+        ? runs
+            .filter((r) => !r.runs)
+            .map((r) => ({ seriesId: r.series.id, title: r.series.title, number: r.number }))
+        : [],
+    };
+  },
+});
+
+const movedSeries = z.object({
+  seriesId: z.string(),
+  title: z.string().nullable(),
+  weekdays: z.array(z.string()),
+  from: z.number().nullable().describe("The number it names now (empty runs 1)"),
+  to: z.number().nullable().describe("The number it should run; null: a person settles it"),
+  problem: z.string().nullable(),
+});
+
+export const classMove = defineTool({
+  description:
+    "The one-off move of live class programs to numbered sessions (stage 93 decision 45, ADR " +
+    "1290). For each class program still written with weekdays: its working copy's weeks have " +
+    "their sessions numbered in weekday order (Tuesday 1, Thursday 2, Saturday 3) and their " +
+    "weekdays dropped, and each weekly class of its class type is set to the number its " +
+    "weekdays' session became. A dry run by default: it says what it would do, writes nothing, " +
+    "and names what a person settles (a weekly class on days that became different numbers, a " +
+    "week numbered differently from week 1, kilograms a class program no longer carries). Run " +
+    "with dryRun false to write it; then a person checks the working copy, publishes it, and " +
+    "queues it for the class type (x.programs.assign). Running it again changes nothing.",
+  input: z.object({
+    programId: id.optional().describe("One program; left out, every class program"),
+    dryRun: z.boolean().default(true).describe("Say what would happen; write nothing (default)"),
+  }),
+  output: z.object({
+    dryRun: z.boolean(),
+    programs: z.array(
+      z.object({
+        programId: z.string(),
+        title: z.string().nullable(),
+        classTypeId: z.string().nullable(),
+        moved: z
+          .boolean()
+          .describe("Numbered by this run (false on a dry run, or when it already was)"),
+        alreadyNumbered: z.boolean(),
+        numbers: z
+          .array(z.object({ weekday: z.string(), number: z.number() }))
+          .describe("Week 1's weekdays and the numbers they became"),
+        weeksNumberedDifferently: z.array(z.number()),
+        series: z.array(movedSeries),
+        toCheck: z.array(z.string()).describe("What a person checks before publishing"),
+      }),
+    ),
+  }),
+  risk: "bulk-write",
+  humanOnly: true,
+  async handler(input, ctx) {
+    const programs = input.programId
+      ? [await ctx.ops.call<RecordShape>("record.get", { object: PROGRAM, id: input.programId })]
+      : (
+          await all(
+            ctx,
+            PROGRAM,
+            { field: "kind", op: "eq", value: "class" },
+            { field: "title", direction: "asc" },
+            1000,
+          )
+        ).items;
+    const out = [];
+    for (const program of programs) {
+      if (text(program.values.kind) !== "class") {
+        throw new OpsCallError("invalid_input", "Only a class program is moved", {
+          programId: program.id,
+        });
+      }
+      const layout = (program.values.layout ?? { weeks: [] }) as Layout;
+      const classTypeId = text(program.values.classType);
+      const series = classTypeId
+        ? (await seriesFor(ctx, classTypeId)).filter((s) => s.state !== "ended")
+        : [];
+      if (!datedByDay(layout)) {
+        out.push({
+          programId: program.id,
+          title: text(program.values.title),
+          classTypeId,
+          moved: false,
+          alreadyNumbered: true,
+          numbers: [],
+          weeksNumberedDifferently: [],
+          series: [],
+          toCheck: [],
+        });
+        continue;
+      }
+      const moved = numberedLayout(layout);
+      const settled = seriesNumbers(series, moved.numbers);
+      const toCheck = [
+        ...classProblems(moved.layout).map((p) => `${p.path}: ${p.message}`),
+        ...(moved.differs.length
+          ? [`Weeks ${moved.differs.join(", ")} number their weekdays differently from week 1`]
+          : []),
+        ...(classTypeId ? [] : ["It names no class type: its weekly classes are not set"]),
+        ...settled
+          .filter((x) => x.problem)
+          .map((x) => `${x.series.title ?? x.series.id}: ${x.problem}`),
+      ];
+      if (!input.dryRun) {
+        await ctx.ops.call("record.update", {
+          object: PROGRAM,
+          id: program.id,
+          values: { layout: moved.layout },
+        });
+        for (const x of settled) {
+          if (x.number === null || x.number === x.series.sessionNumber) continue;
+          // Empty runs 1: a class already running 1 is left empty.
+          if (x.number === 1 && x.series.sessionNumber === null) continue;
+          await ctx.ops.call("record.update", {
+            object: SERIES,
+            id: x.series.id,
+            values: { [SESSION_NUMBER]: x.number },
+          });
+        }
+      }
+      out.push({
+        programId: program.id,
+        title: text(program.values.title),
+        classTypeId,
+        moved: !input.dryRun,
+        alreadyNumbered: false,
+        numbers: WEEKDAYS.filter((d) => moved.numbers.has(d)).map((d) => ({
+          weekday: d,
+          number: moved.numbers.get(d) as number,
+        })),
+        weeksNumberedDifferently: moved.differs,
+        series: settled.map((x) => ({
+          seriesId: x.series.id,
+          title: x.series.title,
+          weekdays: [...x.series.weekdays],
+          from: x.series.sessionNumber,
+          to: x.number,
+          problem: x.problem,
+        })),
+        toCheck,
+      });
+    }
+    return { dryRun: input.dryRun, programs: out };
+  },
+});
+
+// --- The gym's phases (stage 93 step 21, ADR 1300) --------------------------------------------------
+
+/** Every program's working copy, for what uses a phase. */
+async function programsUsing(ctx: ExtensionContext, phaseId: string): Promise<RecordShape[]> {
+  const programs = await all(ctx, PROGRAM, undefined, { field: "title", direction: "asc" }, 5000);
+  return programs.items.filter((p) =>
+    ((p.values.layout as Layout | null)?.phases ?? []).some((r) => r.phase === phaseId),
+  );
+}
+
+export const phaseList = defineTool({
+  description:
+    "The gym's phases (Base, Build, Peak, Deload, Test and its own), each with its name, colour, " +
+    "what it is for and how many programs' working copies use it. Change one with record.update " +
+    "on programs.phase (it changes in every program), add one with record.create, and delete one " +
+    "with x.programs.phaseDelete. Read-only.",
+  input: z.object({}),
+  output: z.object({
+    phases: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        colour: z.string().nullable(),
+        purpose: z.string().nullable(),
+        programs: z.number().describe("Programs whose working copy uses it"),
+      }),
+    ),
+  }),
+  risk: "read",
+  async handler(_input, ctx) {
+    const phases = await all(ctx, PHASE, undefined, { field: "order", direction: "asc" }, 200);
+    const programs = await all(ctx, PROGRAM, undefined, { field: "title", direction: "asc" }, 5000);
+    const uses = new Map<string, number>();
+    for (const p of programs.items) {
+      const ids = new Set(((p.values.layout as Layout | null)?.phases ?? []).map((r) => r.phase));
+      for (const id of ids) uses.set(id, (uses.get(id) ?? 0) + 1);
+    }
+    return {
+      phases: phases.items.map((r) => ({
+        id: r.id,
+        name: text(r.values.name) ?? "",
+        colour: text(r.values.colour),
+        purpose: text(r.values.purpose),
+        programs: uses.get(r.id) ?? 0,
+      })),
+    };
+  },
+});
+
+export const phaseDelete = defineTool({
+  description:
+    "Delete one of the gym's phases (decision 47). One that programs use needs the phase that " +
+    "replaces it (replacementId): every working copy using it then names the replacement, and " +
+    "the phase goes to the Trash. Published versions keep what they were published with. " +
+    "Refused, naming the programs, when it is in use and no replacement is given.",
+  input: z.object({
+    phaseId: id,
+    replacementId: id.optional().describe("The phase that takes its place in every program"),
+  }),
+  output: z.object({
+    deleted: z.boolean(),
+    programs: z.array(z.object({ programId: z.string(), title: z.string().nullable() })),
+    replacementId: z.string().nullable(),
+  }),
+  risk: "destructive",
+  async handler(input, ctx) {
+    if (input.replacementId === input.phaseId) {
+      throw new OpsCallError("invalid_input", "A phase cannot replace itself");
+    }
+    await ctx.ops.call<RecordShape>("record.get", { object: PHASE, id: input.phaseId });
+    const using = await programsUsing(ctx, input.phaseId);
+    const named = using.map((p) => ({ programId: p.id, title: text(p.values.title) }));
+    if (using.length && !input.replacementId) {
+      throw new OpsCallError(
+        "invalid_input",
+        `${using.length === 1 ? "A program uses" : `${using.length} programs use`} this phase: name the phase that replaces it`,
+        { programs: named },
+      );
+    }
+    if (input.replacementId) {
+      await ctx.ops.call<RecordShape>("record.get", { object: PHASE, id: input.replacementId });
+    }
+    for (const program of using) {
+      const layout = program.values.layout as Layout;
+      await ctx.ops.call("record.update", {
+        object: PROGRAM,
+        id: program.id,
+        values: {
+          layout: {
+            ...layout,
+            phases: (layout.phases ?? []).map((r) =>
+              r.phase === input.phaseId ? { ...r, phase: input.replacementId as string } : r,
+            ),
+          },
+        },
+      });
+    }
+    await ctx.ops.call("record.delete", { object: PHASE, id: input.phaseId });
+    return { deleted: true, programs: named, replacementId: input.replacementId ?? null };
   },
 });

@@ -3,30 +3,24 @@
   "version": "0.0.0",
   "license": "Apache-2.0",
   "private": true,
-  "description": "Gatekeeper Worker that receives inbound email (Cloudflare Email Routing) and delivers it to hooks. Vendored from cloudflare-os.",
+  "description": "Inbound email: the mailbox rules, the parser and the agent-facing types, run as a module of the connections process (mail arrives through Amazon SES receiving). Vendored from cloudflare-os.",
   "type": "module",
-  "main": "./src/email.ts",
+  "exports": {
+    "./mailbox": "./src/mailbox.ts",
+    "./parse": "./src/parse.ts",
+    "./types": "./src/types.d.ts"
+  },
   "scripts": {
-    "build": "node ../../scripts/gatekeeper-configurator-frames.mjs && wrangler deploy --dry-run --outdir dist",
-    "types": "node ../../scripts/gatekeeper-worker-types.mjs",
-    "typecheck": "node ../../scripts/gatekeeper-configurator-frames.mjs && node ../../scripts/gatekeeper-worker-types.mjs --check && tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
-    "test": "node ../../scripts/gatekeeper-configurator-frames.mjs && vitest run -c vitest.smoke.config.ts"
+    "typecheck": "tsgo --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@composable-os/gatekeeper-configurator-ui": "workspace:*",
-    "@composable-os/gatekeeper-interface": "workspace:*",
-    "@composable-os/gatekeeper-kit": "workspace:*",
-    "@composable-os/gatekeeper-observability": "workspace:*",
-    "capnweb": "0.12.0",
-    "capnweb-validate": "0.3.0",
     "postal-mime": "4.0.11"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.5.1",
     "@composable-os/config": "workspace:*",
     "typescript": "6.0.3",
-    "vite": "7.3.6",
-    "vitest": "5.1.0",
-    "wrangler": "4.157.0"
+    "vitest": "5.1.0"
   }
 }

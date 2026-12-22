@@ -20,7 +20,9 @@
 //   The object is read and checked against the hash, so only what the deploy set is installed;
 //   anything else fails closed. Its extensions are shipped extensions: they arrived by a deploy
 //   a person ran, as packs do, and install without approval (ADR 0414's `shipped` source).
+
 import { currentProduct, productIdOf, sha256Hex } from "@composable-os/core";
+import type { Bucket } from "@composable-os/db/bucket";
 import { clientParts, type ProductLookup } from "@composable-os/db/registry";
 import { host } from "@composable-os/hosts/active";
 import { productById } from "@composable-os/products/built";
@@ -52,10 +54,10 @@ export interface ShippedListEnv {
    * ids. Ignored outside a Vite development build (`devOrgPacks`).
    */
   COS_DEV_ORG_PACKS?: string;
-  BLOBS?: R2Bucket;
+  BLOBS?: Bucket;
 }
 
-/** The R2 key of the org's extensions with this hash. */
+/** The bucket key of the org's extensions with this hash. */
 export const orgExtensionsKey = (sha256: string) => `org-extensions/${sha256}.json`;
 
 /** COS_PACKS names a pack this release does not carry: a deploy that is wrong, never ignored. */
@@ -208,8 +210,8 @@ export async function orgExtensions(env: ShippedListEnv): Promise<ShippedSource[
 
 /**
  * Whether this runner is a Vite development build: `vite dev` (apps/app's auxiliary Worker) and the
- * tests. Every shipped runner is bundled by wrangler (scripts/build.mjs), which defines no
- * `import.meta.env`, so a var set by hand on a deployed Worker cannot turn it on.
+ * tests. The shipped runner is bundled into the app's production build (`vite build`, stage 68),
+ * where `import.meta.env.DEV` is false, so a var set by hand on a deployment cannot turn it on.
  */
 const VITE_DEV = (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true;
 

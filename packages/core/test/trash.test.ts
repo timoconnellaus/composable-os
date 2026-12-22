@@ -11,7 +11,7 @@ import {
   SYSTEM_USER,
 } from "../src/index.ts";
 import { rawSql } from "./database.ts";
-import { auditChanges, context, createUser, db, unique } from "./helpers.ts";
+import { auditChanges, context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 let member: ActingUser;
 const DAY = 86_400_000;
@@ -304,4 +304,28 @@ describe("scheduled purge", () => {
     const admin = await createUser("admin");
     await expect(invoke("trash.purge", {}, context(admin))).rejects.toBeInstanceOf(ForbiddenError);
   });
+});
+
+describe("the scheduled purge under a review floor and under cautious (COS-51, example 7)", () => {
+  for (const how of ["floor", "cautious"] as const) {
+    it(`trash past its retention is purged (${how})`, async () => {
+      const old = await invoke("person.create", { displayName: unique(`Gated${how}`) }, at(45));
+      await invoke("person.delete", { id: old.id }, at(31));
+      if (how === "cautious") await setPreset("cautious");
+      try {
+        const out = await runTrashPurge(
+          db,
+          how === "floor" ? { floor: { automation: { "*": "review" } } } : {},
+        );
+        expect(out.purged).toBeGreaterThanOrEqual(1);
+      } finally {
+        await setPreset("balanced");
+      }
+      expect(await exists("core_person", old.id)).toBe(false);
+      const audit = await rawSql.first<{ gate: string; outcome: string }>(
+        "SELECT gate_decision AS gate, outcome FROM core_audit WHERE operation = 'trash.purge' AND user_id = 'system' ORDER BY at DESC, id DESC LIMIT 1",
+      );
+      expect(audit).toEqual({ gate: "auto", outcome: "ok" });
+    });
+  }
 });

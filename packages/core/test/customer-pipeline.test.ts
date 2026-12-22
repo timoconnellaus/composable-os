@@ -469,7 +469,9 @@ describe("events", () => {
     const done = await call(
       "fixture.myUpdate",
       { object: ORDER, id, values: { note: "with events" } },
-      outside(a.principal, { events: { send: async (messages) => void sent.push(...messages) } }),
+      outside(a.principal, {
+        events: { statements: () => [], committed: (messages) => void sent.push(...messages) },
+      }),
     );
     expect(done.ok, JSON.stringify(done)).toBe(true);
     expect(sent).toHaveLength(1);
@@ -590,6 +592,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "screen.current",
       "screen.pairPoll",
       "screen.pairStart",
+      // A picture of the library for a slide (issue #851), read org-wide as media.serve reads it.
+      "screen.picture",
       "screen.select",
       // Stage 49 step 4 (ADR 0763): free times read open hours, time off and the time and room
       // claims, core tables, and answer only when someone is free.

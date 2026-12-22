@@ -1,7 +1,6 @@
 // Native staff sign-in through the system browser (ADRs 0455, 0457), for an app or a command-line
-// tool whose staff sign in through a browser (Google, Cloudflare Access, or the host's own page).
-// A staff page: behind Access, and with Better Auth a signed-out browser is sent to /sign-in
-// first. The browser's cookie stays the browser's; the app never sees one.
+// tool whose staff sign in through a browser (Google, or the host's own page).
+// A staff page: a signed-out browser is sent to /sign-in first. The browser's cookie stays the browser's; the app never sees one.
 //
 // 1. GET checks the request (a listed redirect address, an S256 challenge, a state) and, signed
 //    in, shows a confirm page: which account, and where the code will go. It issues nothing.

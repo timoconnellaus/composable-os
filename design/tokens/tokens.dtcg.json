@@ -1,0 +1,5649 @@
+{
+  "Base": {
+    "$extensions": {
+      "ai.storyteller.figcraft": {
+        "modes": ["Value"]
+      }
+    },
+    "amber": {
+      "100": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [1.0, 0.9843137264251709, 0.9215686321258545],
+          "hex": "#fffbeb"
+        }
+      },
+      "400": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9921568632125854, 0.9019607901573181, 0.5411764979362488],
+          "hex": "#fde68a"
+        }
+      },
+      "410": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9882352948188782, 0.8274509906768799, 0.3019607961177826],
+          "hex": "#fcd34d"
+        }
+      },
+      "500": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [1.0, 0.7254902124404907, 0.0],
+          "hex": "#ffb900"
+        }
+      },
+      "510": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9960784316062927, 0.6039215922355652, 0.0],
+          "hex": "#fe9a00"
+        }
+      },
+      "520": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9607843160629272, 0.6196078658103943, 0.04313725605607033],
+          "hex": "#f59e0b"
+        }
+      },
+      "520-a10-2": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.10196078568696976,
+          "colorSpace": "srgb",
+          "components": [0.9607843160629272, 0.6196078658103943, 0.04313725605607033],
+          "hex": "#f59e0b"
+        }
+      },
+      "520-a40": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.4000000059604645,
+          "colorSpace": "srgb",
+          "components": [0.9607843160629272, 0.6196078658103943, 0.04313725605607033],
+          "hex": "#f59e0b"
+        }
+      },
+      "530": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8509804010391235, 0.46666666865348816, 0.0235294122248888],
+          "hex": "#d97706"
+        }
+      }
+    },
+    "black": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.0, 0.0, 0.0],
+        "hex": "#000000"
+      }
+    },
+    "black-a0": {
+      "$type": "color",
+      "$value": {
+        "alpha": 0.0,
+        "colorSpace": "srgb",
+        "components": [0.0, 0.0, 0.0],
+        "hex": "#000000"
+      }
+    },
+    "black-a30-2": {
+      "$type": "color",
+      "$value": {
+        "alpha": 0.3019607961177826,
+        "colorSpace": "srgb",
+        "components": [0.0, 0.0, 0.0],
+        "hex": "#000000"
+      }
+    },
+    "black-a50-2": {
+      "$type": "color",
+      "$value": {
+        "alpha": 0.501960813999176,
+        "colorSpace": "srgb",
+        "components": [0.0, 0.0, 0.0],
+        "hex": "#000000"
+      }
+    },
+    "black-a60": {
+      "$type": "color",
+      "$value": {
+        "alpha": 0.6000000238418579,
+        "colorSpace": "srgb",
+        "components": [0.0, 0.0, 0.0],
+        "hex": "#000000"
+      }
+    },
+    "blue": {
+      "500": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.0784313753247261, 0.27843138575553894, 0.9019607901573181],
+          "hex": "#1447e6"
+        }
+      }
+    },
+    "case": {
+      "original": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "type": "string"
+          }
+        },
+        "$value": "original"
+      },
+      "upper": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "type": "string"
+          }
+        },
+        "$value": "upper"
+      }
+    },
+    "corner": {
+      "1": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 1.0
+        }
+      },
+      "10": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 10.0
+        }
+      },
+      "12": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 12.0
+        }
+      },
+      "14": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 14.0
+        }
+      },
+      "16": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 16.0
+        }
+      },
+      "2": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 2.0
+        }
+      },
+      "20": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 20.0
+        }
+      },
+      "3": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 3.0
+        }
+      },
+      "4": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 4.0
+        }
+      },
+      "5": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 5.0
+        }
+      },
+      "6": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 6.0
+        }
+      },
+      "8": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 8.0
+        }
+      },
+      "full": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 999.0
+        }
+      }
+    },
+    "emerald": {
+      "600": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.0, 0.7372549176216125, 0.4901960790157318],
+          "hex": "#00bc7d"
+        }
+      },
+      "610": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.062745101749897, 0.7254902124404907, 0.5058823823928833],
+          "hex": "#10b981"
+        }
+      },
+      "700": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.019607843831181526, 0.5882353186607361, 0.4117647111415863],
+          "hex": "#059669"
+        }
+      }
+    },
+    "font": {
+      "display": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "type": "string"
+          }
+        },
+        "$value": "Impact"
+      },
+      "mono": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "type": "string"
+          }
+        },
+        "$value": "Menlo"
+      },
+      "sans": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "type": "string"
+          }
+        },
+        "$value": "Inter"
+      }
+    },
+    "green": {
+      "200": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8627451062202454, 0.9882352948188782, 0.9058823585510254],
+          "hex": "#dcfce7"
+        }
+      },
+      "300": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8352941274642944, 0.8941176533699036, 0.8156862854957581],
+          "hex": "#d5e4d0"
+        }
+      },
+      "500": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.14901961386203766, 0.772549033164978, 0.37254902720451355],
+          "hex": "#26c55f"
+        }
+      },
+      "600": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.08627451211214066, 0.6392157077789307, 0.29019609093666077],
+          "hex": "#16a34a"
+        }
+      },
+      "900": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.019607843831181526, 0.18039216101169586, 0.08627451211214066],
+          "hex": "#052e16"
+        }
+      },
+      "910": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.10588235408067703, 0.14901961386203766, 0.125490203499794],
+          "hex": "#1b2620"
+        }
+      }
+    },
+    "grey": {
+      "100": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+          "hex": "#f5f5f5"
+        }
+      },
+      "200": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8980392217636108, 0.8980392217636108, 0.8980392217636108],
+          "hex": "#e5e5e5"
+        }
+      },
+      "400": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.6392157077789307, 0.6392157077789307, 0.6392157077789307],
+          "hex": "#a3a3a3"
+        }
+      },
+      "410": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.6313725709915161, 0.6313725709915161, 0.6313725709915161],
+          "hex": "#a1a1a1"
+        }
+      },
+      "410-a50": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.5,
+          "colorSpace": "srgb",
+          "components": [0.6313725709915161, 0.6313725709915161, 0.6313725709915161],
+          "hex": "#a1a1a1"
+        }
+      },
+      "50": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9803921580314636, 0.9803921580314636, 0.9803921580314636],
+          "hex": "#fafafa"
+        }
+      },
+      "500": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.45098039507865906, 0.45098039507865906, 0.45098039507865906],
+          "hex": "#737373"
+        }
+      },
+      "550": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.40784314274787903, 0.40784314274787903, 0.40784314274787903],
+          "hex": "#686868"
+        }
+      },
+      "600": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.3607843220233917, 0.3607843220233917, 0.3607843220233917],
+          "hex": "#5c5c5c"
+        }
+      },
+      "800": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.16470588743686676, 0.16470588743686676, 0.16470588743686676],
+          "hex": "#2a2a2a"
+        }
+      },
+      "800-a50": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.5,
+          "colorSpace": "srgb",
+          "components": [0.16470588743686676, 0.16470588743686676, 0.16470588743686676],
+          "hex": "#2a2a2a"
+        }
+      },
+      "810": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.14901961386203766, 0.14901961386203766, 0.14901961386203766],
+          "hex": "#262626"
+        }
+      },
+      "810-a50": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.5,
+          "colorSpace": "srgb",
+          "components": [0.14901961386203766, 0.14901961386203766, 0.14901961386203766],
+          "hex": "#262626"
+        }
+      },
+      "820": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.13725490868091583, 0.13725490868091583, 0.13725490868091583],
+          "hex": "#232323"
+        }
+      },
+      "900": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.09019608050584793, 0.09019608050584793, 0.09019608050584793],
+          "hex": "#171717"
+        }
+      },
+      "910": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.08627451211214066, 0.08627451211214066, 0.08627451211214066],
+          "hex": "#161616"
+        }
+      },
+      "950": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.04313725605607033, 0.04313725605607033, 0.04313725605607033],
+          "hex": "#0b0b0b"
+        }
+      },
+      "950-a0": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.0,
+          "colorSpace": "srgb",
+          "components": [0.04313725605607033, 0.04313725605607033, 0.04313725605607033],
+          "hex": "#0b0b0b"
+        }
+      },
+      "950-a10": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.10000000149011612,
+          "colorSpace": "srgb",
+          "components": [0.04313725605607033, 0.04313725605607033, 0.04313725605607033],
+          "hex": "#0b0b0b"
+        }
+      },
+      "950-a60": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.6000000238418579,
+          "colorSpace": "srgb",
+          "components": [0.04313725605607033, 0.04313725605607033, 0.04313725605607033],
+          "hex": "#0b0b0b"
+        }
+      },
+      "960": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.03921568766236305, 0.03921568766236305, 0.03921568766236305],
+          "hex": "#0a0a0a"
+        }
+      },
+      "960-a0": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.0,
+          "colorSpace": "srgb",
+          "components": [0.03921568766236305, 0.03921568766236305, 0.03921568766236305],
+          "hex": "#0a0a0a"
+        }
+      },
+      "960-a10": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.10000000149011612,
+          "colorSpace": "srgb",
+          "components": [0.03921568766236305, 0.03921568766236305, 0.03921568766236305],
+          "hex": "#0a0a0a"
+        }
+      },
+      "960-a60": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.6000000238418579,
+          "colorSpace": "srgb",
+          "components": [0.03921568766236305, 0.03921568766236305, 0.03921568766236305],
+          "hex": "#0a0a0a"
+        }
+      }
+    },
+    "indigo": {
+      "400": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.5058823823928833, 0.5490196347236633, 0.9725490212440491],
+          "hex": "#818cf8"
+        }
+      },
+      "500": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.30980393290519714, 0.27450981736183167, 0.8980392217636108],
+          "hex": "#4f46e5"
+        }
+      }
+    },
+    "lavender": {
+      "100": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9411764740943909, 0.9372549057006836, 1.0],
+          "hex": "#f0efff"
+        }
+      },
+      "110": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9254902005195618, 0.9176470637321472, 1.0],
+          "hex": "#eceaff"
+        }
+      },
+      "300": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.7215686440467834, 0.7098039388656616, 1.0],
+          "hex": "#b8b5ff"
+        }
+      }
+    },
+    "leading": {
+      "12": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 12.0
+        }
+      },
+      "14": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 14.0
+        }
+      },
+      "16": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 16.0
+        }
+      },
+      "18": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 18.0
+        }
+      },
+      "20": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 20.0
+        }
+      },
+      "24": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 24.0
+        }
+      },
+      "28": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 28.0
+        }
+      },
+      "32": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 32.0
+        }
+      },
+      "relaxed-14": {
+        "$description": "14 × 1.625: the code's leading-relaxed under text-sm",
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 22.75
+        }
+      }
+    },
+    "lime": {
+      "100": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9843137264251709, 0.9960784316062927, 0.8901960849761963],
+          "hex": "#fbfee3"
+        }
+      },
+      "500": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.7686274647712708, 0.9490196108818054, 0.22745098173618317],
+          "hex": "#c4f23a"
+        }
+      },
+      "510": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8666666746139526, 0.9764705896377563, 0.1411764770746231],
+          "hex": "#ddf924"
+        }
+      },
+      "900": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.16078431904315948, 0.1725490242242813, 0.05098039284348488],
+          "hex": "#292c0d"
+        }
+      },
+      "900-a50": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.5,
+          "colorSpace": "srgb",
+          "components": [0.16078431904315948, 0.1725490242242813, 0.05098039284348488],
+          "hex": "#292c0d"
+        }
+      }
+    },
+    "navy": {
+      "100": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9529411792755127, 0.95686274766922, 0.9843137264251709],
+          "hex": "#f3f4fb"
+        }
+      },
+      "110": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9490196108818054, 0.9529411792755127, 0.9725490212440491],
+          "hex": "#f2f3f8"
+        }
+      },
+      "200": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8823529481887817, 0.8901960849761963, 0.9333333373069763],
+          "hex": "#e1e3ee"
+        }
+      },
+      "400": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.6627451181411743, 0.6823529601097107, 0.7960784435272217],
+          "hex": "#a9aecb"
+        }
+      },
+      "410": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.6392157077789307, 0.6627451181411743, 0.7882353067398071],
+          "hex": "#a3a9c9"
+        }
+      },
+      "420": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.5411764979362488, 0.5647059082984924, 0.7098039388656616],
+          "hex": "#8a90b5"
+        }
+      },
+      "500": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.3529411852359772, 0.3803921639919281, 0.5098039507865906],
+          "hex": "#5a6182"
+        }
+      },
+      "700": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.14901961386203766, 0.1764705926179886, 0.34117648005485535],
+          "hex": "#262d57"
+        }
+      },
+      "700-a50": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.5,
+          "colorSpace": "srgb",
+          "components": [0.14901961386203766, 0.1764705926179886, 0.34117648005485535],
+          "hex": "#262d57"
+        }
+      },
+      "710": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.13725490868091583, 0.14901961386203766, 0.3529411852359772],
+          "hex": "#23265a"
+        }
+      },
+      "710-a50": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.5,
+          "colorSpace": "srgb",
+          "components": [0.13725490868091583, 0.14901961386203766, 0.3529411852359772],
+          "hex": "#23265a"
+        }
+      },
+      "800": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.10980392247438431, 0.13725490868091583, 0.3137255012989044],
+          "hex": "#1c2350"
+        }
+      },
+      "810": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.10196078568696976, 0.125490203499794, 0.2666666805744171],
+          "hex": "#1a2044"
+        }
+      },
+      "900": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.05882352963089943, 0.08235294371843338, 0.20000000298023224],
+          "hex": "#0f1533"
+        }
+      },
+      "910": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.04313725605607033, 0.0784313753247261, 0.21568627655506134],
+          "hex": "#0b1437"
+        }
+      },
+      "910-a60": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.6000000238418579,
+          "colorSpace": "srgb",
+          "components": [0.04313725605607033, 0.0784313753247261, 0.21568627655506134],
+          "hex": "#0b1437"
+        }
+      },
+      "920": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.027450980618596077, 0.04313725605607033, 0.12156862765550613],
+          "hex": "#070b1f"
+        }
+      },
+      "920-a0": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.0,
+          "colorSpace": "srgb",
+          "components": [0.027450980618596077, 0.04313725605607033, 0.12156862765550613],
+          "hex": "#070b1f"
+        }
+      },
+      "920-a10": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.10000000149011612,
+          "colorSpace": "srgb",
+          "components": [0.027450980618596077, 0.04313725605607033, 0.12156862765550613],
+          "hex": "#070b1f"
+        }
+      },
+      "950": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.019607843831181526, 0.0313725508749485, 0.0941176488995552],
+          "hex": "#050818"
+        }
+      }
+    },
+    "orange": {
+      "100": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9882352948188782, 0.929411768913269, 0.9058823585510254],
+          "hex": "#fcede7"
+        }
+      },
+      "400": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [1.0, 0.41960784792900085, 0.239215686917305],
+          "hex": "#ff6b3d"
+        }
+      },
+      "400-a45-1": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.45098039507865906,
+          "colorSpace": "srgb",
+          "components": [1.0, 0.41960784792900085, 0.239215686917305],
+          "hex": "#ff6b3d"
+        }
+      },
+      "500": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9607843160629272, 0.2862745225429535, 0.0],
+          "hex": "#f54900"
+        }
+      },
+      "510": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9176470637321472, 0.3450980484485626, 0.0470588244497776],
+          "hex": "#ea580c"
+        }
+      },
+      "520": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.886274516582489, 0.27843138575553894, 0.05882352963089943],
+          "hex": "#e2470f"
+        }
+      },
+      "520-a45-1": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.45098039507865906,
+          "colorSpace": "srgb",
+          "components": [0.886274516582489, 0.27843138575553894, 0.05882352963089943],
+          "hex": "#e2470f"
+        }
+      },
+      "700": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.47058823704719543, 0.2078431397676468, 0.05882352963089943],
+          "hex": "#78350f"
+        }
+      },
+      "900": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.14901961386203766, 0.08627451211214066, 0.05882352963089943],
+          "hex": "#26160f"
+        }
+      }
+    },
+    "purple": {
+      "100": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9372549057006836, 0.9098039269447327, 1.0],
+          "hex": "#efe8ff"
+        }
+      },
+      "300": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.7176470756530762, 0.615686297416687, 1.0],
+          "hex": "#b79dff"
+        }
+      },
+      "400": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.6784313917160034, 0.27450981736183167, 1.0],
+          "hex": "#ad46ff"
+        }
+      },
+      "410": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.47843137383461, 0.239215686917305, 0.9607843160629272],
+          "hex": "#7a3df5"
+        }
+      },
+      "500": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.48627451062202454, 0.22745098173618317, 0.929411768913269],
+          "hex": "#7c3aed"
+        }
+      },
+      "510": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.4156862795352936, 0.1764705926179886, 0.9019607901573181],
+          "hex": "#6a2de6"
+        }
+      },
+      "800": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.16470588743686676, 0.12941177189350128, 0.250980406999588],
+          "hex": "#2a2140"
+        }
+      },
+      "800-a50": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.5,
+          "colorSpace": "srgb",
+          "components": [0.16470588743686676, 0.12941177189350128, 0.250980406999588],
+          "hex": "#2a2140"
+        }
+      }
+    },
+    "red": {
+      "100": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9960784316062927, 0.886274516582489, 0.886274516582489],
+          "hex": "#fee2e2"
+        }
+      },
+      "300": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9882352948188782, 0.6470588445663452, 0.6470588445663452],
+          "hex": "#fca5a5"
+        }
+      },
+      "400": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [1.0, 0.3921568691730499, 0.40392157435417175],
+          "hex": "#ff6467"
+        }
+      },
+      "400-a20": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.20000000298023224,
+          "colorSpace": "srgb",
+          "components": [1.0, 0.3921568691730499, 0.40392157435417175],
+          "hex": "#ff6467"
+        }
+      },
+      "400-a40": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.4000000059604645,
+          "colorSpace": "srgb",
+          "components": [1.0, 0.3921568691730499, 0.40392157435417175],
+          "hex": "#ff6467"
+        }
+      },
+      "400-a60": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.6000000238418579,
+          "colorSpace": "srgb",
+          "components": [1.0, 0.3921568691730499, 0.40392157435417175],
+          "hex": "#ff6467"
+        }
+      },
+      "410": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9372549057006836, 0.2666666805744171, 0.2666666805744171],
+          "hex": "#ef4444"
+        }
+      },
+      "500": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9058823585510254, 0.0, 0.04313725605607033],
+          "hex": "#e7000b"
+        }
+      },
+      "500-a10": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.10000000149011612,
+          "colorSpace": "srgb",
+          "components": [0.9058823585510254, 0.0, 0.04313725605607033],
+          "hex": "#e7000b"
+        }
+      },
+      "500-a20": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.20000000298023224,
+          "colorSpace": "srgb",
+          "components": [0.9058823585510254, 0.0, 0.04313725605607033],
+          "hex": "#e7000b"
+        }
+      },
+      "510": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8627451062202454, 0.14901961386203766, 0.14901961386203766],
+          "hex": "#dc2626"
+        }
+      },
+      "550": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+          "hex": "#c9000a"
+        }
+      },
+      "600": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.7254902124404907, 0.10980392247438431, 0.10980392247438431],
+          "hex": "#b91c1c"
+        }
+      },
+      "800": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.2705882489681244, 0.03921568766236305, 0.03921568766236305],
+          "hex": "#450a0a"
+        }
+      }
+    },
+    "rose": {
+      "500": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [1.0, 0.125490203499794, 0.33725491166114807],
+          "hex": "#ff2056"
+        }
+      },
+      "510": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8823529481887817, 0.11372549086809158, 0.2823529541492462],
+          "hex": "#e11d48"
+        }
+      }
+    },
+    "sky": {
+      "300": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8039215803146362, 0.8588235378265381, 0.9019607901573181],
+          "hex": "#cddbe6"
+        }
+      },
+      "500": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.054901961237192154, 0.6470588445663452, 0.9137254953384399],
+          "hex": "#0ea5e9"
+        }
+      },
+      "600": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.007843137718737125, 0.5176470875740051, 0.7803921699523926],
+          "hex": "#0284c7"
+        }
+      },
+      "700": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.062745101749897, 0.30588236451148987, 0.3921568691730499],
+          "hex": "#104e64"
+        }
+      },
+      "900": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.07058823853731155, 0.10980392247438431, 0.14901961386203766],
+          "hex": "#121c26"
+        }
+      }
+    },
+    "space": {
+      "0-5": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 2.0
+        }
+      },
+      "0-75": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 3.0
+        }
+      },
+      "1": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 4.0
+        }
+      },
+      "1-5": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 6.0
+        }
+      },
+      "10": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 40.0
+        }
+      },
+      "11": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 44.0
+        }
+      },
+      "12": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 48.0
+        }
+      },
+      "13": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 52.0
+        }
+      },
+      "15": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 60.0
+        }
+      },
+      "2": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 8.0
+        }
+      },
+      "2-5": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 10.0
+        }
+      },
+      "3": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 12.0
+        }
+      },
+      "3-5": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 14.0
+        }
+      },
+      "4": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 16.0
+        }
+      },
+      "4-5": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 18.0
+        }
+      },
+      "40": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 160.0
+        }
+      },
+      "5": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 20.0
+        }
+      },
+      "50": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 200.0
+        }
+      },
+      "6": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 24.0
+        }
+      },
+      "7": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 28.0
+        }
+      },
+      "8": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 32.0
+        }
+      },
+      "8-5": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 34.0
+        }
+      },
+      "px": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 1.0
+        }
+      }
+    },
+    "stone": {
+      "100": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9764705896377563, 0.9647058844566345, 0.9490196108818054],
+          "hex": "#f9f6f2"
+        }
+      },
+      "100-a11-9": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.11919999867677689,
+          "colorSpace": "srgb",
+          "components": [0.9764705896377563, 0.9647058844566345, 0.9490196108818054],
+          "hex": "#f9f6f2"
+        }
+      },
+      "100-a14-9": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.14901961386203766,
+          "colorSpace": "srgb",
+          "components": [0.9764705896377563, 0.9647058844566345, 0.9490196108818054],
+          "hex": "#f9f6f2"
+        }
+      },
+      "100-a4-5": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.04470000043511391,
+          "colorSpace": "srgb",
+          "components": [0.9764705896377563, 0.9647058844566345, 0.9490196108818054],
+          "hex": "#f9f6f2"
+        }
+      },
+      "100-a7-5": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.07450000196695328,
+          "colorSpace": "srgb",
+          "components": [0.9764705896377563, 0.9647058844566345, 0.9490196108818054],
+          "hex": "#f9f6f2"
+        }
+      },
+      "110": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9607843160629272, 0.9607843160629272, 0.9490196108818054],
+          "hex": "#f5f5f2"
+        }
+      },
+      "120": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9607843160629272, 0.95686274766922, 0.9411764740943909],
+          "hex": "#f5f4f0"
+        }
+      },
+      "120-a0": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.0,
+          "colorSpace": "srgb",
+          "components": [0.9607843160629272, 0.95686274766922, 0.9411764740943909],
+          "hex": "#f5f4f0"
+        }
+      },
+      "120-a20": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.20000000298023224,
+          "colorSpace": "srgb",
+          "components": [0.9607843160629272, 0.95686274766922, 0.9411764740943909],
+          "hex": "#f5f4f0"
+        }
+      },
+      "130": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9607843160629272, 0.9529411792755127, 0.9372549057006836],
+          "hex": "#f5f3ef"
+        }
+      },
+      "200": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9254902005195618, 0.9176470637321472, 0.8941176533699036],
+          "hex": "#eceae4"
+        }
+      },
+      "210": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8980392217636108, 0.8901960849761963, 0.8705882430076599],
+          "hex": "#e5e3de"
+        }
+      },
+      "300": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8666666746139526, 0.8627451062202454, 0.8392156958580017],
+          "hex": "#dddcd6"
+        }
+      },
+      "400": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.658823549747467, 0.658823549747467, 0.6392157077789307],
+          "hex": "#a8a8a3"
+        }
+      },
+      "410": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.6509804129600525, 0.6431372761726379, 0.6274510025978088],
+          "hex": "#a6a4a0"
+        }
+      },
+      "600": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.4156862795352936, 0.4117647111415863, 0.3960784375667572],
+          "hex": "#6a6965"
+        }
+      },
+      "800": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.18431372940540314, 0.18039216101169586, 0.16470588743686676],
+          "hex": "#2f2e2a"
+        }
+      },
+      "800-a50": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.5,
+          "colorSpace": "srgb",
+          "components": [0.18431372940540314, 0.18039216101169586, 0.16470588743686676],
+          "hex": "#2f2e2a"
+        }
+      },
+      "810": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.1568627506494522, 0.14901961386203766, 0.13725490868091583],
+          "hex": "#282623"
+        }
+      },
+      "900": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.09019608050584793, 0.08627451211214066, 0.07450980693101883],
+          "hex": "#171613"
+        }
+      },
+      "950": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.07450980693101883, 0.06666667014360428, 0.05882352963089943],
+          "hex": "#13110f"
+        }
+      },
+      "950-a60": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.6000000238418579,
+          "colorSpace": "srgb",
+          "components": [0.07450980693101883, 0.06666667014360428, 0.05882352963089943],
+          "hex": "#13110f"
+        }
+      },
+      "960": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.054901961237192154, 0.05098039284348488, 0.03921568766236305],
+          "hex": "#0e0d0a"
+        }
+      },
+      "960-a0": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.0,
+          "colorSpace": "srgb",
+          "components": [0.054901961237192154, 0.05098039284348488, 0.03921568766236305],
+          "hex": "#0e0d0a"
+        }
+      },
+      "960-a10": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.10000000149011612,
+          "colorSpace": "srgb",
+          "components": [0.054901961237192154, 0.05098039284348488, 0.03921568766236305],
+          "hex": "#0e0d0a"
+        }
+      },
+      "970": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.027450980618596077, 0.0235294122248888, 0.01568627543747425],
+          "hex": "#070604"
+        }
+      }
+    },
+    "teal": {
+      "700": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.05098039284348488, 0.5803921818733215, 0.5333333611488342],
+          "hex": "#0d9488"
+        }
+      },
+      "710": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.0, 0.5882353186607361, 0.5372549295425415],
+          "hex": "#009689"
+        }
+      }
+    },
+    "text": {
+      "10": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 10.0
+        }
+      },
+      "10-5": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 10.5
+        }
+      },
+      "11": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 11.0
+        }
+      },
+      "12": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 12.0
+        }
+      },
+      "13": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 13.0
+        }
+      },
+      "14": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 14.0
+        }
+      },
+      "15": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 15.0
+        }
+      },
+      "16": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 16.0
+        }
+      },
+      "17": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 17.0
+        }
+      },
+      "18": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 18.0
+        }
+      },
+      "20": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 20.0
+        }
+      },
+      "22": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 22.0
+        }
+      },
+      "24": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 24.0
+        }
+      },
+      "28": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 28.0
+        }
+      },
+      "40": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 40.0
+        }
+      },
+      "48": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 48.0
+        }
+      },
+      "64": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 64.0
+        }
+      },
+      "8-5": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 8.5
+        }
+      },
+      "9": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 9.0
+        }
+      }
+    },
+    "weight": {
+      "bold": {
+        "$type": "number",
+        "$value": 700.0
+      },
+      "extrabold": {
+        "$type": "number",
+        "$value": 800.0
+      },
+      "medium": {
+        "$type": "number",
+        "$value": 500.0
+      },
+      "regular": {
+        "$type": "number",
+        "$value": 400.0
+      },
+      "semibold": {
+        "$type": "number",
+        "$value": 600.0
+      }
+    },
+    "white": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "white-a0": {
+      "$type": "color",
+      "$value": {
+        "alpha": 0.0,
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "white-a10-2": {
+      "$type": "color",
+      "$value": {
+        "alpha": 0.10196078568696976,
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "white-a11-9": {
+      "$type": "color",
+      "$value": {
+        "alpha": 0.11919999867677689,
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "white-a14-9": {
+      "$type": "color",
+      "$value": {
+        "alpha": 0.14901961386203766,
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "white-a16-1": {
+      "$type": "color",
+      "$value": {
+        "alpha": 0.16078431904315948,
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "white-a20": {
+      "$type": "color",
+      "$value": {
+        "alpha": 0.20000000298023224,
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "white-a4-5": {
+      "$type": "color",
+      "$value": {
+        "alpha": 0.04470000043511391,
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "white-a5-1": {
+      "$type": "color",
+      "$value": {
+        "alpha": 0.050999999046325684,
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "white-a7-5": {
+      "$type": "color",
+      "$value": {
+        "alpha": 0.07450000196695328,
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "white-a9": {
+      "$type": "color",
+      "$value": {
+        "alpha": 0.09019608050584793,
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "zinc": {
+      "100": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.95686274766922, 0.95686274766922, 0.9607843160629272],
+          "hex": "#f4f4f5"
+        }
+      },
+      "200": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8941176533699036, 0.8941176533699036, 0.9058823585510254],
+          "hex": "#e4e4e7"
+        }
+      },
+      "210": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9333333373069763, 0.9333333373069763, 0.9411764740943909],
+          "hex": "#eeeef0"
+        }
+      },
+      "210-a0": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.0,
+          "colorSpace": "srgb",
+          "components": [0.9333333373069763, 0.9333333373069763, 0.9411764740943909],
+          "hex": "#eeeef0"
+        }
+      },
+      "210-a90-2": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.9019607901573181,
+          "colorSpace": "srgb",
+          "components": [0.9333333373069763, 0.9333333373069763, 0.9411764740943909],
+          "hex": "#eeeef0"
+        }
+      },
+      "300": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8392156958580017, 0.8392156958580017, 0.8588235378265381],
+          "hex": "#d6d6db"
+        }
+      },
+      "310": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.8313725590705872, 0.8313725590705872, 0.8470588326454163],
+          "hex": "#d4d4d8"
+        }
+      },
+      "400": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.6313725709915161, 0.6313725709915161, 0.6666666865348816],
+          "hex": "#a1a1aa"
+        }
+      },
+      "410": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.7607843279838562, 0.7607843279838562, 0.7921568751335144],
+          "hex": "#c2c2ca"
+        }
+      },
+      "420": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.6039215922355652, 0.6039215922355652, 0.6470588445663452],
+          "hex": "#9a9aa5"
+        }
+      },
+      "50": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.9764705896377563, 0.9764705896377563, 0.9803921580314636],
+          "hex": "#f9f9fa"
+        }
+      },
+      "500": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.45490196347236633, 0.45490196347236633, 0.4941176474094391],
+          "hex": "#74747e"
+        }
+      },
+      "510": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.5529412031173706, 0.5529412031173706, 0.5921568870544434],
+          "hex": "#8d8d97"
+        }
+      },
+      "520": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.4588235318660736, 0.4588235318660736, 0.49803921580314636],
+          "hex": "#75757f"
+        }
+      },
+      "530": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.5607843399047852, 0.5607843399047852, 0.6000000238418579],
+          "hex": "#8f8f99"
+        }
+      },
+      "600": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.38823530077934265, 0.38823530077934265, 0.41960784792900085],
+          "hex": "#63636b"
+        }
+      },
+      "610": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.37254902720451355, 0.37254902720451355, 0.4117647111415863],
+          "hex": "#5f5f69"
+        }
+      },
+      "620": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.32156863808631897, 0.32156863808631897, 0.35686275362968445],
+          "hex": "#52525b"
+        }
+      },
+      "700": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.23137255012989044, 0.23137255012989044, 0.2666666805744171],
+          "hex": "#3b3b44"
+        }
+      },
+      "710": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.24705882370471954, 0.24705882370471954, 0.27450981736183167],
+          "hex": "#3f3f46"
+        }
+      },
+      "800": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.15294118225574493, 0.15294118225574493, 0.16470588743686676],
+          "hex": "#27272a"
+        }
+      },
+      "810": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.13333334028720856, 0.13333334028720856, 0.15294118225574493],
+          "hex": "#222227"
+        }
+      },
+      "820": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.20000000298023224, 0.20000000298023224, 0.22745098173618317],
+          "hex": "#33333a"
+        }
+      },
+      "830": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.14901961386203766, 0.14901961386203766, 0.16862745583057404],
+          "hex": "#26262b"
+        }
+      },
+      "900": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.0941176488995552, 0.0941176488995552, 0.10588235408067703],
+          "hex": "#18181b"
+        }
+      },
+      "900-a16-1": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.16078431904315948,
+          "colorSpace": "srgb",
+          "components": [0.0941176488995552, 0.0941176488995552, 0.10588235408067703],
+          "hex": "#18181b"
+        }
+      },
+      "900-a28": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.2800000011920929,
+          "colorSpace": "srgb",
+          "components": [0.0941176488995552, 0.0941176488995552, 0.10588235408067703],
+          "hex": "#18181b"
+        }
+      },
+      "900-a30": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.30000001192092896,
+          "colorSpace": "srgb",
+          "components": [0.0941176488995552, 0.0941176488995552, 0.10588235408067703],
+          "hex": "#18181b"
+        }
+      },
+      "910": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.10196078568696976, 0.10196078568696976, 0.11764705926179886],
+          "hex": "#1a1a1e"
+        }
+      },
+      "910-a0": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.0,
+          "colorSpace": "srgb",
+          "components": [0.10196078568696976, 0.10196078568696976, 0.11764705926179886],
+          "hex": "#1a1a1e"
+        }
+      },
+      "910-a90-2": {
+        "$type": "color",
+        "$value": {
+          "alpha": 0.9019607901573181,
+          "colorSpace": "srgb",
+          "components": [0.10196078568696976, 0.10196078568696976, 0.11764705926179886],
+          "hex": "#1a1a1e"
+        }
+      },
+      "920": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.06666667014360428, 0.06666667014360428, 0.07450980693101883],
+          "hex": "#111113"
+        }
+      },
+      "950": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.03529411926865578, 0.03529411926865578, 0.04313725605607033],
+          "hex": "#09090b"
+        }
+      }
+    }
+  },
+  "Brand": {
+    "$extensions": {
+      "ai.storyteller.figcraft": {
+        "modes": ["Composable OS", "Tradies", "Gym", "Ghetto Movement"]
+      }
+    },
+    "attention": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Composable OS": "{Base.amber.530}",
+            "Ghetto Movement": "{Base.purple.300}",
+            "Gym": "{Base.lavender.300}",
+            "Tradies": "{Base.lime.510}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.amber.530}"
+    },
+    "brand-image": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Composable OS": "picture",
+            "Ghetto Movement": "none",
+            "Gym": "none",
+            "Tradies": "none"
+          },
+          "type": "string"
+        }
+      },
+      "$value": "picture"
+    },
+    "brand-radius": {
+      "card": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.corner.12}",
+              "Ghetto Movement": "{Base.corner.4}",
+              "Gym": "{Base.corner.12}",
+              "Tradies": "{Base.corner.12}"
+            }
+          }
+        },
+        "$type": "dimension",
+        "$value": "{Base.corner.12}"
+      },
+      "lg": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.corner.10}",
+              "Ghetto Movement": "{Base.corner.4}",
+              "Gym": "{Base.corner.10}",
+              "Tradies": "{Base.corner.10}"
+            }
+          }
+        },
+        "$type": "dimension",
+        "$value": "{Base.corner.10}"
+      },
+      "md": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.corner.8}",
+              "Ghetto Movement": "{Base.corner.4}",
+              "Gym": "{Base.corner.8}",
+              "Tradies": "{Base.corner.8}"
+            }
+          }
+        },
+        "$type": "dimension",
+        "$value": "{Base.corner.8}"
+      },
+      "sm": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.corner.6}",
+              "Ghetto Movement": "{Base.corner.2}",
+              "Gym": "{Base.corner.6}",
+              "Tradies": "{Base.corner.6}"
+            }
+          }
+        },
+        "$type": "dimension",
+        "$value": "{Base.corner.6}"
+      },
+      "xl": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.corner.14}",
+              "Ghetto Movement": "{Base.corner.6}",
+              "Gym": "{Base.corner.14}",
+              "Tradies": "{Base.corner.14}"
+            }
+          }
+        },
+        "$type": "dimension",
+        "$value": "{Base.corner.14}"
+      }
+    },
+    "button-radius": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Composable OS": "{Base.corner.8}",
+            "Ghetto Movement": "{Base.corner.4}",
+            "Gym": "{Base.corner.full}",
+            "Tradies": "{Base.corner.8}"
+          }
+        }
+      },
+      "$type": "dimension",
+      "$value": "{Base.corner.8}"
+    },
+    "dark": {
+      "accent": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.810}",
+              "Ghetto Movement": "{Base.purple.800}",
+              "Gym": "{Base.navy.710}",
+              "Tradies": "{Base.lime.900}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.810}"
+      },
+      "background": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.960}",
+              "Ghetto Movement": "{Base.grey.950}",
+              "Gym": "{Base.navy.920}",
+              "Tradies": "{Base.stone.960}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.960}"
+      },
+      "border": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white-a10-2}",
+              "Ghetto Movement": "{Base.grey.800}",
+              "Gym": "{Base.navy.700}",
+              "Tradies": "{Base.stone.800}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white-a10-2}"
+      },
+      "border-50": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white-a5-1}",
+              "Ghetto Movement": "{Base.grey.800-a50}",
+              "Gym": "{Base.navy.700-a50}",
+              "Tradies": "{Base.stone.800-a50}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white-a5-1}"
+      },
+      "card": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.900}",
+              "Ghetto Movement": "{Base.grey.910}",
+              "Gym": "{Base.navy.900}",
+              "Tradies": "{Base.stone.900}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.900}"
+      },
+      "chart-1": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.blue.500}",
+              "Ghetto Movement": "{Base.indigo.400}",
+              "Gym": "{Base.indigo.400}",
+              "Tradies": "{Base.blue.500}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.blue.500}"
+      },
+      "foreground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.50}",
+              "Ghetto Movement": "{Base.white}",
+              "Gym": "{Base.navy.100}",
+              "Tradies": "{Base.stone.100}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.50}"
+      },
+      "ghost-hover-bg": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.810-a50}",
+              "Ghetto Movement": "{Base.purple.800-a50}",
+              "Gym": "{Base.navy.710-a50}",
+              "Tradies": "{Base.lime.900-a50}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.810-a50}"
+      },
+      "input": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white-a14-9}",
+              "Ghetto Movement": "{Base.stone.100-a14-9}",
+              "Gym": "{Base.stone.100-a14-9}",
+              "Tradies": "{Base.stone.100-a14-9}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white-a14-9}"
+      },
+      "input-30": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white-a4-5}",
+              "Ghetto Movement": "{Base.stone.100-a4-5}",
+              "Gym": "{Base.stone.100-a4-5}",
+              "Tradies": "{Base.stone.100-a4-5}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white-a4-5}"
+      },
+      "input-50": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white-a7-5}",
+              "Ghetto Movement": "{Base.stone.100-a7-5}",
+              "Gym": "{Base.stone.100-a7-5}",
+              "Tradies": "{Base.stone.100-a7-5}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white-a7-5}"
+      },
+      "input-80": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white-a11-9}",
+              "Ghetto Movement": "{Base.stone.100-a11-9}",
+              "Gym": "{Base.stone.100-a11-9}",
+              "Tradies": "{Base.stone.100-a11-9}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white-a11-9}"
+      },
+      "kbd-tooltip-bg": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.960-a10}",
+              "Ghetto Movement": "{Base.grey.950-a10}",
+              "Gym": "{Base.navy.920-a10}",
+              "Tradies": "{Base.stone.960-a10}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.960-a10}"
+      },
+      "muted": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.810}",
+              "Ghetto Movement": "{Base.grey.820}",
+              "Gym": "{Base.navy.810}",
+              "Tradies": "{Base.stone.810}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.810}"
+      },
+      "muted-foreground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.410}",
+              "Ghetto Movement": "{Base.grey.400}",
+              "Gym": "{Base.navy.410}",
+              "Tradies": "{Base.stone.410}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.410}"
+      },
+      "native": {
+        "buttonBorder": {
+          "$extensions": {
+            "ai.storyteller.figcraft": {
+              "modes": {
+                "Composable OS": "{Base.black-a0}",
+                "Ghetto Movement": "{Base.grey.400}",
+                "Gym": "{Base.navy.420}",
+                "Tradies": "{Base.black-a0}"
+              }
+            }
+          },
+          "$type": "color",
+          "$value": "{Base.black-a0}"
+        },
+        "chromeBorder": {
+          "$extensions": {
+            "ai.storyteller.figcraft": {
+              "modes": {
+                "Composable OS": "{Base.zinc.800}",
+                "Ghetto Movement": "{Base.grey.800}",
+                "Gym": "{Base.white-a10-2}",
+                "Tradies": "{Base.white-a10-2}"
+              }
+            }
+          },
+          "$type": "color",
+          "$value": "{Base.zinc.800}"
+        },
+        "primaryText": {
+          "$extensions": {
+            "ai.storyteller.figcraft": {
+              "modes": {
+                "Composable OS": "{Base.grey.50}",
+                "Ghetto Movement": "{Base.purple.300}",
+                "Gym": "{Base.lime.500}",
+                "Tradies": "{Base.grey.50}"
+              }
+            }
+          },
+          "$type": "color",
+          "$value": "{Base.grey.50}"
+        },
+        "surface": {
+          "$extensions": {
+            "ai.storyteller.figcraft": {
+              "modes": {
+                "Composable OS": "{Base.zinc.900}",
+                "Ghetto Movement": "{Base.grey.910}",
+                "Gym": "{Base.navy.900}",
+                "Tradies": "{Base.stone.900}"
+              }
+            }
+          },
+          "$type": "color",
+          "$value": "{Base.zinc.900}"
+        }
+      },
+      "popover": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.900}",
+              "Ghetto Movement": "{Base.grey.820}",
+              "Gym": "{Base.navy.900}",
+              "Tradies": "{Base.stone.900}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.900}"
+      },
+      "primary": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.200}",
+              "Ghetto Movement": "{Base.purple.410}",
+              "Gym": "{Base.lime.500}",
+              "Tradies": "{Base.lime.510}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.200}"
+      },
+      "primary-foreground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.900}",
+              "Ghetto Movement": "{Base.white}",
+              "Gym": "{Base.navy.910}",
+              "Tradies": "{Base.stone.900}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.900}"
+      },
+      "primary-ink": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.200}",
+              "Ghetto Movement": "{Base.purple.300}",
+              "Gym": "{Base.lime.500}",
+              "Tradies": "{Base.lime.510}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.200}"
+      },
+      "ring": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.500}",
+              "Ghetto Movement": "{Base.purple.300}",
+              "Gym": "{Base.lime.500}",
+              "Tradies": "{Base.lime.510}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.500}"
+      },
+      "secondary": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.810}",
+              "Ghetto Movement": "{Base.grey.820}",
+              "Gym": "{Base.navy.800}",
+              "Tradies": "{Base.stone.810}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.810}"
+      },
+      "sidebar": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.900}",
+              "Ghetto Movement": "{Base.grey.950}",
+              "Gym": "{Base.navy.950}",
+              "Tradies": "{Base.stone.970}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.900}"
+      },
+      "sidebar-accent": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.810}",
+              "Ghetto Movement": "{Base.white-a9}",
+              "Gym": "{Base.white-a9}",
+              "Tradies": "{Base.white-a9}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.810}"
+      },
+      "sidebar-current": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.960-a0}",
+              "Ghetto Movement": "{Base.purple.300}",
+              "Gym": "{Base.lime.500}",
+              "Tradies": "{Base.lime.510}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.960-a0}"
+      },
+      "sidebar-foreground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.50}",
+              "Ghetto Movement": "{Base.white}",
+              "Gym": "{Base.navy.100}",
+              "Tradies": "{Base.stone.110}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.50}"
+      },
+      "sidebar-primary": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.blue.500}",
+              "Ghetto Movement": "{Base.purple.410}",
+              "Gym": "{Base.lime.500}",
+              "Tradies": "{Base.lime.510}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.blue.500}"
+      },
+      "slice-current": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.50}",
+              "Ghetto Movement": "{Base.purple.300}",
+              "Gym": "{Base.lime.500}",
+              "Tradies": "{Base.lime.510}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.50}"
+      },
+      "topbar": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.960}",
+              "Ghetto Movement": "{Base.grey.950}",
+              "Gym": "{Base.navy.950}",
+              "Tradies": "{Base.stone.970}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.960}"
+      },
+      "topbar-field": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white-a4-5}",
+              "Ghetto Movement": "{Base.grey.950-a0}",
+              "Gym": "{Base.navy.920-a0}",
+              "Tradies": "{Base.stone.960-a0}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white-a4-5}"
+      },
+      "topbar-field-border": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white-a14-9}",
+              "Ghetto Movement": "{Base.white-a16-1}",
+              "Gym": "{Base.white-a16-1}",
+              "Tradies": "{Base.white-a16-1}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white-a14-9}"
+      },
+      "topbar-muted-foreground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.410}",
+              "Ghetto Movement": "{Base.grey.400}",
+              "Gym": "{Base.navy.400}",
+              "Tradies": "{Base.stone.400}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.410}"
+      },
+      "topbar-primary": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.200}",
+              "Ghetto Movement": "{Base.white}",
+              "Gym": "{Base.navy.100}",
+              "Tradies": "{Base.stone.110}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.200}"
+      },
+      "transparent": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.960-a0}",
+              "Ghetto Movement": "{Base.grey.950-a0}",
+              "Gym": "{Base.navy.920-a0}",
+              "Tradies": "{Base.stone.960-a0}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.960-a0}"
+      },
+      "warning-bg": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.amber.520-a10-2}",
+              "Ghetto Movement": "{Base.orange.900}",
+              "Gym": "{Base.orange.900}",
+              "Tradies": "{Base.orange.900}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.amber.520-a10-2}"
+      },
+      "warning-border": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.amber.520-a40}",
+              "Ghetto Movement": "{Base.orange.400-a45-1}",
+              "Gym": "{Base.orange.400-a45-1}",
+              "Tradies": "{Base.orange.400-a45-1}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.amber.520-a40}"
+      },
+      "warning-foreground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.amber.400}",
+              "Ghetto Movement": "{Base.white}",
+              "Gym": "{Base.navy.100}",
+              "Tradies": "{Base.stone.100}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.amber.400}"
+      }
+    },
+    "heading-case": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Composable OS": "{Base.case.original}",
+            "Ghetto Movement": "{Base.case.upper}",
+            "Gym": "{Base.case.upper}",
+            "Tradies": "{Base.case.original}"
+          },
+          "type": "string"
+        }
+      },
+      "$value": "{Base.case.original}"
+    },
+    "heading-family": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Composable OS": "{Base.font.sans}",
+            "Ghetto Movement": "{Base.font.display}",
+            "Gym": "{Base.font.sans}",
+            "Tradies": "{Base.font.sans}"
+          },
+          "type": "string"
+        }
+      },
+      "$value": "{Base.font.sans}"
+    },
+    "heading-weight": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Composable OS": "{Base.weight.semibold}",
+            "Ghetto Movement": "{Base.weight.regular}",
+            "Gym": "{Base.weight.extrabold}",
+            "Tradies": "{Base.weight.semibold}"
+          }
+        }
+      },
+      "$type": "number",
+      "$value": "{Base.weight.semibold}"
+    },
+    "light": {
+      "accent": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.100}",
+              "Ghetto Movement": "{Base.purple.100}",
+              "Gym": "{Base.lavender.100}",
+              "Tradies": "{Base.lime.100}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.100}"
+      },
+      "background": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white}",
+              "Ghetto Movement": "{Base.stone.120}",
+              "Gym": "{Base.white}",
+              "Tradies": "{Base.white}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white}"
+      },
+      "border": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.200}",
+              "Ghetto Movement": "{Base.stone.300}",
+              "Gym": "{Base.navy.200}",
+              "Tradies": "{Base.stone.210}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.200}"
+      },
+      "chart-1": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.orange.500}",
+              "Ghetto Movement": "{Base.indigo.500}",
+              "Gym": "{Base.indigo.500}",
+              "Tradies": "{Base.orange.500}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.orange.500}"
+      },
+      "foreground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.960}",
+              "Ghetto Movement": "{Base.grey.950}",
+              "Gym": "{Base.navy.910}",
+              "Tradies": "{Base.stone.950}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.960}"
+      },
+      "kbd-tooltip-bg": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white-a20}",
+              "Ghetto Movement": "{Base.stone.120-a20}",
+              "Gym": "{Base.white-a20}",
+              "Tradies": "{Base.white-a20}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white-a20}"
+      },
+      "muted": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.100}",
+              "Ghetto Movement": "{Base.stone.200}",
+              "Gym": "{Base.navy.110}",
+              "Tradies": "{Base.stone.130}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.100}"
+      },
+      "muted-foreground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.550}",
+              "Ghetto Movement": "{Base.grey.600}",
+              "Gym": "{Base.navy.500}",
+              "Tradies": "{Base.stone.600}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.550}"
+      },
+      "native": {
+        "buttonBorder": {
+          "$extensions": {
+            "ai.storyteller.figcraft": {
+              "modes": {
+                "Composable OS": "{Base.black-a0}",
+                "Ghetto Movement": "{Base.grey.950}",
+                "Gym": "{Base.navy.910}",
+                "Tradies": "{Base.black-a0}"
+              }
+            }
+          },
+          "$type": "color",
+          "$value": "{Base.black-a0}"
+        },
+        "chromeBorder": {
+          "$extensions": {
+            "ai.storyteller.figcraft": {
+              "modes": {
+                "Composable OS": "{Base.zinc.200}",
+                "Ghetto Movement": "{Base.white-a10-2}",
+                "Gym": "{Base.white-a10-2}",
+                "Tradies": "{Base.white-a10-2}"
+              }
+            }
+          },
+          "$type": "color",
+          "$value": "{Base.zinc.200}"
+        },
+        "primaryText": {
+          "$extensions": {
+            "ai.storyteller.figcraft": {
+              "modes": {
+                "Composable OS": "{Base.zinc.900}",
+                "Ghetto Movement": "{Base.purple.510}",
+                "Gym": "{Base.navy.910}",
+                "Tradies": "{Base.stone.950}"
+              }
+            }
+          },
+          "$type": "color",
+          "$value": "{Base.zinc.900}"
+        },
+        "surface": {
+          "$extensions": {
+            "ai.storyteller.figcraft": {
+              "modes": {
+                "Composable OS": "{Base.zinc.100}",
+                "Ghetto Movement": "{Base.white}",
+                "Gym": "{Base.navy.110}",
+                "Tradies": "{Base.stone.130}"
+              }
+            }
+          },
+          "$type": "color",
+          "$value": "{Base.zinc.100}"
+        }
+      },
+      "primary": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.900}",
+              "Ghetto Movement": "{Base.purple.410}",
+              "Gym": "{Base.lime.500}",
+              "Tradies": "{Base.lime.510}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.900}"
+      },
+      "primary-foreground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.50}",
+              "Ghetto Movement": "{Base.white}",
+              "Gym": "{Base.navy.910}",
+              "Tradies": "{Base.stone.900}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.50}"
+      },
+      "primary-ink": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.900}",
+              "Ghetto Movement": "{Base.purple.510}",
+              "Gym": "{Base.navy.910}",
+              "Tradies": "{Base.stone.900}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.900}"
+      },
+      "ring": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.410}",
+              "Ghetto Movement": "{Base.purple.510}",
+              "Gym": "{Base.navy.910}",
+              "Tradies": "{Base.stone.900}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.410}"
+      },
+      "ring-50": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.410-a50}",
+              "Ghetto Movement": "{Base.purple.300}",
+              "Gym": "{Base.lime.500}",
+              "Tradies": "{Base.lime.510}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.410-a50}"
+      },
+      "secondary": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.100}",
+              "Ghetto Movement": "{Base.stone.200}",
+              "Gym": "{Base.lavender.110}",
+              "Tradies": "{Base.stone.130}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.100}"
+      },
+      "secondary-foreground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.900}",
+              "Ghetto Movement": "{Base.grey.950}",
+              "Gym": "{Base.navy.910}",
+              "Tradies": "{Base.stone.900}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.900}"
+      },
+      "sidebar": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.50}",
+              "Ghetto Movement": "{Base.grey.950}",
+              "Gym": "{Base.navy.910}",
+              "Tradies": "{Base.stone.900}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.50}"
+      },
+      "sidebar-accent": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.100}",
+              "Ghetto Movement": "{Base.white-a9}",
+              "Gym": "{Base.white-a9}",
+              "Tradies": "{Base.white-a9}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.100}"
+      },
+      "sidebar-accent-foreground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.900}",
+              "Ghetto Movement": "{Base.white}",
+              "Gym": "{Base.navy.100}",
+              "Tradies": "{Base.stone.110}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.900}"
+      },
+      "sidebar-border": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.200}",
+              "Ghetto Movement": "{Base.white-a10-2}",
+              "Gym": "{Base.white-a10-2}",
+              "Tradies": "{Base.white-a10-2}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.200}"
+      },
+      "sidebar-current": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white-a0}",
+              "Ghetto Movement": "{Base.purple.300}",
+              "Gym": "{Base.lime.500}",
+              "Tradies": "{Base.lime.510}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white-a0}"
+      },
+      "sidebar-foreground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.960}",
+              "Ghetto Movement": "{Base.white}",
+              "Gym": "{Base.navy.100}",
+              "Tradies": "{Base.stone.110}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.960}"
+      },
+      "sidebar-ring": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.410}",
+              "Ghetto Movement": "{Base.purple.300}",
+              "Gym": "{Base.lime.500}",
+              "Tradies": "{Base.lime.510}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.410}"
+      },
+      "slice-current": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.960}",
+              "Ghetto Movement": "{Base.purple.300}",
+              "Gym": "{Base.lime.500}",
+              "Tradies": "{Base.lime.510}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.960}"
+      },
+      "switch-thumb-on": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white}",
+              "Ghetto Movement": "{Base.white}",
+              "Gym": "{Base.navy.910}",
+              "Tradies": "{Base.stone.900}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white}"
+      },
+      "tabs-trigger-fg": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.960-a60}",
+              "Ghetto Movement": "{Base.grey.950-a60}",
+              "Gym": "{Base.navy.910-a60}",
+              "Tradies": "{Base.stone.950-a60}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.960-a60}"
+      },
+      "topbar": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white}",
+              "Ghetto Movement": "{Base.grey.950}",
+              "Gym": "{Base.navy.910}",
+              "Tradies": "{Base.stone.900}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white}"
+      },
+      "topbar-field": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white}",
+              "Ghetto Movement": "{Base.stone.120-a0}",
+              "Gym": "{Base.white-a0}",
+              "Tradies": "{Base.white-a0}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white}"
+      },
+      "topbar-field-border": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.200}",
+              "Ghetto Movement": "{Base.white-a16-1}",
+              "Gym": "{Base.white-a16-1}",
+              "Tradies": "{Base.white-a16-1}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.200}"
+      },
+      "topbar-muted-foreground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.grey.550}",
+              "Ghetto Movement": "{Base.grey.400}",
+              "Gym": "{Base.navy.400}",
+              "Tradies": "{Base.stone.400}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.grey.550}"
+      },
+      "transparent": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.white-a0}",
+              "Ghetto Movement": "{Base.stone.120-a0}",
+              "Gym": "{Base.white-a0}",
+              "Tradies": "{Base.white-a0}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white-a0}"
+      },
+      "warning-bg": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.amber.100}",
+              "Ghetto Movement": "{Base.orange.100}",
+              "Gym": "{Base.orange.100}",
+              "Tradies": "{Base.orange.100}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.amber.100}"
+      },
+      "warning-border": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.amber.410}",
+              "Ghetto Movement": "{Base.orange.520-a45-1}",
+              "Gym": "{Base.orange.520-a45-1}",
+              "Tradies": "{Base.orange.520-a45-1}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.amber.410}"
+      },
+      "warning-foreground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.orange.700}",
+              "Ghetto Movement": "{Base.grey.950}",
+              "Gym": "{Base.navy.910}",
+              "Tradies": "{Base.stone.950}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.orange.700}"
+      }
+    },
+    "section-head-size": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Composable OS": "{Base.text.16}",
+            "Ghetto Movement": "{Base.text.20}",
+            "Gym": "{Base.text.16}",
+            "Tradies": "{Base.text.16}"
+          }
+        }
+      },
+      "$type": "dimension",
+      "$value": "{Base.text.16}"
+    }
+  },
+  "Radius": {
+    "$extensions": {
+      "ai.storyteller.figcraft": {
+        "modes": ["Mode 1"]
+      }
+    },
+    "radius-card": {
+      "$type": "dimension",
+      "$value": "{Brand.brand-radius.card}"
+    },
+    "radius-lg": {
+      "$type": "dimension",
+      "$value": "{Brand.brand-radius.lg}"
+    },
+    "radius-md": {
+      "$type": "dimension",
+      "$value": "{Brand.brand-radius.md}"
+    },
+    "radius-sm": {
+      "$type": "dimension",
+      "$value": "{Brand.brand-radius.sm}"
+    },
+    "radius-xl": {
+      "$type": "dimension",
+      "$value": "{Brand.brand-radius.xl}"
+    }
+  },
+  "Theme": {
+    "$extensions": {
+      "ai.storyteller.figcraft": {
+        "modes": ["Light", "Dark"]
+      }
+    },
+    "accent": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.accent}",
+            "Light": "{Brand.light.accent}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.accent}"
+    },
+    "accent-50": {
+      "$description": "accent/50 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.5,
+              "colorSpace": "srgb",
+              "components": [0.14901961386203766, 0.14901961386203766, 0.14901961386203766],
+              "hex": "#262626"
+            },
+            "Light": {
+              "alpha": 0.5,
+              "colorSpace": "srgb",
+              "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+              "hex": "#f5f5f5"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.5,
+        "colorSpace": "srgb",
+        "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+        "hex": "#f5f5f5"
+      }
+    },
+    "accent-foreground": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.foreground}",
+            "Light": "{Brand.light.secondary-foreground}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.secondary-foreground}"
+    },
+    "attention": {
+      "$description": "What marks \"needs you\": the dot on a slice.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.attention}",
+            "Light": "{Brand.attention}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.attention}"
+    },
+    "background": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.background}",
+            "Light": "{Brand.light.background}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.background}"
+    },
+    "background-10": {
+      "$description": "background/10 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.10000000149011612,
+              "colorSpace": "srgb",
+              "components": [0.03921568766236305, 0.03921568766236305, 0.03921568766236305],
+              "hex": "#0a0a0a"
+            },
+            "Light": {
+              "alpha": 0.10000000149011612,
+              "colorSpace": "srgb",
+              "components": [1.0, 1.0, 1.0],
+              "hex": "#ffffff"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.10000000149011612,
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "background-20": {
+      "$description": "background/20 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.20000000298023224,
+              "colorSpace": "srgb",
+              "components": [0.03921568766236305, 0.03921568766236305, 0.03921568766236305],
+              "hex": "#0a0a0a"
+            },
+            "Light": {
+              "alpha": 0.20000000298023224,
+              "colorSpace": "srgb",
+              "components": [1.0, 1.0, 1.0],
+              "hex": "#ffffff"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.20000000298023224,
+        "colorSpace": "srgb",
+        "components": [1.0, 1.0, 1.0],
+        "hex": "#ffffff"
+      }
+    },
+    "border": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.border}",
+            "Light": "{Brand.light.border}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.border}"
+    },
+    "border-50": {
+      "$description": "border/50 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.border-50}",
+            "Light": {
+              "alpha": 0.5,
+              "colorSpace": "srgb",
+              "components": [0.8980392217636108, 0.8980392217636108, 0.8980392217636108],
+              "hex": "#e5e5e5"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.5,
+        "colorSpace": "srgb",
+        "components": [0.8980392217636108, 0.8980392217636108, 0.8980392217636108],
+        "hex": "#e5e5e5"
+      }
+    },
+    "button-destructive-bg": {
+      "$description": "bg-destructive dark:bg-destructive/60 (Button, Badge)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.red.400-a60}",
+            "Light": "{Base.red.500}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.red.500}"
+    },
+    "button-outline-bg": {
+      "$description": "outline Button: bg-background dark:bg-input/30",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.input-30}",
+            "Light": "{Brand.light.background}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.background}"
+    },
+    "button-outline-border": {
+      "$description": "outline Button: border dark:border-input",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.input}",
+            "Light": "{Brand.light.border}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.border}"
+    },
+    "button-outline-hover-bg": {
+      "$description": "outline Button hover: bg-accent dark:bg-input/50",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.input-50}",
+            "Light": "{Brand.light.accent}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.accent}"
+    },
+    "button-radius": {
+      "$description": "The corner of a button. 999 is a pill.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.button-radius}",
+            "Light": "{Brand.button-radius}"
+          }
+        }
+      },
+      "$type": "dimension",
+      "$value": "{Brand.button-radius}"
+    },
+    "card": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.card}",
+            "Light": "{Base.white}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.white}"
+    },
+    "card-foreground": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.foreground}",
+            "Light": "{Brand.light.foreground}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.foreground}"
+    },
+    "chart-1": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.chart-1}",
+            "Light": "{Brand.light.chart-1}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.chart-1}"
+    },
+    "chart-2": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.emerald.600}",
+            "Light": "{Base.teal.710}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.teal.710}"
+    },
+    "chart-3": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.amber.510}",
+            "Light": "{Base.sky.700}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.sky.700}"
+    },
+    "chart-4": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.purple.400}",
+            "Light": "{Base.amber.500}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.amber.500}"
+    },
+    "chart-5": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.rose.500}",
+            "Light": "{Base.amber.510}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.amber.510}"
+    },
+    "destructive": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.red.400}",
+            "Light": "{Base.red.550}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.red.550}"
+    },
+    "destructive-10": {
+      "$description": "destructive/10 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.10000000149011612,
+              "colorSpace": "srgb",
+              "components": [1.0, 0.3921568691730499, 0.40392157435417175],
+              "hex": "#ff6467"
+            },
+            "Light": {
+              "alpha": 0.10000000149011612,
+              "colorSpace": "srgb",
+              "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+              "hex": "#c9000a"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.10000000149011612,
+        "colorSpace": "srgb",
+        "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+        "hex": "#c9000a"
+      }
+    },
+    "destructive-20": {
+      "$description": "destructive/20 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.20000000298023224,
+              "colorSpace": "srgb",
+              "components": [1.0, 0.3921568691730499, 0.40392157435417175],
+              "hex": "#ff6467"
+            },
+            "Light": {
+              "alpha": 0.20000000298023224,
+              "colorSpace": "srgb",
+              "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+              "hex": "#c9000a"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.20000000298023224,
+        "colorSpace": "srgb",
+        "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+        "hex": "#c9000a"
+      }
+    },
+    "destructive-30": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.30000001192092896,
+              "colorSpace": "srgb",
+              "components": [1.0, 0.3921568691730499, 0.40392157435417175],
+              "hex": "#ff6467"
+            },
+            "Light": {
+              "alpha": 0.30000001192092896,
+              "colorSpace": "srgb",
+              "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+              "hex": "#c9000a"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.30000001192092896,
+        "colorSpace": "srgb",
+        "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+        "hex": "#c9000a"
+      }
+    },
+    "destructive-40": {
+      "$description": "destructive/40 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.4000000059604645,
+              "colorSpace": "srgb",
+              "components": [1.0, 0.3921568691730499, 0.40392157435417175],
+              "hex": "#ff6467"
+            },
+            "Light": {
+              "alpha": 0.4000000059604645,
+              "colorSpace": "srgb",
+              "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+              "hex": "#c9000a"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.4000000059604645,
+        "colorSpace": "srgb",
+        "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+        "hex": "#c9000a"
+      }
+    },
+    "destructive-5": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.05000000074505806,
+              "colorSpace": "srgb",
+              "components": [1.0, 0.3921568691730499, 0.40392157435417175],
+              "hex": "#ff6467"
+            },
+            "Light": {
+              "alpha": 0.05000000074505806,
+              "colorSpace": "srgb",
+              "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+              "hex": "#c9000a"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.05000000074505806,
+        "colorSpace": "srgb",
+        "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+        "hex": "#c9000a"
+      }
+    },
+    "destructive-60": {
+      "$description": "destructive/60 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.6000000238418579,
+              "colorSpace": "srgb",
+              "components": [1.0, 0.3921568691730499, 0.40392157435417175],
+              "hex": "#ff6467"
+            },
+            "Light": {
+              "alpha": 0.6000000238418579,
+              "colorSpace": "srgb",
+              "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+              "hex": "#c9000a"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.6000000238418579,
+        "colorSpace": "srgb",
+        "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+        "hex": "#c9000a"
+      }
+    },
+    "destructive-90": {
+      "$description": "destructive/90 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.8999999761581421,
+              "colorSpace": "srgb",
+              "components": [1.0, 0.3921568691730499, 0.40392157435417175],
+              "hex": "#ff6467"
+            },
+            "Light": {
+              "alpha": 0.8999999761581421,
+              "colorSpace": "srgb",
+              "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+              "hex": "#c9000a"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.8999999761581421,
+        "colorSpace": "srgb",
+        "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+        "hex": "#c9000a"
+      }
+    },
+    "destructive-focus-bg": {
+      "$description": "destructive menu item focus: bg-destructive/10 dark:bg-destructive/20",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.red.400-a20}",
+            "Light": "{Base.red.500-a10}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.red.500-a10}"
+    },
+    "field-bg": {
+      "$description": "Input/Textarea/SelectTrigger/Checkbox/Radio: bg-transparent dark:bg-input/30",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.input-30}",
+            "Light": "{Brand.light.transparent}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.transparent}"
+    },
+    "field-hover-bg": {
+      "$description": "SelectTrigger hover: dark:hover:bg-input/50",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.input-50}",
+            "Light": "{Brand.light.transparent}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.transparent}"
+    },
+    "foreground": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.foreground}",
+            "Light": "{Brand.light.foreground}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.foreground}"
+    },
+    "foreground-60": {
+      "$description": "foreground/60 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.6000000238418579,
+              "colorSpace": "srgb",
+              "components": [0.9803921580314636, 0.9803921580314636, 0.9803921580314636],
+              "hex": "#fafafa"
+            },
+            "Light": {
+              "alpha": 0.6000000238418579,
+              "colorSpace": "srgb",
+              "components": [0.03921568766236305, 0.03921568766236305, 0.03921568766236305],
+              "hex": "#0a0a0a"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.6000000238418579,
+        "colorSpace": "srgb",
+        "components": [0.03921568766236305, 0.03921568766236305, 0.03921568766236305],
+        "hex": "#0a0a0a"
+      }
+    },
+    "ghost-hover-bg": {
+      "$description": "ghost Button hover: bg-accent dark:bg-accent/50",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.ghost-hover-bg}",
+            "Light": "{Brand.light.accent}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.accent}"
+    },
+    "heading-case": {
+      "$description": "original or upper: whether a page's title is in capitals.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.heading-case}",
+            "Light": "{Brand.heading-case}"
+          },
+          "type": "string"
+        }
+      },
+      "$value": "{Brand.heading-case}"
+    },
+    "heading-family": {
+      "$description": "The face of a page's title. A client's brand sets its own.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.heading-family}",
+            "Light": "{Brand.heading-family}"
+          },
+          "type": "string"
+        }
+      },
+      "$value": "{Brand.heading-family}"
+    },
+    "heading-weight": {
+      "$description": "The weight of a page's title.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.heading-weight}",
+            "Light": "{Brand.heading-weight}"
+          }
+        }
+      },
+      "$type": "number",
+      "$value": "{Brand.heading-weight}"
+    },
+    "input": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.input}",
+            "Light": "{Brand.light.border}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.border}"
+    },
+    "input-30": {
+      "$description": "input/30 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.input-30}",
+            "Light": {
+              "alpha": 0.30000001192092896,
+              "colorSpace": "srgb",
+              "components": [0.8980392217636108, 0.8980392217636108, 0.8980392217636108],
+              "hex": "#e5e5e5"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.30000001192092896,
+        "colorSpace": "srgb",
+        "components": [0.8980392217636108, 0.8980392217636108, 0.8980392217636108],
+        "hex": "#e5e5e5"
+      }
+    },
+    "input-50": {
+      "$description": "input/50 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.input-50}",
+            "Light": {
+              "alpha": 0.5,
+              "colorSpace": "srgb",
+              "components": [0.8980392217636108, 0.8980392217636108, 0.8980392217636108],
+              "hex": "#e5e5e5"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.5,
+        "colorSpace": "srgb",
+        "components": [0.8980392217636108, 0.8980392217636108, 0.8980392217636108],
+        "hex": "#e5e5e5"
+      }
+    },
+    "input-80": {
+      "$description": "input/80 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.input-80}",
+            "Light": {
+              "alpha": 0.800000011920929,
+              "colorSpace": "srgb",
+              "components": [0.8980392217636108, 0.8980392217636108, 0.8980392217636108],
+              "hex": "#e5e5e5"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.800000011920929,
+        "colorSpace": "srgb",
+        "components": [0.8980392217636108, 0.8980392217636108, 0.8980392217636108],
+        "hex": "#e5e5e5"
+      }
+    },
+    "kbd-tooltip-bg": {
+      "$description": "Kbd inside TooltipContent: bg-background/20 dark:bg-background/10",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.kbd-tooltip-bg}",
+            "Light": "{Brand.light.kbd-tooltip-bg}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.kbd-tooltip-bg}"
+    },
+    "kind-amber": {
+      "$description": "A colour for a kind of thing, such as a shift's kind. The same in light and dark.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.amber.530}",
+            "Light": "{Base.amber.530}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.amber.530}"
+    },
+    "kind-emerald": {
+      "$description": "A colour for a kind of thing, such as a shift's kind. The same in light and dark.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.emerald.700}",
+            "Light": "{Base.emerald.700}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.emerald.700}"
+    },
+    "kind-indigo": {
+      "$description": "A colour for a kind of thing, such as a shift's kind. The same in light and dark.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.indigo.500}",
+            "Light": "{Base.indigo.500}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.indigo.500}"
+    },
+    "kind-orange": {
+      "$description": "A colour for a kind of thing, such as a shift's kind. The same in light and dark.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.orange.510}",
+            "Light": "{Base.orange.510}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.orange.510}"
+    },
+    "kind-rose": {
+      "$description": "A colour for a kind of thing, such as a shift's kind. The same in light and dark.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.rose.510}",
+            "Light": "{Base.rose.510}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.rose.510}"
+    },
+    "kind-sky": {
+      "$description": "A colour for a kind of thing, such as a shift's kind. The same in light and dark.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.sky.600}",
+            "Light": "{Base.sky.600}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.sky.600}"
+    },
+    "kind-teal": {
+      "$description": "A colour for a kind of thing, such as a shift's kind. The same in light and dark.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.teal.700}",
+            "Light": "{Base.teal.700}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.teal.700}"
+    },
+    "kind-violet": {
+      "$description": "A colour for a kind of thing, such as a shift's kind. The same in light and dark.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.purple.500}",
+            "Light": "{Base.purple.500}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.purple.500}"
+    },
+    "map": {
+      "card": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.zinc.900}",
+              "Light": "{Base.white}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white}"
+      },
+      "cardShadow": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.black-a50-2}",
+              "Light": "{Base.zinc.900-a16-1}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.zinc.900-a16-1}"
+      },
+      "labelRoad": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.zinc.520}",
+              "Light": "{Base.zinc.510}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.zinc.510}"
+      },
+      "labelSuburb": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.zinc.420}",
+              "Light": "{Base.zinc.500}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.zinc.500}"
+      },
+      "land": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.zinc.910}",
+              "Light": "{Base.zinc.210}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.zinc.210}"
+      },
+      "landClear": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.zinc.910-a0}",
+              "Light": "{Base.zinc.210-a0}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.zinc.210-a0}"
+      },
+      "landVeil": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.zinc.910-a90-2}",
+              "Light": "{Base.zinc.210-a90-2}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.zinc.210-a90-2}"
+      },
+      "park": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.green.910}",
+              "Light": "{Base.green.300}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.green.300}"
+      },
+      "pin": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.zinc.830}",
+              "Light": "{Base.white}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white}"
+      },
+      "pinDone": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.zinc.710}",
+              "Light": "{Base.zinc.620}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.zinc.620}"
+      },
+      "pinDoneInk": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.zinc.310}",
+              "Light": "{Base.white}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white}"
+      },
+      "pinInk": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.grey.50}",
+              "Light": "{Base.zinc.900}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.zinc.900}"
+      },
+      "rail": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.zinc.700}",
+              "Light": "{Base.zinc.410}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.zinc.410}"
+      },
+      "road": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.zinc.820}",
+              "Light": "{Base.white}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white}"
+      },
+      "roadCasing": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.zinc.920}",
+              "Light": "{Base.zinc.300}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.zinc.300}"
+      },
+      "roadMinor": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.zinc.810}",
+              "Light": "{Base.zinc.50}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.zinc.50}"
+      },
+      "route": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.native.primary}",
+              "Light": "{Theme.native.primary}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.native.primary}"
+      },
+      "routeCasing": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.native.onPrimary}",
+              "Light": "{Theme.native.onPrimary}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.native.onPrimary}"
+      },
+      "routeDriven": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.zinc.610}",
+              "Light": "{Base.zinc.530}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.zinc.530}"
+      },
+      "vanHalo": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": {
+                "alpha": 0.2800000011920929,
+                "colorSpace": "srgb",
+                "components": [0.8980392217636108, 0.8980392217636108, 0.8980392217636108],
+                "hex": "#e5e5e5"
+              },
+              "Light": {
+                "alpha": 0.30000001192092896,
+                "colorSpace": "srgb",
+                "components": [0.09019608050584793, 0.09019608050584793, 0.09019608050584793],
+                "hex": "#171717"
+              }
+            }
+          }
+        },
+        "$type": "color",
+        "$value": {
+          "alpha": 0.30000001192092896,
+          "colorSpace": "srgb",
+          "components": [0.09019608050584793, 0.09019608050584793, 0.09019608050584793],
+          "hex": "#171717"
+        }
+      },
+      "water": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.sky.900}",
+              "Light": "{Base.sky.300}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.sky.300}"
+      }
+    },
+    "muted": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.muted}",
+            "Light": "{Brand.light.muted}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.muted}"
+    },
+    "muted-30": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.30000001192092896,
+              "colorSpace": "srgb",
+              "components": [0.14901961386203766, 0.14901961386203766, 0.14901961386203766],
+              "hex": "#262626"
+            },
+            "Light": {
+              "alpha": 0.30000001192092896,
+              "colorSpace": "srgb",
+              "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+              "hex": "#f5f5f5"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.30000001192092896,
+        "colorSpace": "srgb",
+        "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+        "hex": "#f5f5f5"
+      }
+    },
+    "muted-40": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.4000000059604645,
+              "colorSpace": "srgb",
+              "components": [0.14901961386203766, 0.14901961386203766, 0.14901961386203766],
+              "hex": "#262626"
+            },
+            "Light": {
+              "alpha": 0.4000000059604645,
+              "colorSpace": "srgb",
+              "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+              "hex": "#f5f5f5"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.4000000059604645,
+        "colorSpace": "srgb",
+        "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+        "hex": "#f5f5f5"
+      }
+    },
+    "muted-50": {
+      "$description": "muted/50 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.5,
+              "colorSpace": "srgb",
+              "components": [0.14901961386203766, 0.14901961386203766, 0.14901961386203766],
+              "hex": "#262626"
+            },
+            "Light": {
+              "alpha": 0.5,
+              "colorSpace": "srgb",
+              "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+              "hex": "#f5f5f5"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.5,
+        "colorSpace": "srgb",
+        "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+        "hex": "#f5f5f5"
+      }
+    },
+    "muted-60": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.6000000238418579,
+              "colorSpace": "srgb",
+              "components": [0.14901961386203766, 0.14901961386203766, 0.14901961386203766],
+              "hex": "#262626"
+            },
+            "Light": {
+              "alpha": 0.6000000238418579,
+              "colorSpace": "srgb",
+              "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+              "hex": "#f5f5f5"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.6000000238418579,
+        "colorSpace": "srgb",
+        "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+        "hex": "#f5f5f5"
+      }
+    },
+    "muted-foreground": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.muted-foreground}",
+            "Light": "{Brand.light.muted-foreground}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.muted-foreground}"
+    },
+    "native": {
+      "background": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.background}",
+              "Light": "{Theme.background}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.background}"
+      },
+      "border": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.border}",
+              "Light": "{Theme.border}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.border}"
+      },
+      "buttonBorder": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Brand.dark.native.buttonBorder}",
+              "Light": "{Brand.light.native.buttonBorder}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Brand.light.native.buttonBorder}"
+      },
+      "chrome": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.topbar}",
+              "Light": "{Theme.topbar}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.topbar}"
+      },
+      "chromeBorder": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Brand.dark.native.chromeBorder}",
+              "Light": "{Brand.light.native.chromeBorder}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Brand.light.native.chromeBorder}"
+      },
+      "chromeCurrent": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.slice-current}",
+              "Light": "{Theme.slice-current}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.slice-current}"
+      },
+      "chromeMuted": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.topbar-muted-foreground}",
+              "Light": "{Theme.topbar-muted-foreground}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.topbar-muted-foreground}"
+      },
+      "chromeText": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.topbar-foreground}",
+              "Light": "{Theme.topbar-foreground}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.topbar-foreground}"
+      },
+      "codeBackground": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.white}",
+              "Light": "{Theme.white}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.white}"
+      },
+      "danger": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.destructive}",
+              "Light": "{Theme.destructive}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.destructive}"
+      },
+      "dangerSurface": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.red.800}",
+              "Light": "{Base.red.100}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.red.100}"
+      },
+      "dangerText": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.red.300}",
+              "Light": "{Base.red.600}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.red.600}"
+      },
+      "info": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.sky.500}",
+              "Light": "{Base.sky.500}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.sky.500}"
+      },
+      "muted": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.muted-foreground}",
+              "Light": "{Theme.muted-foreground}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.muted-foreground}"
+      },
+      "onImage": {
+        "$description": "Words and marks over a picture: light in every theme.",
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.white}",
+              "Light": "{Base.white}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white}"
+      },
+      "onPrimary": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.primary-foreground}",
+              "Light": "{Theme.primary-foreground}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.primary-foreground}"
+      },
+      "primary": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.primary}",
+              "Light": "{Theme.primary}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.primary}"
+      },
+      "primaryText": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Brand.dark.native.primaryText}",
+              "Light": "{Brand.light.native.primaryText}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Brand.light.native.primaryText}"
+      },
+      "scrim": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.black-a60}",
+              "Light": "{Base.black-a30-2}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.black-a30-2}"
+      },
+      "success": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.success}",
+              "Light": "{Theme.success}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.success}"
+      },
+      "successSurface": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.green.900}",
+              "Light": "{Base.green.200}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.green.200}"
+      },
+      "surface": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Brand.dark.native.surface}",
+              "Light": "{Brand.light.native.surface}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Brand.light.native.surface}"
+      },
+      "text": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.foreground}",
+              "Light": "{Theme.foreground}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.foreground}"
+      },
+      "transparent": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Theme.transparent}",
+              "Light": "{Theme.transparent}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Theme.transparent}"
+      },
+      "warning": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.amber.520}",
+              "Light": "{Base.amber.520}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.amber.520}"
+      }
+    },
+    "overlay": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.black-a50-2}",
+            "Light": "{Base.black-a50-2}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.black-a50-2}"
+    },
+    "popover": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.popover}",
+            "Light": "{Base.white}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.white}"
+    },
+    "popover-foreground": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.foreground}",
+            "Light": "{Brand.light.foreground}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.foreground}"
+    },
+    "primary": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.primary}",
+            "Light": "{Brand.light.primary}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.primary}"
+    },
+    "primary-90": {
+      "$description": "primary/90 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.8999999761581421,
+              "colorSpace": "srgb",
+              "components": [0.8980392217636108, 0.8980392217636108, 0.8980392217636108],
+              "hex": "#e5e5e5"
+            },
+            "Light": {
+              "alpha": 0.8999999761581421,
+              "colorSpace": "srgb",
+              "components": [0.09019608050584793, 0.09019608050584793, 0.09019608050584793],
+              "hex": "#171717"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.8999999761581421,
+        "colorSpace": "srgb",
+        "components": [0.09019608050584793, 0.09019608050584793, 0.09019608050584793],
+        "hex": "#171717"
+      }
+    },
+    "primary-foreground": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.primary-foreground}",
+            "Light": "{Brand.light.primary-foreground}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.primary-foreground}"
+    },
+    "primary-foreground-20": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.20000000298023224,
+              "colorSpace": "srgb",
+              "components": [0.09019608050584793, 0.09019608050584793, 0.09019608050584793],
+              "hex": "#171717"
+            },
+            "Light": {
+              "alpha": 0.20000000298023224,
+              "colorSpace": "srgb",
+              "components": [0.9803921580314636, 0.9803921580314636, 0.9803921580314636],
+              "hex": "#fafafa"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.20000000298023224,
+        "colorSpace": "srgb",
+        "components": [0.9803921580314636, 0.9803921580314636, 0.9803921580314636],
+        "hex": "#fafafa"
+      }
+    },
+    "primary-ink": {
+      "$description": "The brand colour as words or a thin mark on the page (a link, a radio dot). A theme whose brand colour is too light for words on white sets a dark value here.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.primary-ink}",
+            "Light": "{Brand.light.primary-ink}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.primary-ink}"
+    },
+    "ring": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.ring}",
+            "Light": "{Brand.light.ring}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.ring}"
+    },
+    "ring-50": {
+      "$description": "ring/50 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.5,
+              "colorSpace": "srgb",
+              "components": [0.45098039507865906, 0.45098039507865906, 0.45098039507865906],
+              "hex": "#737373"
+            },
+            "Light": "{Brand.light.ring-50}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.ring-50}"
+    },
+    "ring-destructive": {
+      "$description": "aria-invalid ring / destructive focus ring (dark: /40)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.red.400-a40}",
+            "Light": "{Base.red.500-a20}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.red.500-a20}"
+    },
+    "secondary": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.secondary}",
+            "Light": "{Brand.light.secondary}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.secondary}"
+    },
+    "secondary-80": {
+      "$description": "secondary/80 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.800000011920929,
+              "colorSpace": "srgb",
+              "components": [0.14901961386203766, 0.14901961386203766, 0.14901961386203766],
+              "hex": "#262626"
+            },
+            "Light": {
+              "alpha": 0.800000011920929,
+              "colorSpace": "srgb",
+              "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+              "hex": "#f5f5f5"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.800000011920929,
+        "colorSpace": "srgb",
+        "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+        "hex": "#f5f5f5"
+      }
+    },
+    "secondary-90": {
+      "$description": "secondary/90 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.8999999761581421,
+              "colorSpace": "srgb",
+              "components": [0.14901961386203766, 0.14901961386203766, 0.14901961386203766],
+              "hex": "#262626"
+            },
+            "Light": {
+              "alpha": 0.8999999761581421,
+              "colorSpace": "srgb",
+              "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+              "hex": "#f5f5f5"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.8999999761581421,
+        "colorSpace": "srgb",
+        "components": [0.9607843160629272, 0.9607843160629272, 0.9607843160629272],
+        "hex": "#f5f5f5"
+      }
+    },
+    "secondary-foreground": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.foreground}",
+            "Light": "{Brand.light.secondary-foreground}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.secondary-foreground}"
+    },
+    "sidebar": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.sidebar}",
+            "Light": "{Brand.light.sidebar}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.sidebar}"
+    },
+    "sidebar-accent": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.sidebar-accent}",
+            "Light": "{Brand.light.sidebar-accent}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.sidebar-accent}"
+    },
+    "sidebar-accent-foreground": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.sidebar-foreground}",
+            "Light": "{Brand.light.sidebar-accent-foreground}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.sidebar-accent-foreground}"
+    },
+    "sidebar-border": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.white-a10-2}",
+            "Light": "{Brand.light.sidebar-border}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.sidebar-border}"
+    },
+    "sidebar-current": {
+      "$description": "The bar beside the open place in the sidebar. Clear in the default theme.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.sidebar-current}",
+            "Light": "{Brand.light.sidebar-current}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.sidebar-current}"
+    },
+    "sidebar-foreground": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.sidebar-foreground}",
+            "Light": "{Brand.light.sidebar-foreground}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.sidebar-foreground}"
+    },
+    "sidebar-foreground-70": {
+      "$description": "sidebar-foreground/70 (Tailwind opacity modifier)",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": {
+              "alpha": 0.699999988079071,
+              "colorSpace": "srgb",
+              "components": [0.9803921580314636, 0.9803921580314636, 0.9803921580314636],
+              "hex": "#fafafa"
+            },
+            "Light": {
+              "alpha": 0.699999988079071,
+              "colorSpace": "srgb",
+              "components": [0.03921568766236305, 0.03921568766236305, 0.03921568766236305],
+              "hex": "#0a0a0a"
+            }
+          }
+        }
+      },
+      "$type": "color",
+      "$value": {
+        "alpha": 0.699999988079071,
+        "colorSpace": "srgb",
+        "components": [0.03921568766236305, 0.03921568766236305, 0.03921568766236305],
+        "hex": "#0a0a0a"
+      }
+    },
+    "sidebar-primary": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.sidebar-primary}",
+            "Light": "{Brand.light.primary}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.primary}"
+    },
+    "sidebar-primary-foreground": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.light.primary-foreground}",
+            "Light": "{Brand.light.primary-foreground}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.primary-foreground}"
+    },
+    "sidebar-ring": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.ring}",
+            "Light": "{Brand.light.sidebar-ring}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.sidebar-ring}"
+    },
+    "slice-current": {
+      "$description": "The line under the open slice.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.slice-current}",
+            "Light": "{Brand.light.slice-current}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.slice-current}"
+    },
+    "success": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.green.500}",
+            "Light": "{Base.green.600}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.green.600}"
+    },
+    "switch-thumb-off": {
+      "$description": "Switch thumb unchecked",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.foreground}",
+            "Light": "{Brand.light.background}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.background}"
+    },
+    "switch-thumb-on": {
+      "$description": "Switch thumb checked",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.primary-foreground}",
+            "Light": "{Brand.light.switch-thumb-on}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.switch-thumb-on}"
+    },
+    "switch-track-off": {
+      "$description": "Switch unchecked: bg-input dark:bg-input/80",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.input-80}",
+            "Light": "{Brand.light.border}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.border}"
+    },
+    "tabs-trigger-active-bg": {
+      "$description": "TabsTrigger active: bg-background dark:bg-input/30",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.input-30}",
+            "Light": "{Brand.light.background}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.background}"
+    },
+    "tabs-trigger-active-border": {
+      "$description": "TabsTrigger active: dark:border-input",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.input}",
+            "Light": "{Brand.light.transparent}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.transparent}"
+    },
+    "tabs-trigger-fg": {
+      "$description": "TabsTrigger: text-foreground/60 dark:text-muted-foreground",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.muted-foreground}",
+            "Light": "{Brand.light.tabs-trigger-fg}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.tabs-trigger-fg}"
+    },
+    "topbar": {
+      "$description": "The top bar. A theme with a dark frame sets it and the topbar-* variables.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.topbar}",
+            "Light": "{Brand.light.topbar}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.topbar}"
+    },
+    "topbar-border": {
+      "$description": "The line under the top bar.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.white-a10-2}",
+            "Light": "{Brand.light.sidebar-border}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.sidebar-border}"
+    },
+    "topbar-field": {
+      "$description": "The search box on the top bar.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.topbar-field}",
+            "Light": "{Brand.light.topbar-field}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.topbar-field}"
+    },
+    "topbar-field-border": {
+      "$description": "The edge of the search box on the top bar.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.topbar-field-border}",
+            "Light": "{Brand.light.topbar-field-border}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.topbar-field-border}"
+    },
+    "topbar-foreground": {
+      "$description": "Words and icons on the top bar.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.sidebar-foreground}",
+            "Light": "{Brand.light.sidebar-foreground}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.sidebar-foreground}"
+    },
+    "topbar-muted": {
+      "$description": "A quiet fill on the top bar: a key hint, the initials behind a name.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.sidebar-accent}",
+            "Light": "{Brand.light.sidebar-accent}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.sidebar-accent}"
+    },
+    "topbar-muted-foreground": {
+      "$description": "Quiet words on the top bar: a slice that is not open, the search hint.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.topbar-muted-foreground}",
+            "Light": "{Brand.light.topbar-muted-foreground}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.topbar-muted-foreground}"
+    },
+    "topbar-primary": {
+      "$description": "A count on the top bar.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.topbar-primary}",
+            "Light": "{Brand.light.sidebar-accent-foreground}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.sidebar-accent-foreground}"
+    },
+    "topbar-primary-foreground": {
+      "$description": "The number in a count on the top bar.",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.sidebar}",
+            "Light": "{Brand.light.sidebar}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.sidebar}"
+    },
+    "transparent": {
+      "$description": "transparent",
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.transparent}",
+            "Light": "{Brand.light.transparent}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.transparent}"
+    },
+    "warning-bg": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.warning-bg}",
+            "Light": "{Brand.light.warning-bg}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.warning-bg}"
+    },
+    "warning-border": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.warning-border}",
+            "Light": "{Brand.light.warning-border}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.warning-border}"
+    },
+    "warning-foreground": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Brand.dark.warning-foreground}",
+            "Light": "{Brand.light.warning-foreground}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Brand.light.warning-foreground}"
+    },
+    "white": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Dark": "{Base.white}",
+            "Light": "{Base.white}"
+          }
+        }
+      },
+      "$type": "color",
+      "$value": "{Base.white}"
+    }
+  }
+}

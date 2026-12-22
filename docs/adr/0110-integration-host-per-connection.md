@@ -98,3 +98,9 @@ without real accounts.
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-15 (stage 73 step 9, ADR 1314)
+
+There is no Durable Object per connection any more: the connections process's `ConnectionHost`
+does its work over rows in the client's schema, one connection at a time under its advisory lock,
+and a bound resource is no longer a facet with its own storage ([ADR 1314](1314-connections-on-aws-as-built.md)).

@@ -100,3 +100,7 @@ List every object in the field registry (core objects and extension objects) wit
 | `objects[].parties.roles` | array of object | yes |   |   |
 | `objects[].parties.roles[].value` | string | yes |   |   |
 | `objects[].parties.roles[].label` | string | yes |   |   |
+| `objects[].located` | object or null | yes |   |   |
+| `objects[].located.field` | string | yes |   |   |
+| `objects[].located.via` | string or null | yes |   |   |
+| `objects[].located.viaObject` | string or null | yes |   |   |

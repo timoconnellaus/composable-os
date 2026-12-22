@@ -693,12 +693,15 @@ class SchemaUnits {
     this.#lock = options.testing?.withoutLock ? [] : [{ sql: LOCK, parameters: [this.#schema] }];
   }
 
-  /** A read: one statement in a READ ONLY transaction with the path set. */
-  async read(statement: Statement): Promise<QueryResult> {
+  /**
+   * A read: one statement in a READ ONLY transaction with the path set, after any
+   * transaction-local settings the read asks for (`readWithSettings`).
+   */
+  async read(statement: Statement, settings: readonly Statement[] = []): Promise<QueryResult> {
     const [result] = await runUnit(
       this.#connection,
       this.#schema,
-      [this.#settings],
+      [this.#settings, ...settings],
       [statement],
       READ_START,
     );
@@ -906,6 +909,27 @@ export function createPostgresCrmDb(options: PostgresCrmDbOptions): CrmDb {
       },
       size: () => units.size(),
       readOnly: () => twin,
+      // A read, so the read-only twin runs it too: the unit is READ ONLY either way.
+      async readWithSettings<R>(
+        settings: Readonly<Record<string, string>>,
+        compiled: CompiledQuery,
+      ): Promise<R[]> {
+        const names = Object.keys(settings);
+        const calls = names.map((_, i) => `set_config($${2 * i + 1}, $${2 * i + 2}, true)`);
+        const prologue: Statement[] = names.length
+          ? [
+              {
+                sql: `SELECT ${calls.join(", ")}`,
+                parameters: names.flatMap((name) => [name, settings[name] ?? ""]),
+              },
+            ]
+          : [];
+        const result = await units.read(
+          { sql: placeholdersOf(compiled.sql), parameters: compiled.parameters },
+          prologue,
+        );
+        return (result.rows ?? []) as R[];
+      },
     };
     places.set(query, place).set(handle, place);
     return reaches(handle, identity);
@@ -918,14 +942,32 @@ export function createPostgresCrmDb(options: PostgresCrmDbOptions): CrmDb {
 // The database and its schemas.
 
 /**
- * Makes a database ready for the handle, once (idempotent): the shared extensions schema, and the
- * connecting role's default path set to an empty schema, so a statement that missed setting its
- * path finds no table (fail closed). Takes effect for sessions opened after it.
+ * pgvector in the extensions schema, when the server has it and it is not there yet (stage 71,
+ * migration 1760). Creating it needs a superuser (pgvector is not a trusted extension): a role
+ * that is not one leaves it to the server's own setup (the box's image, stage 70), with a notice.
+ */
+export const VECTOR_EXTENSION_SQL = `DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_available_extensions WHERE name = 'vector')
+    AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_extension WHERE extname = 'vector') THEN
+    CREATE EXTENSION vector WITH SCHEMA ${EXTENSIONS_SCHEMA};
+  END IF;
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'pgvector is not installed: only a superuser can create it';
+END
+$$`;
+
+/**
+ * Makes a database ready for the handle, once (idempotent): the shared extensions schema (with
+ * pgvector where the server has it), and the connecting role's default path set to an empty
+ * schema, so a statement that missed setting its path finds no table (fail closed). Takes effect
+ * for sessions opened after it.
  */
 export async function prepareDatabase(connection: PostgresConnection): Promise<void> {
   const client = await connection.connect();
   try {
     await client.query(`CREATE SCHEMA IF NOT EXISTS ${EXTENSIONS_SCHEMA}`);
+    await client.query(VECTOR_EXTENSION_SQL);
     await client.query(`CREATE SCHEMA IF NOT EXISTS ${EMPTY_SCHEMA}`);
     await client.query(`ALTER ROLE CURRENT_USER SET search_path TO ${EMPTY_SCHEMA}`);
   } finally {

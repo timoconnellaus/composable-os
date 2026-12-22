@@ -174,6 +174,16 @@ export interface ClientMenu {
   recordTabs?: Record<string, { key: string; label: string }[]>;
 }
 
+/**
+ * The themes a product's staff apps may wear (ADR 1041 as amended 2026-12-11): the same list as
+ * `PRODUCT_THEMES` in `@composable-os/products` (which this package cannot import: a test holds
+ * the two equal). Modes of the library's Brand that belong to a product, never a client's own.
+ */
+export const CLIENT_PRODUCT_THEMES = ["Gym", "Tradies"] as const;
+
+/** One of the product themes. */
+export type ClientProductTheme = (typeof CLIENT_PRODUCT_THEMES)[number];
+
 export interface ClientProductDefinition {
   /** The company's product, lowercase: names its Workers (`<id>-web`) and the repo. */
   id: string;
@@ -199,6 +209,20 @@ export interface ClientProductDefinition {
    */
   menu?: ClientMenu;
   /**
+   * The theme its staff apps wear, web and phone (ADR 1041 as amended 2026-12-11): one of
+   * `CLIENT_PRODUCT_THEMES`. `cos product copy` writes the copied product's. On the web the host
+   * wears a bespoke product's (it is pinned with the menu); on the phone `cos client generate`
+   * names it in the app's `brand.ts`, over `mobile.app.colours`. Left out: the default look on
+   * the web, and the app's own colours on the phone. Never the client's own brand.
+   */
+  theme?: ClientProductTheme;
+  /**
+   * Whether the business has Build (ADR 1420): the Build link, the page and the builder. Read
+   * with `menu`, as part of a bespoke product: `cos product copy` writes `false` when the copied
+   * product turns it off, and `true` or leaving it out turns it on. Without `menu` it is not read.
+   */
+  build?: boolean;
+  /**
    * The web app, if the repo has one: its folder, its Worker's name, its hostname (else
    * workers.dev) and where its generated client is (default `src/client`).
    */
@@ -212,12 +236,6 @@ export interface ClientProductDefinition {
      * adopted site does today, and `cos deploy` only checks it; its wrangler config binds HOST.
      */
     deploy?: "cos" | "own";
-    /**
-     * The web app's routes that reach the host, for the edge rate-limit rule `cos` prints (so it
-     * names only those): the sign-in route (default `/auth/`) and the operation route
-     * (`operationRoute`, default `/api/v1/op/`).
-     */
-    routes?: { signIn?: string; operations?: string };
   };
   /**
    * The mobile app, if the repo has one: its folder, where its generated client is, and the pack
@@ -631,13 +649,16 @@ export function clientLocation(
  * `cos deploy` says which are missing. `{}` installs a gatekeeper with its defaults.
  */
 export interface GatekeeperSettings {
-  /** Outbound email through Cloudflare Email Service (packages/gatekeeper-email-send). */
+  /** Outbound email through Amazon SES (packages/gatekeeper-email-send, stage 71). */
   "email-send"?: {
     /** Domains mail may be sent from, comma separated (`gym.example`). */
     ALLOWED_SENDER_DOMAINS?: string;
     /** The org's own domains, comma separated: mail to them is internal. */
     INTERNAL_DOMAINS?: string;
-    /** The `send_email` binding's limits (Cloudflare Email Service). */
+    /**
+     * Limits for a Cloudflare deploy's mail binding. The gatekeeper has sent through SES since
+     * stage 71 and has no such binding; stage 97 deletes this with the Cloudflare deploy.
+     */
     sendEmail?: {
       allowedSenderAddresses?: string[];
       destinationAddress?: string;
@@ -855,6 +876,17 @@ export function defineClientProduct(definition: ClientProductDefinition): Client
   for (const pack of definition.packs) if (!NAME.test(pack)) fail(`pack ${pack} is not an id`);
   if (new Set(definition.packs).size !== definition.packs.length) fail("a pack is listed twice");
   if (definition.web && !NAME.test(definition.web.worker)) fail("web.worker must be a Worker name");
+  if (
+    definition.theme !== undefined &&
+    !(CLIENT_PRODUCT_THEMES as readonly string[]).includes(definition.theme)
+  ) {
+    fail(
+      `theme is a product theme (${CLIENT_PRODUCT_THEMES.join(", ")}), never a client's own brand`,
+    );
+  }
+  if (definition.build !== undefined && typeof definition.build !== "boolean") {
+    fail("build is true or false");
+  }
   if (definition.menu !== undefined) {
     // Its shape only: cos deploy holds it to the release's packs and the own extensions.
     const { places, menus } = definition.menu as Partial<ClientMenu>;

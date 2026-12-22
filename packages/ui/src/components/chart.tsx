@@ -46,7 +46,7 @@ function ChartContainer({
         data-slot="chart"
         data-chart={chartId}
         className={cn(
-          "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
+          "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
           className,
         )}
         {...props}
@@ -145,8 +145,9 @@ function ChartTooltipContent({
 
   return (
     <div
+      data-slot="chart-tooltip"
       className={cn(
-        "grid min-w-[8rem] items-start gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl",
+        "grid min-w-[8rem] items-start gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs shadow-xl",
         className,
       )}
     >
@@ -191,7 +192,7 @@ function ChartTooltipContent({
                   )}
                   <div
                     className={cn(
-                      "flex flex-1 justify-between gap-3 leading-none",
+                      "flex flex-1 justify-between gap-3",
                       nestLabel ? "items-end" : "items-center",
                     )}
                   >
@@ -221,7 +222,10 @@ function ChartTooltipContent({
   );
 }
 
-const ChartLegend = RechartsPrimitive.Legend;
+/** The chart's key: its series in the chart's order (Recharts sorts them by name unless told not to). */
+function ChartLegend(props: React.ComponentProps<typeof RechartsPrimitive.Legend>) {
+  return <RechartsPrimitive.Legend itemSorter={null} {...props} />;
+}
 
 function ChartLegendContent({
   className,
@@ -233,13 +237,15 @@ function ChartLegendContent({
   className?: string;
   hideIcon?: boolean;
   payload?: readonly { value?: unknown; dataKey?: unknown; color?: string }[];
-  verticalAlign?: "top" | "bottom" | "middle";
+  // Recharts also has "middle", for a key beside the chart; the library draws the key above or below.
+  verticalAlign?: "top" | "bottom";
   nameKey?: string;
 }) {
   const { config } = useChart();
   if (!payload?.length) return null;
   return (
     <div
+      data-slot="chart-legend-content"
       className={cn(
         "flex flex-wrap items-center justify-center gap-x-4 gap-y-1",
         verticalAlign === "top" ? "pb-3" : "pt-3",

@@ -9,9 +9,10 @@
 // - Criterion 2 and 8 (three hats): one address holds a staff, a customer and a practitioner
 //   account; each cookie alone is its own hat, two together are refused, and ending the
 //   practitioner account ends its session at once and leaves the other two.
-import { env } from "cloudflare:workers";
+
 import { createCustomerAuth, customerIdentity, getPractitionerIdentity } from "@composable-os/auth";
 import { inviteCustomer, invoke } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ApiEnv, handleApi, handlePractitionerAuth } from "../src/server/http/api.ts";
 import { handleBound } from "../src/server/http/bound.ts";

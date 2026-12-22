@@ -25,10 +25,10 @@ import {
   SINGLE_CLIENT_SCHEMA,
 } from "@composable-os/release";
 import { postgresDeployment } from "@composable-os/release/postgres-database";
-import { runner } from "./runner.ts";
+import { type RunnerBinding, runner } from "./runner.ts";
 
 export interface UpdaterEnv {
-  RUNNER?: Fetcher;
+  RUNNER?: RunnerBinding;
   COS_RELEASE_VERSION?: string;
   COS_RELEASE_REPO?: string;
   COS_ACCOUNT_ID?: string;

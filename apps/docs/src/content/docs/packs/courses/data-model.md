@@ -194,6 +194,14 @@ A course of lessons a studio sells: its outline, price, trailer and cover.
           "plans": "courses.plan",
           "covers": "all"
         }
+      },
+      {
+        "kind": "subscription",
+        "options": {
+          "plans": "memberships.plan",
+          "where": "includesOnline",
+          "covers": "all"
+        }
       }
     ]
   }

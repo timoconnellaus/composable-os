@@ -13,8 +13,24 @@
     "me.agreements.due",
     "me.agreements.accept"
   ],
-  "files": ["timetable.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "web-agree", "ui-select", "ui-field", "ui-empty-state"],
+  "files": [
+    "timetable.tsx",
+    "timetable-view.tsx",
+    "my-bookings.tsx",
+    "my-bookings-view.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-button",
+    "web-agree",
+    "ui-select",
+    "ui-field",
+    "ui-empty-state",
+    "ui-at-width",
+    "ui-dialog",
+    "ui-page-layout",
+    "ui-queue"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"

@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add ui-select` |
 | Files | `select.tsx`, `LICENSE` |
-| Depends on | [ui-utils](/reference/blocks/ui-utils/) |
+| Depends on | [ui-field](/reference/blocks/ui-field/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | `lucide-react`, `radix-ui` |
 
 ## Operations it calls

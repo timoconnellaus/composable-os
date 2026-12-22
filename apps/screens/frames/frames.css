@@ -1,0 +1,37 @@
+/* The frames check's page (design/tools/frames.mjs, stage 96): packages/ui's own theme, with no
+   client template over it, and over it the library's Brand and Theme modes (design/tokens), so a
+   frame is drawn in the brand and theme it is designed in: data-brand and data-theme on the
+   document, and .dark for a dark frame. The code has one brand of its own (design/tokens/README.md). */
+@import "../../../packages/ui/src/styles/globals.css";
+@import "../../../design/tokens/tokens.css";
+
+@source "../../../packages/ui/src";
+@source "../../../apps/app/src/components";
+@source "../../../packs";
+@source "../waiting";
+
+html,
+body {
+  margin: 0;
+  background: var(--background);
+}
+
+/* A native screen names the theme's font, "Inter" (native-base/theme.ts), drawn here from the same
+   variable file the web screens use. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+
+/* No caret blinking and no transitions in a check. */
+*,
+*::before,
+*::after {
+  transition: none;
+  animation: none;
+  caret-color: transparent;
+}

@@ -12,7 +12,6 @@
 // Clocks: a tool's own calls read the real clock, so the day that is ticked is today in the
 // business's zone; the minute cron is run with an explicit clock.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type ExtensionHost,
@@ -23,6 +22,7 @@ import {
   toOperationError,
 } from "@composable-os/core";
 import { flag, jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";

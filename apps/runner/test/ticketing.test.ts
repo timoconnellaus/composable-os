@@ -10,8 +10,6 @@
 // (check-in) and 8 (isolation). Criterion 9 (public reads) needs a host rule that does not exist
 // yet: see the stage's build notes.
 
-import { introspectWorkflow } from "cloudflare:test";
-import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
   type AnyOperation,
@@ -30,7 +28,8 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { catalogue, flag, jsonColumn, tableColumns } from "@composable-os/db";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { env } from "@composable-os/db/testing/env";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eventTimeText, ticketingAutomations } from "../../../packs/ticketing/automations.ts";
 import {
   createTicketingHooks,
@@ -42,13 +41,16 @@ import {
   type TicketingClient,
 } from "../../../packs/ticketing/client/index.ts";
 import { runZonedDateRelative } from "../src/automations/schedule.ts";
+import { fakeProviderStub } from "../src/connections/modules/fake.ts";
 import { listedPacks } from "../src/extensions/shipped-list.ts";
-import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { runWorkflows, setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { connectFake } from "./fake-connection.ts";
 import { createAdmin, db, host, newCustomer, run, unique } from "./helpers.ts";
+import { fastEngines, waitWithJobs } from "./jobs.ts";
 import { packFiles } from "./pack-files.ts";
 
 const files = packFiles("ticketing");
@@ -69,9 +71,7 @@ const shippedHost: ExtensionHost = {
 };
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 const RETURN = "https://gym.test/thanks";
 const EVENT = "ticketing.event";
 const TICKET_TYPE = "ticketing.tickettype";
@@ -187,7 +187,7 @@ async function orderState(id: string): Promise<{ state: string; paid: number; ba
 }
 
 async function waitForState(id: string, state: string) {
-  await vi.waitFor(async () => expect((await orderState(id)).state).toBe(state), {
+  await waitWithJobs(async () => expect((await orderState(id)).state).toBe(state), {
     timeout: 20_000,
   });
 }
@@ -368,7 +368,7 @@ describe("buying (criterion 2)", () => {
     );
     expect(grants).toEqual([{ created_at: paidAt?.entered_at }]);
     // The buyer got one email.
-    await vi.waitFor(async () => expect(await emailsTo(email)).toHaveLength(1), {
+    await waitWithJobs(async () => expect(await emailsTo(email)).toHaveLength(1), {
       timeout: 15_000,
     });
   });
@@ -1049,7 +1049,7 @@ describe("paying by deposit (criterion 6a)", () => {
 
     // The rest in two parts.
     await checkoutAndPay(now, as(buyer.principal), 30000);
-    await vi.waitFor(async () => expect((await orderState(order.id)).paid).toBe(50000), {
+    await waitWithJobs(async () => expect((await orderState(order.id)).paid).toBe(50000), {
       timeout: 20_000,
     });
     expect((await orderState(order.id)).state).toBe("part_paid");
@@ -1767,7 +1767,7 @@ describe("tax at checkout on tickets (stage 42 criteria 12a, 12b and 12c)", () =
     ] as const) {
       const checkout = await openCheckout(order, as(buyer.principal), amount);
       expect((await payFrom(checkout.url, country)).status).toBe(303);
-      await vi.waitFor(async () => expect((await orderState(order.id)).paid).toBe(paidSoFar), {
+      await waitWithJobs(async () => expect((await orderState(order.id)).paid).toBe(paidSoFar), {
         timeout: 20_000,
       });
     }
@@ -1809,7 +1809,7 @@ describe("tax at checkout on tickets (stage 42 criteria 12a, 12b and 12c)", () =
     ] as const) {
       const checkout = await openCheckout(order, as(buyer.principal), amount);
       await payFrom(checkout.url, "AU");
-      await vi.waitFor(async () => expect((await orderState(order.id)).paid).toBe(paidSoFar), {
+      await waitWithJobs(async () => expect((await orderState(order.id)).paid).toBe(paidSoFar), {
         timeout: 20_000,
       });
     }
@@ -1829,7 +1829,7 @@ describe("tax at checkout on tickets (stage 42 criteria 12a, 12b and 12c)", () =
     for (const refund of asked.refunds) {
       await run("approval.approve", { actionIds: [refund.pendingActionId] }, staff(admin));
     }
-    await vi.waitFor(
+    await waitWithJobs(
       async () => {
         const row = await rawSql.first<{ refunded: number }>(
           "SELECT refunded FROM core_order WHERE id = ?",
@@ -1906,7 +1906,7 @@ describe("the event reminder (issue #257)", () => {
       await run<{ emails: { email: string }[] }>("person.get", { id: holder }, staff(admin))
     ).emails[0]?.email as string;
     expect(to).toBeTruthy();
-    await vi.waitFor(
+    await waitWithJobs(
       async () => {
         const sent = (
           await rawSql.all<{ status: string; routine: unknown; recipient_rule: string }>(
@@ -1939,11 +1939,7 @@ describe("a ticket re-pointed at another buyer's order (the fourth review, R4-T)
       .join("");
 
   it("a caller cannot write a ticket's order; one re-pointed outside the rules holds the buyer's email", async () => {
-    await using introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
-    await introspector.modifyAll(async (m) => {
-      await m.disableSleeps();
-      await m.disableRetryDelays();
-    });
+    await using _fast = fastEngines();
     await run("integration.setVendor", { vendor: "email-send", enabled: true }, staff(admin));
     const conn = await run<{ connection: { id: string } }>(
       "connection.create",
@@ -2025,7 +2021,7 @@ describe("a ticket re-pointed at another buyer's order (the fourth review, R4-T)
     await checkoutAndPay(aOrder, guest);
     await waitForState(aOrder.id, "paid");
     let rows: { status: string; routine: boolean; held_reason: string | null }[] = [];
-    await vi.waitFor(
+    await waitWithJobs(
       async () => {
         rows = (
           await rawSql.all<{ status: string; routine: unknown; held_reason: string | null }>(

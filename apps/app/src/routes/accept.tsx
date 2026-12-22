@@ -17,11 +17,14 @@
 // 44px targets), U12 and U14 (the customer's work in their words, never keys or ids), U18 (says
 // what happened: "Approved: please hand the phone back"), U19 (a refusal says what to do). Money
 // and dates come from the display helpers.
+
 import type { AgreeInput, AgreementVersion } from "@composable-os/client";
 import { formatDayTime, formatMajor, formatMinor, NetworkError } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { pageWidthClass } from "@composable-os/ui/components/page-layout";
 import { Textarea } from "@composable-os/ui/components/textarea";
+import { cn } from "@composable-os/ui/lib/utils";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { deskCall, deskRule } from "#/lib/desk-api";
@@ -151,7 +154,7 @@ function AcceptPage() {
   };
 
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-2xl flex-col gap-6 p-4 sm:p-8">
+    <main className={cn(pageWidthClass("narrow"), "flex min-h-svh flex-col gap-6 p-4 sm:p-8")}>
       {screen.kind === "loading" && <p className="text-muted-foreground">Getting ready…</p>}
       {screen.kind === "gone" && (
         <Notice

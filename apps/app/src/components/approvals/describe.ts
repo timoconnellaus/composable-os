@@ -12,7 +12,7 @@ import {
   outboundTitle,
   type PreviewEntry,
 } from "@composable-os/core/client";
-import { diffValue, formatDate, formatDateTime, formatNumberIn } from "#/lib/format";
+import { diffValue, formatDate, formatDateTime, formatNumberIn, formatTextIn } from "#/lib/format";
 
 export {
   actionTitle,
@@ -97,6 +97,8 @@ export function fieldText(
     return typeof choice?.label === "string" ? choice.label : value;
   }
   if (typeof value === "string") {
+    const shown = formatTextIn(options.format, value);
+    if (shown !== null) return shown;
     if (kind === "date" || ISO_DATE_RE.test(value)) return formatDate(value);
     if (kind === "datetime" || ISO_MOMENT_RE.test(value)) return formatDateTime(value);
   }

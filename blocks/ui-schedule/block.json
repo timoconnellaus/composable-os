@@ -1,0 +1,14 @@
+{
+  "name": "ui-schedule",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "schedule.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

@@ -894,10 +894,13 @@ function IdleBox({ screen }: { screen: ScreenInfo }) {
 function SlideFrame({
   slide,
   origin,
+  pictures,
   shown,
 }: {
   slide: RotatingSlide;
   origin: string;
+  /** The page's copies of the library's pictures (issue #851). */
+  pictures?: ReadonlyMap<string, string> | undefined;
   shown: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -919,7 +922,7 @@ function SlideFrame({
       <iframe
         title={slide.title}
         sandbox=""
-        srcDoc={slideDocument(slide, origin)}
+        srcDoc={slideDocument(slide, origin, pictures)}
         referrerPolicy="no-referrer"
         className="pointer-events-none absolute top-0 left-0 origin-top-left border-0"
         style={{ width: 1920, height: 1080, transform: `scale(${scale})` }}
@@ -982,9 +985,15 @@ export function SlidesView({
       data-slide={slide.id}
     >
       {was && was.id !== slide.id ? (
-        <SlideFrame key={was.id} slide={was} origin={origin} shown={false} />
+        <SlideFrame
+          key={was.id}
+          slide={was}
+          origin={origin}
+          pictures={screen.pictures}
+          shown={false}
+        />
       ) : null}
-      <SlideFrame key={slide.id} slide={slide} origin={origin} shown />
+      <SlideFrame key={slide.id} slide={slide} origin={origin} pictures={screen.pictures} shown />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // Stage 28, step 4 (ADR 0444), acceptance criterion 9: the media library. Type and size limits
 // hold (the type read from the bytes); a picture no published content shows is not served to the
-// public; the Trash purge deletes the R2 object. Against a real local R2 bucket.
-import { env } from "cloudflare:workers";
+// public; the Trash purge deletes the R2 object. Against a bucket in memory (bucket.ts) until stage 68 step 9.
+
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -15,12 +15,13 @@ import {
   mediaDimensions,
   sniffMediaType,
 } from "../src/index.ts";
+import { localBucket } from "./bucket.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
-const bucket = (env as unknown as { MEDIA_TEST: R2Bucket }).MEDIA_TEST;
+const bucket = localBucket();
 const store: MediaStore = {
   put: async (key, bytes, type) => {
     await bucket.put(key, bytes, { httpMetadata: { contentType: type } });

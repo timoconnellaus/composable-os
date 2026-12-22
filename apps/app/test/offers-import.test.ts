@@ -6,7 +6,7 @@
 // A list imports after a dry run that writes nothing; a re-run changes nothing; an address no one
 // has is reported with its line and nobody is created; a customer reads their own offer and no one
 // else's; a customer, the public and an MCP token cannot import; no AI actor can import or withdraw.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   applyPlan,
@@ -18,6 +18,7 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {

@@ -1,5 +1,6 @@
 // A second client's database for a test (stage 67 step 5): a second schema beside the test file's
-// own, built from the whole baseline and dropped with it (test/postgres/schema-per-file.ts).
+// own in the file's database, built from the whole baseline and dropped with that database
+// (test/postgres/schema-per-file.ts).
 // `secondDatabase(name)` is exported by test/database.ts.
 import type { CrmDb } from "@composable-os/db";
 import type { RawSql } from "./raw-sql.ts";

@@ -116,3 +116,11 @@ Built: stage 67's switch (step 14, PR #858) made Postgres the only database; D1,
 migrations, `ClientDb` and the D1 fleet paths are deleted. Decision 4 (queues, schedules and
 workflows in Postgres) waits for stage 68; until then they stay Cloudflare Queues, cron triggers and
 Workflows.
+
+## Amended 2026-12-14: Postgres on AWS, not Neon; nothing stays Cloudflare's
+[ADR 1310](1310-one-target-aws.md): decision 9 is reversed. The fleet's Postgres runs on the fleet's
+own box on AWS, one database per fleet and a schema per client (decision 2 unchanged), backed up
+to S3 with wal-g and a nightly dump. "What stays Cloudflare's on the Cloudflare target" no longer
+applies: there is no Cloudflare target. The sandbox, the Durable Objects, R2, KV, rate limits,
+Vectorize and Hyperdrive are replaced by stages 68 to 74. Decision 4 (queues, schedules and
+workflows in Postgres) stands, with no Cloudflare wake-up.

@@ -279,7 +279,8 @@ export default defineExtension({
         time: {
           type: "text",
           label: "Starts at (local time)",
-          description: "HH:MM in the series' time zone, e.g. 18:00.",
+          description: "In the series' time zone.",
+          format: "timeOfDay",
           required: true,
         },
         length: {
@@ -350,6 +351,9 @@ export default defineExtension({
         "One dated duty shift: made by a duty series, or a one-off. Its person works it; nobody " +
         "is ever on two shifts at once.",
       place: { key: "team", order: 95 },
+      // Live (stage 74, ADR 1030): a change to a duty's shifts tells whoever reads the roster that
+      // it changed, never what.
+      live: ["duty"],
       fields: {
         title: { type: "text", label: "Title" },
         // Which duty, and so which checklist, a shift is: a person's to change (ADR 0650).
@@ -700,10 +704,20 @@ export default defineExtension({
   // (restricted); pay for admins and those granted `rostering:pay` (restricted, a person's only).
   // The roster's assign controls show inside the week for a rosterer, from the host's `me`.
   screens: {
+    // Team home (stage 96 step 4): what waits on whoever runs the team, for those who approve.
+    home: {
+      label: "Team home",
+      block: "rostering-home",
+      export: "TeamHome",
+      width: "standard",
+      place: { key: "team", order: 5 },
+      opens: ["timeWaiting", "leavePending"],
+    },
     roster: {
       label: "Roster",
       block: "rostering-week",
       export: "RosterWeek",
+      width: "wide",
       place: { key: "team", order: 10 },
       opens: ["week"],
     },
@@ -712,6 +726,7 @@ export default defineExtension({
       // My shifts with each duty's checklist under it (step 4b) and My hours.
       block: "rostering-checklist",
       export: "MyShiftsWithChecklist",
+      width: "narrow",
       place: { key: "team", order: 20 },
       opens: ["mine", "offer"],
     },
@@ -719,6 +734,7 @@ export default defineExtension({
       label: "Offers",
       block: "rostering-offers",
       export: "OffersToMe",
+      width: "narrow",
       place: { key: "team", order: 30 },
       opens: ["offers", "take"],
     },
@@ -726,6 +742,7 @@ export default defineExtension({
       label: "My time off",
       block: "rostering-my-availability",
       export: "MyAvailability",
+      width: "narrow",
       place: { key: "team", order: 40 },
       opens: ["myAway", "away"],
     },
@@ -733,6 +750,7 @@ export default defineExtension({
       label: "My calendar",
       block: "rostering-my-calendar",
       export: "MyCalendar",
+      width: "narrow",
       place: { key: "team", order: 50 },
       opens: ["feed", "feedRotate"],
     },
@@ -740,6 +758,7 @@ export default defineExtension({
       label: "Patterns",
       block: "rostering-patterns",
       export: "Patterns",
+      width: "narrow",
       place: { key: "team", order: 60 },
       opens: ["patterns", "setPattern"],
     },
@@ -747,6 +766,7 @@ export default defineExtension({
       label: "Who may do what",
       block: "rostering-qualifications",
       export: "Qualifications",
+      width: "wide",
       place: { key: "team", order: 70 },
       opens: ["qualifications", "qualify"],
     },
@@ -754,6 +774,7 @@ export default defineExtension({
       label: "Time off",
       block: "rostering-away",
       export: "TimeOff",
+      width: "wide",
       place: { key: "team", order: 80 },
       opens: ["awayList", "awayFor"],
     },
@@ -761,14 +782,28 @@ export default defineExtension({
       label: "Pay",
       block: "rostering-pay",
       export: "Pay",
+      width: "wide",
       place: { key: "team", order: 90 },
       opens: ["periods", "lock"],
+    },
+    // Team settings (Tradies' Team slice): Rostering's settings as sentences, then the duties.
+    // Gated as the rosterers' screens (rostering:manage) and by the duties it adds; the settings'
+    // own change is an admin's (extensions:manage), which the host refuses to anyone else.
+    settings: {
+      label: "Team settings",
+      block: "rostering-settings",
+      export: "TeamSettings",
+      width: "narrow",
+      place: { key: "team", order: 100 },
+      opens: ["setPattern"],
+      writes: ["rostering.duty"],
     },
     // The duties' checklists by checklist and date (step 4b): the rosterers' (rostering:manage).
     checklists: {
       label: "Checklists",
       block: "rostering-checklists",
       export: "ChecklistRuns",
+      width: "narrow",
       place: { key: "team", order: 85 },
       opens: ["checklistRuns", "checklistCorrect"],
     },

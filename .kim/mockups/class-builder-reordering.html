@@ -1,0 +1,46 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#0e0e10;color:#f2f2f2;min-height:100%}
+.app{display:flex;min-height:100vh}
+.main{flex:1;max-width:760px;margin:0 auto;padding:20px 16px 60px}
+.title{font-size:13px;color:#8a8a92;margin-bottom:4px}
+h1{font-size:22px;font-weight:700}
+.blk{display:flex;align-items:baseline;gap:10px;margin:22px 0 10px}
+.blk .L{font-weight:800;font-size:18px;color:#5aa9ff}
+.blk .n{font-weight:700;font-size:16px}
+.blk .r{margin-left:auto;font-size:13px;color:#8a8a92}
+.ex{background:#1b1b1f;border-radius:14px;padding:14px;margin-bottom:10px}
+.exh{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.av{width:36px;height:36px;border-radius:50%;background:#2a2a31;display:grid;place-items:center;font-size:12px;color:#5aa9ff;font-weight:700;flex:none}
+.nm{color:#5aa9ff;font-weight:600;font-size:15px}
+.mt{font-size:12.5px;color:#8a8a92}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{color:#7d7d86;font-weight:500;text-align:left;padding:4px 0;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+td{padding:8px 0;border-top:1px solid #26262c}
+.lv{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#5aa9ff;color:#0b1a2b;font-weight:700;font-size:12px}
+.add{color:#5aa9ff;font-size:14px;font-weight:600;padding:10px 0}
+.pill{border-radius:999px;padding:7px 14px;font-size:14px;color:#c9c9d1;background:#1b1b1f;white-space:nowrap;cursor:pointer}
+.pill.on{background:#5aa9ff;color:#0b1a2b;font-weight:600}
+.row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.note{font-size:12px;color:#8a8a92;margin-top:28px;border-top:1px solid #222;padding-top:12px;line-height:1.5}
+@media(max-width:700px){.rail{display:none!important}}
+
+.h{color:#55555e;cursor:grab;font-size:14px;letter-spacing:-2px;user-select:none;padding:0 4px}
+.ghost{opacity:.35}.chosen{outline:2px solid #5aa9ff;outline-offset:-2px;border-radius:12px}
+.rb{background:#16161a;border-radius:12px;margin-bottom:8px;padding:6px}
+.rbh{display:flex;align-items:center;gap:10px;padding:8px}
+.rbh .L{font-weight:800;color:#5aa9ff;width:16px}
+.rr{display:flex;align-items:center;gap:10px;background:#1f1f24;border-radius:9px;padding:10px;margin:4px 0 4px 26px}
+.rr .c{color:#5aa9ff;font-weight:700;font-size:12px;width:24px}
+.list{min-height:12px}
+.done{margin-left:auto;background:#5aa9ff;color:#0b1a2b;font-weight:600;border-radius:999px;padding:7px 16px;font-size:14px}
+.bar2{display:flex;align-items:center;gap:10px;margin:8px 0 16px}
+.mv{display:flex;gap:6px;margin-left:auto}.mv span{background:#26262c;border-radius:7px;width:30px;height:30px;display:grid;place-items:center;color:#c9c9d1}
+.menu{background:#202026;border:1px solid #2e2e36;border-radius:12px;padding:6px;width:230px;position:absolute;right:16px;top:44px;z-index:3;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.menu div{padding:8px 10px;font-size:13.5px;border-radius:8px}.menu hr{border:0;border-top:1px solid #2e2e36;margin:4px 0}
+</style><script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script></head>
+<body><div class="app"><div class="main" style="position:relative"><div class="title">Bodyweight · Week 1 · Session 1</div><div class="bar2"><h1>Reorder</h1><span class="done">Done</span></div><div id="blocks"><div class="rb" data-name="block A"><div class="rbh"><span class="h">⋮⋮</span><span class="L">A</span><b>Strength</b><span class="mt" style="margin-left:auto">4 rounds</span></div><div class="list"><div class="rr" data-name="Weighted pull-up"><span class="h">⋮⋮</span><span class="c">A1</span><span>Weighted pull-up</span><span class="mt" style="margin-left:auto">4 × 5 +10 kg</span></div><div class="rr" data-name="Planche"><span class="h">⋮⋮</span><span class="c">A2</span><span>Planche</span><span class="mt" style="margin-left:auto">Levels 1–3</span></div></div></div><div class="rb" data-name="block B"><div class="rbh"><span class="h">⋮⋮</span><span class="L">B</span><b>Accessories</b><span class="mt" style="margin-left:auto">3 rounds</span></div><div class="list"><div class="rr" data-name="Ring dip"><span class="h">⋮⋮</span><span class="c">B1</span><span>Ring dip</span><span class="mt" style="margin-left:auto">3 × 8–10</span></div><div class="rr" data-name="Hollow hold"><span class="h">⋮⋮</span><span class="c">B2</span><span>Hollow hold</span><span class="mt" style="margin-left:auto">3 × 0:30</span></div></div></div><div class="rb" data-name="block C"><div class="rbh"><span class="h">⋮⋮</span><span class="L">C</span><b>Finisher</b><span class="mt" style="margin-left:auto"></span></div><div class="list"><div class="rr" data-name="Burpee ladder"><span class="h">⋮⋮</span><span class="c">C1</span><span>Burpee ladder</span><span class="mt" style="margin-left:auto">10 → 1</span></div></div></div></div><p class="note">Option A, a reorder view (how Hevy does it): 'Reorder' in the session's menu, or a long press on any card, folds every exercise to one line. Drag a block by its letter, or an exercise within its block or into another. Letters and numbers follow at once (move C to the top and it becomes A; its exercise becomes A1). Done opens the cards again. Try it: the handles drag.</p></div></div><script>
+function renum(){document.querySelectorAll('.rb').forEach((b,i)=>{const L=String.fromCharCode(65+i);b.querySelector('.L').textContent=L;b.querySelectorAll('.rr .c').forEach((c,j)=>c.textContent=L+(j+1));});}
+new Sortable(document.getElementById('blocks'),{handle:'.rbh .h',animation:150,ghostClass:'ghost',onEnd:renum});
+document.querySelectorAll('.list').forEach(l=>new Sortable(l,{group:'ex',handle:'.h',animation:150,ghostClass:'ghost',onEnd:renum}));
+</script></body></html>

@@ -19,7 +19,7 @@
 //
 // Clocks: a tool's own calls read the real clock (the runner's executor), so classes are placed
 // from now, and the cron step is run on the real clock too.
-import { env, exports } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -28,17 +28,19 @@ import {
   refreshSchemaRegistry,
   runWaitlistDue,
 } from "@composable-os/core";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { env } from "@composable-os/db/testing/env";
+import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
+import { waitDelivered } from "./jobs.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 const RETURN = "https://gym.test/account";
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -166,7 +168,7 @@ async function subscribe(who: CustomerPrincipal, plan: string): Promise<string> 
     as(who),
   );
   await pay(started.url);
-  await vi.waitFor(
+  await waitDelivered(
     async () => expect((await holdings(who)).find((h) => h.kind === "membership")?.live).toBe(true),
     { timeout: 20_000 },
   );
@@ -373,8 +375,16 @@ describe("the waitlist (step 5)", () => {
       as(a),
     );
     expect(await counter(k)).toEqual({ places: 1, held: 1, taken: 0 });
-    const shown = await run<{ status: string }>("capacity.get", { object: CLASS, id: k }, guest);
+    const shown = await run<{ status: string; waitlist?: unknown }>(
+      "capacity.get",
+      { object: CLASS, id: k },
+      guest,
+    );
     expect(shown.status).toBe("sold_out");
+    // The public is told how many wait, never who, and when the waitlist stops (stage 96 step 7).
+    expect(shown.waitlist).toEqual({ waiting: 2, closesAt: expect.any(String) });
+    // Of how many (show: exact), and until when a place taken now is cancelled in time.
+    expect(shown).toMatchObject({ places: 1, requests: { cancel: expect.any(String) } });
     // Someone booking now joins the waitlist behind them.
     expect(await book(d, k)).toMatchObject({ result: "waiting", position: 3 });
 

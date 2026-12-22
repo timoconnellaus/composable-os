@@ -26,9 +26,10 @@ is not the builder's: that is done on the app's own screens or with the Assistan
   (`extensions:manage`), reached from a Build link the app's frame draws, so no menu can remove it.
   The chat is on the left and the preview on the right; the draft's list of changes is behind
   Changes. On a phone, Chat and Preview are two tabs, with Publish in the top bar.
-- **The builder**: one `BuilderAgent` Durable Object per business, holding one chat that every
-  admin shares. Each message says who wrote it; one turn runs at a time, and a message sent while
-  one runs waits for it. It runs on model role `build`.
+- **The builder**: one chat per business that every admin shares, kept as rows in the business's
+  schema. Each message says who wrote it; one turn runs at a time, and a message sent while one
+  runs waits for it (sent to another web process, it is refused until the turn ends). It runs on
+  model role `build`.
 - **A builder tool**: an operation that changes the app's design and says how its change is
   undone once live (`build` on `defineOperation`: a label, plain words, and a reverse). Today the
   screens a business shares: `view.create`/`update`/`delete` and
@@ -46,12 +47,13 @@ is not the builder's: that is done on the app's own screens or with the Assistan
   check that fails is recorded as a failed change with its issues, which keeps Publish disabled
   until a passing commit replaces it; a change that uses the extension's objects (a board of its
   records) is checked after it on the copy.
-- **The checks sandbox**: a container with the platform's own checkout and no network, where an
+- **The checks sandbox**: a function with the platform's own checkout and no network, where an
   extension's files at their commit get what `cos ext test` and the screen lint give a pack:
-  every tool and automation named in a test, the tests passing in workerd, and no hand-written
-  shared part, local money or date formatter, or rule in a block. `build.extension` runs it with
-  the extension check, so a tool no test names or a failing test fails the change and the builder
-  is told which; Publish runs it again. One container per business.
+  every tool and automation named in a test, the tests passing, and no hand-written shared part,
+  local money or date formatter, or rule in a block. `build.extension` runs it with the extension
+  check, so a tool no test names or a failing test fails the change and the builder is told which;
+  Publish runs it again. Each check run gets a function of its own, which nothing of another run
+  reaches.
 - **A reverse**: what undoes a change once live: a named operation (a view made is deleted, a
   dashboard changed is changed back to what it held, a dashboard deleted is made again).
 - **A version**: what one Publish applied, with what undoes each change.
@@ -76,6 +78,12 @@ is not the builder's: that is done on the app's own screens or with the Assistan
   calendar month (UTC), in US dollars. The operator sets it per business (`COS_BUILD_MONTHLY_USD`,
   `cos client setting set`); otherwise it is the host's default (`buildMonthlyUsd`). The business cannot
   change it.
+- **A product without Build**: a product may turn Build off for its businesses with `build: false`
+  in its `product.ts` (the gym does). The host then draws no Build link, answers `/build` and the
+  builder's chat as not found, refuses every `build.*` operation, and the Assistant hands nothing
+  to Build. Saved views and dashboards are not part of this: people make them from a list's views
+  and from Dashboards, and the Assistant makes them when asked. What a business published before
+  stays live, and its draft and history are kept. A product that leaves `build` out has Build.
 
 ## How the pieces fit
 
@@ -147,8 +155,9 @@ the app on a copy of the business's data, with its viewers, widths, outlines, Re
 and the would-have-sent list; the monthly limit; pointing at something in the preview; and
 extensions written through the builder; and the checks sandbox. Export and import of the
 extension workspace and starting a product are not built yet. On a deployment without the
-checks sandbox (it needs Containers, and the deploy engine does not make it yet), the checks pass
-without an extension's tests and screen rules, and the dialog says they did not run. Without a
+checks sandbox (a release without the checks image, or development without the local server),
+the checks pass without an extension's tests and screen rules, and the dialog says they did not
+run. Without a
 copy (a deployment that has none), a change to something another change in the draft makes
 (renaming a dashboard the draft adds) is checked when it is published.
 

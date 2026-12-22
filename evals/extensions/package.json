@@ -8,7 +8,7 @@
     "eval": "node runner.ts",
     "smoke": "node smoke.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsgo --noEmit"
   },
   "dependencies": {
     "@composable-os/evals-mcp": "workspace:*"

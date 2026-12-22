@@ -3,13 +3,17 @@
 // `invalidateOps(client, "person.")` refetches every person.* query after a write.
 import type { CoreInput, CoreOperationName, CoreOutput } from "@composable-os/core";
 import {
+  type EnsureQueryDataOptions,
+  infiniteQueryOptions,
   QueryClient,
   type QueryKey,
+  queryOptions,
   type UseQueryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
+  useSuspenseQuery,
 } from "@tanstack/react-query";
 import { callOp, OperationCallError } from "./operations.ts";
 
@@ -69,6 +73,23 @@ export async function invalidateOps(client: QueryClient, prefix: string): Promis
   await client.invalidateQueries(filters);
 }
 
+/**
+ * One read operation's query options: the key and the call, shared by a route's `loader` (which
+ * warms the cache, on hover with intent preloading) and the components that read it (`useOp`,
+ * `useSuspenseOp`), so both name the same entry (ADR 1250).
+ */
+export function opQueryOptions<N extends CoreOperationName>(
+  name: N,
+  input: CoreInput<N>,
+  { staleTime }: { staleTime?: number } = {},
+) {
+  return queryOptions<CoreOutput<N>, Error>({
+    queryKey: opKey(name, input),
+    queryFn: () => callOp(name, input),
+    ...(staleTime !== undefined ? { staleTime } : {}),
+  });
+}
+
 /** Runs a read operation as a query. */
 export function useOp<N extends CoreOperationName>(
   name: N,
@@ -76,10 +97,55 @@ export function useOp<N extends CoreOperationName>(
   options: Omit<UseQueryOptions<CoreOutput<N>, Error>, "queryKey" | "queryFn"> = {},
 ) {
   return useQuery<CoreOutput<N>, Error>({
-    queryKey: opKey(name, input),
-    queryFn: () => callOp(name, input),
+    ...opQueryOptions(name, input),
     ...options,
   });
+}
+
+/**
+ * Reads an operation its route's loader has already put in the cache (`preloadOp` awaited): the
+ * component renders with the data, never a loading state of its own. The route renders on the
+ * client only (`ssr: false`): the server render reads no data (ADR 1250).
+ */
+export function useSuspenseOp<N extends CoreOperationName>(
+  name: N,
+  input: CoreInput<N>,
+  options: { staleTime?: number } = {},
+) {
+  return useSuspenseQuery(opQueryOptions(name, input, options));
+}
+
+/** Whether this runs in the browser: loaders warm the cache there only, never in the server render. */
+export const inBrowser = () => typeof window !== "undefined";
+
+/**
+ * A route guard's or loader's read: the cached answer at once when there is one (asked again in
+ * the background once stale), else the call. One a write has marked invalid (invalidateAfterWrite)
+ * is asked for again and waited on: the next page must not be decided by the answer from before
+ * the write.
+ */
+export function readCached<TQueryFnData, TQueryKey extends QueryKey>(
+  client: QueryClient,
+  options: EnsureQueryDataOptions<TQueryFnData, Error, TQueryFnData, TQueryKey>,
+): Promise<TQueryFnData> {
+  if (client.getQueryState(options.queryKey)?.isInvalidated) {
+    return client.fetchQuery({ ...options, staleTime: 0 });
+  }
+  return client.ensureQueryData({ ...options, revalidateIfStale: true });
+}
+
+/**
+ * A loader's read: the cached answer when there is one (asked again in the background once
+ * stale), else the call. In the browser only; on the server it resolves at once.
+ */
+export async function preloadOp<N extends CoreOperationName>(
+  client: QueryClient,
+  name: N,
+  input: CoreInput<N>,
+  options: { staleTime?: number } = {},
+): Promise<void> {
+  if (!inBrowser()) return;
+  await readCached(client, opQueryOptions(name, input, options));
 }
 
 /** What a cursor-paged read answers: a page, and the cursor of the next one. */
@@ -89,20 +155,39 @@ type Paged = { nextCursor?: string | null };
 // Any operation's name, not a union of the paged ones worked out over every operation: that
 // union grew past the compiler's limit at about 630 operations (stage 79 step 12). A read that
 // does not page answers no `nextCursor`, so it is one page.
-export function useInfiniteOp<N extends CoreOperationName>(
+export function opInfiniteQueryOptions<N extends CoreOperationName>(
   name: N,
   input: CoreInput<N>,
-  options: { staleTime?: number } = {},
+  { staleTime }: { staleTime?: number } = {},
 ) {
-  return useInfiniteQuery({
+  return infiniteQueryOptions({
     queryKey: opKey(name, input),
     queryFn: ({ pageParam }) =>
       // The cursor is the one field every paged input has.
       callOp(name, { ...input, ...(pageParam ? { cursor: pageParam } : {}) } as CoreInput<N>),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page: CoreOutput<N>) => (page as Paged).nextCursor ?? undefined,
-    ...options,
+    ...(staleTime !== undefined ? { staleTime } : {}),
   });
+}
+
+export function useInfiniteOp<N extends CoreOperationName>(
+  name: N,
+  input: CoreInput<N>,
+  options: { staleTime?: number } = {},
+) {
+  return useInfiniteQuery(opInfiniteQueryOptions(name, input, options));
+}
+
+/** A loader's warming of a paged read's first page (browser only; never awaited by the page). */
+export function preloadInfiniteOp<N extends CoreOperationName>(
+  client: QueryClient,
+  name: N,
+  input: CoreInput<N>,
+  options: { staleTime?: number } = {},
+): void {
+  if (!inBrowser()) return;
+  void client.ensureInfiniteQueryData(opInfiniteQueryOptions(name, input, options));
 }
 
 /**
@@ -111,6 +196,26 @@ export function useInfiniteOp<N extends CoreOperationName>(
  */
 export const WRITE_SIDE_EFFECTS = ["audit.", "activity.", "trash.", "search."] as const;
 
+/**
+ * The signed-in session (`getSession`), cached for the shell's route guard (lib/session.ts). Not
+ * an operation, so it has a key of its own.
+ */
+export const SESSION_KEY = ["session"] as const;
+
+/**
+ * Writes that can change the shell: who the person is and what they may open (their role, pack
+ * role and permissions, the setup wizard) and what is installed. After one, the session, the menu
+ * (`places.mine`), the screens (`screens.mine`) and the objects (`schema.objects`) are asked
+ * again; they are otherwise cached for minutes (ADR 1250).
+ */
+export const SHELL_WRITES = ["user.", "setup.", "extension.", "screens.", "sample."] as const;
+export const SHELL_READS = ["places.", "screens.", "schema.", "extension."] as const;
+
+/** Whether a write can change the shell (SHELL_WRITES). */
+export function changesShell(name: string): boolean {
+  return SHELL_WRITES.some((prefix) => name.startsWith(prefix));
+}
+
 /** Refetches what any write may have changed: its object's queries plus WRITE_SIDE_EFFECTS. */
 export function invalidateAfterWrite(
   client: QueryClient,
@@ -118,10 +223,15 @@ export function invalidateAfterWrite(
   extra: readonly string[] = [],
 ): Promise<void> {
   const object = `${name.split(".")[0]}.`;
+  const shell = changesShell(name);
   const prefixes = new Set([object, ...WRITE_SIDE_EFFECTS, ...extra]);
-  return Promise.all([...prefixes].map((prefix) => invalidateOps(client, prefix))).then(
-    () => undefined,
-  );
+  // The shell's reads are marked invalid (what is shown is asked again now): a route guard or
+  // loader reading one next (readCached) waits for a new answer rather than take the one from
+  // before the write.
+  return Promise.all([
+    ...[...prefixes, ...(shell ? SHELL_READS : [])].map((prefix) => invalidateOps(client, prefix)),
+    ...(shell ? [client.invalidateQueries({ queryKey: SESSION_KEY })] : []),
+  ]).then(() => undefined);
 }
 
 /**

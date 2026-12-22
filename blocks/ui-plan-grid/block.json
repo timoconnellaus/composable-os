@@ -1,0 +1,15 @@
+{
+  "name": "ui-plan-grid",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "plan-grid.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-pressable",
+    "ui-utils"
+  ],
+  "packages": {}
+}

@@ -9,8 +9,23 @@
     "x.rostering.back",
     "x.rostering.people"
   ],
-  "files": ["away-list.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-select", "ui-input", "ui-hooks", "ui-field"],
+  "files": ["away-list.tsx", "LICENSE", "away-view.tsx"],
+  "dependsOn": [
+    "ui-at-width",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-hooks",
+    "ui-input",
+    "ui-item-sheet",
+    "ui-page-layout",
+    "ui-queue",
+    "ui-record",
+    "ui-select",
+    "ui-timeline",
+    "ui-today",
+    "ui-told-card"
+  ],
   "packages": {
     "@composable-os/pack-rostering": "*"
   }

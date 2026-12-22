@@ -102,7 +102,8 @@ test("the People tab shows affiliated people", async ({ page }) => {
   const people = page.getByTestId("organisation-people");
   await expect(people).toContainText(`Ada ${token}`);
   await expect(people).toContainText("Analyst");
-  await expect(page.getByRole("tab", { name: /People/ })).toContainText("1");
+  // The tab is named with its count, which sits beside its word.
+  await expect(page.getByRole("tab", { name: "People 1" })).toBeVisible();
   await expectNoHorizontalScroll(page);
   await people.getByRole("link", { name: `Ada ${token}` }).click();
   await expect(page).toHaveURL(/\/people\/per_/);

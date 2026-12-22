@@ -48,10 +48,14 @@ product skill (`product-gym`, `product-tradies`). A change to `products/<id>/` u
 - **Web and native share logic, not screens.**
 - **Screens** follow [`docs/ui-rules.md`](docs/ui-rules.md) and
   [`docs/screen-standards.md`](docs/screen-standards.md): a PR names the rules it applies and each
-  screen's kind; the pattern is chosen in a mockup the owner agrees, a named pattern is a binding
-  ([`docs/screen-patterns.md`](docs/screen-patterns.md)). Primitives come from the shared parts
+  screen's kind; a screen is drawn in FigCraft from the shared parts' components and the owner
+  agrees the frame before it is built ([`design/README.md`](design/README.md)), a named pattern is
+  a binding ([`docs/screen-patterns.md`](docs/screen-patterns.md)). Primitives come from the shared parts
   ([`packages/ui/README.md`](packages/ui/README.md)), money and dates from the display helpers;
   `pnpm lint` refuses hand-written ones.
+- **Words.** Every word a person reads (screens, messages, emails, sites) follows the wording rules
+  in [`docs/ui-rules.md`](docs/ui-rules.md) (U6, U13, U38 to U42) and passes the `avoid-ai-writing`
+  skill (`.claude/skills/avoid-ai-writing`) before it is shown to the owner.
 - Vendored code (`UPSTREAMS.md`) is edited deliberately, with local changes noted there.
 
 ## The site
@@ -71,7 +75,9 @@ screen pictures up to date in the same PR: [`apps/docs/README.md`](apps/docs/REA
 
 - pnpm + Turborepo; Biome only (no ESLint or Prettier). Run `pnpm lint`, `pnpm typecheck` and
   `pnpm test` before pushing.
-- Tests run in workerd (`@cloudflare/vitest-pool-workers`), against real bindings over mocks.
+- Tests run against real bindings over mocks: `packages/core` and `packages/db` in Node against a
+  real Postgres (stage 68), the rest in workerd (`@cloudflare/vitest-plugin`) until stage 68 moves
+  them.
 - TypeScript strict; no `any` without a comment saying why. `Env` types come from `wrangler types`.
 - E2E: CI on a pull request runs none (the nightly full suite does, ADR 1170); locally run your area's specs (`pnpm --filter @composable-os/app exec playwright test
   <spec>`); one test per user journey (CONTRIBUTING.md, End-to-end tests).

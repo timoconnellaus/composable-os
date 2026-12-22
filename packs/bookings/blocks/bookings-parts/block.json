@@ -1,0 +1,26 @@
+{
+  "name": "bookings-parts",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "class-sheet.tsx",
+    "website-bookings-desktop.tsx",
+    "website-bookings-phone.tsx",
+    "website-page.tsx",
+    "website-timetable-desktop.tsx",
+    "website-timetable-phone.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-button",
+    "ui-item-sheet",
+    "ui-page-layout",
+    "ui-queue",
+    "ui-record",
+    "ui-utils"
+  ],
+  "packages": {
+    "@composable-os/client": "*"
+  }
+}

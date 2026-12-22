@@ -1,24 +1,21 @@
 // The Approvals inbox (stage 2, AC8), at desktop and phone widths: change sets an MCP client
 // queued are approved or rejected whole or item by item, dependency cascades and out-of-order
-// refusals are shown, the sidebar count follows, and records show pending-change badges.
+// refusals are shown, the count on Today follows, and records show pending-change badges.
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectNoHorizontalScroll, isPhone, open } from "./helpers.ts";
+import { expectNoHorizontalScroll, isPhone, open, sliceLink } from "./helpers.ts";
 import { type SeededSet, seedChangeSet } from "./mcp.ts";
 
 /**
- * The sidebar's Approvals count (0 when no badge). Opens the drawer on phones. The badge is absent
+ * The count on Today's link (0 when it has none). The count is absent
  * both when nothing waits and while the count is still loading, so a single read means nothing on
  * its own: compare it with what the host says (`expectSidebarCount`), never read it as a baseline.
  */
 async function sidebarCount(page: Page): Promise<number> {
-  // Approvals is a tab of Today: the count is on Today's entry (stage 79 step 6).
-  const nav = page.getByTestId("place-nav-today").getByRole("link");
-  if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
-  await expect(nav).toBeVisible();
-  const badge = page.getByTestId("approvals-count");
-  const text = (await badge.count()) ? await badge.textContent() : "0";
-  if (isPhone(page)) await page.keyboard.press("Escape");
-  return Number(text);
+  // Approvals is a tab of Today: the count is on Today's link across the top (stage 86), on a
+  // phone in the row under the bar.
+  const today = sliceLink(page, "today");
+  await expect(today).toBeVisible();
+  return Number((await today.getAttribute("data-count")) ?? "0");
 }
 
 async function expectSidebarCount(page: Page, expected: number) {

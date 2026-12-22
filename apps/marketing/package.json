@@ -11,7 +11,7 @@
     "preview": "pnpm build && wrangler d1 migrations apply DB --local && wrangler dev",
     "deploy": "pnpm build && wrangler deploy && wrangler d1 migrations apply DB --remote",
     "types": "wrangler types --strict-vars=false",
-    "typecheck": "wrangler types --strict-vars=false --check && tsc --noEmit && tsc --noEmit -p tsconfig.browser.json",
+    "typecheck": "wrangler types --strict-vars=false --check && tsgo --noEmit && tsgo --noEmit -p tsconfig.browser.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "screenshots": "SCREENSHOTS=1 playwright test e2e/screenshots.spec.ts",

@@ -2,7 +2,7 @@
 // installed and its menu (stage 92 Part D). An admin, a member, a coach and a crew account each get
 // their places; an uninstalled pack's tabs are absent; an organisation's own extension's list lands
 // where it suggests; and the read is two statements whatever is installed.
-import type { Product } from "@composable-os/products";
+import { PLATFORM_PAGE_IDS, PLATFORM_PAGES, type Product } from "@composable-os/products";
 import { PRODUCTS } from "@composable-os/products/built";
 import { defineExtension, screenGateFingerprint, toManifest } from "@composable-os/sdk";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -17,6 +17,14 @@ import {
   setDeployedProduct,
 } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
+import {
+  buildPlatform,
+  buildSettings,
+  buildSlices,
+  type MyPlace,
+  platformLeftOut,
+  type SettingsOffer,
+} from "../src/places.ts";
 import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
@@ -135,6 +143,30 @@ describe("places.mine with the fixture's menu and packs", () => {
       "Settings",
     ]);
     expect(tabsOf(answer, "today")).toEqual(["Today", "Tasks", "Waiting for you"]);
+    // Slices (stage 86 Part B): Today first, the four slices across the top, the rest across.
+    expect(answer.landing).toBe("today");
+    expect(answer.slices.map((s) => [s.label, s.places])).toEqual([
+      ["Sales", ["sales"]],
+      ["Jobs", ["jobs"]],
+      ["Bookings", ["bookings"]],
+      ["Members", ["members"]],
+    ]);
+    expect(answer.across).toEqual([
+      "inbox",
+      "people",
+      "organisations",
+      "payments",
+      "reports",
+      "settings",
+    ]);
+    // A slice's settings link opens its group of Settings → Your business; the packs its places
+    // hold are what its dot counts.
+    expect(answer.slices.find((s) => s.key === "bookings")).toMatchObject({
+      settingsRoute: "/settings/business/bookings",
+      settingsLabel: "Booking settings",
+      packs: ["bookings"],
+    });
+    expect(answer.slices.find((s) => s.key === "sales")?.packs).toEqual(["deals", "leads"]);
     // A tab of several parts: To review holds suggested contacts and duplicates.
     expect(tabsOf(answer, "people")).toEqual([
       "People",
@@ -143,18 +175,24 @@ describe("places.mine with the fixture's menu and packs", () => {
       "Sign at the desk",
     ]);
     expect(tabsOf(answer, "sales")).toEqual(["Leads", "Deals"]);
-    expect(tabsOf(answer, "members")).toEqual(["Memberships", "Passes"]);
+    // The memberships that need someone (stage 96 step 9) come first, by their pack's place.
+    expect(tabsOf(answer, "members")).toEqual(["To sort", "Memberships", "Passes"]);
     // Routes are today's: links and bookmarks keep working.
     const jobs = answer.places.find((p) => p.key === "jobs");
+    // The work orders (stage 96 step 2) first, by the Jobs pack's place.
     expect(jobs?.tabs.map((t) => t.parts[0]?.route)).toEqual([
+      "/s/jobs/workOrders",
       "/x/jobs.job",
       "/x/jobs.visit",
       "/x/jobs.site",
     ]);
-    // Search finds a tab by the name it had before (U16).
-    expect(answer.places.find((p) => p.key === "bookings")?.tabs[0]).toMatchObject({
-      label: "Timetable",
-      keywords: ["Classes"],
+    // Search finds a tab by the name it had before (U16). The timetable is a screen of that name
+    // (stage 96 step 7); the desk is renamed.
+    const bookingsPlace = answer.places.find((p) => p.key === "bookings");
+    expect(bookingsPlace?.tabs[0]).toMatchObject({ key: "bookings/timetable", label: "Timetable" });
+    expect(bookingsPlace?.tabs.find((t) => t.key === "bookings/desk")).toMatchObject({
+      label: "Book someone in",
+      keywords: ["Front desk"],
     });
     // Nothing twice (U2); no Assistant, Automations, Trash or System status (U14).
     const all = refs(answer);
@@ -241,9 +279,14 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.role).toBe("staffmember");
     // Step 12: the coach's places, and nothing that would refuse them (U3).
     expect(labels(answer)).toEqual(["Today", "People", "Bookings"]);
-    // The desk's day view is the whole timetable and booking someone in; a small shell has no
-    // record lists (ADR 0660).
-    expect(tabsOf(answer, "bookings")).toEqual(["Class list", "Book someone in"]);
+    // One slice, Bookings: the coach gets no links across the top (U29).
+    expect(answer.slices.map((s) => s.key)).toEqual(["bookings"]);
+    expect(answer.landing).toBe("today");
+    expect(answer.across).toEqual(["people"]);
+    expect(answer.slices[0]?.settingsRoute).toBeNull();
+    // The week's timetable (a screen over the day view, stage 96 step 7), a class's list and
+    // booking someone in; a small shell has no record lists (ADR 0660).
+    expect(tabsOf(answer, "bookings")).toEqual(["Timetable", "Class list", "Book someone in"]);
     // People: anyone by name with the basics (`person.find`).
     expect(tabsOf(answer, "people")).toEqual(["People"]);
     expect(answer.settings).toEqual([]);
@@ -342,6 +385,56 @@ describe("places.mine with no preset", () => {
   });
 });
 
+describe("Settings → Platform from the product (ADR 1430)", () => {
+  it("gives an admin every Platform page, in the catalogue's order, when the product names none", async () => {
+    const answer = await placesOf(await account("admin"));
+    expect(answer.platform.map((p) => p.id)).toEqual(PLATFORM_PAGE_IDS);
+    expect(answer.platform).toHaveLength(13);
+    expect(answer.platform[0]).toEqual({
+      id: "installedFeatures",
+      label: "Installed features",
+      description: PLATFORM_PAGES.installedFeatures.description,
+      icon: "puzzle",
+      route: "/settings/extensions",
+    });
+    expect(answer.platformLeftOut).toEqual([]);
+  });
+
+  it("gives anyone but an admin none: a member, a viewer, a pack role and an assistant", async () => {
+    for (const user of [
+      await account("member"),
+      await account("viewer"),
+      await account("viewer", "bookings.staffmember"),
+      await account("admin", "bookings.staffmember"),
+    ]) {
+      expect((await placesOf(user)).platform).toEqual([]);
+    }
+    const assistant = await placesOf(await account("admin"), { actor: "assistant" });
+    expect(assistant.platform).toEqual([]);
+  });
+
+  it("shows the pages a menu names, in its order, and says which addresses it leaves out", () => {
+    const menu = { platform: ["status", "installedFeatures", "trash"] as const };
+    expect(buildPlatform(menu, true).map((p) => p.label)).toEqual([
+      "System status",
+      "Installed features",
+      "Trash",
+    ]);
+    expect(buildPlatform(menu, false)).toEqual([]);
+    const left = platformLeftOut(menu);
+    expect(left).toHaveLength(10);
+    expect(left).toContain("/settings/ai");
+    expect(left).not.toContain("/status");
+  });
+
+  it("shows no Platform section for an empty list, and every page with no product", () => {
+    expect(buildPlatform({ platform: [] }, true)).toEqual([]);
+    expect(platformLeftOut({ platform: [] })).toHaveLength(13);
+    expect(buildPlatform(null, true)).toHaveLength(13);
+    expect(platformLeftOut(null)).toEqual([]);
+  });
+});
+
 describe("who reaches places.mine", () => {
   it("every pack role, as it reaches screens.mine", async () => {
     const coach = await account("viewer", "bookings.staffmember");
@@ -355,5 +448,108 @@ describe("who reaches places.mine", () => {
   it("answers anyone but a person with no places", async () => {
     const answer = await placesOf(await account("admin"), { actor: "assistant" });
     expect(answer.places).toEqual([]);
+  });
+});
+
+describe("the caller's places grouped into slices (stage 86 Part B, buildSlices)", () => {
+  const gym = PRODUCTS.gym as Product;
+  const crm = PRODUCTS.crm as Product;
+  /** A place the caller has, holding one part. */
+  const place = (
+    key: string,
+    ref: string,
+    kind: "screen" | "list" | "core" = "screen",
+  ): MyPlace => ({
+    key,
+    label: gym.menu.places.find((p) => p.key === key)?.label ?? key,
+    icon: null,
+    group: null,
+    tabs: [
+      { key: ref, label: ref, parts: [{ kind, ref, label: ref, route: `/${ref}` }], keywords: [] },
+    ],
+  });
+
+  it("groups the gym's places as its slices, in the role's order, and drops a slice the caller has nothing in", () => {
+    const places = [
+      place("today", "today", "core"),
+      place("timetable", "bookings/timetable"),
+      place("equipment", "equipment.item", "list"),
+      place("programs", "programs/bank"),
+      place("members", "memberships/queue"),
+      place("inbox", "inbox", "core"),
+      place("team", "rostering/roster"),
+      place("people", "activity", "core"),
+      place("settings", "settings", "core"),
+    ];
+    const answer = buildSlices(gym.menu, places, [
+      { place: "classes", label: "Classes", entries: [] },
+      { place: "team", label: "Team", entries: [] },
+    ]);
+    expect(answer.landing).toBe("today");
+    expect(answer.slices.map((s) => [s.key, s.places])).toEqual([
+      ["classes", ["timetable", "equipment"]],
+      ["programs", ["programs"]],
+      ["members", ["members", "inbox"]],
+      ["team", ["team"]],
+    ]);
+    expect(answer.across).toEqual(["people", "settings"]);
+    expect(answer.slices[0]).toMatchObject({
+      label: "Classes",
+      settingsRoute: "/settings/business/classes",
+      settingsLabel: "Class settings",
+      packs: ["bookings", "equipment"],
+    });
+    // A slice with no settings group the caller may read has no settings link.
+    expect(answer.slices[1]?.settingsRoute).toBeNull();
+    expect(answer.slices[3]?.settingsLabel).toBe("Team settings");
+  });
+
+  it("makes a place an addition brought a slice of its own, after the product's (ADR 1002)", () => {
+    const answer = buildSlices(
+      gym.menu,
+      [
+        place("today", "today", "core"),
+        place("timetable", "bookings/timetable"),
+        place("sales", "deals.deal", "list"),
+      ],
+      [],
+    );
+    expect(answer.slices.map((s) => [s.key, s.label, s.places])).toEqual([
+      ["classes", "Classes", ["timetable"]],
+      ["sales", "sales", ["sales"]],
+    ]);
+  });
+
+  it("gives a product without slices none: its places are the menu", () => {
+    expect(buildSlices(crm.menu, [place("today", "today", "core")], [])).toEqual({
+      landing: null,
+      slices: [],
+      across: [],
+    });
+    expect(buildSlices(null, [place("today", "today", "core")], [])).toEqual({
+      landing: null,
+      slices: [],
+      across: [],
+    });
+  });
+
+  it("files Settings → Your business by slice: a place's settings go to its slice, labelled by it", () => {
+    const offer = (ref: string, suggests: string | null): SettingsOffer => ({
+      entry: { kind: "core", ref, label: ref, route: `/settings/${ref}`, mayChange: true },
+      pack: "core",
+      suggests,
+    });
+    const groups = buildSettings(gym.menu, [
+      offer("inbox", "inbox"),
+      offer("checklists", "team"),
+      offer("orders", "payments"),
+      offer("general", null),
+    ]);
+    expect(groups.map((g) => [g.place, g.label, g.entries.map((e) => e.ref)])).toEqual([
+      ["settings", "General", ["general"]],
+      ["members", "Members", ["inbox"]],
+      ["team", "Team", ["checklists"]],
+      ["payments", "Payments", ["orders"]],
+    ]);
   });
 });

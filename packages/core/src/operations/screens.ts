@@ -50,6 +50,11 @@ const screenOut = z.object({
   record: z.object({ object: z.string(), as: z.string() }).nullable(),
   /** The objects it edits (its `writes`): a record page of one links to it (U14). */
   writes: z.array(z.string()),
+  /**
+   * The object whose records this screen is the page of (ADR 1260): a link to one of them opens
+   * the screen on it (`<route>?record=<id>`). Null for a screen that is no record's page.
+   */
+  page: z.object({ object: z.string() }).nullable(),
 });
 export type MyScreen = z.infer<typeof screenOut>;
 
@@ -103,9 +108,9 @@ export const screensMine = defineOperation({
   name: "screens.mine",
   description:
     "The staff screens of the installed packs the signed-in person may open in the admin: each " +
-    "one's pack, key, label, the place it is suggested for, its route, and the object whose " +
-    "record page shows it as a tab. A screen is listed only when the person could call every " +
-    "tool that gates it. Empty for anyone but a person. Read-only.",
+    "one's pack, key, label, the place it is suggested for, its route, the object whose " +
+    "record page shows it as a tab, and the object whose records it is the page of. A screen is " +
+    "listed only when the person could call every tool that gates it. Empty for anyone but a person. Read-only.",
   input: z.object({}),
   output: z.object({ screens: z.array(screenOut) }),
   permission: "records:read",
@@ -152,6 +157,7 @@ export function myScreens(
       route: screenRoute(CORE_SCREEN_PACK, key),
       record: null,
       writes: [],
+      page: null,
     });
   }
   for (const row of rows) {
@@ -172,6 +178,7 @@ export function myScreens(
           route: screenRoute(row.id, key),
           record: screen.record ? { object: screen.record.object, as: screen.record.as } : null,
           writes: [...(screen.writes ?? [])],
+          page: screen.page ? { object: screen.page.object } : null,
         });
       }
     } catch {

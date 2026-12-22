@@ -1,10 +1,11 @@
 // Saved A2UI producers (ADR 0346): a script that reads the CRM as the viewer and returns a card,
 // with no model. Unlike a Code Mode script, the same code runs again and again, so it gets a stable
-// `LOADER.get` id (ADR 0043), and the cached worker serves every viewer. That sets the rules:
+// `SANDBOX.get` key (ADR 0043), and the cached worker serves every viewer. That sets the rules:
 // - the entry patches no globals and keeps nothing in module scope: the viewer's host arrives as
 //   an argument of each run, so two people's runs on one warm worker can never mix;
 // - the script imports nothing; `ops` is handed to its default export;
 // - there is no network and there are no bindings, and the run host answers only read operations.
+import type { SandboxCode } from "@composable-os/db/sandbox";
 import { COMPATIBILITY_DATE, sha256 } from "../executor/worker-code.ts";
 import { type ScriptBuild, transpile } from "./code-mode.ts";
 
@@ -65,7 +66,7 @@ export async function producerWorkerId(ref: string, source: string): Promise<str
   return `a2ui:${ref}:${key.slice(0, 32)}`;
 }
 
-export function producerWorkerCode(script: string): WorkerLoaderWorkerCode {
+export function producerWorkerCode(script: string): SandboxCode {
   return {
     compatibilityDate: COMPATIBILITY_DATE,
     mainModule: ENTRY,

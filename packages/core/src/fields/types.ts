@@ -99,6 +99,8 @@ export interface ExtensionFieldOptions {
   refersTo?: readonly string[];
   /** A `region` or `postcode` format: the country field it is of (ADR 0023, amended 2026-12-01). */
   countryField?: string;
+  /** A datetime field: the `timezone` field of its object its times are in (COS-59, ADR 0460). */
+  zoneField?: string;
   /** A name kept as it was then: shown only in place of this field's value once it is gone. */
   snapshotOf?: string;
   /** Formula source (shown in the UI tooltip) and its result type. */
@@ -277,6 +279,8 @@ export interface ObjectDefinition {
   live?: readonly string[];
   /** Extension objects: groups of fields of which a record must have at least one. */
   requireOneOf?: readonly (readonly string[])[];
+  /** Extension objects: pairs of fields that may not hold the same value (ADR 1270). */
+  differ?: readonly (readonly [string, string])[];
   /** Extension objects: how a record created without a title is named (ADR 0246). */
   titleDefault?: { from: readonly string[]; suffix?: string | undefined };
   /**

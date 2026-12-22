@@ -321,6 +321,22 @@ describe("the coach role (ADR 0889)", () => {
         staff(kim),
       ),
     ).toMatchObject({ exercises: [], assignments: [] });
+    // Nor where Ben stands on an exercise: no figure of his is worked out for Kim.
+    expect(
+      await run<{ exercises: { latest: unknown; trend: number[] }[] }>(
+        "x.programs.standing",
+        { personId: ben.personId, exercises: [{ exerciseId: bank.row }] },
+        staff(kim),
+      ),
+    ).toMatchObject({ exercises: [{ exerciseId: bank.row, latest: null, trend: [] }] });
+    // Her own client's she reads.
+    expect(
+      await run<{ person: { id: string } }>(
+        "x.programs.standing",
+        { personId: ada.personId, exercises: [] },
+        staff(kim),
+      ),
+    ).toMatchObject({ person: { id: ada.personId }, exercises: [] });
     // Unchanged for anyone else.
     expect(
       (
@@ -355,8 +371,25 @@ describe("the coach role (ADR 0889)", () => {
         "record.publish",
         "record.restoreVersion",
         "record.versions",
+        // One published version, to set the builder's changes against (stage 96 step 11).
+        "record.version",
         // Assigning a program to a client it looks after (ADR 1001).
         "x.programs.assign",
+        // The bank's usage counts, read as the bank is (stage 96 step 11).
+        "x.programs.bankUsage",
+        // Adding to the bank in bulk (stage 93 step 1, ADR 1270): a change to an exercise already
+        // there is still refused by the role's writes.
+        "x.programs.exercisesUpsert",
+        // Progressions and its clients' levels (stage 93 step 2, ADR 1270): a progression added as
+        // the bank is, a level set or moved for a client it looks after, and where they stand.
+        "x.programs.progressionWrite",
+        "x.programs.levelSet",
+        "x.programs.levelMove",
+        "x.programs.levels",
+        "x.programs.levelCounts",
+        // A member's own pick of a starting level on an online program (stage 93 step 19), as
+        // the level operations are.
+        "x.programs.levelPick",
         "screens.mine",
         // Its menu of them (stage 79, ADR 1000).
         "places.mine",
@@ -380,6 +413,8 @@ describe("the coach role (ADR 0889)", () => {
         "x.programs.logUpdate",
         "x.programs.progress",
         "x.programs.sessionComplete",
+        // Where a client stands on an exercise, beside it in the builder (the sheet).
+        "x.programs.standing",
         "x.programs.sessionGet",
         "x.programs.today",
       ].sort(),
@@ -428,11 +463,15 @@ describe("the coach role (ADR 0889)", () => {
     expect(
       (await refusal(run("record.get", { object: PROGRAM, id: "rec_x" }, staff(kim)))).code,
     ).toBe("not_found");
-    // Not the builder's draft or import, or a class's tools.
+    // Not the builder's draft, the program operations an agent loads programs with, or a class's tools.
     for (const [name, input] of [
       ["x.programs.classToday", { classTypeId: classType }],
       ["x.programs.draft", { brief: "Four weeks of pressing" }],
-      ["x.programs.importText", { text: "Week 1" }],
+      [
+        "x.programs.programSave",
+        { program: { title: "P", kind: "class", weeks: [{ sessions: [] }] } },
+      ],
+      ["x.programs.programGet", { programId: clientProgram }],
       ["person.get", { id: ada.personId }],
       ["person.list", {}],
       ["record.update", { object: SESSION, id: "rec_x", values: { state: "done" } }],
@@ -663,8 +702,9 @@ describe("the coach role (ADR 0889)", () => {
   });
 
   it("a team and a limit are a shipped pack's, and their mistakes are named", async () => {
-    // Programs relates to Bookings' class type, which it requires (stage 78, ADR 0980).
-    const BOOKINGS = { knownObjects: ["bookings.classtype"] };
+    // Programs relates to Bookings' class type, which it requires (stage 78, ADR 0980), and
+    // numbers its series (ADR 1290).
+    const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
     const manifest = toManifest(programsPack);
     expect(validateManifest(manifest, BOOKINGS).issues).toEqual([]);
     const broken = structuredClone(manifest);

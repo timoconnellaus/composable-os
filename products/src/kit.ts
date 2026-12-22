@@ -2,14 +2,14 @@
 // release it works against and never a catalogue compiled into it:
 //
 //   products.json  each product the release carries, whole: its label, packs, retired packs, parts
-//                  (`features`, `retiredFeatures`), menu and setup keys (`kitProducts`). A kit
+//                  (`features`, `retiredFeatures`), menu, setup keys and theme (`kitProducts`). A kit
 //                  from before stage 92 has only packs, retired packs and features.
 //   catalog.json   what a product may name: every carried pack's facts, core's pages, screens,
 //                  roles, record tabs and operations (`kitCatalog`): a `Catalog` without the
 //                  demos and scenarios, which are the product repository's own (`catalogFromKit`).
 import type { DemoDataset } from "@composable-os/demo-data";
 import type { Catalog } from "./catalog.ts";
-import type { Menu, Product } from "./product.ts";
+import type { Menu, Product, ProductTheme } from "./product.ts";
 
 /** One product as the client kit's `products.json` carries it. */
 export interface KitProduct {
@@ -24,6 +24,10 @@ export interface KitProduct {
   menu?: Menu;
   /** The keys of its setup entries, in order. Absent in a kit from before stage 92. */
   setup?: string[];
+  /** Its staff app's theme (`Product.theme`); absent for the default look and in older kits. */
+  theme?: ProductTheme;
+  /** `false` when the product turns Build off (`Product.build`, ADR 1420); absent when it has it. */
+  build?: false;
 }
 
 const parts = (by: Readonly<Record<string, readonly string[]>> | undefined) =>
@@ -47,6 +51,8 @@ export function kitProducts(
           // A copy through JSON: what the kit carries is data, never the definition's objects.
           menu: JSON.parse(JSON.stringify(p.menu)) as Menu,
           setup: (p.setup ?? []).map((entry) => entry.key),
+          ...(p.theme ? { theme: p.theme } : {}),
+          ...(p.build === false ? { build: false as const } : {}),
         };
         return [id, product];
       }),

@@ -10,6 +10,15 @@ points the generated imports at `@composable-os/ui/*`. Check the generated impor
 
 Import components as `@composable-os/ui/components/<name>` and the theme as `@composable-os/ui/globals.css`.
 
+Every component here is also a FigCraft component in [`design/library.figcraft`](../../design/README.md),
+linked to its code, and screens are designed from those. A PR that adds or changes a component
+(a variant, a size, a state, a new export) changes its FigCraft component in the same PR.
+
+Every app screen is drawn in Inter, bundled with the app (`@fontsource-variable/inter`, nothing
+fetched from another origin), so it looks the same on every platform and matches the designs; the
+client template's web and mobile apps start in Inter too (`native-base/theme.ts`'s `font.family`),
+and a company may swap in its brand font. The marketing and docs sites keep their own font.
+
 ## The blocks' base layer
 
 What a screen is built from, and the hand-written element each replaces:
@@ -41,10 +50,78 @@ app, a hand-written `<select>`, `<textarea>`, `<table>`, `<input>` or `<button>`
 error line (`role="alert"`, or words in the destructive colour) or an `aria-pressed` button
 (`scripts/check-shared-parts.mjs`), and a block whose `dependsOn` does not match its imports (`scripts/check-blocks.mjs`).
 
+## Page widths
+
+A page is wide, standard or narrow by its kind ([`docs/screen-standards.md`](../../docs/screen-standards.md),
+Page widths; ADR 1316). `PageLayout` takes the one `width` and has no default; its header, body
+and save bar all read it. A page outside the frame takes `pageWidthClass(width)` from
+`components/page-layout`. `pnpm lint` refuses a width written by hand in a web block or the app
+(`scripts/check-page-widths.mjs`).
+
+## Charts
+
+A chart on a screen is drawn from the chart parts, as the design library draws it
+([`design/README.md`](../../design/README.md), Charts): `bar-chart` (`Bar`, `Tick`,
+`MeasureRow`, `LegendKey`, `BarColumn`, `BarChart`, `BarCell`), `heat-map` (`HeatCell`),
+`radar-chart` (`RadarChart`, with `RadarMark` for its key) and `line-chart` (`LineChart`, with
+`LineMark` for its key, and `ChartPair` for two charts side by side). The screen works out each
+value's share of the scale (the value over the largest) and passes it as `share`, so every bar starts at
+zero; the parts draw it and say it: each figure is also there in words, a `BarChart` is a named
+list, and a `RadarChart` (up to three shapes: `current`, `earlier`, `intended`) carries its
+figures as a table for a screen reader. They are plain elements and SVG, with no chart library;
+`chart` (shadcn's, on Recharts) stays for the dashboards' charts.
+
+## Builder parts
+
+A builder (the gym's program builder; a quote, a checklist or a course the same way) is made of
+these parts, each generated from the design library with its presses and typing by hand around
+it: `contents` (`ContentsGroup`, `ContentsRow`), `outline` (`OutlineGroup`, `OutlineRow`,
+`OutlineSubRow`, `OutlineText`, `OutlineBody`), `step-track` (`StepTrack`, `Step`), `set-line`
+(`SetLine`, `SetCell`), `side-panel` (`SidePanel`, `PanelGroup`, `PanelRow`, `PanelStack`,
+`PanelText`, `PanelNote`), `to-check` (`ToCheck`, `ToCheckItem`, which stacks on a phone),
+`plan-grid` (`PlanGrid`, `PlanTop`, `PlanHead`, `PlanColumn`, `PlanRow`, `PlanCell`),
+`inline-edit` (`InlineEdit`, `InsertPoint`, `StatusText`) and `assistant-message`
+(`AssistantMessage`). A row or cell is a button only when it is given a press (`onPress`,
+`onAction`, `onMore`); without one it is read, and holds no button. `SetCell` and `InlineEdit`
+are typed in where they stand (`onValueChange`): Enter or leaving the field keeps what was typed,
+Escape puts the old value back. An icon button's name for a screen reader is the caller's words
+(`moreLabel`, `closeLabel`).
+
+Two shadcn parts gain a place of ours for a slot the library draws: `AlertAction` (what a person
+can do about an alert, under its words) and `SheetBody` (a sheet's content between its header and
+footer, which scrolls).
+
+A generated part's own element takes the rest of its element's props (an `id`, a `data-testid`, an
+`aria-label`), and its headings, landmarks, roles and links follow the design's conventions
+([`design/README.md`](../../design/README.md), What a part's layers mean). A part with a link takes
+the link component in its `link` prop (the app gives its router's; an anchor without), so nothing
+here imports a router.
+
+`pressable` (`Pressable`, `PressProps`) is the pressed layer of a generated part
+(`design/tools/gen.mjs --press`), and `useEditInPlace` (`src/hooks`) the typing in place; a
+screen uses the parts, not these. `page-header` holds `PageCount`, a page's count beside its title.
+
 Money, dates and clock times are written with the display helpers (`formatMinor`, `formatDay`,
 `formatClock` and the rest, `packages/sdk/src/display.ts`, from `@composable-os/client`), never a
 formatter of the screen's own: `pnpm lint` refuses one (`scripts/check-display.mjs`).
 
 The hooks a block may use are `src/hooks` (`useForgetOnLeave`: forget what was typed or shown when
-the page is left), written to one block, `ui-hooks`, from `HOOKS` in `blocks/web-base.mjs`.
+the page is left; `useScrollFocus`: a scroller a keyboard reaches while its content runs past it,
+as `table` and `scroll-area` do), written to one block, `ui-hooks`, from `HOOKS` in `blocks/web-base.mjs`.
 
+## Usable by everyone
+
+What the parts do for U23, so a screen does not have to:
+
+- **Motion.** The theme stops every animation and transition for a person who asks their device
+  for less motion (`prefers-reduced-motion`, in `styles/globals.css`). The client template's
+  `styles.css` does not have the rule yet.
+- **A name for every control.** A part that draws a control with no words beside it takes the
+  name from the screen: `closeLabel` on `DialogContent` and `SheetContent`, `label` on
+  `SidebarTrigger`, `checkboxProps` on `TaskRow`, `DataTable` and `Photo`, `aria-label` in a
+  `SettingSentence`'s `selectTriggerProps`. An `OptionCard` is a label, so its radio or checkbox
+  is named by the card's own words.
+- **Scrolling by keyboard.** A `Table` wider than its place and a `ScrollArea` take focus while
+  their content runs past them.
+- **The check.** `node design/tools/parts-a11y.mjs` reads every part's variants with axe-core
+  ([`design/README.md`](../../design/README.md)).

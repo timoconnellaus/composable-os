@@ -42,8 +42,6 @@ export const COOKIE_READS = {
     "isSessionCookie with hostOnlyCookies(env) (apps/app/test/form-page.test.ts, the many-client case)",
   "apps/app/src/server/http/desk.ts#cookies":
     "a jar read only by DEVICE_COOKIE and SESSION_COOKIE, both `__Host-` names (ADR 0649)",
-  "packages/auth/src/cloudflare-access.ts#readToken":
-    "headerOnly on a many-client host: the CF_Authorization cookie is never read, only Access's header (packages/auth/test/cloudflare-access.test.ts)",
 };
 
 const SOURCE = /\.(ts|tsx|mts|js|mjs)$/;

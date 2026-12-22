@@ -38,7 +38,7 @@ function fixture(files: Record<string, string>): string {
   temps.push(root);
   const all: Record<string, string> = {
     "packs/desk/package.json": JSON.stringify({ name: "fixture", version: "0.1.0" }),
-    "packs/desk/index.ts": `export default { id: "desk", screens: { front: { label: "Front", block: "desk-front", export: "FrontDesk", opens: ["day"] } } };`,
+    "packs/desk/index.ts": `export default { id: "desk", screens: { front: { label: "Front", block: "desk-front", export: "FrontDesk", width: "narrow", opens: ["day"] } } };`,
     "packs/desk/client/index.ts":
       "export function createDeskHooks() { return {}; }\nexport const DESK_HOOKS_CALL = {};\n",
     "packs/desk/blocks/desk-front/block.json": JSON.stringify({
@@ -99,18 +99,23 @@ describe("the screens registry (ADR 0660)", () => {
     expect(screens.map((s) => `${s.pack}/${s.key}`)).toEqual([
       "bookings/classList",
       "bookings/desk",
+      "bookings/timetable",
+      "bookings/today",
       "courses/builder",
       "dailychecks/history",
       "dailychecks/today",
+      "jobs/workOrders",
       "knowledge/procedures",
       "knowledge/reader",
       "knowledge/readStatus",
       "knowledge/toRead",
       "memberships/holdings",
+      "memberships/queue",
       "programs/bank",
       "programs/builder",
       "programs/client",
       "rostering/checklists",
+      "rostering/home",
       "rostering/myCalendar",
       "rostering/myShifts",
       "rostering/myTimeOff",
@@ -119,6 +124,7 @@ describe("the screens registry (ADR 0660)", () => {
       "rostering/pay",
       "rostering/qualifications",
       "rostering/roster",
+      "rostering/settings",
       "rostering/timeOff",
       "signage/control",
       "signage/slides",
@@ -131,6 +137,28 @@ describe("the screens registry (ADR 0660)", () => {
     const source = registrySource(screens);
     expect(source.match(/import\(/g)).toHaveLength(screens.length * 2);
     expect(source).not.toMatch(/^import /m);
+  });
+
+  it("names the screens that draw their own page header, so the page draws none (one title)", async () => {
+    const screens = await resolveScreens(ROOT);
+    const own = screens.filter((s) => s.ownHeader).map((s) => `${s.pack}/${s.key}`);
+    // A screen whose generated view (--page) holds the PageHeader, with its title and actions.
+    expect(own).toContain("programs/bank");
+    expect(own).toContain("programs/builder");
+    expect(own).toContain("bookings/timetable");
+    // One whose block draws no header of its own keeps the page's.
+    expect(own).not.toContain("knowledge/procedures");
+    expect(registrySource(screens)).toContain(`export const OWN_HEADER = ${JSON.stringify(own)};`);
+  });
+
+  it("gives each screen's page width from its manifest, one of the three (ADR 1316)", async () => {
+    const screens = await resolveScreens(ROOT);
+    const width = (id: string) => screens.find((s) => `${s.pack}/${s.key}` === id)?.width;
+    expect(width("bookings/timetable")).toBe("wide");
+    expect(width("rostering/home")).toBe("standard");
+    expect(width("rostering/settings")).toBe("narrow");
+    for (const s of screens) expect(["wide", "standard", "narrow"], s.key).toContain(s.width);
+    expect(registrySource(screens)).toContain('"bookings/timetable":"wide"');
   });
 
   it("the admin's source names no pack: the registry is generated (criterion 10)", () => {
@@ -172,8 +200,21 @@ describe("the screens registry (ADR 0660)", () => {
   });
 
   it("fails on a declared screen whose block or export is missing (criterion 9)", async () => {
-    const declared = { pack: "desk", key: "front", block: "desk-front", export: "FrontDesk" };
+    const declared = {
+      pack: "desk",
+      key: "front",
+      block: "desk-front",
+      export: "FrontDesk",
+      width: "narrow",
+    };
     expect(resolveScreen(fixture({}), declared).file).toMatch(/front\.tsx$/);
+    // A screen says its page width (ADR 1316): one that says none, or another word, fails the build.
+    expect(() => resolveScreen(fixture({}), { ...declared, width: "" })).toThrow(
+      "Screen desk/front: its manifest names no page width",
+    );
+    expect(() => resolveScreen(fixture({}), { ...declared, width: "fluid" })).toThrow(
+      "names no page width",
+    );
     expect(() => resolveScreen(fixture({}), { ...declared, block: "desk-gone" })).toThrow(
       "Screen desk/front: no block desk-gone",
     );

@@ -40,6 +40,11 @@ describe("a bespoke product's menu", () => {
         ...fixture.menu.places,
         { key: "shop", label: "Shop", icon: "shopping-bag", holds: [{ list: "shop.item" }] },
       ],
+      // A slice of its own, after the fixture's (stage 86 Part B).
+      slices: [
+        ...(fixture.menu.slices ?? []),
+        { key: "shop", label: "Shop", icon: "shopping-bag", places: ["shop"] },
+      ],
     };
     expect(messages(checkBespokeProduct({ packs: [...fixture.packs], menu }, carried))).toEqual([
       "places.shop.holds[0]: names pack shop, which product.ts does not list and no own extension is",

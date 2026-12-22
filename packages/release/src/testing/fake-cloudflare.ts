@@ -97,26 +97,6 @@ export class FakeCloudflare {
   >();
   readonly vectorize = new Map<string, Record<string, unknown>>();
   readonly vectorizeMetadata = new Map<string, { propertyName: string; indexType: string }[]>();
-  /**
-   * Container applications (stage 87 step 4), with every rollout made to each. As the real API:
-   * one name per account, tied to a Durable Object namespace that must exist.
-   */
-  readonly containerApplications = new Map<
-    string,
-    {
-      id: string;
-      name: string;
-      configuration: { image: string; instance_type: string };
-      max_instances: number;
-      durable_objects: { namespace_id: string };
-      rollouts: { image: string }[];
-    }
-  >();
-  /**
-   * The Containers API refused with HTTP 403, as for a token without Containers: Edit: every
-   * request (`"all"`), or only making an application (`"create"`, a token that may read).
-   */
-  containersRefused: "all" | "create" | undefined = undefined;
   /** Workflows registered by script uploads (a workflow binding without script_name). */
   readonly workflows = new Map<string, { className: string; script: string }>();
   readonly scripts = new Map<string, FakeScript>();
@@ -1006,97 +986,16 @@ export class FakeCloudflare {
       });
       return ok(namespaces, { page: 1, total_pages: 1 });
     }
-    // Container applications (the Containers API, as wrangler's deploy calls it).
-    if (
-      path.startsWith(`${a}/containers/`) &&
-      (this.containersRefused === "all" ||
-        (this.containersRefused === "create" && method !== "GET"))
-    ) {
-      return fail(403, 10000, "Authentication error");
-    }
-    if (path === `${a}/containers/applications` && method === "GET") {
-      const name = url.searchParams.get("name");
-      const all = [...this.containerApplications.values()].filter((x) => !name || x.name === name);
-      return ok(all.map(({ rollouts: _r, ...app }) => app));
-    }
-    if (path === `${a}/containers/applications` && method === "POST") {
-      const name = String(b.name ?? "");
-      const namespace = String(
-        (b.durable_objects as { namespace_id?: string })?.namespace_id ?? "",
-      );
-      if ([...this.containerApplications.values()].some((x) => x.name === name)) {
-        return fail(409, 1000, `an application named ${name} exists`);
-      }
-      const live = [...this.scripts.values()].some((sc) =>
-        (
-          (sc.versions.find((v) => v.id === sc.current)?.metadata.bindings ?? []) as {
-            type: string;
-            class_name?: string;
-            script_name?: string;
-          }[]
-        ).some(
-          (x) =>
-            x.type === "durable_object_namespace" &&
-            !x.script_name &&
-            `ns-${sc.name}-${x.class_name}` === namespace,
-        ),
-      );
-      if (!live) return fail(400, 1000, `no Durable Object namespace ${namespace}`);
-      // As the real API answers an application without it (fleet staging check 48434224569).
-      if (b.scheduling_policy !== "durable_object") {
-        return fail(400, 1602, 'scheduling_policy: invalid input: expected "durable_object"');
-      }
-      // Nor does it take a count for such an application (check 48451961791).
-      if (b.instances !== undefined || b.max_instances !== undefined) {
-        return fail(
-          400,
-          1602,
-          "instances, max_instances: is not supported for durable_object scheduling",
-        );
-      }
-      const id = `app-${this.containerApplications.size + 1}`;
-      const app = {
-        id,
-        name,
-        configuration: b.configuration as { image: string; instance_type: string },
-        max_instances: 0,
-        durable_objects: { namespace_id: namespace },
-        rollouts: [],
-      };
-      this.containerApplications.set(id, app);
-      const { rollouts: _r, ...answer } = app;
-      return ok(answer);
-    }
-    m = new RegExp(`^${a}/containers/applications/([^/]+)(/rollouts)?$`).exec(path);
-    if (m) {
-      const app = this.containerApplications.get(m[1] as string);
-      if (!app) return fail(404, 1000, "application not found");
-      if (!m[2] && method === "PATCH") {
-        if (b.configuration) app.configuration = b.configuration as typeof app.configuration;
-        if (b.instances !== undefined || b.max_instances !== undefined) {
-          return fail(
-            400,
-            1602,
-            "instances, max_instances: is not supported for durable_object scheduling",
-          );
-        }
-        return ok({ id: app.id });
-      }
-      if (m[2] && method === "POST") {
-        const target = b.target_configuration as { image: string };
-        app.rollouts.push({ image: target.image });
-        return ok({ id: `rollout-${app.rollouts.length}` });
-      }
-      if (!m[2] && method === "DELETE") {
-        this.containerApplications.delete(app.id);
-        return ok(null);
-      }
-    }
     if (path === `${a}/workflows` && method === "GET") {
       // Paged as the real API documents it: `total_count`, and no `total_pages`.
       const page = Number(url.searchParams.get("page") ?? 1);
       const perPage = Number(url.searchParams.get("per_page") ?? 50);
-      const all = [...this.workflows.keys()].map((name) => ({ id: name, name }));
+      const all = [...this.workflows].map(([name, w]) => ({
+        id: name,
+        name,
+        class_name: w.className,
+        script_name: w.script,
+      }));
       return ok(all.slice((page - 1) * perPage, page * perPage), {
         page,
         per_page: perPage,
@@ -1306,6 +1205,24 @@ export class FakeCloudflare {
           10143,
           `Service binding '${b.name}' references Worker '${b.service}' which was not found. Verify the Worker exists in your account and that the service name is correct.`,
         );
+      }
+      // A Durable Object binding to another Worker's class: that Worker must exist and define the
+      // class (its live version binds it with no script_name). The real API refuses both (COS-70);
+      // the code and words here are modelled, not copied from a seen refusal.
+      if (b.type === "durable_object_namespace" && b.script_name && b.script_name !== name) {
+        const owner = store.get(b.script_name) ?? this.scripts.get(b.script_name);
+        const live = owner?.versions.find((v) => v.id === owner.current);
+        const classes = ((live?.metadata.bindings ?? []) as typeof bindings)
+          .filter((x) => x.type === "durable_object_namespace" && !x.script_name)
+          .map((x) => (x as { class_name?: string }).class_name);
+        const className = (b as { class_name?: string }).class_name;
+        if (!owner || !classes.includes(className)) {
+          return fail(
+            400,
+            10061,
+            `Durable Object binding '${b.name}' references class '${className}' in script '${b.script_name}', which ${owner ? "does not define it" : "was not found"}.`,
+          );
+        }
       }
     }
     return null;

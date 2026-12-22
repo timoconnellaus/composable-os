@@ -66,7 +66,12 @@ export function PostScreen({
 const styles = StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.md },
   header: { gap: theme.space.xs },
-  title: { fontSize: theme.font.title, fontWeight: "700", color: theme.color.text },
-  muted: { color: theme.color.muted, fontSize: theme.font.small },
+  title: {
+    fontSize: theme.font.title,
+    fontWeight: "700",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  muted: { color: theme.color.muted, fontFamily: theme.font.family, fontSize: theme.font.small },
   cover: { width: "100%", aspectRatio: 16 / 9, borderRadius: theme.radius },
 });

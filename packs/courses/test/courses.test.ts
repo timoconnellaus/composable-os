@@ -114,8 +114,15 @@ describe("the manifest and the outline", () => {
     expect(bad({ plans: "courses.plan", covers: "some" })).toEqual([
       "objects.course.access.sources.0.options.covers",
     ]);
-    expect(bad({ plans: "other.plan", covers: "all" })).toEqual([
-      "objects.course.access.sources.0.options.plans",
+    // Another extension's plan object is the host's to check once it is installed (ADR 1280):
+    // a membership plan including online courses.
+    expect(bad({ plans: "other.plan", covers: "all" })).toEqual([]);
+    expect(courses.objects.course?.access?.sources).toContainEqual({
+      kind: "subscription",
+      options: { plans: "memberships.plan", where: "includesOnline", covers: "all" },
+    });
+    expect(bad({ plans: "courses.plan", where: "title", covers: "all" })).toEqual([
+      "objects.course.access.sources.0.options.where",
     ]);
   });
 

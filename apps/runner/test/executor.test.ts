@@ -2,7 +2,6 @@
 // state left in a reused worker, deadlines, the build/check cache by content hash, and Code Mode's
 // write permission, per-user concurrency and rate limit.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type ExtensionHost,
@@ -13,10 +12,12 @@ import {
   withCodeModeRateLimit,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
-import { beforeAll, describe, expect, it } from "vitest";
+import type { Sandbox, SandboxCode } from "@composable-os/db/sandbox";
+import { env } from "@composable-os/db/testing/env";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Executor } from "../src/executor/executor.ts";
 import { checkerWorkerId, manifestWorkerId, toolWorkerId } from "../src/executor/worker-code.ts";
-import { extensionHost } from "../src/index.ts";
+import { extensionHost } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { context, createAdmin, extensionRow, install, source, unique } from "./helpers.ts";
 
@@ -25,17 +26,17 @@ function countingLoader() {
   const gets: string[] = [];
   let loads = 0;
   const loader = {
-    get(id: string | null, code: () => WorkerLoaderWorkerCode | Promise<WorkerLoaderWorkerCode>) {
+    get(id: string | null, code: () => SandboxCode | Promise<SandboxCode>) {
       gets.push(String(id));
-      return env.LOADER.get(id, code);
+      return (env.SANDBOX as unknown as Sandbox).get(id, code);
     },
-    load(code: WorkerLoaderWorkerCode) {
+    load(code: SandboxCode) {
       loads += 1;
-      return env.LOADER.load(code);
+      return (env.SANDBOX as unknown as Sandbox).load(code);
     },
   };
   return {
-    loader: loader as WorkerLoader,
+    loader: loader as Sandbox,
     gets,
     loads: () => loads,
     reset() {
@@ -71,7 +72,7 @@ describe("stable loader ids", () => {
     expect(checkerWorkerId()).toMatch(/^tsc@\d+\.\d+\.\d+\+[0-9a-f]{16}$/);
   });
 
-  it("tool runs use LOADER.get with the same id every run, never load()", async () => {
+  it("tool runs use the Sandbox port's get with the same id every run, never load()", async () => {
     const id = newExtId("sid");
     await install(
       admin,
@@ -166,9 +167,9 @@ const original = snapshot();`,
       "setTimeout",
     ];
     expect(first).toEqual({ runs: 1, same });
-    // The same isolate (module state carried over: same extension version, same principal), and
-    // still nothing patched.
-    expect(second).toEqual({ runs: 2, same });
+    // A run starts in a process of its own (stage 69, amendment of 2026-12-15): the module state
+    // of the run before is not there, and still nothing patched.
+    expect(second).toEqual({ runs: 1, same });
     const runs = await rawSql.all<{ logs: string }>(
       "SELECT logs FROM core_extension_runs WHERE extension_id = ? AND kind = 'tool' ORDER BY started_at, id",
       id,
@@ -247,7 +248,7 @@ describe("deadlines", () => {
     await expect(callWith(host, admin, `x.${id}.late`, {})).rejects.toMatchObject({
       details: expect.objectContaining({ code: "timeout" }),
     });
-    await scheduler.wait(600);
+    await new Promise((resolve) => setTimeout(resolve, 600));
     const late = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_extension_kv WHERE extension_id = ? AND key = 'late'",
       id,
@@ -380,15 +381,31 @@ describe("Code Mode limits", () => {
 });
 
 describe("proposal summaries", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("are cached by (extension, commit, base), and run outside the workspace DO", async () => {
+    // The build role on Bedrock (stage 71), answered at the fetch boundary.
     let calls = 0;
-    const ai = {
-      async run() {
-        calls += 1;
-        return { response: `summary ${calls}` };
-      },
-    };
-    const executor = new Executor({ ...env, AI: ai } as unknown as Env);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (
+        !/^https:\/\/bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com\/model\/[^/]+\/converse$/.test(url)
+      ) {
+        throw new Error(`unexpected fetch ${url}`);
+      }
+      calls += 1;
+      return Response.json({
+        output: { message: { role: "assistant", content: [{ text: `summary ${calls}` }] } },
+        stopReason: "end_turn",
+        usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+      });
+    });
+    const executor = new Executor({
+      ...env,
+      AI_BEDROCK: "true",
+      AWS_ACCESS_KEY_ID: "AKIDTEST",
+      AWS_SECRET_ACCESS_KEY: "test-secret",
+    } as unknown as Env);
     const id = newExtId("sum");
     const input = { id, commit: "c".repeat(40), base: null, prompt: "Describe it" };
     const first = await executor.describeChange(input);

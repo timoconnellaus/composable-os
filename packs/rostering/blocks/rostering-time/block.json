@@ -1,0 +1,21 @@
+{
+  "name": "rostering-time",
+  "pack": "rostering",
+  "skin": "web",
+  "operations": ["x.rostering.timeWaiting"],
+  "files": ["time.tsx", "time-view.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-at-width",
+    "ui-button",
+    "ui-field",
+    "ui-item-sheet",
+    "ui-page-layout",
+    "ui-queue",
+    "ui-record",
+    "ui-timeline",
+    "ui-today"
+  ],
+  "packages": {
+    "@composable-os/pack-rostering": "*"
+  }
+}

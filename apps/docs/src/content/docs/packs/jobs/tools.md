@@ -305,7 +305,7 @@ Takes a staff member off a visit: their crew place is cancelled, off the roster.
 
 ### myVisits
 
-The caller's own visits from today for the next days (7 by default, at most 14), soonest first: each visit's time, arrival window, state, notes for the crew, the job and the site's address and hazards. No prices. Read-only.
+The caller's own visits from today for the next days (7 by default, at most 14), soonest first: each visit's time, arrival window, state, notes for the crew, the job, the site's address and hazards, and the client's name and phone (the tenant, else the customer). No prices. Read-only.
 
 |  |  |
 | --- | --- |
@@ -338,6 +338,11 @@ The caller's own visits from today for the next days (7 by default, at most 14),
 | `visits[].job` | object or null | yes |   |   |
 | `visits[].job.id` | string | yes |   |   |
 | `visits[].job.title` | string or null | yes |   |   |
+| `visits[].client` | object or null | yes |   | Who lets the crew in: the job's tenant, else its customer; name and phone only |
+| `visits[].client.as` | `"tenant"`, `"customer"` | yes |   |   |
+| `visits[].client.label` | string | yes |   |   |
+| `visits[].client.name` | string or null | yes |   |   |
+| `visits[].client.phone` | string or null | yes |   |   |
 | `visits[].site` | object or null | yes |   |   |
 | `visits[].site.id` | string | yes |   |   |
 | `visits[].site.name` | string or null | yes |   |   |
@@ -920,5 +925,6 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`agreement.record.handover`](/reference/operations/agreement/#agreementrecordhandover)
 - [`agreement.record.office`](/reference/operations/agreement/#agreementrecordoffice)
 - [`agreement.record.acceptances`](/reference/operations/agreement/#agreementrecordacceptances)
+- [`record.contacts`](/reference/operations/record/#recordcontacts)
 
 Host modules it asks for: `ops`.

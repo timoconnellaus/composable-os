@@ -17,10 +17,13 @@ import { type AnyOperation, defineOperation } from "../operation.ts";
 import { loadStaffRights, personMayCall, type StaffRights } from "../pack-roles.ts";
 import {
   buildPlaces,
+  buildPlatform,
   buildSettings,
+  buildSlices,
   CORE_SETTINGS,
   corePageOffer,
   type Offer,
+  platformLeftOut,
   type SettingsOffer,
 } from "../places.ts";
 import { currentProduct } from "../product.ts";
@@ -78,6 +81,29 @@ const placesOut = z.object({
       ),
     }),
   ),
+  /**
+   * The place everyone lands on (Today), the first link across the top, in a product with slices
+   * (stage 86 Part B, ADR 1080); null in one without.
+   */
+  landing: z.string().nullable(),
+  /**
+   * The caller's slices, in the product's order: each the keys of the caller's places in it, its
+   * settings link and the packs its places hold. Empty in a product without slices. Two or more
+   * are links across the top; with one, there are none (U29).
+   */
+  slices: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      icon: z.string().nullable(),
+      places: z.array(z.string()).min(1),
+      settingsRoute: z.string().nullable(),
+      settingsLabel: z.string(),
+      packs: z.array(z.string()),
+    }),
+  ),
+  /** The keys of the caller's places across every slice (People, Payments, Reports, Settings). */
+  across: z.array(z.string()),
   /** Settings → Your business, by place: what the preset files under each, installed and readable. */
   settings: z.array(
     z.object({
@@ -94,6 +120,24 @@ const placesOut = z.object({
       ),
     }),
   ),
+  /**
+   * Settings → Platform (ADR 1430): the pages of the machinery the product shows its admins, in
+   * its order, each with the words of its card. Empty for anyone but an admin.
+   */
+  platform: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      description: z.string(),
+      icon: z.string(),
+      route: z.string(),
+    }),
+  ),
+  /**
+   * The addresses of the Platform pages the product leaves out of Settings, which search does not
+   * offer. Each still opens by its address for someone with the right to what it shows.
+   */
+  platformLeftOut: z.array(z.string()),
 });
 export type MyPlaces = z.infer<typeof placesOut>;
 
@@ -296,7 +340,10 @@ export const placesMine = defineOperation({
   description:
     "The signed-in person's menu in the admin: the places their role sees, in the business's " +
     "order and words, each with its tabs (a pack screen, a list or a core page, with its route), " +
-    "and Settings → Your business grouped by the same places. Only what is installed and the " +
+    "how they group into the business's slices (the links across the top: each slice's places, " +
+    "its settings link and its packs; the landing place; the places across every slice), " +
+    "Settings → Your business grouped by the same places, and for an admin the pages of " +
+    "Settings → Platform the product shows. Only what is installed and the " +
     "person may open is listed. Empty for anyone but a person. Read-only.",
   input: z.object({}),
   output: placesOut,
@@ -307,7 +354,17 @@ export const placesMine = defineOperation({
     const product = currentProduct();
     const menu = product?.menu ?? null;
     if (ctx.actor !== "human" || ctx.principal.kind !== "staff") {
-      return { preset: product?.id ?? null, role: "", places: [], settings: [] };
+      return {
+        preset: product?.id ?? null,
+        role: "",
+        places: [],
+        landing: null,
+        slices: [],
+        across: [],
+        settings: [],
+        platform: [],
+        platformLeftOut: [],
+      };
     }
     const [rights, rows] = await Promise.all([
       loadStaffRights(ctx.db, ctx.user.id),
@@ -329,11 +386,15 @@ export const placesMine = defineOperation({
     const page = offers.get("settings");
     if (page && ctx.user.role !== "admin" && !changes)
       offers.set("settings", { ...page, passes: false });
+    const places = buildPlaces({ menu, role, packRole: rights.packRole !== null, offers });
     return {
       preset: product?.id ?? null,
       role,
-      places: buildPlaces({ menu, role, packRole: rights.packRole !== null, offers }),
+      places,
+      ...buildSlices(menu, places, business),
       settings: business,
+      platform: buildPlatform(menu, ctx.user.role === "admin" && rights.packRole === null),
+      platformLeftOut: platformLeftOut(menu),
     };
   },
 });

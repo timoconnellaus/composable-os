@@ -53,6 +53,7 @@ Something tickets are sold for: a camp, a workshop, a night.
     "label": "New event",
     "fields": [
       "name",
+      "timezone",
       "startsAt",
       "endsAt",
       "venue"

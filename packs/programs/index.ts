@@ -20,32 +20,46 @@
 // The tools in tools.ts compose the host's operations and add no rules of their own.
 import { defineExtension } from "@composable-os/sdk";
 import { programsDashboards } from "./dashboards.ts";
-import { LAYOUT_SCHEMA, SESSION_PLAN_SCHEMA } from "./layout.ts";
+import { EXERCISE_OPTIONS } from "./exercise-options.ts";
+import {
+  LAYOUT_SCHEMA,
+  PROGRESSION_LEVELS_SCHEMA,
+  SESSION_PLAN_SCHEMA,
+  WARMUP_SCHEMA,
+} from "./layout.ts";
+import { PHASE_COLOUR_OPTIONS, PHASE_SEEDS } from "./timetable.ts";
 import {
   assign,
+  bankUsage,
+  classMove,
+  classQueue,
   classToday,
   draft,
+  exercisesUpsert,
   history,
-  importText,
+  levelCounts,
+  levelMove,
+  levelPick,
+  levelSet,
+  levels,
   logAdd,
   logRemove,
   logUpdate,
+  phaseDelete,
+  phaseList,
+  programCopy,
+  programGet,
+  programSave,
   progress,
+  progressionWrite,
   screenClass,
   sessionComplete,
   sessionGet,
+  standing,
   today,
 } from "./tools.ts";
+import { areaOptions, typeOptions } from "./training.ts";
 
-// The pack's public entry: its shorthand reader, for an import that reads a folder of programs
-// (`cos programs import`) as `x.programs.importText` reads one.
-export {
-  type BankExercise,
-  type ImportResult as ProgramTextResult,
-  type ProgramKind,
-  readProgramText,
-  type UnreadLine,
-} from "./authoring.ts";
 export {
   type Item,
   LAYOUT_SCHEMA,
@@ -54,6 +68,9 @@ export {
   type Prescription,
   type SetTarget,
 } from "./layout.ts";
+// The pack's public entry: the layout's schema and types, and a program as data (what
+// `x.programs.programSave` takes and `x.programs.programGet` returns).
+export { PROGRAM_DATA, type ProgramData, type ProgramProblem } from "./program-data.ts";
 
 /** Where a session or a set came from: left empty for the platform's own, `import` for before. */
 const source = {
@@ -89,9 +106,29 @@ export default defineExtension({
   requires: ["bookings"],
   permissions: {
     // person.get: the name an assignment is titled with. bookings.classtype: the class type a
-    // class program is assigned to, its name on the assignment.
-    read: ["person", "bookings.classtype"],
+    // class program is assigned to, its name on the assignment. bookings.series: the weekly
+    // classes of a class type and the session number each runs (Programs' own field on it, stage
+    // 93 step 20); written only by the one-off move (`classMove`), which sets that number.
+    read: ["person", "bookings.classtype", "bookings.series"],
+    write: ["bookings.series"],
     modules: ["ops", "ai"],
+  },
+  // The session number each weekly class runs of its class type's current program (stage 93 step
+  // 20, ADR 1290). Programs' own field on Bookings' series: absent where Programs is not
+  // installed, and Bookings never reads it.
+  fields: {
+    "bookings.series": {
+      sessionNumber: {
+        type: "number",
+        label: "Program session",
+        min: 1,
+        max: 14,
+        step: 1,
+        description:
+          "The session of its class type's program this class runs each week: 1, 2, 3. Empty " +
+          "runs session 1. A number the week does not have runs no session.",
+      },
+    },
   },
   objects: {
     exercise: {
@@ -100,7 +137,7 @@ export default defineExtension({
       icon: "dumbbell",
       titleField: "name",
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
-      byHand: { label: "New exercise", fields: ["name", "measure"] },
+      byHand: { label: "New exercise", fields: ["name", "type", "measure"] },
       description: "One exercise of the bank every program is built from.",
       place: { key: "programs", order: 20 },
       fields: {
@@ -111,52 +148,48 @@ export default defineExtension({
           type: "select",
           label: "Theme",
           editableOptions: true,
-          options: [
-            { value: "mobility", label: "Mobility" },
-            { value: "strength", label: "Strength" },
-            { value: "handstands", label: "Handstands" },
-            { value: "skill", label: "Skill" },
-            { value: "conditioning", label: "Conditioning" },
-          ],
+          options: [...EXERCISE_OPTIONS.theme],
         },
         level: {
           type: "select",
           label: "Level",
-          options: [
-            { value: "beginner", label: "Beginner" },
-            { value: "intermediate", label: "Intermediate" },
-            { value: "advanced", label: "Advanced" },
-          ],
+          options: [...EXERCISE_OPTIONS.level],
         },
         equipment: {
           type: "multiSelect",
           label: "Equipment",
           editableOptions: true,
-          options: [
-            { value: "none", label: "None" },
-            { value: "rings", label: "Rings" },
-            { value: "bar", label: "Bar" },
-            { value: "parallettes", label: "Parallettes" },
-            { value: "kettlebell", label: "Kettlebell" },
-            { value: "dumbbell", label: "Dumbbell" },
-            { value: "barbell", label: "Barbell" },
-            { value: "band", label: "Band" },
-            { value: "box", label: "Box" },
-          ],
+          options: [...EXERCISE_OPTIONS.equipment],
         },
-        bodyAreas: {
+        // The kind of training it is (stage 93 step 1, ADR 1270): one of ten fixed keys, with an
+        // optional second that is never the main one (`differ`). Exercises from before have none
+        // and are counted as "No type" until a coach gives them one.
+        type: {
+          type: "select",
+          label: "Training type",
+          description: "The main kind of training it is: one of ten, the same in every gym.",
+          options: typeOptions(),
+        },
+        secondType: {
+          type: "select",
+          label: "Second type",
+          description: "Another kind of training it also is, never the main one. Counts half.",
+          options: typeOptions(),
+        },
+        area: {
           type: "multiSelect",
           label: "Body areas",
+          description: "What it works: one or two of push, pull, legs, core and full body.",
+          options: areaOptions(),
+        },
+        // The gym's own list of joints and regions, once "Body areas" (decision 15): kept for
+        // filtering the bank, never charted. Its values moved across with the field.
+        joints: {
+          type: "multiSelect",
+          label: "Joints and regions",
           editableOptions: true,
-          options: [
-            { value: "shoulders", label: "Shoulders" },
-            { value: "wrists", label: "Wrists" },
-            { value: "spine", label: "Spine" },
-            { value: "hips", label: "Hips" },
-            { value: "legs", label: "Legs" },
-            { value: "core", label: "Core" },
-            { value: "upper", label: "Upper body" },
-          ],
+          renamedFrom: "bodyAreas",
+          options: [...EXERCISE_OPTIONS.joints],
         },
         measure: {
           type: "select",
@@ -164,12 +197,7 @@ export default defineExtension({
           required: true,
           default: "reps",
           description: "What one set of it records.",
-          options: [
-            { value: "weight_reps", label: "Weight and reps" },
-            { value: "reps", label: "Reps" },
-            { value: "time", label: "Time" },
-            { value: "hold", label: "Hold" },
-          ],
+          options: [...EXERCISE_OPTIONS.measure],
         },
         easier: {
           type: "relation",
@@ -193,13 +221,17 @@ export default defineExtension({
           "theme",
           "level",
           "equipment",
-          "bodyAreas",
+          "type",
+          "secondType",
+          "area",
+          "joints",
           "measure",
           "easier",
           "harder",
         ],
       },
-      indexes: [["theme"], ["measure"]],
+      differ: [["type", "secondType"]],
+      indexes: [["theme"], ["measure"], ["type"]],
     },
     program: {
       label: "Program",
@@ -210,8 +242,8 @@ export default defineExtension({
       byHand: { label: "New program", fields: ["title", "kind", "layout"] },
       description:
         "A plan of weeks of sessions, built from the bank: a class program, a client's own, or " +
-        "the sessions of an online course. Coaches edit the working copy; people are given a " +
-        "published version.",
+        "an online program, sold as a course and done by each person from the day they join. " +
+        "Coaches edit the working copy; people are given a published version.",
       place: { key: "programs", order: 21 },
       fields: {
         title: { type: "text", label: "Title", required: true },
@@ -223,10 +255,65 @@ export default defineExtension({
           options: [
             { value: "class", label: "Class" },
             { value: "client", label: "Client" },
-            { value: "course", label: "Course" },
+            // Online (stage 93 step 19, decision 32): stage 42's kind for a course's sessions,
+            // its stored key kept.
+            { value: "course", label: "Online" },
           ],
         },
+        person: {
+          type: "relation",
+          label: "For",
+          to: "person",
+          description:
+            "Whose program it is, for a client program written for one person. Left empty, a " +
+            "client program is one to reuse: it can be given to several people unchanged.",
+        },
+        classType: {
+          type: "relation",
+          label: "Class",
+          to: "bookings.classtype",
+          description: "The class a class program is written for.",
+        },
         theme: { type: "text", label: "Theme" },
+        // An online program's set-up (decision 36): how often, where, and how each person's
+        // starting level on a progression is set.
+        sessionsPerWeek: {
+          type: "number",
+          label: "Sessions a week",
+          min: 1,
+          max: 7,
+          step: 1,
+          description:
+            "Online: how the sessions' suggested days are spread from the day a person joins.",
+        },
+        where: {
+          type: "select",
+          label: "Where",
+          options: [
+            { value: "home", label: "At home" },
+            { value: "gym", label: "At the gym" },
+          ],
+        },
+        startLevel: {
+          type: "select",
+          label: "Starting level",
+          description:
+            "Online: how each person's starting level on a progression is set. A test on day 1 " +
+            "comes with assessments.",
+          options: [
+            { value: "pick", label: "Each person picks" },
+            { value: "test", label: "A test on day 1" },
+            { value: "first", label: "Everyone at level 1" },
+          ],
+        },
+        // Reuse (decision 39): the program it was copied from, and whether it is in the library.
+        copiedFrom: { type: "relation", label: "Copied from", to: "programs.program" },
+        library: {
+          type: "boolean",
+          label: "In the program library",
+          description:
+            "A named program to start others from, or to give to several people as it is.",
+        },
         guidance: {
           type: "longText",
           label: "Guidance for coaches",
@@ -248,20 +335,33 @@ export default defineExtension({
           label: "Import key",
           readOnly: true,
           internal: true,
-          description: "The name its text had where it came from: one program per key.",
+          description:
+            "The key it was saved under (its document's name in the source): one program per key.",
         },
         importedHash: {
           type: "text",
           label: "Imported content",
           readOnly: true,
           internal: true,
-          description: "What the text import last wrote, so a re-run never overwrites an edit.",
+          description:
+            "What was last saved under its key, so a save again never overwrites an edit.",
         },
       },
-      publishable: { content: ["title", "kind", "theme", "guidance", "layout"] },
-      // `x.programs.importText` with a key: one live program per key, however many run at once.
+      publishable: {
+        content: [
+          "title",
+          "kind",
+          "theme",
+          "guidance",
+          "layout",
+          "sessionsPerWeek",
+          "where",
+          "startLevel",
+        ],
+      },
+      // `x.programs.programSave` with a key: one live program per key, however many run at once.
       unique: [{ fields: ["importKey"] }],
-      indexes: [["kind"]],
+      indexes: [["kind"], ["person"], ["classType"], ["library"]],
     },
     assignment: {
       label: "Assignment",
@@ -287,6 +387,29 @@ export default defineExtension({
         startDate: { type: "date", label: "Starts", required: true },
         endDate: { type: "date", label: "Ends" },
         sessionCount: { type: "number", label: "Sessions", readOnly: true, min: 0, step: 1 },
+        // A class program from a start week (stage 93 step 20, ADR 1290): one of its class type's
+        // queue, each class running the session its series names; not dated by weekday.
+        weekly: {
+          type: "boolean",
+          label: "Runs by session number",
+          readOnly: true,
+          description:
+            "A class program in its class type's queue: each weekly class runs the session its " +
+            "timetable line names, from the start week until the next program starts.",
+        },
+        // An online program's (stage 93 step 19): its sessions are done in order on any day, and
+        // how a person's starting level is set, as the assigned version had it.
+        numbered: { type: "boolean", label: "Done in order", readOnly: true },
+        startLevel: {
+          type: "select",
+          label: "Starting level",
+          readOnly: true,
+          options: [
+            { value: "pick", label: "Each person picks" },
+            { value: "test", label: "A test on day 1" },
+            { value: "first", label: "Everyone at level 1" },
+          ],
+        },
         state: {
           type: "select",
           label: "State",
@@ -326,11 +449,31 @@ export default defineExtension({
       },
       customer: {
         field: "person",
-        read: ["title", "programVersion", "kind", "classType", "startDate", "endDate", "state"],
+        read: [
+          "title",
+          "programVersion",
+          "kind",
+          "classType",
+          "startDate",
+          "endDate",
+          "state",
+          "numbered",
+          "startLevel",
+          "weekly",
+        ],
         write: [],
       },
       signedIn: {
-        read: ["title", "programVersion", "kind", "classType", "startDate", "endDate", "state"],
+        read: [
+          "title",
+          "programVersion",
+          "kind",
+          "classType",
+          "startDate",
+          "endDate",
+          "state",
+          "weekly",
+        ],
         when: { field: "kind", in: ["class"] },
       },
       timelineLinks: ["person"],
@@ -384,6 +527,17 @@ export default defineExtension({
         },
         date: { type: "date", label: "Date", required: true },
         week: { type: "number", label: "Week", readOnly: true, min: 1, max: 52, step: 1 },
+        // Session 1, 2, 3 of the assignment, in order (decisions 33 and 38); of its week, for a
+        // class program in the queue (`weekly`, stage 93 step 20).
+        number: { type: "number", label: "Session", readOnly: true, min: 1, step: 1 },
+        weekly: {
+          type: "boolean",
+          label: "Run at every class of its week",
+          readOnly: true,
+          description:
+            "A queued class program's session: dated by its week's first day, run on any day of " +
+            "that week by the classes whose series names its number.",
+        },
         day: {
           type: "number",
           label: "Day of the week",
@@ -466,6 +620,8 @@ export default defineExtension({
           "classTypeName",
           "date",
           "week",
+          "number",
+          "weekly",
           "day",
           "position",
           "focus",
@@ -488,6 +644,8 @@ export default defineExtension({
           "classTypeName",
           "date",
           "week",
+          "number",
+          "weekly",
           "day",
           "position",
           "focus",
@@ -502,6 +660,169 @@ export default defineExtension({
         ["assignment", "week"],
         ["key"],
       ],
+    },
+    // A progression and each person's level on it (stage 93 step 2, ADR 1270): an ordered list of
+    // levels, each a bank exercise; one position per person and progression; every change a move.
+    progression: {
+      label: "Progression",
+      plural: "Progressions",
+      icon: "trending-up",
+      titleField: "name",
+      byHand: { label: "New progression", fields: ["name", "ladder"] },
+      description:
+        "An ordered list of levels, each an exercise of the bank (tuck, advanced tuck, straddle, " +
+        "full). A program item names one, and each person does their own level.",
+      place: { key: "programs", order: 24 },
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        description: { type: "longText", label: "Description" },
+        ladder: {
+          type: "document",
+          label: "Levels",
+          required: true,
+          description:
+            "2 to 12 levels in order, each a bank exercise, with the standard to move on.",
+          schema: PROGRESSION_LEVELS_SCHEMA,
+        },
+      },
+      // Every signed-in member reads a progression's name and levels, as the bank (ADR 0447).
+      signedIn: { read: ["name", "description", "ladder"] },
+    },
+    position: {
+      label: "Level",
+      plural: "Levels",
+      icon: "signal",
+      titleField: "label",
+      description:
+        "One person's current level on one progression. Changed only by the level operations; " +
+        "every change is a move.",
+      place: { key: "programs", order: 25 },
+      fields: {
+        label: { type: "text", label: "Level", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        progression: {
+          type: "relation",
+          label: "Progression",
+          to: "programs.progression",
+          required: true,
+        },
+        level: { type: "number", label: "Level", required: true, min: 1, max: 12, step: 1 },
+        changedBy: { type: "user", label: "Changed by (coach)" },
+        changedByName: { type: "text", label: "Changed by" },
+        changedAt: { type: "datetime", label: "Changed" },
+      },
+      unique: [{ fields: ["person", "progression"] }],
+      customer: {
+        field: "person",
+        read: ["label", "progression", "level", "changedByName", "changedAt"],
+        write: [],
+      },
+      timelineLinks: ["person"],
+      indexes: [["progression", "level"]],
+    },
+    move: {
+      label: "Level change",
+      plural: "Level changes",
+      icon: "history",
+      titleField: "label",
+      description:
+        "One change of a person's level on a progression: from, to, who and why. A position's history.",
+      place: { key: "programs", order: 26 },
+      fields: {
+        label: { type: "text", label: "Change", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        progression: {
+          type: "relation",
+          label: "Progression",
+          to: "programs.progression",
+          required: true,
+        },
+        from: { type: "number", label: "From level", min: 1, max: 12, step: 1 },
+        to: { type: "number", label: "To level", required: true, min: 1, max: 12, step: 1 },
+        byUser: { type: "user", label: "By (coach)" },
+        byName: { type: "text", label: "By" },
+        byRole: {
+          type: "select",
+          label: "By whom",
+          required: true,
+          options: [
+            { value: "coach", label: "A coach" },
+            { value: "member", label: "Themselves" },
+          ],
+        },
+        reason: {
+          type: "select",
+          label: "Why",
+          required: true,
+          options: [
+            { value: "set", label: "Set" },
+            { value: "up", label: "Up a level" },
+            { value: "down", label: "Down a level" },
+          ],
+        },
+        note: { type: "text", label: "Note" },
+        at: { type: "datetime", label: "When", required: true },
+      },
+      customer: {
+        field: "person",
+        read: ["label", "progression", "from", "to", "byName", "byRole", "reason", "note", "at"],
+        write: [],
+      },
+      timelineLinks: ["person"],
+      indexes: [["person", "progression", "at"]],
+    },
+    // The gym's phases (stage 93 step 21, ADR 1300): one list, like labels, each a name, a colour
+    // and what it is for. A program's phases name them, so a change here shows in every program.
+    // Deleting one a program uses goes through `phaseDelete`, which names its replacement.
+    phase: {
+      label: "Phase",
+      plural: "Phases",
+      icon: "tag",
+      titleField: "name",
+      byHand: { label: "New phase", fields: ["name", "colour", "purpose"] },
+      description:
+        "One of the gym's phases (Base, Build, Peak): a name, a colour and what it is for. A " +
+        "program's weeks are put in them, and they look the same in every program.",
+      place: { key: "programs", order: 27 },
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        colour: {
+          type: "select",
+          label: "Colour",
+          required: true,
+          default: "sky",
+          options: PHASE_COLOUR_OPTIONS,
+        },
+        purpose: { type: "text", label: "What it is for" },
+        order: { type: "number", label: "Order", min: 0, step: 1, internal: true },
+      },
+      // A member reads a program's phases by name, as the bank (ADR 0447).
+      signedIn: { read: ["name", "colour", "purpose"] },
+      unique: [{ fields: ["name"] }],
+      seed: PHASE_SEEDS,
+    },
+    // Saved warm-ups (stage 93 step 21, ADR 1300): one written once and reused by reference from
+    // any session; assigning a program copies its words into each session made.
+    warmup: {
+      label: "Warm-up",
+      plural: "Warm-ups",
+      icon: "flame",
+      titleField: "name",
+      byHand: { label: "New warm-up", fields: ["name", "content"] },
+      description: "A warm-up written once and reused by sessions of any program.",
+      place: { key: "programs", order: 28 },
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        content: {
+          type: "document",
+          label: "Warm-up",
+          required: true,
+          description: "Its words and its exercises with their sets.",
+          schema: WARMUP_SCHEMA,
+          maxBytes: 65_536,
+        },
+      },
+      signedIn: { read: ["name", "content"] },
     },
     log: {
       label: "Logged set",
@@ -528,6 +849,20 @@ export default defineExtension({
         item: { type: "text", label: "Item", description: "The item's label: A1." },
         setNumber: { type: "number", label: "Set number", min: 1, max: 30, step: 1 },
         level: { type: "number", label: "Level taken", min: 1, max: 5, step: 1 },
+        progression: {
+          type: "relation",
+          label: "Progression",
+          to: "programs.progression",
+          description: "The progression a set of a progression item was on (stage 93 step 2).",
+        },
+        progressionLevel: {
+          type: "number",
+          label: "Progression level",
+          min: 1,
+          max: 12,
+          step: 1,
+          description: "The person's level on that progression when they did the set.",
+        },
         date: { type: "date", label: "Date", required: true },
         targetReps: { type: "number", label: "Target reps", min: 0, max: 999, step: 1 },
         targetSeconds: { type: "number", label: "Target seconds", min: 0, max: 7200, step: 1 },
@@ -583,6 +918,8 @@ export default defineExtension({
           "item",
           "setNumber",
           "level",
+          "progression",
+          "progressionLevel",
           "date",
           "targetReps",
           "targetSeconds",
@@ -747,14 +1084,24 @@ export default defineExtension({
       description:
         "Clients: sees the clients they coach (an active program naming them their coach), " +
         "their sessions, sets, history and progress, and logs sets and marks sessions for " +
-        "them; builds and changes client programs (shared templates) and assigns them to their " +
-        "clients, and adds to the exercise bank; no other clients, and no class programs.",
-      permissions: ["programs:coach", "programs:assign"],
-      read: ["programs.assignment", "programs.session", "programs.exercise"],
+        "them; sets and moves their levels on progressions; builds and changes client programs " +
+        "(shared templates) and assigns them to their clients, and adds to the exercise bank " +
+        "and the progressions; no other clients, and no class programs.",
+      permissions: ["programs:coach", "programs:assign", "programs:bank"],
+      read: [
+        "programs.assignment",
+        "programs.session",
+        "programs.exercise",
+        "programs.progression",
+        "programs.phase",
+        "programs.warmup",
+      ],
       looksAfter: {
         "programs.assignment": "person",
         "programs.session": "person",
         "programs.log": "person",
+        "programs.position": "person",
+        "programs.move": "person",
       },
       writes: {
         "programs.program": {
@@ -764,6 +1111,8 @@ export default defineExtension({
           change: { any: true },
         },
         "programs.exercise": { create: true },
+        // Progressions as the bank: a coach adds one, and changes none already there.
+        "programs.progression": { create: true },
       },
     },
   },
@@ -778,9 +1127,24 @@ export default defineExtension({
     sessionComplete,
     history,
     progress,
+    standing,
+    bankUsage,
     draft,
-    importText,
+    exercisesUpsert,
+    programSave,
+    programGet,
     screenClass,
+    progressionWrite,
+    levelSet,
+    levelMove,
+    levels,
+    levelCounts,
+    levelPick,
+    programCopy,
+    classQueue,
+    classMove,
+    phaseList,
+    phaseDelete,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,
@@ -792,22 +1156,29 @@ export default defineExtension({
       label: "Exercise bank",
       block: "programs-bank",
       export: "ExerciseBank",
+      width: "wide",
       place: { key: "programs", order: 10 },
       writes: ["programs.exercise"],
     },
+    // The programs and the builder one opens in: the list, then the program edited where it
+    // stands. It is a program's page (ADR 1260), so a link to a program from search, an
+    // assignment or a session opens the builder on it.
     builder: {
-      label: "Program builder",
+      label: "Programs",
       block: "programs-builder",
       export: "ProgramWorkspace",
-      place: { key: "programs", order: 20 },
-      // Whoever makes or changes programs (a coach too, ADR 1001); its import and draft are
+      width: "wide",
+      place: { key: "programs", order: 5 },
+      // Whoever makes or changes programs (a coach too, ADR 1001); its draft is
       // offered to whoever may call them (`access.mine`).
       writes: ["programs.program"],
+      page: { object: "programs.program" },
     },
     client: {
       label: "Programs",
       block: "programs-coach-client",
       export: "CoachClient",
+      width: "standard",
       opens: ["logAdd", "logRemove", "sessionComplete"],
       record: { object: "person", as: "personId", tab: "training" },
     },

@@ -23,8 +23,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { ArrowRightIcon, MergeIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useBusinessPlace } from "#/lib/business-place";
 import { callOp } from "#/lib/operations";
 import { errorMessage, invalidateAfterWrite } from "#/lib/query";
+import { mergeDetail } from "#/lib/record-names";
 import { useUserLabel } from "#/lib/users-adapter";
 import { RecordSearch } from "../record-picker.tsx";
 import {
@@ -206,6 +208,7 @@ function MergeChooser({
   const navigate = useNavigate();
   const client = useQueryClient();
   const userLabel = useUserLabel();
+  const { zone } = useBusinessPlace();
   const records = useQuery({
     queryKey: ["merge-records", object, firstId, secondId],
     queryFn: () =>
@@ -322,7 +325,7 @@ function MergeChooser({
                   </Badge>
                 </span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {record.subtitle ?? record.id}
+                  {mergeDetail(record, { zone })}
                 </span>
               </ItemButton>
             );

@@ -149,7 +149,9 @@ test("the training session writes its date as a reader reads it", { tag: "@phone
     async () => {
       await open(page);
       await expect(page.getByText("Lower body A").first()).toBeVisible();
-      await expect(page.getByText(/\d+ of \d+ sets/).first()).toBeVisible();
+      // The sets done are each exercise's own ("4 of 4 done"), since the session's screen from the
+      // design (stage 96) dropped the whole session's count.
+      await expect(page.getByText(/^\d+ of \d+ done$/).first()).toBeVisible();
       await expect(subtitle(page)).toHaveText(day("Monday", 2, "March", 2026));
     },
   );

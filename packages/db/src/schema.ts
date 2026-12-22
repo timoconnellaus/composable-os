@@ -540,6 +540,61 @@ export type ExtensionSource = "shipped" | "runtime";
 export type ExtensionStatus = "active" | "disabled" | "quarantined";
 
 /** Installed extensions (migration 0020). */
+/** An extension in the workspace (migration 1750, stage 68 step 3): its head and flags. */
+export interface CoreExtensionSourceTable {
+  extension_id: string;
+  head: string | null;
+  changed: ColumnType<boolean, boolean | undefined, boolean>;
+  ejected_at: ColumnType<string | null, string | Date | null | undefined, string | Date | null>;
+  shipped_hash: string | null;
+  shipped_commit: string | null;
+  revision: Generated<number>;
+}
+
+/** A file's text by its content hash (migration 1750). */
+export interface CoreExtensionBlobTable {
+  hash: string;
+  text: string;
+}
+
+/** A version of an extension's source (migration 1750). */
+export interface CoreExtensionVersionTable {
+  extension_id: string;
+  version_id: string;
+  parent: string | null;
+  seq: number;
+  message: string;
+  author_name: string;
+  author_email: string;
+  at: ColumnType<string, string | Date, string | Date>;
+  /** Path to content hash. */
+  files: ColumnType<Record<string, string>, string, string>;
+  source_hash: string;
+}
+
+/** The working copy of an extension, a row per file (migration 1750). */
+export interface CoreExtensionWorkingTable {
+  extension_id: string;
+  path: string;
+  text: string;
+}
+
+/** A build by build key, the newest 200 kept (migration 1750). */
+export interface CoreExtensionBuildTable {
+  key: string;
+  build: ColumnType<unknown, string, string>;
+  stored_at: ColumnType<string, string | Date | undefined, string | Date>;
+}
+
+/** A proposal's AI summary by (extension, version, base) (migration 1750). */
+export interface CoreExtensionSummaryTable {
+  extension_id: string;
+  version_id: string;
+  base: string;
+  text: string;
+  model: string;
+}
+
 export interface CoreExtensionsTable {
   id: string;
   source: ExtensionSource;
@@ -589,6 +644,10 @@ export interface CoreExtensionRunsTable {
   error: string | null;
   logs: ColumnType<string, string | undefined, string>;
   operations: ColumnType<string, string | undefined, string>;
+  /** Migration 1765 (stage 69): the sandbox's numbers for the run. */
+  sandbox_cold: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
+  sandbox_init_ms: ColumnType<number | null, number | null | undefined, number | null>;
+  sandbox_memory_mb: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
 /** Migration 0130 (ADR 0130): an installed extension's automation. */
@@ -716,14 +775,131 @@ export interface CoreAutomationBindingTable {
   revoke_reason: string | null;
 }
 
-/** Migration 0171 (ADR 0171): automation events written with the change, sent after commit. */
-export interface CoreAutomationOutboxTable {
+/**
+ * Migration 1755 (stage 68 step 5): the queue of our own, in the client's schema. A job: its kind,
+ * a key for a one-off wake-up, its payload, when it is due, its claim and its state.
+ */
+export interface CoreJobsTable {
   id: string;
-  messages: string;
+  kind: string;
+  key: string | null;
+  payload: ColumnType<unknown, string, string>;
+  due_at: string;
   attempts: ColumnType<number, number | undefined, number>;
-  next_at: string;
+  claim: string | null;
+  claim_expires_at: string | null;
+  state: ColumnType<
+    "waiting" | "done" | "dead",
+    "waiting" | "done" | "dead" | undefined,
+    "waiting" | "done" | "dead"
+  >;
   last_error: string | null;
   created_at: string;
+  finished_at: string | null;
+}
+
+/** Migration 1755: a schedule's firing, one per schedule and minute. */
+export interface CoreScheduleFiringsTable {
+  schedule: string;
+  minute: string;
+  fired_at: string;
+}
+
+/**
+ * Migration 1757 (stage 68 step 6): a workflow instance of the engine of our own, in the client's
+ * schema: its workflow, params, status, output or error, and the lease of the slice running it.
+ */
+export interface CoreWorkflowInstancesTable {
+  id: string;
+  workflow: string;
+  params: ColumnType<unknown, string, string>;
+  status: ColumnType<
+    WorkflowInstanceStatus,
+    WorkflowInstanceStatus | undefined,
+    WorkflowInstanceStatus
+  >;
+  output: ColumnType<unknown, string | null | undefined, string | null>;
+  error: string | null;
+  lease: string | null;
+  lease_expires_at: string | null;
+  pending: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: string;
+  updated_at: string;
+  finished_at: string | null;
+}
+
+/** A workflow instance's status. */
+export type WorkflowInstanceStatus =
+  | "queued"
+  | "running"
+  | "waiting"
+  | "complete"
+  | "errored"
+  | "terminated";
+
+/** Migration 1757: a step a workflow instance has taken, by name. */
+export interface CoreWorkflowStepsTable {
+  instance_id: string;
+  name: string;
+  state: "waiting" | "done" | "failed";
+  result: ColumnType<unknown, string | null | undefined, string | null>;
+  error: ColumnType<unknown, string | null | undefined, string | null>;
+  attempts: ColumnType<number, number | undefined, number>;
+  wake_at: string | null;
+  updated_at: string;
+}
+
+/**
+ * Migration 1790 (stage 73 step 2): the connections process's plain state of a connection, by part
+ * and key (its meta, a connect flow, the account record, each bound resource, hooks, sync).
+ */
+export interface CoreConnectionStateTable {
+  connection_id: string;
+  part: string;
+  key: string;
+  value: ColumnType<unknown, string, string>;
+  updated_at: string;
+}
+
+/** Migration 1790: a connection's credentials, sealed with the connections process's key. */
+export interface CoreConnectionSecretTable {
+  connection_id: string;
+  name: string;
+  sealed: string;
+  updated_at: string;
+}
+
+/** Migration 1790: the action journal: each outbound action a gatekeeper submitted. */
+export interface CoreConnectionActionTable {
+  connection_id: string;
+  resource_key: string;
+  action: number;
+  status: "pending" | "applied" | "rejected";
+  body: ColumnType<unknown, string, string>;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Migration 1790: an inbound event a gatekeeper verified, kept with its id until delivered. */
+export interface CoreConnectionEventTable {
+  connection_id: string;
+  event_id: string;
+  resource_key: string;
+  vendor: string;
+  type: string;
+  payload: ColumnType<unknown, string, string>;
+  received_at: string;
+  delivered_at: string | null;
+}
+
+/** Migration 1757: an event sent to a workflow instance, kept until a wait takes it. */
+export interface CoreWorkflowEventsTable {
+  id: string;
+  instance_id: string;
+  type: string;
+  payload: ColumnType<unknown, string | null | undefined, string | null>;
+  received_at: string;
+  taken_by: string | null;
 }
 
 /** Migration 0172 (ADR 0172): a person's notification channels per type and the digest. */
@@ -760,8 +936,8 @@ export interface CoreAssistantConversationRefsTable {
 }
 
 /**
- * Migration 0350 (ADR 0340): one assistant thread per user. The thread itself lives in the
- * user's AssistantAgent Durable Object; this row is its bookkeeping (turns, unread, preview).
+ * Migration 0350 (ADR 0340): one assistant thread per user. The thread itself is rows of its own
+ * (migrations 1780 and 1782); this row is its bookkeeping (turns, unread, preview).
  */
 export interface CoreAssistantThreadTable {
   id: string;
@@ -3380,6 +3556,141 @@ export interface CorePendingActionRecordsTable {
 }
 
 /** An OAuth authorization a user gave an MCP client (migration 0011). */
+/**
+ * Migration 1780 (stage 72 step 2): the assistant thread's messages, one thread per person, in
+ * place of the AssistantAgent Durable Object's SQLite (`PostgresMessageStore` in core).
+ */
+export interface CoreAssistantMessageTable {
+  user_id: string;
+  seq: number;
+  turn: number;
+  role: string;
+  via: string;
+  parts: ColumnType<unknown, string, string>;
+  playout: ColumnType<unknown, string | null | undefined, string | null>;
+  search_text: string | null;
+  words: ColumnType<string, never, never>;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+/**
+ * Migration 1781 (stage 72 step 4): an agent's working state between slices, in place of the
+ * AgentJob Durable Object's SQLite.
+ */
+export interface CoreAgentJobWorkTable {
+  job_id: string;
+  phase: string;
+  spec: ColumnType<unknown, string, string>;
+  usage: ColumnType<unknown, string, string>;
+  grant_usage: ColumnType<unknown, string, string>;
+  filled: ColumnType<number, number | undefined, number>;
+  lease: string | null;
+  lease_expires_at: string | null;
+  awaited_until: string | null;
+  updated_at: string;
+}
+
+/** Migration 1781 (stage 72 step 4): an agent's conversation, in order. */
+export interface CoreAgentJobMessageTable {
+  job_id: string;
+  seq: number;
+  message: ColumnType<unknown, string, string>;
+}
+
+/**
+ * Migration 1782 (stage 72 step 3): a turn of a person's assistant thread, in place of the
+ * AssistantAgent Durable Object's `thread_turns`.
+ */
+export interface CoreAssistantTurnTable {
+  user_id: string;
+  turn: number;
+  status: string;
+  error: string | null;
+  model: string | null;
+  prefix_hash: string | null;
+  started_at: string;
+  finished_at: string | null;
+}
+
+/** Migration 1782 (stage 72 step 3): a thread's small values by name (`thread_meta` before). */
+export interface CoreAssistantMetaTable {
+  user_id: string;
+  key: string;
+  value: string;
+}
+
+/** Migration 1782 (stage 72 step 3): a running turn's events, for another process's sockets. */
+export interface CoreAssistantTurnEventTable {
+  user_id: string;
+  turn: number;
+  seq: number;
+  event: ColumnType<unknown, string, string>;
+}
+
+/** Migration 1782 (stage 72 step 3): the builder chat's messages (stage 87, ADR 1090). */
+export interface CoreBuildMessageTable {
+  seq: number;
+  turn: number;
+  role: string;
+  via: string;
+  parts: ColumnType<unknown, string, string>;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+/** Migration 1782 (stage 72 step 3): a builder turn, who asked, what they pointed at, its changes. */
+export interface CoreBuildTurnTable {
+  turn: number;
+  status: string;
+  error: string | null;
+  by_user: string;
+  by_name: string;
+  pointed: ColumnType<unknown, string | undefined, string>;
+  checklist: ColumnType<unknown, string | undefined, string>;
+  started_at: string;
+  finished_at: string | null;
+}
+
+/** Migration 1782 (stage 72 step 3): the months whose 80% notice the builder has given. */
+export interface CoreBuildNoticeTable {
+  month: string;
+  said_at: string;
+}
+
+/**
+ * Migration 1756 (stage 68 step 4): Code Mode's lease, one per user at a time (in place of the
+ * CodeModeGate Durable Object).
+ */
+export interface CoreCodeModeLeaseTable {
+  user_id: string;
+  token: string;
+  expires_at: string;
+}
+
+/**
+ * Migration 1760 (stage 71 step 3): a record's embedding for search by meaning (core's
+ * pgvectorStore). `embedding` is pgvector's `vector(512)`, read and written
+ * as its text form (`[0.1,0.2,…]`). Made only where the server has pgvector.
+ */
+export interface CoreVectorsTable {
+  vector_id: string;
+  object_type: string;
+  record_id: string;
+  embedding: string;
+}
+
+/**
+ * Migration 1756 (stage 68 step 4): the MCP OAuth provider's key-value store (in place of
+ * OAUTH_KV): a key, its value, the metadata a listing returns and when it expires.
+ */
+export interface CoreOAuthKvTable {
+  key: string;
+  value: string;
+  metadata: ColumnType<unknown, string | null | undefined, string | null>;
+  expires_at: string | null;
+}
+
 export interface CoreConnectedAppTable {
   id: string;
   user_id: string;
@@ -4514,8 +4825,9 @@ export interface CoreSupportGrantsTable {
 }
 
 /**
- * Migration 0260 (ADR 0213 amendment): model usage counted in a hosted workspace, per day, role
- * and provider. `billed` is 1 for Platform AI, 0 for the customer's own key.
+ * Migration 0260 (ADR 0213 amendment): model usage counted per day, role and provider, and per
+ * model since migration 1761 (its price comes from the catalogue). `billed` is 1 for Amazon
+ * Bedrock (the fleet pays), 0 for a provider keyed by the operator.
  */
 /** Voice settings per person (ADR 0349). */
 export interface CoreVoicePrefsTable {
@@ -4556,6 +4868,8 @@ export interface CoreAiUsageTable {
   requests: number;
   tokens_in: number;
   tokens_out: number;
+  /** Migration 1761 (stage 71): the model that answered; '' on rows from before. */
+  model: string;
 }
 
 /** Migration 0358 (ADR 0341): one row per assistant model response, for review. Kept 180 days. */
@@ -5051,6 +5365,18 @@ export interface CoreDatabase {
   core_pending_action: CorePendingActionTable;
   core_pending_action_records: CorePendingActionRecordsTable;
   core_connected_app: CoreConnectedAppTable;
+  core_code_mode_lease: CoreCodeModeLeaseTable;
+  core_assistant_message: CoreAssistantMessageTable;
+  core_agent_job_work: CoreAgentJobWorkTable;
+  core_agent_job_message: CoreAgentJobMessageTable;
+  core_assistant_turn: CoreAssistantTurnTable;
+  core_assistant_meta: CoreAssistantMetaTable;
+  core_assistant_turn_event: CoreAssistantTurnEventTable;
+  core_build_message: CoreBuildMessageTable;
+  core_build_turn: CoreBuildTurnTable;
+  core_build_notice: CoreBuildNoticeTable;
+  core_oauth_kv: CoreOAuthKvTable;
+  core_vectors: CoreVectorsTable;
   core_audit_read_counts: CoreAuditReadCountsTable;
   core_audit_purges: CoreAuditPurgesTable;
   core_storage_stats: CoreStorageStatsTable;
@@ -5065,6 +5391,12 @@ export interface CoreDatabase {
   core_search_docs: CoreSearchDocsTable;
   core_search: CoreSearchTable;
   core_extensions: CoreExtensionsTable;
+  core_extension_source: CoreExtensionSourceTable;
+  core_extension_blob: CoreExtensionBlobTable;
+  core_extension_version: CoreExtensionVersionTable;
+  core_extension_working: CoreExtensionWorkingTable;
+  core_extension_build: CoreExtensionBuildTable;
+  core_extension_summary: CoreExtensionSummaryTable;
   core_extension_versions: CoreExtensionVersionsTable;
   core_extension_runs: CoreExtensionRunsTable;
   core_extension_kv: CoreExtensionKvTable;
@@ -5099,7 +5431,15 @@ export interface CoreDatabase {
   core_automation_counters: CoreAutomationCountersTable;
   core_notifications: CoreNotificationsTable;
   core_automation_binding: CoreAutomationBindingTable;
-  core_automation_outbox: CoreAutomationOutboxTable;
+  core_jobs: CoreJobsTable;
+  core_schedule_firings: CoreScheduleFiringsTable;
+  core_workflow_instances: CoreWorkflowInstancesTable;
+  core_workflow_steps: CoreWorkflowStepsTable;
+  core_workflow_events: CoreWorkflowEventsTable;
+  core_connection_state: CoreConnectionStateTable;
+  core_connection_secret: CoreConnectionSecretTable;
+  core_connection_action: CoreConnectionActionTable;
+  core_connection_event: CoreConnectionEventTable;
   core_notification_preference: CoreNotificationPreferenceTable;
   core_notification_delivery: CoreNotificationDeliveryTable;
   core_assistant_conversation: CoreAssistantConversationTable;

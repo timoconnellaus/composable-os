@@ -11,6 +11,8 @@ import {
   computeTimer,
   inQuietHours,
   menuOrder,
+  pictureAddress,
+  pictureIds,
   remoteKeyOf,
   SIGNAGE_HOOKS_CALL,
   setTimer,
@@ -135,6 +137,40 @@ describe("a slide's HTML", () => {
     );
     expect(refused).not.toContain("<script>");
     expect(refused).toContain("&lt;b&gt;Sale&lt;/b&gt;");
+  });
+
+  it("draws a library picture from the screen's own copy, put in after the check (issue #851)", () => {
+    const html =
+      '<img src="/api/media/med_abc123?w=800"><div style="background:url(/api/media/med_def)">';
+    expect(pictureIds({ slides: [{ html }, { html: "/api/v1/media/med_abc123" }] })).toEqual([
+      "med_abc123",
+      "med_def",
+    ]);
+    const copy = pictureAddress({ type: "image/webp", data: "AAAA" });
+    // A copy longer than a slide may be still draws: the slide was checked as it is stored.
+    const big = pictureAddress({ type: "image/webp", data: "A".repeat(60_000) });
+    const doc = slideDocument(
+      { title: "Hall", html },
+      "https://desk.example",
+      new Map([
+        ["med_abc123", copy],
+        ["med_def", big],
+      ]),
+    );
+    expect(doc).toContain(`<img src="${copy}">`);
+    expect(doc).toContain(`url(${big})`);
+    expect(doc).not.toContain("/api/media/");
+    // A picture it has no copy of keeps the host's address.
+    expect(slideDocument({ title: "Hall", html }, "https://desk.example")).toContain(
+      "/api/media/med_abc123?w=800",
+    );
+    // A refused slide is still its title alone, copies or not.
+    const refused = slideDocument(
+      { title: "Bad", html: '<script>1</script><img src="/api/media/med_abc123">' },
+      "https://desk.example",
+      new Map([["med_abc123", copy]]),
+    );
+    expect(refused).not.toContain(copy);
   });
 });
 

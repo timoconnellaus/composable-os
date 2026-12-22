@@ -284,6 +284,34 @@ describe("audit purge", () => {
   });
 });
 
+describe("the audit purge under a review floor and under cautious (COS-51, example 6)", () => {
+  for (const how of ["floor", "cautious"] as const) {
+    it(`audit rows past retention are purged (${how})`, async () => {
+      const tag = `gated${how}`;
+      await insertOldAudits(tag, 5);
+      await setRetention(2);
+      if (how === "cautious") await setPreset("cautious");
+      try {
+        const out = await runAuditPurge(
+          db,
+          how === "floor" ? { floor: { automation: { "*": "review" } } } : {},
+        );
+        expect(out.auditRows).toBeGreaterThanOrEqual(5);
+      } finally {
+        await setPreset("balanced");
+        await setRetention(null);
+      }
+      expect(
+        await count(`SELECT count(*) AS n FROM core_audit WHERE id LIKE 'aud_old${tag}_%'`),
+      ).toBe(0);
+      const audit = await rawSql.first<{ gate: string; outcome: string }>(
+        "SELECT gate_decision AS gate, outcome FROM core_audit WHERE operation = 'audit.purge' AND user_id = 'system' ORDER BY at DESC, id DESC LIMIT 1",
+      );
+      expect(audit).toEqual({ gate: "auto", outcome: "ok" });
+    });
+  }
+});
+
 // --- Run history -------------------------------------------------------------------------
 
 describe("run history purge", () => {

@@ -12,7 +12,7 @@ Each tool is called as `x.equipment.<tool>`. Its description is the one a model 
 
 ### register
 
-The equipment register: items with their tag, category, place, state (in service, out of service with why and since when, retired), keeper, supplier, warranty end and how many faults are open. Out-of-service items and those with open safety risks come first. Retired items are left out unless state is retired. Narrow it with state, category, place or q (a name, tag, make, model or serial). Read-only.
+The equipment register: items with their tag, category, location, state (in service, out of service with why and since when, retired), keeper, supplier, warranty end and how many faults are open. Out-of-service items and those with open safety risks come first. Retired items are left out unless state is retired. Narrow it with state, category, location or q (a name, tag, make, model or serial). Read-only.
 
 |  |  |
 | --- | --- |
@@ -26,7 +26,7 @@ The equipment register: items with their tag, category, place, state (in service
 | --- | --- | --- | --- | --- |
 | `state` | `"in_service"`, `"out_of_service"`, `"retired"` |   |   |   |
 | `category` | string |   | max length 80 |   |
-| `place` | string |   | max length 200 | Only items whose place contains this |
+| `location` | string |   | max length 100 | Only items at this location: one of the Location field's options, as category |
 | `q` | string |   | min length 1, max length 100 |   |
 
 #### Output
@@ -38,7 +38,7 @@ The equipment register: items with their tag, category, place, state (in service
 | `items[].name` | string or null | yes |   |   |
 | `items[].tag` | string or null | yes |   |   |
 | `items[].category` | string or null | yes |   |   |
-| `items[].place` | string or null | yes |   |   |
+| `items[].location` | string or null | yes |   | Where it is: one of the Location field's options |
 | `items[].state` | `"in_service"`, `"out_of_service"`, `"retired"` or null | yes |   |   |
 | `items[].outSince` | string or null | yes |   |   |
 | `items[].outReason` | string or null | yes |   |   |
@@ -74,7 +74,7 @@ One item of the register: its details, state (and why and since when it is out o
 | `name` | string or null | yes |   |   |
 | `tag` | string or null | yes |   |   |
 | `category` | string or null | yes |   |   |
-| `place` | string or null | yes |   |   |
+| `location` | string or null | yes |   |   |
 | `make` | string or null | yes |   |   |
 | `model` | string or null | yes |   |   |
 | `serial` | string or null | yes |   |   |
@@ -356,7 +356,7 @@ Change an item's tag (the code on its sticker), when a sticker is replaced or wa
 
 ### setListed
 
-List an item for members, or stop listing it: a listed item is in the members' Out of order list while it is out of service (its name, category, place, state and since when, nothing else), and members may report a fault on it. Not listed, members see nothing of it. Once an item is added only a manager (equipment:manage) changes this, so nobody hides an item that must not be used from members. A retired item is never listed. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it.
+List an item for members, or stop listing it: a listed item is in the members' Out of order list while it is out of service (its name, category, location, state and since when, nothing else), and members may report a fault on it. Not listed, members see nothing of it. Once an item is added only a manager (equipment:manage) changes this, so nobody hides an item that must not be used from members. A retired item is never listed. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it.
 
 |  |  |
 | --- | --- |
@@ -424,5 +424,6 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`query.sql`](/reference/operations/query/#querysql)
 - [`me.family`](/reference/operations/me/#mefamily)
 - [`notification.send`](/reference/operations/notification/#notificationsend)
+- [`fieldOptions.list`](/reference/operations/fieldoptions/#fieldoptionslist)
 
 Host modules it asks for: `ops`.

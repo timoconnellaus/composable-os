@@ -73,6 +73,11 @@ export const ALLOW = [
     element: "text input",
     why: "the text box inside the chip input: the chips and the box share one border, which Input draws for itself",
   },
+  {
+    file: "packs/programs/blocks/programs-builder/sheet-cell.tsx",
+    element: "text input",
+    why: "the field inside a cell of the sheet's set grid, typed where the number stands (the library's SetCell does the same): the cell draws the ring, and Input would draw a border of its own inside it",
+  },
 ];
 
 /** Elements that hold words: one of these in the destructive colour is an error line. */

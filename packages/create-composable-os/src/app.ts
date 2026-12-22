@@ -74,18 +74,27 @@ function onPrimary(primary: string): string {
     : "#18181b";
 }
 
-/** `brand.ts` as cos writes it from product.ts's `mobile.app.colours` (stage 63, ADR 0900). */
+/**
+ * `brand.ts` as cos writes it from product.ts's `mobile.app.colours` (stage 63, ADR 0900), and
+ * its staff `theme` when it names one (ADR 1041 as amended 2026-12-11): `product` then names that
+ * brand of the library's, light, and the native base theme takes every colour from it.
+ */
 export function brandText(product: ClientProductDefinition): string {
   const colours = product.mobile?.app?.colours;
   const brand = colours ? { ...colours, onPrimary: onPrimary(colours.primary) } : DEFAULT_BRAND;
-  return `// Written by cos from product.ts (mobile.app.colours): do not edit. Change product.ts and run
+  const theme = product.theme
+    ? `  // The product's theme (product.ts \`theme\`): the phone wears it, as the web does.
+  product: { name: ${JSON.stringify(product.theme)}, mode: "light" },
+`
+    : "";
+  return `// Written by cos from product.ts (mobile.app.colours${product.theme ? " and theme" : ""}): do not edit. Change product.ts and run
 // \`pnpm cos client generate\`. The native base theme reads it (native-base/theme.ts).
 export const brand = {
   primary: ${JSON.stringify(brand.primary)},
   onPrimary: ${JSON.stringify(brand.onPrimary)},
   background: ${JSON.stringify(brand.background)},
   text: ${JSON.stringify(brand.text)},
-} as const;
+${theme}} as const;
 `;
 }
 

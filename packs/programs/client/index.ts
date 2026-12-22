@@ -18,23 +18,66 @@ import type {
   Level,
   Note,
   Prescription,
+  ProgressionItem,
+  ProgressionLevel,
   Session,
   SetTarget,
+  WarmupContent,
 } from "../layout.ts";
+
+export type {
+  BlockFormat,
+  BlockKind,
+  PhaseRun,
+  Warmup,
+  WarmupContent,
+  Week,
+} from "../layout.ts";
+export {
+  BLOCK_KINDS,
+  classProblems,
+  datedByDay,
+  phaseRunOf,
+  sourceWeek,
+  weekProblems,
+  weeksAsRun,
+} from "../layout.ts";
+export {
+  classSessionCounts,
+  mondayOf,
+  PHASE_COLOURS,
+  type PhaseColour,
+  runsOn,
+  type SeriesShape,
+  sessionLabel,
+  sessionNumberOf,
+  weekdayOf,
+  weekOfProgram,
+} from "../timetable.ts";
+
+import { MAX_PROGRESSION_LEVELS, progressionEntry } from "../layout.ts";
 import type {
   assign,
+  bankUsage,
+  classQueue,
   classToday,
   draft,
+  exercisesUpsert,
   history,
-  importText,
+  levelCounts,
   logAdd,
   logRemove,
   logUpdate,
+  phaseDelete,
+  phaseList,
   progress,
+  progressionWrite,
   sessionComplete,
   sessionGet,
+  standing,
   today,
 } from "../tools.ts";
+import { defaultRest, isTrainingType } from "../training.ts";
 import {
   createSessionLog,
   logExercisesOf,
@@ -45,8 +88,24 @@ import {
 
 /** A date as every screen words it: `3 Dec 2026` (issue #577). */
 export { formatDay } from "@composable-os/client";
+export { EXERCISE_OPTIONS } from "../exercise-options.ts";
+export * from "../training.ts";
+export * from "./builder.ts";
+export * from "./class-builder.ts";
 export * from "./logging.ts";
-export type { Block, Item, Layout, Level, Note, Prescription, Session, SetTarget };
+export * from "./sheet.ts";
+export type {
+  Block,
+  Item,
+  Layout,
+  Level,
+  Note,
+  Prescription,
+  ProgressionItem,
+  ProgressionLevel,
+  Session,
+  SetTarget,
+};
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -92,8 +151,15 @@ export type ProgramsOperations = {
   "x.programs.sessionComplete": { kind: "mutation" } & Io<typeof sessionComplete>;
   "x.programs.history": { kind: "query" } & Io<typeof history>;
   "x.programs.progress": { kind: "query" } & Io<typeof progress>;
+  "x.programs.standing": { kind: "query" } & Io<typeof standing>;
+  "x.programs.levelCounts": { kind: "query" } & Io<typeof levelCounts>;
+  "x.programs.bankUsage": { kind: "query" } & Io<typeof bankUsage>;
   "x.programs.draft": { kind: "mutation" } & Io<typeof draft>;
-  "x.programs.importText": { kind: "mutation" } & Io<typeof importText>;
+  "x.programs.classQueue": { kind: "query" } & Io<typeof classQueue>;
+  "x.programs.phaseList": { kind: "query" } & Io<typeof phaseList>;
+  "x.programs.phaseDelete": { kind: "mutation" } & Io<typeof phaseDelete>;
+  "x.programs.exercisesUpsert": { kind: "mutation" } & Io<typeof exercisesUpsert>;
+  "x.programs.progressionWrite": { kind: "mutation" } & Io<typeof progressionWrite>;
   "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
   "record.list": { kind: "query"; input: ListInput; output: Page };
   /** A customer's read of what they may see (the class types, ADR 0447). */
@@ -108,10 +174,22 @@ export type ProgramsOperations = {
     input: { object: string; id: string; values: Record<string, unknown> };
     output: RecordOut;
   };
+  /** Moves a record to Trash, where it can be restored from for 30 days. */
+  "record.delete": {
+    kind: "mutation";
+    input: { object: string; id: string };
+    output: { id: string; restorableUntil: string };
+  };
   "record.versions": {
     kind: "query";
     input: { object: string; id: string; limit?: number };
     output: { items: VersionSummary[] };
+  };
+  /** One published version's content (the current one when no number is given). */
+  "record.version": {
+    kind: "query";
+    input: { object: string; id: string; version?: number };
+    output: VersionSummary & { values: Record<string, unknown> };
   };
   "record.publish": {
     kind: "mutation";
@@ -171,6 +249,15 @@ export const PROGRAM = "programs.program";
 export const EXERCISE = "programs.exercise";
 export const SESSION = "programs.session";
 export const LOG = "programs.log";
+export const PHASE = "programs.phase";
+export const WARMUP = "programs.warmup";
+
+/** The library's progressions, as the builder reads them (one read, shared by its hooks). */
+const PROGRESSION_LIST = {
+  object: "programs.progression",
+  sort: { field: "name", direction: "asc" as const },
+  limit: 200,
+};
 
 // --- Reading a session ---------------------------------------------------------------------------
 
@@ -180,8 +267,11 @@ export function describeSet(set: SetTarget): string {
   if (set.kind === "reps")
     parts.push(set.repsMax ? `${set.reps}–${set.repsMax} reps` : `${set.reps} reps`);
   else if (set.kind === "time") parts.push(`${set.seconds} s`);
+  else if (set.kind === "distance") parts.push(`${set.metres} m`);
+  else if (set.kind === "max") parts.push(set.of === "time" ? "max time" : "max reps");
   else parts.push(set.holds ? `${set.holds} × ${set.seconds} s hold` : `${set.seconds} s hold`);
   if (set.load) parts[0] = `${parts[0]} @ ${set.load} kg`;
+  else if (set.percent) parts[0] = `${parts[0]} @ ${set.percent}%`;
   if (set.kind === "reps" && set.tempo) parts.push(set.tempo);
   if (set.rest) parts.push(`rest ${set.rest} s`);
   return parts.join(", ");
@@ -318,7 +408,12 @@ export function sessionSets<L extends SetPlace>(
       let level: number | null = null;
       let list: Prescription[];
       if (item.kind === "all") list = item.exercises;
-      else {
+      else if (item.kind === "progression") {
+        // Each person's own level: what they logged is what they did (stage 93 step 2).
+        list = [...new Set(mine.map((l) => l.exercise ?? ""))]
+          .filter(Boolean)
+          .map((exercise) => ({ exercise, sets: [] }));
+      } else {
         const takenLevel = mine.find((l) => l.level !== null)?.level;
         const chosen = item.levels.find((l) => l.level === takenLevel) ?? item.levels[0];
         if (!chosen) continue;
@@ -632,14 +727,30 @@ export function emptyLayout(): Layout {
   return { weeks: [{ sessions: [] }] };
 }
 
-/** A set as a new one starts: 8 reps, or 30 seconds for time, 20 for a hold. */
-export function newSet(measure?: string | null): SetTarget {
-  if (measure === "time") return { kind: "time", seconds: 30 };
-  if (measure === "hold") return { kind: "hold", seconds: 20 };
-  return { kind: "reps", reps: 8 };
+/**
+ * What a new set is made from: the exercise's measure, or the bank entry with its measure and
+ * training type (stage 93 step 1), whose type suggests the set's rest.
+ */
+export type NewSetFrom =
+  | string
+  | null
+  | undefined
+  | { measure?: string | null; type?: string | null };
+
+/**
+ * A set as a new one starts: 8 reps, or 30 seconds for time, 20 for a hold; with the rest its
+ * exercise's training type suggests, when it has one (ADR 1270).
+ */
+export function newSet(from?: NewSetFrom): SetTarget {
+  const measure = typeof from === "object" && from !== null ? from.measure : from;
+  const type = typeof from === "object" && from !== null ? from.type : null;
+  const rest = isTrainingType(type) ? { rest: defaultRest(type) } : {};
+  if (measure === "time") return { kind: "time", seconds: 30, ...rest };
+  if (measure === "hold") return { kind: "hold", seconds: 20, ...rest };
+  return { kind: "reps", reps: 8, ...rest };
 }
 
-export function newPrescription(exercise: string, measure?: string | null, sets = 3): Prescription {
+export function newPrescription(exercise: string, measure?: NewSetFrom, sets = 3): Prescription {
   return { exercise, sets: Array.from({ length: sets }, () => newSet(measure)) };
 }
 
@@ -677,6 +788,13 @@ function itemAt(layout: Layout, at: At): Item {
 /** The prescription at `at`: an "all" item's `exercise`, everyone's beside levels, or a level's. */
 export function prescriptionAt(layout: Layout, at: At): Prescription {
   const item = itemAt(layout, at);
+  if (item.kind === "progression") {
+    // A progression's level holds sets and words, not an exercise (each person's is their own
+    // level's): the set edits change its sets in place. Its `exercise` is empty (stage 93 step 2).
+    const level = item.levels[at.level ?? 0];
+    if (!level) throw new Error("No level there");
+    return level as unknown as Prescription;
+  }
   if (item.kind === "all" || at.everyone) {
     const p = (item.kind === "all" ? item.exercises : (item.exercises ?? []))[at.exercise ?? 0];
     if (!p) throw new Error("No exercise there");
@@ -703,6 +821,64 @@ export function move<T>(list: readonly T[], from: number, to: number): T[] {
   out.splice(Math.max(0, Math.min(to, out.length)), 0, entry as T);
   return out;
 }
+
+/** How a copy moves on each week: nothing, or a step added to one of its numbers. */
+export type CopyRule =
+  | { kind: "same" }
+  | { kind: "percent" | "load" | "reps" | "seconds"; step: number };
+
+const within = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+
+/** One set moved on by a rule, `weeks` weeks later; a number the set does not have stays out. */
+function progressedSet(set: SetTarget, rule: CopyRule, weeks: number): SetTarget {
+  if (rule.kind === "same") return set;
+  const by = rule.step * weeks;
+  if (rule.kind === "percent")
+    return set.percent ? { ...set, percent: within(set.percent + by, 30, 110) } : set;
+  if (rule.kind === "load")
+    return set.load ? { ...set, load: within(set.load + by, 0, 1000) } : set;
+  if (rule.kind === "reps") {
+    if (set.kind !== "reps") return set;
+    return {
+      ...set,
+      reps: within(set.reps + by, 1, 999),
+      ...(set.repsMax ? { repsMax: within(set.repsMax + by, 1, 999) } : {}),
+    };
+  }
+  return set.kind === "time" || set.kind === "hold"
+    ? { ...set, seconds: within(set.seconds + by, 1, 600) }
+    : set;
+}
+
+/** An item as a rule leaves it `weeks` weeks on: every set of every exercise moved by its step. */
+export function progressed(item: Item, rule: CopyRule | undefined, weeks: number): Item {
+  const copy = clone(item);
+  if (!rule || rule.kind === "same") return copy;
+  const move = (p: Prescription) => {
+    p.sets = p.sets.map((set) => progressedSet(set, rule, weeks));
+  };
+  if (copy.kind === "all") copy.exercises.forEach(move);
+  else if (copy.kind === "progression")
+    for (const level of copy.levels) move(level as unknown as Prescription);
+  else {
+    (copy.exercises ?? []).forEach(move);
+    for (const level of copy.levels) levelExercises(level).forEach(move);
+  }
+  return copy;
+}
+
+/** Names a block's items in order when they are named the usual way (A1, A2): others keep theirs. */
+function relabel(block: Block): void {
+  const usual = (label: string) =>
+    label.startsWith(block.label) && /^\d+$/.test(label.slice(block.label.length));
+  if (!block.items.every((item) => usual(item.label))) return;
+  block.items.forEach((item, i) => {
+    item.label = `${block.label}${i + 1}`;
+  });
+}
+
+/** Sessions in weekday order; numbered ones (no weekday) keep their order after them. */
+const byDay = (a: Session, b: Session) => (a.day ?? 99) - (b.day ?? 99);
 
 export const layoutEdits = {
   addWeek: (layout: Layout) =>
@@ -741,7 +917,7 @@ export const layoutEdits = {
         day,
         blocks: [],
       });
-      w.sessions.sort((a, b) => a.day - b.day);
+      w.sessions.sort(byDay);
     }),
   /** A copy of a session: in its own week, or into every later week (`toEveryWeek`). */
   copySession: (layout: Layout, at: At, toWeek?: number) =>
@@ -749,9 +925,9 @@ export const layoutEdits = {
       const session = clone(sessionAt(l, at));
       const week = l.weeks[toWeek ?? at.week];
       if (!week) return;
-      if (toWeek === undefined) session.name = `${session.name} (copy)`;
+      if (toWeek === undefined && session.name) session.name = `${session.name} (copy)`;
       week.sessions.push(session);
-      week.sessions.sort((a, b) => a.day - b.day);
+      week.sessions.sort(byDay);
     }),
   removeSession: (layout: Layout, at: At) =>
     edit(layout, (l) => {
@@ -795,13 +971,30 @@ export const layoutEdits = {
       const s = sessionAt(l, at);
       s.blocks = move(s.blocks, from, to);
     }),
-  setBlock: (layout: Layout, at: At, values: { label?: string; rounds?: number | null }) =>
+  setBlock: (
+    layout: Layout,
+    at: At,
+    values: {
+      label?: string;
+      name?: string | null;
+      rounds?: number | null;
+      roundsText?: string | null;
+    },
+  ) =>
     edit(layout, (l) => {
       const b = blockAt(l, at);
       if (values.label !== undefined) b.label = values.label;
+      if (values.name !== undefined) {
+        if (values.name === null || values.name.trim() === "") delete b.name;
+        else b.name = values.name.trim();
+      }
       if (values.rounds !== undefined) {
         if (values.rounds === null) delete b.rounds;
         else b.rounds = values.rounds;
+      }
+      if (values.roundsText !== undefined) {
+        if (values.roundsText === null || values.roundsText === "") delete b.roundsText;
+        else b.roundsText = values.roundsText;
       }
     }),
   /** An item for everyone with one exercise, or with levels (level 1 of the exercise). */
@@ -809,7 +1002,7 @@ export const layoutEdits = {
     layout: Layout,
     at: At,
     exercise: string,
-    measure?: string | null,
+    measure?: NewSetFrom,
     kind: Item["kind"] = "all",
   ) =>
     edit(layout, (l) => {
@@ -824,6 +1017,172 @@ export const layoutEdits = {
           ? { kind: "all", label, exercises: [p] }
           : { kind: "levels", label, levels: [{ mode: "one", level: 1, exercise: p }] },
       );
+    }),
+  /**
+   * An item naming a progression (stage 93 step 2): each person does their own level. It covers
+   * its first `upTo` levels, each with one set of the measure's default target to start from.
+   */
+  addProgressionItem: (
+    layout: Layout,
+    at: At,
+    progression: string,
+    upTo: number,
+    measure?: NewSetFrom,
+  ) =>
+    edit(layout, (l) => {
+      const b = blockAt(l, at);
+      const label = nextLabel(
+        b.items.map((i) => i.label),
+        b.label,
+      );
+      const to = Math.max(1, Math.min(upTo, MAX_PROGRESSION_LEVELS));
+      const sets = newPrescription("", measure).sets;
+      b.items.push({
+        kind: "progression",
+        label,
+        progression,
+        from: 1,
+        to,
+        levels: Array.from({ length: to }, (_, i) => ({
+          level: i + 1,
+          sets: sets.map((x) => ({ ...x })),
+        })),
+      });
+    }),
+  /** The levels a progression item covers: a level's own sets outside the range are kept. */
+  setProgressionRange: (layout: Layout, at: At, from: number, to: number) =>
+    edit(layout, (l) => {
+      const item = itemAt(l, at);
+      if (item.kind !== "progression") return;
+      item.from = Math.min(from, to);
+      item.to = Math.max(from, to);
+    }),
+  /** A level of a progression item with sets of its own (a copy of the nearest below's). */
+  addProgressionLevel: (layout: Layout, at: At, level: number) =>
+    edit(layout, (l) => {
+      const item = itemAt(l, at);
+      if (item.kind !== "progression" || item.levels.some((x) => x.level === level)) return;
+      const below = progressionEntry(item, level);
+      item.levels.push({ level, sets: below.sets.map((x) => ({ ...x })) });
+      item.levels.sort((a, b) => a.level - b.level);
+    }),
+  /** A level's own sets taken out (`at.level` its index): it does the nearest below's. */
+  removeProgressionLevel: (layout: Layout, at: At) =>
+    edit(layout, (l) => {
+      const item = itemAt(l, at);
+      if (item.kind === "progression" && item.levels.length > 1) {
+        item.levels.splice(at.level ?? -1, 1);
+      }
+    }),
+  /** A copy of an item right after it in its block, with the next free label. */
+  duplicateItem: (layout: Layout, at: At) =>
+    edit(layout, (l) => {
+      const b = blockAt(l, at);
+      const item = clone(itemAt(l, at));
+      item.label = nextLabel(
+        b.items.map((i) => i.label),
+        b.label,
+      );
+      b.items.splice((at.item ?? 0) + 1, 0, item);
+      relabel(b);
+    }),
+  /**
+   * An item copied into the same session of other weeks (by the session's place in each week): in
+   * the block of its label, made there when the week has none, replacing an item of its label.
+   * With a rule, each week's copy moves on from the one copied by the rule's step for every week
+   * between them (`progressed`).
+   */
+  copyItemToWeeks: (layout: Layout, at: At, weeks: readonly number[], rule?: CopyRule) =>
+    edit(layout, (l) => {
+      const block = blockAt(l, at);
+      const item = itemAt(l, at);
+      for (const w of weeks) {
+        if (w === at.week) continue;
+        const session = l.weeks[w]?.sessions[at.session ?? -1];
+        if (!session) continue;
+        let there = session.blocks.find((b) => b.label === block.label);
+        if (!there) {
+          there = { ...clone(block), items: [], notes: undefined };
+          delete there.notes;
+          session.blocks.push(there);
+          session.blocks.sort((a, b) => a.label.localeCompare(b.label));
+        }
+        const copy = progressed(item, rule, w - at.week);
+        const i = there.items.findIndex((x) => x.label === item.label);
+        if (i >= 0) there.items[i] = copy;
+        else there.items.push(copy);
+      }
+    }),
+  /**
+   * A session copied into other weeks: in place of the session on its day there, or added to a
+   * week with none on that day.
+   */
+  copySessionToWeeks: (layout: Layout, at: At, weeks: readonly number[]) =>
+    edit(layout, (l) => {
+      const session = sessionAt(l, at);
+      for (const w of weeks) {
+        const week = l.weeks[w];
+        if (!week || w === at.week) continue;
+        const i = week.sessions.findIndex((s) => s.day === session.day);
+        if (i >= 0) week.sessions[i] = clone(session);
+        else week.sessions.push(clone(session));
+        week.sessions.sort(byDay);
+      }
+    }),
+  /** A week's sessions copied into other weeks, in place of theirs; each week keeps its phase. */
+  copyWeekToWeeks: (layout: Layout, week: number, weeks: readonly number[]) =>
+    edit(layout, (l) => {
+      const from = l.weeks[week];
+      if (!from) return;
+      for (const w of weeks) {
+        const to = l.weeks[w];
+        if (to && w !== week) to.sessions = clone(from.sessions);
+      }
+    }),
+  /** A new block with its first item: a block is never left with nothing in it. */
+  addBlockWithItem: (layout: Layout, at: At, exercise: string, measure?: NewSetFrom) =>
+    edit(layout, (l) => {
+      const s = sessionAt(l, at);
+      const label = nextLabel(s.blocks.map((b) => b.label));
+      s.blocks.push({
+        label,
+        items: [
+          { kind: "all", label: `${label}1`, exercises: [newPrescription(exercise, measure)] },
+        ],
+      });
+    }),
+  /** Takes an item out; its block goes with its last item, and the items after it are named again. */
+  takeItem: (layout: Layout, at: At) =>
+    edit(layout, (l) => {
+      const s = sessionAt(l, at);
+      const b = blockAt(l, at);
+      b.items.splice(at.item ?? -1, 1);
+      if (b.items.length) relabel(b);
+      else s.blocks.splice(at.block ?? -1, 1);
+    }),
+  /**
+   * Moves an item to a place in its session (drag and drop, or a key) and names the items of the
+   * blocks it left and joined again, in order: A1, A2, A3.
+   */
+  placeItem: (layout: Layout, at: At, to: { block: number; item: number }) =>
+    edit(layout, (l) => {
+      const s = sessionAt(l, at);
+      const from = s.blocks[at.block ?? -1];
+      const target = s.blocks[to.block];
+      if (!from || !target) return;
+      const [item] = from.items.splice(at.item ?? -1, 1);
+      if (!item) return;
+      // In another block it takes that block's next label, so the block's names stay its own.
+      if (from !== target)
+        item.label = nextLabel(
+          target.items.map((i) => i.label),
+          target.label,
+        );
+      target.items.splice(Math.max(0, Math.min(to.item, target.items.length)), 0, item);
+      relabel(target);
+      if (from === target) return;
+      if (from.items.length) relabel(from);
+      else s.blocks.splice(at.block ?? -1, 1);
     }),
   removeItem: (layout: Layout, at: At) =>
     edit(layout, (l) => {
@@ -873,7 +1232,7 @@ export const layoutEdits = {
       }
     }),
   /** A new level (the lowest free number) with one exercise. */
-  addLevel: (layout: Layout, at: At, exercise: string, measure?: string | null, level?: number) =>
+  addLevel: (layout: Layout, at: At, exercise: string, measure?: NewSetFrom, level?: number) =>
     edit(layout, (l) => {
       const item = itemAt(l, at);
       if (item.kind !== "levels") return;
@@ -914,10 +1273,11 @@ export const layoutEdits = {
           : { mode, level: level.level, exercises };
     }),
   /** Another exercise beside the ones at `at` (an "all" item's, everyone's, or a level's). */
-  addExercise: (layout: Layout, at: At, exercise: string, measure?: string | null) =>
+  addExercise: (layout: Layout, at: At, exercise: string, measure?: NewSetFrom) =>
     edit(layout, (l) => {
       const item = itemAt(l, at);
       const p = newPrescription(exercise, measure);
+      if (item.kind === "progression") return;
       if (item.kind === "all") {
         item.exercises.push(p);
         return;
@@ -938,6 +1298,7 @@ export const layoutEdits = {
     edit(layout, (l) => {
       const item = itemAt(l, at);
       const index = at.exercise ?? -1;
+      if (item.kind === "progression") return;
       if (item.kind === "all") {
         item.exercises.splice(index, 1);
         return;
@@ -987,9 +1348,11 @@ export const layoutEdits = {
       const kind = values.kind ?? old.kind;
       const merged = { ...old, ...values, kind } as Record<string, unknown>;
       const keep: Record<SetTarget["kind"], string[]> = {
-        reps: ["kind", "reps", "repsMax", "load", "tempo", "rest"],
-        time: ["kind", "seconds", "load", "rest"],
-        hold: ["kind", "seconds", "holds", "load", "rest"],
+        reps: ["kind", "reps", "repsMax", "load", "percent", "rpe", "tempo", "rest"],
+        time: ["kind", "seconds", "load", "percent", "rpe", "rest"],
+        hold: ["kind", "seconds", "holds", "load", "percent", "rpe", "rest"],
+        distance: ["kind", "metres", "load", "rpe", "rest"],
+        max: ["kind", "of", "load", "percent", "rpe", "rest"],
       };
       const next: Record<string, unknown> = {};
       for (const key of keep[kind]) {
@@ -997,7 +1360,9 @@ export const layoutEdits = {
           next[key] = merged[key];
       }
       if (kind === "reps" && next.reps === undefined) next.reps = 8;
-      if (kind !== "reps" && next.seconds === undefined) next.seconds = 30;
+      if ((kind === "time" || kind === "hold") && next.seconds === undefined) next.seconds = 30;
+      if (kind === "distance" && next.metres === undefined) next.metres = 100;
+      if (kind === "max" && next.of === undefined) next.of = "reps";
       p.sets[index] = next as unknown as SetTarget;
     }),
   setPrescriptionNote: (layout: Layout, at: At, note: string) =>
@@ -1053,9 +1418,11 @@ export function exercisesIn(layout: Layout): string[] {
       for (const b of s.blocks) {
         for (const i of b.items) {
           const all =
-            i.kind === "all"
-              ? i.exercises
-              : [...(i.exercises ?? []), ...i.levels.flatMap(levelExercises)];
+            i.kind === "progression"
+              ? []
+              : i.kind === "all"
+                ? i.exercises
+                : [...(i.exercises ?? []), ...i.levels.flatMap(levelExercises)];
           for (const p of all) ids.add(p.exercise);
         }
       }
@@ -1109,11 +1476,14 @@ export const PROGRAMS_HOOKS_CALL = {
   useClassToday: ["x.programs.classToday"],
   useLogSet: ["x.programs.logAdd"],
   useUpdateSet: ["x.programs.logUpdate"],
+  useRemoveSet: ["x.programs.logRemove"],
   useMarkSession: ["x.programs.sessionComplete"],
   useSessionLog: ["x.programs.sessionGet", "x.programs.logAdd", "x.programs.logRemove"],
   useUnsavedSets: [],
   useHistory: ["x.programs.history"],
   useProgress: ["x.programs.progress"],
+  useStanding: ["x.programs.standing"],
+  useLevelCounts: ["x.programs.levelCounts"],
   useClientSessions: ["record.list"],
   usePastSessions: ["my.list"],
   useClientPastSessions: ["record.list"],
@@ -1121,21 +1491,36 @@ export const PROGRAMS_HOOKS_CALL = {
   // Staff read them with record.list, a member with my.list (every signed-in member reads them).
   useClassTypes: { anyOf: [["record.list"], ["my.list"]] },
   useBank: ["record.list"],
+  useBankUsage: ["x.programs.bankUsage"],
+  useProgressions: ["record.list"],
+  useProgressionPage: ["record.list"],
+  useWriteProgression: ["x.programs.progressionWrite"],
+  useSaveWarmup: ["record.create"],
+  useProgramAssignments: ["record.list"],
   useExercises: ["record.list"],
   useCreateExercise: ["record.create"],
   useUpdateExercise: ["record.update"],
   usePrograms: ["record.list"],
+  useClassProgram: ["record.list"],
   useCreateProgram: ["record.create"],
+  useRemoveProgram: ["record.delete"],
   useDraft: ["x.programs.draft"],
-  useImportText: ["x.programs.importText"],
   useAssign: ["x.programs.assign"],
   useVersions: ["record.versions"],
+  usePublishedVersion: ["record.version"],
   usePublishOffered: ["access.mine"],
   useProgramAccess: ["access.mine"],
   useBankAccess: ["access.mine"],
   usePublish: ["record.publish"],
   useRestoreVersion: ["record.restoreVersion"],
   useWorkingCopy: ["record.get", "record.update"],
+  useClassQueue: ["x.programs.classQueue"],
+  usePhases: ["x.programs.phaseList"],
+  useSavePhase: { anyOf: [["record.create"], ["record.update"]] },
+  useDeletePhase: ["x.programs.phaseDelete"],
+  useWarmups: ["record.list"],
+  useAddToBank: ["x.programs.exercisesUpsert"],
+  useSetSeriesSession: ["record.update"],
 } as const;
 
 type ProgramsReact = {
@@ -1187,6 +1572,10 @@ function allProgramsHooks(
     useUpdateSet() {
       return useMutation(api.mutation("x.programs.logUpdate"));
     },
+    /** Takes back a logged set (a correction that removes it): the host keeps it in the Trash. */
+    useRemoveSet() {
+      return useMutation(api.mutation("x.programs.logRemove"));
+    },
     useMarkSession() {
       return useMutation(api.mutation("x.programs.sessionComplete"));
     },
@@ -1227,6 +1616,28 @@ function allProgramsHooks(
     },
     useProgress(input: In<"x.programs.progress"> = {}) {
       return useQuery(api.query("x.programs.progress", input));
+    },
+    /**
+     * Where one person stands on each exercise named (`x.programs.standing`): the builder's
+     * column beside each exercise of that person's program, and their name. Not asked until
+     * there is a person.
+     */
+    useStanding(input: In<"x.programs.standing">, enabled = true) {
+      return useQuery({
+        ...api.query("x.programs.standing", input),
+        enabled: enabled && Boolean(input.personId),
+      });
+    },
+    /**
+     * Where a program's people are on one progression (`x.programs.levelCounts`): how many of a
+     * class at each level, or one person's level and since when. The builder's column beside
+     * each level. Not asked without a program and a progression.
+     */
+    useLevelCounts(input: In<"x.programs.levelCounts">) {
+      return useQuery({
+        ...api.query("x.programs.levelCounts", input),
+        enabled: Boolean(input.programId) && Boolean(input.progressionId),
+      });
     },
     /** A client's sessions, newest first (staff): the coach's client view. */
     useClientSessions(personId: string) {
@@ -1314,6 +1725,67 @@ function allProgramsHooks(
         }),
       );
     },
+    /** The progressions, by name, each with how many levels it has: what a program item names. */
+    useProgressions() {
+      const page = useQuery(api.query("record.list", PROGRESSION_LIST));
+      return (page.data?.items ?? []).map((r) => {
+        const ladder = r.values.ladder as
+          | { levels?: { exercise: string; label?: string; moveOn?: string }[] }
+          | null
+          | undefined;
+        return {
+          id: r.id,
+          name: typeof r.values.name === "string" ? r.values.name : "",
+          levels: (ladder?.levels ?? []).map((x) => x.exercise),
+          /** Each level's own name, where the progression gives one. */
+          labels: (ladder?.levels ?? []).map((x) => x.label ?? ""),
+          /** Each level's standard to move on, as the coach wrote it. */
+          moveOn: (ladder?.levels ?? []).map((x) => x.moveOn ?? ""),
+        };
+      });
+    },
+    /**
+     * The library's progressions as read (the same read as useProgressions, so its refetch
+     * brings both up to date after a progression is written).
+     */
+    useProgressionPage() {
+      return useQuery(api.query("record.list", PROGRESSION_LIST));
+    },
+    /**
+     * A progression made or changed in the library (`x.programs.progressionWrite`, decision 51):
+     * "Change it in the library" with its id, "Save to library" without.
+     */
+    useWriteProgression() {
+      return useMutation(api.mutation("x.programs.progressionWrite"));
+    },
+    /** A warm-up written in a session, saved to reuse ("Save as a warm-up"). */
+    useSaveWarmup() {
+      const create = useMutation(api.mutation("record.create"));
+      return {
+        mutateAsync: async (input: { name: string; content: WarmupContent }) =>
+          (await create.mutateAsync({
+            object: WARMUP,
+            values: { name: input.name.trim(), content: input.content },
+          })) as { id: string },
+        isPending: create.isPending,
+      };
+    },
+    /** A program's assignments, the latest first: what it runs for and when. */
+    useProgramAssignments(programId: string) {
+      return useQuery(
+        api.query("record.list", {
+          object: "programs.assignment",
+          filter: { field: "program", op: "eq", value: programId },
+          sort: { field: "startDate", direction: "desc" },
+          limit: 5,
+        }),
+      );
+    },
+    /** How many programs use each of these exercises (`x.programs.bankUsage`), by id. */
+    useBankUsage(ids: readonly string[]) {
+      const usage = useQuery(api.query("x.programs.bankUsage", { exerciseIds: [...ids] }));
+      return new Map((usage.data?.usage ?? []).map((u) => [u.exerciseId, u.programs]));
+    },
     /** The bank's exercises with these ids (a program's own, whatever the size of the bank). */
     useExercises(ids: readonly string[]) {
       const sorted = [...new Set(ids)].sort();
@@ -1343,20 +1815,126 @@ function allProgramsHooks(
         }),
       );
     },
+    /**
+     * The program a class's classes run now: the one its latest assignment that is not ended
+     * follows. None for a class with no program assigned, and not asked without a class.
+     */
+    useClassProgram(classTypeId: string) {
+      const found = useQuery({
+        ...api.query("record.list", {
+          object: "programs.assignment",
+          filter: {
+            and: [
+              { field: "classType", op: "eq", value: classTypeId },
+              { field: "state", op: "in", value: ["generating", "active"] },
+            ],
+          },
+          sort: { field: "startDate", direction: "desc" },
+          limit: 1,
+        }),
+        enabled: Boolean(classTypeId),
+      });
+      const program = found.data?.items[0]?.values.program;
+      return { isPending: found.isPending, data: typeof program === "string" ? program : null };
+    },
     useCreateProgram() {
       return useMutation(api.mutation("record.create"));
+    },
+    /** Moves a program to Trash (the host's `record.delete`): restored from there for 30 days. */
+    useRemoveProgram() {
+      return useMutation(api.mutation("record.delete"));
     },
     useDraft() {
       return useMutation(api.mutation("x.programs.draft"));
     },
-    useImportText() {
-      return useMutation(api.mutation("x.programs.importText"));
-    },
     useAssign() {
       return useMutation(api.mutation("x.programs.assign"));
     },
+    /** A class type's queue of programs, its current week and its weekly classes' numbers. */
+    useClassQueue(input: In<"x.programs.classQueue">) {
+      return useQuery({
+        ...api.query("x.programs.classQueue", input),
+        enabled: Boolean(input.classTypeId),
+      });
+    },
+    /** The gym's phases, with how many programs use each. */
+    usePhases(enabled = true) {
+      // Asked only where phases are used: a coach, who writes one person's programs, reads none.
+      return useQuery({ ...api.query("x.programs.phaseList", {}), enabled });
+    },
+    /**
+     * A phase made (no id) or changed (its name, colour or what it is for): a change shows in
+     * every program that uses it.
+     */
+    useSavePhase() {
+      const create = useMutation(api.mutation("record.create"));
+      const update = useMutation(api.mutation("record.update"));
+      return {
+        mutateAsync: (input: {
+          id?: string;
+          values: { name?: string; colour?: string; purpose?: string | null };
+        }) =>
+          input.id
+            ? update.mutateAsync({ object: PHASE, id: input.id, values: input.values })
+            : create.mutateAsync({ object: PHASE, values: input.values }),
+        isPending: create.isPending || update.isPending,
+      };
+    },
+    /** A phase deleted; one in use names the phase that replaces it. */
+    useDeletePhase() {
+      return useMutation(api.mutation("x.programs.phaseDelete"));
+    },
+    /** The saved warm-ups, by name. */
+    useWarmups() {
+      return useQuery(
+        api.query("record.list", {
+          object: WARMUP,
+          sort: { field: "name", direction: "asc" },
+          limit: 200,
+        }),
+      );
+    },
+    /**
+     * "Create" in the exercise search (decision 58): an exercise added to the bank by its name
+     * only, through the bank's own operation (an existing one of that name is found, not doubled).
+     */
+    useAddToBank() {
+      const upsert = useMutation(api.mutation("x.programs.exercisesUpsert"));
+      return {
+        mutateAsync: async (name: string) => {
+          const out = await upsert.mutateAsync({ exercises: [{ name: name.trim() }] });
+          const made = out.exercises[0];
+          if (!made?.id) throw new Error(made?.problem ?? "The exercise was not added");
+          return { id: made.id, name: made.name, outcome: made.outcome };
+        },
+        isPending: upsert.isPending,
+      };
+    },
+    /** The session number a weekly class runs (Programs' field on it); null runs 1. */
+    useSetSeriesSession() {
+      const update = useMutation(api.mutation("record.update"));
+      return {
+        mutateAsync: (input: { seriesId: string; number: number | null }) =>
+          update.mutateAsync({
+            object: "bookings.series",
+            id: input.seriesId,
+            values: { "programs.sessionNumber": input.number },
+          }),
+        isPending: update.isPending,
+      };
+    },
     useVersions(programId: string) {
       return useQuery(api.query("record.versions", { object: PROGRAM, id: programId }));
+    },
+    /**
+     * The layout people are given (the current published version), to set the working copy's
+     * changes against; none until the program is published.
+     */
+    usePublishedVersion(programId: string, published: boolean) {
+      return useQuery({
+        ...api.query("record.version", { object: PROGRAM, id: programId }),
+        enabled: published,
+      });
     },
     /**
      * Whether to offer publishing this program: what the host says the person may do
@@ -1371,13 +1949,13 @@ function allProgramsHooks(
     },
     /**
      * What the person may do with programs (ADR 1001): start one, which of `ids` they may change,
-     * and whether they may draft one or import one. A coach starts client programs and changes
+     * and whether they may draft one. A coach starts client programs and changes
      * those they made or that a client they look after has; the host holds it on every write.
      */
     useProgramAccess(ids: readonly string[]) {
       const access = useQuery(
         api.query("access.mine", {
-          operations: ["x.programs.draft", "x.programs.importText"],
+          operations: ["x.programs.draft"],
           records: [{ object: PROGRAM, ids: [...ids] }],
         }),
       );
@@ -1387,7 +1965,6 @@ function allProgramsHooks(
         create: Boolean(record?.create),
         change: new Set(record?.change ?? []),
         draft: Boolean(access.data?.operations.includes("x.programs.draft")),
-        importText: Boolean(access.data?.operations.includes("x.programs.importText")),
       };
     },
     /** What the person may do with the bank (ADR 1001): add an exercise, and change which of `ids`. */
@@ -1482,6 +2059,22 @@ function allProgramsHooks(
         async saveNow() {
           if (current) await store(current);
         },
+        /**
+         * An online program's set-up and whether the program is in the library (stage 93 step
+         * 19), as the host has them. Each change is saved at once.
+         */
+        setup: programSetupOf(program.data?.values ?? {}),
+        async setSetup(values: Partial<ProgramSetup>) {
+          setState("saving");
+          try {
+            await save.mutateAsync({ object: PROGRAM, id: programId, values });
+            await program.refetch?.();
+            setState("saved");
+          } catch (error) {
+            setMessage((error as { message?: string }).message ?? "The host refused this change");
+            setState("refused");
+          }
+        },
         /** The working copy as a version had it (after restoring one). */
         reset(layout: Layout, title?: string) {
           setDraft({
@@ -1494,6 +2087,29 @@ function allProgramsHooks(
         },
       };
     },
+  };
+}
+
+/** An online program's set-up, and whether a program is in the library (stage 93 step 19). */
+export interface ProgramSetup {
+  kind: string | null;
+  sessionsPerWeek: number | null;
+  where: "home" | "gym" | null;
+  startLevel: "pick" | "test" | "first" | null;
+  library: boolean;
+  copiedFrom: string | null;
+}
+
+export function programSetupOf(values: Record<string, unknown>): ProgramSetup {
+  const where = values.where;
+  const start = values.startLevel;
+  return {
+    kind: typeof values.kind === "string" ? values.kind : null,
+    sessionsPerWeek: typeof values.sessionsPerWeek === "number" ? values.sessionsPerWeek : null,
+    where: where === "home" || where === "gym" ? where : null,
+    startLevel: start === "pick" || start === "test" || start === "first" ? start : null,
+    library: values.library === true,
+    copiedFrom: typeof values.copiedFrom === "string" ? values.copiedFrom : null,
   };
 }
 

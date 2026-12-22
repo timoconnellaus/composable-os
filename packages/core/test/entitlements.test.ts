@@ -232,7 +232,6 @@ describe("the record limit", () => {
 describe("platform AI", () => {
   const blocked = async () => false;
   const ask = [{ role: "user" as const, content: "x" }];
-  const gateway = { AI_GATEWAY_ID: "gw", CLOUDFLARE_ACCOUNT_ID: "acct" };
 
   it("reads platformAi from the row; no row allows it", async () => {
     expect(await platformAiAllowed(db.query)).toBe(true);
@@ -240,35 +239,20 @@ describe("platform AI", () => {
     expect(await platformAiAllowed(db.query)).toBe(false);
   });
 
-  it("blocks Workers AI (the binding) and the embed role when the allowance is used up", async () => {
+  it("blocks Bedrock and the embed role when the allowance is used up", async () => {
     const { models, binding } = testRunner({ platformAi: blocked });
     await expect(models.run("summarise", ask)).rejects.toBeInstanceOf(AiAllowanceError);
     await expect(models.embed?.(["hello"])).rejects.toBeInstanceOf(AiAllowanceError);
     expect(binding.calls).toEqual([]);
     const typed = toOperationError(new AiAllowanceError());
     expect(typed.code).toBe("plan_limit");
-    expect(typed.message).toMatch(/AI allowance or credit is used up.*BYOK.*MCP/);
+    expect(typed.message).toMatch(/AI allowance or credit is used up.*MCP/);
   });
 
-  it("blocks a provider keyed by a Workers secret", async () => {
-    const server = fakeOpenAiServer();
-    const { models } = testRunner({
-      env: { AI_MODEL_ROLES: modelRolesVar("deepseek-flash"), AI_KEY_DEEPSEEK: "sk-test" },
-      fetch: server.fetch,
-      platformAi: blocked,
-    });
-    await expect(models.run("summarise", ask)).rejects.toBeInstanceOf(AiAllowanceError);
-    expect(server.calls).toEqual([]);
-  });
-
-  it("keeps BYOK providers working, and never falls back to a blocked model", async () => {
+  it("keeps a provider the operator set a key for working, and never falls back to a blocked model", async () => {
     const server = fakeOpenAiServer(() => "From DeepSeek.");
     const { models, binding } = testRunner({
-      env: {
-        ...gateway,
-        AI_MODEL_ROLES: modelRolesVar("deepseek-flash"),
-        AI_GATEWAY_BYOK: "deepseek",
-      },
+      env: { AI_MODEL_ROLES: modelRolesVar("deepseek-flash"), AI_KEY_DEEPSEEK: "sk-test" },
       fetch: server.fetch,
       platformAi: blocked,
     });
@@ -276,16 +260,12 @@ describe("platform AI", () => {
 
     const down = (async () => new Response("upstream down", { status: 500 })) as typeof fetch;
     const failing = testRunner({
-      env: {
-        ...gateway,
-        AI_MODEL_ROLES: modelRolesVar("deepseek-flash"),
-        AI_GATEWAY_BYOK: "deepseek",
-      },
+      env: { AI_MODEL_ROLES: modelRolesVar("deepseek-flash"), AI_KEY_DEEPSEEK: "sk-test" },
       fetch: down,
       platformAi: blocked,
     });
-    // The role's fallback is Workers AI, which the plan blocks: the call fails rather than
-    // silently spending platform AI.
+    // The role's fallback is Bedrock, which the plan blocks: the call fails rather than silently
+    // spending the fleet's AI.
     await expect(failing.models.run("summarise", ask)).rejects.toBeInstanceOf(AiAllowanceError);
     expect(failing.binding.calls).toEqual([]);
     expect(binding.calls).toEqual([]);
@@ -293,7 +273,7 @@ describe("platform AI", () => {
 
   it("runs normally when platform AI is allowed", async () => {
     const { models, binding } = testRunner({ platformAi: async () => true });
-    expect((await models.run("summarise", ask)).provider).toBe("workers-ai");
+    expect((await models.run("summarise", ask)).provider).toBe("bedrock");
     expect(binding.calls).toHaveLength(1);
   });
 });

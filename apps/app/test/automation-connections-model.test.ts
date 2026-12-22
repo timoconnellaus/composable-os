@@ -1,5 +1,6 @@
 // Run-as wording and choices (src/components/automations/connections-model.ts) and run labels for
 // runs without a record (model.ts runLabel).
+import { CATALOGUE } from "@composable-os/core";
 import { describe, expect, it } from "vitest";
 import {
   bindableConnections,
@@ -60,10 +61,12 @@ describe("bindable connections", () => {
     ).toEqual(["mine", "org"]);
   });
 
-  it("lets the Slack connection serve its slack-post companion", () => {
-    expect(connectionServes("slack", "slack-post")).toBe(true);
-    expect(connectionServes("slack-post", "slack-post")).toBe(true);
-    expect(connectionServes("google", "slack-post")).toBe(false);
+  // Slack and its slack-post companion were the only pair, deleted in stage 73 step 9 (decision
+  // 29): a connection now serves its own gatekeeper only.
+  it("lets a connection serve its own gatekeeper, and no other", () => {
+    expect(connectionServes("google", "google")).toBe(true);
+    expect(connectionServes("google", "microsoft")).toBe(false);
+    expect(CATALOGUE.filter((entry) => entry.companion)).toEqual([]);
   });
 });
 

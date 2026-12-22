@@ -238,7 +238,11 @@ export function SessionView({
           <section key={block.label} aria-label={`Block ${block.label}`} className="grid gap-3">
             <h3 className="font-semibold">
               Block {block.label}
-              {block.rounds ? ` · ${block.rounds} rounds` : ""}
+              {block.roundsText
+                ? ` · ${block.roundsText}`
+                : block.rounds
+                  ? ` · ${block.rounds} rounds`
+                  : ""}
             </h3>
             {(block.notes ?? []).map((n) => (
               <p key={n.text} className="text-sm italic">
@@ -305,10 +309,13 @@ function ItemToDo({
   const chosen = levelOf(shared.state, item.label);
   const level = levels.find((l) => l.level === chosen);
   // Everyone's exercises (beside the levels, if any), then the level's.
+  // A plan read for a person has each progression made their own level (an item for everyone).
   const prescriptions =
-    item.kind === "all"
-      ? item.exercises
-      : [...(item.exercises ?? []), ...(level ? levelExercises(level) : [])];
+    item.kind === "progression"
+      ? []
+      : item.kind === "all"
+        ? item.exercises
+        : [...(item.exercises ?? []), ...(level ? levelExercises(level) : [])];
   return (
     <div
       className="grid gap-2 rounded-md border p-3"

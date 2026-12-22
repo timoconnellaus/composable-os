@@ -2,7 +2,7 @@ name: Upstream check
 
 # Informational: reports what changed in cloudflare/cloudflare-os since the commit each vendored
 # gatekeeper package records (scripts/upstream-sync-check.mjs). It never blocks anything; read the
-# job summary and port changes deliberately (packages/gatekeeper-kit/UPSTREAM.md).
+# job summary and port changes deliberately (packages/gatekeeper-email/UPSTREAM.md).
 on:
   schedule:
     # Mondays, 06:00 UTC.

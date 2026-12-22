@@ -143,7 +143,8 @@ try {
           typeof target === "string"
             ? page.getByText(target, { exact: false })
             : page.getByRole(target.role, { name: target.name });
-        await element.first().click();
+        // The one shown: a part drawn at both widths holds its words twice, one copy hidden.
+        await element.filter({ visible: true }).first().click();
         await page.waitForTimeout(50);
         await settle();
       }

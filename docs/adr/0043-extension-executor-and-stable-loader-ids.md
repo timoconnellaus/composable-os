@@ -211,3 +211,46 @@ source goes straight into the worker (no more `/code/<uuid>` directories). Its l
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-11 (ADR 1230): startup is checked
+
+Where this ADR says no check measures startup time, read: the bundle budget profiles the global
+scope with `wrangler check startup` and fails over 100 ms of JavaScript and garbage collection, and
+the runner's main module (`src/index.ts`) is shells that load the runner's code
+(`src/runner.ts`) at the first event. v0.1.0-beta.32's runner was refused at upload for its
+startup CPU (10021).
+
+## Amended 2026-12-15 (stage 68, ADR 1311): the Sandbox port, and no bundle budget
+
+The rule stands: code that runs more than once is asked for by a stable id, and only Code Mode's
+script is throwaway. What it runs on changed. `LOADER` is now the Sandbox port
+(`@composable-os/db/sandbox`), which keeps the Worker Loader's shape (`get(key, code)`,
+`load(code)`, the checker by its own key) so the executor, the checker and Code Mode did not change.
+On the Node host its implementation is the local sandbox, a child process per key
+(`@composable-os/db/local-sandbox`), allowed only in development and tests and not a boundary; a
+deployment's is the Lambda function of stage 69, where ADR 1310 decision 18 sets the boundary.
+The per-run host object's `call(module, method, args)` stays the code's only way out. The runner is no longer uploaded as a Worker, so its main-module budget and the startup check are
+deleted with `apps/runner/scripts/bundle-budget.mjs` (ADR 1230's note of the same day). The text
+modules (the SDK bundle, the checker, the shipped packs) are still bundled as text.
+
+## Amended 2026-12-15 (stage 69 steps 2 to 6): the sandbox function, and no state between runs
+
+The Sandbox port is bound as `SANDBOX` and implemented by `@composable-os/sandbox` (`apps/sandbox`):
+on a deployment each client's own Lambda function, invoked by name (stage 69 decision 13); in
+development and tests the same entry in local child processes (`localSandbox`, which replaces
+`@composable-os/db/local-sandbox`). The stable id still names the code, and the function keeps a
+key's code on disk once fetched, so a warm environment does not fetch it again. What a run leaves
+is no longer kept: every run of client code is a fresh process, killed after its run, so a module's
+state does not carry from one run to the next as it could in a warm Worker Loader isolate (the
+stage's amendment of 2026-12-15: one user's run must see nothing another left). Only the platform's
+own code (the type checker, `ours`) stays loaded between runs. The per-run host object is reached
+through the host process's door with a token for that run alone; values cross as JSON.
+
+## Amended 2026-12-15 (stage 69 step 9, [ADR 1315](1315-pack-and-extension-code-in-lambda-as-built.md)): one function per client
+The function is one per client (`<functionPrefix>-<client>`), not one per fleet in Lambda's tenant
+isolation mode, which the account was refused; the stable id names the code within a client's
+function. Worker Loader's implementation, the `LOADER` binding and the loader parts of
+`worker-code.ts` are deleted; only the runner's Workers test suites still bind a Worker Loader as
+`SANDBOX`, until stage 97 step 4. The measurements above are workerd's; Lambda's are in ADR 1315
+(a warm tool call 24 ms at p95, a cold one 768 ms). A burst of runs is a burst of cold starts,
+since Lambda never runs two invocations in one environment.

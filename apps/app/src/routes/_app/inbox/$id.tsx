@@ -57,7 +57,10 @@ import { errorMessage, invalidateOps, useOp, useOpMutation } from "#/lib/query";
 import { recordHref } from "#/lib/schema";
 import { ALL_USERS_INPUT } from "#/lib/users-adapter";
 
-export const Route = createFileRoute("/_app/inbox/$id")({ component: ConversationPage });
+export const Route = createFileRoute("/_app/inbox/$id")({
+  staticData: { pageWidth: "standard" },
+  component: ConversationPage,
+});
 
 type Message = CoreOutput<"conversation.get">["messages"][number];
 const NOBODY = "nobody";
@@ -86,14 +89,14 @@ function ConversationPage() {
 
   if (!reads) {
     return (
-      <PageLayout title="Conversation" width="xl" back={{ to: "/inbox", label: "Inbox" }}>
+      <PageLayout title="Conversation" back={{ to: "/inbox", label: "Inbox" }}>
         <NoInboxAccess />
       </PageLayout>
     );
   }
   if (read.isPending) {
     return (
-      <PageLayout title="Conversation" width="xl" back={{ to: "/inbox", label: "Inbox" }}>
+      <PageLayout title="Conversation" back={{ to: "/inbox", label: "Inbox" }}>
         <div className="grid gap-3" aria-busy="true">
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
@@ -104,7 +107,7 @@ function ConversationPage() {
   if (read.isError) {
     const notFound = read.error instanceof OperationCallError && read.error.code === "not_found";
     return (
-      <PageLayout title="Conversation" width="xl" back={{ to: "/inbox", label: "Inbox" }}>
+      <PageLayout title="Conversation" back={{ to: "/inbox", label: "Inbox" }}>
         {notFound ? (
           <EmptyState
             icon={InboxIcon}
@@ -138,7 +141,6 @@ function ConversationPage() {
           {conversation.subject ?? "(no subject)"}
         </span>
       }
-      width="xl"
       back={{ to: "/inbox", label: "Inbox" }}
     >
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">

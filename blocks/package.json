@@ -6,7 +6,7 @@
   "type": "module",
   "description": "The blocks a client app copies (stage 24, ADR 0424): the web base layer (ui-*, from packages/ui), the native base layer and sign-in in both skins. They ship inside the release; this package only type-checks them.",
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.native.json",
+    "typecheck": "tsgo --noEmit -p tsconfig.web.json && tsgo --noEmit -p tsconfig.native.json",
     "test": "vitest run"
   },
   "devDependencies": {
@@ -15,6 +15,7 @@
     "@types/react": "19.3.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "cmdk": "1.1.1",
     "happy-dom": "21.0.4",
     "lucide-react": "1.67.0",
     "lucide-react-native": "1.67.0",

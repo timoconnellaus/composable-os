@@ -82,6 +82,8 @@ const HOST = (why: string): EnvNameUse => ({ use: "host", why });
 export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   // --- The host's own -----------------------------------------------------------------------
   REGISTRY: HOST("the registry: the operator's only (stage 66)"),
+  // The key that seals connections' credentials: the connections process's alone (stage 73).
+  CONNECTIONS_KEY: HOST("the connections process's key: in no other process or environment"),
   // Stage 67 step 10: a fleet on Postgres, one database of schemas through Hyperdrive.
   HYPERDRIVE: HOST(
     "the fleet's database, every client's schema and the registry's: a client's is its DB alone",
@@ -91,32 +93,34 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   COS_DATABASE: HOST("where a single client's records are (postgres): read by its environment"),
   COS_SCHEMA: HOST("a single client's schema on Postgres: read by its environment"),
   COS_HOST_ENVIRONMENT: HOST("which environment the deployment holds; read by the directory"),
-  // Each Worker's own fan-out queue (stage 66 step 4): a cron's one message per client.
-  CLIENT_FANOUT: HOST("the crons' fan-out: one message per client, sent by the host"),
-  // Each Worker's own parking queue and its ledgers (stage 66 step 4; #515, S5): a paused
-  // client's messages wait apart from the crons' ticks, counted and capped per client.
-  CLIENT_PARKING: HOST("every client's parked messages: the host's queue, never a client's"),
-  CLIENT_PARKING_LEDGER: HOST("every client's parking ledger (client-parking.ts)"),
   // The host's two proof keys (client-proofs.ts; #515, S4): never in a client's environment.
   COS_BINDING_KEY: HOST("names every client's objects (client-proofs.ts): never rotated in place"),
   COS_PROPS_KEY: HOST("signs props for every client (client-proofs.ts)"),
   COS_PROPS_KEY_PREVIOUS: HOST(
     "the props key before a rotation, still accepted, never used to sign",
   ),
-  CLOUDFLARE_API_TOKEN: HOST(
-    "Settings → AI writes the deployment's Worker secrets with it, every client's at once (ADR 0151), and it can read AI Gateway's logs",
+  // The fleet's own AWS keys, where a developer runs Bedrock with keys rather than the box's role
+  // (stage 71): one account's credential, no client's.
+  AWS_ACCESS_KEY_ID: HOST("the fleet's AWS key: Bedrock for every client, no client's own"),
+  AWS_SECRET_ACCESS_KEY: HOST("the fleet's AWS key: Bedrock for every client, no client's own"),
+  COS_AWS_CREDENTIALS_FILE: HOST(
+    "the fleet's host-role credentials file on the box (stage 70): the fleet's, no client's own",
   ),
-  AI_SECRET_SCRIPTS: HOST("the Workers CLOUDFLARE_API_TOKEN writes to"),
   COS_UPDATE_TOKEN: HOST(
     "the operator's update of the deployment; per client it runs through the registry (step 7)",
   ),
   // Development only (stage 87 step 4): a checks server on the developer's machine, `pnpm --filter
-  // @composable-os/checks dev`. A deployment reaches the sandbox through CHECKS_SANDBOX.
+  // @composable-os/checks dev`. A deployment reaches the checks function through CHECKS.
   COS_CHECKS_URL: HOST("a development setting: one local checks server for the whole machine"),
-  COS_TENANT_ID: HOST("Platform AI's tenant tag (ADR 0213): one per deployment, no client's"),
-  AI_CUSTOMER_GATEWAY: HOST(
-    "a hosted deployment's own AI Gateway: one tenant's logs, not a client's",
-  ),
+  // Set by the Cloudflare deploy engine (packages/release, scripts/deploy.mjs), which stage 97
+  // deletes. The host reads none of them since stage 71 moved its models to Bedrock.
+  CLOUDFLARE_API_TOKEN: HOST("the deploy engine's account token, every client's at once"),
+  AI: HOST("the deploy engine's model binding: read by no code since stage 71"),
+  VECTORIZE: HOST("the deploy engine's index binding: read by no code since stage 71"),
+  AI_GATEWAY_TOKEN: HOST("the deploy engine's gateway token: read by no code since stage 71"),
+  AI_GATEWAY_ID: HOST("the deploy engine's gateway: read by no code since stage 71"),
+  AI_GATEWAY_REST: HOST("the deploy engine's gateway switch: read by no code since stage 71"),
+  AI_GATEWAY_BYOK: HOST("the deploy engine's gateway keys: read by no code since stage 71"),
   // Stage 66 step 6 (ADR 0616): the host's two keys, set by the deploy engine on a many-client
   // deployment only (step 7), different on staging and live. Read by the directory alone.
   COS_ROOT_KEY: HOST("every client's derived secrets come from it (registry-secrets.ts)"),
@@ -144,10 +148,11 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   DESK_SECRET: DERIVED("the desk's codes, device credentials and session tokens"),
   SUPPORT_COOKIE_SECRET: DERIVED("the support cookie's MAC, not the staff secret"),
   CLIENT_ADDRESS_SECRET: DERIVED("the HMAC of a client address for rate limits"),
+  CALLBACK_STATE_SECRET: DERIVED(
+    "the MAC of a callback's state, which names the client (ADR 1600)",
+  ),
   GOOGLE_CLIENT_ID: GIVEN("the client's own Google sign-in"),
   GOOGLE_CLIENT_SECRET: GIVEN("the client's own Google sign-in"),
-  CF_ACCESS_TEAM_DOMAIN: GIVEN("the client's own Cloudflare Access"),
-  CF_ACCESS_AUD: GIVEN("the client's own Cloudflare Access"),
   TYPESAFE_API_KEY: GIVEN("the client's own judge key"),
   TURNSTILE_SITE_KEY: GIVEN("a Turnstile widget lists the hostnames it answers on"),
   TURNSTILE_SECRET_KEY: GIVEN("a Turnstile widget lists the hostnames it answers on"),
@@ -172,21 +177,8 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
 
   // --- Shared bindings and credentials with a part per client (step 4's wrappers) ------------
   BLOBS: APART("a key prefix per client, added on write and removed on list"),
-  OAUTH_KV: APART("a key prefix per client"),
-  VECTORIZE: APART("a namespace per client"),
-  AUTOMATION_EVENTS: APART("the client stamped on every message"),
-  ROUTINE_DELIVERY: APART("the client stamped on every message"),
-  AUTOMATION_WORKFLOW: APART("the client in the instance id and beside the params"),
-  HELLO_WORKFLOW: APART("the client in the instance id and beside the params"),
-  ASSISTANT: APART("the client in every object's name"),
-  AGENT_JOB: APART("the client in every object's name"),
-  LIVE_ROOM: APART("the client in every object's name"),
-  BUILDER: APART("the client in every object's name"),
-  EXTENSION_WORKSPACE: APART("the client in every object's name"),
-  CODE_MODE_GATE: APART("the client in every object's name"),
-  INTEGRATION_HOST: APART("the client in every object's name"),
-  FAKE_ACCOUNT: APART("the client in every object's name"),
-  FAKE_PROVIDER: APART("the client in every object's name"),
+  ASSISTANT: APART("every call names the client's own scope (keepScopedApart)"),
+  BUILDER: APART("every call names the client's own scope (keepScopedApart)"),
   RUNNER: APART("the app passes the client; the runner trusts only the app"),
   // The account's Stream token lists, deletes and uploads every video of the account, and the
   // signing key signs playback for any of them: in only through the video host's wrapper, which
@@ -195,28 +187,24 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   STREAM_SIGNING_JWK: APART("the client as creator; another creator's video refused"),
   STREAM_SIGNING_KEY_ID: APART("goes with STREAM_SIGNING_JWK"),
   // Review of #520, M3: every worker id asked for is `client:<id>:<id asked for>`.
-  LOADER: APART("the client in every Worker Loader id (keepLoaderApart)"),
-  // The checks sandbox (stage 87 step 4, ADR 1092): a service binding to cos-checks, added by the
-  // deploy engine where the account has Containers. Each client's runs go to its own container.
-  CHECKS_SANDBOX: APART("the client names its own checks container (keepChecksApart)"),
+  SANDBOX: APART(
+    "the client's own sandbox function, and the client in every key (keepLoaderApart)",
+  ),
+  // The web process's live sockets (stage 74): a socket under its own client's scope only.
+  LIVE_SOCKETS: APART("a socket opened under the client's own scope (keepLiveSocketsApart)"),
 
   // --- The same for every client ------------------------------------------------------------
-  AI: SHARED("Workers AI inference: answers each call, keeps nothing of a client between calls"),
-  IMAGES: SHARED("transforms the bytes it is given, keeps nothing"),
-  AI_GATEWAY_ID: SHARED("the operator's gateway's name, not a credential"),
-  AI_GATEWAY_TOKEN: SHARED(
-    "generated with AI Gateway Run and Workers AI Read only (release/gateway.ts): it sends requests and cannot read the gateway's logs",
-  ),
-  AI_GATEWAY_REST: SHARED("a flag: Workers AI over REST through the gateway"),
-  AI_GATEWAY_BYOK: SHARED("a flag: the gateway adds the operator's stored provider keys"),
-  AI_PLATFORM_TOKEN: SHARED('the Platform AI token, the operator\'s own (stage 66, "Secrets")'),
-  AI_PLATFORM_GATEWAY_ID: SHARED("the platform gateway's name"),
-  AI_PLATFORM_ACCOUNT_ID: SHARED("the platform gateway's account id"),
+  // The connections process's local call (stage 73, ADR 1310 decision 17): every call names the
+  // client's scope, which the client's own environment gives (jobScopeOf), never a caller.
+  CONNECTIONS: SHARED("the local call to the connections process; each call names its client"),
+  // The builder's checks (stage 69 step 8, ADR 1310 decision 26): the fleet's checks function, one
+  // invocation per run, whose environment serves no other run; a run carries only its own files.
+  CHECKS: SHARED("the checks function: one invocation per run, which keeps nothing between runs"),
+  AI_BEDROCK: SHARED("a flag: the fleet's box may call Bedrock, as its own role, for any client"),
   AI_FAKE_MODEL: SHARED("a test flag"),
   AI_FAKE_VOICE: SHARED("a test flag"),
-  JUDGE_BYOK: SHARED("a flag: the judge's key is in the gateway"),
   JUDGE_PLACEMENTS: SHARED("where the product uses the judge"),
-  VECTORIZE_DIMENSIONS: SHARED("the index's dimensions"),
+  JUDGE_HOSTED: SHARED("a flag: the deployment is hosted, so record content stays in"),
   CLOUDFLARE_ACCOUNT_ID: SHARED("the account's id, not a credential"),
   STREAM_ACCOUNT_ID: SHARED("the account's id, not a credential"),
   STREAM_CUSTOMER_CODE: SHARED("the playback hostname's code, public in every video URL"),

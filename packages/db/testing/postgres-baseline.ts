@@ -6,10 +6,11 @@
 // stage 67 step 5).
 import pg from "pg";
 import { assertSchemaName, EXTENSIONS_SCHEMA } from "../src/postgres.ts";
-import { baselineFrom, type PostgresBaseline } from "../src/postgres-files.ts";
+import { baselineFrom, migrationsFrom, type PostgresBaseline } from "../src/postgres-files.ts";
 import {
   baselineMigrationName,
   POSTGRES_MIGRATIONS_TABLE_SQL,
+  type PostgresMigration,
 } from "../src/postgres-migrations.ts";
 import { dropQueryReaderStatements, queryReaderStatements } from "../src/query-sql.ts";
 
@@ -51,6 +52,15 @@ export const baseline = (): PostgresBaseline => {
 export const baselineStatements = (): string[] => [...baseline().statements];
 
 /**
+ * The migrations after the baseline (`postgres/migrations/NNNN_name.sql`), in name order, as
+ * `migrateClientSchema` applies them: what a test's schema has on top of the baseline, as a
+ * client's schema has once the release's migrations are applied. The one reading of the files for
+ * every test schema (`buildSchema`, baseline.test.ts, the two-client fixtures); dev's schema reads
+ * them with the same `migrationsFrom` (scripts/dev-postgres.mjs).
+ */
+export const migrationFiles = (): PostgresMigration[] => migrationsFrom(byName);
+
+/**
  * How many of the baseline's statements one transaction of `buildSchema` applies. A transaction
  * holds a lock on every object it makes until it commits, and the whole baseline in one makes
  * about 13,000 (2,400 for its first 300 statements): more than Postgres's shared lock table
@@ -61,8 +71,9 @@ export const STATEMENTS_PER_TRANSACTION = 40;
 
 /**
  * Makes `schema` (it must not exist) and builds the whole baseline in it: tables, seed rows,
- * search, views and triggers, `core_migrations` with the baseline recorded, and `core_meta`'s
- * schema version as the migration runner leaves it.
+ * search, views and triggers, `core_migrations` with the baseline recorded, then every migration
+ * after it (`migrationFiles`), each recorded, and `core_meta`'s schema version as the migration
+ * runner leaves it.
  *
  * For tests: a schema only its own test file uses, so the build needs neither the client's lock nor
  * one transaction (a failed build leaves a half-built schema, which the file's `dropSchema` drops).
@@ -73,7 +84,15 @@ export const STATEMENTS_PER_TRANSACTION = 40;
 export async function buildSchema(
   connectionString: string,
   schema: string,
-  options: { schemaVersion?: number } = {},
+  options: {
+    schemaVersion?: number;
+    /**
+     * Whether the schema gets its query reader (default true). A template database's schema has
+     * none: a reader is a role of the server's, named from the database, so each copy is given its
+     * own (file-database.ts).
+     */
+    reader?: boolean;
+  } = {},
 ): Promise<void> {
   const name = assertSchemaName(schema);
   const client = new pg.Client({ connectionString });
@@ -88,6 +107,10 @@ export async function buildSchema(
       ...baselineStatements(),
       POSTGRES_MIGRATIONS_TABLE_SQL,
       `INSERT INTO core_migrations (name) VALUES ('${baselineMigrationName(baseline().version)}')`,
+      ...migrationFiles().flatMap((migration) => [
+        ...migration.queries,
+        `INSERT INTO core_migrations (name) VALUES ('${migration.name.replaceAll("'", "''")}')`,
+      ]),
     ];
     if (options.schemaVersion !== undefined) {
       all.push(
@@ -100,10 +123,20 @@ export async function buildSchema(
       await client.query(["BEGIN", path, ...chunk, "COMMIT"].join(";\n"));
     }
     // Its query reader, as createClientSchema gives a client's (query SQL runs as it, step 8).
-    await client.query(["BEGIN", path, ...queryReaderStatements(name), "COMMIT"].join(";\n"));
+    if (options.reader !== false) await addQueryReader(client, name);
   } finally {
     await client.end().catch(() => {});
   }
+}
+
+/**
+ * Gives `schema` its query reader over `client`, as createClientSchema does (`queryReaderStatements`):
+ * one transaction.
+ */
+export async function addQueryReader(client: pg.Client, schema: string): Promise<void> {
+  const name = assertSchemaName(schema);
+  const path = `SET LOCAL search_path TO "${name}", ${EXTENSIONS_SCHEMA}`;
+  await client.query(["BEGIN", path, ...queryReaderStatements(name), "COMMIT"].join(";\n"));
 }
 
 /**

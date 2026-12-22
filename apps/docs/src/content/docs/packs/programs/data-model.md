@@ -21,7 +21,7 @@ One exercise of the bank every program is built from.
 | Listed in | the menu, in its suggested place |
 | Suggested place | `programs`, position 20 |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`signedIn`](/reference/behaviours/#signedin) |
-| Indexes | `theme`; `measure` |
+| Indexes | `theme`; `measure`; `type` |
 
 ### Fields
 
@@ -33,8 +33,11 @@ One exercise of the bank every program is built from.
 | `theme` | `select` | Theme |   | one of `mobility`, `strength`, `handstands`, `skill`, `conditioning` |   |
 | `level` | `select` | Level |   | one of `beginner`, `intermediate`, `advanced` |   |
 | `equipment` | `multiSelect` | Equipment |   | one of `none`, `rings`, `bar`, `parallettes`, `kettlebell`, `dumbbell`, `barbell`, `band`, `box` |   |
-| `bodyAreas` | `multiSelect` | Body areas |   | one of `shoulders`, `wrists`, `spine`, `hips`, `legs`, `core`, `upper` |   |
-| `measure` | `select` | Measured by | yes | one of `weight_reps`, `reps`, `time`, `hold`; default `"reps"` | What one set of it records. |
+| `type` | `select` | Training type |   | one of `strength`, `power`, `muscle`, `muscularEndurance`, `conditioning`, `aerobicEndurance`, `skill`, `mobility`, `stability`, `recovery` | The main kind of training it is: one of ten, the same in every gym. |
+| `secondType` | `select` | Second type |   | one of `strength`, `power`, `muscle`, `muscularEndurance`, `conditioning`, `aerobicEndurance`, `skill`, `mobility`, `stability`, `recovery` | Another kind of training it also is, never the main one. Counts half. |
+| `area` | `multiSelect` | Body areas |   | one of `push`, `pull`, `legs`, `core`, `fullBody` | What it works: one or two of push, pull, legs, core and full body. |
+| `joints` | `multiSelect` | Joints and regions |   | one of `shoulders`, `wrists`, `spine`, `hips`, `legs`, `core`, `upper` |   |
+| `measure` | `select` | Measured by | yes | one of `weight_reps`, `reps`, `time`, `hold`, `distance`; default `"reps"` | What one set of it records. |
 | `easier` | `relation` | Easier versions |   | to `programs.exercise`, many |   |
 | `harder` | `relation` | Harder versions |   | to `programs.exercise`, many |   |
 
@@ -54,6 +57,7 @@ One exercise of the bank every program is built from.
     "label": "New exercise",
     "fields": [
       "name",
+      "type",
       "measure"
     ]
   },
@@ -65,7 +69,10 @@ One exercise of the bank every program is built from.
       "theme",
       "level",
       "equipment",
-      "bodyAreas",
+      "type",
+      "secondType",
+      "area",
+      "joints",
       "measure",
       "easier",
       "harder"
@@ -78,7 +85,7 @@ One exercise of the bank every program is built from.
 
 ## Program (`programs.program`)
 
-A plan of weeks of sessions, built from the bank: a class program, a client's own, or the sessions of an online course. Coaches edit the working copy; people are given a published version.
+A plan of weeks of sessions, built from the bank: a class program, a client's own, or an online program, sold as a course and done by each person from the day they join. Coaches edit the working copy; people are given a published version.
 
 |  |  |
 | --- | --- |
@@ -87,7 +94,7 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | Listed in | the menu, in its suggested place |
 | Suggested place | `programs`, position 21 |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`publishable`](/reference/behaviours/#publishable), [`unique`](/reference/behaviours/#unique) |
-| Indexes | `kind` |
+| Indexes | `kind`; `person`; `classType`; `library` |
 
 ### Fields
 
@@ -95,11 +102,24 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | --- | --- | --- | --- | --- | --- |
 | `title` | `text` | Title | yes |   |   |
 | `kind` | `select` | Kind | yes | one of `class`, `client`, `course`; default `"client"` |   |
+| `person` | `relation` | For |   | to `person` | Whose program it is, for a client program written for one person. Left empty, a client program is one to reuse: it can be given to several people unchanged. |
+| `classType` | `relation` | Class |   | to `bookings.classtype` | The class a class program is written for. |
 | `theme` | `text` | Theme |   |   |   |
+| `sessionsPerWeek` | `number` | Sessions a week |   | min 1; max 7 | Online: how the sessions' suggested days are spread from the day a person joins. |
+| `where` | `select` | Where |   | one of `home`, `gym` |   |
+| `startLevel` | `select` | Starting level |   | one of `pick`, `test`, `first` | Online: how each person's starting level on a progression is set. A test on day 1 comes with assessments. |
+| `copiedFrom` | `relation` | Copied from |   | to `programs.program` |   |
+| `library` | `boolean` | In the program library |   |   | A named program to start others from, or to give to several people as it is. |
 | `guidance` | `longText` | Guidance for coaches |   |   | For whoever runs it. Never shown to members. |
 | `layout` | `document` | Layout | yes |   | Weeks of sessions of blocks of items, each item bank exercises with typed sets, or up to five levels; notes for coaches unless marked as shown to members. |
-| `importKey` | `text` | Import key |   | read-only | The name its text had where it came from: one program per key. |
-| `importedHash` | `text` | Imported content |   | read-only | What the text import last wrote, so a re-run never overwrites an edit. |
+| `importKey` | `text` | Import key |   | read-only | The key it was saved under (its document's name in the source): one program per key. |
+| `importedHash` | `text` | Imported content |   | read-only | What was last saved under its key, so a save again never overwrites an edit. |
+
+### Relations
+
+- `person` → `person`
+- `classType` → `bookings.classtype`
+- `copiedFrom` → `programs.program`
 
 ### Behaviour declarations
 
@@ -122,7 +142,10 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
       "kind",
       "theme",
       "guidance",
-      "layout"
+      "layout",
+      "sessionsPerWeek",
+      "where",
+      "startLevel"
     ]
   },
   "unique": [
@@ -163,6 +186,9 @@ A published version of a program given to a person or to a class type from a sta
 | `startDate` | `date` | Starts | yes |   |   |
 | `endDate` | `date` | Ends |   |   |   |
 | `sessionCount` | `number` | Sessions |   | min 0; read-only |   |
+| `weekly` | `boolean` | Runs by session number |   | read-only | A class program in its class type's queue: each weekly class runs the session its timetable line names, from the start week until the next program starts. |
+| `numbered` | `boolean` | Done in order |   | read-only |   |
+| `startLevel` | `select` | Starting level |   | one of `pick`, `test`, `first`; read-only |   |
 | `state` | `select` | State |   | one of `generating`, `active`, `ended`, `cancelled` |   |
 | `assignedBy` | `user` | Assigned by |   |   |   |
 | `assignedByName` | `text` | Assigned by |   |   |   |
@@ -232,7 +258,10 @@ A published version of a program given to a person or to a class type from a sta
       "classType",
       "startDate",
       "endDate",
-      "state"
+      "state",
+      "numbered",
+      "startLevel",
+      "weekly"
     ],
     "write": []
   },
@@ -244,7 +273,8 @@ A published version of a program given to a person or to a class type from a sta
       "classType",
       "startDate",
       "endDate",
-      "state"
+      "state",
+      "weekly"
     ],
     "when": {
       "field": "kind",
@@ -285,6 +315,8 @@ One dated session of an assignment: its plan as the assigned version had it, and
 | `classTypeName` | `text` | Class type |   | read-only |   |
 | `date` | `date` | Date | yes |   |   |
 | `week` | `number` | Week |   | min 1; max 52; read-only |   |
+| `number` | `number` | Session |   | min 1; read-only |   |
+| `weekly` | `boolean` | Run at every class of its week |   | read-only | A queued class program's session: dated by its week's first day, run on any day of that week by the classes whose series names its number. |
 | `day` | `number` | Day of the week |   | min 1; max 7; read-only |   |
 | `position` | `number` | Place in its week |   | read-only | The session's index in its week of the layout, from 0. |
 | `key` | `text` | Key |   | read-only | Assignment, week and place: one session per place. |
@@ -358,6 +390,8 @@ One dated session of an assignment: its plan as the assigned version had it, and
       "classTypeName",
       "date",
       "week",
+      "number",
+      "weekly",
       "day",
       "position",
       "focus",
@@ -379,6 +413,8 @@ One dated session of an assignment: its plan as the assigned version had it, and
       "classTypeName",
       "date",
       "week",
+      "number",
+      "weekly",
       "day",
       "position",
       "focus",
@@ -390,6 +426,273 @@ One dated session of an assignment: its plan as the assigned version had it, and
         "class"
       ]
     }
+  }
+}
+```
+
+</details>
+
+## Progression (`programs.progression`)
+
+An ordered list of levels, each an exercise of the bank (tuck, advanced tuck, straddle, full). A program item names one, and each person does their own level.
+
+|  |  |
+| --- | --- |
+| Plural | Progressions |
+| Title field | `name` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 24 |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`signedIn`](/reference/behaviours/#signedin) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `description` | `longText` | Description |   |   |   |
+| `ladder` | `document` | Levels | yes |   | 2 to 12 levels in order, each a bank exercise, with the standard to move on. |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New progression",
+    "fields": [
+      "name",
+      "ladder"
+    ]
+  },
+  "signedIn": {
+    "read": [
+      "name",
+      "description",
+      "ladder"
+    ]
+  }
+}
+```
+
+</details>
+
+## Level (`programs.position`)
+
+One person's current level on one progression. Changed only by the level operations; every change is a move.
+
+|  |  |
+| --- | --- |
+| Plural | Levels |
+| Title field | `label` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 25 |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `progression, level` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `label` | `text` | Level | yes |   |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `progression` | `relation` | Progression | yes | to `programs.progression` |   |
+| `level` | `number` | Level | yes | min 1; max 12 |   |
+| `changedBy` | `user` | Changed by (coach) |   |   |   |
+| `changedByName` | `text` | Changed by |   |   |   |
+| `changedAt` | `datetime` | Changed |   |   |   |
+
+### Relations
+
+- `person` → `person`
+- `progression` → `programs.progression`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "progression"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "label",
+      "progression",
+      "level",
+      "changedByName",
+      "changedAt"
+    ],
+    "write": []
+  }
+}
+```
+
+</details>
+
+## Level change (`programs.move`)
+
+One change of a person's level on a progression: from, to, who and why. A position's history.
+
+|  |  |
+| --- | --- |
+| Plural | Level changes |
+| Title field | `label` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 26 |
+| Behaviours | [`customer`](/reference/behaviours/#customer) |
+| Indexes | `person, progression, at` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `label` | `text` | Change | yes |   |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `progression` | `relation` | Progression | yes | to `programs.progression` |   |
+| `from` | `number` | From level |   | min 1; max 12 |   |
+| `to` | `number` | To level | yes | min 1; max 12 |   |
+| `byUser` | `user` | By (coach) |   |   |   |
+| `byName` | `text` | By |   |   |   |
+| `byRole` | `select` | By whom | yes | one of `coach`, `member` |   |
+| `reason` | `select` | Why | yes | one of `set`, `up`, `down` |   |
+| `note` | `text` | Note |   |   |   |
+| `at` | `datetime` | When | yes |   |   |
+
+### Relations
+
+- `person` → `person`
+- `progression` → `programs.progression`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "customer": {
+    "field": "person",
+    "read": [
+      "label",
+      "progression",
+      "from",
+      "to",
+      "byName",
+      "byRole",
+      "reason",
+      "note",
+      "at"
+    ],
+    "write": []
+  }
+}
+```
+
+</details>
+
+## Phase (`programs.phase`)
+
+One of the gym's phases (Base, Build, Peak): a name, a colour and what it is for. A program's weeks are put in them, and they look the same in every program.
+
+|  |  |
+| --- | --- |
+| Plural | Phases |
+| Title field | `name` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 27 |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`signedIn`](/reference/behaviours/#signedin), [`unique`](/reference/behaviours/#unique) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `colour` | `select` | Colour | yes | one of `sky`, `emerald`, `violet`, `amber`, `rose`, `teal`, `orange`, `indigo`, `grey`; default `"sky"` |   |
+| `purpose` | `text` | What it is for |   |   |   |
+| `order` | `number` | Order |   | min 0 |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New phase",
+    "fields": [
+      "name",
+      "colour",
+      "purpose"
+    ]
+  },
+  "signedIn": {
+    "read": [
+      "name",
+      "colour",
+      "purpose"
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "name"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+## Warm-up (`programs.warmup`)
+
+A warm-up written once and reused by sessions of any program.
+
+|  |  |
+| --- | --- |
+| Plural | Warm-ups |
+| Title field | `name` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 28 |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`signedIn`](/reference/behaviours/#signedin) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `content` | `document` | Warm-up | yes |   | Its words and its exercises with their sets. |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New warm-up",
+    "fields": [
+      "name",
+      "content"
+    ]
+  },
+  "signedIn": {
+    "read": [
+      "name",
+      "content"
+    ]
   }
 }
 ```
@@ -422,6 +725,8 @@ One set someone did: the exercise, the target and what was done, how hard it fel
 | `item` | `text` | Item |   |   | The item's label: A1. |
 | `setNumber` | `number` | Set number |   | min 1; max 30 |   |
 | `level` | `number` | Level taken |   | min 1; max 5 |   |
+| `progression` | `relation` | Progression |   | to `programs.progression` | The progression a set of a progression item was on (stage 93 step 2). |
+| `progressionLevel` | `number` | Progression level |   | min 1; max 12 | The person's level on that progression when they did the set. |
 | `date` | `date` | Date | yes |   |   |
 | `targetReps` | `number` | Target reps |   | min 0; max 999 |   |
 | `targetSeconds` | `number` | Target seconds |   | min 0; max 7200 |   |
@@ -443,6 +748,7 @@ One set someone did: the exercise, the target and what was done, how hard it fel
 - `session` → `programs.session`
 - `assignment` → `programs.assignment`
 - `exercise` → `programs.exercise`
+- `progression` → `programs.progression`
 
 ### Behaviour declarations
 
@@ -470,6 +776,8 @@ One set someone did: the exercise, the target and what was done, how hard it fel
       "item",
       "setNumber",
       "level",
+      "progression",
+      "progressionLevel",
       "date",
       "targetReps",
       "targetSeconds",
@@ -496,6 +804,14 @@ One set someone did: the exercise, the target and what was done, how hard it fel
 ```
 
 </details>
+
+## Fields on other objects
+
+### On `bookings.series`
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `sessionNumber` | `number` | Program session |   | min 1; max 14 | The session of its class type's program this class runs each week: 1, 2, 3. Empty runs session 1. A number the week does not have runs no session. |
 
 ## Views
 

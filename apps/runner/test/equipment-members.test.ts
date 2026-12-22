@@ -6,7 +6,7 @@
 // the keeper (or the admins) is told; the member reads it in My reports (my.list) with its state,
 // and cannot report on an item not listed, set the reporter, report twice on one item while the
 // first is open, or read another member's report; members read the listed items (name, category,
-// place, state, since) and so the Out of order list, never cost, supplier, notes, keeper, tag or
+// location, state, since) and so the Out of order list, never cost, supplier, notes, keeper, tag or
 // why, and nothing of an unlisted item; who lists an item is a manager's, after it is added; the
 // members' read is a bounded number of statements at 500 items.
 import {
@@ -18,9 +18,10 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, newCustomer, queriesOf, unique } from "./helpers.ts";
+import { waitWithJobs } from "./jobs.ts";
 
 const packFiles = (sources: Record<string, string>) =>
   Object.fromEntries(
@@ -42,7 +43,7 @@ const shippedHost: ExtensionHost = {
   ...host,
   shipped: async () => [
     ...(await host.shipped()).filter((s) => s.id !== "equipment"),
-    { id: "equipment", version: "0.1.0" },
+    { id: "equipment", version: "0.2.0" },
   ],
   commitShipped: (id) =>
     files[id]
@@ -122,7 +123,7 @@ async function newItem(name: string, extra: Record<string, unknown> = {}) {
         values: {
           name,
           category: "cardio",
-          place: "Cardio floor",
+          location: "cardio_floor",
           tag: unique("TM"),
           cost: 4200,
           notes: "Belt replaced in March",
@@ -148,6 +149,10 @@ beforeAll(async () => {
   admin = await createAdmin();
   await run("extension.install", { id: "equipment", shipped: true }, staff(admin));
   await refreshSchemaRegistry(db.query);
+  // Where items are: Location's options, added as an admin adds one from the field's picker.
+  for (const label of ["Cardio floor", "Studio"]) {
+    await run("fieldOptions.add", { object: ITEM, field: "location", label }, staff(admin));
+  }
   member = await createMember();
   keeper = await staffAccount("Kit Keeper");
   alex = (await newCustomer(staff(admin), "alex")).principal;
@@ -312,14 +317,21 @@ describe("a member's report (reportFaultAsMember)", () => {
     const kept = unique("Cable machine");
     const cable = await newItem(kept, { listForMembers: "listed", keeper: keeper.id });
     await report(alex, { itemId: cable, description: "Cable frayed", severity: "safety_risk" });
-    await vi.waitFor(async () => expect(await count(keeper.id, kept)).toBe(1), {
+    await waitWithJobs(async () => expect(await count(keeper.id, kept)).toBe(1), {
       timeout: 30_000,
       interval: 500,
     });
+    // Where it is, by the location's name (the Location field's option), not its value.
+    const told = await rawSql.first<{ body: string }>(
+      "SELECT body FROM core_notifications WHERE user_id = ? AND title LIKE ?",
+      keeper.id,
+      `%${kept}%`,
+    );
+    expect(told?.body).toBe("Safety risk, Cardio floor: Cable frayed");
     const loose = unique("Sauna");
     const sauna = await newItem(loose, { listForMembers: "listed" });
     await report(bea, { itemId: sauna, description: "Too cold", severity: "not_working" });
-    await vi.waitFor(async () => expect(await count(admin.id, loose)).toBe(1), {
+    await waitWithJobs(async () => expect(await count(admin.id, loose)).toBe(1), {
       timeout: 30_000,
       interval: 500,
     });
@@ -327,7 +339,7 @@ describe("a member's report (reportFaultAsMember)", () => {
 });
 
 describe("Out of order: the listed items members read", () => {
-  it("shows name, category, place, state and since, and nothing of an unlisted item", async () => {
+  it("shows name, category, location, state and since, and nothing of an unlisted item", async () => {
     const listed = await newItem("Treadmill 7", {
       listForMembers: "listed",
       supplier: null,
@@ -343,7 +355,7 @@ describe("Out of order: the listed items members read", () => {
     expect(ids).not.toContain(unlisted);
     const row = out.items.find((i) => i.id === listed) as Rec;
     expect(Object.keys(row.values).sort()).toEqual(
-      ["category", "name", "outSince", "place", "state"].sort(),
+      ["category", "location", "name", "outSince", "state"].sort(),
     );
     expect(row.values.name).toBe("Treadmill 7");
     expect(row.values.outSince).toBeTruthy();
@@ -399,7 +411,7 @@ describe("Out of order: the listed items members read", () => {
       Array.from({ length: n }, (_, i) => ({
         name: `Mat ${from + i}`,
         category,
-        place: "Studio",
+        location: "studio",
         listForMembers: "listed",
       }));
     const made = async (n: number, from: number) =>

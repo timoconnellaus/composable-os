@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { PreviewBridge } from "#/components/build/preview-bridge";
 import { NotFoundPage } from "../components/not-found.tsx";
 import { currentProductName, PRODUCT_NAME_META } from "../components/product-name.ts";
+import { staffTheme, ThemedHtml } from "../components/product-theme.tsx";
 import { THEME_INIT_SCRIPT, ThemeProvider, useTheme } from "../components/theme.tsx";
 import appCss from "../styles.css?url";
 
@@ -37,7 +38,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    // The product's theme on <html> from the server (product-theme.tsx): no unthemed first paint.
+    <ThemedHtml theme={staffTheme()}>
       <head>
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static theme bootstrap script. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
@@ -56,7 +58,7 @@ function RootDocument({ children }: { children: ReactNode }) {
         </ThemeProvider>
         <Scripts />
       </body>
-    </html>
+    </ThemedHtml>
   );
 }
 

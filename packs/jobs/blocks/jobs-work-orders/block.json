@@ -1,0 +1,29 @@
+{
+  "name": "jobs-work-orders",
+  "pack": "jobs",
+  "skin": "web",
+  "operations": ["record.list"],
+  "files": ["work-orders.tsx", "view.tsx", "customer-jobs-view.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-at-width",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-item-sheet",
+    "ui-messages",
+    "ui-page-header",
+    "ui-page-layout",
+    "ui-party-card",
+    "ui-queue",
+    "ui-record",
+    "ui-select",
+    "ui-spending-limit",
+    "ui-textarea",
+    "ui-timeline"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-jobs": "*"
+  }
+}

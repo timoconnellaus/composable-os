@@ -42,7 +42,7 @@ function Picker({
         size="sm"
         spacing={1}
         aria-label={label}
-        className={cn("flex-wrap", className)}
+        className={cn("flex-wrap rounded-none", className)}
         value={value}
         onValueChange={onValueChange}
       >

@@ -1,12 +1,13 @@
-// Deterministic stand-ins for the model roles (ADR 0150): local development and e2e without an
-// `AI` binding (AI_FAKE_MODEL=true), and tests. Never used when a binding exists.
+// Deterministic stand-ins for the model roles (ADR 0150): local development and e2e with no Bedrock
+// (AI_FAKE_MODEL=true), and tests. Never used when AI_BEDROCK is on.
 import { fakeAssistantModel, fakeStandIn } from "../assistant/fake.ts";
 import { fakeBuilderModel } from "../build/fake.ts";
 import { fakeBuildModel } from "../dashboards/describe.ts";
 import type { FakeModels, ModelMessage } from "./client.ts";
 import type { ModelRole } from "./roles.ts";
 
-export const FAKE_EMBEDDING_DIMENSIONS = 384;
+/** The size of every stored vector (VECTOR_DIMENSIONS in roles.ts). */
+export const FAKE_EMBEDDING_DIMENSIONS = 512;
 
 const WORD_RE = /[\p{L}\p{N}]+/gu;
 

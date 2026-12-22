@@ -118,6 +118,8 @@ export const auditPurge = defineOperation({
   // The destructive decision was the admin's retention setting (audit.setRetention, risk
   // destructive). Carrying it out is a system write, like the Trash purge (ADR 0018 amendment).
   risk: "write",
+  // The admin's retention, carried out (COS-51, ADR 0520): never queued from the system.
+  hostStep: true,
   actors: ["automation"],
   mcp: { expose: false },
   auditSummary: (output) => output,

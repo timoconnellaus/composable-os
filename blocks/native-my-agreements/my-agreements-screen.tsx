@@ -256,8 +256,13 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius,
     padding: theme.space.md,
   },
-  title: { fontSize: theme.font.title, fontWeight: "600", color: theme.color.text },
-  body: { fontSize: theme.font.body, color: theme.color.text },
-  muted: { fontSize: theme.font.small, color: theme.color.muted },
+  title: {
+    fontSize: theme.font.title,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  body: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
+  muted: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
   bold: { fontWeight: "600" },
 });

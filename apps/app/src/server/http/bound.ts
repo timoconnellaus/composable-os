@@ -30,7 +30,7 @@
 //   its own key and table, for an active account. Never both: one call is one hat, and a request
 //   carrying both kinds is refused.
 // - It is never staff. This entrypoint does not read a staff session at all: no Better Auth staff
-//   cookie, no Cloudflare Access JWT, no support access. A request with an Authorization header
+//   cookie, no support access. A request with an Authorization header
 //   (a native app's bearer token, staff or customer) is refused: a bound Worker forwards the
 //   cookie its own hostname holds, never a token.
 // - It is never a customer (or practitioner) who has not signed in: no header, claim or body field names the
@@ -45,6 +45,7 @@
 //   admins are told once a day.
 // - `Origin` on the sign-in routes is forwarded for Better Auth's cross-site check, which
 //   protects the customer's browser; nothing about the caller is decided from it.
+
 import { WorkerEntrypoint } from "cloudflare:workers";
 import {
   CUSTOMER_COOKIE_PREFIX,
@@ -55,6 +56,7 @@ import {
 } from "@composable-os/auth";
 import {
   type ClientAddress,
+  callerAddress,
   coreInvoker,
   createHttpSurface,
   ForbiddenError,
@@ -63,6 +65,7 @@ import {
   isMediaPath,
   type OutsideInvocationContext,
   type PublicPrincipal,
+  stampCallerAddress,
   tellAdmins,
 } from "@composable-os/core";
 import {
@@ -73,7 +76,7 @@ import {
 import { singleClientEnv } from "@composable-os/db/client-environment";
 import { PROOF } from "@composable-os/db/client-proofs";
 import { clientKeyOf } from "../client-key.ts";
-import { type MediaEnv, mediaResizerFor, mediaStoreFor } from "../media.ts";
+import { type MediaEnv, mediaStoreFor } from "../media.ts";
 import { runInClientEnv } from "../request-env.ts";
 import { handleAgreementPdf, isAgreementPdfPath } from "./agreement-pdf.ts";
 import {
@@ -106,7 +109,7 @@ const CLIENT_APP_SHARED: ClientAddress = Object.freeze({ key: "client-app", shar
  */
 export async function boundAddress(request: Request, env: ApiEnv): Promise<ClientAddress> {
   const named =
-    (await clientAddressOf(request.headers.get("cf-connecting-ip"), env)) ??
+    (await clientAddressOf(callerAddress(request), env)) ??
     (await clientAddressOf(request.headers.get(VISITOR_ADDRESS_HEADER), env));
   if (named) return named;
   await noVisitorNotice(env);
@@ -154,11 +157,10 @@ export function resetNoVisitorNotice(): void {
 function signInWithVisitor(request: Request): Request {
   const headers = new Headers(request.headers);
   const address =
-    validClientAddress(request.headers.get("cf-connecting-ip")) ??
+    validClientAddress(callerAddress(request)) ??
     validClientAddress(request.headers.get(VISITOR_ADDRESS_HEADER));
   headers.delete(VISITOR_ADDRESS_HEADER);
-  if (address) headers.set("cf-connecting-ip", address);
-  else headers.delete("cf-connecting-ip");
+  stampCallerAddress(headers, address);
   return new Request(request, { headers });
 }
 
@@ -249,7 +251,6 @@ export async function handleBound(request: Request, env: ApiEnv): Promise<Respon
       invoker: coreInvoker,
       context: (req) => boundContext(req, env),
       media: mediaStoreFor(withMedia),
-      resizer: mediaResizerFor(withMedia),
       uploads: false,
     });
   }

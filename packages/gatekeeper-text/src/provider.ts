@@ -1,11 +1,15 @@
 // The provider-neutral interface every text message provider implements (ADR 0672), and which one
 // this deployment uses. The business pays its own provider account (stage 30, decision 1): the
-// provider's keys are this Worker's secrets only, set by a person, never readable back, never in
-// the host. A second provider is a second module in `TEXT_PROVIDERS` and one setting
-// (`TEXT_PROVIDER` in product.ts); nothing in the host changes.
+// provider's keys are the connections process's settings only (stage 73 step 5), set by a person,
+// never readable back, never in web or worker. A second provider is a second module in
+// `TEXT_PROVIDERS` and one setting (`TEXT_PROVIDER` in product.ts); nothing in the host changes.
+// Telnyx is the provider chosen (ADR 1310 decision 36); its module waits for its account.
 
-import { stripTrailingSlashes } from "@composable-os/gatekeeper-interface/gatekeeper";
 import { fakeTextProvider } from "./fake.js";
+
+function stripTrailingSlashes(value: string): string {
+  return value.replace(/\/+$/, "");
+}
 
 /** What a provider reported, once its signature checked out. */
 export type ProviderEvent =
@@ -47,8 +51,8 @@ export type TextEnv = {
   TEXT_PROVIDER?: string | undefined;
   TEXT_SENDER_NUMBER?: string | undefined;
   BASE_URL?: string | undefined;
+  /** The fake provider's signing secret (the process's `TEXT_FAKE_WEBHOOK_SECRET`). */
   FAKE_WEBHOOK_SECRET?: string | undefined;
-  FAKE_TEXT_LEDGER?: DurableObjectNamespace | undefined;
 };
 
 /** One provider: its title, why it cannot be used here (if it cannot), and how it is opened. */
@@ -97,8 +101,8 @@ export const TEXT_PROVIDERS: Readonly<Record<string, ProviderModule>> = {
     unavailable: (env) =>
       fakeSecretOrLocal(env)
         ? undefined
-        : "The fake text provider needs its own signing secret here: the FAKE_WEBHOOK_SECRET " +
-          "secret of cos-gatekeeper-text, which cos deploy generates for an environment marked " +
+        : "The fake text provider needs its own signing secret here: TEXT_FAKE_WEBHOOK_SECRET " +
+          "of the connections process, which cos deploy generates for an environment marked " +
           "live: false. Without one it runs only on localhost.",
     open: (env) => fakeTextProvider(env),
   },
@@ -114,7 +118,7 @@ export function providerModule(
     return {
       problem:
         "No text provider is set up in this deployment: product.ts names it (TEXT_PROVIDER) and " +
-        "a person sets its keys as secrets of cos-gatekeeper-text.",
+        "a person sets its keys as secrets of the connections process.",
     };
   }
   const module = Object.hasOwn(modules, name) ? modules[name] : undefined;

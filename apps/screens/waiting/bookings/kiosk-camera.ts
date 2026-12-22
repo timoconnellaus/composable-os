@@ -1,0 +1,3 @@
+// The tablet's camera as the frames draw it (gym.figcraft 89981, ScanCamera on the tablet at the
+// door), for the fixtures: the tablet's camera goes in its place.
+export const kioskCameraUrl = `data:image/svg+xml,${encodeURIComponent('<svg width="420" height="420" viewBox="0 0 420 420" fill="none" xmlns="http://www.w3.org/2000/svg"><title>The camera, as the design draws it</title><rect x="0.5" y="0.5" width="419" height="419" rx="12" fill="#0B0B0B" stroke="#2A2A2A"/><path transform="translate(130 130)" d="M0 28L0 8C0 3.582 3.582 0 8 0L28 0M132 0L152 0C156.418 0 160 3.582 160 8L160 28M160 132L160 152C160 156.418 156.418 160 152 160L132 160M28 160L8 160C3.582 160 0 156.418 0 152L0 132" fill="none" stroke="#7A3DF5" stroke-width="3" stroke-linecap="round"/></svg>')}`;

@@ -74,7 +74,7 @@ export interface ManifestSecret {
   description?: string;
 }
 
-/** `fleet`: a Worker deployed only on a host of many clients (cos-operator, cos-front, cos-checks; stage 66 step 7). */
+/** `fleet`: a Worker deployed only on a host of many clients (cos-operator, cos-front; stage 66 step 7). */
 export type WorkerRole = "app" | "runner" | "gatekeeper" | "fleet";
 
 export interface WorkerEntry {
@@ -121,26 +121,6 @@ export interface WorkerEntry {
    * their `entrypoint` (docs/integrations.md).
    */
   gatekeeperBindings?: { prefix: string; entrypoint: string };
-  /**
-   * Containers the Worker's Durable Object classes run (cos-checks, stage 87 step 4, ADR 1092).
-   * The image is the release's own, pushed by release.yml to the account's Cloudflare registry
-   * under the name the release gives it; the engine makes the container application, or, without
-   * the image or the permission, leaves the Worker without it and unbound.
-   */
-  containers?: ManifestContainer[];
-}
-
-export interface ManifestContainer {
-  /** The Durable Object class that runs it. */
-  className: string;
-  /**
-   * The image in the account's registry, without the account: `<name>:<tag>`. Only when
-   * release.yml pushed it for this release (its `checks-image` environment set up): without it,
-   * the engine makes no container application and binds nothing to the Worker.
-   */
-  image?: { name: string; tag: string };
-  instanceType: string;
-  maxInstances: number;
 }
 
 export type ResourceType = "r2" | "kv" | "queue" | "vectorize" | "workflow" | "durable_object";
@@ -255,6 +235,100 @@ export interface ReleaseManifest {
    * Optional: a release without them cannot be installed on Postgres.
    */
   postgres?: { name: string; sha256: string }[];
+  /**
+   * The host image (stage 70 step 2): one image that runs as `web`, `worker`, `connections` or
+   * `operator` by its command, built and pushed by `cos release build` (a product repository's own
+   * image) or release.yml (the fixture host's). `cos` deploys only `digest`, the image index's,
+   * which names each architecture's image. Absent in a release built without one, which `cos fleet
+   * install` and `upgrade` refuse.
+   */
+  image?: ManifestImage;
+  /**
+   * The sandbox function's package (stage 69, stage 70 step 2): a zip stored in the bundle at
+   * `sandbox/<file>`, verified like every other file. The deploy uploads it to each sandbox function
+   * and publishes a version. Absent until stage 69's package is built: the deploy then leaves the
+   * functions as they are and says so.
+   */
+  sandbox?: { file: string; sha256: string; size: number };
+  /**
+   * The builder's checks image (stage 69 step 8), `linux/arm64` only, by digest: the deploy copies
+   * it into the fleet's ECR repository and points the checks function at it. Absent until stage 69
+   * step 8 builds it.
+   */
+  checks?: { repository: string; digest: string };
+  /**
+   * The lowest deployment contract (docs/deploying-to-aws.md) this release runs on: `cos` refuses a
+   * fleet whose `/<name>/deployment` meets a lower one. Absent in releases before stage 70: 1.
+   */
+  contract?: number;
+}
+
+/** An image by digest: the index's, and each architecture's image in it. */
+export interface ManifestImage {
+  /** `ghcr.io` */
+  registry: string;
+  /** `<owner>/<name>`, lower case, without the registry. */
+  repository: string;
+  /** The image index's digest (`sha256:…`): what the box pulls. */
+  digest: string;
+  /** Each platform's image digest, by `os/arch` (`linux/arm64`, `linux/amd64`). */
+  platforms: Record<string, string>;
+}
+
+/** An OCI digest: `sha256:` and 64 lower-case hex. */
+export const IMAGE_DIGEST = /^sha256:[0-9a-f]{64}$/;
+
+/** The platform the box runs (a Graviton instance): every release image must have it. */
+export const BOX_PLATFORM = "linux/arm64";
+
+/** The image's full reference by digest: `ghcr.io/owner/name@sha256:…`. */
+export function imageReference(image: Pick<ManifestImage, "registry" | "repository" | "digest">) {
+  return `${image.registry}/${image.repository}@${image.digest}`;
+}
+
+/** Why a manifest's `image`, `sandbox`, `checks` or `contract` is malformed, each; empty if none. */
+export function deployableProblems(manifest: ReleaseManifest): string[] {
+  const problems: string[] = [];
+  const { image, sandbox, checks, contract } = manifest;
+  if (image !== undefined) {
+    if (!/^[a-z0-9.-]+(:\d+)?$/.test(String(image.registry))) {
+      problems.push(`image.registry ${JSON.stringify(image.registry)} is not a registry`);
+    }
+    if (
+      !/^[a-z0-9]+([._-][a-z0-9]+)*(\/[a-z0-9]+([._-][a-z0-9]+)*)+$/.test(String(image.repository))
+    ) {
+      problems.push(`image.repository ${JSON.stringify(image.repository)} is not <owner>/<name>`);
+    }
+    if (!IMAGE_DIGEST.test(String(image.digest)))
+      problems.push("image.digest is not a sha256 digest");
+    const platforms = image.platforms && typeof image.platforms === "object" ? image.platforms : {};
+    for (const [platform, digest] of Object.entries(platforms)) {
+      if (!IMAGE_DIGEST.test(String(digest))) {
+        problems.push(`image.platforms.${platform} is not a sha256 digest`);
+      }
+    }
+    if (!(BOX_PLATFORM in platforms)) problems.push(`image has no ${BOX_PLATFORM} image`);
+  }
+  if (sandbox !== undefined) {
+    if (!/^[A-Za-z0-9._-]+\.zip$/.test(String(sandbox.file))) {
+      problems.push("sandbox.file is not a zip's file name");
+    }
+    if (!/^[0-9a-f]{64}$/.test(String(sandbox.sha256)))
+      problems.push("sandbox.sha256 is not a sha256");
+    if (!Number.isInteger(sandbox.size) || sandbox.size <= 0)
+      problems.push("sandbox.size is not a size");
+  }
+  if (checks !== undefined) {
+    if (!IMAGE_DIGEST.test(String(checks.digest)))
+      problems.push("checks.digest is not a sha256 digest");
+    if (typeof checks.repository !== "string" || !checks.repository.includes("/")) {
+      problems.push("checks.repository is not <registry>/<owner>/<name>");
+    }
+  }
+  if (contract !== undefined && (!Number.isInteger(contract) || contract < 1)) {
+    problems.push("contract is not a whole number, 1 or more");
+  }
+  return problems;
 }
 
 // ---- Placeholders -------------------------------------------------------------------------------
@@ -435,6 +509,8 @@ export function parseManifest(text: string): ReleaseManifest {
   if (!Array.isArray(manifest.workers) || !Array.isArray(manifest.migrations)) {
     throw new Error("malformed manifest");
   }
+  const problems = deployableProblems(manifest);
+  if (problems.length) throw new Error(`malformed manifest: ${problems.join("; ")}`);
   return manifest;
 }
 

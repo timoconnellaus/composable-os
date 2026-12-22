@@ -15,6 +15,7 @@ import {
   optionValue,
   pickerLayout,
   toggled,
+  withAddedChoice,
 } from "../src/components/fields/option-picker-model.ts";
 
 const opts = (labels: string[]) => labels.map((label) => ({ value: optionValue(label), label }));
@@ -159,5 +160,37 @@ describe("a value the options no longer list", () => {
     );
     expect(html).toContain('aria-label="mat (no longer an option)"');
     expect(html.match(/role="checkbox"/g)).toHaveLength(8);
+  });
+});
+
+describe("an option an admin adds", () => {
+  const schema = {
+    objects: [
+      {
+        name: "programs.exercise",
+        fields: [
+          {
+            name: "equipment",
+            options: { editableOptions: true, choices: [{ value: "rings", label: "Rings" }] },
+          },
+          { name: "name", options: null },
+        ],
+      },
+      { name: "person", fields: [{ name: "equipment", options: { choices: [] } }] },
+    ],
+  };
+
+  it("is among its field's choices at once, so a record shows it by its label", () => {
+    const sandbag = { value: "sandbag_x1", label: "Sandbag x1" };
+    const next = withAddedChoice(schema, "programs.exercise", "equipment", sandbag);
+    expect(next.objects[0]?.fields[0]?.options?.choices).toEqual([
+      { value: "rings", label: "Rings" },
+      sandbag,
+    ]);
+    // Only that object's field: another object's field of the same name is left as it was.
+    expect(next.objects[1]).toBe(schema.objects[1]);
+    expect(next.objects[0]?.fields[1]).toBe(schema.objects[0]?.fields[1]);
+    // One already there is not added twice.
+    expect(withAddedChoice(next, "programs.exercise", "equipment", sandbag)).toEqual(next);
   });
 });

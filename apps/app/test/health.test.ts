@@ -1,14 +1,23 @@
-import { env } from "cloudflare:workers";
-import { expectedSchemaVersion } from "@composable-os/db";
+import { expectedSchemaVersion, MIGRATIONS_TABLE } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
+import type { RunnerRpc } from "@composable-os/runner/rpc";
 import { describe, expect, it } from "vitest";
 import { getHealth, healthResponse } from "../src/server/health.ts";
 import { rawSql } from "./database.ts";
 
 const schemaVersion = expectedSchemaVersion();
-const latest = `${schemaVersion}_baseline.sql`;
+/** The last migration the schema took: the baseline's, or one after it (stage 68's 1750 to 1758). */
+const lastApplied = async () =>
+  (
+    await rawSql.first<{ name: string }>(
+      `SELECT name FROM ${MIGRATIONS_TABLE} ORDER BY id DESC LIMIT 1`,
+    )
+  )?.name;
 
 describe("GET /api/health", () => {
   it("reports version, commit, migration level and a successful runner ping", async () => {
+    const latest = await lastApplied();
+    expect(latest).toMatch(/^\d{4}_[a-z0-9_]+\.sql$/);
     const response = await healthResponse(env);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -52,7 +61,7 @@ describe("GET /api/health", () => {
   it("is degraded when the runner cannot be reached", async () => {
     const broken = {
       ...env,
-      RUNNER: { fetch: () => Promise.reject(new Error("no runner")) } as unknown as Fetcher,
+      RUNNER: { fetch: () => Promise.reject(new Error("no runner")) } as unknown as RunnerRpc,
     };
     const health = await getHealth(broken);
     expect(health.status).toBe("degraded");

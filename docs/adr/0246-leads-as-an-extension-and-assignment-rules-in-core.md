@@ -61,7 +61,17 @@ differently:
   that value or label already there is returned, not added twice. Members see no add and are told
   an admin can add one. An inline add stores the field's list, like a Settings save: the field
   counts as edited from then on, so a non-fixed option a later version of the pack declares does
-  not appear until an admin adds it or resets the field to the defaults.)*
+  not appear until an admin adds it or resets the field to the defaults.)* *(2026-12-11: a field
+  with `editableOptions` may declare no options at all, a pick-or-add list that starts empty and
+  grows as the business adds to it, as Equipment's Location does: where an item is differs for
+  every business. A select or multi-select without `editableOptions` still needs options. A text
+  field cannot become such a list in place (a lossy type change, ADR 0024), so the host gains
+  `fieldOptions.carry { object, from, to }` (`extensions:manage`): each different text of `from`,
+  trimmed and case not counted, becomes one option of `to` (named as most records wrote it, an
+  option already there reused), and every record whose `to` is empty is given its option, in one
+  batch; a set `to` is never overwritten, so it runs again harmlessly. A product's setup runs it
+  once per client as an upgrade entry; a pack's tool cannot, since adding an option is an
+  admin's.)*
 - **More contract keys, all general.** Object `owner`, `navigationOrder`, `requireOneOf` (the "at
   least one of person and organisation" check, in the host rather than in tools, so `record.create`
   and imports hold it too) and `titleDefault` (a lead left unnamed is "<person or organisation>

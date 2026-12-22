@@ -226,36 +226,38 @@ requires a domain pack; a gym is general packs, plus Programs, plus gym wording
 | --- | --- | --- | --- |
 | 78 | General packs | The tiers and the dependency rule; the class type moved into Bookings so Bookings and Memberships install without Programs; later: identifiers, the tier checked, optional parts beyond automations, Courses without Programs, Offers' covered objects, per-client wording and neutral strings ([spec](stages/78-general-packs.md)) | steps 1 and 2 spec agreed (the owner's decisions of 2026-11-27); steps 3 to 12 proposed |
 
-## Stages 67 to 74: a second target, AWS
+## Stages 67 to 74 and 97: the host moves to AWS
 
-The host on AWS (Node, Postgres, S3, a Lambda sandbox) beside Cloudflare, for products that cannot
-be put on Cloudflare: the first is a health product that must keep its data in Australia
-([ADR 1100](adr/1100-two-targets-cloudflare-and-aws.md)). The specs are proposals: each stage is
-built only after its own interview. The build starts after stage 66 lands.
+The host moves entirely from Cloudflare and Neon to AWS: a Node host on one EC2 box with Postgres
+beside it, S3 for files and a Lambda function as the sandbox
+([ADR 1310](adr/1310-one-target-aws.md), 2026-12-14, reversing [ADR 1100](adr/1100-two-targets-cloudflare-and-aws.md)'s
+two targets). The Cloudflare fleet is frozen at its release; each stage replaces a Workers part and
+deletes it. Stages 68 to 74 were revised as one move on 2026-12-14, and stage 97 does the cut-over.
+Each spec still needs the owner's agreement before it is built.
 
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 67 | Postgres, the only database | Postgres replaces D1 on every target, through Hyperdrive: one handle, one baseline and its migrations, the trigger rules ported with their codes, query SQL on a read-only role, search, a schema per client and the registry in one fleet database ([ADR 1101](adr/1101-postgres-the-only-database.md), [spec](stages/67-postgres.md)) | spec agreed (owner, 2026-12-08); the switch merged (PR #858), D1 deleted |
-| 68 | The host on Node | The app and the runner as a Node server; queues, schedules and workflows of the platform's own in Postgres, on both targets (ADR 1101); files in S3; rate limits; what the small Durable Objects hold ([spec](stages/68-host-on-node.md)) | spec proposed (revised 2026-12-08) |
-| 69 | The Lambda sandbox | Pack and extension code in a Lambda function with no network, one call per run, reaching the host only through host modules; a spike on its latency first ([spec](stages/69-lambda-sandbox.md)) | spec proposed (2026-11-26) |
-| 70 | Deploying to AWS | The release as a container image; an OpenTofu module anyone can use; `cos deploy` to AWS; the registry of clients on Postgres ([spec](stages/70-deploy-to-aws.md)) | spec proposed (2026-11-26) |
-| 71 | Models, search by meaning and mail on AWS | Bedrock behind the model roles; pgvector; SES; the options for video ([spec](stages/71-models-vectors-mail-on-aws.md)) | spec proposed (2026-11-26) |
-| 72 | The assistant on AWS | A thread's state in Postgres, live connections from the Node server, scheduled wake-ups, long jobs ([spec](stages/72-assistant-on-aws.md)) | spec proposed (2026-11-26) |
-| 73 | Connections on AWS | Gatekeepers off Durable Objects: mail, calendar, payments, text messages ([spec](stages/73-connections-on-aws.md)) | spec proposed (2026-11-26) |
-| 74 | Live screens | Screens several people watch at once update without a refresh, on both targets ([spec](stages/74-live-screens.md)) | spec proposed (2026-11-26) |
+| 68 | The host on Node | The app and the runner as Node processes (`web`, `worker`); our own queue, schedules and workflows in each client's schema; extension source, the Code Mode lease and the MCP OAuth store as rows; files on S3; rate limits in the process; tests on Node; the Workers parts deleted ([spec](stages/68-host-on-node.md)) | spec agreed (2026-12-14) |
+| 69 | The Lambda sandbox | Pack code, extension code and Code Mode scripts in a Lambda function with no network but one path back to the host, a warm copy per client; a spike on its latency first; the builder's checks off Cloudflare Containers; Worker Loader deleted ([spec](stages/69-lambda-sandbox.md)) | spec agreed (2026-12-14) |
+| 70 | Deploying to AWS | The release, the image and the deployment contract; `cos deploy` over SSM to one EC2 box; the OpenTofu module in the private repository; Postgres on the box with wal-g backups and a restore drill; client domains on CloudFront ([spec](stages/70-deploy-to-aws.md)) | spec agreed (2026-12-14) |
+| 71 | Models, search by meaning and mail on AWS | Bedrock behind the model roles; pgvector; SES, with a client's own sending domain ([spec](stages/71-models-vectors-mail-on-aws.md)) | spec agreed (2026-12-14) |
+| 72 | The assistant on AWS | A thread as rows with a lock, sockets from the web process, agents as job slices, `/mcp` on the MCP SDK, voice through our own relay ([spec](stages/72-assistant-on-aws.md)) | spec agreed (2026-12-14) |
+| 73 | Connections on AWS | A connections process, the only one holding provider credentials; gatekeepers as modules: payments, text messages, mail, calendar ([spec](stages/73-connections-on-aws.md)) | spec agreed (2026-12-14) |
+| 74 | Live screens | `LiveRoom` moved onto Postgres NOTIFY and sockets in the web process; more staff screens made live ([spec](stages/74-live-screens.md)) | spec agreed (2026-12-14) |
+| 97 | Live on AWS, and Cloudflare removed | The live fleet up on AWS, the gym installed again, its domain moved, the Cloudflare fleets and Neon shut down after the owner confirms, the Cloudflare code deleted ([spec](stages/97-live-on-aws.md)) | spec agreed (2026-12-14) |
 
 ### Dependencies
 
-- 67 needs stage 66. 68 needs 67. 69 needs 68. 70 needs 68 and 69.
-- 71 needs 68. 72 needs 68 and 71. 73 needs 68 and 69.
-- 74's Cloudflare half needs nothing here; its AWS half needs 68.
+- 68 needs 67. 74 is built straight after 68. 69 needs 68. 70 needs 68 and 69. 71 needs 68 and 70.
+- 72 and 73 need 68; 73 also needs 69. 97 (the gym moves) needs 70, 71 and 74; 72 and 73 follow on
+  AWS, and stage 97's removal of the last Cloudflare code waits for them (ADR 1310 decisions 27
+  and 28).
 
 ## Later, for the platform
 
 Named so they are not forgotten, not staged:
 
-- **A client's own web app on AWS:** today it reaches the host through a Cloudflare binding; no
-  stage gives it an AWS home (stage 70's question 3).
 - **Realtime:** live records shared between people. Stage 74 gives named screens live updates;
   editing one record together is still not staged.
 - **Ghetto's existing app data** (programmes, workouts, chat) onto the platform.
@@ -373,3 +375,14 @@ platform ([ADR 1180](adr/1180-products-in-repositories-of-their-own.md)).
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 93 | Program building | Training types (a fixed list of ten with behaviour, one main and an optional second per exercise) and five body areas; progressions with each person's step and its moves; assessments as an item in any session, with one result per person; progress photos, a kind of assessment result that is the member's alone and shared with a coach one photo at a time, never charted or shown on the TV; phases, aims and intensity on a program; programs loaded as data over MCP; members' goals; the gym's intended balance and one per class type; charts worked out in the host, staff only: load, phases and weeks, goal ladders, what a program targets, types by week, gaps across programs, a member's training profile, coaches and the gym's capability; a progression on the class TV; later, matching, follow-up flags, timetable planning, comparing programs, coach development and the assistant's check before publishing ([spec](stages/93-program-building.md)) | spec agreed (owner, 2026-12-09) |
+
+## Stage 95: the shared parts, from the design library
+
+Every part in the design library gets its code part, in `packages/ui` or `blocks/native-base`
+(a pack's own where only it uses one), and three checks prove the code draws what the design draws
+([ADR 1210](adr/1210-design-and-code-kept-in-step-by-three-checks.md)).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 95 | The shared parts, from the design library | Each library part linked to its code part (FigCraft's Code Connect; the repository's `figcraft.connect.json` until the design files are free), its variants checked against the part's props; the styles check (fills, strokes, corners, padding, gap, sizes, fonts, by variable name); the pictures check (FigCraft's `inspect.compare` against the part drawn, within a tolerance); a generator from the design to code in the house style; the charts, the slice shell, the Tradies queue, record and schedule parts, the gym's builder parts and the phone's parts built; the app's parts moved to `packages/ui`; the list of known differences emptied ([ADR 1210](adr/1210-design-and-code-kept-in-step-by-three-checks.md); [spec](stages/95-the-shared-parts-from-the-design-library.md)) | spec agreed (owner, 2026-12-09) |
+| 96 | The screens, from the designs | Every chosen frame of the Tradies and gym files (593 frames, 49 screens) generated into its pack's block from the frame's page, its data named in the design by the operation's field and its rows mapped over data, wired to the operations that exist, and checked against each frame at 5% or less; a screen whose operations do not exist generated with fixtures into `apps/screens/waiting/` until its pack's stage; words regenerated when stage 94 lands ([ADR 1220](adr/1220-screens-generated-from-their-frames.md); [spec](stages/96-the-screens-from-the-designs.md), [inventory](stages/assets/96/screens.md)) | spec agreed (owner, 2026-12-10) |

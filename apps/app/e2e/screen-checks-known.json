@@ -8,10 +8,6 @@
     "why": "avatar initials are too faint: the shared Avatar part"
   },
   {
-    "match": ["label-content-name-mismatch", "aria-label=\"Ask AI\""],
-    "why": "the Ask AI button's label doesn't contain its visible words (shell)"
-  },
-  {
     "match": ["aria-valid-attr-value", "data-slot=\"tabs-trigger\""],
     "why": "tab triggers point at panels that aren't mounted: the shared Tabs part"
   },

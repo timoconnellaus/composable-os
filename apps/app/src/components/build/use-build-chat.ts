@@ -1,5 +1,5 @@
-// The business's one builder chat on the Build page (stage 87, ADR 1090): read from the
-// BuilderAgent (/api/build/chat), a message sent to it as a turn whose events stream back, and the
+// The business's one builder chat on the Build page (stage 87, ADR 1090): read from the builder
+// chat's rows (/api/build/chat, stage 72 step 3), a message sent to it as a turn whose events stream back, and the
 // chat read again every few seconds while nobody here is building, so a message another admin sent
 // (and the changes their turn recorded) shows here too. What the person pointed at in the preview
 // goes with the message as names (step 6), for the turn's tail.
@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Pointed } from "#/lib/point";
 import { invalidateOps } from "#/lib/query";
 import { problemOf, readStream } from "#/lib/sse";
-import type { BuildChatState } from "#/server/build/agent";
+import type { BuildChatState } from "#/server/build/chat";
 
 /** How often the chat is read again while no turn of ours is streaming. */
 const POLL_MS = 4_000;

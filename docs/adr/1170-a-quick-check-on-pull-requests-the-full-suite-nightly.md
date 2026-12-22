@@ -2,6 +2,31 @@
 
 Status: accepted, 2026-12-07 (`ci/nightly-full-suite`). Amends [ADR 0630](0630-ci-on-namespace-runners.md).
 
+_Amended 2026-12-11, second note (the owner: "what about the new go [TypeScript]? Can we use that to
+speed it up?"): every package's typecheck runs TypeScript 7, the Go compiler, as `tsgo` (the
+workspace package `tools/tsgo`, which holds `typescript@7.0.2` under its own name). The repository's
+`typescript` stays at 6.0.3: the extension check, the runner's bundle and the lint scripts use its
+JavaScript API, which 7 does not have. The client templates keep `tsc`. Locally the whole
+typecheck took 70 s (all 74 tasks); CI's Typecheck step had taken about 325 s. On a pull request,
+Typecheck checks only what turbo counts as affected (`turbo run typecheck --affected`, the
+dependencies first through `^typecheck`), unless the change is outside every package or the diff
+is unknown. Lint skips the generated-files check, and the Postgres it needs, when the change reaches
+neither core's nor the products' tests (`COS_SKIP_GENERATED`). The nightly and the release still
+check everything. Bun as the package manager was considered and not taken: `pnpm install` is 12 to
+21 s of a run._
+
+_Amended 2026-12-11 (the owner: "I want to be able to do lots of little UI fixes in PRs and not run
+unnecessary CI"): `design/` and `skills/` join `OUTSIDE_SAFE` (no unit test reads them; lint checks
+the skills), and a **look-only change** runs only the tests of the packages it touches, not of
+every package that depends on them or reads its files. A file is look-only when it is a style, a
+picture, a document, the docs site or the screens' previews, a test or an end-to-end spec, or a
+component (`.tsx`) outside core, db, auth and the runner and outside server functions
+(`lookOnly` in `scripts/ci-unit-shards.mjs`). One other file makes the whole change an ordinary
+one. Lint and Typecheck still run in full, and the nightly and the release run everything. Replayed
+on recent pull requests: a fix to a block and an e2e spec (#887) runs the app's two shards and
+"the rest" instead of nine shards with the runner's three; a design-tools change (#882) runs "the
+rest" instead of every shard._
+
 _Amended 2026-12-08: the factory is retired. `OUTSIDE_SAFE` no longer names `.factory/`, which is
 gone; the agents' settings and `.kim/` stay._
 

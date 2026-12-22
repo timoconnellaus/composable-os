@@ -5,18 +5,16 @@
 // it (email-send's `email.internal`: every address at the business's own domains).
 //
 // - an **outbox** (email-send, the fake outbox): email to `To`, `Cc`, `Bcc`; the gatekeeper asks
-//   the host first (`contactCheck`) and can carry a purpose and stop links;
-// - a **mailbox** (Gmail's send and draft send, Outlook's send): email to `To`, `Cc`, `Bcc`, sent
-//   as the mailbox's owner; no purpose, no stop link;
-// - an **invitation** (Google Calendar's create and update unless `Send updates` is `none`,
-//   Outlook's `calendar.invitations` and `calendar.responses`): the provider emails the attendees,
-//   who are read from the event; no purpose, no stop link;
-// - a **scan** (a connected MCP server's tool call): every email address and phone number in its
-//   arguments. A server that addresses people by its own ids (a contact id, a list) cannot be
-//   checked; an admin who connects a messaging server accepts that.
+//   the host first (`contactCheck`) and can carry a purpose and stop links.
 //
-// Everything else (Slack and Google Chat, which reach a staff workspace; documents, sheets, files
-// and lists; webhooks; payments and the books) names no one the register knows.
+// The other shapes the consent check knows (`mailbox`: sent as a mailbox's owner; `invitation`: a
+// calendar's attendees told by the provider; `scan`: a connected server's tool call read for
+// addresses and numbers) have no gatekeeper that makes them since stage 73: the calendars are
+// read only, and Gmail, Outlook mail and the MCP gatekeeper were deleted (ADR 1310 decision 29).
+// Sending from a person's own mailbox is connection work after stage 73, and makes `mailbox` again.
+//
+// Everything else (webhooks, payments, texts through the host's own routine queue) names no one
+// the register knows here.
 
 /** A field of an outbound description, as a gatekeeper sends it or as a pending action keeps it. */
 export interface DescriptionField {
@@ -48,8 +46,6 @@ export interface PeopleSend {
 }
 
 const ADDRESS = /[^\s<>(),;:"'[\]{}\\]+@[^\s<>(),;:"'[\]{}\\]+\.[^\s<>(),;:"'[\]{}\\]+/g;
-// An international number: a +, then 8 to 15 digits, spaces, dots, dashes or brackets between.
-const NUMBER = /\+\d(?:[\s().-]*\d){7,14}/g;
 
 function fieldText(field: DescriptionField): string {
   return [...(Array.isArray(field.items) ? field.items.map(String) : []), field.value ?? ""].join(
@@ -59,10 +55,6 @@ function fieldText(field: DescriptionField): string {
 
 function addressesIn(text: string): string[] {
   return [...new Set([...text.matchAll(ADDRESS)].map((m) => m[0].toLowerCase()))];
-}
-
-function numbersIn(text: string): string[] {
-  return [...new Set([...text.matchAll(NUMBER)].map((m) => `+${m[0].replace(/\D/g, "")}`))];
 }
 
 function labelled(d: DescribedAction, labels: readonly string[]): string[] {
@@ -80,12 +72,12 @@ function field(d: DescribedAction, label: string): DescriptionField | undefined 
 }
 
 /**
- * An email's recipients. Every one of these gatekeepers lists them under `To` (and `Cc`, `Bcc`):
+ * An email's recipients. An outbox lists them under `To` (and `Cc`, `Bcc`):
  * a description with none of those fields is not one of their sends; one whose fields hold no
  * address the host can read is a send it cannot see into (`complete: false`, refused for a
  * machine).
  */
-function mail(d: DescribedAction, shape: "outbox" | "mailbox"): PeopleSend | null {
+function mail(d: DescribedAction, shape: "outbox"): PeopleSend | null {
   if (!field(d, "To") && !field(d, "Cc") && !field(d, "Bcc")) return null;
   const to = labelled(d, ["to"]);
   const copies = labelled(d, ["cc", "bcc"]);
@@ -93,38 +85,10 @@ function mail(d: DescribedAction, shape: "outbox" | "mailbox"): PeopleSend | nul
   return { shape, emails, numbers: [], complete: emails.length > 0, to, copied: copies.length > 0 };
 }
 
-/** The attendees in a Google Calendar event's JSON (`attendees[].email`). */
-function attendeesOf(json: string): string[] | null {
-  try {
-    const parsed = JSON.parse(json) as { attendees?: unknown };
-    if (!Array.isArray(parsed.attendees)) return null;
-    return parsed.attendees.flatMap((a) =>
-      a && typeof a === "object" && typeof (a as { email?: unknown }).email === "string"
-        ? [((a as { email: string }).email as string).toLowerCase()]
-        : [],
-    );
-  } catch {
-    return null;
-  }
-}
-
-function invitation(emails: string[], complete: boolean): PeopleSend {
-  return {
-    shape: "invitation",
-    emails: [...new Set(emails)],
-    numbers: [],
-    complete,
-    to: emails,
-    copied: false,
-  };
-}
-
 /** Kinds that send to nobody, by vendor: mail only to colleagues, and drafts. */
 const EXEMPT: Readonly<Record<string, ReadonlySet<string>>> = {
   "email-send": new Set(["email.internal"]),
   fake: new Set(["fake.internal"]),
-  google: new Set(["draftCreate", "draftUpdate", "draftDelete"]),
-  microsoft: new Set(["outlook.drafts"]),
 };
 
 /**
@@ -138,54 +102,7 @@ export function peopleSendOf(vendor: string, d: DescribedAction): PeopleSend | n
     case "email-send":
       return mail(d, "outbox");
     case "fake":
-      // The fake's Slack-like workspace is staff only.
-      if (tag?.startsWith("fake.slack.")) return null;
       return mail(d, "outbox");
-    case "google": {
-      // Calendar: the attendees are told unless updates go to nobody.
-      const updates = field(d, "Send updates");
-      if (updates) {
-        if (fieldText(updates).trim() === "none") return null;
-        const event = field(d, "Event");
-        if (event) {
-          const attendees = attendeesOf(fieldText(event));
-          // An event with nobody invited tells no one.
-          return attendees?.length ? invitation(attendees, true) : null;
-        }
-        // An update tells the attendees it already has, which its description does not list:
-        // only those it adds are known.
-        const changes = field(d, "Changes");
-        return invitation((changes && attendeesOf(fieldText(changes))) || [], false);
-      }
-      // Gmail's send and draft send carry no kind; every other Gmail, Chat, Docs, Sheets and
-      // Slides kind names one, and none of those sends to people.
-      if (tag === null && field(d, "To")) return mail(d, "mailbox");
-      return null;
-    }
-    case "microsoft":
-      if (tag === "outlook.send") return mail(d, "mailbox");
-      if (tag === "calendar.invitations") {
-        const emails = labelled(d, [
-          "Invites",
-          "Told about the change",
-          "Told about the cancellation",
-        ]);
-        return invitation(emails, emails.length > 0);
-      }
-      if (tag === "calendar.responses") {
-        const emails = labelled(d, ["Organizer"]);
-        return invitation(emails, emails.length > 0);
-      }
-      return null;
-    case "mcp": {
-      const text = [d.title ?? "", d.description ?? "", ...(d.fields ?? []).map(fieldText)].join(
-        "\n",
-      );
-      const emails = addressesIn(text);
-      const numbers = numbersIn(text);
-      if (!emails.length && !numbers.length) return null;
-      return { shape: "scan", emails, numbers, complete: true, to: [], copied: true };
-    }
     default:
       return null;
   }

@@ -7,8 +7,19 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { after, test } from "node:test";
+import { after, test as nodeTest } from "node:test";
 import { fileURLToPath } from "node:url";
+
+// CI's quick check skips the generated-files check, and the Postgres it needs, on a change that
+// reaches neither core nor the products (COS_SKIP_GENERATED, .github/workflows/ci.yml); these runs
+// of it are skipped with it.
+const skipped = process.env.COS_SKIP_GENERATED === "1";
+const test = (name, fn) =>
+  nodeTest(
+    name,
+    skipped ? { skip: "COS_SKIP_GENERATED: the change reaches neither core nor the products" } : {},
+    fn,
+  );
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const script = join(root, "scripts", "check-generated.mjs");

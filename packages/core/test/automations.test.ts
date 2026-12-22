@@ -16,12 +16,12 @@ import {
   type InvocationContext,
   invoke,
   isBulkOperation,
+  jobsEventSink,
   memoryEventSink,
   OperationError,
   PendingApprovalError,
   parseCron,
   purgeAutomationRuns,
-  queueEventSink,
   type RecordEventMessage,
   recordEventMessages,
   recordTriggerSource,
@@ -229,13 +229,7 @@ describe("events", () => {
     });
   });
 
-  it("the queue sink sends at most 100 messages per sendBatch", async () => {
-    const calls: number[] = [];
-    const sink = queueEventSink({
-      async sendBatch(m) {
-        calls.push([...m].length);
-      },
-    });
+  it("the jobs sink enqueues one job per message, and one notice, in the caller's batch", async () => {
     const messages = recordEventMessages(
       "aud_Y",
       "2026-11-05T00:00:00Z",
@@ -246,11 +240,16 @@ describe("events", () => {
         action: "create" as const,
       })),
     );
-    await sink.send([...messages, ...messages, ...messages, ...messages, ...messages]);
-    expect(calls.every((n) => n <= 100)).toBe(true);
-    expect(calls.reduce((a, b) => a + b, 0)).toBe(10);
+    const statements = jobsEventSink("cli_a").statements(db, messages, "2026-11-05T00:00:00Z");
+    expect(statements).toHaveLength(2);
+    const [insert, notice] = statements.map((s) => ("compile" in s ? s.compile() : s));
+    expect(insert?.sql).toMatch(/insert into "core_jobs"/i);
+    expect(insert?.parameters.filter((p) => p === "automation-event")).toHaveLength(2);
+    expect(notice?.sql).toMatch(/pg_notify/);
+    expect(notice?.parameters).toEqual(["cos_jobs", "cli_a"]);
     const memory = memoryEventSink();
-    await memory.send(messages);
+    expect(memory.statements(db, messages, "2026-11-05T00:00:00Z")).toEqual([]);
+    memory.committed(messages);
     expect(memory.sends).toBe(1);
   });
 });

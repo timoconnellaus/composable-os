@@ -170,7 +170,19 @@ export const week = defineTool({
   output: roster,
   risk: "read",
   ...TEAM_TOOL,
-  handler: async (input, ctx) => roster.parse(await ctx.ops.call("staffing.week", range(input, 7))),
+  // Live (stage 74): read again when a shift of a duty on it changes.
+  live: true,
+  handler: async (input, ctx) => {
+    const week = roster.parse(await ctx.ops.call("staffing.week", range(input, 7)));
+    const duties = new Set<string>();
+    for (const shift of week.shifts) {
+      if (shift.object === "rostering.shift" && shift.kind?.object === "rostering.duty") {
+        duties.add(shift.kind.id);
+      }
+    }
+    for (const duty of duties) ctx.live.watch("rostering.shift", "duty", duty);
+    return week;
+  },
 });
 
 export const mine = defineTool({

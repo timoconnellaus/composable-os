@@ -1,8 +1,9 @@
 // The UI adapter for operations (src/server/operations.ts), run in workerd against real Postgres.
-import { env } from "cloudflare:workers";
+
 import type { Principal } from "@composable-os/auth";
 import type { CoreInput, CoreOutput, Person } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { callOp } from "../src/lib/operations.ts";
 import { parseOperationCall, runOperation } from "../src/server/operations.ts";
@@ -73,7 +74,7 @@ describe("runOperation", () => {
     expect(anonymous).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });
 
-  it("provisions a CRM user for an identity it has not seen (Cloudflare Access)", async () => {
+  it("provisions a CRM user for an identity it has not seen", async () => {
     const accessUser: Principal = {
       userId: "access-sub-123",
       email: "New.Person@Example.com",

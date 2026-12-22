@@ -1,7 +1,7 @@
 // What came of an outbound action applied at once, read from the gatekeeper's error (stage 32b
 // review). RPC between Workers carries an error's message but not its class, so a gatekeeper that
 // tells the outcome puts a tag in front of its message, `[apply-outcome:<outcome>] `
-// (packages/gatekeeper-payments/src/worker.ts, `APPLY_OUTCOME_TAG`, the same text):
+// (packages/gatekeeper-payments/src/errors.ts, `APPLY_OUTCOME_TAG`, the same text):
 //   refused     nothing changed (the kit's ActionApplyError)
 //   unknown     it may have taken effect (ActionOutcomeUnknownError)
 //   retryable   any other failure: the action is pending again and nothing was sent

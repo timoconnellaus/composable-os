@@ -3,8 +3,7 @@
 // `subscription.start` and "is a plan on sale" (customers/plan-on-sale.ts) cannot drift apart.
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
-import { ConfigError } from "../errors.ts";
-import { type PaymentsTarget, paymentsTarget } from "./gateway.ts";
+import { isNotConnected, type PaymentsTarget, paymentsTarget } from "./gateway.ts";
 import { loadOrderCurrency, loadReturnOrigins } from "./settings.ts";
 
 export interface SubscriptionSetup {
@@ -22,7 +21,7 @@ export async function subscriptionSetup(db: Kysely<CoreDatabase>): Promise<Subsc
     target = await paymentsTarget(db);
   } catch (error) {
     // Not connected is its only refusal.
-    if (!(error instanceof ConfigError)) throw error;
+    if (!isNotConnected(error)) throw error;
   }
   return {
     returnOrigins: [...(await loadReturnOrigins(db))],

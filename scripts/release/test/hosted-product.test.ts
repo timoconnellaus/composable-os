@@ -8,6 +8,7 @@ import { DEFAULT_HOST, FLEET_HOST, HOSTED_PACKS_LEFT_OUT, hosts } from "@composa
 import { defineHost, type HostDefinition } from "@composable-os/product";
 import { repositoryPackIds } from "@composable-os/product/packs";
 import {
+  DEPLOYMENT_CONTRACT_SCHEMA_FILE,
   formatSums,
   isFleetWorker,
   parseSums,
@@ -17,7 +18,7 @@ import {
   stableStringify,
 } from "@composable-os/release";
 import { describe, expect, it } from "vitest";
-import { collectAssets, productsOfArgs, productsToBuild } from "../build-release.ts";
+import { productsOfArgs, productsToBuild } from "../build-release.ts";
 import { generateManifest, readDeployablePackages, type WorkerBuild } from "../manifest-lib.ts";
 import { mergeReleaseParts } from "../merge.ts";
 
@@ -28,12 +29,11 @@ const CRM = hosts[DEFAULT_HOST] as HostDefinition;
 
 /** Worker names the fleet's account is known to hold, outside any deployment of ours. */
 const ACCOUNT_HOLDS = ["cos-docs", "cos-site", "crm-client-db-proof", "crm-client-db-proof-db"];
-/** The staging check's throwaway products' prefix (scripts/fleet-staging-check.mjs). */
+/** The deleted fleet staging check's throwaway products' prefix (its leftovers are not ours). */
 const THROWAWAY = "cosstg-";
 
 /** A release manifest for `product` from the repository's real configs, with fixture modules. */
 async function manifestOf(product: HostDefinition): Promise<ReleaseManifest> {
-  const assets = await collectAssets(join(HERE, "testdata", "fixture-assets"));
   const builds: WorkerBuild[] = [];
   for (const pkg of readDeployablePackages(ROOT)) {
     const body = `// fixture module for ${pkg.dir}\nexport default {};\n`;
@@ -43,7 +43,6 @@ async function manifestOf(product: HostDefinition): Promise<ReleaseManifest> {
       modules: [
         { name: "index.js", type: "esm", sha256: await sha256Hex(body), size: body.length },
       ],
-      ...(pkg.role === "app" ? { assets: { config: {}, files: assets.files } } : {}),
     });
   }
   return generateManifest(
@@ -182,19 +181,19 @@ describe("the hosted product's release manifest", () => {
       expect(name === "composable" || name.startsWith("composable-"), name).toBe(true);
       expect(ACCOUNT_HOLDS).not.toContain(name);
     }
-    // A fleet installs the app, the runner, the email-send gatekeeper and every fleet Worker
-    // (the operator, cos-front and the checks sandbox).
+    // No fleet Worker is left: the checks are a Lambda function since stage 69 step 8, the
+    // operator is a process of the host image since stage 70; the app and the runner are not
+    // Workers since stage 68 (ADR 1310), nor the email-send gatekeeper since stage 73 step 6: they
+    // run on Node, and stage 70 deploys them on AWS.
     for (const name of [
+      "composable-checks",
       "composable-app",
       "composable-runner",
-      "composable-operator",
       "composable-gatekeeper-email-send",
     ]) {
-      expect(workers).toContain(name);
+      expect(workers).not.toContain(name);
     }
-    const fleet = manifest.workers.filter(isFleetWorker).map((w) => w.name);
-    expect(fleet.length).toBeGreaterThanOrEqual(2);
-    for (const name of fleet) expect(name.startsWith("composable-")).toBe(true);
+    expect(manifest.workers.filter(isFleetWorker)).toEqual([]);
     // No name of the CRM's, nor a package's own cos-* name, is left anywhere in it.
     const text = stableStringify(manifest);
     for (const prefix of [CRM.names.resourcePrefix, "cos-app", "cos-runner", "cos-operator"]) {
@@ -227,7 +226,13 @@ describe("a release of every product (build-release.ts --hosts all)", () => {
   });
 
   /** A folder as build-release.ts writes it for one product. */
-  async function part(root: string, product: string, version: string, tag = "") {
+  async function part(
+    root: string,
+    product: string,
+    version: string,
+    tag = "",
+    schema = '{"title":"the contract"}',
+  ) {
     const dir = join(root, product);
     mkdirSync(dir, { recursive: true });
     const names = releaseAssetNames(product, version);
@@ -235,12 +240,14 @@ describe("a release of every product (build-release.ts --hosts all)", () => {
     const manifest = `{"product":"${product}"}`;
     writeFileSync(join(dir, names.bundle), bundle);
     writeFileSync(join(dir, names.manifest), manifest);
+    writeFileSync(join(dir, DEPLOYMENT_CONTRACT_SCHEMA_FILE), schema);
     writeFileSync(
       join(dir, names.sums),
       formatSums(
         new Map([
           [names.bundle, await sha256Hex(bundle)],
           [names.manifest, await sha256Hex(manifest)],
+          [DEPLOYMENT_CONTRACT_SCHEMA_FILE, await sha256Hex(schema)],
         ]),
       ),
     );
@@ -258,10 +265,12 @@ describe("a release of every product (build-release.ts --hosts all)", () => {
       "composable-os-composable-1.2.0.tar.gz",
       "composable-os-crm-1.2.0.manifest.json",
       "composable-os-crm-1.2.0.tar.gz",
+      "deployment-contract.schema.json",
     ]);
     const listed = parseSums(readFileSync(join(out, "SHA256SUMS"), "utf8"));
     expect(readFileSync(join(out, "SHA256SUMS"), "utf8")).toBe(sums);
-    expect(listed.size).toBe(4);
+    // The contract's schema, which every part carries alike, is listed once.
+    expect(listed.size).toBe(5);
     for (const [name, digest] of listed) {
       expect(await sha256Hex(new Uint8Array(readFileSync(join(out, name))))).toBe(digest);
     }
@@ -284,5 +293,15 @@ describe("a release of every product (build-release.ts --hosts all)", () => {
     await expect(mergeReleaseParts([crm, other], "1.2.0", out)).rejects.toThrow(/holds/);
     await expect(mergeReleaseParts([crm], "1.3.0", out)).rejects.toThrow(/holds/);
     await expect(mergeReleaseParts([crm, crm], "1.2.0", out)).rejects.toThrow(/twice/);
+    const unlike = await part(
+      mkdtempSync(join(tmpdir(), "cos-merge-")),
+      "composable",
+      "1.2.0",
+      "",
+      '{"title":"another"}',
+    );
+    await expect(mergeReleaseParts([crm, unlike], "1.2.0", out)).rejects.toThrow(
+      /deployment-contract.schema.json differs between the parts/,
+    );
   });
 });

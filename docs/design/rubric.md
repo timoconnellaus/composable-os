@@ -17,7 +17,8 @@ Score each line **pass**, **weak** or **fail**, and point at the part of the scr
 5. **Every state is designed:** empty (it says what to do next), loading, one, many, long names, an
    error that says how to fix it, and no permission. (U7, U19)
 6. **Plain words in the business's voice.** No machinery, and one word for one meaning. Labels say
-   what a thing is to the person, not what it is in the database. (U6, U13, U14)
+   what a thing is to the person, not what it is in the database, and each is understood read
+   alone. (U6, U13, U14, U38 to U42)
 7. **Fits where it runs.** A phone screen works one-handed in the real moment of the brief: thumb
    reach, tap targets of at least 44 px, no sideways scroll. A desktop screen uses its width,
    rather than stretching a phone layout. (U9, U10)

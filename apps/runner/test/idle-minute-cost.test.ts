@@ -4,11 +4,12 @@
 // before it calls its operation (ADR 0130, amended 2026-11-24). With 500 checklist day runs on
 // file a quiet minute still sends a bounded number of statements. (The rows-read budgets and
 // query plan checks went with SQLite, stage 67 step 14: Postgres reports neither per statement.)
-import { env } from "cloudflare:workers";
+
 import { installShippedExtensions } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
-import { minuteTick } from "../src/index.ts";
 import { runOrdersTick } from "../src/integrations/payments.ts";
+import { minuteTick } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { db, host } from "./helpers.ts";
 import { meterStatements } from "./statement-meter.ts";

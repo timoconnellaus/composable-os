@@ -111,13 +111,10 @@ export interface FixtureOptions {
   /** Also carry the fleet Workers (cos-operator and cos-front, stage 66 steps 7 and 8). */
   fleet?: boolean;
   /**
-   * With `fleet`, also carry cos-checks, the checks sandbox's Worker and its container (stage 87
-   * step 4, ADR 1092), its image tagged `checksImageTag` (the release's version by default), or
-   * no image with `checksImagePushed: false` (release.yml pushed none).
+   * Also declare these Workflows, each run by the runner with its own class: a Workflow a later
+   * release adds (issue COS-30).
    */
-  checks?: boolean;
-  checksImageTag?: string;
-  checksImagePushed?: boolean;
+  workflows?: { binding: string; name: string; className: string }[];
   /**
    * The product the release is of, in place of the fixture's `demo`: its id and label, and every
    * Worker and resource named from its names, as a real release build names them.
@@ -276,6 +273,12 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
         workflow_name: "demo-automation",
         class_name: "AutomationWorkflow",
       },
+      ...(options.workflows ?? []).map((w) => ({
+        type: "workflow",
+        name: w.binding,
+        workflow_name: w.name,
+        class_name: w.className,
+      })),
       {
         type: "queue",
         name: "AUTOMATION_EVENTS",
@@ -423,43 +426,6 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
           dependsOn: [],
         }),
       ];
-  if (options.fleet && options.checks) {
-    fleetWorkers.push(
-      await finish({
-        name: "demo-checks",
-        package: "apps/checks",
-        role: "fleet",
-        optional: true,
-        mainModule: "checks.js",
-        modules: [await add("checks.js", "export default {}; export class ChecksContainer {}")],
-        compatibilityDate: "2026-10-01",
-        compatibilityFlags: [],
-        durableObjectMigrations: [{ tag: "v1", new_sqlite_classes: ["ChecksContainer"] }],
-        bindings: [
-          {
-            type: "durable_object_namespace",
-            name: "CHECKS_CONTAINER",
-            class_name: "ChecksContainer",
-          },
-        ],
-        secrets: [],
-        crons: [],
-        public: false,
-        queueConsumers: [],
-        dependsOn: [],
-        containers: [
-          {
-            className: "ChecksContainer",
-            ...(options.checksImagePushed === false
-              ? {}
-              : { image: { name: "demo-checks", tag: options.checksImageTag ?? version } }),
-            instanceType: "standard-1",
-            maxInstances: 20,
-          },
-        ],
-      }),
-    );
-  }
   extra.push(...fleetWorkers);
 
   const migrationSql = new Map<string, string>([...BASE_MIGRATIONS, ...(options.migrations ?? [])]);
@@ -545,6 +511,13 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
         usedBy: ["demo-runner"],
         optional: false,
       },
+      ...(options.workflows ?? []).map((w) => ({
+        type: "workflow" as const,
+        name: w.name,
+        implicit: true,
+        usedBy: ["demo-runner"],
+        optional: false,
+      })),
     ],
     inputs: [
       { name: "HOSTNAME", kind: "placeholder", description: "Public hostname" },

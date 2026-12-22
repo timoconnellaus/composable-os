@@ -23,7 +23,7 @@ Each drawn with dummy data.
 
 Web. Screens (stage 83 step 5): the business's screens on the wall and what each shows, to change from the admin. [The block](/reference/blocks/signage-control/).
 
-<img class="cos-screen" src="/screens/signage-control.png" alt="signage-control, drawn with dummy data" width="1024" height="909" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/signage-control.png" alt="signage-control, drawn with dummy data" width="1024" height="925" loading="lazy" decoding="async" />
 
 ### signage-slides
 

@@ -436,6 +436,13 @@ describe("the job's stages and the host's facts (AC 1)", () => {
 });
 
 describe("visits and their crew (AC 2, 3, 4)", () => {
+  // The host joins the job's title and the pack's suffix as they are ("Smith kitchenvisit" before).
+  it('a visit booked with no title is named after its job: "Smith kitchen visit"', async () => {
+    const job = await newJob("Smith kitchen");
+    const visit = await newVisit(job.jobId, 9, 1);
+    expect((await get(VISIT, visit.visitId)).values.title).toBe("Smith kitchen visit");
+  });
+
   it("a visit booked with three crew moved by record.update moves all three; a clash refuses it whole naming the person", async () => {
     const job = await newJob("Three-person install");
     const visit = await newVisit(job.jobId, 3, 1, [crewA, crewB, crewC]);
@@ -676,6 +683,66 @@ describe("the crew's reach (AC 6)", () => {
       staff(crewD),
     );
     expect(JSON.stringify(job)).not.toMatch(/unitPrice|cost|120/);
+  });
+
+  it("sees the client's name and phone on its own visit only, and nothing else of them (the owner, 2026-12-10)", async () => {
+    const tenant = await run<{ id: string }>(
+      "person.create",
+      {
+        givenName: "Chloe",
+        familyName: unique("Tenant"),
+        emails: [{ email: `${unique("chloe")}@outside.test` }],
+        phones: [{ number: "+61 405 555 334", primary: true }, { number: "+61 405 555 999" }],
+      },
+      staff(admin),
+    );
+    for (const recordId of [reached, notReached]) {
+      await run(
+        "party.add",
+        { object: JOB, recordId, personId: tenant.id, role: "tenant" },
+        staff(member),
+      );
+    }
+    // Its own visit: the tenant (who lets the crew in), by name and primary phone.
+    const mine = await run<{
+      visits: { id: string; client: { as: string; name: string; phone: string } | null }[];
+    }>("x.jobs.myVisits", { days: 7 }, staff(crewD));
+    const client = mine.visits.find((v) => v.id === reachedVisit)?.client;
+    expect(client).toMatchObject({ as: "tenant", name: expect.stringContaining("Chloe") });
+    expect(client?.phone.replace(/\D/g, "")).toContain("405555334");
+    // The host's answer for a job it reaches: the customer and the tenant, name and phone only.
+    const contacts = await run<{ contacts: Record<string, unknown>[] }>(
+      "record.contacts",
+      { object: JOB, id: reached },
+      staff(crewD),
+    );
+    expect(contacts.contacts.map((c) => c.as).sort()).toEqual(["customer", "tenant"]);
+    const said = JSON.stringify(contacts);
+    expect(said).not.toMatch(/outside\.test|555 999|555999/);
+    for (const c of contacts.contacts) {
+      expect(Object.keys(c).sort()).toEqual(["as", "label", "name", "personId", "phone", "via"]);
+    }
+    // Another's job, and the far one: not found, as record.get answers.
+    for (const id of [notReached, farJob]) {
+      expect((await refusal(run("record.contacts", { object: JOB, id }, staff(crewD)))).code).toBe(
+        "not_found",
+      );
+    }
+    // Never the Person's record itself, nor a contacts read of an object its reach does not open.
+    expect(
+      (await refusal(run("record.get", { object: "person", id: tenant.id }, staff(crewD)))).code,
+    ).toBe("forbidden");
+    expect(
+      (await refusal(run("record.contacts", { object: VISIT, id: reachedVisit }, staff(crewD))))
+        .code,
+    ).toBe("forbidden");
+    // The crew on the other job sees its own client there.
+    const other = await run<{ visits: { client: { name: string } | null }[] }>(
+      "x.jobs.myVisits",
+      { days: 7 },
+      staff(crewB),
+    );
+    expect(other.visits.some((v) => v.client?.name?.includes("Chloe"))).toBe(true);
   });
 
   it("records a material and proposes a variation on its job, never on another", async () => {

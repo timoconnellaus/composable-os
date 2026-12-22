@@ -52,18 +52,34 @@ test("the training session writes its date as people read it", { tag: "@phone" }
 
   await scene(
     page,
-    "When a set's effort is chosen and the set ticked, then the rest timer starts and the date still reads 2 Mar 2026",
+    "When an exercise is opened and a set ticked, then the rest timer starts, and the session still reads 2 Mar 2026",
     async () => {
-      const effort = page.getByRole("button", { name: /^RPE, set \d+$/ }).first();
-      await effort.click();
-      await page.getByRole("button", { name: "Effort 8" }).first().click();
-      await expect(page.getByRole("button", { name: /^RPE @8, set \d+$/ }).first()).toBeVisible();
-      await page
-        .getByRole("checkbox", { name: /^Set \d+ done$/, checked: false })
-        .first()
-        .click();
-      await expect(page.getByText(/\d+ s rest/)).toBeVisible();
+      await page.getByRole("button", { name: /^Romanian deadlift/ }).click();
+      await page.getByRole("checkbox", { name: /^2 /, checked: false }).click();
+      await expect(page.getByRole("checkbox", { name: /^2 /, checked: true })).toBeVisible();
+      await expect(page.getByText("Rest. Set 3 of 3 is next.")).toBeVisible();
+      await expect(page.getByText(/^\d+:\d{2}$/)).toBeVisible();
+      await page.getByRole("button", { name: "Skip the rest" }).click();
+      await page.getByRole("button", { name: "Back to Session" }).click();
       await expect(page.getByText("Strength Base · 8 weeks · 2 Mar 2026")).toBeVisible();
+    },
+  );
+
+  await scene(
+    page,
+    "When a done set is opened and its effort raised, then the set says so and is saved",
+    async () => {
+      await page.getByRole("button", { name: /^Romanian deadlift/ }).click();
+      await page.getByRole("checkbox", { name: /^1 /, checked: true }).click();
+      await expect(page.getByRole("heading", { name: "Set 1" })).toBeVisible();
+      const effort = page.getByRole("slider", { name: "Effort" });
+      const before = Number((await effort.textContent())?.match(/\d+/)?.[0]);
+      await page.getByRole("button", { name: "Increase Effort" }).click();
+      await expect(effort).toHaveText(new RegExp(`^${before + 1}\\s*RPE$`));
+      await page.getByRole("button", { name: "Save set 1" }).click();
+      await expect(page.getByRole("heading", { name: "Romanian deadlift" })).toBeVisible();
+      await expect(page.getByRole("checkbox", { name: /^1 /, checked: true })).toBeVisible();
+      await page.getByRole("button", { name: "Back to Session" }).click();
     },
   );
 
@@ -75,9 +91,8 @@ test("the training session writes its date as people read it", { tag: "@phone" }
         .getByRole("button", { name: /Back squat/ })
         .first()
         .click();
-      await expect(
-        page.getByRole("checkbox", { name: "Set 1 done", checked: true }).first(),
-      ).toBeVisible();
+      await expect(page.getByRole("checkbox", { name: /^1 /, checked: true })).toBeVisible();
+      await expect(page.getByRole("checkbox", { checked: false })).toHaveCount(0);
     },
   );
 });

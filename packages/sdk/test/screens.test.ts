@@ -54,6 +54,7 @@ const ok = {
   label: "Front desk",
   block: "desk-front",
   export: "FrontDesk",
+  width: "narrow",
   place: { key: "frontDesk", order: 10 },
   opens: ["day", "book"],
 };
@@ -147,6 +148,34 @@ describe("a pack's screens (ADR 0660)", () => {
     });
   });
 
+  // ADR 1260: a screen as the page of an object's records.
+  it("may be the page of an object it writes, one screen an object, never a record screen", () => {
+    const { opens: _opens, ...noTools } = ok;
+    const page = { object: "desk.visit" };
+    const front = { ...noTools, writes: ["desk.visit"], page };
+    expect(issues({ front })).toEqual([]);
+    expect(toManifest(pack({ front })).screens?.front?.page).toEqual(page);
+    expect(issues({ front: { ...ok, page } })).toEqual([
+      'screens.front.page.object: "desk.visit" must be one of the objects this screen writes: a record\'s page is where it is changed',
+    ]);
+    expect(issues({ front, back: { ...front, export: "Back" } })).toEqual([
+      'screens.back.page.object: "desk.visit" already has its page: screens.front',
+    ]);
+    expect(
+      issues({
+        front: { ...front, record: { object: "desk.visit", as: "visitId", tab: "visits" } },
+      }),
+    ).toEqual([
+      "screens.front.page: A record screen is a tab on a record's page, never the page itself",
+    ]);
+    // The gate fingerprint holds it only when it is set: a pack without one keeps its own.
+    const without = { ...noTools, writes: ["desk.visit"] };
+    expect(screenGateFingerprint(toManifest(pack({ front })))).not.toBe(
+      screenGateFingerprint(toManifest(pack({ front: without }))),
+    );
+    expect(screenGateFingerprint(toManifest(pack({ front: without })))).not.toContain("page");
+  });
+
   it("a record screen may be gated by tools staff share with customers (a staff record page)", () => {
     const record = { object: "desk.visit", as: "visitId", tab: "visits" };
     expect(issues({ front: { ...ok, opens: ["both"], record } })).toEqual([]);
@@ -230,6 +259,22 @@ describe("a pack's screens (ADR 0660)", () => {
   it("a place with no name of its own reads as its key's words", () => {
     expect(placeLabel("people")).toBe("People");
     expect(placeLabel("frontDesk")).toBe("Front desk");
+  });
+
+  it("names its page width, one of the three (ADR 1316)", () => {
+    for (const width of ["wide", "standard", "narrow"]) {
+      expect(issues({ front: { ...ok, width } })).toEqual([]);
+      expect(toManifest(pack({ front: { ...ok, width } })).screens?.front?.width).toBe(width);
+    }
+    // A screen that names none (a pack written before the rule) is told what to write.
+    const { width: _none, ...before } = ok;
+    const [missing, ...rest] = issues({ front: before });
+    expect(missing).toMatch(/^screens\.front\.width: A screen names its page width: "wide"/);
+    expect(rest).toEqual([]);
+    // A width from before the three, or any other word, is refused by the schema.
+    expect(issues({ front: { ...ok, width: "fluid" } }).join("\n")).toMatch(
+      /^screens\.front\.width: /,
+    );
   });
 
   it("refuses a bad key and fields it does not know", () => {

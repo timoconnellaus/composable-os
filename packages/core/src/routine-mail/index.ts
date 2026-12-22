@@ -358,9 +358,15 @@ function channelSwitches(
 /** Every kind a shipped, active extension declares, and the host's own, with whether it is on now. */
 export async function routineKinds(db: Db): Promise<RoutineKind[]> {
   const [rows, settings] = await Promise.all([
+    // Only the label and the routine-mail kinds, not the whole manifest: this runs every minute
+    // (the notifications step), and the packs' manifests are hundreds of kilobytes together.
     db
       .selectFrom("core_extensions")
-      .select(["id", "manifest", "source", "status"])
+      .select([
+        "id",
+        sql<string | null>`manifest ->> 'label'`.as("label"),
+        sql<unknown>`manifest -> 'routineMail'`.as("routineMail"),
+      ])
       .where("source", "=", "shipped")
       .where("status", "=", "active")
       .orderBy("id")
@@ -371,7 +377,13 @@ export async function routineKinds(db: Db): Promise<RoutineKind[]> {
   for (const row of rows) {
     let manifest: { label?: string; routineMail?: Record<string, RoutineMailKindManifest> };
     try {
-      manifest = jsonColumn(row.manifest);
+      manifest = {
+        label: row.label ?? undefined,
+        routineMail:
+          row.routineMail == null
+            ? undefined
+            : jsonColumn<Record<string, RoutineMailKindManifest>>(row.routineMail),
+      };
     } catch {
       continue;
     }
@@ -865,6 +877,57 @@ async function receiptsToday(db: Db, kind: string, address: string, now: string)
     .where("status", "not in", ["off", "over_limit", "stopped", "failed"])
     .executeTakeFirst();
   return Number(row?.n ?? 0) >= RECEIPT_DAILY_CAP;
+}
+
+/**
+ * A receipt's limit counted again once its row is written (ADR 0724, decision 3): the count
+ * before it (`receiptsToday`) is a read, and the jobs of a `worker` run at once (stage 68 step 8),
+ * so answers sent together could each count fewer than three and all go. This is one write, which
+ * holds the client's lock (packages/db postgres.ts): over the limit counting only the receipts
+ * written before it, the row becomes `over_limit` before anything can claim it.
+ */
+async function settleReceiptLimit(
+  db: Db,
+  id: string,
+  kind: string,
+  recipientKey: string,
+  now: string,
+): Promise<void> {
+  const since = new Date(Date.parse(now) - 86_400_000).toISOString();
+  await db
+    .updateTable("core_routine_mail as r")
+    .set({
+      status: "over_limit",
+      error: `${RECEIPT_DAILY_CAP} receipts went to this address in the last day`,
+      subject: null,
+      body: null,
+      form_link: null,
+      connection_id: null,
+      calendar: null,
+    })
+    .where("r.id", "=", id)
+    .where("r.status", "=", "ready")
+    .where(
+      (eb) =>
+        eb
+          .selectFrom("core_routine_mail as o")
+          .select((o) => o.fn.countAll<number>().as("n"))
+          .where("o.kind", "=", kind)
+          .where("o.channel", "=", "email")
+          .where("o.recipient_key", "=", recipientKey)
+          .where("o.created_at", ">", since)
+          .where("o.status", "not in", ["off", "over_limit", "stopped", "failed"])
+          .where("o.id", "!=", id)
+          .where((o) =>
+            o.or([
+              o("o.created_at", "<", o.ref("r.created_at")),
+              o.and([o("o.created_at", "=", o.ref("r.created_at")), o("o.id", "<", id)]),
+            ]),
+          ),
+      ">=",
+      RECEIPT_DAILY_CAP,
+    )
+    .execute();
 }
 
 /** Where a prepared email's personal link goes, until the email is sent (ADR 0723). */
@@ -2127,6 +2190,9 @@ async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMail> {
       .values(row)
       .onConflict((oc) => oc.column("idempotency_key").doNothing())
       .execute();
+    if (receipt && row.status === "ready" && row.channel === "email" && row.recipient_key) {
+      await settleReceiptLimit(db, row.id, row.kind, row.recipient_key, now);
+    }
   }
   // A host kind's email that failed only because no email channel was set goes when its occasion
   // is asked for again once one is (the review of PR #339): the occasion is not spent on it.

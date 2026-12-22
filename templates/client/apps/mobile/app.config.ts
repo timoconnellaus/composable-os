@@ -13,6 +13,15 @@ import { appBuild } from "@composable-os/product";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 import { product } from "../../product.ts";
 
+/** Inter's files, bundled into the app (nothing fetched): one per weight the screens draw. */
+const INTER = [
+  [400, "400Regular/Inter_400Regular.ttf"],
+  [500, "500Medium/Inter_500Medium.ttf"],
+  [600, "600SemiBold/Inter_600SemiBold.ttf"],
+  [700, "700Bold/Inter_700Bold.ttf"],
+] as const;
+const interPath = (file: string) => `./node_modules/@expo-google-fonts/inter/${file}`;
+
 /** A path from the root of the repo, as this folder sees it. */
 function fromApp(path: string): string {
   const dir = product.mobile?.dir ?? "apps/mobile";
@@ -34,6 +43,26 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     scheme: build.scheme,
     version: build.version,
     orientation: "portrait",
+    // Every screen is drawn in Inter, the family "Inter" (theme.font.family in
+    // src/blocks/native-base/theme.ts), with fontWeight choosing among these files. A company's own
+    // font replaces both.
+    plugins: [
+      ...(config.plugins ?? []),
+      [
+        "expo-font",
+        {
+          ios: { fonts: INTER.map(([, file]) => interPath(file)) },
+          android: {
+            fonts: [
+              {
+                fontFamily: "Inter",
+                fontDefinitions: INTER.map(([weight, file]) => ({ path: interPath(file), weight })),
+              },
+            ],
+          },
+        },
+      ],
+    ],
     ...(store
       ? {
           icon: fromApp(store.icon),

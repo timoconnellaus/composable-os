@@ -34,6 +34,7 @@ import {
   type Extension,
   HOST_MODULES,
   type HostModuleName,
+  PAGE_WIDTHS,
   STAGE_TYPES,
   SUPPORTED_CONTRACT_VERSIONS,
   TODAY_ITEM_COMPARES,
@@ -157,7 +158,8 @@ export const FIELD_FORMATS = [
 ] as const;
 export type FieldFormat = (typeof FIELD_FORMATS)[number];
 const FORMAT_TYPES: Record<FieldFormat, readonly FieldTypeName[]> = {
-  timeOfDay: ["number"],
+  // A text field holds it as `HH:MM` (a recurring rule's start time, COS-61), checked by the host.
+  timeOfDay: ["number", "text"],
   timeOfDayEnd: ["number"],
   weekday: ["number"],
   order: ["text"],
@@ -195,7 +197,8 @@ export const fieldManifestSchema = z.object({
   expression: z.string().max(2000).optional(),
   // How a value reads to a person (ADR 0023, amended 2026-11-30): a number field holding minutes
   // after midnight shows as a clock time (`timeOfDay`, or `timeOfDayEnd` for an upper bound, where
-  // 1440 is the end of the day), one holding 1 Monday to 7 Sunday as the day's name (`weekday`); a
+  // 1440 is the end of the day), and so does a text field holding `HH:MM` (`timeOfDay`, COS-61:
+  // picked with the time picker, and refused by the host when it is not a real time), one holding 1 Monday to 7 Sunday as the day's name (`weekday`); a
   // text field holding an order's id shows as a link to the order (`order`), one holding the id of
   // a record of one of `refersTo`'s objects as that record's name (`record`). Storage, validation
   // and filters are the type's, unchanged.
@@ -203,6 +206,9 @@ export const fieldManifestSchema = z.object({
   refersTo: z.array(z.string().max(80)).min(1).max(10).optional(),
   // A `region` or `postcode` format: the `country` field of the same object it is of.
   countryField: z.string().max(40).optional(),
+  // A datetime field: the `timezone` field of the same object its times are in (ADR 0460, amended
+  // 2026-12-08), for an object with two or more. With one, its datetimes are in it.
+  zoneField: z.string().max(40).optional(),
   // A text field that keeps a user's or a related record's name as it was then (ADR 0023,
   // amended 2026-11-30): the generic pages show it only in place of that field's value once the
   // user or record is gone, never beside it as a second row ("Marked by (name)").
@@ -529,6 +535,10 @@ const objectManifestSchema = z.object({
     .array(z.array(z.string().max(40)).min(2).max(8))
     .max(8)
     .optional(),
+  differ: z
+    .array(z.tuple([z.string().max(40), z.string().max(40)]))
+    .max(8)
+    .optional(),
   titleDefault: z
     .object({
       from: z.array(z.string().max(40)).min(1).max(8),
@@ -832,6 +842,8 @@ export const screenManifestSchema = z
     label: z.string().min(1).max(60),
     block: z.string().min(1).max(80),
     export: z.string().min(1).max(60),
+    // Optional here, so a manifest installed before ADR 1316 is still read: the check requires it.
+    width: z.enum(PAGE_WIDTHS).optional(),
     place: placeManifestSchema.optional(),
     nav: z
       .never({
@@ -848,6 +860,11 @@ export const screenManifestSchema = z
         // Optional here as on a record tab: the check requires it (ADR 1000).
         tab: z.string().regex(TAB_KEY_RE, TAB_KEY_MESSAGE).optional(),
       })
+      .strict()
+      .optional(),
+    // The page of an object's records (ADR 1260): one of the objects the screen writes.
+    page: z
+      .object({ object: z.string().min(1).max(81) })
       .strict()
       .optional(),
   })
@@ -1322,6 +1339,8 @@ export function toManifest(extension: Extension): ExtensionManifest {
                 label: screen.label,
                 block: screen.block,
                 export: screen.export,
+                // A pack compiled before ADR 1316 names no width: the check says what to write.
+                ...(screen.width !== undefined ? { width: screen.width } : {}),
                 // `nav` (before ADR 1000) is carried only so the check can refuse it by name.
                 ...("nav" in screen ? { nav: (screen as { nav?: unknown }).nav } : {}),
                 ...(screen.place
@@ -1334,6 +1353,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
                   : {}),
                 opens: [...(screen.opens ?? [])],
                 ...(screen.writes?.length ? { writes: [...screen.writes] } : {}),
+                ...(screen.page ? { page: { object: screen.page.object } } : {}),
                 ...(screen.record
                   ? {
                       record: {
@@ -1675,6 +1695,8 @@ export function formulaFields(
 export function screenIssues(m: ExtensionManifest): { path: string; message: string }[] {
   const issues: { path: string; message: string }[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
+  // The screen that is each object's page: an object has one.
+  const pages = new Map<string, string>();
   for (const [name, screen] of Object.entries(m.screens ?? {})) {
     const path = `screens.${name}`;
     if (!SCREEN_NAME_RE.test(name)) add(path, `Screen name "${name}" must be camelCase`);
@@ -1715,6 +1737,12 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
         add(`${path}.writes.${i}`, `"${object}" must be an object of this pack (${m.id}.<object>)`);
       }
     });
+    if (screen.width === undefined) {
+      add(
+        `${path}.width`,
+        `A screen names its page width: ${PAGE_WIDTHS.map((w) => `"${w}"`).join(", ")} (wide for a table, a list, a board, a timetable, a roster or a builder; standard for a record's or a detail page and a dashboard; narrow for settings, a form or a feed)`,
+      );
+    }
     if (!screen.opens.length && !writes.length) {
       add(
         `${path}.opens`,
@@ -1742,6 +1770,21 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
       }
       if (!FIELD_NAME_RE.test(as)) add(`${path}.record.as`, `"${as}" must be a camelCase prop`);
       if (screen.record.tab === undefined) add(`${path}.record.tab`, missingTabMessage(object));
+    }
+    if (screen.page) {
+      const { object } = screen.page;
+      if (!writes.includes(object)) {
+        add(
+          `${path}.page.object`,
+          `"${object}" must be one of the objects this screen writes: a record's page is where it is changed`,
+        );
+      }
+      if (screen.record) {
+        add(`${path}.page`, "A record screen is a tab on a record's page, never the page itself");
+      }
+      const other = pages.get(object);
+      if (other) add(`${path}.page.object`, `"${object}" already has its page: screens.${other}`);
+      pages.set(object, name);
     }
   }
   return issues;
@@ -2281,7 +2324,8 @@ function validateWhole(
       if (field.renamedFrom === name)
         contract(`${path}.renamedFrom`, "renamedFrom equals the name");
       if (field.type === "select" || field.type === "multiSelect") {
-        if (!field.options?.length)
+        // One whose options admins add to (a pick-or-add list: where an item is) may start empty.
+        if (!field.options?.length && field.editableOptions !== true)
           contract(`${path}.options`, `${field.type} fields need options`);
         const values = field.options?.map((o) => o.value) ?? [];
         if (new Set(values).size !== values.length) {
@@ -2366,6 +2410,20 @@ function validateWhole(
           contract(
             `${path}.countryField`,
             `"${field.countryField}" is not a country field of this object`,
+          );
+        }
+      }
+      if (field.zoneField !== undefined) {
+        const zone = Object.hasOwn(fields, field.zoneField) ? fields[field.zoneField] : undefined;
+        if (field.type !== "datetime") {
+          contract(
+            `${path}.zoneField`,
+            "Only a datetime field names the time zone it is in (zoneField)",
+          );
+        } else if (zone?.type !== "timezone") {
+          contract(
+            `${path}.zoneField`,
+            `"${field.zoneField}" is not a timezone field of this object`,
           );
         }
       }
@@ -2491,6 +2549,14 @@ function validateWhole(
           contract(`${path}.requireOneOf.${i}`, `"${field}" is not a field of ${name}`);
         }
       }
+    });
+    object.differ?.forEach((pair, i) => {
+      for (const field of pair) {
+        if (!object.fields[field]) {
+          contract(`${path}.differ.${i}`, `"${field}" is not a field of ${name}`);
+        }
+      }
+      if (pair[0] === pair[1]) contract(`${path}.differ.${i}`, "name two different fields");
     });
     for (const field of object.titleDefault?.from ?? []) {
       if (object.fields[field]?.type !== "relation") {
@@ -3055,14 +3121,22 @@ function validateWhole(
       if ("kind" in given && given.kind === "subscription") {
         const options = (given.options ?? {}) as Record<string, unknown>;
         for (const key of Object.keys(options)) {
-          if (key !== "plans" && key !== "covers") {
+          if (key !== "plans" && key !== "covers" && key !== "where") {
             contract(`${path}.options.${key}`, `a subscription source has no option "${key}"`);
           }
         }
         if (options.covers !== "all") {
           contract(`${path}.options.covers`, 'covers must be "all": every live record');
         }
+        if (options.where !== undefined && (typeof options.where !== "string" || !options.where)) {
+          contract(`${path}.options.where`, "where must name a yes-or-no field of the plan");
+        }
         const plans = typeof options.plans === "string" ? options.plans : "";
+        // Another extension's plan object (ADR 1280): the host checks it once that one is
+        // installed, and it gives nothing until then.
+        if (/^[a-z][a-z0-9-]*\.[a-z][a-zA-Z0-9]*$/.test(plans) && !plans.startsWith(`${m.id}.`)) {
+          return;
+        }
         const planLocal = plans.startsWith(`${m.id}.`) ? plans.slice(m.id.length + 1) : null;
         const plan = planLocal && planLocal !== name ? m.objects[planLocal] : undefined;
         if (!plan) {
@@ -3075,6 +3149,11 @@ function validateWhole(
             `${path}.options.plans`,
             "plans must name a plan: its sellable declares recurring",
           );
+        } else if (
+          typeof options.where === "string" &&
+          (plan.fields as Record<string, { type?: string }>)[options.where]?.type !== "boolean"
+        ) {
+          contract(`${path}.options.where`, `where must name a yes-or-no field of ${plans}`);
         }
         return;
       }

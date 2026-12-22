@@ -22,8 +22,6 @@ import {
   type FleetDeployInput,
   type FleetState,
   fleetBindings,
-  fleetConsumers,
-  fleetDurableObjectMigration,
   fleetSecrets,
   isFleetWorker,
   singleClientPlaceholders,
@@ -35,7 +33,6 @@ import {
   type Feature,
   gatekeeperBindingName,
   type ManifestBinding,
-  type ManifestContainer,
   type PlaceholderValues,
   type ReleaseManifest,
   type ResourceEntry,
@@ -335,7 +332,7 @@ export interface DeployInput {
   state: DeploymentState;
   /** Secret values to set in this deploy; others keep their stored values. */
   secrets: Record<string, Record<string, string>>;
-  /** A fleet deployment's keys and signed props (required when `state.fleet` is set). */
+  /** A fleet deployment's keys (required when `state.fleet` is set). */
   fleet?: FleetDeployInput;
   log?: Log;
 }
@@ -424,9 +421,7 @@ export function workerBindings(
   let out = bindings;
   if (state.fleet) {
     if (!fleet) throw new Error("a fleet deployment needs its keys (the operator's keys file)");
-    const { add, change } = fleetBindings(worker, manifest, state, fleet, (name) =>
-      workerName(state, name),
-    );
+    const { add, change } = fleetBindings(worker, manifest, state);
     out = bindings.map(change);
     for (const binding of add) {
       if (!out.some((b) => b.name === binding.name)) out.push(binding);
@@ -572,6 +567,123 @@ export function bindingOrder<T extends { deployedName: string; deps: string[] }>
   return out;
 }
 
+/** One Worker of a deploy as the engine plans it: its bindings as uploaded and what they name. */
+export interface UploadPlan {
+  worker: WorkerEntry;
+  deployedName: string;
+  bindings: ManifestBinding[];
+  /** The Workers its bindings name, as deployed (`boundWorkers`). */
+  deps: string[];
+  /** The Durable Object migration this deploy sends it, if any. */
+  migration?: Record<string, unknown>;
+}
+
+/** The Durable Object classes a migration adds: new, new SQLite, or renamed to. */
+function classesAdded(migration: Record<string, unknown> | undefined): Set<string> {
+  const out = new Set<string>();
+  for (const step of (migration?.steps ?? []) as DurableObjectMigration[]) {
+    for (const c of [...(step.new_classes ?? []), ...(step.new_sqlite_classes ?? [])]) out.add(c);
+    for (const r of step.renamed_classes ?? []) out.add(r.to);
+  }
+  return out;
+}
+
+/**
+ * Why Cloudflare would refuse this deploy's upload order, or undefined (COS-70). `deployWorkers`
+ * uploads while staging only an existing Worker's new version (no migration) and a new Worker an
+ * existing one binds (`early`); everything else is uploaded at the switch, dependencies first.
+ * Two shapes need more than that, and no release has either yet, so the deploy stops before it
+ * uploads anything rather than fail part-way on Cloudflare's refusal:
+ *
+ * - a new Worker uploaded early that binds a new Worker not uploaded early: the early upload is
+ *   one level deep, so the Worker it binds does not exist yet (10143);
+ * - an existing Worker's new version that binds a class an existing owner gains by migration:
+ *   the version is uploaded while staging, the owner's migration only at the switch.
+ *
+ * Reordering uploads so these deploy is not done (COS-70, out of scope).
+ */
+export function deployOrderRefusal(
+  plans: UploadPlan[],
+  existing: Set<string>,
+  early: Set<string>,
+): string | undefined {
+  const byName = new Map(plans.map((p) => [p.deployedName, p]));
+  const isNew = (name: string) => byName.has(name) && !existing.has(name);
+  const bindingsTo = (plan: UploadPlan, target: string) =>
+    boundBindings(plan.bindings, target)
+      .map((b) => `'${b}'`)
+      .join(", ");
+  // The new Workers below `name` that are uploaded only at the switch, in binding order.
+  const below = (name: string): string[] => {
+    const out: string[] = [];
+    const visit = (n: string) => {
+      for (const dep of byName.get(n)?.deps ?? []) {
+        if (!isNew(dep) || early.has(dep) || out.includes(dep)) continue;
+        out.push(dep);
+        visit(dep);
+      }
+    };
+    visit(name);
+    return out;
+  };
+
+  for (const plan of plans) {
+    const name = plan.deployedName;
+    if (!isNew(name) || !early.has(name)) continue;
+    const missing = plan.deps.find((dep) => isNew(dep) && !early.has(dep));
+    if (!missing) continue;
+    const callers = plans
+      .filter((p) => existing.has(p.deployedName) && p.deps.includes(name))
+      .map((p) => p.deployedName);
+    const further = below(missing).filter((n) => n !== missing);
+    return (
+      `this release cannot be deployed in the order the engine uploads: the existing Worker ` +
+      `${callers.join(", ")} binds the new Worker ${name}, so ${name} is uploaded early, while ` +
+      `staging; but ${name} binds the new Worker ${missing} (binding ${bindingsTo(plan, missing)})` +
+      `${further.length ? `, which binds the new Worker${further.length > 1 ? "s" : ""} ${further.join(", ")}` : ""}. ` +
+      `The early upload is one level deep, so Cloudflare would refuse ${name}: ${missing} does ` +
+      "not exist yet. Nothing was uploaded."
+    );
+  }
+
+  for (const caller of plans) {
+    // Uploaded while staging as a new version: an existing Worker with no migration of its own.
+    if (!existing.has(caller.deployedName) || caller.migration) continue;
+    for (const b of caller.bindings as (ManifestBinding & {
+      class_name?: unknown;
+      script_name?: unknown;
+    })[]) {
+      if (b.type !== "durable_object_namespace" || typeof b.script_name !== "string") continue;
+      const owner = byName.get(b.script_name);
+      if (!owner || owner.deployedName === caller.deployedName) continue;
+      if (!existing.has(owner.deployedName)) continue;
+      const className = String(b.class_name);
+      if (!classesAdded(owner.migration).has(className)) continue;
+      return (
+        "this release cannot be deployed in the order the engine uploads: the existing Durable " +
+        `Object owner ${owner.deployedName} gains the class ${className} by migration, and the ` +
+        `existing Worker ${caller.deployedName}'s new version binds it (binding '${b.name}'). ` +
+        `${caller.deployedName}'s version is uploaded while staging, before ${owner.deployedName}'s ` +
+        `migration runs at the switch, so Cloudflare would refuse it: ${owner.deployedName} does ` +
+        `not define ${className} yet. Nothing was uploaded.`
+      );
+    }
+  }
+  return undefined;
+}
+
+/** The names of the bindings in `bindings` that name the Worker `target`. */
+function boundBindings(bindings: ManifestBinding[], target: string): string[] {
+  return (bindings as (ManifestBinding & { service?: unknown; script_name?: unknown })[])
+    .filter((b) =>
+      b.type === "service"
+        ? b.service === target
+        : (b.type === "durable_object_namespace" || b.type === "workflow") &&
+          b.script_name === target,
+    )
+    .map((b) => b.name);
+}
+
 /**
  * Stages every Worker of the bundle, then switches them all back to back (dependencies first),
  * then sets triggers and routes. Resources must already be provisioned into `state.resources`.
@@ -591,7 +703,6 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
       secrets[worker] = { ...values, ...(secrets[worker] ?? {}) };
     }
   }
-  const hostWorker = (w: WorkerEntry) => w.role === "app" || w.role === "runner";
 
   type Staged = {
     worker: WorkerEntry;
@@ -614,7 +725,13 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
         secrets[worker.name] ?? {},
         input.fleet,
       );
-      return { worker, deployedName, bindings, deps: boundWorkers(bindings, deployedName) };
+      const existing = scripts.get(deployedName);
+      const migration = durableObjectMigration(
+        worker.durableObjectMigrations,
+        existing ? existing.migration_tag : undefined,
+      );
+      const deps = boundWorkers(bindings, deployedName);
+      return { worker, deployedName, bindings, deps, migration };
     }),
   );
   // A new Worker that an existing one's new version binds (a gatekeeper added to the runner) is
@@ -623,45 +740,18 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
     plans.filter((p) => scripts.has(p.deployedName)).flatMap((p) => p.deps),
   );
   const putEarly = new Set<string>();
-
-  // Workers that run a container which could not be made here (no image in the release, or a
-  // token refused the Containers API): deployed without it, and nothing is bound to them.
-  const withoutContainers = new Set<string>();
+  // Shapes this order cannot deploy are refused here, before anything is uploaded (COS-70).
+  const refusal = deployOrderRefusal(plans, new Set(scripts.keys()), neededEarly);
+  if (refusal) throw new Error(refusal);
 
   // 1. Stage: everything is uploaded and checked before any traffic moves.
-  for (const { worker, deployedName, bindings: planned } of plans) {
+  for (const { worker, deployedName, bindings, migration } of plans) {
     const existing = scripts.get(deployedName);
-    const bindings = planned.filter(
-      (b) =>
-        !(
-          b.type === "service" &&
-          withoutContainers.has(String((b as { service?: unknown }).service))
-        ),
-    );
     const placement: WorkerPlacement | undefined = workerPlacement(
       worker,
       state.postgres,
       Boolean(state.fleet),
     );
-    let containers = Boolean(worker.containers?.length);
-    if (containers) {
-      const missing = await containersUnavailable(api, state, worker, deployedName);
-      if (missing) {
-        log(missing);
-        withoutContainers.add(deployedName);
-        containers = false;
-      }
-    }
-    const migration =
-      state.fleet && hostWorker(worker)
-        ? fleetDurableObjectMigration(
-            worker.durableObjectMigrations,
-            existing ? existing.migration_tag : undefined,
-          )
-        : durableObjectMigration(
-            worker.durableObjectMigrations,
-            existing ? existing.migration_tag : undefined,
-          );
     const assetsJwt = await uploadAssets(input, worker, deployedName);
     const metadata: Record<string, unknown> = {
       main_module: worker.mainModule,
@@ -678,34 +768,13 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
         "workers/message": `${manifest.productLabel} ${manifest.version}`,
         "workers/tag": manifest.version,
       },
-      // The Durable Object classes that run a container (cos-checks): the container application
-      // made while staging (ensureContainers) runs them.
-      ...(containers && worker.containers
-        ? { containers: worker.containers.map((c) => ({ class_name: c.className })) }
-        : {}),
     };
     const modules: ModulePart[] = worker.modules.map((m) => ({
       name: m.name,
       type: m.type,
       bytes: bundle.module(m.sha256),
     }));
-    if (containers) {
-      // A Worker that runs a container is uploaded whole now, as wrangler's deploy does, and its
-      // container application made (it needs the Durable Object namespace the upload makes),
-      // before any Worker that binds it is staged: a refusal then leaves them unbound.
-      if (migration) metadata.migrations = migration;
-      await api.putScript(state.accountId, deployedName, metadata, modules);
-      putEarly.add(deployedName);
-      log(`  staged ${deployedName} (uploaded now: its container application needs it)`);
-      staged.push({ worker, deployedName, metadata, modules });
-      try {
-        await ensureContainers(api, state, worker, deployedName, log);
-      } catch (error) {
-        if (!refusedPermission(error)) throw error;
-        log(containersRefused(deployedName, error));
-        withoutContainers.add(deployedName);
-      }
-    } else if (existing && !migration && !placement) {
+    if (existing && !migration && !placement) {
       // (A Worker placed beside the database is uploaded whole at the switch: placement is a
       // setting of the script, which a version upload does not carry.)
       const { annotations: _a, observability: _o, ...versionMetadata } = metadata;
@@ -753,10 +822,9 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
 
   // 3. Triggers, consumers and routes.
   const values = placeholderValues(state, {});
-  const queues =
-    manifest.resources.some((r) => r.type === "queue") || state.fleet
-      ? await api.listQueues(state.accountId)
-      : [];
+  const queues = manifest.resources.some((r) => r.type === "queue")
+    ? await api.listQueues(state.accountId)
+    : [];
   for (const { worker, deployedName, metadata } of staged) {
     await api.putSchedules(state.accountId, deployedName, worker.crons);
     // Each Workflow whose class this Worker exports: uploading the Worker does not create it
@@ -767,14 +835,8 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
         script_name: deployedName,
       });
     }
-    // A fleet's own queues and every dead-letter queue (ADR 0615), named as deployed.
-    const fleetQueues = fleetConsumers(worker, manifest, state).map((c) => ({
-      ...c,
-      deployed: true,
-    }));
-    for (const consumer of [...worker.queueConsumers, ...fleetQueues]) {
-      const deployed = "deployed" in consumer;
-      const queueName = deployed ? consumer.queue : renderString(consumer.queue, values);
+    for (const consumer of worker.queueConsumers) {
+      const queueName = renderString(consumer.queue, values);
       const queue = queues.find((q) => q.queue_name === queueName);
       if (!queue) throw new Error(`queue ${queueName} does not exist`);
       const existing = queue.consumers?.find(
@@ -786,11 +848,7 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
         deployedName,
         consumer.settings,
         existing,
-        consumer.deadLetterQueue
-          ? deployed
-            ? consumer.deadLetterQueue
-            : renderString(consumer.deadLetterQueue, values)
-          : undefined,
+        consumer.deadLetterQueue ? renderString(consumer.deadLetterQueue, values) : undefined,
       );
     }
     const onWorkersDev = worker.public && state.hostnameMode === "workers.dev";
@@ -804,135 +862,6 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
     }
   }
   return { url: `https://${state.hostname}`, workers: result };
-}
-
-/** Where a release's container image is pulled from: the account's own Cloudflare registry. */
-export function containerImage(
-  state: Pick<DeploymentState, "accountId">,
-  container: ManifestContainer,
-): string {
-  if (!container.image) throw new Error(`${container.className}: the release names no image`);
-  const { name, tag } = container.image;
-  return `registry.cloudflare.com/${state.accountId}/${name}:${tag}`;
-}
-
-/** What the owner sets up for the checks sandbox (docs/deploying.md). */
-const CONTAINERS_SETUP = 'docs/deploying.md, "The checks sandbox on a fleet"';
-
-/** A refusal for want of permission: the token may not use the Containers API. */
-function refusedPermission(error: unknown): error is CloudflareApiError {
-  return error instanceof CloudflareApiError && (error.status === 401 || error.status === 403);
-}
-
-function containersRefused(deployedName: string, error: CloudflareApiError): string {
-  return (
-    `  ${deployedName}: the token may not use Containers (HTTP ${error.status}), so it runs no ` +
-    "container and nothing binds it: Build says the tests did not run. Give the deploy token " +
-    `Containers: Edit, then upgrade again (${CONTAINERS_SETUP}).`
-  );
-}
-
-/**
- * Why a Worker's containers cannot be made in this deploy, as one log line, or undefined when
- * they can: the release names no image (release.yml did not push it: its `checks-image`
- * environment is not set up), or the token is refused the Containers API. Any other error fails
- * the deploy.
- */
-export async function containersUnavailable(
-  api: CloudflareClient,
-  state: Pick<DeploymentState, "accountId">,
-  worker: WorkerEntry,
-  deployedName: string,
-): Promise<string | undefined> {
-  const containers = worker.containers ?? [];
-  if (containers.some((c) => !c.image)) {
-    return (
-      `  ${deployedName}: this release has no container image (release.yml pushed none: its ` +
-      "checks-image environment was not set up), so it runs no container and nothing binds it: " +
-      "Build says the tests did not run. Set up that environment, then upgrade to a release " +
-      `made after it (${CONTAINERS_SETUP}).`
-    );
-  }
-  try {
-    for (const c of containers) {
-      await api.listContainerApplications(
-        state.accountId,
-        containerApplicationName(deployedName, c.className),
-      );
-    }
-  } catch (error) {
-    if (refusedPermission(error)) return containersRefused(deployedName, error);
-    throw error;
-  }
-  return undefined;
-}
-
-/** The container application's name, as wrangler names it: `<worker>-<class, lower case>`. */
-export function containerApplicationName(deployedName: string, className: string): string {
-  return `${deployedName}-${className.toLowerCase()}`;
-}
-
-/**
- * Makes or updates the container application of each of a Worker's containers, after the Worker
- * is uploaded (its Durable Object namespace exists then), as wrangler's deploy does: tied to the
- * namespace of the class that runs it, with the release's image from the account's registry. A
- * changed image or instance type is rolled out to every container at once; nothing changed, no
- * request is made.
- */
-export async function ensureContainers(
-  api: CloudflareClient,
-  state: Pick<DeploymentState, "accountId">,
-  worker: WorkerEntry,
-  deployedName: string,
-  log: (line: string) => void = () => {},
-): Promise<void> {
-  const containers = worker.containers ?? [];
-  if (!containers.length) return;
-  const namespaces = await api.listDurableObjectNamespaces(state.accountId);
-  for (const container of containers) {
-    const namespace = namespaces.find(
-      (n) => n.script === deployedName && n.class === container.className,
-    );
-    if (!namespace) {
-      throw new Error(
-        `${deployedName}: no Durable Object namespace for ${container.className}, which runs its container`,
-      );
-    }
-    const name = containerApplicationName(deployedName, container.className);
-    const configuration = {
-      image: containerImage(state, container),
-      instance_type: container.instanceType,
-    };
-    const shown = configuration.image.slice(configuration.image.lastIndexOf("/") + 1);
-    const existing = (await api.listContainerApplications(state.accountId, name)).find(
-      (a) => a.name === name,
-    );
-    if (!existing) {
-      await api.createContainerApplication(state.accountId, {
-        name,
-        configuration,
-        durable_objects: { namespace_id: namespace.id },
-        scheduling_policy: "durable_object",
-      });
-      log(`  made the container application ${name} (${shown})`);
-      continue;
-    }
-    if (existing.durable_objects?.namespace_id !== namespace.id) {
-      throw new Error(
-        `the container application ${name} belongs to another Durable Object namespace: delete it, and deploy again`,
-      );
-    }
-    const rollOut =
-      existing.configuration.image !== configuration.image ||
-      existing.configuration.instance_type !== configuration.instance_type;
-    if (!rollOut) {
-      log(`  container application ${name} unchanged (${shown})`);
-      continue;
-    }
-    await api.modifyContainerApplication(state.accountId, existing.id, { configuration });
-    await api.rollOutContainerApplication(state.accountId, existing.id, configuration);
-    log(`  updated the container application ${name} (${shown})`);
-  }
 }
 
 /**

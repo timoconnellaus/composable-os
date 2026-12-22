@@ -1,0 +1,16 @@
+{
+  "name": "ui-setting-sentence",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "setting-sentence.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-select",
+    "ui-switch",
+    "ui-utils"
+  ],
+  "packages": {}
+}

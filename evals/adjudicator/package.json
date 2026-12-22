@@ -7,7 +7,7 @@
   "scripts": {
     "eval": "node --experimental-transform-types --no-warnings runner.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsgo --noEmit"
   },
   "dependencies": {
     "@composable-os/core": "workspace:*",

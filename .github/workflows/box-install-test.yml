@@ -1,0 +1,49 @@
+# The install test on a box in CI (stage 70 step 4): `cos fleet install`, then `cos fleet upgrade
+# --again`, of the release being built, onto a GitHub arm64 runner standing in for the fleet's box.
+# What the infrastructure module gives is made by the script the way the module makes it, and AWS
+# is a fake on the runner (SSM's Run Command runs each script as root there, ECR is a registry
+# container); the image (pulled from GHCR by cos's own copy), the processes, the operator and the
+# migrations are the real ones, against a real Postgres. scripts/box-install-test.mjs.
+#
+# No AWS account, no AWS key and no secret: GITHUB_TOKEN reads the release's image. The script
+# skips (and says why) where the runner lacks what a box has.
+name: Install test on a box
+
+on:
+  workflow_call:
+    inputs:
+      to_version:
+        type: string
+        required: true
+      bundle_artifact:
+        description: "An artifact holding the release's bundles and SHA256SUMS (an unpublished release)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  box:
+    name: Install and upgrade on a box
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "create-composable-os..."
+      - name: Build the CLI
+        run: pnpm --filter create-composable-os build
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.bundle_artifact }}
+          path: release-bundle
+      - name: Install and upgrade the fixture host's fleet on this runner
+        run: node scripts/box-install-test.mjs --bundle-dir release-bundle --version "${{ inputs.to_version }}" --host fixture

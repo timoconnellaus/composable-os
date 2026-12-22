@@ -19,7 +19,7 @@ import { publishWrites } from "../src/records/publish.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
 import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
-import { context, createUser, db, unique } from "./helpers.ts";
+import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 const EXT = extId("help");
 const PAGE = `${EXT}.page`;
@@ -279,6 +279,39 @@ describe("the minute cron's catching up", () => {
     await runReindexDue(db);
     expect(await ids("platypus")).toEqual([id]);
   });
+});
+
+describe("the reindex under a review floor and under cautious (COS-51, example 5)", () => {
+  for (const how of ["floor", "cautious"] as const) {
+    it(`the reindex runs (${how})`, async () => {
+      const word = how === "floor" ? "wombat" : "quokka";
+      const id = await create({
+        title: `Lockers ${how}`,
+        summary: `The ${word} lockers are upstairs.`,
+        body: doc(paragraph("Bring a padlock.")),
+      });
+      await publish(id);
+      // As a database from before the index: no rows, so the cron has something to catch up.
+      await rawSql.run("DELETE FROM core_published_text WHERE object_type = ?", PAGE);
+      await rawSql.run("DELETE FROM core_settings WHERE key = 'published_text_index'");
+      expect(await ids(word)).toEqual([]);
+      if (how === "cautious") await setPreset("cautious");
+      try {
+        const out = await runReindexDue(
+          db,
+          how === "floor" ? { floor: { automation: { "*": "review" } } } : {},
+        );
+        expect(out.records).toBeGreaterThan(0);
+      } finally {
+        await setPreset("balanced");
+      }
+      expect(await ids(word)).toContain(id);
+      const audit = await rawSql.first<{ gate: string; outcome: string }>(
+        "SELECT gate_decision AS gate, outcome FROM core_audit WHERE operation = 'content.reindex' AND user_id = 'system' ORDER BY at DESC, id DESC LIMIT 1",
+      );
+      expect(audit).toEqual({ gate: "auto", outcome: "ok" });
+    });
+  }
 });
 
 describe("what one publish costs", () => {

@@ -291,9 +291,19 @@ function Block({ block }: { block: AgreementBlock }) {
 
 const styles = StyleSheet.create({
   form: { gap: theme.space.md },
-  title: { fontSize: theme.font.title, fontWeight: "600", color: theme.color.text },
-  muted: { fontSize: theme.font.small, color: theme.color.muted },
-  body: { fontSize: theme.font.body, color: theme.color.text, lineHeight: 22 },
+  title: {
+    fontSize: theme.font.title,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  muted: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
+  body: {
+    fontSize: theme.font.body,
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+    lineHeight: 22,
+  },
   document: {
     gap: theme.space.sm,
     borderWidth: 1,
@@ -320,7 +330,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   chosen: { backgroundColor: theme.color.primary, borderColor: theme.color.primary },
-  chosenText: { color: theme.color.onPrimary, fontSize: theme.font.body, fontWeight: "600" },
+  chosenText: {
+    color: theme.color.onPrimary,
+    fontFamily: theme.font.family,
+    fontSize: theme.font.body,
+    fontWeight: "600",
+  },
   tick: { flexDirection: "row", gap: theme.space.sm, alignItems: "flex-start", minHeight: 44 },
   box: {
     width: 28,
@@ -333,5 +348,9 @@ const styles = StyleSheet.create({
   },
   boxTicked: { backgroundColor: theme.color.primary },
   tickLabel: { flex: 1 },
-  error: { fontSize: theme.font.small, color: theme.color.dangerText },
+  error: {
+    fontSize: theme.font.small,
+    color: theme.color.dangerText,
+    fontFamily: theme.font.family,
+  },
 });

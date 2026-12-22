@@ -8,6 +8,8 @@
 import {
   acceptInvite,
   assertUserCapacity,
+  CALLER_ADDRESS_HEADER,
+  callerAddress,
   checkCodeRequestLimit,
   inviteColumns,
   newId,
@@ -345,7 +347,7 @@ export async function beforeCodeRequest(
       code: "SIGN_IN_NOT_SET_UP",
     });
   }
-  const address = ctx.headers?.get("cf-connecting-ip");
+  const address = ctx.headers ? callerAddress({ headers: ctx.headers }) : null;
   if (address && options.codeAddressRateLimit) {
     const limited = await rateLimit(
       options.codeAddressRateLimit,
@@ -403,6 +405,10 @@ export function createBetterAuth(options: BetterAuthOptions) {
     telemetry: { enabled: false },
     advanced: {
       ...cookieOptions(STAFF_COOKIE_PREFIX, options.hostOnlyCookies),
+      // Better Auth's own limiter (password sign-in and sign-up, and every other route of its)
+      // counts per caller by the address the host's entry stamped, which a caller cannot set.
+      // Its default is `x-forwarded-for`, which a caller can.
+      ipAddress: { ipAddressHeaders: [CALLER_ADDRESS_HEADER] },
       database: {
         // Users get CRM ids (`usr_…`, ADR 0015) so audit rows, owners and assignees all use one id
         // format. Sessions, accounts and verifications are Better Auth's own and keep its default

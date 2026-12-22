@@ -3,12 +3,13 @@
 // overflowing. In the chat, a model's card draws, an invalid one shows its words, a saved producer
 // draws a card with no model call, and buttons act as the viewer through the gate.
 import { expect, type Page, test } from "@playwright/test";
-import { isPhone, open, unique } from "./helpers.ts";
+import { isPhone, open, openFromBar, unique } from "./helpers.ts";
 
 async function openPanel(page: Page) {
   const panel = page.getByTestId("assistant-panel");
   if (isPhone(page)) {
-    await page.getByTestId("open-assistant").click();
+    // On a phone Ask AI is in the drawer (the bar holds notices only).
+    await openFromBar(page, "open-assistant");
   } else {
     await expect(async () => {
       if (!(await panel.isVisible())) await page.keyboard.press("ControlOrMeta+j");

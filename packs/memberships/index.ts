@@ -262,6 +262,14 @@ export default defineExtension({
           step: 1,
           description: "Empty or 0: charged from the start. A person gets one trial on any plan.",
         },
+        // Holding this plan gives the online programs a business sells as courses (stage 93
+        // step 19, ADR 1280): Courses' access reads it, and nothing does without Courses.
+        includesOnline: {
+          type: "boolean",
+          label: "Includes online courses",
+          description:
+            "Members on this plan get every online course, online programs included, at no extra cost.",
+        },
         pauseMinDays: {
           type: "number",
           label: "Shortest pause (days)",
@@ -826,8 +834,20 @@ export default defineExtension({
       label: "What they hold",
       block: "memberships-staff-holdings",
       export: "PersonMemberships",
+      width: "standard",
       opens: ["holdings", "givePass"],
       record: { object: "person", as: "personId", tab: "overview" },
+    },
+    // The memberships that need someone (stage 96 step 9): failing payments, first payments not
+    // made, memberships set to end and paused ones, grouped, for the staff who look after them.
+    queue: {
+      // Named by what it holds, beside the Memberships list in the same place (as To review is).
+      label: "To sort",
+      block: "memberships-queue",
+      export: "MembershipsQueue",
+      width: "wide",
+      place: { key: "people", order: 20 },
+      opens: ["holdings"],
     },
   },
   // Its section of My account (stage 48, ADR 0710): a member's memberships and passes, and a linked

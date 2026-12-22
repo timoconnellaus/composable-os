@@ -35,6 +35,7 @@ test("a block that shows what the host worked out passes, words in its copy incl
 });
 
 test("a capacity check and a permission check fail too", () => {
+  assert.equal(lintSource("<div data-avatar={avatar} aria-total={n} />").length, 0);
   assert.equal(lintSource("if (event.placesLeft > 0) buy();")[0]?.rule, "capacity-check");
   assert.equal(lintSource("const canBuy = available >= quantity;")[0]?.rule, "capacity-check");
   assert.equal(lintSource('if (user.role === "admin") show();')[0]?.rule, "permission-check");
@@ -140,7 +141,9 @@ test("every native courses block is marked noPurchase", async () => {
 });
 
 test("a native block's text, spinner and colours come from the theme (readable on a dark theme)", () => {
-  const problems = lintBlocks([fixture("native-dark")], root);
+  const problems = lintBlocks([fixture("native-dark")], root).filter(
+    (p) => !p.includes("native-text-font"),
+  );
   const at = (line, rule) => problems.some((p) => p.includes(`dark-screen.tsx:${line}: ${rule}`));
   assert.ok(at(7, "native-text-colour"), problems.join("\n"));
   assert.ok(at(8, "native-text-colour"), problems.join("\n"));
@@ -149,7 +152,10 @@ test("a native block's text, spinner and colours come from the theme (readable o
   // The themed Text and the one inside it, which inherits its colour, pass.
   assert.equal(problems.length, 4, problems.join("\n"));
 
-  const rules = (source) => lintNativeColour(source).map((p) => p.rule);
+  const rules = (source) =>
+    lintNativeColour(source)
+      .map((p) => p.rule)
+      .filter((rule) => rule !== "native-text-font");
   // native-base's Text takes the theme's colour by itself.
   assert.deepEqual(
     rules('import { Text } from "../native-base/text.tsx";\nconst a = <Text>Hi</Text>;'),
@@ -191,6 +197,33 @@ test("a native block's text, spinner and colours come from the theme (readable o
       'import { Text, StyleSheet } from "react-native";\nconst a = <Text style={on ? s.a : s.b}>Hi</Text>;\nconst s = StyleSheet.create({ a: { color: theme.color.text }, b: { fontSize: 1 } });',
     ),
     ["native-text-colour"],
+  );
+});
+
+test("a native block's text names the theme's font (React Native has no default of the app's)", () => {
+  const rules = (source) =>
+    lintNativeColour(source)
+      .map((p) => p.rule)
+      .filter((rule) => rule === "native-text-font");
+  // native-base's Text has the theme's font already.
+  assert.deepEqual(
+    rules('import { Text } from "../native-base/text.tsx";\nconst a = <Text>Hi</Text>;'),
+    [],
+  );
+  // React Native's Text and TextInput with a colour and no font are refused; one inside another
+  // inherits it.
+  assert.deepEqual(
+    rules(
+      'import { Text, TextInput } from "react-native";\nconst a = <Text style={{ color: theme.color.text }}>Hi <Text>there</Text></Text>;\nconst b = <TextInput style={{ color: theme.color.text }} />;',
+    ),
+    ["native-text-font", "native-text-font"],
+  );
+  // A font from a style sheet, on every branch, passes.
+  assert.deepEqual(
+    rules(
+      'import { Text, StyleSheet } from "react-native";\nconst a = <Text style={on ? s.a : [s.b, { color: theme.color.muted }]}>Hi</Text>;\nconst s = StyleSheet.create({ a: { fontFamily: theme.font.family }, b: { fontFamily: theme.font.family } });',
+    ),
+    [],
   );
 });
 

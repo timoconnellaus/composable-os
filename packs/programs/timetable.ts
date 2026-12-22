@@ -1,0 +1,274 @@
+// Class programs and the timetable (stage 93 step 20, ADR 1290), as pure functions the tools and
+// the screens share. A class program's week has sessions numbered 1, 2, 3; each weekly class of
+// the timetable (Bookings' series) runs one number, set by Programs' own field on it
+// (`programs.sessionNumber`, empty is 1); a class type runs a queue of programs, each from a start
+// week. Nothing here reads or writes: the tools read the records and pass them in.
+import { type Layout, type Session, type Week, weeksAsRun } from "./layout.ts";
+
+// --- The gym's phases (stage 93 step 21, ADR 1300) ---------------------------------------------------
+
+/** The colours a phase may take: the shared parts' kind colours, and grey. */
+export const PHASE_COLOURS = [
+  "sky",
+  "emerald",
+  "violet",
+  "amber",
+  "rose",
+  "teal",
+  "orange",
+  "indigo",
+  "grey",
+] as const;
+export type PhaseColour = (typeof PHASE_COLOURS)[number];
+/** A phase's colours as its field's options. */
+export const PHASE_COLOUR_OPTIONS = PHASE_COLOURS.map((value) => ({
+  value,
+  label: `${value.charAt(0).toUpperCase()}${value.slice(1)}`,
+}));
+
+/** The phases a new gym starts with (decision 47). Seeds: applied once, then the gym's own. */
+export const PHASE_SEEDS: Record<string, Record<string, unknown>> = {
+  base: { name: "Base", colour: "sky", purpose: "Steady volume to build on", order: 0 },
+  build: { name: "Build", colour: "emerald", purpose: "More sets, harder levels", order: 1 },
+  peak: { name: "Peak", colour: "violet", purpose: "The hardest weeks", order: 2 },
+  deload: { name: "Deload", colour: "amber", purpose: "Lighter weeks to recover", order: 3 },
+  test: { name: "Test", colour: "rose", purpose: "Testing where each person is", order: 4 },
+};
+
+// --- Dates and weekdays --------------------------------------------------------------------------
+
+/** Bookings' weekday values (a series' `weekdays`), Monday first. */
+export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+const DAY_MS = 86_400_000;
+const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY_MS;
+
+/** A date `days` later (YYYY-MM-DD). */
+export function addDays(date: string, days: number): string {
+  return new Date((dayNumber(date) + days) * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** The weekday of a date: `mon` … `sun`. */
+export function weekdayOf(date: string): Weekday {
+  // 1970-01-01 was a Thursday.
+  const i = (((Math.floor(dayNumber(date)) + 3) % 7) + 7) % 7;
+  return WEEKDAYS[i] as Weekday;
+}
+
+/** The Monday of a date's week. */
+export function mondayOf(date: string): string {
+  return addDays(date, -WEEKDAYS.indexOf(weekdayOf(date)));
+}
+
+/** The week of a program started on `start` that `date` falls in, 1 the first; null before it. */
+export function weekOfProgram(start: string, date: string): number | null {
+  const days = Math.round(dayNumber(date) - dayNumber(start));
+  return days < 0 ? null : Math.floor(days / 7) + 1;
+}
+
+// --- Weekly classes ------------------------------------------------------------------------------
+
+/** A weekly class of the timetable as these functions read it. */
+export interface SeriesShape {
+  id: string;
+  title: string | null;
+  classType: string | null;
+  weekdays: readonly string[];
+  time: string | null;
+  firstDate: string | null;
+  lastDate: string | null;
+  state: string | null;
+  /** Programs' field on it: the session it runs; null runs 1. */
+  sessionNumber: number | null;
+}
+
+/** The session a weekly class runs: its number, or 1 when it names none. */
+export function sessionNumberOf(series: Pick<SeriesShape, "sessionNumber">): number {
+  return series.sessionNumber ?? 1;
+}
+
+/** Whether a weekly class makes a class on a date: live, in its dates, on that weekday. */
+export function runsOn(series: SeriesShape, date: string): boolean {
+  if (series.state === "ended") return false;
+  if (series.firstDate && date < series.firstDate) return false;
+  if (series.lastDate && date > series.lastDate) return false;
+  return series.weekdays.includes(weekdayOf(date));
+}
+
+/**
+ * How a person reads a class's session (decision 44): "Handstands 1 · Press day", the session's
+ * name after its number. A week with one session reads as the class type alone, "Bodyweight"
+ * (with its name after it when it has one).
+ */
+export function sessionLabel(s: {
+  classTypeName: string | null;
+  number: number;
+  name?: string | null;
+  sessionsInWeek: number;
+}): string {
+  const type = s.classTypeName?.trim() || "Class";
+  const head = s.sessionsInWeek <= 1 ? type : `${type} ${s.number}`;
+  return s.name?.trim() ? `${head} · ${s.name.trim()}` : head;
+}
+
+// --- A class type's queue --------------------------------------------------------------------------
+
+/** A queued class program as these functions read it. */
+export interface QueuedShape {
+  id: string;
+  startDate: string;
+  endDate: string | null;
+  state: string | null;
+}
+
+/**
+ * The program of a class type's queue that runs on a date: the one whose weeks the date is in
+ * (no two share a week). Ended or cancelled ones never run.
+ */
+export function currentOf<Q extends QueuedShape>(queue: readonly Q[], date: string): Q | null {
+  const live = queue.filter((q) => q.state === "active" || q.state === "generating");
+  return (
+    live
+      .filter((q) => q.startDate <= date && (!q.endDate || date <= q.endDate))
+      .sort((a, b) => b.startDate.localeCompare(a.startDate))[0] ?? null
+  );
+}
+
+/** The queued programs whose weeks a new one from `start` to `end` would share, earliest first. */
+export function overlapsOf<Q extends QueuedShape>(
+  queue: readonly Q[],
+  start: string,
+  end: string,
+): Q[] {
+  return queue
+    .filter((q) => q.state === "active" || q.state === "generating")
+    .filter((q) => q.startDate <= end && start <= (q.endDate ?? "9999-12-31"))
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+}
+
+/** Each weekly class and whether the week's sessions have its number (decision 41). */
+export function seriesRuns(
+  series: readonly SeriesShape[],
+  sessionsInWeek: number,
+): { series: SeriesShape; number: number; runs: boolean }[] {
+  return series.map((s) => {
+    const number = sessionNumberOf(s);
+    return { series: s, number, runs: number >= 1 && number <= sessionsInWeek };
+  });
+}
+
+// --- Coverage: the sessions the timetable runs (chart F, stage 93 step 20) ------------------------
+
+/**
+ * How many classes run each session of a queued class program from `from` for `days` days: each
+ * live weekly class of its class type, on each date it makes a class, runs the session its number
+ * names in the week that date falls in. What chart F weights a class program by, session by
+ * session (a number the week lacks counts nowhere).
+ */
+export function classSessionCounts(
+  program: { startDate: string; endDate: string | null; layout: Layout },
+  series: readonly SeriesShape[],
+  from: string,
+  days = 28,
+): { week: number; number: number; classes: number }[] {
+  const weeks = weeksAsRun(program.layout);
+  const counts = new Map<string, { week: number; number: number; classes: number }>();
+  for (let d = 0; d < days; d += 1) {
+    const date = addDays(from, d);
+    if (date < program.startDate || (program.endDate && date > program.endDate)) continue;
+    const week = weekOfProgram(program.startDate, date);
+    const sessions = week ? (weeks[week - 1]?.sessions.length ?? 0) : 0;
+    if (!week || !sessions) continue;
+    for (const s of series) {
+      if (!runsOn(s, date)) continue;
+      const number = sessionNumberOf(s);
+      if (number > sessions) continue;
+      const key = `${week}:${number}`;
+      const at = counts.get(key) ?? { week, number, classes: 0 };
+      at.classes += 1;
+      counts.set(key, at);
+    }
+  }
+  return [...counts.values()].sort((a, b) => a.week - b.week || a.number - b.number);
+}
+
+// --- The one-off move of live class programs (decision 45) ----------------------------------------
+
+/** What the move makes of one program's layout, and the weekday each number came from. */
+export interface MovedLayout {
+  layout: Layout;
+  /** Week 1's weekdays by the number they became: Tuesday 1, Thursday 2. */
+  numbers: Map<Weekday, number>;
+  /** Weeks whose weekdays number differently from week 1's, which a person checks. */
+  differs: number[];
+}
+
+/**
+ * A class program's layout with each week's sessions numbered in weekday order (Tuesday 1,
+ * Thursday 2, Saturday 3) and their weekdays dropped. A session with no weekday keeps its place
+ * after those with one.
+ */
+export function numberedLayout(layout: Layout): MovedLayout {
+  const numbers = new Map<Weekday, number>();
+  const differs: number[] = [];
+  const weeks: Week[] = layout.weeks.map((week, w) => {
+    const ordered = week.sessions
+      .map((session, i) => ({ session, i }))
+      .sort((a, b) => (a.session.day ?? 99) - (b.session.day ?? 99) || a.i - b.i);
+    let other = false;
+    const sessions = ordered.map(({ session }, n): Session => {
+      const day = session.day ? WEEKDAYS[session.day - 1] : undefined;
+      if (day) {
+        if (w === 0) numbers.set(day, n + 1);
+        else if (numbers.get(day) !== n + 1) other = true;
+      }
+      const { day: _dropped, ...rest } = session;
+      return rest;
+    });
+    if (other) differs.push(w + 1);
+    return { ...week, sessions };
+  });
+  return { layout: { ...layout, weeks }, numbers, differs };
+}
+
+/**
+ * The number each weekly class of the class type should run once its program is numbered: the
+ * number its weekdays' sessions became. A class on weekdays that became different numbers, or on
+ * a weekday the program had no session, is for a person to settle (`problem`).
+ */
+export function seriesNumbers(
+  series: readonly SeriesShape[],
+  numbers: ReadonlyMap<Weekday, number>,
+): { series: SeriesShape; number: number | null; problem: string | null }[] {
+  return series.map((s) => {
+    const found = [
+      ...new Set(
+        s.weekdays
+          .map((d) => numbers.get(d as Weekday))
+          .filter((n): n is number => n !== undefined),
+      ),
+    ];
+    if (found.length === 1) {
+      const missing = s.weekdays.filter((d) => !numbers.has(d as Weekday));
+      return {
+        series: s,
+        number: found[0] as number,
+        problem: missing.length
+          ? `It also runs on ${missing.join(", ")}, when the program had no session`
+          : null,
+      };
+    }
+    if (!found.length)
+      return {
+        series: s,
+        number: null,
+        problem: "The program had no session on its weekdays",
+      };
+    return {
+      series: s,
+      number: null,
+      problem: `Its weekdays ran different sessions (${found.join(", ")}): make it one weekly class a day`,
+    };
+  });
+}

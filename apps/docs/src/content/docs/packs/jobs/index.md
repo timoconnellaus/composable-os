@@ -176,12 +176,14 @@ tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `moveVisit`,
 `markDone`, `markMissed`, `addMaterial`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `writeWorkDone`,
 `startApproval`, `startSignOff`, `unbilled` and `exportUnbilled`; the `variation` and `signoff`
-record points, their hold and copy, and the phone page on the desk address; and its lines billable
-by stage 35's invoices.
+record points, their hold and copy, and the phone page on the desk address; its lines billable
+by stage 35's invoices; and the office's Work orders screen (stage 96): the open jobs by stage.
 
 Not in the code yet: clocking in and out, time on a job and labour lines from it; the customer's
 private link and approving or signing off in My account; access notes; notices to the customer
-and staff; photos and files; the office, crew and My account screens; quotes made from a job; and
+and staff; photos and files; the office's other screens (a work order, properties, agencies, job
+reports, invoices, Jobs settings: generated and waiting on their wiring), the crew and My account
+screens; quotes made from a job; and
 labour lines covering time.
 
 

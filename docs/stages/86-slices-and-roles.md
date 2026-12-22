@@ -264,6 +264,16 @@ ADR 1080 is the record. In short:
 - Steps 11 to 17 are added after steps 1 and 2, and the slice steps use bindings wherever a
   pattern fits (Part K, and the build order).
 
+**Amended by the owner, 2026-12-08 (design up front in FigCraft; ADR 1120's note of that day):**
+- The component workbench (stage 88) is dropped. Wherever this spec says a binding is reviewed or
+  approved "in the workbench", it is agreed as a frame in FigCraft, drawn from the shared parts'
+  components with the pack's sample rows, before it is built
+  ([`design/README.md`](../../design/README.md)).
+- A hand-written block's interview agrees a FigCraft frame in place of a mockup.
+- A pattern is still agreed running, and he still passes every built screen in a `kim review`,
+  checked against its frame.
+- Step 13 loses its workbench points; the other steps are unchanged.
+
 ## The design
 
 ### Part A: the role, and its check
@@ -910,6 +920,12 @@ there, drawn from its sample rows at four widths, with the check's table of the 
 - A change to a binding he has approved (a different fact, another action) makes it stale in the
   workbench and is approved again. A change of words alone is not reviewed.
 
+**Amended 2026-12-08:** the review of bindings is of their FigCraft frames, not a workbench
+review. A session draws each binding's frame from its sample rows. He comments on the frames and
+agrees them, many in one sitting, before the build, and the PR links each frame. A comment that
+asks for something no slot holds still stops the session, as above. A change to a binding he has
+agreed changes its frame, and he agrees it again.
+
 **The order:**
 - **Foundations first**, as one step, reviewed the same way: object roles, slices with links
   across the top, in place, sheet and expanded sheet, the queue and the library, message files
@@ -1096,6 +1112,10 @@ its pattern in the PR and is approved in the workbench, with no comment open.)
    and what review it gets.
 5. A batch review ran once, on step 12's two bindings.
 
+**Amended 2026-12-08 (the workbench is dropped):** points 1, 2 and 5 are not built. In their
+place, each binding has a frame in FigCraft drawn from its sample rows, which the owner agrees.
+Points 3 and 4 stand, and point 4's skill names the FigCraft frame as the review a binding gets.
+
 **Step 14, the calendar with its roll and the catalogue from a binding** (added 2026-12-03).
 1. Both patterns are in `packages/ui/src/patterns/` and as blocks, drawing every slot the list
    gives them, built from `WeekCalendar`, `WorkRow`, `Tick` and `Thumbs`.
@@ -1151,6 +1171,7 @@ and Binding, and `docs/architecture.md` describes them.
   as today.
 - **Stage 79**: built. Its menu is what the foundations regroup.
 - **Stage 88, the component workbench** (PR #654; added 2026-12-03): step 13 draws bindings in it.
+  (Dropped by the owner, 2026-12-08: no step waits for it.)
 - **Stage 91, the product as a composition spec** (added 2026-12-03): its `Product.bindings`
   field before step 17. Stage 91 needs step 11 here for `BindingOverride`. Its demo data, when
   built, feeds the pictures; step 13 does not wait for it.
@@ -1194,10 +1215,10 @@ batch (#609 and #616), so this takes the next.
 | 10 | The last words and the docs | none | everywhere, docs |
 | 11 | The binding contract and its check (added 2026-12-03) | none | sdk, scripts |
 | 12 | The queue and the library from a binding; Shop orders and equipment bound | 5184 | ui, `blocks/ui-pattern-*`, app, Shop, Equipment |
-| 13 | Bindings in the workbench: sample rows, approvals, docs pictures | the workbench's | `apps/workbench`, `apps/screens`, `apps/docs`, the skill |
+| 13 | Bindings' sample rows and docs pictures (amended 2026-12-08: the workbench is dropped) | FigCraft frames | `apps/screens`, `apps/docs`, the skill |
 | 14 | The calendar with its roll and the catalogue from a binding; classes and shop items bound | 5185 | ui, blocks, app, Bookings, Shop |
 | 15 | The record page, the set-up page and the board, each with one worked binding | 5186 | ui, blocks, app, Equipment, Bookings' settings, Deals |
-| 16 | Bindings for the packs with no screens: Leads, Deals, Offers, Equipment, Jobs | the workbench's | those packs |
+| 16 | Bindings for the packs with no screens: Leads, Deals, Offers, Equipment, Jobs | FigCraft frames (amended 2026-12-08) | those packs |
 | 17 | A product changes a binding's words and order | none | core, app, products |
 
 **Amended 2026-12-03:** after step 2, step 11, then step 12, then steps 13, 14 and 15 beside each
@@ -1269,9 +1290,18 @@ Proposed (from the owner's interview of 2026-12-02). Each build step changes its
 Amended and agreed (owner, 2026-12-03, ADR 1120): steps 11 to 17 added, and the needs of steps 3
 to 8 and 10 widened. Steps 1 and 2 are as their own PRs record them.
 
-- **Step 1** — not built — needs: the owner's agreement to this spec, stage 81 step 3, the demo
-  gym on main — The foundations: roles, slices and the frame, Today and search, the parts, the
-  queue and library, words and the lint
+- **Step 1** — in progress — branch `feat/slices-in-the-staff-app` — The foundations: roles,
+  slices and the frame, Today and search, the parts, the queue and library, words and the lint.
+  Built on this branch: a product's `menu.slices`, `landing` and `across` with their check
+  (`checkSlices`: every place in one slice, the landing place or across; at most five places a
+  slice; settings filed by slice), `places.mine` answering each person's slices, the gym's and
+  the fixture's slices, and the frame in the staff app from the library's generated parts
+  (`SliceShell`, `TopBar`, `SliceLinks`, `SliceLink`, `SliceSidebar`): links across the
+  top with Today's count and a dot from `today.get`, "More" when they do not fit, the open
+  slice's places and settings link in the sidebar, the places across, the phone's scrolling row,
+  and no links for one slice (U29). Left: the roles (Part A), Today grouped by slice and search by
+  slice, a slice's home and the Door, the dot for the host's own items (uncovered shifts), the
+  parts, the queue and library, the product's words and messages, and the lint
 
 - **Step 2** — not built — needs: step 1, stage 84 step 5 — The Shop, end to end (the pilot)
 
@@ -1297,8 +1327,8 @@ to 8 and 10 widened. Steps 1 and 2 are as their own PRs record them.
 - **Step 12** — not built — needs: step 11 — The queue and the library from a binding; Shop
   orders and equipment bound
 
-- **Step 13** — not built — needs: step 12, the component workbench on main (stage 88; PR #654) — Bindings in the workbench: sample
-  rows, approvals, docs pictures
+- **Step 13** — not built — needs: step 12 — Bindings' sample rows and docs pictures (the
+  workbench points dropped 2026-12-08)
 
 - **Step 14** — not built — needs: step 12 — The calendar with its roll and the catalogue from a
   binding; classes and shop items bound

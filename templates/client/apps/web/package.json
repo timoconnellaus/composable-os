@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@composable-os/client": "workspace:*",
+    "@fontsource-variable/inter": "5.3.1",
     "@tanstack/react-router": "1.170.46",
     "@tanstack/react-start": "1.169.4",
     "react": "19.3.1",

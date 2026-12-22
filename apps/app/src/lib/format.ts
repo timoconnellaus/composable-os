@@ -2,6 +2,7 @@
 import {
   dateIn,
   END_OF_DAY,
+  formatClockValue,
   formatDay,
   formatDayTime,
   formatMinuteOfDay,
@@ -33,9 +34,12 @@ export function localDateTimeInput(date: Date): string {
   return `${localDay(date)}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
-/** A moment on this device (`3 Dec 2026, 9:30 am`); what does not parse as itself. */
-export function formatDateTime(value: string | null | undefined): string {
-  return formatDayTime(value) || (value ?? "");
+/**
+ * A moment (`3 Dec 2026, 9:30 am`) in `zone`, or on this device when none is named; what does not
+ * parse as itself.
+ */
+export function formatDateTime(value: string | null | undefined, zone?: string | null): string {
+  return formatDayTime(value, zone ? { zone } : {}) || (value ?? "");
 }
 
 /** A date, or an instant's local day. A date-only value (YYYY-MM-DD) is that calendar day. */
@@ -88,6 +92,14 @@ export function formatNumberIn(format: unknown, value: number): string | null {
   if (format === "timeOfDayEnd") return formatMinuteOfDay(value, { end: true });
   if (format === "weekday") return formatWeekday(value);
   return null;
+}
+
+/**
+ * A text in a field's declared display format: a time of day kept as `HH:MM` (`timeOfDay`, COS-61)
+ * as a clock time, the way a number time of day reads ("6:00 am"); null for a text without one.
+ */
+export function formatTextIn(format: unknown, value: string): string | null {
+  return format === "timeOfDay" ? formatClockValue(value) : null;
 }
 
 /** ISO weekdays, 1 Monday to 7 Sunday. */

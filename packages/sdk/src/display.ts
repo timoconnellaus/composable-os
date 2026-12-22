@@ -310,8 +310,9 @@ export type DayOptions = {
   zone?: string | null;
   /** The weekday before the date: `Tue 3 Dec 2026`, `Tuesday 3 December`. */
   weekday?: "short" | "long";
-  /** `long` for the month's whole name: `3 December 2026`. */
-  month?: "short" | "long";
+  /** `long` for the month's whole name: `3 December 2026`; `false` for none, a day in a week
+   * already named (a week's day chooser: `Tue 8`). */
+  month?: "short" | "long" | false;
   /** `false` leaves the year out, for a day near today: `Tue 3 Dec`. */
   year?: boolean;
   locale?: string;
@@ -339,7 +340,7 @@ export function formatDay(
   return [
     options.weekday ? names.weekday : "",
     String(at.getUTCDate()),
-    names.month,
+    options.month === false ? "" : names.month,
     options.year === false ? "" : String(at.getUTCFullYear()),
   ]
     .filter(Boolean)

@@ -3,7 +3,7 @@
 // Settings → Voice. Chromium's fake microphone stands in for the person, and window.__voiceSay and
 // window.__dictationSay speak into the stand-in transcriber.
 import { expect, type Page, test } from "@playwright/test";
-import { isPhone, open } from "./helpers.ts";
+import { isPhone, open, openFromBar } from "./helpers.ts";
 
 test.use({
   permissions: ["microphone"],
@@ -15,7 +15,8 @@ test.use({
 async function openPanel(page: Page) {
   const panel = page.getByTestId("assistant-panel");
   if (isPhone(page)) {
-    await page.getByTestId("open-assistant").click();
+    // On a phone Ask AI is in the drawer (the bar holds notices only).
+    await openFromBar(page, "open-assistant");
   } else {
     await expect(async () => {
       if (!(await panel.isVisible())) await page.keyboard.press("ControlOrMeta+j");

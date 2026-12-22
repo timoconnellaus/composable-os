@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add ui-input` |
 | Files | `input.tsx`, `LICENSE` |
-| Depends on | [ui-utils](/reference/blocks/ui-utils/) |
+| Depends on | [ui-field](/reference/blocks/ui-field/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | none |
 
 ## Operations it calls

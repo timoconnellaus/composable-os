@@ -44,7 +44,7 @@ import { isMinor, personFacts } from "../agreements/due.ts";
 import { enforcePurchase, guestAcceptancesSchema, pointsOfObjects } from "../agreements/enforce.ts";
 import { sameEmailPeople } from "../customers/accounts.ts";
 import { CODE_MAX_LENGTH, type Deal } from "../discounts/deal.ts";
-import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../errors.ts";
+import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { ORDER_STATES } from "../fields/order.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
@@ -97,6 +97,7 @@ import {
   loadReturnOrigins,
   minChargeSchema,
   minPartPaymentSchema,
+  noOrderCurrency,
   ORDER_CURRENCY_SETTING,
   ORDER_DISCOUNT_LIMIT_SETTING,
   ORDER_EXPIRY_SETTING,
@@ -640,7 +641,7 @@ export const orderQuote = defineOperation({
   async handler(input, ctx) {
     const currency = await loadOrderCurrency(ctx.db);
     if (!currency) {
-      throw new ConfigError("No currency is set for orders yet, so nothing can be sold");
+      throw noOrderCurrency();
     }
     // Whose basket it is, for who a discount is for: a signed-in customer's own Person; staff
     // and guests are nobody proved (order.start, for a Person, may find more).
@@ -1167,6 +1168,8 @@ export const orderApplyPaymentEvent = defineOperation({
   }),
   permission: "records:write",
   risk: "write",
+  // The host applying what the provider verified (COS-51, ADR 0520): never queued from the system.
+  hostStep: true,
   actors: ["automation"],
   mcp: { expose: false },
   // Never the confirmation's token.
@@ -1185,6 +1188,8 @@ export const orderExpireDue = defineOperation({
   output: z.object({ expired: z.array(z.string()) }),
   permission: "records:write",
   risk: "write",
+  // The host carrying out the order's time to pay (COS-51, ADR 0520): never queued from the system.
+  hostStep: true,
   actors: ["automation"],
   mcp: { expose: false },
   auditSummary: (output) => ({ count: output.expired.length }),
@@ -2096,6 +2101,8 @@ export const orderReleaseUnsettled = defineOperation({
   output: z.object({ released: z.boolean() }),
   permission: "records:write",
   risk: "write",
+  // The host carrying out the class's booking close (COS-51, ADR 0520): never queued from the system.
+  hostStep: true,
   actors: ["automation"],
   mcp: { expose: false },
   async handler(input, ctx) {

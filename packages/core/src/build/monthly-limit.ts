@@ -60,10 +60,6 @@ export function buildMonth(now: Date): { month: string; from: string; until: str
   };
 }
 
-/** A Platform AI model is a Workers AI model in the catalogue (`platformRef`). */
-const catalogueProvider = (provider: string): string =>
-  provider === "platform" ? "workers-ai" : provider;
-
 const dearest = (prices: ModelPricing[]): ModelPricing | null =>
   prices.reduce<ModelPricing | null>(
     (most, p) =>
@@ -87,17 +83,12 @@ export function buildRowPricing(role: ResolvedRole, provider: string): ModelPric
       ? [
           {
             provider: role.fallback.provider,
-            pricing: modelPricing({
-              ...role.fallback,
-              provider: catalogueProvider(role.fallback.provider) as ProviderId,
-            }),
+            pricing: modelPricing(role.fallback),
           },
         ]
       : []),
   ].filter((m): m is { provider: ProviderId; pricing: ModelPricing } => m.pricing !== null);
-  const serving = models.filter(
-    (m) => catalogueProvider(m.provider) === catalogueProvider(provider),
-  );
+  const serving = models.filter((m) => m.provider === provider);
   return dearest((serving.length ? serving : models).map((m) => m.pricing));
 }
 
@@ -110,14 +101,18 @@ export async function buildMonthSpendMicrousd(
   const { from, until } = buildMonth(now);
   const rows = await db
     .selectFrom("core_ai_usage")
-    .select(["provider", "tokens_in", "tokens_out"])
+    .select(["provider", "model", "tokens_in", "tokens_out"])
     .where("role", "=", "build")
     .where("day", ">=", from)
     .where("day", "<", until)
     .execute();
   let micro = 0;
   for (const row of rows) {
-    const pricing = buildRowPricing(role, row.provider);
+    // A row names its model (migration 1761): its own price when the catalogue has one.
+    const own = row.model
+      ? modelPricing({ provider: row.provider as ProviderId, model: row.model })
+      : null;
+    const pricing = own ?? buildRowPricing(role, row.provider);
     if (!pricing) continue;
     // Prices are dollars per million tokens, so tokens times price is already millionths.
     micro += row.tokens_in * pricing.input + row.tokens_out * pricing.output;

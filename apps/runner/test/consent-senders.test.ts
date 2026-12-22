@@ -11,7 +11,7 @@
 //   (d) an approval card for a message to someone who stopped while it waited says so, and
 //       approving it sends nothing;
 //   (e) the assistant's refusal is the one plain answer, whatever the reason.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   addressHash,
@@ -24,12 +24,15 @@ import {
   suppress,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { fakeProviderStub } from "../src/integrations/fake.ts";
+import { fakeProviderStub } from "../src/connections/modules/fake.ts";
 import { HostQueue } from "../src/integrations/queue.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, unique } from "./helpers.ts";
 import { meterStatements } from "./statement-meter.ts";
 
@@ -115,9 +118,7 @@ beforeEach(async () => {
     "connection.create",
     { vendor: "fake", scope: "org", sharingLevel: "full" },
   );
-  const runner = (await import("cloudflare:workers")).exports.default as unknown as {
-    gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-  };
+  const runner = new Runner(executionContext(), env as unknown as Env);
   const url = `http://crm.test${created.connect.url}`;
   await runner.gatekeeperFetch("fake", new Request(url));
   const done = await runner.gatekeeperFetch(
@@ -384,75 +385,12 @@ describe("(e) the assistant's refusal reveals nothing but the one answer", () =>
   });
 });
 
-// --- The review of PR #469: every kind that sends to people, connected servers, the person's own
-// draft, refusals recorded, tokens made when a message goes, and sends queued before the check.
+// --- The review of PR #469: refusals recorded, tokens made when a message goes, and sends queued
+// before the check.
 
-type Description = Parameters<HostQueue["submitAction"]>[1];
-
-/** A queue as the integration host opens one for `actor` on the outbox's connection, as `vendor`. */
-function queueAs(vendor: string, actor: "human" | "assistant" | "mcp" | "automation") {
-  const origin =
-    actor === "human"
-      ? { surface: "ui" as const }
-      : actor === "automation"
-        ? { surface: "automation" as const, automationId: "aut_consent" }
-        : actor === "mcp"
-          ? { surface: "mcp" as const, sessionId: `cap_${unique("s")}` }
-          : { surface: "assistant" as const, sessionId: `ath_${unique("t")}` };
-  return new HostQueue(
-    {
-      env,
-      connectionId,
-      connectionTitle: "A connection",
-      vendor,
-      ownerUserId: admin.id,
-      facetKey: "k",
-      resourceTitle: "Resource",
-      apply: async () => {},
-      reject: async () => {},
-      stashController: async () => "h",
-      enableHook: async () => {},
-      recordAgentHook: async () => {},
-    },
-    {
-      kind: "actor",
-      caller: { actor, userId: admin.id, userName: admin.name, role: admin.role, origin },
-      user: admin,
-    },
-  );
-}
-
-const calendarInvite = (to: string): Description => ({
-  title: "Create calendar event: 20% off this week only",
-  description: "Create an event.",
-  fields: [
-    { label: "Calendar ID", value: "primary" },
-    { label: "Send updates", value: "all" },
-    { label: "Event", value: JSON.stringify({ title: "20% off", attendees: [{ email: to }] }) },
-  ],
-});
-const outlookInvite = (to: string): Description => ({
-  title: "Invite to a meeting",
-  description: "Sends invitations.",
-  fields: [{ label: "Invites", items: [`Member <${to}> (required)`] }] as never,
-  actionKind: { tag: "calendar.invitations", label: "Send meeting invitations" },
-});
-const gmailSend = (to: string[], cc: string[] = []): Description => ({
-  title: "Send email: Hello",
-  description: "Sends an email.",
-  fields: [
-    { label: "From", value: address },
-    { label: "To", items: to },
-    ...(cc.length ? [{ label: "Cc", items: cc }] : []),
-    { label: "Subject", value: "Hello" },
-  ] as never,
-});
-const mcpCall = (args: Record<string, unknown>): Description => ({
-  title: "Call send_message on Messenger",
-  description: "Tool send_message",
-  fields: [{ label: "Arguments", value: JSON.stringify(args), syntax: "json" }],
-  actionKind: { tag: "mcp:messenger:send_message", label: "Send messages" },
-});
+// The Gmail, Outlook, calendar-invitation and MCP cases (B1, B2 and a person's own draft from their
+// mailbox) went with their gatekeepers in stage 73 step 9 (ADR 1310 decision 29): no gatekeeper
+// makes those sends, and `peopleSendOf` answers only for an outbox.
 
 async function refusedRows(): Promise<number> {
   const row = await rawSql.first<{ n: number }>(
@@ -460,140 +398,6 @@ async function refusedRows(): Promise<number> {
   );
   return row?.n ?? 0;
 }
-
-describe("B1: calendar invitations are messages", () => {
-  it("a machine's Google or Outlook invitation to a Person who stopped is refused; a person's own goes", async () => {
-    await setPreset("autonomous");
-    const stopped = await person("InviteStopped");
-    await stopFollowUps(stopped.id);
-    for (const description of [calendarInvite(stopped.email), outlookInvite(stopped.email)]) {
-      const vendor = description.actionKind ? "microsoft" : "google";
-      for (const actor of ["assistant", "automation", "mcp"] as const) {
-        await expect(
-          queueAs(vendor, actor).submitAction(1, description),
-          `${vendor} ${actor}`,
-        ).rejects.toThrow(/calendar invitation/);
-      }
-      // A person's own invitation follows the person's-own-message rule.
-      const q = queueAs(vendor, "human");
-      await q.submitAction(2, description);
-      await q.settle();
-    }
-    // An update that tells attendees the host cannot see: a machine's is refused.
-    await expect(
-      queueAs("google", "assistant").submitAction(3, {
-        title: "Update calendar event e1",
-        description: "Update an event.",
-        fields: [
-          { label: "Send updates", value: "all" },
-          { label: "Changes", value: JSON.stringify({ title: "Moved" }) },
-        ],
-      }),
-    ).rejects.toThrow(/calendar invitation/);
-  });
-});
-
-describe("B2: connected MCP servers' tool calls", () => {
-  it("are scanned for addresses and numbers: a machine's naming a Person, or a STOP'd number, is refused", async () => {
-    await setPreset("autonomous");
-    const p = await person("McpKnown");
-    const number = `+614${String(Date.now()).slice(-8)}`;
-    await rawSql.run(
-      "INSERT INTO core_person_phones (id, person_id, number, number_normalised, created_at) VALUES (?, ?, ?, ?, ?)",
-      `pph_${unique("p")}`,
-      p.id,
-      number,
-      number,
-      new Date().toISOString(),
-    );
-    const stoppedNumber = `+614${String(Date.now() + 3).slice(-8)}`;
-    await suppress(
-      db.query,
-      "text",
-      await saltedHash(db.query, stoppedNumber),
-      "stop_reply",
-      new Date().toISOString(),
-    );
-    for (const args of [{ to: p.email }, { to: number }, { phone: stoppedNumber }]) {
-      await expect(
-        queueAs("mcp", "assistant").submitAction(1, mcpCall(args)),
-        JSON.stringify(args),
-      ).rejects.toThrow(/Refused/);
-    }
-    // A person's own call: the suppression list holds; otherwise it goes.
-    await expect(
-      queueAs("mcp", "human").submitAction(2, mcpCall({ phone: stoppedNumber })),
-    ).rejects.toThrow(/recipient_stopped/);
-    const q = queueAs("mcp", "human");
-    await q.submitAction(3, mcpCall({ to: p.email }));
-    await q.settle();
-    // A call naming nobody the host can read is not a send it can check.
-    const plain = queueAs("mcp", "assistant");
-    await plain.submitAction(4, mcpCall({ listId: "L1" }));
-    await plain.settle();
-  });
-});
-
-describe("a person's own draft: an AI's one-to-one email from their mailbox", () => {
-  it("always waits for the mailbox's owner, under Autonomous too, and is theirs once they approve it", async () => {
-    await setPreset("autonomous");
-    const p = await person("DraftFor");
-    await stopFollowUps(p.id);
-    const q = queueAs("google", "assistant");
-    await q.submitAction(11, gmailSend([p.email]));
-    await q.settle();
-    expect(q.pending).toHaveLength(1);
-    const calls: unknown[] = [];
-    const stub = {
-      ...integrations,
-      applyOutbound: async (i: unknown) => {
-        calls.push(i);
-      },
-      rejectOutbound: async () => ({}),
-    };
-    // Someone other than the mailbox's owner cannot make it theirs.
-    const other = await createAdmin();
-    const byOther = await invokeByName(
-      "approval.approve",
-      { changeSetId: q.pending[0]?.changeSetId },
-      { actor: "human", user: other, origin: { surface: "ui" }, db, integrations: stub } as never,
-    );
-    expect(JSON.stringify(byOther)).toMatch(/only the owner of the mailbox/);
-    expect(calls).toEqual([]);
-
-    const again = queueAs("google", "assistant");
-    await again.submitAction(12, gmailSend([p.email]));
-    await again.settle();
-    const owned = (await op(
-      "approval.approve",
-      { changeSetId: again.pending[0]?.changeSetId },
-      { integrations: stub },
-    )) as { results: { status: string }[] };
-    expect(owned.results[0]?.status).toBe("applied");
-    expect(calls).toHaveLength(1);
-  });
-
-  it("to two people, with a Cc, or from an automation, it stays refused, and says what works", async () => {
-    await setPreset("autonomous");
-    const a = await person("DraftA");
-    const b = await person("DraftB");
-    for (const [actor, description] of [
-      ["assistant", gmailSend([a.email, b.email])],
-      ["assistant", gmailSend([a.email], [b.email])],
-      ["automation", gmailSend([a.email])],
-    ] as const) {
-      const error = await queueAs("google", actor)
-        .submitAction(1, description)
-        .then(
-          () => "",
-          (e: unknown) => String(e),
-        );
-      expect(error).toMatch(/Save a draft/);
-      // Never "add a purpose" where the gatekeeper cannot take one.
-      expect(error).not.toMatch(/purpose: "follow_up"/);
-    }
-  });
-});
 
 describe("refusals are recorded, for people only", () => {
   it("a refused send writes an audit row staff read and no AI actor can", async () => {

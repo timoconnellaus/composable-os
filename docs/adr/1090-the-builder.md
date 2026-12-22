@@ -208,3 +208,18 @@ would be able to do that sort of stuff." So:
 ## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
 
 The builder's preview copy is a second Postgres schema, not a second D1 database.
+
+## Amended 2026-12-15 (stage 72 step 3, ADR 1313): rows, not an object
+
+The builder's chat no longer lives in a `BuilderAgent` Durable Object: it is rows in the client's
+schema (`core_build_message`, `core_build_turn`), with one turn at a time by a Postgres advisory
+lock. A message sent while a turn runs waits for it in the same web process and is refused by
+another.
+
+## Amended 2026-12-22 (ADR 1420): a product may turn Build off
+
+Decision 2 stands for menus: no product's menu can remove the Build link. A product itself may
+turn Build off whole (`build: false` in its `product.ts`, [ADR 1420](1420-a-product-may-turn-build-off.md)),
+as the gym does: then the frame draws no link, `/build` is not found, the builder's chat and every
+`build.*` operation are refused by the host, and the Assistant hands nothing to Build. Saved views
+and dashboards stay, made on their own screens and by the Assistant. What was published stays live.

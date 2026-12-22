@@ -55,7 +55,8 @@ const afterPipeline = (...entries: SetupEntry[]): SetupEntry[] => [firstEntry, .
 
 describe("setup in the product (stage 91 step 1)", () => {
   it("lets gym and crm pass (the gym with its set-up records), and the fixture with every kind of entry", () => {
-    expect(new Set((gym as Product).setup?.map(setupKind))).toEqual(new Set(["record"]));
+    // The gym's records, and the upgrade that carries an item's place into its Location.
+    expect(new Set((gym as Product).setup?.map(setupKind))).toEqual(new Set(["record", "call"]));
     expect((crm as Product).setup ?? []).toEqual([]);
     expect(messages(gym)).toEqual([]);
     expect(messages(crm)).toEqual([]);
@@ -481,6 +482,18 @@ describe("the packs a setup entry needs (setupPacks)", () => {
       "jobs",
     ]);
     expect(setupPacks({ key: "e", call: { op: "fieldOptions.add", input: {} } })).toEqual([]);
-    expect(new Set(gym.setup?.flatMap(setupPacks))).toEqual(new Set(["knowledge", "content"]));
+    // A core operation on a pack's object needs that pack: skipped where the client lacks it.
+    expect(
+      setupPacks({
+        key: "f",
+        call: { op: "fieldOptions.add", input: { object: "leads.lead", field: "source" } },
+      }),
+    ).toEqual(["leads"]);
+    expect(
+      setupPacks({ key: "g", call: { op: "fieldOptions.add", input: { object: "person" } } }),
+    ).toEqual([]);
+    expect(new Set(gym.setup?.flatMap(setupPacks))).toEqual(
+      new Set(["knowledge", "equipment", "content"]),
+    );
   });
 });

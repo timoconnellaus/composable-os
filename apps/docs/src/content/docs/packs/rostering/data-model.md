@@ -74,7 +74,7 @@ A duty on chosen weekdays at a local time, from a date, with its regular person.
 | `title` | `text` | Title |   |   |   |
 | `duty` | `relation` | Duty | yes | to `rostering.duty` |   |
 | `weekdays` | `multiSelect` | Weekdays | yes | one of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` |   |
-| `time` | `text` | Starts at (local time) | yes |   | HH:MM in the series' time zone, e.g. 18:00. |
+| `time` | `text` | Starts at (local time) | yes |   | In the series' time zone. |
 | `length` | `number` | Length (minutes) | yes | min 5; max 1440 |   |
 | `firstDate` | `date` | First date | yes |   |   |
 | `lastDate` | `date` | Last date |   |   | Empty: ongoing. |

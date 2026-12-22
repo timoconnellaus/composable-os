@@ -88,12 +88,11 @@ describe("the month's use", () => {
     const shipped = resolveRoles().build;
     expect(shipped.fallback).not.toBeNull();
     const primary = shipped.pricing;
-    const dear = buildRowPricing(shipped, "workers-ai");
+    const dear = buildRowPricing(shipped, "bedrock");
+    expect(dear).not.toBeNull();
     expect(dear?.input).toBeGreaterThanOrEqual(primary?.input ?? 0);
     expect(dear?.output).toBeGreaterThanOrEqual(primary?.output ?? 0);
-    // Platform AI is Workers AI's models, priced alike; a provider the role does not use is
-    // priced at the dearest of its models.
-    expect(buildRowPricing(shipped, "platform")).toEqual(dear);
+    // A provider the role does not use is priced at the dearest of its models.
     expect(buildRowPricing(shipped, "openai")).toEqual(dear);
   });
 

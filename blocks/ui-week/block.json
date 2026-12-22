@@ -1,0 +1,14 @@
+{
+  "name": "ui-week",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "week.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

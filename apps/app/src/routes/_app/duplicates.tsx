@@ -8,11 +8,14 @@ import {
   Review,
 } from "#/components/duplicates/duplicate-review";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
-import { useOp } from "#/lib/query";
+import { preloadOp, useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/duplicates")({
+  staticData: { pageWidth: "narrow" },
   validateSearch: (search: Record<string, unknown>): { tab?: "organisations" } =>
     search.tab === "organisations" ? { tab: "organisations" } : {},
+  // The counts, read on hover (in the browser): the page opens with them (ADR 1250).
+  loader: ({ context }) => preloadOp(context.queryClient, "duplicate.count", {}),
   component: DuplicatesPage,
 });
 
@@ -27,7 +30,6 @@ function DuplicatesPage() {
       count={
         <PageCount value={count.data?.[object]} isPending={count.isPending} noun="open pairs" />
       }
-      width="lg"
       description="Records that look like the same person or organisation, and why. Nothing merges until you say so."
       tabs={
         <DuplicatesSwitch

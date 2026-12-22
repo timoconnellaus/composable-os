@@ -154,7 +154,7 @@ Platform use only: apply a payment or refund event the payments gatekeeper verif
 | Risk | `write` |
 | Audiences | `staff` |
 | Actors | `automation` |
-| Also | not offered to MCP clients (`mcp.expose: false`) |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input
 
@@ -317,7 +317,7 @@ Platform use only: expire pending orders whose time to pay has run out (the minu
 | Risk | `write` |
 | Audiences | `staff` |
 | Actors | `automation` |
-| Also | not offered to MCP clients (`mcp.expose: false`) |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input
 
@@ -1011,7 +1011,7 @@ Platform use only (the minute cron): release one paid guest drop-in still held f
 | Risk | `write` |
 | Audiences | `staff` |
 | Actors | `automation` |
-| Also | not offered to MCP clients (`mcp.expose: false`) |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input
 

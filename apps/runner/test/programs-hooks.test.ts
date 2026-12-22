@@ -240,9 +240,24 @@ describe("the hooks against the host", () => {
     // the builder's and the bank's: a coach builds client programs and adds to the bank.
     expect(Object.keys(hooks.hooks).sort()).toEqual(
       [
+        // The class program builder's (stage 93 step 21): "Create" adds to the bank, saved
+        // warm-ups, a phase renamed, and a series' session number (each still the host's to refuse).
+        "useAddToBank",
+        "useSavePhase",
+        "useSetSeriesSession",
+        "useWarmups",
+        // The class builder's library progressions (choices and Save to library), a written
+        // warm-up, and the program's assignments.
+        "useProgressionPage",
+        "useWriteProgression",
+        "useSaveWarmup",
+        "useProgramAssignments",
         "useAssign",
         "useBank",
         "useBankAccess",
+        "useBankUsage",
+        // The class's current program, for the new program page (the role lists assignments).
+        "useClassProgram",
         "useClassTypes",
         "useClientPastSessions",
         "useClientSessions",
@@ -250,16 +265,23 @@ describe("the hooks against the host", () => {
         "useCreateProgram",
         "useExercises",
         "useHistory",
+        // Where a program's people are on a progression, beside each level in the builder.
+        "useLevelCounts",
         "useLogSet",
         "useMarkSession",
         "useProgramAccess",
         "usePrograms",
         "useProgress",
+        "useProgressions",
         "usePublish",
         "usePublishOffered",
+        "usePublishedVersion",
+        "useRemoveSet",
         "useRestoreVersion",
         "useSession",
         "useSessionLog",
+        // Where a client stands on an exercise, beside it in the builder.
+        "useStanding",
         "useToday",
         "useUnsavedSets",
         "useUpdateExercise",
@@ -271,7 +293,7 @@ describe("the hooks against the host", () => {
     // The bank is read whole; changing an exercise is refused (it only adds to it).
     hooks.hooks.useBank();
     await hooks.last();
-    for (const absent of ["usePeople", "useDraft", "useImportText", "useClassToday"]) {
+    for (const absent of ["usePeople", "useDraft", "useClassToday"]) {
       expect(absent in hooks.hooks, absent).toBe(false);
     }
     // Its own client's sessions; a client it does not coach has none to show.

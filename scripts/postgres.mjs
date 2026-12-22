@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// The local Postgres for development and tests (stage 67, ADR 1101): one container, postgres:17,
+// The local Postgres for development and tests (stage 67, ADR 1101): one container, Postgres 17
+// with pgvector (the image the fleet's box runs, stage 71; search by meaning, migration 1760),
 // on host port 54329 (not 5432, so it never meets a Postgres already on the machine). A second
 // run starts the same container again, or leaves it running; its data stays in the container.
 //
@@ -15,13 +16,17 @@
 import { spawnSync } from "node:child_process";
 
 export const CONTAINER = "cos-postgres";
-export const IMAGE = "postgres:17";
+// A container made from plain postgres:17 before stage 71 keeps working: migration 1760 then makes
+// no vector table and the pgvector tests are skipped. `--stop`, `docker rm cos-postgres` and a
+// new run give it pgvector.
+export const IMAGE = "pgvector/pgvector:pg17";
 export const PORT = 54329;
 export const URL = `postgres://postgres:postgres@127.0.0.1:${PORT}/cos`;
 
 /**
- * A throwaway server's settings, for a test run that builds a schema of about 13,000 objects per
- * test file, several files at once (core's Postgres suite, stage 67). Docker gives a container 64
+ * A throwaway server's settings, for a test run that copies a database of about 13,000 objects for
+ * each test file (ADR 1190; until then each file built them), several files at once (core's
+ * Postgres suite, stage 67). Docker gives a container 64
  * MB of /dev/shm, which Postgres's parallel queries outgrow under that load ("could not resize
  * shared memory segment ... No space left on device"): the backend dies, the server restarts in
  * recovery mode and every file then running fails (CI run 48075291265). Durability is turned off:

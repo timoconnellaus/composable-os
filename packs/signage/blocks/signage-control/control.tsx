@@ -165,7 +165,7 @@ function ScreenCard({
           }}
         >
           {ordered.map((view) => (
-            <ToggleGroupItem key={view.key} value={view.key} size="lg">
+            <ToggleGroupItem key={view.key} value={view.key} size="touch">
               {view.label}
             </ToggleGroupItem>
           ))}

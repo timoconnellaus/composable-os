@@ -105,3 +105,11 @@ writes. It only adds to the trail, so any extension may declare it. Its answer's
 - Tests: `packs/jobs/test/jobs.test.ts` (the manifest, each tool, the contract's new refusals),
   `apps/runner/test/jobs.test.ts` (criteria 1, 2, 3, 6, 11, 14, 15 and 16 in the real host) and
   `apps/runner/test/jobs-rostering.test.ts` (criteria 4 and 5 beside Rostering).
+
+## Amended 2026-12-10 (the crew see the client's name and phone)
+
+The owner decided that a crew member sees the client's name and phone for their own visits, and no
+price. The crew role's reach on the job declares the job's customer and its tenant as `contacts`
+(ADR 0755, amended 2026-12-10). `myVisits` answers each visit's `client`: the tenant, who lets the
+crew in, when the job has one, else the customer, by name and primary phone. Nothing else of either
+Person is in the crew's reach.

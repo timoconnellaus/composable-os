@@ -1,0 +1,23 @@
+/* The generator's proof page (design/tools/gen/proof.mjs): packages/ui's theme, as the app has it. */
+@import "@composable-os/ui/globals.css";
+
+@source "../gen-proof";
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  font-family: "Inter Variable", "Inter", sans-serif;
+}
+
+/* A native part names the theme's font, "Inter" (native-base/theme.ts). */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
+}

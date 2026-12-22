@@ -1,0 +1,35 @@
+direction: right
+
+mac: The agent's Mac {
+  agent: Design agent {
+    # runs in Multica or Orca
+    skill: design skill
+    mcp: FigCraft headless
+  }
+  server: figcraft-server
+  # loopback only, max_file_mb raised
+  repo: design/ in git
+  live: Live view
+  # FigCraft desktop or an Orca browser tab
+}
+
+kim: kim {
+  hub: interview hub
+  fig: figcraft artifact
+}
+
+views: Where you answer {
+  # each in its host's design
+  multica: Multica embed
+  orca: Orca editor tab
+  kimweb: kim web
+  phone: Phone
+}
+
+mac.agent.mcp -> mac.server: draws, library from repo
+mac.live -> mac.server: watch the file
+mac.agent.mcp -> mac.repo: saves agreed
+mac.agent.skill -> kim.hub: questions, pictures
+kim.hub -> kim.fig: frames, layer pins
+kim.hub -> views: the same interview
+kim.hub -> mac.agent.skill: answers, pins

@@ -1,0 +1,34 @@
+/* The parts checks' page (design/tools/parts-styles.mjs, parts-pictures.mjs): packages/ui's own
+   theme, the library's default look (Composable OS, light), with no client template over it. */
+@import "../../../packages/ui/src/styles/globals.css";
+
+@source "../../../packages/ui/src";
+@source "../../../apps/app/src/components";
+@source "../../../packs";
+@source "../parts";
+
+html,
+body {
+  margin: 0;
+  background: var(--background);
+}
+
+/* A native part names the theme's font, "Inter" (native-base/theme.ts), drawn here from the same
+   variable file the web parts use. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+
+/* No caret blinking and no transitions in a check. */
+*,
+*::before,
+*::after {
+  transition: none;
+  animation: none;
+  caret-color: transparent;
+}

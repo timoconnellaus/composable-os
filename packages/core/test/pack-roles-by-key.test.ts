@@ -128,6 +128,8 @@ describe("one role per key", () => {
       "programs:coach",
       // Assigning a program to a client they look after (ADR 1001).
       "programs:assign",
+      // Adding to the exercise bank in bulk (ADR 1270).
+      "programs:bank",
       "rostering:team",
     ]);
     expect(coach?.read).toEqual([
@@ -136,6 +138,11 @@ describe("one role per key", () => {
       "programs.session",
       // The exercise bank, read whole (ADR 1001: it adds to it and changes nothing there).
       "programs.exercise",
+      // Progressions, read whole as the bank is (stage 93 step 2, ADR 1270).
+      "programs.progression",
+      // Phases and warm-ups, read whole by the class builder (stage 93 step 21, ADR 1300).
+      "programs.phase",
+      "programs.warmup",
     ]);
     expect(coach?.description).toMatch(/^Classes: .* Clients: .* Shifts: /);
     // Every label is listed once.
@@ -182,7 +189,7 @@ describe("one role per key", () => {
         expect(packRoleReaches(packRole, tool(op)), op).toBe(true);
       }
       // Not the desk's cancelling or moving, not a builder's.
-      for (const op of ["x.bookings.cancelFor", "x.bookings.move", "x.programs.importText"]) {
+      for (const op of ["x.bookings.cancelFor", "x.bookings.move", "x.programs.programSave"]) {
         expect(packRoleReaches(packRole, tool(op)), op).toBe(false);
       }
     }
@@ -229,6 +236,7 @@ describe("one role per key", () => {
       expect(packRole?.permissions).toEqual([
         "programs:coach",
         "programs:assign",
+        "programs:bank",
         "rostering:team",
       ]);
       expect(packRole && packRoleReaches(packRole, tool("x.bookings.roster"))).toBe(false);

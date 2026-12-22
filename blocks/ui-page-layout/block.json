@@ -1,0 +1,17 @@
+{
+  "name": "ui-page-layout",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "page-layout.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {
+    "lucide-react": "1.67.0",
+    "radix-ui": "1.8.1"
+  }
+}

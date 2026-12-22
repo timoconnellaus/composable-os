@@ -1,0 +1,67 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#0e0e10;color:#f2f2f2;min-height:100%}
+.app{display:flex;min-height:100vh}
+.main{flex:1;max-width:760px;margin:0 auto;padding:20px 16px 60px}
+.title{font-size:13px;color:#8a8a92;margin-bottom:4px}
+h1{font-size:22px;font-weight:700}
+.blk{display:flex;align-items:baseline;gap:10px;margin:22px 0 10px}
+.blk .L{font-weight:800;font-size:18px;color:#5aa9ff}
+.blk .n{font-weight:700;font-size:16px}
+.blk .r{margin-left:auto;font-size:13px;color:#8a8a92}
+.ex{background:#1b1b1f;border-radius:14px;padding:14px;margin-bottom:10px}
+.exh{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.av{width:36px;height:36px;border-radius:50%;background:#2a2a31;display:grid;place-items:center;font-size:12px;color:#5aa9ff;font-weight:700;flex:none}
+.nm{color:#5aa9ff;font-weight:600;font-size:15px}
+.mt{font-size:12.5px;color:#8a8a92}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{color:#7d7d86;font-weight:500;text-align:left;padding:4px 0;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+td{padding:8px 0;border-top:1px solid #26262c}
+.lv{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#5aa9ff;color:#0b1a2b;font-weight:700;font-size:12px}
+.add{color:#5aa9ff;font-size:14px;font-weight:600;padding:10px 0}
+.pill{border-radius:999px;padding:7px 14px;font-size:14px;color:#c9c9d1;background:#1b1b1f;white-space:nowrap;cursor:pointer}
+.pill.on{background:#5aa9ff;color:#0b1a2b;font-weight:600}
+.row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.note{font-size:12px;color:#8a8a92;margin-top:28px;border-top:1px solid #222;padding-top:12px;line-height:1.5}
+@media(max-width:700px){.rail{display:none!important}}
+
+.wrap{max-width:1240px;margin:0 auto;padding:20px 20px 60px}
+.top{display:flex;align-items:flex-end;gap:10px}
+.sub{font-size:13px;color:#8a8a92;margin-top:4px}
+.icb{width:34px;height:34px;border-radius:9px;background:#1b1b1f;display:grid;place-items:center;color:#c9c9d1;cursor:pointer}
+.icb.on{background:#5aa9ff;color:#0b1a2b}
+.G{display:grid;gap:6px;margin-top:20px;align-items:stretch}
+.ph{border-radius:8px 8px 0 0;padding:6px 10px;font-weight:700;font-size:13px}
+.base{--c:#2c6bb8;--t:#cfe3fb}.deload{--c:#3f6b45;--t:#d3ecd5}.build{--c:#a8662a;--t:#fde3c8}.test{--c:#8e3b4f;--t:#f6d2db}
+.ph{background:color-mix(in srgb,var(--c) 45%,#1b1b1f);color:var(--t)}
+.wn{font-size:11px;color:#6d6d76;padding:2px 2px 4px}
+.sl{display:flex;align-items:flex-start;padding-top:10px}
+.sp{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:4px 12px 4px 4px;background:#1b1b1f;color:#c9c9d1;font-size:13px;white-space:nowrap}
+.sp b{width:22px;height:22px;border-radius:50%;background:#2a2a31;display:grid;place-items:center;font-size:11px;color:#d6d6dc}
+.cell{background:#1b1b1f;border-radius:10px;padding:9px 10px;font-size:12.5px;line-height:1.5;border-top:3px solid color-mix(in srgb,var(--c) 70%,#1b1b1f);cursor:pointer}
+.cell:hover{outline:1px solid #5aa9ff}
+.cell .b{color:#f2f2f2;font-weight:600}.cell .b i{font-style:normal;color:#5aa9ff;font-weight:800;margin-right:5px}
+.cell .e{color:#8a8a92;padding-left:14px}
+.cell .wu{color:#6d6d76;font-size:11.5px;margin-bottom:3px}
+.rep{border-radius:10px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 22%,#16161a) 0 6px,#16161a 6px 12px);display:grid;place-items:center;color:color-mix(in srgb,var(--c) 60%,#9a9aa3)}
+.rep.dif{background:#1b1b1f;border-top:3px solid color-mix(in srgb,var(--c) 70%,#1b1b1f);place-items:start;padding:9px 10px;color:#c9c9d1;font-size:12.5px}
+.leg{display:flex;gap:16px;margin-top:22px;font-size:12px;color:#7d7d86}
+/* B */
+.T{width:100%;border-collapse:separate;border-spacing:4px 4px;margin-top:16px;font-size:13px;font-variant-numeric:tabular-nums}
+.T th{text-transform:none;letter-spacing:0;font-size:11px;color:#6d6d76;font-weight:500;text-align:left;padding:0 6px 2px}
+.T th.p{border-radius:8px 8px 0 0;padding:6px 8px;font-size:12.5px;font-weight:700;background:color-mix(in srgb,var(--c) 45%,#1b1b1f);color:var(--t)}
+.T td{border-top:0;background:#1b1b1f;border-radius:8px;padding:8px 9px;white-space:nowrap}
+.T td.nm{background:none;padding-left:0;min-width:210px}
+.T td.nm .L{color:#5aa9ff;font-weight:800;margin-right:8px}
+.T td.bh{background:none;padding:14px 0 2px;font-weight:700;font-size:14px}
+.T td.bh i{font-style:normal;color:#5aa9ff;font-weight:800;margin-right:8px}.T td.bh span{color:#7d7d86;font-weight:500;font-size:12px;margin-left:8px}
+.T td.r{background:repeating-linear-gradient(135deg,#202026 0 5px,#18181c 5px 10px);color:#5d5d66;text-align:center}
+.T td.up{color:#8cc4ff}
+.T td.lvc{color:#c9c9d1}
+.lvs{display:inline-flex;gap:2px;margin-right:6px;vertical-align:1px}.lvs i{width:8px;height:4px;border-radius:2px;background:#33333b}.lvs i.on{background:#5aa9ff}
+.row{display:flex;gap:8px;margin-top:16px}
+.pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:5px 14px 5px 5px;background:#1b1b1f;color:#c9c9d1;font-size:14px}
+.pill b{width:24px;height:24px;border-radius:50%;background:#2a2a31;display:grid;place-items:center;font-size:12px}
+.pill.on{background:#5aa9ff;color:#0b1a2b;font-weight:600}.pill.on b{background:#0b1a2b;color:#5aa9ff}
+</style></head>
+<body><div class="wrap"><div class="title">Programs</div><div class="top"><div><h1>Handstands · Nov–Dec</h1><div class="sub">Handstands · 8 weeks · 3 sessions</div></div><span style="margin-left:auto;display:flex;gap:6px"><span class="icb on" title="Whole program"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span class="icb">⋯</span></span></div><div class="G" style="grid-template-columns:150px minmax(120px,1fr) 44px 44px 44px minmax(120px,1fr) minmax(120px,1fr) 44px minmax(120px,1fr)"><div></div><div class="ph base" style="grid-column:2/6">Base</div><div class="ph deload" style="grid-column:6/7">Deload</div><div class="ph build" style="grid-column:7/9">Build</div><div class="ph test" style="grid-column:9/10">Test</div><div></div><div class="wn">1</div><div class="wn">2</div><div class="wn">3</div><div class="wn">4</div><div class="wn">5</div><div class="wn">6</div><div class="wn">7</div><div class="wn">8</div><div class="sl"><span class="sp"><b>1</b>Press day</span></div><div class="cell base"><div class="wu">Warm-up</div><div class="b"><i>A</i>Press</div><div class="e">Press to handstand</div><div class="e">Compression lift</div><div class="b"><i>B</i>Balance</div><div class="e">Wall-free hold</div></div><div class="rep base"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div><div class="rep base"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div><div class="rep base"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div><div class="cell deload"><div class="b"><i>A</i>Flow</div><div class="e">Wall walks</div></div><div class="cell build"><div class="wu">Warm-up</div><div class="b"><i>A</i>Press</div><div class="e">Press to handstand</div><div class="e">Compression lift</div><div class="b"><i>B</i>Balance</div><div class="e">Wall-free hold</div></div><div class="rep build"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div><div class="cell test"><div class="b"><i>A</i>Test</div><div class="e">Max freestanding hold</div></div><div class="sl"><span class="sp"><b>2</b>Balance day</span></div><div class="cell base"><div class="wu">Warm-up</div><div class="b"><i>A</i>Line</div><div class="e">Hollow body rock</div><div class="e">Wrist push-ups</div><div class="b"><i>B</i>Balance</div><div class="e">Toe pulls</div><div class="e">Kick-up practice</div></div><div class="rep base"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div><div class="rep dif base" title="Made different">✎</div><div class="rep base"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div><div class="cell deload"><div class="b"><i>A</i>Flow</div><div class="e">Wall walks</div></div><div class="cell build"><div class="wu">Warm-up</div><div class="b"><i>A</i>Line</div><div class="e">Hollow body rock</div><div class="b"><i>B</i>Balance</div><div class="e">Kick-up practice</div></div><div class="rep build"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div><div class="cell test"><div class="b"><i>A</i>Flow</div><div class="e">Wall walks</div></div><div class="sl"><span class="sp"><b>3</b>Press day 2</span></div><div class="cell base"><div class="b"><i>A</i>Press</div><div class="e">Pike press negatives</div><div class="b"><i>B</i>Shape</div><div class="e">Pancake stretch</div></div><div class="rep base"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div><div class="rep base"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div><div class="rep base"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div><div class="cell deload"><div class="b"><i>A</i>Flow</div><div class="e">Wall walks</div></div><div class="cell build"><div class="b"><i>A</i>Press</div><div class="e">Pike press negatives</div><div class="b"><i>B</i>Shape</div><div class="e">Pancake stretch</div></div><div class="rep build"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div><div class="cell test"><div class="b"><i>A</i>Flow</div><div class="e">Wall walks</div></div></div></div></body></html>

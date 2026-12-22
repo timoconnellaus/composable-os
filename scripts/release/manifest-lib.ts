@@ -2,8 +2,10 @@
 // following Cloudflare OS's scripts/release/manifest-lib.ts:
 //
 // - Workers: every `apps/*/wrangler.jsonc` and `packages/*/wrangler.jsonc`. Bindings, resources,
-//   crons and Durable Object migrations come from those files, so a binding added there (a queue
-//   in stage 5, a Vectorize index in stage 7a) reaches the manifest with no change here.
+//   crons and Durable Object migrations come from those files, so a binding added there reaches
+//   the manifest with no change here. The app and the runner are not among them since stage 68
+//   (ADR 1310): they run on Node, stage 70 deploys them on AWS, and their `wrangler.test.jsonc`
+//   only runs the parts of their suites stages 69 to 97 replace.
 // - Secrets: `secrets.required` in wrangler.jsonc, the Deploy-button descriptions in
 //   package.json (`cloudflare.bindings`), and `deploy-inputs.json` `secrets`.
 // - Feature bindings: `deploy-inputs.json` `features`, bindings that the committed wrangler.jsonc
@@ -16,9 +18,9 @@
 // Every account-specific value becomes a placeholder (see packages/release/src/manifest.ts). A
 // config key this generator does not know fails the build: a new kind of setting needs a decision
 // about how installed deployments get it.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { deployedName, deployedNameList, type HostDefinition } from "@composable-os/product";
+import { deployedName, type HostDefinition } from "@composable-os/product";
 import {
   type AiGatewayConfig,
   channelOf,
@@ -27,7 +29,6 @@ import {
   type Feature,
   MANIFEST_VERSION,
   type ManifestBinding,
-  type ManifestContainer,
   type ManifestInput,
   type ManifestModule,
   type ManifestSecret,
@@ -74,7 +75,7 @@ export function parseJsonc(text: string): unknown {
 export type WranglerConfig = Record<string, any>;
 
 export interface DeployablePackage {
-  /** Repository-relative directory, e.g. `apps/app`. */
+  /** Repository-relative directory, e.g. `apps/checks`. */
   dir: string;
   role: WorkerRole;
   config: WranglerConfig;
@@ -94,26 +95,35 @@ export interface DeployablePackage {
    * "index_name": "cos-records" }] } }`.
    */
   features: Partial<Record<Feature, WranglerConfig>>;
-  /** deploy-inputs.json `aiGateway` (ADR 0180): the app's AI Gateway settings and custom providers. */
+  /** deploy-inputs.json `aiGateway` (ADR 0180): AI Gateway settings and custom providers. */
   aiGateway?: AiGatewayConfig;
 }
 
 /**
+ * Packages that are not part of a release. The app and the runner (stage 68, ADR 1310) run on
+ * Node and deploy to AWS (stage 70); they keep only a test-only `wrangler.test.jsonc`, which this
+ * never reads, and are listed so that no config of theirs ever makes them Workers again.
  * Workers with a wrangler.jsonc that are not part of a deployment: the landing page
  * (the Composable OS site, ADR 0191) is deployed on its own by .github/workflows/marketing.yml, the
  * docs site (ADR 0930) by .github/workflows/docs.yml. The proof of the Postgres handle through
  * Hyperdrive (apps/pg-proof, stage 67) is a measurement, deployed only by hand by its own
- * scripts/deploy.mjs. The operator's Worker (apps/operator, stage 66 step 7, ADR 0618) and cos-front (apps/front, step 8, ADR 0619) are released as `fleet` Workers: optional, and deployed only on a deployment
- * whose state is a fleet's (packages/release fleet.ts), never on a single-client one, as is the checks
- * sandbox (apps/checks, stage 87 step 4, ADR 1092): cos-checks and its container, whose image
- * release.yml pushes to the fleet's account.
+ * scripts/deploy.mjs. The builder's checks (apps/checks) are no Worker since stage 69 step 8: the
+ * checks image runs as a Lambda function (the manifest's `checks`). The operator's Worker (apps/operator) is gone: on AWS the operator is a
+ * process of the host image (stage 70).
  */
-const NOT_RELEASED = new Set(["apps/marketing", "apps/docs", "apps/pg-proof"]);
+const NOT_RELEASED = new Set([
+  "apps/app",
+  "apps/runner",
+  "apps/marketing",
+  "apps/docs",
+  "apps/pg-proof",
+]);
 
 /** Every wrangler.jsonc under apps/ and packages/, sorted by directory. */
 export function readDeployablePackages(root: string): DeployablePackage[] {
   const out: DeployablePackage[] = [];
   for (const parent of ["apps", "packages"]) {
+    if (!existsSync(join(root, parent))) continue;
     for (const name of readdirSync(join(root, parent)).sort()) {
       const dir = `${parent}/${name}`;
       if (NOT_RELEASED.has(dir)) continue;
@@ -198,11 +208,6 @@ export function checkAiGateway(dir: string, value: unknown): AiGatewayConfig {
 }
 
 function roleOf(dir: string): WorkerRole {
-  if (dir === "apps/app") return "app";
-  if (dir === "apps/runner") return "runner";
-  if (dir === "apps/operator" || dir === "apps/front" || dir === "apps/checks") {
-    return "fleet";
-  }
   if (dir.startsWith("packages/gatekeeper-")) return "gatekeeper";
   throw new Error(`cannot classify deployable package ${dir}: decide its role in manifest-lib.ts`);
 }
@@ -218,7 +223,7 @@ const HANDLED_KEYS = new Set([
   "build",
   "rules",
   // Build-time, like `rules`: the modules it finds are in the dry-run output, which the release
-  // carries whole (build-release.ts reads it recursively). cos-runner's sucrase.js (ADR 0043).
+  // carries whole (build-release.ts reads it recursively).
   "find_additional_modules",
   "compatibility_date",
   "compatibility_flags",
@@ -242,77 +247,26 @@ const HANDLED_KEYS = new Set([
   "version_metadata",
   "browser",
   "analytics_engine_datasets",
-  // A container (cos-checks): its class, instance type and instance cap. The image is built and
-  // pushed by release.yml, named for the product and tagged with the version (containerEntries).
-  "containers",
   "secrets",
   "vars",
 ]);
 
-/** Where a secret's value comes from at install (see SecretSource). */
+/**
+ * Where a secret's value comes from at install (see SecretSource); any other is the user's. The
+ * app's and the runner's (Better Auth's, Cloudflare Access's, AI Gateway's, the updater's) went with
+ * their Workers in stage 68.
+ */
 const SECRET_SOURCES: Record<string, SecretSource> = {
-  BETTER_AUTH_SECRET: "generated",
-  BETTER_AUTH_URL: "installer",
-  COS_UPDATE_TOKEN: "installer",
-  // The desk origin's secret (ADR 0649): made by the installer on a custom domain, which has a
-  // desk hostname.
-  DESK_SECRET: "installer",
-  CF_ACCESS_TEAM_DOMAIN: "installer",
-  CF_ACCESS_AUD: "installer",
-  // Settings → AI's token (deploy.mjs and create-composable-os read it from COS_AI_ADMIN_TOKEN).
-  CLOUDFLARE_API_TOKEN: "installer",
-  // Generated by the installer and the updater with AI Gateway (ADR 0180).
-  AI_GATEWAY_TOKEN: "installer",
   // Generated by the installer and cos deploy when the fake payment provider is on (issue #217).
   FAKE_WEBHOOK_SECRET: "generated",
 };
 
-/** Vars an installer asks about, when a Worker declares them. */
-const INPUT_VARS: Record<string, { description: string; options?: string[] }> = {
-  IDENTITY_PROVIDER: {
-    description: "Identity adapter: Better Auth (email and password) or Cloudflare Access",
-    options: ["better-auth", "cloudflare-access"],
-  },
-  AUTH_ALLOW_SIGNUP: {
-    description: "Let anyone sign up (true), or only the first user (false)",
-    options: ["false", "true"],
-  },
-  APPROVAL_FLOOR: { description: "Approval-policy floor no preset can loosen (JSON, ADR 0011)" },
-  COS_PACKS: {
-    description:
-      'The packs this deployment installs: "*" the release product\'s own packs, a comma-separated list of packs the release carries, or "" for none (set by cos deploy, ADR 0422)',
-  },
-  COS_ORG_EXTENSIONS: {
-    description:
-      "sha256 of the org's own extensions in the BLOBS bucket, installed as shipped (set by cos deploy, ADR 0422)",
-  },
-  AI_GATEWAY_ID: {
-    description: "AI Gateway every model call goes through (usage and spend per role, BYOK)",
-  },
-  AI_MODEL_ROLES: {
-    description:
-      "Deploy-config layer of the model registry: a preset (create-composable-os --model-roles) or JSON (ADR 0150, ADR 0192)",
-  },
-  AI_GATEWAY_REST: {
-    description:
-      "true when AI_GATEWAY_TOKEN can call Workers AI: Workers AI then goes over REST through the gateway with payload logging off (set by the installer, ADR 0330)",
-  },
-  AI_GATEWAY_BYOK: {
-    description: "Providers whose key AI Gateway holds as BYOK, comma-separated (ADR 0192)",
-  },
-  JUDGE_BYOK: {
-    description:
-      "true when AI Gateway holds the judge's TypeSafe key as BYOK under custom-typesafe (create-composable-os --provider-key typesafe=…, ADR 0230)",
-  },
-  JUDGE_PLACEMENTS: {
-    description:
-      'Deploy layer of the judge\'s placement switches, JSON { "<placement>": true | false } (ADR 0230, ADR 0232)',
-  },
-  COS_SUPPORT_PUBLIC_KEY: {
-    description:
-      "Hosted SaaS only: the control plane's Ed25519 public key (raw, base64url) for support-access tokens; empty means no support access (ADR 0212)",
-  },
-};
+/**
+ * Vars an installer asks about, when a Worker declares them, with what it says of each. None since
+ * stage 68: every one (the identity provider, sign-up, the packs, AI's settings) was the app's or
+ * the runner's, which are not Workers.
+ */
+const INPUT_VARS: Record<string, { description: string; options?: string[] }> = {};
 
 const kebab = (s: string) => s.toLowerCase().replace(/_/g, "-");
 
@@ -320,19 +274,14 @@ export interface WorkerBuild {
   pkg: DeployablePackage;
   mainModule: string;
   modules: ManifestModule[];
-  /** Static assets (cos-app): upload-session manifest and serving config. */
+  /** Static assets: upload-session manifest and serving config. None since stage 68 (cos-app). */
   assets?: WorkerEntry["assets"];
 }
-
-/** Vars whose value is a comma-separated list of Worker names. */
-const WORKER_LIST_VARS = new Set(["AI_SECRET_SCRIPTS"]);
 
 interface Context {
   /** The product the release is of: every Worker and resource is named from it. */
   product: HostDefinition;
   version: string;
-  /** Whether the release's container images were pushed (`ReleaseSources.imagesPushed`). */
-  imagesPushed: boolean;
   resources: Map<string, ResourceEntry>;
 }
 
@@ -566,18 +515,8 @@ export async function buildWorkerEntry(build: WorkerBuild, ctx: Context): Promis
 
   // Vars, with the per-role values a release templates.
   const vars: Record<string, unknown> = { ...(config.vars ?? {}) };
-  if (pkg.role === "app") {
-    vars.COS_RELEASE_VERSION = ctx.version;
-    vars.COS_ACCOUNT_ID = "$ACCOUNT_ID";
-  }
-  // Stage 7a: AI Gateway URLs and Settings → AI's API calls need the account id.
-  if ("CLOUDFLARE_ACCOUNT_ID" in vars) vars.CLOUDFLARE_ACCOUNT_ID = "$ACCOUNT_ID";
-  if (pkg.role === "runner" && "APP_ORIGIN" in vars) vars.APP_ORIGIN = "https://$HOSTNAME";
   if (pkg.role === "gatekeeper" && "BASE_URL" in vars) {
     vars.BASE_URL = `https://$HOSTNAME/gatekeeper/${shortName}`;
-  }
-  for (const key of WORKER_LIST_VARS) {
-    if (typeof vars[key] === "string") vars[key] = deployedNameList(ctx.product, vars[key]);
   }
   for (const [key, value] of Object.entries(vars).sort(([a], [b]) => a.localeCompare(b))) {
     bindings.push(
@@ -621,7 +560,6 @@ export async function buildWorkerEntry(build: WorkerBuild, ctx: Context): Promis
     bindings.push({ type: "secret_text", name: secret.name, text: `$SECRET(${secret.name})` });
   }
 
-  const containers = containerEntries(config, name, ctx.version, ctx.imagesPushed);
   const entry: Omit<WorkerEntry, "sha256"> = {
     name,
     package: pkg.dir,
@@ -636,54 +574,13 @@ export async function buildWorkerEntry(build: WorkerBuild, ctx: Context): Promis
     bindings,
     secrets: secretList,
     crons: config.triggers?.crons ?? [],
-    public: pkg.role === "app" ? true : config.workers_dev !== false,
+    public: config.workers_dev !== false,
     ...(config.observability ? { observability: config.observability } : {}),
     ...(build.assets ? { assets: build.assets } : {}),
     queueConsumers,
     dependsOn: [...dependsOn].sort(),
-    ...(pkg.role === "runner"
-      ? { gatekeeperBindings: { prefix: "GATEKEEPER_", entrypoint: "GatekeeperVendor" } }
-      : {}),
-    ...(containers.length ? { containers } : {}),
   };
   return { ...entry, sha256: await sha256Hex(JSON.stringify(entry)) };
-}
-
-/**
- * A Worker's containers, as a release ships them: the class, the instance type and cap from
- * wrangler.jsonc, and, when release.yml pushed it (`imagesPushed`), the image named for the
- * product's Worker (`composable-checks`) and tagged with the version
- * (scripts/release/push-checks-image.ts). Without it the manifest names no image, and the engine
- * makes no container application. wrangler.jsonc's own `image` (a Dockerfile) is for a
- * developer's `wrangler deploy` only.
- */
-export function containerEntries(
-  config: WranglerConfig,
-  workerName: string,
-  version: string,
-  imagesPushed: boolean,
-): ManifestContainer[] {
-  const list = (config.containers ?? []) as {
-    class_name?: string;
-    instance_type?: string;
-    max_instances?: number;
-  }[];
-  return list.map((c, i) => {
-    if (!c.class_name) throw new Error(`${workerName}: containers[${i}] has no class_name`);
-    return {
-      className: c.class_name,
-      ...(imagesPushed
-        ? { image: { name: imageName(workerName, list.length, i), tag: version } }
-        : {}),
-      instanceType: c.instance_type ?? "standard-1",
-      maxInstances: c.max_instances ?? 1,
-    };
-  });
-}
-
-/** The image's name: the Worker's name, with the container's index when it has several. */
-function imageName(workerName: string, count: number, index: number): string {
-  return count === 1 ? workerName : `${workerName}-${index}`;
 }
 
 export interface ReleaseSources {
@@ -694,11 +591,6 @@ export interface ReleaseSources {
   commit: string;
   repository: string;
   wranglerVersion: string;
-  /**
-   * Whether release.yml pushed the release's container images (the checks sandbox's) to the
-   * fleet's registry before building it. Only then does the manifest name them.
-   */
-  imagesPushed?: boolean;
 }
 
 /**
@@ -753,7 +645,6 @@ export async function generateManifest(
   const ctx: Context = {
     product: sources.product,
     version: sources.version,
-    imagesPushed: sources.imagesPushed ?? false,
     resources: new Map(),
   };
   const workers: WorkerEntry[] = [];
@@ -790,8 +681,9 @@ export async function generateManifest(
     });
   }
 
-  // AI Gateway set-up comes from the app's deploy-inputs.json (ADR 0180).
-  const aiGateway = builds.find((b) => b.pkg.role === "app")?.pkg.aiGateway;
+  // AI Gateway set-up comes from a Worker's deploy-inputs.json (ADR 0180). None since stage 68: it
+  // was the app's, and models move to AWS in stage 71.
+  const aiGateway = builds.find((b) => b.pkg.aiGateway)?.pkg.aiGateway;
 
   const assets: Record<string, { size: number }> = {};
   for (const worker of workers) {

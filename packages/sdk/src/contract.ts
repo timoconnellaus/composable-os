@@ -39,19 +39,17 @@ export const SUPPORTED_CONTRACT_VERSIONS: readonly number[] = [CONTRACT_VERSION]
 
 /**
  * Gatekeepers code can reach as `codemode:<gatekeeper>` host modules (stage 6a, ADR 0050): the
- * only way out to an external service. Calls go through the integration host as the caller,
- * reads are observations and side effects are outbound actions under the approval gate.
+ * only way out to an external service. Calls go through the connections process as the caller
+ * (stage 73), reads are observations and side effects are outbound actions under the approval
+ * gate. A module is usable only where the host offers its gatekeeper. Slack, Slack posting, MCP,
+ * ZoomInfo and web search were removed with their gatekeepers in stage 73 step 9 (ADR 1310
+ * decision 29).
  */
 export const GATEKEEPER_MODULES = [
   "google",
   "microsoft",
-  "slack",
-  "slack-post",
-  "mcp",
   "email",
   "email-send",
-  "zoominfo",
-  "websearch",
   "webhook",
   // The fake provider: development and tests only (it answers only when turned on).
   "fake",
@@ -124,14 +122,21 @@ interface FieldBase {
   board?: boolean;
   /**
    * How a value reads to a person (ADR 0023, amended 2026-11-30): `timeOfDay` or `weekday` on a
-   * number, `order` or `record` (with `refersTo`) on a text holding an id, `region` or `postcode`
-   * (with `countryField`). Storage, validation and filters are the type's.
+   * number (`timeOfDay` also on a text holding `HH:MM`, which the host checks), `order` or
+   * `record` (with `refersTo`) on a text holding an id, `region` or `postcode` (with
+   * `countryField`). Storage, validation and filters are the type's.
    */
   format?: FieldFormat;
   /** With `format: "record"`: the objects whose record the id names. */
   refersTo?: readonly string[];
   /** With a `region` or `postcode` format: this object's `country` field. */
   countryField?: string;
+  /**
+   * A datetime field: the `timezone` field of this object its times are entered and shown in
+   * (ADR 0460, amended 2026-12-08). Needed only when the object has two or more; with one, its
+   * datetimes are in it.
+   */
+  zoneField?: string;
   /** A text that keeps a user's or a related record's name as it was then (ADR 0023). */
   snapshotOf?: string;
   /** The host's own bookkeeping, never shown on the generic pages (ADR 0023). */
@@ -512,6 +517,12 @@ export interface ObjectSpec {
    * "organisation"]]` refuses a lead with neither. Checked by the host on every create and update.
    */
   requireOneOf?: readonly (readonly string[])[];
+  /**
+   * Pairs of fields that may not hold the same value (ADR 1270): `[["type", "secondType"]]`
+   * refuses an exercise whose second type is its main one. Checked by the host on every create
+   * and update, when both have a value.
+   */
+  differ?: readonly (readonly [string, string])[];
   /**
    * Names a record created without a title (ADR 0246): the title of the first of these relation
    * fields that has a value, then `suffix` (a lead is "Ada Lovelace lead"). The title field can
@@ -1703,6 +1714,16 @@ export interface PlaceSuggestion {
 }
 
 /**
+ * The three page widths (docs/screen-standards.md, "Page widths"; ADR 1316). A page's kind decides
+ * which: `wide` fills the window (tables and lists, boards, timetables, rosters, builders and
+ * editors); `standard` is centred, at most 1280 px (record pages, dashboards, detail pages);
+ * `narrow` is centred, at most 768 px (settings and set-up pages, forms, wizards, feeds). On a
+ * phone all three are the full width.
+ */
+export const PAGE_WIDTHS = ["wide", "standard", "narrow"] as const;
+export type PageWidth = (typeof PAGE_WIDTHS)[number];
+
+/**
  * One staff screen of a shipped pack (stage 47, ADR 0660). The admin renders `export` of the web
  * block `block` with the pack's hooks, inside its shell; the host lists the screen for a viewer
  * only when they could call every tool in `opens` (`screens.mine`).
@@ -1714,6 +1735,12 @@ export interface ScreenSpec {
   block: string;
   /** The component the block exports that renders the screen: "Desk". */
   export: string;
+  /**
+   * The width of the screen's page in the admin, by the screen's kind (`PAGE_WIDTHS`): the page's
+   * header and body both take it, whether the page or the screen draws the header. Every screen
+   * says which; a block never sets a page width of its own.
+   */
+  width: PageWidth;
   /**
    * The place this screen is suggested for (ADR 1000), as an object's `place`. Left out, the
    * screen is reached only from a record (`record`) or a link.
@@ -1746,6 +1773,14 @@ export interface ScreenSpec {
     /** The tab of the record page it is a section of: a tab key, as `RecordViewSpec.tab`. */
     tab: string;
   };
+  /**
+   * The screen is the page of this object's records (ADR 1260): a link to one of them, from
+   * search, a relation or another record, opens the screen on it (`?record=<id>`, its `recordId`
+   * prop) for whoever may open the screen, with no generic record page in between. One of the
+   * objects the screen `writes`, so the page a person lands on is the one they change it in; an
+   * object has at most one such screen.
+   */
+  page?: { object: string };
 }
 
 /** The roster's rules an extension sets for the host (ADR 0626): see `ExtensionSpec.staffing`. */

@@ -25,14 +25,22 @@ uses.
 - `@composable-os/db/postgres-transfer`: a schema's rows out and in (`cos client export`, moving a
   client). `@composable-os/db/postgres-draft`: the builder's preview copy, a second schema
   (`d_<client id>`, ADR 1091).
+- `@composable-os/db/notices`: notices between processes, Postgres `LISTEN` and `NOTIFY` (stage 68
+  step 5): `notifyStatement` for a batch (delivered when it commits), and `createNotices`, a
+  process's one listening connection, opened again when it drops, each listener then told to
+  catch up. A payload is a hint (an id), never the data.
 - `@composable-os/db/query-sql`: query SQL (ADR 0020), run as a read-only role per schema.
 - `@composable-os/db/seed` (`src/seed.ts`): deterministic demo data (default 10k records: 6k people
   with emails, phones and primary affiliations, 2k organisations with domains, 1k activities, 1k
   tasks, plus the fixed `SEED_FIXTURES` "Ada Lovelace" / "Analytical Engines").
   `pnpm db:seed` (`scripts/seed.ts`) seeds the local dev schema (`-- --people 500 …` for smaller
   sets). Inserts are `ON CONFLICT DO NOTHING`, so re-running is harmless.
-- `testing/`: a test file's own schema on the local Postgres (`postgres-suite.ts`,
-  `postgres-database.ts`) and the statement meter (`database-meter.ts`).
+- `testing/`: a test file's own database on the local Postgres, a copy of the run's template
+  (ADR 1190: `postgres-template-setup.ts` builds it once, `file-database.ts` copies and drops it;
+  `postgres-suite.ts`, `postgres-database.ts`), the two-client suites' deployment
+  (`two-clients.ts`), the statement meter (`database-meter.ts`) and a test file's environment
+  (`env.ts`, the Node suites' `env` in place of `cloudflare:test`'s; a Workers suite is given the
+  pool's own in its place, `packages/config/workers-test-env.ts`, stage 68 step 2).
 
 The handle's Kysely table types are still `src/schema.ts`, in SQLite's shapes (a flag is read
 with `flag()`, JSON with `jsonColumn()`, from `src/postgres-forms.ts`); `src/schema-postgres.ts`

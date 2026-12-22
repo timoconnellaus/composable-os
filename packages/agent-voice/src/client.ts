@@ -1,19 +1,20 @@
-// The browser side of a voice call. `VoiceClient` from `agents/voice/client` does the microphone,
-// the playback and the protocol; this gives it our socket and listens on the way through, because
-// it cannot say how much it played. Reporting that is what makes the thread's playout true.
+// The browser side of a voice call. `VoiceClient` (the Agents SDK's, vendored in src/vendor) does
+// the microphone, the playback and the protocol; this gives it our socket and listens on the way
+// through, because it cannot say how much it played. Reporting that is what makes the thread's playout true.
 //
 // Barge-in is the first transcribed word (ADR 0349): the SDK's own loudness check is switched off,
 // so a cough does not cut a reply off, and playback stops here when the first word arrives, even
 // after the server has sent all its audio and has nothing left to interrupt.
+
+import { pcmMs } from "./playout.ts";
+import { PlayoutClock } from "./playout-clock.ts";
+import type { CallKind, VoiceClientFrame, VoiceFacts, VoiceServerFrame } from "./protocol.ts";
 import {
   VoiceClient,
   type VoiceStatus,
   type VoiceTransport,
   type VoiceTransportCloseInfo,
-} from "agents/voice/client";
-import { pcmMs } from "./playout.ts";
-import { PlayoutClock } from "./playout-clock.ts";
-import type { CallKind, VoiceClientFrame, VoiceFacts, VoiceServerFrame } from "./protocol.ts";
+} from "./vendor/client.ts";
 
 const SAMPLE_RATE = 24_000;
 /** Above any real microphone level: turns the SDK's loudness barge-in off. */

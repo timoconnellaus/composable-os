@@ -1,0 +1,152 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kim in Multica, compact list</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet"><style>/* Multica tokens (packages/ui/styles/tokens.css), light then dark */
+:root{
+  --app-shell:oklch(0.964 0.001 286.4);--page-canvas:oklch(0.988 0 0);--surface:oklch(1 0 0);
+  --surface-hover:oklch(0.967 0.001 286.4);--surface-selected:oklch(0.95 0.002 286.4);
+  --surface-border:oklch(0.92 0.004 286.3);--foreground:oklch(0.141 0.005 285.8);
+  --primary:oklch(0.21 0.006 285.9);--primary-foreground:oklch(0.985 0 0);
+  --muted:oklch(0.967 0.001 286.4);--muted-foreground:oklch(0.505 0.016 285.9);
+  --faint-foreground:oklch(0.606 0.016 285.9);--border:oklch(0.945 0.003 286.3);
+  --input:oklch(0.92 0.004 286.3);--brand:oklch(0.561 0.194 256.4);--success:oklch(0.55 0.16 145);
+  --radius:8px;--shadow:0 1px 2px rgb(15 23 42/.04),0 1px 1px rgb(15 23 42/.03);
+}
+@media (prefers-color-scheme:dark){:root{
+  --app-shell:oklch(0.148 0.005 285.8);--page-canvas:oklch(0.175 0.005 285.8);--surface:oklch(0.205 0.006 285.9);
+  --surface-hover:oklch(0.286 0.006 286);--surface-selected:oklch(0.308 0.006 286);
+  --surface-border:oklch(1 0 0/9%);--foreground:oklch(0.985 0 0);
+  --primary:oklch(0.92 0.004 286.3);--primary-foreground:oklch(0.21 0.006 285.9);
+  --muted:oklch(0.286 0.006 286);--muted-foreground:oklch(0.705 0.015 286.1);
+  --faint-foreground:oklch(0.6 0.015 286.1);--border:oklch(1 0 0/6%);--input:oklch(1 0 0/15%);
+  --brand:oklch(0.65 0.16 255);--success:oklch(0.65 0.15 145);--shadow:0 1px 2px rgb(0 0 0/.26);
+}}
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;color:var(--foreground);background:var(--app-shell);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{display:flex;min-height:100vh}
+.side{width:220px;flex:none;padding:12px 8px;display:flex;flex-direction:column;gap:2px}
+.ws{display:flex;align-items:center;gap:8px;padding:6px 8px;font-weight:600;margin-bottom:8px}
+.ws i{width:20px;height:20px;border-radius:6px;background:var(--primary);display:block}
+.nav{padding:5px 8px;border-radius:var(--radius);color:var(--muted-foreground);font-size:14px}
+.nav.on{background:var(--surface-selected);color:var(--foreground)}
+.page{flex:1;margin:8px 8px 8px 0;background:var(--page-canvas);border:1px solid var(--surface-border);border-radius:12px;box-shadow:var(--shadow);display:flex;min-width:0}
+.main{flex:1;min-width:0;padding:20px 32px;max-width:820px}
+.crumb{font-size:13px;line-height:18px;color:var(--muted-foreground);margin-bottom:12px}
+h1{font-size:20px;line-height:28px;letter-spacing:-.015em;font-weight:600;margin-bottom:6px}
+.desc{color:var(--muted-foreground);margin-bottom:20px}
+.props{width:240px;flex:none;border-left:1px solid var(--border);padding:20px 16px;font-size:13px;line-height:18px}
+.prop{display:flex;justify-content:space-between;padding:6px 0;color:var(--muted-foreground)}
+.prop b{font-weight:500;color:var(--foreground)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:1px 8px;border-radius:999px;background:var(--muted);font-size:12px;line-height:16px;color:var(--foreground)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--brand);display:inline-block}
+.act{font-size:13px;line-height:18px;color:var(--muted-foreground);display:flex;gap:8px;align-items:center;margin:16px 0 8px}
+.av{width:20px;height:20px;border-radius:50%;background:var(--muted);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--foreground)}
+/* the kim embed: everything below is what kim would draw inside Multica's frame */
+.kim{background:var(--surface);border:1px solid var(--surface-border);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.kh{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border)}
+.kh .t{font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog{display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--muted-foreground)}
+.bar{width:64px;height:4px;border-radius:2px;background:var(--muted);overflow:hidden}.bar i{display:block;height:100%;background:var(--foreground)}
+.tabs{display:flex;gap:2px;padding:4px 8px;border-bottom:1px solid var(--border)}
+.tab{border:0;background:none;padding:3px 8px;border-radius:6px;font-size:13px;line-height:18px;color:var(--muted-foreground)}
+.tab.on{background:var(--surface-selected);color:var(--foreground)}
+.tab .n{font-size:11px;color:var(--faint-foreground);margin-left:4px}
+.ghost{border:0;background:none;color:var(--muted-foreground);font-size:12px;line-height:16px;padding:2px 6px;border-radius:6px}
+.ghost:hover{background:var(--surface-hover)}
+.q{padding:12px}
+.qn{font-size:11px;line-height:15px;color:var(--faint-foreground);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.qp{font-weight:500;margin-bottom:8px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border:1px solid var(--surface-border);border-radius:var(--radius);margin-bottom:4px;font-size:13px;line-height:18px}
+.opt.sel{border-color:var(--foreground);background:var(--surface-hover)}
+.radio{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--input);flex:none;margin-top:2px}
+.opt.sel .radio{border:4px solid var(--foreground)}
+.rec{font-size:11px;line-height:15px;padding:0 6px;border-radius:999px;background:var(--muted);color:var(--muted-foreground);margin-left:auto;flex:none;white-space:nowrap}
+.why{font-size:13px;line-height:18px;color:var(--muted-foreground);padding:6px 8px;border-left:2px solid var(--border);margin:6px 0 10px}
+.row{display:flex;gap:6px;align-items:center}
+.btn{border:1px solid transparent;border-radius:var(--radius);padding:4px 10px;font-size:13px;line-height:18px;font-weight:500}
+.btn.p{background:var(--primary);color:var(--primary-foreground)}
+.btn.s{background:var(--surface);border-color:var(--input)}
+.sp{flex:1}
+.note{font-size:12px;line-height:16px;color:var(--faint-foreground)}
+/* FigCraft frames as kim's figcraft artifact draws them */
+.frames{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 8px}
+.fr{border:1px solid var(--surface-border);border-radius:var(--radius);overflow:hidden;background:var(--surface)}
+.fr.sel{outline:2px solid var(--foreground);outline-offset:-1px}
+.shot{height:150px;background:#f7f7f8;position:relative;padding:10px;display:flex;flex-direction:column;gap:6px}
+.shot .l{height:8px;border-radius:3px;background:#dcdce0}.shot .l.s{width:55%}.shot .l.h{height:12px;width:40%;background:#2b2b30}
+.shot .card{border:1px solid #e3e3e6;border-radius:6px;background:#fff;padding:6px;display:flex;gap:6px;align-items:center}
+.shot .card i{width:18px;height:18px;border-radius:4px;background:#e8e8ec;flex:none}
+.shot .cta{margin-top:auto;height:18px;border-radius:5px;background:#1f6f3f}
+.pin{position:absolute;width:18px;height:18px;border-radius:50% 50% 50% 0;background:var(--brand);color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.fm{display:flex;align-items:center;gap:6px;padding:6px 8px;font-size:12px;line-height:16px;border-top:1px solid var(--border)}
+.fm b{font-weight:500;flex:1}
+.link{color:var(--muted-foreground);text-decoration:underline;text-underline-offset:2px}
+.up{border-top:1px solid var(--border)}
+.ui{display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:13px;line-height:18px;color:var(--muted-foreground)}
+.ui:hover{background:var(--surface-hover)}
+.ui .k{font-size:11px;color:var(--faint-foreground);width:16px}
+.ui .a{margin-left:auto;font-size:12px}
+.ok{color:var(--success)}
+.ask{display:flex;gap:6px;padding:8px 12px;border-top:1px solid var(--border)}
+.ask input{flex:1;border:1px solid var(--input);border-radius:var(--radius);padding:4px 8px;font:inherit;font-size:13px;background:var(--surface);color:var(--foreground)}
+@media (max-width:900px){.side,.props{display:none}.page{margin:0;border-radius:0}.main{padding:16px}}
+@media (max-width:520px){.frames{grid-template-columns:1fr}.kh .prog .bar{display:none}}
+</style></head><body><div class="app">
+ <nav class="side" data-name="Multica sidebar">
+  <div class="ws"><i></i>Composable OS</div>
+  <div class="nav">Inbox</div><div class="nav">My issues</div><div class="nav on">Gym</div><div class="nav">Tradies</div><div class="nav">Platform</div><div class="nav">Chat</div>
+ </nav>
+ <div class="page">
+  <main class="main">
+   <div class="crumb">Gym · COS-142</div>
+   <h1 data-name="issue title">Class booking: members pick a class and a spot</h1>
+   <p class="desc">Members book a class from the timetable and choose where they stand. Waitlist when full.</p>
+   <div class="act"><span class="av">C</span><b style="color:var(--foreground);font-weight:500">Clarifier</b> opened an interview · 4 min ago</div>
+<section class="kim" data-name="kim embed">
+ <header class="kh"><span class="t" data-name="interview title">Interview · Class booking</span>
+  <span class="prog" data-name="progress"><span class="bar"><i style="width:44%"></i></span>4 of 9</span>
+  <button class="btn s" style="padding:2px 8px;font-size:12px" data-name="accept all recommended">Accept 5 recommended</button>
+  <button class="ghost" data-name="enlarge">Enlarge</button></header>
+ <div class="up" style="border-top:0" data-name="question list">
+  <div class="ui"><span class="k">1</span><span class="ok">✓</span>Book from where? · Timetable and class page<span class="a">Change</span></div>
+  <div class="ui"><span class="k">4</span><span class="ok">✓</span>Who can book for someone else? · Members only<span class="a">Change</span></div>
+ </div>
+ <div class="q" style="border-top:1px solid var(--border);background:var(--page-canvas)" data-name="current question, open">
+  <div class="row" style="margin-bottom:6px"><span class="k note" style="width:16px">5</span><span class="qp" style="margin:0">Which layout should members see first?</span></div>
+  <div class="frames" data-name="FigCraft frames">
+ <div class="fr sel" data-name="frame Option A, timetable first">
+  <div class="shot"><div class="l h"></div><div class="l s"></div>
+   <div class="card"><i></i><div style="flex:1"><div class="l" style="width:70%"></div></div></div>
+   <div class="card"><i></i><div style="flex:1"><div class="l" style="width:50%"></div></div></div>
+   <div class="cta"></div><span class="pin" style="left:62%;top:38%">1</span></div>
+  <div class="fm"><span class="radio" style="border:4px solid var(--foreground)"></span><b>A · Timetable first</b><span class="rec" style="margin-left:0">Recommended</span><span class="note">1 comment</span></div>
+ </div>
+ <div class="fr" data-name="frame Option B, spot map first">
+  <div class="shot"><div class="l h"></div>
+   <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:4px">
+    <i style="height:14px;border-radius:3px;background:#1f6f3f"></i><i style="height:14px;border-radius:3px;background:#e3e3e6"></i><i style="height:14px;border-radius:3px;background:#e3e3e6"></i><i style="height:14px;border-radius:3px;background:#1f6f3f"></i><i style="height:14px;border-radius:3px;background:#e3e3e6"></i>
+    <i style="height:14px;border-radius:3px;background:#e3e3e6"></i><i style="height:14px;border-radius:3px;background:#e3e3e6"></i><i style="height:14px;border-radius:3px;background:#1f6f3f"></i><i style="height:14px;border-radius:3px;background:#e3e3e6"></i><i style="height:14px;border-radius:3px;background:#e3e3e6"></i></div>
+   <div class="l s"></div><div class="cta"></div></div>
+  <div class="fm"><span class="radio"></span><b>B · Spot map first</b></div>
+ </div>
+</div>
+
+  <div class="row"><span class="note" data-name="why recommended">Why: most members book by time, not by spot.</span><span class="sp"></span><button class="ghost" data-name="comment mode">Comment</button><button class="btn p" data-name="answer button">Answer</button></div>
+ </div>
+ <div class="up" data-name="open questions">
+  <div class="ui"><span class="k">6</span>Waitlist: how is a freed spot offered?<span class="rec" style="margin-left:auto">Recommended set</span></div>
+  <div class="ui"><span class="k">7</span>Cancel cut-off before class?<span class="rec" style="margin-left:auto">Recommended set</span></div>
+  <div class="ui"><span class="k">8</span>Show who else is booked?<span class="a">Open</span></div>
+  <div class="ui"><span class="k">9</span>Phone: booking from the lock-screen reminder?<span class="a">Open</span></div>
+ </div>
+ <div class="ask" data-name="chat box"><input placeholder="Ask about this interview, or add a note…"><button class="btn s">Send</button></div>
+</section>
+   <div class="act"><span class="av">T</span>Tim answered 2 questions · just now</div>
+  </main>
+  <aside class="props" data-name="issue properties">
+   <div class="prop">Status <b><span class="chip"><span class="dot"></span>Clarify</span></b></div>
+   <div class="prop">Assignee <b>Clarifier</b></div>
+   <div class="prop">Product <b>Gym</b></div>
+   <div class="prop">Interview open <b>Yes</b></div>
+  </aside>
+ </div>
+</div>
+</body></html>

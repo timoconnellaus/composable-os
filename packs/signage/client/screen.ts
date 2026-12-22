@@ -81,6 +81,8 @@ export interface ScreenInfo {
   offline?: boolean;
   /** The timer's sound is off. */
   muted?: boolean;
+  /** The page's copies of the library's pictures its slides name, by id (issue #851). */
+  pictures?: ReadonlyMap<string, string>;
   /** The TV's own focus (the home tile, the setup row), for Signage's own views. */
   focus?: { homeIndex: number; setupRow: number };
 }

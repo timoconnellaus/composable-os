@@ -10,7 +10,7 @@
     "./options": "./src/runtime/options.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "node ../../scripts/gatekeeper-configurator-frames.mjs --check && vitest run"
   },
   "devDependencies": {

@@ -35,7 +35,8 @@ is Ghetto Movement. Courses ([stage 42](../roadmap.md)) builds on this stage.
 
 Follow-ups since, each in its own "As built" section below: AI publish requests (PR #191), fast
 logging on a phone (PR #377), past sessions in the app (PR #389), a safe, repeatable import
-(PR #391), the coach role and class types for a member's client (PR #392).
+(PR #391), the coach role and class types for a member's client (PR #392), programs as data with no
+text form (owner, 2026-12-09; PR #855).
 
 ## Goal
 
@@ -400,3 +401,40 @@ Branch `feat/programs-fast-logging`; no migration, no new ADR number (ADRs 0414 
   extension's delete for staff is `destructive` and the policy is not this step's to loosen.
   What waits to be saved lives in memory: closing the app before it is sent loses it, and the
   app is told (`useUnsavedSets`) so it can say so.
+
+## As built: programs are data, with no text form (2026-12-09)
+The owner, on the Programs screen's numbered text editor (the shorthand with its parsed view beside
+it): "This is a legacy quirk. We don't need programs represented as text. It's just data in the DB -
+and getting it in there can be done with claude outside of the product through the MCP." ADR 0448,
+amended 2026-12-09; no migration, no new ADR number. Every decision above is kept as it was; what
+changed:
+- **Removed:** the shorthand (`readProgramText` and `readTarget` in `authoring.ts`, and its
+  export), `x.programs.importText` (the "Step 6" text import and the "safe, repeatable import"'s
+  tool), the builder's "Paste a program" box and the hooks' `useImportText`, and
+  `cos programs import` with its folder format (exercises.csv, classtypes.csv, programs/*.txt,
+  training.csv), its tests and `docs/importing.md`'s Programs section. Criterion 8's "pasted
+  shorthand becomes structured targets" is replaced by the next point.
+- **Added:** `x.programs.programSave` (staff, `write`): a whole program as data
+  (`packs/programs/program-data.ts`, `PROGRAM_DATA`): title, kind, theme, guidance, weeks of
+  sessions (name, day 1 to 7, focus, warm-up words and exercises), blocks (label, rounds, rounds as
+  written), items (labels as written), exercises for everyone and up to five levels (one exercise,
+  or two or three together or as alternatives), sets (reps and a range, load, tempo, rest; time;
+  holds), the coach's words per exercise, and notes for coaches or for members. Exercises by bank id
+  or exact bank name, never guessed; `dryRun`; `key` with `importText`'s rule (one program per
+  key, updated, unchanged or a conflict left alone); `programId` to change one. And
+  `x.programs.programGet` (staff, `read`): the same data back, with the exercises' names.
+- **Added to the layout:** a block's `roundsText` ("Approx 4-7 rounds"), optional, shown to
+  members; the builder edits it beside Rounds and the session blocks (web and native) show it.
+- **Kept:** the draft from a brief (`draft.ts`), and the past-session shape (`source: import`,
+  written only by the door now; its rules proved in `apps/app/test/import-door.test.ts`).
+- **Not kept:** the exercise bank, class types and past training as CSV. An agent makes bank
+  exercises and class types with `record.create` while loading programs; past training has no
+  source anyone has named, and comes back as its own piece when a gym asks.
+- **The way in:** `skills/import-programs`, rewritten: an agent reads the gym's documents, checks
+  the bank and class types, saves each program with a key (a dry run, then for real), reads it back
+  against the document, and a person publishes and assigns.
+- **The demo gym** (`products/gym/demo/training.ts`) saves its programs as data with
+  `programSave`.
+- **Proof:** `packs/programs/test/program-save.test.ts`, `packs/programs/test/draft.test.ts`,
+  `apps/runner/test/programs-authoring.test.ts`, `apps/runner/test/programs-coach.test.ts` (the
+  coach role holds neither operation), `apps/app/test/import-door.test.ts`.

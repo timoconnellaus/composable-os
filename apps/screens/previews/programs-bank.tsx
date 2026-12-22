@@ -12,14 +12,22 @@ const programs = createProgramsHooks(
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
     "record.list": bankPage,
     "access.mine": staffAccess,
+    // How many programs use each: a sample count, the same few for every exercise.
+    "x.programs.bankUsage": (input: unknown) => ({
+      usage: ((input as { exerciseIds?: string[] }).exerciseIds ?? []).map((exerciseId, i) => ({
+        exerciseId,
+        programs: [14, 6, 9, 5, 11, 7, 4, 16][i % 8] ?? 0,
+      })),
+      capped: false,
+    }),
   }),
 );
 
-export const width = 880;
+export const width = 1280;
 
 export default function Preview() {
   return <ExerciseBank programs={programs} />;
 }
 
-/** The picture shows one exercise opened for editing, with its easier and harder versions. */
+/** The picture shows one exercise open, with its cues, details and easier and harder versions. */
 export const click = "Chest-to-wall handstand";

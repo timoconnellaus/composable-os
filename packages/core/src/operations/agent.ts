@@ -1,7 +1,7 @@
 // agent.* and agentProfile.* operations (ADR 0344): the person's and the assistant's handle on
 // agents. In code they are jobs. `agent.start` checks the grant in code (never wider than the
-// starter), asks the judge whether it fits the brief, and queues the job; the AgentJob object does
-// the work and reports through `agent.report`. People can stop an agent, not chat with it.
+// starter), asks the judge whether it fits the brief, and queues the job; its slices on the queue
+// (the app's job.ts, run by the worker process) do the work and report through `agent.report`. People can stop an agent, not chat with it.
 
 import { a2uiPartSchema, prepareCard } from "@composable-os/agent-a2ui";
 import { type JobBudget, ordinal } from "@composable-os/agent-core";
@@ -690,8 +690,8 @@ export const agentProgress = defineOperation({
 export const agentReport = defineOperation({
   name: "agent.report",
   description:
-    "Internal: the AgentJob object's bookkeeping, as its person. What it has used, and how it " +
-    "ended. Returns the job's state, which may be stopped. Refused for anything but that object.",
+    "Internal: the agent's own bookkeeping, as its person. What it has used, and how it " +
+    "ended. Returns the job's state, which may be stopped. Refused for anything but the agent.",
   input: z.object({
     jobId,
     steps: z.number().int().min(0),

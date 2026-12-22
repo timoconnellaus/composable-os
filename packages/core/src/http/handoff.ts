@@ -1,5 +1,5 @@
 // Native staff sign-in through the system browser (ADR 0455), for staff whose sign-in is
-// browser-based (Google, Cloudflare Access). The app makes a PKCE verifier and opens
+// browser-based (Google). The app makes a PKCE verifier and opens
 // /native/staff-sign-in with its S256 challenge in the system browser; signed in there, the
 // host hands back a one-time code on the app's own redirect address; the app exchanges the code
 // with the verifier for a device session (`issueDeviceSession`).

@@ -1,0 +1,9 @@
+{
+  "secrets": [
+    {
+      "name": "API_KEY",
+      "required": true,
+      "description": "The fixture service's API key"
+    }
+  ]
+}

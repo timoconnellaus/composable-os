@@ -42,9 +42,12 @@ export function setsLine(sets: readonly SetTarget[]): string {
     if (set.kind === "reps")
       parts.push(set.repsMax ? `${set.reps}–${set.repsMax} reps` : `${set.reps} reps`);
     else if (set.kind === "time") parts.push(`${set.seconds} sec`);
+    else if (set.kind === "distance") parts.push(`${set.metres} m`);
+    else if (set.kind === "max") parts.push(set.of === "time" ? "max time" : "max reps");
     else
       parts.push(set.holds ? `${set.holds} × ${set.seconds} sec hold` : `${set.seconds} sec hold`);
     if (set.load) parts[0] = `${parts[0]} @ ${set.load} kg`;
+    else if (set.percent) parts[0] = `${parts[0]} @ ${set.percent}%`;
     if (set.rest) parts.push(`rest ${set.rest} sec`);
     return parts.join(", ");
   };
@@ -190,6 +193,17 @@ function laneLevel(l: Level, name: (id: string) => string): LaneLevel {
 
 export function laneMovement(item: Item, name: (id: string) => string): LaneMovement {
   const ex = (p: Prescription) => laneExercise(p, name);
+  // A progression is shown once resolved for the wall (`resolveProgressions`, every level it
+  // covers); one not resolved has nothing to draw.
+  if (item.kind === "progression")
+    return {
+      label: item.label,
+      name: item.name ?? "",
+      kind: "all",
+      everyone: [],
+      levels: [],
+      notes: [],
+    };
   if (item.kind === "all")
     return {
       label: item.label,

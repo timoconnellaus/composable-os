@@ -1,0 +1,14 @@
+{
+  "name": "ui-party-card",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "party-card.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

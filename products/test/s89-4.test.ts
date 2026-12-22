@@ -850,7 +850,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
     },
     titleDefault: {
       from: ["job"],
-      suffix: "visit",
+      suffix: " visit",
     },
     titleField: "title",
     unique: [
@@ -1001,7 +1001,8 @@ function canonical(value: unknown, keepOrder = false): unknown {
 
 /** An object without its mark and without its fields' words (labels and descriptions). */
 function behaviour(object: Obj) {
-  const { archetype: _mark, ...rest } = object;
+  // The live mark (stage 74) only names the fields a write announces; no behaviour.
+  const { archetype: _mark, live: _live, ...rest } = object;
   const fields = Object.fromEntries(
     Object.entries(rest.fields ?? {}).map(([name, f]) => {
       const { label: _l, description: _d, ...spec } = f as Obj;
