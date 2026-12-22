@@ -50,7 +50,10 @@ export interface TextBlank {
 }
 
 /** The shipped, active packs' declarations, by extension id. */
-async function declarations(db: Db, extension?: string): Promise<Map<string, MessageBlanksManifest>> {
+async function declarations(
+  db: Db,
+  extension?: string,
+): Promise<Map<string, MessageBlanksManifest>> {
   let query = db
     .selectFrom("core_extensions")
     .select(["id", sql<unknown>`manifest -> 'messageBlanks'`.as("messageBlanks")])
@@ -173,9 +176,12 @@ export async function textBlanks(
   if (!declared) return [];
   const customerField = definition.customer?.field;
   if (!(await belongsTo(reader.db, get, about, record, declared, customerField, personId))) {
-    throw new ConflictError("This record is not this person's, so a text about it cannot go to them", {
-      refusal: { code: "missing_detail", detail: "the record is not this person's" },
-    });
+    throw new ConflictError(
+      "This record is not this person's, so a text about it cannot go to them",
+      {
+        refusal: { code: "missing_detail", detail: "the record is not this person's" },
+      },
+    );
   }
   const group = declared.label ?? definition.label;
   const blanks: TextBlank[] = [];

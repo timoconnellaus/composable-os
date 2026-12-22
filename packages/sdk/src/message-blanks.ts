@@ -97,10 +97,7 @@ interface CheckManifest {
   objects: Record<
     string,
     {
-      fields: Record<
-        string,
-        { type: string; to?: string | undefined; many?: boolean | undefined }
-      >;
+      fields: Record<string, { type: string; to?: string | undefined; many?: boolean | undefined }>;
       customer?: { field: string } | undefined;
       parties?: { roles: readonly { value: string }[] } | undefined;
     }
@@ -143,7 +140,8 @@ export function messageBlankIssues(manifest: CheckManifest): { path: string; mes
       } else {
         const last = person.split(".").at(-1) as string;
         const holder = person.includes(".") ? undefined : object.fields[last];
-        if (holder?.many) contract(`${base}.person`, `"${person}" must be a relation to one person`);
+        if (holder?.many)
+          contract(`${base}.person`, `"${person}" must be a relation to one person`);
       }
     }
     const roles = new Set((object.parties?.roles ?? []).map((role) => role.value));
@@ -156,7 +154,10 @@ export function messageBlankIssues(manifest: CheckManifest): { path: string; mes
     for (const [name, blank] of Object.entries(declared.blanks)) {
       const at = `${base}.blanks.${name}`;
       if (!LABEL.test(blank.label.trim())) {
-        contract(`${at}.label`, "A label is letters and spaces, at most 40, starting with a letter");
+        contract(
+          `${at}.label`,
+          "A label is letters and spaces, at most 40, starting with a letter",
+        );
       }
       const key = messageBlankKey(blank.label);
       if ((HOST_TEXT_DETAILS as readonly string[]).includes(key)) {

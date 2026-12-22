@@ -77,9 +77,9 @@ describe("the declaration", () => {
   });
 
   it("refuses an object that is not the pack's", () => {
-    expect(issuesOf({ person: { blanks: { n: { label: "Name", field: "displayName" } } } })).toEqual(
-      ['messageBlanks.person: "person" is not an object of this extension'],
-    );
+    expect(
+      issuesOf({ person: { blanks: { n: { label: "Name", field: "displayName" } } } }),
+    ).toEqual(['messageBlanks.person: "person" is not an object of this extension']);
   });
 
   const blank = (spec: Record<string, unknown>) =>
