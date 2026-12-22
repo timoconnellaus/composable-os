@@ -674,7 +674,10 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   `<pack>.<object>` with an optional saved view, or a core page from `CORE_PAGES`), each role's
   menu by role key, where each pack's settings and set-up lists sit, how a pack's suggested place
   key maps onto its places (`absorbs`), and the order and labels of record-page tab keys
-  (`recordTabs`). A menu may group its places into slices (`slices`, `landing`, `across`; stage 86,
+  (`recordTabs`). It may name the host's own pages its kind of business does not have
+  (`without`, [ADR 1440](adr/1440-a-product-leaves-out-a-host-page.md): the gym's Suggested
+  contacts), which the menu puts in no place and the command palette does not offer;
+  `places.mine` returns their addresses in `leftOut`. A menu may group its places into slices (`slices`, `landing`, `across`; stage 86,
   ADR 1080), which `places.mine` gives each person and the staff app's frame shows as links across
   the top (`apps/app/src/components/frame/slice-frame.tsx`). `gym` (an owner's 19 places in eight
   slices, a coach's 6) and `crm` (no slices) ship; [the products
@@ -4206,7 +4209,7 @@ search; Installed features: Settings, all in Settings â†’ Platform). Settings â†
 product's too ([ADR 1430](adr/1430-settings-platform-pages-from-the-product.md)): its 13 pages are
 written once (`PLATFORM_PAGES` in `products/src/platform-pages.ts`), a menu names the ones it shows
 (`menu.platform`; left out, all of them), `places.mine` gives them to an admin (`platform`) with
-the addresses a product leaves out (`platformLeftOut`, which search does not offer), and the
+the addresses a product leaves out (`leftOut`, which search does not offer; one list with the pages of ADR 1440), and the
 settings page draws that answer. A page left out is hidden, never forbidden. The fixed-role shell draws the
 same places (`PlacesSidebar`, step 12): a coach's are the preset's coach menu, each holding only
 what the role may open and no record list, and the route guard opens only the routes its places

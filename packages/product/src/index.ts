@@ -171,6 +171,8 @@ export interface ClientMenu {
   absorbs?: Record<string, string>;
   settings?: Record<string, { packs?: string[]; lists?: string[] }>;
   leaves?: string[];
+  /** The host's own pages this kind of business does not have, by core page id (ADR 1440). */
+  without?: string[];
   recordTabs?: Record<string, { key: string; label: string }[]>;
 }
 
