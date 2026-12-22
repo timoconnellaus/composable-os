@@ -272,6 +272,12 @@ describe("the committed roles file", () => {
       // ack.mine and ack.confirm.
       "x.knowledge.confirm",
       "x.knowledge.toRead",
+      // Stock's holder tools (stage 105): every staff account's, in person, each answering only
+      // for a stock place the caller holds (a tradie and their van).
+      "x.stockkeeping.countMine",
+      "x.stockkeeping.myPlaces",
+      "x.stockkeeping.myStockAt",
+      "x.stockkeeping.myStocktake",
       "x.ticketing.checkIn",
       "x.ticketing.undoCheckIn",
     ]);

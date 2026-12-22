@@ -1,0 +1,12 @@
+{
+  "name": "stockkeeping-stock",
+  "pack": "stockkeeping",
+  "skin": "web",
+  "operations": ["x.stockkeeping.stockList", "stock.opening", "stock.adjust"],
+  "files": ["stock.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-empty-state", "ui-field", "ui-input", "ui-item-sheet", "ui-queue"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-stockkeeping": "*"
+  }
+}

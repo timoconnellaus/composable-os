@@ -61,6 +61,11 @@ export interface MovementInput {
   unitCost?: number | null | undefined;
   /** The movement's id, when the caller needs it (default a new stm_ id). */
   id?: string;
+  /**
+   * The place it is at (stage 105): a record's id of the object the stock object names as its
+   * places. Left out, the one default place (`STOCK_PLACE`).
+   */
+  place?: string;
 }
 
 /**
@@ -97,7 +102,7 @@ export function movementStatements(
           id,
           input.object,
           input.record,
-          STOCK_PLACE,
+          input.place ?? STOCK_PLACE,
           input.quantity,
           input.kind,
           input.source.type,
@@ -169,6 +174,29 @@ export function backfillStockCounters(input: {
     `INSERT INTO core_capacity (object_type, record_id, places, updated_at) SELECT CAST(? AS text), t.id, 0, ${at} FROM ${input.table} t WHERE true ON CONFLICT (object_type, record_id) DO NOTHING`,
     [input.object, input.now],
   );
+}
+
+/** One place's stock of a record: how many it holds (the ledger's sum there, migration 1960). */
+export interface StockLevel {
+  place: string;
+  onHand: number;
+}
+
+/** How many of a record each place holds, places that hold none left out, by place. */
+export async function readStockLevels(
+  db: Kysely<CoreDatabase>,
+  object: string,
+  record: string,
+): Promise<StockLevel[]> {
+  const rows = await db
+    .selectFrom("core_stock_level")
+    .select(["place", "on_hand"])
+    .where("object_type", "=", object)
+    .where("record_id", "=", record)
+    .where("on_hand", "<>", 0)
+    .orderBy("place")
+    .execute();
+  return rows.map((row) => ({ place: row.place, onHand: Number(row.on_hand) }));
 }
 
 /** A record's numbers, read from its counter: on hand, held and available. */

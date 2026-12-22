@@ -535,6 +535,12 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
         // decide what is the caller's.
         "x.knowledge.confirm",
         "x.knowledge.toRead",
+        // Stock's holder tools (stage 105): every staff account's, in person, each answering only
+        // for a stock place the caller holds (a tradie and their van).
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
       ]);
       // And its own Today (stage 60, ADR 0874): each item gated by what the account could
       // already call.

@@ -1,6 +1,6 @@
 // The hand-ported triggers and views (stage 67 step 3): every trigger and view of the SQLite
 // schema at the switch is in the Postgres baseline by name, or is REPLACED by what does its work
-// there, which is checked;
+// there, which is checked; the only others are those a migration ADDED since, each listed;
 // every rule code a SQLite trigger raises (RAISE(ABORT, '…')) is raised by a ported one; every write
 // guard stores nothing when what was read still holds and raises its code when it moved; and a
 // sample of each area's rules raise their codes as SQLite did.
@@ -35,6 +35,16 @@ const REPLACED: Record<string, string> = {
   core_published_text_ai: "core_published_text.words",
   core_published_text_ad: "core_published_text.words",
   core_published_text_au: "core_published_text.words",
+};
+
+/**
+ * What migrations added after the switch, which SQLite never had: each trigger function and each
+ * rule code, listed here so that nothing else slips in. Migration 1960 (stage 105): a stock
+ * level kept by the ledger, and refused to anything else.
+ */
+const ADDED = {
+  functions: ["core_stock_level_guard", "core_stock_level_move"],
+  codes: ["core_stock_level_derived", "core_stock_place_short"],
 };
 
 const pool = testPool(2);
@@ -112,9 +122,11 @@ describe("the port is whole", () => {
       }
     }
     expect(wrong).toEqual([]);
-    expect([...byFunction.keys()]).toEqual([]);
+    expect([...byFunction.keys()].sort()).toEqual(ADDED.functions);
     expect(Object.keys(REPLACED).every((name) => sqlite.triggers.has(name))).toBe(true);
-    expect(found.length).toBe(sqlite.triggers.size - Object.keys(REPLACED).length);
+    expect(found.length).toBe(
+      sqlite.triggers.size - Object.keys(REPLACED).length + ADDED.functions.length,
+    );
   });
 
   it("has every SQLite view by name, and no other", async () => {
@@ -137,7 +149,7 @@ describe("the port is whole", () => {
       }
     }
     expect([...sqliteCodes].filter((code) => !portedCodes.has(code)).sort()).toEqual([]);
-    expect([...portedCodes].filter((code) => !sqliteCodes.has(code)).sort()).toEqual([]);
+    expect([...portedCodes].filter((code) => !sqliteCodes.has(code)).sort()).toEqual(ADDED.codes);
   });
 });
 

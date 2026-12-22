@@ -8,6 +8,7 @@ export * from "./errors.ts";
 export * from "./hooks.ts";
 export * from "./live.ts";
 export * from "./notes.ts";
+export * from "./outbox.ts";
 export * from "./owner.ts";
 export * from "./screens.ts";
 export * from "./session.ts";
