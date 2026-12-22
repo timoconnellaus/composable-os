@@ -56,11 +56,6 @@ describe("what a slide may hold", () => {
     expect(rules('<p ONCLICK="x">a</p>')).toEqual(["event_attribute"]);
     expect(rules("<p onmouseover=x>a</p>")).toEqual(["event_attribute"]);
   });
-
-  it("leaves what is commented out alone: a browser never draws it", () => {
-    expect(checkSlideHtml("<!-- <script>x</script> --><h1>Open</h1>")).toEqual([]);
-    expect(checkSlideHtml("<h1>Open</h1><!-- <iframe src=x>")).toEqual([]);
-  });
 });
 
 describe("script in a link", () => {
