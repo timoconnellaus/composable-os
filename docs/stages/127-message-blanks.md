@@ -19,7 +19,9 @@ pack); stage [36](36-inbox.md) ("Free merge fields", weighed and rejected) and s
 
 Status: **draft, not agreed (2026-12-22)**. A design written in a cloud session for the owner to
 read. No interview has been held and nothing here is decided. It asks the owner eight questions
-(at the end), each with a recommended answer. Nothing is built, and nothing may be built from it
+(at the end). Their recommended answers are the **working defaults** the rest of this draft is
+written to (recorded 2026-12-22 so that review can go on); they are not the owner's decisions, and
+he can change any of them. Nothing is built, and nothing may be built from it
 until the status says "spec agreed". ADR 1470 is kept for the decision and is written when the
 owner agrees; `CONTEXT.md` and `docs/architecture.md` change then too.
 
@@ -421,7 +423,8 @@ for this stage's decision.
 
 ## Questions for the owner
 
-Each has the answer this draft assumes. Any of them can change without redoing the rest.
+Each has the answer this draft assumes, taken as a working default on 2026-12-22. None is the
+owner's decision until he gives it. Any of them can change without redoing the rest.
 
 1. **Is this what "message blanks a pack declares" means?** This draft reads it as: the places in
    a message that fill themselves in (a name, a day, an address), declared by the pack that owns
@@ -439,7 +442,8 @@ Each has the answer this draft assumes. Any of them can change without redoing t
 5. **Who may change the words?** *Recommended: a human admin only*, as with the routine email
    switches. An AI may suggest words and a person saves them.
 6. **May a business reword routine messages too** (a booking's confirmation)? *Recommended: later,
-   as its own step, and yes.* The same store, editor and checks would do it, and ADR 0590 would be
+   as its own step, and yes.* Working default: it is left out of this stage and of its build
+   order, and routine messages keep the pack's words, because it would change ADR 0590. The same store, editor and checks would do it, and ADR 0590 would be
    amended: its guarantee would become "words a human admin wrote from declared blanks" where it
    is "the pack's words" today. Texts are left out of tonight's work either way.
 7. **May a business offer one of its own fields as a blank?** *Recommended: no, for now.* It is the
