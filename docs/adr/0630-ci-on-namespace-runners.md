@@ -138,6 +138,18 @@ shards still run on 4-vCPU GitHub runners.
   "The cache volume, and who may write it" above is history; the pnpm store was never on it.
   The volume itself is removed on the profile in the Namespace account, by the owner.
 
+## Note (2026-12-22, the runner's unit tests when the fast lane is GitHub's runners)
+- With `CI_FAST_RUNNER` set to `ubuntu-latest`, the runner's three unit shards (three files at
+  once) ran their tests about three times as slowly as on the profile, and five tests passed the
+  20 second limit on a pull request that did not touch them (run 51017090909 against run
+  51012759067 on the profile: 4.6 s became 20.0 s, 7.7 s became 20.0 s, 11.0 s became 20.0 s; a
+  shard of the main suite took 865 s where the whole of one took 332 s).
+- So the "What changed" job, which picks the lanes, also picks the runner's layout: on the
+  profile three shards of three files at once, as before; on any other fast lane five shards of
+  two files at once (`COS_RUNNER_SHARDS`, read by `scripts/ci-unit-shards.mjs`, and
+  `COS_POSTGRES_WORKERS` for those shards). No test's limit changed, and the required checks keep
+  their names. Deleting the variable goes back to three with no commit.
+
 ## Note (2026-12-07, ADR 1170)
 - Pull requests and pushes to `main` run a quick check (lint, typecheck, the unit tests the change
   reaches); the full suite this ADR measured runs nightly and before a release
