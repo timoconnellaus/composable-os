@@ -130,7 +130,7 @@ Declared as `agree: readonly AgreeSpec[]` on an object. Declared by: no shipped 
 
 Events in the customer's private calendar feed (see CalendarEntrySpec, ADR 0891): the record's start, end, public title and place as paths the customer may read, and the states in which it shows. The host reads them as the customer, through the visibility seam, and shows a live dependant's to their guardian. Only shipped extensions may declare it.
 
-Declared as `calendarEntry: CalendarEntrySpec` on an object. Declared by: no shipped pack.
+Declared as `calendarEntry: CalendarEntrySpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`ticketing.ticket`](/packs/ticketing/data-model/).
 
 ## intake
 
