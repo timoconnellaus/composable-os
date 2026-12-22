@@ -2,12 +2,22 @@
 // each class slot of each week takes the next, by the calendar.
 import { describe, expect, it } from "vitest";
 import type { Layout } from "../layout.ts";
-import { classSessionCounts, type SeriesShape, turnSlots, weeksInTurn } from "../timetable.ts";
+import {
+  classSessionCounts,
+  type SeriesShape,
+  turnNumbers,
+  turnNumbersOf,
+  turnNumbersText,
+  weeksInTurn,
+} from "../timetable.ts";
 
 const session = (name: string) => ({ name, blocks: [] });
 const layout = (...names: string[]): Layout => ({ weeks: [{ sessions: names.map(session) }] });
-const names = (l: Layout, slots: number) =>
-  weeksInTurn(l, slots).map((w) => w.sessions.map((s) => s.name));
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+const names = (l: Layout, slots: number | number[]) =>
+  weeksInTurn(l, typeof slots === "number" ? upTo(slots) : slots).map((w) =>
+    w.sessions.map((s) => s.name),
+  );
 
 const weekly = (id: string, weekday: string, sessionNumber: number | null): SeriesShape => ({
   id,
@@ -67,9 +77,30 @@ describe("sessions run in turn", () => {
       weekly("s4", "sat", 3),
       { ...weekly("s5", "sun", 4), state: "ended" },
     ];
-    expect(turnSlots(series)).toBe(3);
-    expect(turnSlots([weekly("s1", "mon", null)])).toBe(1);
-    expect(turnSlots([])).toBe(1);
+    expect(turnNumbers(series)).toEqual([1, 2, 3]);
+    expect(turnNumbers([weekly("s1", "mon", null)])).toEqual([1]);
+    expect(turnNumbers([])).toEqual([1]);
+    expect(turnNumbersOf(turnNumbersText([1, 3]))).toEqual([1, 3]);
+    expect(turnNumbersOf("")).toBeNull();
+    expect(turnNumbersOf(null)).toBeNull();
+  });
+
+  it("a number no class names is not a slot: no session is dealt where no class runs", () => {
+    // Classes name 1 and 3 (2 ended): two slots, and number 2 holds the session before it.
+    const series = [
+      weekly("s1", "tue", 1),
+      { ...weekly("s2", "thu", 2), state: "ended" },
+      weekly("s3", "sat", 3),
+    ];
+    expect(turnNumbers(series)).toEqual([1, 3]);
+    expect(names(layout("A", "B", "C"), [1, 3])).toEqual([
+      ["A", "A", "B"],
+      ["C", "C", "A"],
+      ["B", "B", "C"],
+    ]);
+    // What the classes run, week by week, is the list in order with none missed.
+    const run = names(layout("A", "B", "C"), [1, 3]).flatMap((w) => [w[0], w[2]]);
+    expect(run).toEqual(["A", "B", "C", "A", "B", "C"]);
   });
 
   it("goes by the calendar: every class of a slot runs that slot's session of the week", () => {

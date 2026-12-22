@@ -581,6 +581,10 @@ export default defineExtension({
         sameSession: { type: "boolean", label: "Same session every day", readOnly: true },
         // The program's "Sessions run in turn" as it was queued (ADR 1680).
         inTurn: { type: "boolean", label: "Sessions run in turn", readOnly: true },
+        // The session numbers the class type's classes named when it was queued ("1,2,3"): the
+        // slots its sessions were dealt over, kept so a later change to the timetable does not
+        // move the weeks, the end date or a session already run.
+        turnNumbers: { type: "text", label: "Session numbers in turn", readOnly: true },
         // An online program's (stage 93 step 19): its sessions are done in order on any day, and
         // how a person's starting level is set, as the assigned version had it.
         numbered: { type: "boolean", label: "Done in order", readOnly: true },

@@ -198,32 +198,60 @@ export function seriesRuns(
 // --- Sessions run in turn (ADR 1680) -------------------------------------------------------------
 
 /**
- * The class slots a week has: the highest session number a live weekly class of the class type
- * names (1 when none names one). Two classes that name the same number (a morning and an evening
- * class on one day) share a slot, and so run the same session.
+ * The session numbers a class type's live weekly classes name, in order, each once ([1] when none
+ * names one). Each is a slot of the week: two classes that name the same number (a morning and an
+ * evening class on one day) share a slot, and so run the same session. A number no class names
+ * (1 and 3, with 2 ended) is not a slot.
  */
-export function turnSlots(series: readonly Pick<SeriesShape, "sessionNumber" | "state">[]): number {
-  return Math.max(1, ...series.filter((s) => s.state !== "ended").map((s) => sessionNumberOf(s)));
+export function turnNumbers(
+  series: readonly Pick<SeriesShape, "sessionNumber" | "state">[],
+): number[] {
+  const live = series.filter((s) => s.state !== "ended").map((s) => sessionNumberOf(s));
+  const numbers = [...new Set(live)].filter((n) => n >= 1).sort((a, b) => a - b);
+  return numbers.length ? numbers : [1];
+}
+
+/** The numbers a queue entry was dealt over, as it keeps them ("1,2,3"), and read back. */
+export const turnNumbersText = (numbers: readonly number[]) => numbers.join(",");
+export function turnNumbersOf(text: string | null | undefined): number[] | null {
+  const numbers = (text ?? "")
+    .split(",")
+    .map((n) => Number(n))
+    .filter((n) => Number.isInteger(n) && n >= 1);
+  return numbers.length ? numbers : null;
 }
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
 /**
  * A program whose sessions run in turn, as the weeks its classes run: the sessions it writes are
- * one list in order (a repeating week adds none), and each slot of each week takes the next,
- * starting again after the last. It runs the fewest weeks that end on the list's last session
- * (four sessions over three slots: four weeks), so the same program queued again carries on
- * without a break. The turn goes by the calendar: a class that does not run (cancelled, a public
- * holiday) misses its session, and every later date keeps the session it had.
+ * one list in order (a repeating week adds none), and each slot of each week (`numbers`, the
+ * session numbers the classes name) takes the next, starting again after the last. It runs the
+ * fewest weeks that end on the list's last session (four sessions over three slots: four weeks),
+ * so the same program queued again carries on without a break. A number below the highest that
+ * no class names holds the session before it and takes no turn, so no session of the list is
+ * dealt where no class runs. The turn goes by the calendar: a class that does not run (cancelled,
+ * a public holiday) misses its session, and every later date keeps the session it had.
  */
-export function weeksInTurn(layout: Layout, slots: number): Week[] {
+export function weeksInTurn(layout: Layout, numbers: readonly number[]): Week[] {
   const list = layout.weeks.filter((w) => !w.repeat).flatMap((w) => w.sessions);
-  const per = Math.max(1, Math.floor(slots));
+  const used = new Set(numbers.filter((n) => Number.isInteger(n) && n >= 1));
+  if (!used.size) used.add(1);
   if (!list.length) return [];
-  const weeks = list.length / gcd(list.length, per);
-  return Array.from({ length: weeks }, (_, w) => ({
-    sessions: Array.from({ length: per }, (_, n) => list[(w * per + n) % list.length] as Session),
-  }));
+  const highest = Math.max(...used);
+  const weeks = list.length / gcd(list.length, used.size);
+  let turn = 0;
+  return Array.from({ length: weeks }, () => {
+    const sessions: Session[] = [];
+    for (let number = 1; number <= highest; number += 1) {
+      const next = list[turn % list.length] as Session;
+      if (used.has(number)) {
+        sessions.push(next);
+        turn += 1;
+      } else sessions.push(sessions.at(-1) ?? next);
+    }
+    return { sessions };
+  });
 }
 
 // --- Coverage: the sessions the timetable runs (chart F, stage 93 step 20) ------------------------
@@ -242,13 +270,15 @@ export function classSessionCounts(
     layout: Layout;
     sameSession?: boolean;
     inTurn?: boolean;
+    /** The numbers its queue entry was dealt over; left out, the timetable's as it is. */
+    turnNumbers?: readonly number[] | null;
   },
   series: readonly SeriesShape[],
   from: string,
   days = 28,
 ): { week: number; number: number; classes: number }[] {
   const weeks = program.inTurn
-    ? weeksInTurn(program.layout, turnSlots(series))
+    ? weeksInTurn(program.layout, program.turnNumbers ?? turnNumbers(series))
     : weeksAsRun(program.layout);
   const counts = new Map<string, { week: number; number: number; classes: number }>();
   for (let d = 0; d < days; d += 1) {
