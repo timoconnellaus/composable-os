@@ -10,6 +10,7 @@ import {
   crewsOf,
   crewsOfWeek,
   dayBars,
+  workingDaysFrom,
 } from "../client/crews.ts";
 import type { DayVisit, Run, Visit } from "../client/index.ts";
 import extension from "../index.ts";
@@ -274,6 +275,16 @@ describe("the schedule's rows and bars (stage 104 step 7)", () => {
         accounts: ["usr_sam"],
       },
     ]);
+  });
+
+  it("workingDaysFrom skips the weekend and gives each day its hours in the zone", () => {
+    // Thursday 10 December 2026, three days: Thursday, Friday and Monday.
+    const days = workingDaysFrom("2026-12-10", 3, "Australia/Sydney");
+    expect(days.map((d) => d.date)).toEqual(["2026-12-10", "2026-12-11", "2026-12-14"]);
+    expect(days[0]).toMatchObject({
+      starts: "2026-12-09T20:00:00.000Z",
+      ends: "2026-12-10T04:30:00.000Z",
+    });
   });
 
   it("dayBars draws the days of one booking that follow each other as one bar", () => {
