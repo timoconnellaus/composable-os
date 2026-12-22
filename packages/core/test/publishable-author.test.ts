@@ -480,13 +480,13 @@ describe("a publish racing a move out", () => {
         };
         expect(record.values.state).toBe(out);
         expect(await current(object, id)).toBe(0);
-        // The publish that lost is refused by one of exactly two answers, by when the move
-        // committed: before the publish read the record, the record is not publishable
-        // (`not_publishable_state`); between that read and the publish's commit, a conflict, look
-        // again (`moved_meanwhile`). On Postgres both orders happen (CI saw the first, #880, #919).
+        // The publish that lost is refused either way: the move landed before it read the
+        // record (not a state it publishes in), or between its read and its write (a conflict:
+        // look again).
         if (published.status === "rejected") {
-          const reason = (published.reason as { details?: { reason?: unknown } }).details?.reason;
-          expect(["not_publishable_state", "moved_meanwhile"]).toContain(reason);
+          expect(["not_publishable_state", "moved_meanwhile"]).toContain(
+            (published.reason as { details?: { reason?: string } }).details?.reason,
+          );
         }
         const shown = await call("content.list", { object }, outside(PUBLIC));
         expect(JSON.stringify(shown)).not.toContain(id);

@@ -384,9 +384,8 @@ describe("M3: a file whose first row is data", () => {
 
   it("keeps the shape of a saved mapping as a keyed hash, and an admin clears one", async () => {
     const tag = unique("rs").toLowerCase();
-    // The column's name in letters only: unique() ends in the time in base 36 and a counter,
-    // which now and then run to six digits, and a header of six digits is a number, refused as
-    // data (M3; #880).
+    // The column's name holds letters only. `unique` ends in digits, and six of them in a row
+    // make a header look like a row of data (a long number), which the load rightly refuses.
     const column = `Secret column ${tag.replace(/\d/g, (d) => "abcdefghij"[Number(d)] ?? "")}`;
     const file = utf8(`E-mail,Plan,${column}\ns@${tag}.example.com,Gold,x\n`);
     await load(admin, "members", file);

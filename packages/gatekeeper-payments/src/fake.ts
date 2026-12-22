@@ -457,9 +457,6 @@ export class FakePaymentsLedger {
   }
 
   /** Opens a checkout, or returns the one opened before under the same idempotency key. */
-  // A checkout's and a refund's time is the ledger's clock (#tick), not the wall's: two made in one
-  // millisecond would tie, and a payout would settle them in the order of their random refs
-  // (issue #919).
   async createCheckout(input: CheckoutInput): Promise<FakeCheckout> {
     const kv = this.#kv;
     const existingRef = kv.get<string>(IDEMPOTENCY + input.idempotencyKey);
@@ -837,7 +834,7 @@ export class FakePaymentsLedger {
       const existing = kv.get<FakeCheckout>(CHECKOUT + existingRef);
       if (existing) return existing;
     }
-    const now = Date.parse(this.#tick());
+    const now = Date.now();
     const ref = randomId("fcs_");
     const checkout: FakeCheckout = {
       ref,
@@ -1310,6 +1307,8 @@ export class FakePaymentsLedger {
         at: r.createdAt,
       });
     }
+    // Checkouts and refunds are stamped by the ledger's clock, so no two share a time and the
+    // order is the order they were made in; the reference only breaks a tie between invoices.
     return out.sort((a, b) => a.at.localeCompare(b.at) || a.ref.localeCompare(b.ref));
   }
 

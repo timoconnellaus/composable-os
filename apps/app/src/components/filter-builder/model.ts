@@ -183,6 +183,23 @@ function nodeToFilter(object: ObjectDefinition, node: DraftNode): Filter | null 
   return node.mode === "and" ? { and: children } : { or: children };
 }
 
+/** A filter with every group of one member replaced by that member: `{ and: [x] }` is `x`. */
+function plain(filter: Filter | undefined): Filter | undefined {
+  if (!filter || !("and" in filter || "or" in filter)) return filter;
+  const members = ("and" in filter ? filter.and : filter.or).map((f) => plain(f) as Filter);
+  if (members.length === 1) return members[0];
+  return "and" in filter ? { and: members } : { or: members };
+}
+
+/**
+ * Whether two filters select the same records as written: equal once a group of one member is
+ * read as that member. A saved view's single condition and the builder's group around it are the
+ * same, so opening the view does not write its filter back and read the list again.
+ */
+export function sameFilter(a: Filter | undefined, b: Filter | undefined): boolean {
+  return JSON.stringify(plain(a) ?? null) === JSON.stringify(plain(b) ?? null);
+}
+
 /**
  * The filter JSON for a draft tree. Incomplete conditions and empty groups are left out; an
  * entirely empty tree is `undefined` (no filter). Throws if the result fails `filterSchema`,
