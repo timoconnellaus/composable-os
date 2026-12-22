@@ -435,6 +435,33 @@ describe("the job's stages and the host's facts (AC 1)", () => {
   });
 });
 
+describe("a new customer typed in with the job (stage 104 step 3)", () => {
+  it("makes the customer, the job and its site; the same request again makes nothing more; someone on file is refused with who", async () => {
+    const mobile = `0400 ${String(Date.now()).slice(-6, -3)} ${String(Date.now()).slice(-3)}`;
+    const input = {
+      title: "Power point not working",
+      customer: { firstName: unique("Newcust"), mobile },
+      site: { line1: "9 Example Rd", suburb: "Newtown" },
+      requestId: unique("req-newcust-"),
+    };
+    type Out = { jobId: string; siteId: string; existing: boolean };
+    const first = await run<Out>("x.jobs.enquire", input, staff(member));
+    const job = await get(JOB, first.jobId);
+    const site = await get(SITE, first.siteId);
+    expect(job.values.site).toBe(first.siteId);
+    expect(typeof job.values.customer).toBe("string");
+    expect(site.values.customer).toBe(job.values.customer);
+    const again = await run<Out>("x.jobs.enquire", input, staff(member));
+    expect(again).toMatchObject({ jobId: first.jobId, siteId: first.siteId, existing: true });
+    // The same mobile under another request: the host says who, and makes nothing.
+    const refused = await refusal(
+      run("x.jobs.enquire", { ...input, requestId: unique("req-newcust-") }, staff(member)),
+    );
+    expect(refused.code).toBe("conflict");
+    expect(JSON.stringify(refused.details)).toContain(String(job.values.customer));
+  });
+});
+
 describe("visits and their crew (AC 2, 3, 4)", () => {
   // The host joins the job's title and the pack's suffix as they are ("Smith kitchenvisit" before).
   it('a visit booked with no title is named after its job: "Smith kitchen visit"', async () => {

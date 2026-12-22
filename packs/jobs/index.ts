@@ -295,7 +295,10 @@ export default defineExtension({
     // query.sql: what is unbilled, over the rec_* views (one statement). person and
     // organisation: a job's customer and organisation.
     read: ["person", "organisation"],
+    // A new customer typed in with a new job (enquire): made by the host with the job,
+    // after its check for someone already on file.
     operations: [
+      "person.createWith",
       "query.sql",
       "agreement.record.handover",
       "agreement.record.office",

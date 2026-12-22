@@ -168,7 +168,10 @@ roster as everyone's shifts.
 
 1. **Take an enquiry.** `enquire` with a title, the customer and a site (an existing one, or a new
    address), on Trades unless another pipeline is named. A project names the Projects pipeline and
-   no site; its tasks are ordinary tasks linked to the job.
+   no site; its tasks are ordinary tasks linked to the job. The customer is a person on file, or a
+   new one (a first name with a mobile or an email): the host checks for someone already on file
+   and refuses with who (`possible_duplicates`, `person_exists`), and the call is sent again with
+   that person or with `confirmNew`. The office does this on the Schedule's New job form.
 2. **Estimate and accept.** Someone with prices adds estimate lines with `addLine`; when the
    customer agrees, the office calls `recordAcceptance` with how they agreed and the lines they
    accepted, and the job may move to Accepted in the same call.

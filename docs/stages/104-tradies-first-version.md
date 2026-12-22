@@ -147,7 +147,7 @@ missing. A screen counts as done only once it has been used in the running app.
 | The week by crew, the day by crew, the Book sheet and the Move sheet, as blocks | Done | All four have run in the app (`apps/app/e2e/jobs-schedule.spec.ts`: a booking with its undo, a person taken off a visit, a visit moved and the move undone, the booked visit on the Day tab) |
 | The schedule as a place in the office's menu | Done | Schedule is the first tab of Jobs in the staff app, where Rostering is installed too (a screen names the other packs it reads, ADR 1385) |
 | One Schedule page that joins them: the week, "Book a visit" choosing the job and the day, a visit pressed to move it, what was just booked or moved with its undo | Part | Booking a waiting job, undoing it, moving a booked visit and undoing the move all run in the app (`apps/app/e2e/jobs-schedule.spec.ts`). The day by crew is on it behind Week and Day tabs, as drawn, and opens on the day of what was just booked (run in the same journey); the tabs sit above the page's heading, not in it, since the week and the day each draw their own heading, which wants the owner's eye. On a week with nothing booked the button reads "Open Visits to arrange" and opens the same sheet, which is the drawn view's wording and wants the owner's eye |
-| A new customer and job typed in by the office | Not done | `enquire` makes all three and no screen calls it: the pack's client has no hook for it. The designed form (beside the page, with the shared name part) waits on pull request 964 |
+| A new customer and job typed in by the office | Done | New job on the Schedule opens a form beside the page: first name, last name, mobile, address, email, the work, urgent, the type of work and the way it is priced. `enquire` makes the customer with the job and then the site, and the host says when the customer may already be on file and why, so the office picks that person or adds someone new (never someone whose email another person holds). Once added, the booking sheet opens with the new job chosen. Run in the app (`apps/app/e2e/jobs-new-job.spec.ts`: typed in, booked on the week, then a second job for the same customer found on file). Reviewed by an agent that wrote none of it: the findings are fixed and tested. Not on the form yet: a fixed price's amount, and finding a past customer by the mobile as it is typed |
 | The jobs waiting to be booked, where the office picks one | Part | "Book a visit" on the Schedule lists them. The "To arrange" screen of its own is not built |
 | The tradie's day on the phone (`jobs-native-my-day`) | Part | The block is built and pictured. It has never run in a phone app |
 | A Tradies phone app a tradie signs in to | Not done | A client's phone app is made from the template in the product's repository; none exists for Tradies |
@@ -463,8 +463,9 @@ Where the branch stands, for whoever builds next.
      (step 8); a crew follows its people's hours, and the Book sheet says who is not working
      before a visit is booked (`crewDays`); the day by crew on the Schedule behind Week and Day
      tabs; the note after a booking names the business's day, not UTC's. `main` is merged in
-     (the text chat and the Stock pack among it). Draft pull request 1042 exists so the checks
-     run on this branch; it is not to merge yet.
+     (the text chat and the Stock pack among it). All of it merged to `main` by squash as pull request 1042
+     on 2026-12-23, after the review in 2e (merge only; nothing released or deployed). Work
+     carries on from `main` on the same branch, in a new pull request.
   2e. A fresh review of the branch (two agents that wrote none of it, 2026-12-23): nothing
      critical, no hole in who may do what. Fixed and tested: the most hours entries someone
      holds counted days gone by, so changes would have stopped after about a year; the jobs
@@ -475,9 +476,12 @@ Where the branch stands, for whoever builds next.
      Undo takes back only what the booking made; a day's own hours leave appointment-only
      hours alone; changing usual hours writes the new before ending the old. The small ones
      left are issue 1048.
-  3. The new job form typed in by the office. Pull request 964 is on `main`; the shared name
-     part and the rule for a form's fields are in pull request 962, which was open and in
-     conflict with `main` on 2026-12-23. The form is built when 962 is on `main`.
+  3. Built (2026-12-23): the new job form typed in by the office, on the Schedule, with its
+     journey in the app. `enquire` takes a new customer, so Jobs may now ask the host for a person
+     made with a job (`person.createWith`, after the host's check for someone on file) and
+     writes a person no other way; the job is made before its site, so a refused job leaves
+     nothing behind. Every pack screen is
+     handed the host's address rules and lookup (`addresses`).
   4. For the owner to say: whether a tradie moves their own visit from the phone; and where the
      Tradies product definition is written, since the private repository holds no product yet
      (the gym's is still in this one).

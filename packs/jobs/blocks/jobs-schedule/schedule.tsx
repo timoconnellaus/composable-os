@@ -27,6 +27,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "../ui-tabs/tabs.tsx";
 import { BookVisit } from "./book.tsx";
 import { ScheduleDay } from "./day.tsx";
+import { type Addresses, NewJob } from "./new-job.tsx";
 import { ScheduleWeek } from "./week.tsx";
 
 type Jobs = Pick<
@@ -44,7 +45,13 @@ type Jobs = Pick<
   Partial<
     Pick<
       JobsHooks,
-      "useCrews" | "useCrewMembers" | "useBookDays" | "useCrewDays" | "useAssignCrewTeam"
+      // Whoever may take on a job (jobs:manage) is offered New job.
+      | "useCrews"
+      | "useCrewMembers"
+      | "useBookDays"
+      | "useCrewDays"
+      | "useAssignCrewTeam"
+      | "useEnquire"
     >
   >;
 type Rostering = Pick<RosteringHooks, "useMe" | "useWeek" | "usePeople">;
@@ -95,11 +102,14 @@ export function Schedule({
   jobs,
   rostering,
   links,
+  addresses,
 }: {
   jobs: Jobs;
   rostering: Rostering;
   /** The app's links: a job opens on its own page. */
   links?: { record: (object: string, id: string) => string; go: (href: string) => void };
+  /** The host's rules and lookup for an address, for the New job form. */
+  addresses?: Addresses;
 }) {
   const me = rostering.useMe();
   const waiting = jobs.useVisitsToArrange();
@@ -110,6 +120,10 @@ export function Schedule({
   const [done, setDone] = useState<Done | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [view, setView] = useState<"week" | "day">("week");
+  const [adding, setAdding] = useState(false);
+  // The job just typed in: listed first in "Book a visit" until it is booked, wherever it falls
+  // in the jobs that are waiting (the newest is last, and a long list is cut).
+  const [added, setAdded] = useState<WaitingJob | null>(null);
   // The week is read again after a booking, a move or an undo: it opens on that visit's week.
   const [shown, setShown] = useState<{ from?: string; turn: number }>({ turn: 0 });
 
@@ -117,7 +131,8 @@ export function Schedule({
   const today = me.data?.today ?? "";
   const days = today ? workingDaysFrom(today, DAYS_AHEAD, zone) : [];
   const date = day ?? days[0]?.date ?? today;
-  const list = waitingJobs(waiting.data?.toArrange ?? []);
+  const listed = waitingJobs(waiting.data?.toArrange ?? []);
+  const list = added ? [added, ...listed.filter((j) => j.jobId !== added.jobId)] : listed;
   const chosen = list.find((j) => j.jobId === jobId) ?? null;
 
   const again = (from?: string) => {
@@ -161,17 +176,42 @@ export function Schedule({
         </Alert>
       )}
       {refusal && <FieldError>{refusal}</FieldError>}
-      <Tabs
-        // In line with the heading under it (the page's own inset).
-        className="md:px-6 md:pt-4 max-md:px-4 max-md:pt-3"
-        value={view}
-        onValueChange={(value) => setView(value === "day" ? "day" : "week")}
-      >
-        <TabsList aria-label="Week or day">
-          <TabsTrigger value="week">Week</TabsTrigger>
-          <TabsTrigger value="day">Day</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      {/* In line with the heading under it (the page's own inset). */}
+      <div className="flex items-center justify-between gap-3 md:px-6 md:pt-4 max-md:px-4 max-md:pt-3">
+        <Tabs value={view} onValueChange={(value) => setView(value === "day" ? "day" : "week")}>
+          <TabsList aria-label="Week or day">
+            <TabsTrigger value="week">Week</TabsTrigger>
+            <TabsTrigger value="day">Day</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        {jobs.useEnquire && (
+          <Button variant="outline" onClick={() => setAdding(true)}>
+            New job
+          </Button>
+        )}
+      </div>
+      {adding && jobs.useEnquire && (
+        <NewJob
+          jobs={{ useEnquire: jobs.useEnquire, useVisitTypes: jobs.useVisitTypes }}
+          addresses={addresses}
+          zone={zone}
+          onClose={() => setAdding(false)}
+          onAdded={(job) => {
+            setAdding(false);
+            setRefusal(null);
+            setDone({ words: `Job added for ${job.customer}` });
+            // Straight on to booking it: the sheet opens with the new job chosen.
+            setAdded({
+              jobId: job.jobId,
+              title: job.title || "Job",
+              line: [job.customer, job.site].filter(Boolean).join(" · "),
+            });
+            setJobId(job.jobId);
+            setChoosing(true);
+            void waiting.refetch?.();
+          }}
+        />
+      )}
       {view === "day" ? (
         <ScheduleDay
           // A booking or a move on another day opens that day; on the day shown, it is read again.
@@ -275,6 +315,7 @@ export function Schedule({
           onBooked={(booked) => {
             setBooking(null);
             setJobId(null);
+            setAdded(null);
             said(
               [
                 `Visit booked for ${visitWhen(booked.startsAt, booked.endsAt, booked.zone)}`,
