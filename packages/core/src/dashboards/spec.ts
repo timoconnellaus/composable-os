@@ -217,6 +217,9 @@ export type DashboardSpecInput = z.input<typeof dashboardSpecSchema>;
 export const SYSTEM_PARAMS = {
   now: "The current time (ISO-8601 UTC, to the minute)",
   today: "Today's date in the business's time zone (YYYY-MM-DD)",
+  zone:
+    "The business's time zone (an IANA name). SQL runs in UTC, so bucket a time by the " +
+    "business's month, week or day with date_trunc('month', timezone(:zone, col))",
   me: "The id of the user viewing the dashboard",
   record_id: "On a record tab or panel: the record's id (null elsewhere)",
 } as const;
