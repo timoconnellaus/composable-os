@@ -102,7 +102,7 @@ export function FollowUpsLog({
         {refused && <FieldError>{refused}</FieldError>}
         {list.data && !items.length && <EmptyState title="Nothing here" />}
         {items.length > 0 && (
-          <Table data-testid="follow-ups-log">
+          <Table data-cos="list:pipelines.followUpsLog">
             <TableHeader>
               <TableRow>
                 <TableHead>Person</TableHead>

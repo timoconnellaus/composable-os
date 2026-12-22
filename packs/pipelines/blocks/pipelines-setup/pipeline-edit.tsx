@@ -202,7 +202,7 @@ function Rows({
           <div
             key={row.key}
             className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)_auto]"
-            data-testid={ends ? "ending-row" : "step-row"}
+            data-cos={ends ? "row:pipelines.ending" : "row:pipelines.step"}
           >
             <span className="text-sm text-muted-foreground tabular-nums">{ends ? "" : i + 1}</span>
             <Input
@@ -490,9 +490,9 @@ export function PipelineEdit({
           </div>
           <div
             className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t bg-background px-4 py-3 sm:px-6"
-            data-testid="save-bar"
+            data-cos="part:pipelines.saveBar"
           >
-            <span className="text-sm text-muted-foreground" data-testid="what-is-missing">
+            <span className="text-sm text-muted-foreground" data-cos="part:pipelines.missing">
               {why || (dirty ? "Not saved" : "")}
             </span>
             <div className="ml-auto flex items-center gap-2">

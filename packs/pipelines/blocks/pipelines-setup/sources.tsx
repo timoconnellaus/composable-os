@@ -91,7 +91,7 @@ export function Sources({
         )}
         {refused && !adding && <FieldError>{refused}</FieldError>}
         {items.length > 0 && (
-          <Table data-testid="sources">
+          <Table data-cos="list:pipelines.sources">
             <TableHeader>
               <TableRow>
                 <TableHead>Source</TableHead>

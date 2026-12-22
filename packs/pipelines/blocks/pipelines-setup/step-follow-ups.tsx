@@ -130,7 +130,7 @@ function FollowUpSheet({
       footer={
         <>
           {why && (
-            <p className="text-[0.8125rem] text-muted-foreground" data-testid="what-is-missing">
+            <p className="text-[0.8125rem] text-muted-foreground" data-cos="part:pipelines.missing">
               {why}
             </p>
           )}
@@ -206,7 +206,7 @@ function FollowUpSheet({
               }))}
             />
           </Field>
-          <p className="text-[0.8125rem] text-muted-foreground" data-testid="who-gets-it">
+          <p className="text-[0.8125rem] text-muted-foreground" data-cos="part:pipelines.followUp.whoGetsIt">
             {whoGetsIt({ kind, after: minutes }, offers, packWords)}.
           </p>
           {preview.data && (
@@ -214,7 +214,7 @@ function FollowUpSheet({
               <h2 className="text-sm font-medium">As a person gets it</h2>
               <p
                 className="rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-line"
-                data-testid="follow-up-preview"
+                data-cos="part:pipelines.followUp.preview"
               >
                 {preview.data.text}
               </p>
@@ -363,7 +363,7 @@ export function StepFollowUps({
             <EmptyState title={`No follow-ups on ${step.name}`} />
           )}
           {items.length > 0 && (
-            <ul className="grid gap-2" data-testid="follow-ups">
+            <ul className="grid gap-2" data-cos="list:pipelines.followUps">
               {items.map((item, i) => (
                 <li key={item.id} className="flex items-start gap-3 rounded-md border px-3 py-2">
                   <span className="w-28 shrink-0 text-sm">{waitWords(item.after)}</span>
@@ -405,7 +405,7 @@ export function StepFollowUps({
           </div>
           {refused && <FieldError>{refused}</FieldError>}
         </section>
-        <section className="grid gap-1" data-testid="texts-are">
+        <section className="grid gap-1" data-cos="part:pipelines.textsAre">
           <h2 className="text-sm font-medium">These texts</h2>
           <SettingSentence
             control="switch"

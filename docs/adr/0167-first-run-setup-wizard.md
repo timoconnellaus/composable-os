@@ -41,3 +41,12 @@ did. So a deployment installed with the `deepseek-flash` preset was told it used
 - `aiMode` is removed: the `settings.get`/`settings.update` field, the `ai_mode` setting (a stored
   row is ignored) and the General label. `settings.update` strips unknown keys, so an older client
   that still sends `aiMode` keeps working.
+
+## Amendment, 2026-12-22: a product may require the time zone before setup closes
+The owner decided that a gym's time zone is required at setup: classes, programs and the wall
+screens count the gym's day in it. A product says what the owner must choose before the wizard
+closes with `setupRequires` in its `product.ts` (`["timezone"]`; the Gym declares it, the other
+products do not). While one is not chosen, `setup.status` names it in `needs`, `setup.finish` is
+refused (completed or skipped alike), and the wizard offers no Skip; the Organisation step's time
+zone starts at the device's zone, as before. An organisation set up earlier with no zone is not
+asked again and counts in UTC until an admin sets it in Settings → General.

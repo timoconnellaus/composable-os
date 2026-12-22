@@ -169,7 +169,7 @@ export function PipelinesBoard({
         key={step.id}
         role="group"
         aria-label={step.name}
-        data-testid="board-column"
+        data-cos="part:pipelines.board.column"
         label={step.name}
         value={list.length}
         className={cn(
@@ -210,7 +210,7 @@ export function PipelinesBoard({
             >
               <Pressable
                 className="block w-full rounded-md"
-                press={{ onClick: () => setOpen(card.id), "data-testid": "board-card" }}
+                press={{ onClick: () => setOpen(card.id), "data-cos": "row:pipelines.card" }}
               >
                 <BoardCard
                   className={cn(
@@ -263,7 +263,7 @@ export function PipelinesBoard({
               pressed={quietOnly}
               onPressedChange={setQuietOnly}
               disabled={!quiet.length && !quietOnly}
-              data-testid="quiet-toggle"
+              data-cos="part:pipelines.board.quietOnly"
             >
               Quiet
               <PageCount value={quiet.length} noun="quiet" />
@@ -306,7 +306,7 @@ export function PipelinesBoard({
       )}
       <div
         className="flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-4 pt-3 pb-8 sm:px-6 md:snap-none"
-        data-testid="board"
+        data-cos="part:pipelines.board"
       >
         {steps.map((step) => column(step, false))}
         <div className="flex w-[78%] shrink-0 snap-start flex-col gap-3 md:w-52">

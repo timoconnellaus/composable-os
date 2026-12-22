@@ -84,14 +84,14 @@ function lastWith(person: CampaignChecked): string {
 function Names({
   title,
   list,
-  testId,
+  name,
   cell,
   onOpen,
   action,
 }: {
   title: string;
   list: CampaignChecked[];
-  testId: string;
+  name: string;
   cell: (person: CampaignChecked) => string;
   onOpen?: (person: CampaignChecked) => void;
   /** What the button on a row says; "Look" without it. */
@@ -104,7 +104,7 @@ function Names({
         {title}
         <Badge variant="secondary">{list.length}</Badge>
       </h2>
-      <Table data-testid={testId}>
+      <Table data-cos={name}>
         <TableBody>
           {list.map((person) => (
             <TableRow key={person.personId}>
@@ -237,7 +237,7 @@ function NewCampaign({
       />
       <div className="grid gap-5 p-4 sm:p-6">
         <StepTrack
-          data-testid="campaign-steps"
+          data-cos="part:pipelines.campaign.steps"
           steps={STEPS.map((s, i) => (
             <Step
               key={s.key}
@@ -317,7 +317,7 @@ function NewCampaign({
               </h2>
               {audience.data && !named.length && <EmptyState title="No one is on this step" />}
               {named.length > 0 && (
-                <Table data-testid="campaign-audience">
+                <Table data-cos="list:pipelines.campaign.audience">
                   <TableBody>
                     {named.map((person) => (
                       <TableRow key={person.id}>
@@ -388,7 +388,7 @@ function NewCampaign({
                 {preview.data && (
                   <p
                     className="rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-line"
-                    data-testid="campaign-preview"
+                    data-cos="part:pipelines.campaign.preview"
                   >
                     {preview.data.text}
                   </p>
@@ -412,21 +412,21 @@ function NewCampaign({
               <Names
                 title="In a conversation with you now"
                 list={inConversation}
-                testId="campaign-in-conversation"
+                name="list:pipelines.campaign.inConversation"
                 cell={lastWith}
                 onOpen={setLook}
               />
               <Names
                 title={inConversation.length ? "Everyone else it goes to" : "Goes to"}
                 list={rest}
-                testId="campaign-goes-to"
+                name="list:pipelines.campaign.goesTo"
                 cell={lastWith}
                 onOpen={setLook}
               />
               <Names
                 title={LEFT_OUT}
                 list={out}
-                testId="campaign-left-out"
+                name="list:pipelines.campaign.leftOut"
                 cell={(person) => person.why ?? ""}
                 action={(person) => (person.reason === "left_out" ? "Put back" : "Look")}
                 onOpen={(person) =>
@@ -441,7 +441,7 @@ function NewCampaign({
                 <h2 className="text-sm font-medium">The text</h2>
                 <p
                   className="rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-line"
-                  data-testid="campaign-text"
+                  data-cos="part:pipelines.campaign.text"
                 >
                   {going[0]?.text}
                 </p>
@@ -458,9 +458,9 @@ function NewCampaign({
       </div>
       <div
         className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t bg-background px-4 py-3 sm:px-6"
-        data-testid="save-bar"
+        data-cos="part:pipelines.saveBar"
       >
-        <span className="text-sm text-muted-foreground" data-testid="what-is-missing">
+        <span className="text-sm text-muted-foreground" data-cos="part:pipelines.missing">
           {why || (step === "check" ? "A sent campaign cannot be taken back." : "")}
         </span>
         <div className="ml-auto flex items-center gap-2">
@@ -549,7 +549,7 @@ function SentCampaign({
         )}
         {data && (
           <>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4" data-testid="campaign-stats">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4" data-cos="part:pipelines.campaign.stats">
               <DetailItem label="Sent" value={String(data.sent)} />
               {data.pending > 0 && <DetailItem label="Still going" value={String(data.pending)} />}
               <DetailItem label="Replied" value={String(data.replied)} />
@@ -563,7 +563,7 @@ function SentCampaign({
                       Sent to
                       <Badge variant="secondary">{went.length}</Badge>
                     </h2>
-                    <Table data-testid="campaign-sent-to">
+                    <Table data-cos="list:pipelines.campaign.sentTo">
                       <TableBody>
                         {went.map((person) => (
                           <TableRow key={person.personId}>
@@ -587,7 +587,7 @@ function SentCampaign({
                       {LEFT_OUT}
                       <Badge variant="secondary">{out.length}</Badge>
                     </h2>
-                    <Table data-testid="campaign-left-out">
+                    <Table data-cos="list:pipelines.campaign.leftOut">
                       <TableBody>
                         {out.map((person) => (
                           <TableRow key={person.personId}>
@@ -606,7 +606,7 @@ function SentCampaign({
                 <h2 className="text-sm font-medium">The text</h2>
                 <p
                   className="rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-line"
-                  data-testid="campaign-text"
+                  data-cos="part:pipelines.campaign.text"
                 >
                   {data.words}
                 </p>
@@ -677,7 +677,7 @@ export function PipelinesCampaigns({
           />
         )}
         {items.length > 0 && (
-          <Table data-testid="campaigns">
+          <Table data-cos="list:pipelines.campaigns">
             <TableHeader>
               <TableRow>
                 <TableHead>Campaign</TableHead>

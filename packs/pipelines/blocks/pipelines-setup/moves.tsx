@@ -192,7 +192,7 @@ export function Moves({
           />
         )}
         {items.length > 0 && (
-          <Table data-testid="moves">
+          <Table data-cos="list:pipelines.moves">
             <TableHeader>
               <TableRow>
                 <TableHead>A card moves</TableHead>

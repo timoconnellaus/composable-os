@@ -119,7 +119,7 @@ export function MessageSettings({
                 ))}
               />
             </section>
-            <section className="grid gap-1" data-testid="offers-by-text">
+            <section className="grid gap-1" data-cos="part:pipelines.offersByText">
               <h2 className="text-sm font-medium">Offers by text</h2>
               <p className="text-sm">Forms and staff ask: “{words.offersQuestion}”</p>
               <SettingSentence

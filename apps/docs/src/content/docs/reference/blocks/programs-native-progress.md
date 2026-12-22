@@ -25,5 +25,6 @@ Through its hooks; the host decides what each caller may do.
 
 - [`x.programs.progress`](/packs/programs/tools/#progress)
 - [`x.programs.history`](/packs/programs/tools/#history)
+- [`settings.timezone`](/reference/operations/settings/#settingstimezone)
 
 Source: [packs/programs/blocks/programs-native-progress](https://github.com/timoconnellaus/composable-os/tree/main/packs/programs/blocks/programs-native-progress).

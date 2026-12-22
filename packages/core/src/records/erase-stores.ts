@@ -45,6 +45,7 @@ import {
   mentionsSql as termsMentioned,
 } from "./erase-subject.ts";
 import { queueEraseParties } from "./parties.ts";
+import { deleteFilesOfRecords } from "./record-files.ts";
 import { queueEraseRestricted } from "./restricted.ts";
 
 export interface StoreSubject {
@@ -459,6 +460,19 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
         .where("object_type", "=", object)
         .where("record_id", "in", jsonListOf(ids)),
     );
+  }
+
+  // Their files (ADR 0834, amended 2026-12-16): of every record deleted, and of every record kept
+  // that pointed at the subject (a picture cannot be scrubbed of whom it shows). Rows in this
+  // batch, R2 objects through the blob deletion path, by trigger.
+  const withFiles = new Map<string, string[]>();
+  for (const key of handled) {
+    const at = key.indexOf("|");
+    const object = objectOfTable.get(key.slice(0, at));
+    if (object) withFiles.set(object, [...(withFiles.get(object) ?? []), key.slice(at + 1)]);
+  }
+  for (const [object, ids] of withFiles) {
+    for (const part of chunk(ids)) ctx.write(deleteFilesOfRecords(ctx.db, object, part));
   }
 
   // Parties (ADR 1141): the subject's own, those on the records deleted above, and notes naming them.

@@ -1,6 +1,14 @@
 // The setup wizard's state and sample data (ADR 0167).
-import { beforeAll, describe, expect, it } from "vitest";
-import { type ActingUser, invokeByName } from "../src/index.ts";
+
+import { PRODUCTS } from "@composable-os/products/built";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import {
+  type ActingUser,
+  invokeByName,
+  PRODUCT_VAR,
+  parseBespokeProduct,
+  setDeployedProduct,
+} from "../src/index.ts";
 import { rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -114,5 +122,53 @@ describe("sample data", () => {
     expect(await invokeByName("setup.status", {}, context(admin))).toMatchObject({
       sampleRecords: 0,
     });
+  });
+});
+
+describe("a product that requires the time zone at setup (the gym, stage 100)", () => {
+  afterEach(async () => {
+    await setDeployedProduct(null);
+  });
+  const status = () =>
+    invokeByName("setup.status", {}, context(admin)) as Promise<{ needs: string[] }>;
+
+  it("refuses to close, completed or skipped, until the zone is chosen", async () => {
+    await setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'org_timezone'");
+    await invokeByName("setup.restart", {}, context(admin));
+    expect((await status()).needs).toEqual(["timezone"]);
+    for (const outcome of ["skipped", "completed"]) {
+      await expect(invokeByName("setup.finish", { outcome }, context(admin))).rejects.toMatchObject(
+        { code: "conflict", details: { needs: ["timezone"] } },
+      );
+    }
+    expect(await invokeByName("setup.status", {}, context(admin))).toMatchObject({
+      status: "in_progress",
+      open: true,
+    });
+    await invokeByName("settings.update", { timezone: "Australia/Sydney" }, context(admin));
+    expect((await status()).needs).toEqual([]);
+    await invokeByName("setup.finish", { outcome: "skipped" }, context(admin));
+    expect(await invokeByName("setup.status", {}, context(admin))).toMatchObject({
+      status: "skipped",
+      open: false,
+    });
+  });
+
+  it("asks nothing of a product that does not require it", async () => {
+    await setDeployedProduct({ [PRODUCT_VAR]: "crm" });
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'org_timezone'");
+    await invokeByName("setup.restart", {}, context(admin));
+    expect((await status()).needs).toEqual([]);
+    await invokeByName("setup.finish", { outcome: "skipped" }, context(admin));
+  });
+
+  it("is declared by the gym only, and a bespoke product naming another requirement is refused", () => {
+    expect(PRODUCTS.gym?.setupRequires).toEqual(["timezone"]);
+    expect(PRODUCTS.crm?.setupRequires).toBeUndefined();
+    expect(parseBespokeProduct({ ...PRODUCTS.gym, setupRequires: ["currency"] })).toBe(
+      "its setupRequires is not a list of timezone",
+    );
+    expect(typeof parseBespokeProduct({ ...PRODUCTS.gym })).toBe("object");
   });
 });

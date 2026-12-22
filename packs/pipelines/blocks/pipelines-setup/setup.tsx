@@ -142,7 +142,7 @@ export function PipelinesSetup({
           {(templates.data?.items ?? []).map((starter) => (
             <ItemButton
               key={starter.id}
-              data-testid="starter"
+              data-cos="part:pipelines.starter"
               onClick={() =>
                 setView({
                   kind: "edit",
@@ -162,7 +162,7 @@ export function PipelinesSetup({
             </ItemButton>
           ))}
           <ItemButton
-            data-testid="starter"
+            data-cos="part:pipelines.starter"
             onClick={() => setView({ kind: "edit", draft: blankDraft() })}
           >
             <ItemContent>
@@ -201,7 +201,7 @@ export function PipelinesSetup({
         {items.map((pipeline) => (
           <ItemButton
             key={pipeline.id}
-            data-testid="pipeline-row"
+            data-cos="row:pipelines.pipeline"
             onClick={() => setView({ kind: "edit", draft: draftOf(pipeline) })}
           >
             <ItemContent>

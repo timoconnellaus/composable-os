@@ -1,6 +1,12 @@
 // @composable-os/core: the operations registry and everything an operation needs. See README.md.
 
 export {
+  DOCUMENT_EVENTS_PER_RUN,
+  type QueueDocumentsInput,
+  type QueueDocumentsResult,
+  queueDocuments,
+} from "./accounting/documents.ts";
+export {
   type DepRef,
   type MapRef,
   postReference,

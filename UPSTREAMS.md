@@ -66,11 +66,13 @@ no `UPSTREAM.md` and are linted normally.
 | [`@composable-os/gatekeeper-text`](packages/gatekeeper-text/README.md) | none: a module of the connections process (stage 73) | Sends the host's texts and checking codes through the business's own text provider (`text.send`, `text.routine`, ADR 0672) |
 | [`@composable-os/gatekeeper-webhook`](packages/gatekeeper-webhook/README.md) | none: a module of the connections process (stage 73) | Receives signed webhooks and delivers typed events (ADR 0113) |
 | [`@composable-os/gatekeeper-payments`](packages/gatekeeper-payments/README.md) | none: a module of the connections process (stage 73) | Takes payments on Stripe's (or the fake provider's) hosted page, verifies its webhooks and refunds through approval (`payments.refund`, ADR 0429) |
+| [`@composable-os/gatekeeper-accounting`](packages/gatekeeper-accounting/README.md) | none: a module of the connections process (ADR 1660) | The accounting contract, its conformance suite and the fake books (development and tests only); no real accounting system yet |
 | [`@composable-os/gatekeeper-google`](packages/gatekeeper-google/README.md) | none: a module of the connections process (stage 73 step 8) | Reads a staff member's Google calendar for sync, by OAuth. Our own; it replaced the vendored Google Workspace gatekeeper, whose other services were not ported (ADR 1310 decision 29) |
 | [`@composable-os/gatekeeper-microsoft`](packages/gatekeeper-microsoft/README.md) | none: a module of the connections process (stage 73 step 8) | Reads a staff member's Outlook calendar for sync, by OAuth. Our own; it replaced the vendored Microsoft 365 gatekeeper, whose other services were not ported (ADR 1310 decision 29) |
 
 `gatekeeper-slack-post` (Slack posts and DMs, ours) and `gatekeeper-accounting` (the accounting
-contract and its fake books, ours) were deleted in stage 73 step 9 (decision 29). The booking-system
+contract and its fake books, ours) were deleted in stage 73 step 9 (decision 29);
+`gatekeeper-accounting` came back as a library the connections process serves (ADR 1660). The booking-system
 contract, its file source and its conformance suite stay, as `@composable-os/booking-system`: no
 longer a gatekeeper, a library core reads a gym's file export with (stage 65, ADR 0920).
 

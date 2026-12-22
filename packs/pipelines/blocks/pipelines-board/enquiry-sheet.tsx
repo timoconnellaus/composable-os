@@ -144,7 +144,7 @@ export function EnquirySheet({
         maybe.length ? undefined : (
           <>
             {missing && (
-              <p className="text-[0.8125rem] text-muted-foreground" data-testid="what-is-missing">
+              <p className="text-[0.8125rem] text-muted-foreground" data-cos="part:pipelines.missing">
                 {missing}
               </p>
             )}
@@ -159,7 +159,7 @@ export function EnquirySheet({
       }
     >
       {maybe.length > 0 ? (
-        <div className="grid gap-3" data-testid="possible-duplicates">
+        <div className="grid gap-3" data-cos="part:pipelines.enquiry.duplicates">
           <p className="text-sm">{name} may already be on file.</p>
           <ul className="grid gap-2">
             {maybe.map((person) => (
