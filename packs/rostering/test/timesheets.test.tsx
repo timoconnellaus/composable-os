@@ -32,7 +32,8 @@ const item = (
     notRecorded: worked === null,
     unrostered: shiftMinutes === null,
     long: false,
-    entry: worked === null ? null : { id: `ste_${who[0]}_${date}`, localDate: date, minutes: worked },
+    entry:
+      worked === null ? null : { id: `ste_${who[0]}_${date}`, localDate: date, minutes: worked },
   }) as unknown as Item;
 
 const SAM: [string, string] = ["usr_sam", "Sam"];
@@ -90,7 +91,14 @@ describe("a person's waiting time, added up", () => {
 
   it("a rostered shift with nothing recorded is all short, and is not an entry", () => {
     const [sam] = timesheets(waiting([item(SAM, "2026-06-01", null, 120)]));
-    expect(sam).toMatchObject({ entries: 0, worked: 0, rostered: 120, over: 0, under: 120, last: "" });
+    expect(sam).toMatchObject({
+      entries: 0,
+      worked: 0,
+      rostered: 120,
+      over: 0,
+      under: 120,
+      last: "",
+    });
   });
 
   it("time with no shift (a job, other work) is all over", () => {

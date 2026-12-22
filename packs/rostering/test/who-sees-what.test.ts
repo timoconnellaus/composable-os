@@ -48,7 +48,14 @@ const TEAM = ["rostering:team", "rostering:roster"];
 const holders = (tool: string): string[] => [tools[tool]?.permission ?? []].flat();
 
 const TEAMS_SCREENS = ["roster", "myShifts", "offers", "myTimeOff", "myCalendar"];
-const ROSTERERS_SCREENS = ["home", "patterns", "qualifications", "timeOff", "settings", "checklists"];
+const ROSTERERS_SCREENS = [
+  "home",
+  "patterns",
+  "qualifications",
+  "timeOff",
+  "settings",
+  "checklists",
+];
 
 describe("who sees which screen", () => {
   it("every screen is one of the team's, the rosterers' or pay's", () => {
@@ -148,7 +155,7 @@ describe("who sees which screen", () => {
 describe("what the pack may ask of the host", () => {
   const source = readFileSync(join(dir, "tools.ts"), "utf8");
   const called = [...new Set([...source.matchAll(/ops\.call\(\s*"([^"]+)"/g)].map((m) => m[1]))];
-  const declared = rostering.permissions?.operations ?? [];
+  const declared: readonly string[] = rostering.permissions?.operations ?? [];
 
   it("every operation a tool calls is declared, so the host lets the call through", () => {
     expect(called.length).toBeGreaterThan(0);

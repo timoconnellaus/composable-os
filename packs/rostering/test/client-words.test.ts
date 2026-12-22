@@ -54,7 +54,7 @@ describe("time off", () => {
       id: "saw_1",
       account: "usr_sam",
       name: "Sam",
-      kind: "away",
+      kind: "other",
       note: null,
       startsAt: null,
       endsAt: null,
@@ -70,7 +70,7 @@ describe("time off", () => {
   it("says which kind it is: approved leave, a regular time off, or away", () => {
     expect(awayKind("leave")).toBe("Leave");
     expect(awayKind("regular")).toBe("Regular time off");
-    expect(awayKind("away")).toBe("Away");
+    expect(awayKind("other")).toBe("Away");
   });
 
   it("a one-off is read in its own zone, not the reader's", () => {
@@ -153,9 +153,13 @@ describe("a shift's times", () => {
   it("an early start is on its local day, though it is still yesterday in UTC", () => {
     // 6:00 am on Tuesday 2 June in Sydney.
     expect(
-      shiftTime({ startsAt: "2026-06-01T20:00:00.000Z", endsAt: "2026-06-01T21:00:00.000Z" }, ZONE, {
-        withDate: true,
-      }),
+      shiftTime(
+        { startsAt: "2026-06-01T20:00:00.000Z", endsAt: "2026-06-01T21:00:00.000Z" },
+        ZONE,
+        {
+          withDate: true,
+        },
+      ),
     ).toBe("Tue 2 Jun, 6:00 am–7:00 am");
   });
 
@@ -237,7 +241,11 @@ describe("pay", () => {
 
 describe("what to do after a refusal", () => {
   /** A refusal as a pack tool passes the host's on: the host's rule inside the tool's error. */
-  const refused = (rule: string, more: Record<string, unknown> = {}, message = "The host's words.") => ({
+  const refused = (
+    rule: string,
+    more: Record<string, unknown> = {},
+    message = "The host's words.",
+  ) => ({
     name: "OperationError",
     code: "tool_failed",
     message,

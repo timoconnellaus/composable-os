@@ -5,11 +5,7 @@
 // period's dates, which decide what payroll is given.
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
-import {
-  daysWords,
-  minutesWords,
-  settingsProps,
-} from "../blocks/rostering-settings/settings.tsx";
+import { daysWords, minutesWords, settingsProps } from "../blocks/rostering-settings/settings.tsx";
 import type { ExtensionSettings, SettingValue } from "../client/index.ts";
 import rostering from "../index.ts";
 
