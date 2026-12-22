@@ -81,15 +81,15 @@
       "view": "apps/screens/waiting/jobs/new-property.tsx#NewPropertyView",
       "fixture": "apps/screens/waiting/jobs/new-property.fixture.ts"
     },
-    "waiting-jobs-properties": {
+    "jobs-properties": {
       "file": "design/apps/trade.figcraft",
-      "view": "apps/screens/waiting/jobs/properties.tsx#PropertiesView",
-      "fixture": "apps/screens/waiting/jobs/properties.fixture.ts"
+      "view": "packs/jobs/blocks/jobs-properties/view.tsx#PropertiesView",
+      "fixture": "apps/screens/previews/frames/jobs-properties.ts"
     },
-    "waiting-jobs-properties-empty": {
+    "jobs-properties-empty": {
       "file": "design/apps/trade.figcraft",
-      "view": "apps/screens/waiting/jobs/properties-empty.tsx#NoPropertiesView",
-      "fixture": "apps/screens/waiting/jobs/properties-empty.fixture.ts"
+      "view": "packs/jobs/blocks/jobs-properties/empty-view.tsx#NoPropertiesView",
+      "fixture": "apps/screens/previews/frames/jobs-properties-empty.ts"
     },
     "waiting-jobs-property": {
       "file": "design/apps/trade.figcraft",
@@ -1037,44 +1037,44 @@
     },
     {
       "id": "42933",
-      "screen": "waiting-jobs-properties",
+      "screen": "jobs-properties",
       "state": "main"
     },
     {
       "id": "44211",
-      "screen": "waiting-jobs-properties",
+      "screen": "jobs-properties",
       "state": "newOpen"
     },
     {
       "id": "44720",
-      "screen": "waiting-jobs-properties",
+      "screen": "jobs-properties",
       "state": "noMatch"
     },
     {
       "id": "44954",
-      "screen": "waiting-jobs-properties",
+      "screen": "jobs-properties",
       "state": "mainPhone"
     },
     {
       "id": "207802",
-      "screen": "waiting-jobs-properties",
+      "screen": "jobs-properties",
       "state": "main",
       "theme": "dark"
     },
     {
       "id": "208239",
-      "screen": "waiting-jobs-properties",
+      "screen": "jobs-properties",
       "state": "mainPhone",
       "theme": "dark"
     },
     {
       "id": "45829",
-      "screen": "waiting-jobs-properties-empty",
+      "screen": "jobs-properties-empty",
       "state": "main"
     },
     {
       "id": "46055",
-      "screen": "waiting-jobs-properties-empty",
+      "screen": "jobs-properties-empty",
       "state": "mainPhone"
     },
     {
