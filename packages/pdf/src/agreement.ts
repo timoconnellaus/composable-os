@@ -20,6 +20,7 @@ import {
   type Segment,
   widthOf,
 } from "./core.ts";
+import { drawSignature, type PdfSignature } from "./signature.ts";
 
 /** A run of text in a block (ADR 0440's inline runs). */
 export type PdfInline =
@@ -69,7 +70,7 @@ export interface AgreementPdf {
   /** The record of the acceptance, as label and value; left out for a blank. */
   record?: { label: string; value: string }[];
   /** The drawn signature, in its 1000 × 400 box. */
-  signature?: { width: number; height: number; strokes: number[][][] };
+  signature?: PdfSignature;
   /** The acceptance's id; left out for a blank. */
   acceptanceId?: string;
   /** A blank form to print for paper: lines to fill in instead of a record. */
@@ -192,34 +193,6 @@ function heading(layout: Layout, text: string): void {
   layout.ensure(40);
   layout.paragraph([[{ font: "F2", text }]], LEFT, 12, { leading: 17 });
   layout.space(2);
-}
-
-/** The signature's strokes, drawn in a box at the cursor. */
-function drawSignature(layout: Layout, signature: NonNullable<AgreementPdf["signature"]>): void {
-  const boxWidth = 240;
-  const scale = boxWidth / Math.max(1, signature.width);
-  const boxHeight = Math.max(1, signature.height) * scale;
-  layout.ensure(boxHeight + 8);
-  const top = layout.y - 2;
-  const bottom = top - boxHeight;
-  const ops = [
-    `0.75 G 0.5 w ${num(LEFT)} ${num(bottom)} ${num(boxWidth)} ${num(boxHeight)} re S`,
-    "0 G 1.2 w 1 J 1 j",
-  ];
-  for (const stroke of signature.strokes) {
-    const points = stroke.map(([x, y]) => [
-      LEFT + (x ?? 0) * scale,
-      bottom + (signature.height - (y ?? 0)) * scale,
-    ]);
-    const first = points[0];
-    if (!first) continue;
-    const path = [`${num(first[0] as number)} ${num(first[1] as number)} m`];
-    const rest = points.length > 1 ? points.slice(1) : [first];
-    for (const p of rest) path.push(`${num(p[0] as number)} ${num(p[1] as number)} l`);
-    ops.push(`${path.join(" ")} S`);
-  }
-  layout.page.push(ops.join("\n"));
-  layout.y = bottom - 8;
 }
 
 function renderTick(layout: Layout, label: string, ticked: boolean): void {

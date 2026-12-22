@@ -13,6 +13,10 @@
 //   layout remembers it (`lossy`) so the renderer can say so. No action, annotation, script or
 //   form field is ever written.
 // - Numbers (positions, strokes) are written at fixed precision; anything not finite is 0.
+// - A picture is the one thing in a file that is not text (ADR 1670): a JPEG a renderer has read
+//   with `jpeg.ts`, written as an image the page draws in a box. Its size and colours come from
+//   that reading, never from the caller, and bytes that could read as the end of a stream are
+//   written in hex. A file with no picture is byte for byte what it was before pictures.
 //
 // No imports.
 
@@ -193,8 +197,22 @@ export interface Piece {
   text: string;
 }
 
+/** A picture a file holds: a JPEG as `jpeg.ts` read it (ADR 1670). */
+export interface PdfImage {
+  /** The JPEG file's own bytes. */
+  bytes: Uint8Array;
+  /** Pixels across and down, as stored. */
+  width: number;
+  height: number;
+  colour: "DeviceGray" | "DeviceRGB";
+  /** How the camera was held: EXIF orientation 1 to 8 (1 is upright). */
+  orientation: number;
+}
+
 export class Layout {
   readonly pages: string[][] = [];
+  /** The pictures drawn so far; the page calls the nth one `/Im<n + 1>`. */
+  readonly images: PdfImage[] = [];
   y = TOP;
   lossy = false;
 
@@ -350,6 +368,18 @@ export class Layout {
     this.y -= 10;
   }
 
+  /**
+   * Draws `image` to fill the box whose bottom left corner is (`x`, `y`), turned the way its
+   * orientation says. The cursor does not move.
+   */
+  image(image: PdfImage, x: number, y: number, width: number, height: number): void {
+    this.images.push(image);
+    const [a, b, c, d, e, f] = placement(image.orientation, x, y, width, height);
+    this.page.push(
+      `q ${num(a)} ${num(b)} ${num(c)} ${num(d)} ${num(e)} ${num(f)} cm /Im${this.images.length} Do Q`,
+    );
+  }
+
   /** A box the size of a checkbox at the cursor's line, ticked or empty. */
   box(x: number, baseline: number, ticked: boolean): void {
     const ops = [`0 G 0.8 w ${num(x)} ${num(baseline - 1)} 9 9 re S`];
@@ -360,6 +390,80 @@ export class Layout {
     }
     this.page.push(ops.join("\n"));
   }
+}
+
+/**
+ * The matrix that draws an image's unit square into a box, for each EXIF orientation: 1 upright,
+ * 2 mirrored, 3 upside down, 4 flipped, 5 to 8 lying on a side (the stored rows run down the
+ * page's width). An orientation outside 1 to 8 is drawn as stored.
+ */
+function placement(
+  orientation: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): [number, number, number, number, number, number] {
+  switch (orientation) {
+    case 2:
+      return [-w, 0, 0, h, x + w, y];
+    case 3:
+      return [-w, 0, 0, -h, x + w, y + h];
+    case 4:
+      return [w, 0, 0, -h, x, y + h];
+    case 5:
+      return [0, -h, -w, 0, x + w, y + h];
+    case 6:
+      return [0, -h, w, 0, x, y + h];
+    case 7:
+      return [0, h, w, 0, x, y];
+    case 8:
+      return [0, h, -w, 0, x + w, y];
+    default:
+      return [w, 0, 0, h, x, y];
+  }
+}
+
+/** Whether the bytes hold `word` (ASCII) anywhere. */
+function holds(bytes: Uint8Array, word: string): boolean {
+  outer: for (let i = 0; i <= bytes.length - word.length; i++) {
+    for (let j = 0; j < word.length; j++) {
+      if (bytes[i + j] !== word.charCodeAt(j)) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
+/** Bytes as one character each, in pieces small enough to pass as arguments. */
+function binary(bytes: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 8192) {
+    out += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  return out;
+}
+
+/**
+ * An image object. The JPEG's bytes are the stream as they are, unless they hold a word a reader
+ * repairing a damaged file looks for (`endstream`, `endobj`): then they are written in hex, so no
+ * picture can end its own stream and start an object.
+ */
+function imageObject(image: PdfImage): string {
+  const size = [image.width, image.height].map((n) =>
+    Number.isInteger(n) && n > 0 && n <= 65535 ? n : 1,
+  );
+  const colour = image.colour === "DeviceGray" ? "DeviceGray" : "DeviceRGB";
+  const head =
+    `<< /Type /XObject /Subtype /Image /Width ${size[0]} /Height ${size[1]} ` +
+    `/ColorSpace /${colour} /BitsPerComponent 8`;
+  if (holds(image.bytes, "endstream") || holds(image.bytes, "endobj")) {
+    let data = "";
+    for (const b of image.bytes) data += b.toString(16).padStart(2, "0").toUpperCase();
+    data += ">";
+    return `${head} /Filter [/ASCIIHexDecode /DCTDecode] /Length ${data.length} >>\nstream\n${data}\nendstream`;
+  }
+  return `${head} /Filter /DCTDecode /Length ${image.bytes.length} >>\nstream\n${binary(image.bytes)}\nendstream`;
 }
 
 /** A text as a PDF text string in UTF-16BE hex (for the document's title in its properties). */
@@ -384,10 +488,14 @@ export interface PdfProperties {
   producer: string;
 }
 
-/** The PDF file of pages laid out as content streams. The same streams give the same bytes. */
+/**
+ * The PDF file of pages laid out as content streams, and the pictures they draw (a layout's
+ * `images`, in its order). The same streams and pictures give the same bytes.
+ */
 export function pdfFile(
   streams: readonly string[],
   properties: PdfProperties,
+  images: readonly PdfImage[] = [],
 ): Uint8Array<ArrayBuffer> {
   if (!/^[A-Za-z0-9 .,-]*$/.test(properties.producer)) throw new Error("A producer is plain words");
   const fontNames = Object.keys(FONTS) as Font[];
@@ -406,14 +514,23 @@ export function pdfFile(
   });
   objects[info] = `<< /Title ${utf16Hex(properties.title)} /Producer (${properties.producer}) >>`;
   const fontRefs = fontNames.map((name, i) => `/${name} ${firstFont + i} 0 R`).join(" ");
+  // The pictures come after the last page's content, and every page may draw any of them.
+  const firstImage = firstPage + streams.length * 2;
+  const imageRefs = images.length
+    ? ` /XObject << ${images.map((_, i) => `/Im${i + 1} ${firstImage + i} 0 R`).join(" ")} >>`
+    : "";
   streams.forEach((stream, i) => {
     const page = firstPage + i * 2;
     objects[page] =
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(PAGE_WIDTH)} ${num(PAGE_HEIGHT)}] ` +
-      `/Resources << /Font << ${fontRefs} >> >> /Contents ${page + 1} 0 R >>`;
+      `/Resources << /Font << ${fontRefs} >>${imageRefs} >> /Contents ${page + 1} 0 R >>`;
     objects[page + 1] = `<< /Length ${stream.length} >>\nstream\n${stream}endstream`;
   });
-  // Every character of the file is one byte: the header's marker bytes, and ASCII after them.
+  images.forEach((image, i) => {
+    objects[firstImage + i] = imageObject(image);
+  });
+  // Every character of the file is one byte: the header's marker bytes, ASCII after them, and a
+  // picture's bytes as one character each.
   let file = "%PDF-1.4\n%âãÏÓ\n";
   const offsets: number[] = [];
   for (let n = 1; n < objects.length; n++) {
