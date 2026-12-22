@@ -322,6 +322,8 @@ export const fakeGatekeeper: Gatekeeper = {
     };
   },
 
+  configureReads: ["address"],
+
   async configure(account, _pattern, method) {
     if (method === "address") return addressOf(account);
     throw new Error("Not a configurator method");

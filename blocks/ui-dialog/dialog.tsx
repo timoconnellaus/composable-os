@@ -1,4 +1,5 @@
 import { Button } from "../ui-button/button.tsx";
+import { useReturnFocus } from "../ui-hooks/use-return-focus.ts";
 import { cn } from "../ui-utils/utils.ts";
 import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -36,25 +37,39 @@ function DialogOverlay({
   );
 }
 
-function DialogContent({
-  className,
-  children,
-  showCloseButton = true,
-  closeLabel = "Close",
-  size = "default",
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+type DialogContentProps = React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
   /** Not shadcn's: the close button's name for a screen reader, in the product's own words. */
   closeLabel?: string;
   /** default is 512 wide (sm:max-w-lg); wide is 672 (sm:max-w-2xl), for a dialog that holds a message or a table. */
   size?: "default" | "wide";
-}) {
+};
+
+function DialogContent(props: DialogContentProps) {
   return (
     <DialogPortal data-slot="dialog-portal">
+      {/* Inside the portal, so it mounts when the dialog opens and sees what had focus then. */}
+      <DialogContentOpen {...props} />
+    </DialogPortal>
+  );
+}
+
+function DialogContentOpen({
+  className,
+  children,
+  showCloseButton = true,
+  closeLabel = "Close",
+  size = "default",
+  onCloseAutoFocus,
+  ...props
+}: DialogContentProps) {
+  const returnFocus = useReturnFocus(onCloseAutoFocus);
+  return (
+    <>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        onCloseAutoFocus={returnFocus}
         className={cn(
           "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
           size === "wide" && "sm:max-w-2xl",
@@ -75,7 +90,7 @@ function DialogContent({
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>
-    </DialogPortal>
+    </>
   );
 }
 

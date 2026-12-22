@@ -140,6 +140,33 @@ describe("readOnly()", () => {
   });
 });
 
+describe("readWithSettings()", () => {
+  it("reads with its settings in the read's own unit, and leaves none behind", async () => {
+    const read = db.readWithSettings;
+    if (!read) throw new Error("expected readWithSettings");
+    const setting = sql<{
+      timeout: string;
+      n: number;
+    }>`SELECT current_setting('statement_timeout') AS timeout, count(*)::int AS n FROM item WHERE id = ${"a"}`.compile(
+      q,
+    );
+    expect(
+      await read<{ timeout: string; n: number }>({ statement_timeout: "4321" }, setting),
+    ).toEqual([{ timeout: "4321ms", n: 1 }]);
+    // The next unit, on the same (only) connection, has the server's own value again.
+    const [after] = await read<{ timeout: string }>({}, setting);
+    expect(after?.timeout).not.toBe("4321ms");
+    // The read-only twin runs it too, and it still cannot write.
+    const reader = db.readOnly?.();
+    expect(
+      await reader?.readWithSettings?.<{ n: number }>({ statement_timeout: "1000" }, setting),
+    ).toMatchObject([{ n: 1 }]);
+    await expect(
+      read({}, sql`DELETE FROM item WHERE id = 'nothing'`.compile(q)),
+    ).rejects.toBeTruthy();
+  });
+});
+
 describe("size()", () => {
   it("is the schema's tables and indexes in bytes, and grows with them", async () => {
     const before = await db.size?.();
