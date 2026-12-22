@@ -83,18 +83,20 @@ U36, U38, U41, U47, U51, U52, U53. Standards: L1 to L6, E6 through the sell edit
 
 ## Choices for the owner
 
-1. **Class types and rooms: tabs of Weekly classes (drawn, recommended), a Class settings page
-   inside Classes, or two menu entries of their own?** The settings page is drawn as
-   `other-way-class-settings-page.html`: it is how the trades' Team settings holds its duties, and
-   it keeps the word "settings" on them. Two menu entries would take the Classes menu to nine.
-2. **Coaches: Team (drawn, recommended) or Classes?** The gym's Team slice has no agreed frame
-   yet. The sidebar in `coaches.html` (Home, Roster, Time off, Pay, Coaches) is taken from the
-   trades' Team frames and is a guess.
-3. **"Pass types" or "Passes" as the group's heading?** "Pass types" is the word the app uses
-   today, and "Passes" already names the passes people hold. The tab is "Plans and passes" either
-   way.
-4. **Closures and services:** left in Class settings here. By the same test a closure belongs on
-   the Timetable and a service with Appointments. Say if they should move too.
+Each has a working default, taken on 22 Dec so the work can go on. The owner has not agreed them
+and can change any of them.
+
+1. **Class types and rooms are tabs of Weekly classes** (default, drawn). The other ways: a Class
+   settings page inside Classes, drawn as `other-way-class-settings-page.html`, which is how the
+   trades' Team settings holds its duties and keeps the word "settings" on them; or two menu
+   entries of their own, which would take the Classes menu to nine.
+2. **Coaches are in Team** (default, drawn). The other way is Classes. The gym's Team slice has no
+   agreed frame yet: the sidebar in `coaches.html` (Home, Roster, Time off, Pay, Coaches) is taken
+   from the trades' Team frames and is a guess.
+3. **The group's heading is "Pass types"** (default, drawn). It is the word the app uses today,
+   and "Passes" already names the passes people hold (U13). The tab is "Plans and passes".
+4. **Closures and services stay on Class settings** (default). By the same test a closure belongs
+   on the Timetable and a service with Appointments, so they could move later.
 
 ## Not covered
 
@@ -112,5 +114,5 @@ U36, U38, U41, U47, U51, U52, U53. Standards: L1 to L6, E6 through the sell edit
 - `node .kim/mockups/gym/lists-out-of-settings/build.cjs` redraws the pages. It takes the shell
   from `.kim/mockups/gym/staff/timetable-the-week.html`, so the shell stays the app's own. The
   rows and words are in the script's lists.
-- Next: run the four choices past the owner with the mock-ups, fold his answers into the pages,
-  then lock, write ADR 1460 and stage 126, and draw the frames.
+- Next: show the owner the mock-ups and the four defaults, fold his changes into the pages, then
+  lock, write ADR 1460 and stage 126, and draw the frames.
