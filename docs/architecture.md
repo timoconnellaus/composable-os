@@ -598,7 +598,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
 - **Contract**: `defineExtension({ id, version, contractVersion, permissions, objects, fields,
   views, tools, automations })` in `packages/sdk`, with every field type and a typed formula
   language compiled to Postgres (`@composable-os/sdk/formula`). See `packages/sdk/README.md`.
-- **Reconciler** (`packages/core/src/extensions/reconciler.ts`): manifest → ordered DDL over
+- **Reconciler** (`packages/core/src/extensions/reconciler.ts`, its parts by subject in
+  `extensions/reconcile/`): manifest → ordered DDL over
   `x_<ext>_<object>` tables and 1:1 side tables `x_<ext>_<target>`, plus regenerated `rec_*` views,
   dry-run by `extension.check` and applied atomically by `extension.install`.
 - **Registry**: extension objects and fields join the field registry (refreshed per invocation), so
@@ -2566,7 +2567,10 @@ active pack declares a **`calendarEntry`** on (start, end, title, place as paths
 checked by the SDK within a pack and by the host into another pack's objects: every field on the
 way one the customer reads, and past the first field a title's or place's only what the related
 object makes public or signedIn), their own records and a live dependant's (`ownReadSource`), in the
-window, one statement per declaring object.
+window, one statement per declaring object. Since step 2, Bookings declares it on
+`bookings.booking` and Ticketing on `ticketing.ticket`, and the organisation's names setting
+(`calendarNames` on `customer.settings.*`, `customers/settings.ts`, default on) is read on every
+fetch: off, every title is "Booking at" the business.
 
 **Checklists** (stage 45 step 4b, [ADR 0650](adr/0650-checklists-templates-runs-ticks-and-a-done-run-kept-unchanged.md),
 `packages/core/src/checklists/`, `operations/checklist.ts`, migration 0815): a platform piece any

@@ -1248,6 +1248,21 @@ its provider is **Jev**. With no Jev key it is off, makes no network call, and n
 (ADR 0230).
 _Avoid_: reviewer (that is the adjudicator's), classifier, the `review` role
 
+**Review** (stage 54; ADRs 0810, 1720)
+A Person's rating and words about the business (`reviews.review`), theirs to write and nobody
+else's to change. Its state is their consent: not to be shown, may be shown, or withdrawn. It is
+shown only when it may be shown and a person published it, as written.
+_Avoid_: testimonial (there is one record only), rating (a Forms answer kind)
+
+**Review ask**
+An invitation to one Person to review (`reviews.ask`), with the moment it was made for. One live
+per Person; a child is never asked.
+
+**Private feedback**
+What an unhappy reviewer told the business privately: a restricted field of the review (ADR 0811),
+read only by a person holding `reviews:feedback`, every read recorded.
+_Avoid_: feedback (alone: Forms' submission kind)
+
 **Reviewer**
 Who gives the policy adjudicator its verdict, behind the `PolicyReviewer` seam: the LLM reviewer
 (model role `review`, through the `Reviewer` interface in `adjudicator/reviewers.ts`) or the Jev
@@ -2959,7 +2974,10 @@ the customer, in My account; revoked by them or by staff, and when the account i
 or erased. Both feeds share one **feed module** (token, hash, limits, headers, the one 404), but
 keep their tokens apart. Which records appear is a pack's **calendar entry** (`calendarEntry` on an
 object with a customer): its start, end, title and place as paths the customer may read, and the
-states in which a record shows; shipped packs only.
+states in which a record shows; shipped packs only. Bookings declares it on a class booking (the
+class type's name, the room) and Ticketing on a ticket (the event's name, the venue), since stage
+62 step 2. The business may turn the names off (`calendarNames` in the customer settings): every
+event is then "Booking at" the business, with its time and place.
 _Avoid_: calendar sync (nothing is written into anyone's calendar), subscription (a paid plan)
 
 **Counted for pay** and **Pay period** (stage 45, built in step 6: ADR 0627)

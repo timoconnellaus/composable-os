@@ -11,6 +11,7 @@
 import {
   type ActingUser,
   type CustomerPrincipal,
+  customerFeedEvents,
   type InvocationContext,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
@@ -221,6 +222,64 @@ describe("a parent books for a child (criterion 10)", () => {
     expect(theirs.holdings.map((h) => h.id)).toEqual([kidPass]);
     const own = await run<{ holdings: { id: string }[] }>("x.memberships.mine", {}, as(parent));
     expect(own.holdings.map((h) => h.id)).toEqual([parentPass]);
+  });
+});
+
+describe("bookings in the member's own calendar (stage 62 step 2)", () => {
+  it("shows their class and their child's with the class type's name and the room; a waitlist place and a cancelled booking are not events", async () => {
+    const parent = await member("calparent");
+    const kidName = unique("Ava");
+    const kid = (await run<{ id: string }>("person.create", { givenName: kidName }, staff())).id;
+    await link(parent.personId, kid);
+    await givePass(parent.personId);
+    await givePass(kid);
+    const typeName = unique("Junior swim");
+    const type = await create("bookings.classtype", { name: typeName });
+    const room = await create("bookings.room", { name: "Pool" });
+    const id = await klass(type, 30 * HOUR);
+    await run("record.update", { object: CLASS, id, values: { room } }, staff());
+    const theirs = await book(parent, id);
+    const childs = await book(parent, id, { forPersonId: kid });
+    expect(theirs.result).toBe("booked");
+    expect(childs.result).toBe("booked");
+    // A full class: the parent waits, which is not an event.
+    const full = await klass(type, 40 * HOUR, 1);
+    const other = await member("calother");
+    await givePass(other.personId);
+    expect(await book(other, full)).toMatchObject({ result: "booked" });
+    expect(await book(parent, full)).toMatchObject({ result: "waiting" });
+
+    const feed = (who: CustomerPrincipal) =>
+      customerFeedEvents({ db: db.query, principal: who }, new Date());
+    const klassRow = await get(CLASS, id);
+    const events = await feed(parent);
+    expect(events).toHaveLength(2);
+    expect(events).toEqual(
+      expect.arrayContaining([
+        {
+          object: BOOKING,
+          id: theirs.bookingId,
+          title: typeName,
+          place: "Pool",
+          startsAt: klassRow.startsAt,
+          endsAt: klassRow.endsAt,
+        },
+        expect.objectContaining({
+          object: BOOKING,
+          id: childs.bookingId,
+          title: `${kidName}: ${typeName}`,
+          place: "Pool",
+        }),
+      ]),
+    );
+    // The other member sees their own booking only.
+    expect((await feed(other)).map((e) => e.object)).toEqual([BOOKING]);
+    await run(
+      "x.bookings.cancel",
+      { bookingId: theirs.bookingId, confirm: true, expect: "cancelled" },
+      as(parent),
+    );
+    expect((await feed(parent)).map((e) => e.id)).toEqual([childs.bookingId]);
   });
 });
 

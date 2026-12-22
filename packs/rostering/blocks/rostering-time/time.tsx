@@ -4,6 +4,7 @@
 // read (x.rostering.timeWaiting): each entry beside its shift and the tolerance either way.
 import { formatMinutes } from "@composable-os/client";
 import { dayLabel, type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
+import { t } from "@composable-os/pack-rostering/messages";
 import { FieldError } from "../ui-field/field.tsx";
 import { TimesheetsView, type TimesheetsViewProps } from "./time-view.tsx";
 
@@ -12,7 +13,9 @@ type Waiting = NonNullable<ReturnType<Hooks["useTimeWaiting"]>["data"]>;
 
 const span = (a: string, b: string) => Math.max(0, (Date.parse(b) - Date.parse(a)) / 60000);
 const hours = (m: number) => formatMinutes(Math.round(m)) || "0 h";
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** "1 entry" or "3 entries": the words under `key`, by how many there are. */
+const counted = (key: string, count: number) =>
+  t(`${key}.${count === 1 ? "one" : "many"}`, { count });
 
 /** One person's waiting time, added up: what they recorded and what they were rostered. */
 export function timesheets(waiting: Waiting | undefined) {
@@ -59,10 +62,10 @@ export function timeProps(waiting: Waiting | undefined, locale = "en-AU"): Times
   const row = (s: (typeof sheets)[number]) => ({
     id: s.account,
     title: s.name,
-    line: plural(s.entries, "entry", "entries"),
+    line: counted("trade.time.entries", s.entries),
     fact1: hours(s.worked),
-    fact2: `Rostered ${hours(s.rostered)}`,
-    fact3: s.last ? `Last ${dayLabel(s.last, locale)}` : "",
+    fact2: t("trade.time.rostered", { hours: hours(s.rostered) }),
+    fact3: s.last ? t("trade.time.lastWorked", { day: dayLabel(s.last, locale) }) : "",
   });
   const longer = sheets.filter((s) => s.over);
   const shorter = sheets.filter((s) => s.under);
@@ -71,27 +74,37 @@ export function timeProps(waiting: Waiting | undefined, locale = "en-AU"): Times
   const rostered = sheets.reduce((sum, s) => sum + s.rostered, 0);
   const overtime = sheets.reduce((sum, s) => sum + s.over, 0);
   return {
-    // TODO-words
-    weekTitle: waiting ? `Week to ${dayLabel(waiting.to, locale)}` : "Timesheets",
+    weekTitle: waiting
+      ? t("trade.time.weekEnding", { day: dayLabel(waiting.to, locale) })
+      : t("trade.time.title"),
     toApprove: String(sheets.length),
-    detail: `${plural(sheets.length, "person", "people")} waiting`,
-    attentionLabel: "Needs attention",
-    detail2: `Rostered ${hours(rostered)}`,
+    detail: counted("trade.time.waiting", sheets.length),
+    attentionLabel: t("trade.time.attention"),
+    detail2: t("trade.time.rostered", { hours: hours(rostered) }),
     hoursWorked: hours(worked),
-    attentionLabel2: "Needs attention",
-    detail3: longer.map((s) => `${s.name} ${hours(s.over)}`).join(", ") || "None",
+    attentionLabel2: t("trade.time.attention"),
+    detail3:
+      longer.map((s) => `${s.name} ${hours(s.over)}`).join(", ") || t("trade.time.noOvertime"),
     overtime: hours(overtime),
-    attentionLabel3: "Needs attention",
-    detail4: waiting ? `${dayLabel(waiting.from, locale)} to ${dayLabel(waiting.to, locale)}` : "",
+    attentionLabel3: t("trade.time.attention"),
+    detail4: waiting
+      ? t("trade.time.payPeriod", {
+          from: dayLabel(waiting.from, locale),
+          to: dayLabel(waiting.to, locale),
+        })
+      : "",
     payRun: waiting?.to ?? "",
-    attentionLabel4: "Needs attention",
+    attentionLabel4: t("trade.time.attention"),
     workRows: longer.map((s, i) => ({
       ...row(s),
-      attention: `${hours(s.over)} over`,
+      attention: t("trade.time.over", { hours: hours(s.over) }),
       divider: i > 0,
     })),
     count: longer.length,
-    workRows2: shorter.map((s) => ({ ...row(s), attention: `${hours(s.under)} short` })),
+    workRows2: shorter.map((s) => ({
+      ...row(s),
+      attention: t("trade.time.short", { hours: hours(s.under) }),
+    })),
     count2: shorter.length,
     workRows3: asRostered.map((s, i) => ({ ...row(s), divider: i > 0 })),
     count3: asRostered.length,
@@ -125,7 +138,7 @@ export function timeProps(waiting: Waiting | undefined, locale = "en-AU"): Times
 
 export function Timesheets({ rostering, locale = "en-AU" }: { rostering: Hooks; locale?: string }) {
   const waiting = rostering.useTimeWaiting({});
-  if (waiting.isPending) return <p aria-busy="true">Loading timesheets…</p>;
+  if (waiting.isPending) return <p aria-busy="true">{t("trade.time.loading")}</p>;
   if (waiting.error) return <FieldError>{rosterRefusal(waiting.error).message}</FieldError>;
   return <TimesheetsView {...timeProps(waiting.data, locale)} />;
 }

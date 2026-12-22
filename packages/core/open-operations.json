@@ -351,6 +351,18 @@
       "hostInternal": true
     },
     {
+      "name": "me.documents.get",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.documents.list",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "me.email.change",
       "audiences": ["customer"],
       "risk": "write",
@@ -1056,6 +1068,30 @@
       "audiences": ["staff", "customer"],
       "risk": "read",
       "pack": "programs"
+    },
+    {
+      "name": "x.reviews.links",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.list",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.withdraw",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "reviews"
     },
     {
       "name": "x.shop.deliveryOptions",

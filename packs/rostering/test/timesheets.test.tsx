@@ -147,7 +147,7 @@ describe("the Timesheets screen's figures", () => {
       line: "2 entries",
       fact1: "3 h 30 min",
       fact2: "Rostered 3 h",
-      fact3: "Last Wed 3 Jun",
+      fact3: "Last worked Wed 3 Jun",
       attention: "30 min over",
     });
     expect(props.workRows2?.[0]).toMatchObject({
@@ -168,7 +168,7 @@ describe("the Timesheets screen's figures", () => {
   });
 
   it("says the dates it covers", () => {
-    expect(props.weekTitle).toBe("Week to Sun 7 Jun");
+    expect(props.weekTitle).toBe("Week ending Sun 7 Jun");
     expect(props.detail4).toBe("Mon 1 Jun to Sun 7 Jun");
   });
 

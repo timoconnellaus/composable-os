@@ -10,10 +10,12 @@
 //
 // Stage 6b adds the `integration` message kind (webhooks, sync events) and its TriggerSource; the
 // consumer dispatches by `kind`, so nothing else changes.
+
 import type { CrmDb } from "@composable-os/db";
 import type { AutomationManifest, AutomationTestStep, RecordEventType } from "@composable-os/sdk";
 import type { Compilable, CompiledQuery } from "kysely";
 import type { FieldDiff } from "../diff.ts";
+import { sha256Hex } from "../digest.ts";
 import type { Actor, Origin, OutsideActor } from "../principals.ts";
 
 /** Automation-caused changes may trigger further automations up to this depth (ADR 0028). */
@@ -405,10 +407,6 @@ export interface RoutineDeliveryMessage {
 
 /** Workflow instance ids: at most 100 chars of [a-zA-Z0-9_-] (Workflows docs). */
 export async function workflowInstanceId(automationId: string, key: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(`${automationId}\n${key}`),
-  );
-  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const hex = await sha256Hex(`${automationId}\n${key}`);
   return `run-${hex.slice(0, 48)}`;
 }

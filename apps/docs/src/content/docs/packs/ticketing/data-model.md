@@ -283,7 +283,7 @@ One person's ticket, granted by the host when its order was paid, with a code th
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `events`, position 11 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
 | Indexes | `code`; `event, state`; `holder`; `order` |
 
 ### Fields
@@ -385,6 +385,16 @@ One person's ticket, granted by the host when its order was paid, with a code th
       "state"
     ],
     "write": []
+  },
+  "calendarEntry": {
+    "starts": "event.startsAt",
+    "ends": "event.endsAt",
+    "title": "event.name",
+    "place": "event.venue",
+    "live": [
+      "valid",
+      "used"
+    ]
   }
 }
 ```
