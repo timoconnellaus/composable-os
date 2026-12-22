@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // The stage 2 MCP eval (docs/stages/02-mcp.md, criterion 11): drives an MCP client model against a
 // locally running deployment over MCP through the 20 tasks in tasks.ts and writes a pass/fail
-// report to reports/. The model is reached over an OpenAI-compatible chat-completions endpoint,
-// Workers AI by default. Runs with Node's built-in TypeScript type stripping (Node >= 24):
+// report to reports/. The model is reached in the chat-completions format, on Amazon Bedrock by
+// default. Runs with Node's built-in TypeScript type stripping (Node >= 24):
 //
-//   CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… node evals/mcp/runner.ts --base-url http://localhost:5173
-//   node evals/mcp/runner.ts --only create-person,merge --model @cf/openai/gpt-oss-120b --max-turns 20
+//   AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=… node evals/mcp/runner.ts --base-url http://localhost:5173
+//   node evals/mcp/runner.ts --only create-person,merge --model amazon.nova-pro-v1:0 --max-turns 20
 //
 // See README.md for setting up the deployment.
 import { dirname, join } from "node:path";

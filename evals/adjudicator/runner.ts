@@ -8,7 +8,7 @@
 // The target is precision on auto-approve of at least 0.95. Writes a report to reports/.
 // Node >= 24:
 //
-//   CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… node evals/adjudicator/runner.ts
+//   AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=… node evals/adjudicator/runner.ts
 //   TYPESAFE_API_KEY=… node --experimental-transform-types evals/adjudicator/runner.ts --reviewer jev
 //
 // See README.md. Tests never run this against a real model.

@@ -16,8 +16,10 @@ describe("runner CLI", () => {
   it("exits 2 with a clear message and writes no report when credentials are missing", () => {
     const before = existsSync(reportsDir) ? readdirSync(reportsDir).length : 0;
     const {
-      CLOUDFLARE_ACCOUNT_ID: _a,
-      CLOUDFLARE_API_TOKEN: _t,
+      AWS_ACCESS_KEY_ID: _a,
+      AWS_SECRET_ACCESS_KEY: _s,
+      COS_AWS_CREDENTIALS_FILE: _f,
+      AI_BEDROCK: _on,
       EVAL_BASE_URL: _b,
       EVAL_API_KEY: _k,
       ...env
@@ -45,12 +47,12 @@ describe("runner CLI", () => {
     });
     const parsed = parseCli(
       ["--mode", "describe", "--only", "tasks-by-status,overdue-tasks", "--temperature", "0"],
-      { EVAL_MODEL: "@cf/openai/gpt-oss-120b" },
+      { EVAL_MODEL: "amazon.nova-pro-v1:0" },
     );
     expect(parsed.mode).toBe("describe");
     expect(parsed.only).toEqual(["tasks-by-status", "overdue-tasks"]);
     expect(parsed.params).toEqual({ temperature: 0 });
-    expect(parsed.model).toBe("@cf/openai/gpt-oss-120b");
+    expect(parsed.model).toBe("amazon.nova-pro-v1:0");
     expect(() => parseCli(["--mode", "chat"], {})).toThrow("--mode must be one of agent, describe");
     expect(() => parseCli(["--only", "nope"], {})).toThrow("Unknown task id(s): nope");
     expect(TARGET).toBe(8);
@@ -103,7 +105,7 @@ const report = (results: DashboardResult[]): DashboardsReport => ({
   finishedAt: "2026-11-05T01:10:00.000Z",
   mode: "agent",
   model: DEFAULT_MODEL,
-  provider: "Workers AI",
+  provider: "Amazon Bedrock",
   params: { temperature: 0 },
   baseUrl: "http://localhost:5173",
   target: TARGET,
@@ -128,7 +130,7 @@ describe("report", () => {
     const md = renderMarkdown(report([result("tasks-by-status"), failed]));
     expect(md).toContain("**1/2 passed (target ≥8: below)**");
     expect(md).toContain("- Mode: agent (MCP tool loop, widget.preview)");
-    expect(md).toContain(`\`${DEFAULT_MODEL}\` via Workers AI (temperature 0)`);
+    expect(md).toContain(`\`${DEFAULT_MODEL}\` via Amazon Bedrock (temperature 0)`);
     expect(md).toContain("| `tasks-by-status` | pass | bar (bar) | 2 | 1 |  |");
     expect(md).toContain("| `overdue-tasks` | **fail** | bar (kpi) | error | 1 |");
     expect(md).toContain("- chart type does not fit the prompt: 1 (`overdue-tasks`)");

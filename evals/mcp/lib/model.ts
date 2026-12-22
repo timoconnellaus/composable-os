@@ -1,15 +1,18 @@
-// The model behind the evals: any OpenAI-compatible chat-completions endpoint with tool calling,
-// reached with plain fetch. By default that is Workers AI on the caller's Cloudflare account,
-// optionally through AI Gateway; EVAL_BASE_URL points it at any other compatible server.
+// The model behind the evals, spoken to in OpenAI's chat-completions format with tool calling. By
+// default that is Amazon Bedrock, the provider of the shipped model roles, with the credentials
+// the host uses (bedrock.ts translates to and from Converse); EVAL_BASE_URL points it at any
+// OpenAI-compatible server instead, reached with plain fetch.
 //
 // Only the slice of the chat-completions wire format the agent loop uses is typed here.
 
+import { AwsCredentialsError } from "@composable-os/aws";
 import { shippedModel } from "@composable-os/core/ai-roles";
+import { bedrockProvider, bedrockReady } from "./bedrock.ts";
 
 /**
- * The default model: the model role registry's shipped `assistant` model (ADR 0150), a Workers AI
- * model with multi-turn function calling and a long context. Evals stand in for an agent, so they
- * use the role an agent uses; --model or EVAL_MODEL overrides it.
+ * The default model: the model role registry's shipped `assistant` model (ADR 0150), a Bedrock
+ * model with multi-turn tool use and a long context. Evals stand in for an agent, so they use the
+ * role an agent uses; --model or EVAL_MODEL overrides it.
  */
 export const DEFAULT_MODEL = shippedModel("assistant.core");
 
@@ -103,29 +106,47 @@ export class ModelApiError extends Error {
   }
 }
 
-/** A rejected token, a forbidden account or an unknown model: no task can pass, so stop. */
+/**
+ * A rejected token, a forbidden account, an unknown model or no AWS keys to sign with: no task can
+ * pass, so stop.
+ */
 export const isFatalModelError = (error: unknown) =>
-  error instanceof ModelApiError && [401, 403, 404].includes(error.status);
+  (error instanceof ModelApiError && [401, 403, 404].includes(error.status)) ||
+  error instanceof AwsCredentialsError;
+
+/** How a provider that does not speak chat-completions is called (Bedrock: Converse, signed). */
+export interface ProviderWire {
+  /** Sends one request in the provider's own format. `signal` is the attempt's timeout. */
+  send(
+    request: ChatCompletionRequest,
+    io: { fetch: typeof fetch; signal: AbortSignal },
+  ): Promise<Response>;
+  /** The provider's parsed reply as a chat-completions response. */
+  read(json: unknown, request: ChatCompletionRequest): ChatCompletionResponse;
+}
 
 export interface Provider {
-  /** For the report, e.g. "Workers AI" or "Workers AI via AI Gateway (my-gateway)". */
+  /** For the report, e.g. "Amazon Bedrock" or "OpenAI-compatible (api.example.com)". */
   label: string;
-  /** The full chat-completions URL. */
-  url: string;
+  /** The full URL a request goes to; a function where it depends on the model (Bedrock). */
+  url: string | ((model: string) => string);
   headers: Record<string, string>;
   /** Turns the model id the user chose into the one the endpoint expects. */
   modelId(model: string): string;
+  /** Absent: the endpoint speaks chat-completions and is called with plain fetch. */
+  wire?: ProviderWire;
 }
 
 export type ProviderResult = { ok: true; provider: Provider } | { ok: false; message: string };
 
 export const MISSING_CREDENTIALS_MESSAGE =
-  "No model credentials. The eval calls an OpenAI-compatible chat-completions endpoint, by\n" +
-  "default Workers AI on your Cloudflare account:\n" +
-  "  export CLOUDFLARE_ACCOUNT_ID=…\n" +
-  "  export CLOUDFLARE_API_TOKEN=…        # a token with Workers AI read and edit\n" +
-  "  export CF_AI_GATEWAY_ID=…            # optional: route through AI Gateway\n" +
-  "or any other compatible endpoint:\n" +
+  "No model credentials. By default the eval calls Amazon Bedrock, as the host does, with AWS\n" +
+  "keys that may call the model (bedrock:InvokeModel):\n" +
+  "  export AWS_ACCESS_KEY_ID=…  AWS_SECRET_ACCESS_KEY=…\n" +
+  "  export AWS_SESSION_TOKEN=…           # with temporary keys\n" +
+  "  export COS_AWS_CREDENTIALS_FILE=…    # or: a credential_process JSON file of keys\n" +
+  "  export AI_BEDROCK=true               # or: this machine's own role (the fleet's box)\n" +
+  "or point it at any OpenAI-compatible endpoint:\n" +
   "  export EVAL_BASE_URL=https://…/v1  EVAL_API_KEY=…\n" +
   "then run it again. No report was written.";
 
@@ -156,35 +177,8 @@ export function resolveProvider(env: Record<string, string | undefined>): Provid
       },
     };
   }
-  const account = value("CLOUDFLARE_ACCOUNT_ID");
-  const token = value("CLOUDFLARE_API_TOKEN");
-  if (!account || !token) return { ok: false, message: MISSING_CREDENTIALS_MESSAGE };
-  const gateway = value("CF_AI_GATEWAY_ID");
-  if (gateway) {
-    // AI Gateway's OpenAI-compatible endpoint names the provider in the model id.
-    const gatewayToken = value("CF_AIG_TOKEN");
-    return {
-      ok: true,
-      provider: {
-        label: `Workers AI via AI Gateway (${gateway})`,
-        url: `https://gateway.ai.cloudflare.com/v1/${account}/${gateway}/compat/chat/completions`,
-        headers: {
-          authorization: `Bearer ${token}`,
-          ...(gatewayToken ? { "cf-aig-authorization": `Bearer ${gatewayToken}` } : {}),
-        },
-        modelId: (model) => (model.startsWith("workers-ai/") ? model : `workers-ai/${model}`),
-      },
-    };
-  }
-  return {
-    ok: true,
-    provider: {
-      label: "Workers AI",
-      url: `https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1/chat/completions`,
-      headers: { authorization: `Bearer ${token}` },
-      modelId: (model) => model,
-    },
-  };
+  if (!bedrockReady(env)) return { ok: false, message: MISSING_CREDENTIALS_MESSAGE };
+  return { ok: true, provider: bedrockProvider(env) };
 }
 
 export interface ChatClientOptions {
@@ -253,7 +247,10 @@ export class ModelNetworkError extends Error {
   }
 }
 
-/** A ModelClient over an OpenAI-compatible chat-completions endpoint. */
+/**
+ * A ModelClient over a provider: an OpenAI-compatible chat-completions endpoint, or Bedrock through
+ * its wire. Retries and timeouts are the same for both.
+ */
 export function chatCompletionsModel(
   provider: Provider,
   options: ChatClientOptions = {},
@@ -262,11 +259,12 @@ export function chatCompletionsModel(
   const sleep = options.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   const retries = options.retries ?? 6;
   const timeoutMs = options.timeoutMs ?? 10 * 60_000;
-  const host = new URL(provider.url).host;
+  const urlFor = (model: string) =>
+    typeof provider.url === "function" ? provider.url(model) : provider.url;
   const backoff = (attempt: number) => Math.min(2000 * 2 ** attempt, 60_000);
   return {
     async createCompletion(request) {
-      const body = JSON.stringify({ ...request, model: provider.modelId(request.model) });
+      const { wire } = provider;
       const started = clockMark();
       for (let attempt = 0; ; attempt++) {
         const retry = async (reason: string) => {
@@ -274,16 +272,19 @@ export function chatCompletionsModel(
           options.onRetry?.({ attempt: attempt + 1, delayMs, reason });
           await sleep(delayMs);
         };
-        let json: ChatCompletionResponse & { result?: ChatCompletionResponse };
+        let json: unknown;
         try {
           // The timeout covers the body too: a non-streaming answer arrives in one piece when
           // the model is done, which for a long thinking turn takes minutes.
-          const response = await fetchImpl(provider.url, {
-            method: "POST",
-            headers: { "content-type": "application/json", ...provider.headers },
-            body,
-            signal: AbortSignal.timeout(timeoutMs),
-          });
+          const signal = AbortSignal.timeout(timeoutMs);
+          const response = wire
+            ? await wire.send(request, { fetch: fetchImpl, signal })
+            : await fetchImpl(urlFor(request.model), {
+                method: "POST",
+                headers: { "content-type": "application/json", ...provider.headers },
+                body: JSON.stringify({ ...request, model: provider.modelId(request.model) }),
+                signal,
+              });
           if (!response.ok) {
             const text = await response.text();
             if ((response.status === 429 || response.status >= 500) && attempt < retries) {
@@ -294,7 +295,7 @@ export function chatCompletionsModel(
           }
           const text = await response.text();
           try {
-            json = JSON.parse(text) as typeof json;
+            json = JSON.parse(text);
           } catch {
             throw new Error(`Model endpoint returned invalid JSON: ${text.slice(0, 300)}`);
           }
@@ -304,7 +305,7 @@ export function chatCompletionsModel(
           const reason = describeError(error);
           if (attempt >= retries) {
             throw new ModelNetworkError(
-              `Model request to ${host} failed after ${attempt + 1} attempt(s) in ` +
+              `Model request to ${new URL(urlFor(request.model)).host} failed after ${attempt + 1} attempt(s) in ` +
                 `${Math.round((Date.now() - started.wall) / 1000)} s: ${reason}${sleepNote(started)}`,
               error,
             );
@@ -312,8 +313,7 @@ export function chatCompletionsModel(
           await retry(reason);
           continue;
         }
-        // Cloudflare's v4 envelope ({ result: … }) is unwrapped when present.
-        const data = Array.isArray(json.choices) ? json : json.result;
+        const data = wire ? wire.read(json, request) : (json as ChatCompletionResponse | null);
         if (!data || !Array.isArray(data.choices) || data.choices.length === 0) {
           throw new Error(
             `Model endpoint returned no choices: ${JSON.stringify(json).slice(0, 500)}`,

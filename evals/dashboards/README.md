@@ -5,12 +5,12 @@ prompts into dashboard widgets. Each widget must run, and its chart type must fi
 target is at least 8 of 10.
 
 The eval reuses `evals/mcp`'s client: sign-in, the OAuth flow, the MCP session, the
-OpenAI-compatible model client, the tool conversion and the tool-use loop. It uses Workers AI by
-default, or any OpenAI-compatible endpoint. Per ADR 0009 it never uses Claude or Anthropic and
+OpenAI-compatible model client, the tool conversion and the tool-use loop. It uses Amazon Bedrock
+by default, or any OpenAI-compatible endpoint. Per ADR 0009 it never uses Claude or Anthropic and
 never needs an Anthropic key. Results go to `reports/<timestamp>.md` and `.json`.
 
-**No report has been committed.** The build session had no model credentials (no Cloudflare
-account or token, and no other endpoint). So the harness has been unit-tested, with a scripted
+**No report has been committed.** The build session had no model credentials (no AWS keys and no
+other endpoint). So the harness has been unit-tested, with a scripted
 model and an in-memory CRM, but has not been run against a model or a deployment. Once
 credentials are available, commit the first real run's report to `reports/`, with a smoke run
 before it.
@@ -96,12 +96,12 @@ syntax that Node's default type stripping refuses. So the eval runs with
    ```
 
 3. Set credentials and run. The environment variables are the same as for `evals/mcp`:
-   `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (with optional `CF_AI_GATEWAY_ID` and
-   `CF_AIG_TOKEN`), or `EVAL_BASE_URL` and `EVAL_API_KEY` for any OpenAI-compatible server. See
+   `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (with `AWS_SESSION_TOKEN` for temporary keys)
+   for Amazon Bedrock, or `EVAL_BASE_URL` and `EVAL_API_KEY` for any OpenAI-compatible server. See
    [evals/mcp/README.md](../mcp/README.md#the-model).
 
    ```sh
-   export CLOUDFLARE_ACCOUNT_ID=…  CLOUDFLARE_API_TOKEN=…
+   export AWS_ACCESS_KEY_ID=…  AWS_SECRET_ACCESS_KEY=…
    pnpm --filter @composable-os/evals-dashboards eval -- --base-url http://localhost:5173
    pnpm --filter @composable-os/evals-dashboards eval -- --mode describe
    # or: node --experimental-transform-types evals/dashboards/runner.ts --base-url …
@@ -110,7 +110,8 @@ syntax that Node's default type stripping refuses. So the eval runs with
    Options:
    - `--mode agent|describe`
    - `--only id,id`: runs only those prompts, and all of them must pass.
-   - `--model`: the default is `@cf/moonshotai/kimi-k2.6`. `EVAL_MODEL` also sets it.
+   - `--model`: the default is the shipped `assistant.core` model (`amazon.ergo-1.0`). `EVAL_MODEL`
+     also sets it.
    - `--temperature`, `--max-tokens`, `--reasoning-effort`
    - `--max-turns`: model requests per prompt in agent mode. The default is 20.
    - `--email` / `--password`, or `MCP_EVAL_EMAIL` / `MCP_EVAL_PASSWORD`, for the eval user.

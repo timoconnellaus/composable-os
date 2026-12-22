@@ -2,8 +2,10 @@
 import { describe, expect, it } from "vitest";
 import {
   chatCompletionsModel,
+  DEFAULT_MODEL,
   describeError,
   isFatalModelError,
+  MISSING_CREDENTIALS_MESSAGE,
   ModelApiError,
   ModelNetworkError,
   type Provider,
@@ -11,7 +13,7 @@ import {
   samplingFields,
 } from "../lib/model.ts";
 
-function provider(env: Record<string, string>): Provider {
+function provider(env: Record<string, string | undefined>): Provider {
   const result = resolveProvider(env);
   if (!result.ok) throw new Error(result.message);
   return result.provider;
@@ -28,37 +30,45 @@ const completion = {
 };
 
 describe("resolveProvider", () => {
-  it("targets Workers AI by default", () => {
-    const p = provider({ CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok" });
-    expect(p.url).toBe("https://api.cloudflare.com/client/v4/accounts/acc/ai/v1/chat/completions");
-    expect(p.headers).toEqual({ authorization: "Bearer tok" });
-    expect(p.modelId("@cf/x/y")).toBe("@cf/x/y");
-    expect(p.label).toBe("Workers AI");
+  it("targets Amazon Bedrock by default, with the credentials the host reads", () => {
+    for (const env of [
+      { AWS_ACCESS_KEY_ID: "AKIDEXAMPLE", AWS_SECRET_ACCESS_KEY: "secret" },
+      { COS_AWS_CREDENTIALS_FILE: "/run/keys.json" },
+      { AI_BEDROCK: "true" },
+    ]) {
+      const p = provider(env);
+      expect(p.label).toBe("Amazon Bedrock");
+      expect(p.wire).toBeDefined();
+      // The shipped default has only a US profile, so it is called there (core's route).
+      expect(p.modelId(DEFAULT_MODEL)).toBe(`us.${DEFAULT_MODEL}`);
+    }
   });
 
-  it("routes through AI Gateway's compat endpoint with a workers-ai/ model prefix", () => {
-    const p = provider({
-      CLOUDFLARE_ACCOUNT_ID: "acc",
-      CLOUDFLARE_API_TOKEN: "tok",
-      CF_AI_GATEWAY_ID: "evals",
-      CF_AIG_TOKEN: "gw",
-    });
-    expect(p.url).toBe("https://gateway.ai.cloudflare.com/v1/acc/evals/compat/chat/completions");
-    expect(p.headers).toEqual({
-      authorization: "Bearer tok",
-      "cf-aig-authorization": "Bearer gw",
-    });
-    expect(p.modelId("@cf/x/y")).toBe("workers-ai/@cf/x/y");
-    expect(p.modelId("workers-ai/@cf/x/y")).toBe("workers-ai/@cf/x/y");
+  it("has no provider without credentials, and Cloudflare's no longer count", () => {
+    for (const env of [
+      {},
+      { AWS_ACCESS_KEY_ID: "AKIDEXAMPLE" },
+      { AWS_ACCESS_KEY_ID: "AKIDEXAMPLE", AWS_SECRET_ACCESS_KEY: " " },
+      { AI_BEDROCK: "false" },
+      { CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok" },
+    ]) {
+      expect(resolveProvider(env)).toEqual({ ok: false, message: MISSING_CREDENTIALS_MESSAGE });
+    }
+    expect(MISSING_CREDENTIALS_MESSAGE).toContain("Amazon Bedrock");
+    expect(MISSING_CREDENTIALS_MESSAGE).not.toMatch(/cloudflare|workers ai/i);
   });
 
   it("uses any OpenAI-compatible endpoint when EVAL_BASE_URL is set", () => {
     const p = provider({
       EVAL_BASE_URL: "http://localhost:11434/v1/",
       EVAL_API_KEY: "none",
-      CLOUDFLARE_ACCOUNT_ID: "ignored",
+      // Bedrock's credentials are there too: EVAL_BASE_URL wins.
+      AWS_ACCESS_KEY_ID: "AKIDEXAMPLE",
+      AWS_SECRET_ACCESS_KEY: "secret",
     });
     expect(p.url).toBe("http://localhost:11434/v1/chat/completions");
+    expect(p.label).toBe("OpenAI-compatible (localhost:11434)");
+    expect(p.wire).toBeUndefined();
     expect(
       provider({ EVAL_BASE_URL: "https://x.test/v1/chat/completions", EVAL_API_KEY: "k" }).url,
     ).toBe("https://x.test/v1/chat/completions");
@@ -68,7 +78,7 @@ describe("resolveProvider", () => {
 });
 
 describe("chatCompletionsModel", () => {
-  const p = provider({ CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok" });
+  const p = provider({ EVAL_BASE_URL: "https://api.example.test/v1", EVAL_API_KEY: "tok" });
 
   it("posts the request with the provider's headers and model id", async () => {
     const seen: { url: string; init: RequestInit }[] = [];
@@ -79,7 +89,7 @@ describe("chatCompletionsModel", () => {
       },
     });
     const response = await model.createCompletion({
-      model: "@cf/x/y",
+      model: "x/y",
       messages: [{ role: "user", content: "hello" }],
       temperature: 0,
     });
@@ -89,18 +99,19 @@ describe("chatCompletionsModel", () => {
     expect(request.url).toBe(p.url);
     expect((request.init.headers as Record<string, string>).authorization).toBe("Bearer tok");
     expect(JSON.parse(String(request.init.body))).toEqual({
-      model: "@cf/x/y",
+      model: "x/y",
       messages: [{ role: "user", content: "hello" }],
       temperature: 0,
     });
   });
 
-  it("unwraps Cloudflare's result envelope", async () => {
+  it("refuses a reply without choices", async () => {
     const model = chatCompletionsModel(p, {
       fetch: async () => ok({ success: true, result: completion }),
     });
-    const response = await model.createCompletion({ model: "m", messages: [] });
-    expect(response.choices).toHaveLength(1);
+    await expect(model.createCompletion({ model: "m", messages: [] })).rejects.toThrow(
+      "returned no choices",
+    );
   });
 
   it("retries 429 and 5xx, and fails fatally on 401", async () => {

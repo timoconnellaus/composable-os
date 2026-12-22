@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261104.1",
+    "@composable-os/aws": "workspace:*",
     "@composable-os/config": "workspace:*",
     "@composable-os/core": "workspace:*",
     "@types/node": "24.19.2",

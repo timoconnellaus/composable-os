@@ -16,8 +16,10 @@ const reportsDir = fileURLToPath(new URL("../reports", import.meta.url));
 
 function run(args: string[]) {
   const {
-    CLOUDFLARE_ACCOUNT_ID: _a,
-    CLOUDFLARE_API_TOKEN: _t,
+    AWS_ACCESS_KEY_ID: _a,
+    AWS_SECRET_ACCESS_KEY: _s,
+    COS_AWS_CREDENTIALS_FILE: _f,
+    AI_BEDROCK: _on,
     EVAL_BASE_URL: _b,
     EVAL_API_KEY: _k,
     ...env

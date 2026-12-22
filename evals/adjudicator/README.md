@@ -49,19 +49,20 @@ node --experimental-transform-types evals/adjudicator/runner.ts --reviewer jev
 With the LLM:
 
 ```sh
-export CLOUDFLARE_ACCOUNT_ID=…  CLOUDFLARE_API_TOKEN=…
+export AWS_ACCESS_KEY_ID=…  AWS_SECRET_ACCESS_KEY=…
 node evals/adjudicator/runner.ts
 # or: pnpm --filter @composable-os/evals-adjudicator eval
 ```
 
-The default model is the registry's shipped `review` model (`@cf/openai/gpt-oss-120b` on Workers
-AI). To run the model a deployment actually uses for `review`, pass it:
+The default model is the registry's shipped `review` model (`amazon.ergo-1.0` on Amazon Bedrock;
+the credentials are [evals/mcp's](../mcp/README.md#the-model)). Bedrock has no JSON mode switch,
+so there the eval asks for a JSON object in the system prompt. To run the model a deployment
+actually uses for `review`, pass it:
 
 ```sh
-# DeepSeek V4.1 Flash with thinking (the deepseek-flash preset, ADR 0192), through AI Gateway:
-export CF_AI_GATEWAY_ID=…
-node evals/adjudicator/runner.ts --model deepseek/deepseek-flash --max-tokens 4000
-# or any OpenAI-compatible endpoint:
+# another Bedrock model:
+node evals/adjudicator/runner.ts --model amazon.nova-pro-v1:0
+# or any OpenAI-compatible endpoint (DeepSeek V4.1 Flash, the deepseek-flash preset, ADR 0192):
 EVAL_BASE_URL=https://api.deepseek.com/v1 EVAL_API_KEY=… node evals/adjudicator/runner.ts --model deepseek-flash
 ```
 
