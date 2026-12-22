@@ -183,19 +183,19 @@
     "skin": "web",
     "width": 1024,
     "height": 667,
-    "fingerprint": "c43068b797f936d5"
+    "fingerprint": "e59a6444348b116d"
   },
   "dailychecks-native-today": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "fc71dd63c5adc6d1"
+    "fingerprint": "ebcfc73ad9bd3b87"
   },
   "dailychecks-today": {
     "skin": "web",
     "width": 720,
     "height": 1412,
-    "fingerprint": "44cb56cfe1308b4c"
+    "fingerprint": "a5ff392bb62af3f7"
   },
   "forms-form": {
     "skin": "web",

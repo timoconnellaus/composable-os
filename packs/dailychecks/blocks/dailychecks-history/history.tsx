@@ -13,6 +13,7 @@ import {
   dayStateLabel,
   type HistoryDay,
   historyEnd,
+  shownDay,
   stepsOf,
   tickLabel,
   timeIn,
@@ -56,8 +57,10 @@ export function ChecklistHistory({
   const span = Math.min(Math.max(days, 1), 62);
   const from = addDays(to, -(span - 1));
   const answer = dailychecks.useHistory({ from, to });
-  const [open, setOpen] = useState<HistoryDay | null>(null);
+  // The opened day is kept by its run and shown only while the list still has it.
+  const [openRun, setOpenRun] = useState<string | null>(null);
   const data = answer.data;
+  const open = shownDay(openRun, data?.days);
   const answeredZone = data?.zone;
   useEffect(() => {
     if (answeredZone) setZone(answeredZone);
@@ -159,7 +162,7 @@ export function ChecklistHistory({
                     className="max-md:h-11"
                     aria-label={`${open?.run === d.run ? "Close" : "Open"} ${d.template.name} on ${dateLabel(d.date, locale)}`}
                     aria-expanded={open?.run === d.run}
-                    onClick={() => setOpen(open?.run === d.run ? null : d)}
+                    onClick={() => setOpenRun(open?.run === d.run ? null : d.run)}
                   >
                     {open?.run === d.run ? "Close" : "Open"}
                   </Button>
