@@ -256,6 +256,8 @@ describe("the committed roles file", () => {
       "record.list",
       // The screens of the admin it may open (stage 47, ADR 0660): every pack role reaches it.
       "screens.mine",
+      // The organisation's time zone alone, its day (ADR 0402, 2026-12-22): every pack role's.
+      "settings.timezone",
       // Its own Today (stage 60, ADR 0874): every pack role reaches it, each item gated by what
       // the account could already call.
       "today.get",

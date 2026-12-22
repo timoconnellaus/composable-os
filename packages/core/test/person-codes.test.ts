@@ -135,7 +135,13 @@ describe("me.code", () => {
   it("makes this sign-in's code, which identifies the member for 60 seconds", async () => {
     const m = await customer();
     const session = await browserSession(m);
-    const first = await invoke("me.code", {}, as(m, session));
+    // The code is for the 30 second step it was made in, so the test holds the moment it was
+    // made and measures from that step's start. Measured from the clock at each line, a step
+    // that turned over between making the code and the checks below put "30 seconds later" two
+    // steps on, which is rightly "not found".
+    const made = new Date();
+    const stepStart = Math.floor(made.getTime() / 30_000) * 30_000;
+    const first = await invoke("me.code", {}, { ...as(m, session), clock: () => made });
     expect(first.codes).toHaveLength(1);
     const own = first.codes[0];
     expect(own?.own).toBe(true);
@@ -159,12 +165,12 @@ describe("me.code", () => {
       m.principal.personId,
     );
     expect(rows?.n).toBe(1);
-    // The step before is still good; two steps back is "not found".
-    const later = new Date(Date.now() + 30_000);
+    // The step before is still good, to its last millisecond; two steps back is "not found".
+    const later = new Date(stepStart + 59_999);
     expect(
       (await identifyPerson(db.query, keys, at(undefined, later), { code: payload })).outcome,
     ).toBe("found");
-    const tooLate = new Date(Date.now() + 61_000);
+    const tooLate = new Date(stepStart + 60_000);
     expect(
       (await identifyPerson(db.query, keys, at(undefined, tooLate), { code: payload })).outcome,
     ).toBe("not_found");

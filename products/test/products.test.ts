@@ -265,6 +265,17 @@ describe("the check refuses", () => {
     expect(messages(p)).toEqual(["leaves: programs/bank is both held and left to search"]);
   });
 
+  it("a page left out that core does not have, that a place holds, or left out twice (ADR 1440)", () => {
+    const p = copy(gym);
+    // @ts-expect-error: not a core page
+    p.menu.without = ["suggestedContacts", "home", "duplicates", "suggestedContacts"];
+    expect(messages(p)).toEqual([
+      'without: core has no page "home"',
+      "without: duplicates is both held and left out",
+      "without: suggestedContacts is left out twice",
+    ]);
+  });
+
   it("a role no core or pack role has", () => {
     const p = copy(gym);
     p.menu.menus.frontDesk = ["today", "timetable"];
@@ -538,6 +549,8 @@ describe("a release changing a product (stage 81 step 4)", () => {
       setup: (gym.setup ?? []).map((e) => e.key),
       // Its staff theme (ADR 1041 as amended 2026-12-11), which `cos product copy` writes.
       theme: "Gym",
+      // Build is off for a gym (ADR 1420), which `cos product copy` writes too.
+      build: false,
     });
     // A retired pack is carried as the product says it (stage 81 step 4).
     expect(carried.fixture).toMatchObject({ label: "Fixture", retired: ["offers"] });

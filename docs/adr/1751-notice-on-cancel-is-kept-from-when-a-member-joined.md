@@ -1,8 +1,8 @@
 # ADR 1751: Notice on cancel is a pack's setting, kept from when a member joined
 
 Status: proposed, 2026-12-22 (branch `cloud/membership-notice`, a draft pull request that is not
-to be merged until the owner has seen the rule). It builds decision 2 of ADR 1750 (proposed, on
-branch `cloud/member-payments`), which is a working default and not yet the owner's decision. The
+to be merged until the owner has seen the rule). It builds decision 2 of
+[ADR 1750](1750-a-members-own-payments-and-notice-on-cancel.md) (proposed), which is a working default and not yet the owner's decision. The
 host's half is built; "Not built" says what is missing before any product may use it.
 
 ## Context

@@ -243,7 +243,15 @@ function payments(layout: Layout, doc: Statement): void {
   }
 }
 
-function footer(doc: Statement, index: number, count: number): string {
+/**
+ * The line at the foot of every page: the business, the document and the page. A long business
+ * name is cut short so the line stays on the page.
+ */
+export function pageFooter(
+  doc: { title: string; number: string; business: PdfParty },
+  index: number,
+  count: number,
+): string {
   const size = 7.5;
   const tail = ` · ${doc.title} ${doc.number} · page ${index + 1} of ${count}`;
   const tailBytes = encode(tail).bytes;
@@ -324,7 +332,7 @@ function layoutPages(doc: Statement): string[] {
     );
   }
   const count = layout.pages.length;
-  return layout.pages.map((ops, i) => `${ops.join("\n")}\n${footer(doc, i, count)}\n`);
+  return layout.pages.map((ops, i) => `${ops.join("\n")}\n${pageFooter(doc, i, count)}\n`);
 }
 
 /** How many pages the document takes. */
