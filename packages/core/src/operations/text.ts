@@ -22,6 +22,7 @@ import { looksAfterPerson } from "../pack-role-looks-after.ts";
 import { loadStaffRights } from "../pack-roles.ts";
 import { holdsPermission } from "../principals.ts";
 import { loadRoutineMailSettings } from "../routine-mail/index.ts";
+import { fillStaffTextBlanks } from "../texts/blanks.ts";
 import { TEXT_STATUSES } from "../texts/history.ts";
 import {
   fillText,
@@ -330,12 +331,23 @@ export const textThread = defineOperation({
   },
 });
 
+/** The record a text is about (ADR 1470): an extension object's registry name and a record's id. */
+export const textAboutSchema = z
+  .object({
+    object: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]{0,39}\.[a-z][a-zA-Z0-9]{0,39}$/)
+      .describe("The object's name: jobs.visit"),
+    id: z.string().min(1).max(64).describe("The record's id"),
+  })
+  .strict();
+
 export const textSend = defineOperation({
   name: "text.send",
   description:
     "Sends one text to one person from the business's number, as the staff member calling. " +
     "words may hold the details {first name}, {business name} and {my first name}, filled by " +
-    "the host. The host checks the number can be texted, that it has not replied STOP, that " +
+    "the host, and with about the blanks its pack declares for that record. The host checks the number can be texted, that it has not replied STOP, that " +
     "the person has not turned texts off, that it is at most two texts long, quiet hours, and " +
     "the day's and the month's limits; a refusal says which (code) and sends nothing. In quiet " +
     "hours it is refused with the time it may go: pass when 'after_quiet_hours' to send it " +
@@ -345,6 +357,13 @@ export const textSend = defineOperation({
       personId,
       words: z.string().trim().min(1).max(1000).describe("The words, plain text"),
       when: z.enum(["now", "after_quiet_hours"]).default("now"),
+      about: textAboutSchema
+        .optional()
+        .describe(
+          "The record the text is about, when its words hold a blank its pack declares " +
+            "({day of the visit}): the host fills each from this record, read as the caller. " +
+            "The record must be this person's. text.blanks lists them",
+        ),
     })
     .strict(),
   output: textMessageSchema,
@@ -360,10 +379,23 @@ export const textSend = defineOperation({
   async handler(input, ctx) {
     const person = await requireTextPerson(ctx, input.personId);
     const integrations = ctx.integrations;
+    // A pack's blanks first (ADR 1470), from the record the text is about, read as the caller: one
+    // with nothing to fill it refuses the text here, before anything is sent or counted.
+    const blanks = await fillStaffTextBlanks(ctx, {
+      personId: person.id,
+      words: input.words,
+      about: input.about,
+    });
+    if ("refusal" in blanks) {
+      throw new ConflictError(`This text was not sent: ${blanks.refusal.detail}`, {
+        refusal: blanks.refusal,
+      });
+    }
+    const words = blanks.words;
     const asked = {
       personId: person.id,
       user: { id: ctx.user.id, name: ctx.user.name },
-      words: input.words,
+      words,
       when: input.when,
       now: ctx.now,
     };
@@ -378,7 +410,7 @@ export const textSend = defineOperation({
         {
           personId: person.id,
           user: { id: ctx.user.id, name: ctx.user.name },
-          words: input.words,
+          words,
           when: input.when,
           now: ctx.now,
         },
