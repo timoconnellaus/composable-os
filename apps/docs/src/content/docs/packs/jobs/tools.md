@@ -12,7 +12,7 @@ Each tool is called as `x.jobs.<tool>`. Its description is the one a model reads
 
 ### enquire
 
-Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is named), for a customer (a Person id) and at a site (an existing site's id, or a new site's address, made for the same customer). A plain project names no site and the Projects pipeline. When another business ordered the work, name it (organisationId) and give its order: its own number and its spending limit. Pass requestId to make it safe to send again. Opens the new job.
+Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is named), for a customer (a Person id, or a new customer's name with a mobile or an email) and at a site (an existing site's id, or a new site's address, made for the same customer). A new customer who may already be on file is refused (conflict, rule `possible_duplicates` or `person_exists`, naming who): send it again with that person's id as customerId, or with confirmNew for someone new. A plain project names no site and the Projects pipeline. When another business ordered the work, name it (organisationId) and give its order: its own number and its spending limit. Pass requestId to make it safe to send again. Opens the new job.
 
 |  |  |
 | --- | --- |
@@ -26,6 +26,12 @@ Takes an enquiry: a new job at the first stage of its pipeline (Trades unless an
 | --- | --- | --- | --- | --- |
 | `title` | string | yes | min length 1, max length 200 |   |
 | `customerId` | string |   | min length 1, max length 64 | The Person the work is for |
+| `customer` | object |   |   | A new customer, when customerId is not given |
+| `customer.firstName` | string | yes | min length 1, max length 100 |   |
+| `customer.lastName` | string |   | max length 100 |   |
+| `customer.mobile` | string |   | max length 40 |   |
+| `customer.email` | string |   | max length 200 |   |
+| `confirmNew` | boolean |   |   | The new customer is someone new, whoever else has that name or number |
 | `organisationId` | string |   | min length 1, max length 64 |   |
 | `siteId` | string |   | min length 1, max length 64 |   |
 | `site` | object |   |   | A new site, when siteId is not given |
@@ -1457,6 +1463,7 @@ None.
 
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
+- [`person.createWith`](/reference/operations/person/#personcreatewith)
 - [`query.sql`](/reference/operations/query/#querysql)
 - [`agreement.record.handover`](/reference/operations/agreement/#agreementrecordhandover)
 - [`agreement.record.office`](/reference/operations/agreement/#agreementrecordoffice)

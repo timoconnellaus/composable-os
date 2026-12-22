@@ -29,6 +29,7 @@ import type {
   bookVisit,
   cancelVisit,
   crewDays,
+  enquire,
   jobSummary,
   markDone,
   markOnSite,
@@ -85,6 +86,7 @@ export type JobsOperations = {
   };
   "settings.get": { kind: "query"; input: Record<string, never>; output: { baseCurrency: string } };
   "x.jobs.jobSummary": { kind: "query" } & Io<typeof jobSummary>;
+  "x.jobs.enquire": { kind: "mutation" } & Io<typeof enquire>;
   "x.jobs.bookVisit": { kind: "mutation" } & Io<typeof bookVisit>;
   "x.jobs.bookDays": { kind: "mutation" } & Io<typeof bookDays>;
   "x.jobs.crewDays": { kind: "query" } & Io<typeof crewDays>;
@@ -107,6 +109,8 @@ type In<N extends Name> = JobsOperations[N]["input"];
 type Out<N extends Name> = JobsOperations[N]["output"];
 
 export type JobsClient = PackClient<JobsOperations>;
+export type EnquireInput = In<"x.jobs.enquire">;
+export type EnquireAnswer = Out<"x.jobs.enquire">;
 export type BookVisitInput = In<"x.jobs.bookVisit">;
 export type BookVisitAnswer = Out<"x.jobs.bookVisit">;
 export type BookDaysInput = In<"x.jobs.bookDays">;
@@ -478,6 +482,8 @@ export interface VisitType {
   id: string;
   name: string;
   minutes: number | null;
+  /** The way this type of work is priced (Jobs settings), when it says one. */
+  pricing: Pricing | null;
 }
 
 /** The record.list input for the visit types, by name. */
@@ -496,6 +502,7 @@ export function visitTypeOf(record: ListedRecord): VisitType {
     id: record.id,
     name: String(record.values.name ?? record.title ?? ""),
     minutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null,
+    pricing: pricingOf(record.values.pricing),
   };
 }
 
@@ -579,6 +586,7 @@ export const JOBS_HOOKS_CALL = {
   useJobStages: ["record.list"],
   useVisitTypes: ["record.list"],
   useJobSummary: ["x.jobs.jobSummary"],
+  useEnquire: ["x.jobs.enquire"],
   useBookVisit: ["x.jobs.bookVisit"],
   useBookDays: ["x.jobs.bookDays"],
   useCrewDays: ["x.jobs.crewDays"],
@@ -644,6 +652,10 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
         ...api.query("x.jobs.jobSummary", { jobId: jobId ?? "" }),
         enabled: Boolean(jobId),
       });
+    },
+    /** A new job, with its customer and site when they are new (the New job form). */
+    useEnquire() {
+      return useMutation(api.mutation("x.jobs.enquire"));
     },
     /** Book a visit with its crew; refused whole when anyone would be in two places at once. */
     useBookVisit() {
@@ -769,6 +781,7 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
 export type JobsHooks = ReturnType<typeof allJobsHooks>;
 
 export * from "./crews.ts";
+export * from "./new-job.ts";
 export * from "./pricing.ts";
 export * from "./settings.ts";
 export * from "./texts.ts";

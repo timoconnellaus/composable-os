@@ -189,17 +189,33 @@ const siteInput = z.object({
   hazards: z.string().trim().max(2000).optional(),
 });
 
+/** A customer not on file yet, as the office types them in with a new job. */
+const newCustomer = z.object({
+  firstName: words(100),
+  lastName: z.string().trim().max(100).optional(),
+  mobile: z.string().trim().max(40).optional(),
+  email: z.string().trim().max(200).optional(),
+});
+
 export const enquire = defineTool({
   description:
     "Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is " +
-    "named), for a customer (a Person id) and at a site (an existing site's id, or a new " +
-    "site's address, made for the same customer). A plain project names no site and the " +
+    "named), for a customer (a Person id, or a new customer's name with a mobile or an email) " +
+    "and at a site (an existing site's id, or a new site's address, made for the same " +
+    "customer). A new customer who may already be on file is refused (conflict, rule " +
+    "`possible_duplicates` or `person_exists`, naming who): send it again with that person's " +
+    "id as customerId, or with confirmNew for someone new. A plain project names no site and the " +
     "Projects pipeline. When another business ordered the work, name it (organisationId) and " +
     "give its order: its own number and its spending limit. Pass requestId to make it safe to " +
     "send again. Opens the new job.",
   input: z.object({
     title: words(200),
     customerId: id.optional().describe("The Person the work is for"),
+    customer: newCustomer.optional().describe("A new customer, when customerId is not given"),
+    confirmNew: z
+      .boolean()
+      .optional()
+      .describe("The new customer is someone new, whoever else has that name or number"),
     organisationId: id.optional(),
     siteId: id.optional(),
     site: siteInput.optional().describe("A new site, when siteId is not given"),
@@ -245,6 +261,21 @@ export const enquire = defineTool({
     if (input.siteId && input.site) {
       throw new OpsCallError("invalid_input", "Give siteId or a new site, not both");
     }
+    if (input.customerId && input.customer) {
+      throw new OpsCallError("invalid_input", "Give customerId or a new customer, not both");
+    }
+    const mobile = input.customer?.mobile || null;
+    const email = input.customer?.email || null;
+    if (input.customer && !mobile && !email) {
+      throw new OpsCallError("invalid_input", "Add a mobile number", { field: "mobile" });
+    }
+    /** The new customer as the host takes a person. */
+    const person = input.customer && {
+      givenName: input.customer.firstName,
+      ...(input.customer.lastName ? { familyName: input.customer.lastName } : {}),
+      ...(mobile ? { phones: [{ number: mobile, label: "mobile", primary: true }] } : {}),
+      ...(email ? { emails: [{ email, primary: true }] } : {}),
+    };
     if (input.order && !input.organisationId) {
       throw new OpsCallError("invalid_input", "A work order names the business that sent it");
     }
@@ -289,9 +320,30 @@ export const enquire = defineTool({
       existing,
       open: { object: JOB, id: job.id } as const,
     });
+    const siteValues = input.site && {
+      ...Object.fromEntries(
+        Object.entries(input.site).filter(([, v]) => v !== undefined && v !== ""),
+      ),
+      name: input.site.name ?? input.site.line1,
+    };
+    // A new site is made after its job, never before: a job that is refused leaves no site (or
+    // customer) behind, and a job whose site was not made is given it when the request comes again.
+    const sited = async (job: HostRecord): Promise<HostRecord> => {
+      if (!siteValues || text(job.values.site)) return job;
+      const customer = text(job.values.customer);
+      const site = await ctx.ops.call<HostRecord>("record.create", {
+        object: SITE,
+        values: { ...siteValues, ...(customer ? { customer } : {}) },
+      });
+      return ctx.ops.call<HostRecord>("record.update", {
+        object: JOB,
+        id: job.id,
+        values: { site: site.id },
+      });
+    };
     if (key) {
       const found = await byKey(ctx, JOB, key);
-      if (found) return done(found, true);
+      if (found) return done(await sited(found), true);
     }
     // Before anything is made: a way to price and a billing basis that disagree make nothing.
     const priced = await pricedAs(ctx, input, null);
@@ -301,45 +353,45 @@ export const enquire = defineTool({
         `A job priced by ${priced.pricing} is charged as ${priced.billing}: leave billing out`,
       );
     }
-    let siteId = input.siteId ?? null;
-    if (input.site) {
-      const site = await ctx.ops.call<HostRecord>("record.create", {
-        object: SITE,
-        values: {
-          ...Object.fromEntries(
-            Object.entries(input.site).filter(([, v]) => v !== undefined && v !== ""),
-          ),
-          name: input.site.name ?? input.site.line1,
-          ...(input.customerId ? { customer: input.customerId } : {}),
-        },
-      });
-      siteId = site.id;
-    }
+    const values = {
+      title: input.title,
+      ...(input.organisationId ? { organisation: input.organisationId } : {}),
+      ...(input.siteId ? { site: input.siteId } : {}),
+      ...(input.pipelineId ? { pipeline: input.pipelineId } : {}),
+      ...(input.billing ? { billing: input.billing } : {}),
+      ...priced.values,
+      ...(input.urgent ? { urgent: true } : {}),
+      ...(input.description ? { description: input.description } : {}),
+      ...(key ? { requestKey: key } : {}),
+    };
+    let job: HostRecord;
     try {
-      const job = await ctx.ops.call<HostRecord>("record.create", {
-        object: JOB,
-        values: {
-          title: input.title,
-          ...(input.customerId ? { customer: input.customerId } : {}),
-          ...(input.organisationId ? { organisation: input.organisationId } : {}),
-          ...(siteId ? { site: siteId } : {}),
-          ...(input.pipelineId ? { pipeline: input.pipelineId } : {}),
-          ...(input.billing ? { billing: input.billing } : {}),
-          ...priced.values,
-          ...(input.urgent ? { urgent: true } : {}),
-          ...(input.description ? { description: input.description } : {}),
-          ...(key ? { requestKey: key } : {}),
-        },
-      });
-      return done(job, false);
+      if (person) {
+        // A new customer is made with their job, in one write after the host's check for
+        // someone already on file: refused, neither is made.
+        const made = await ctx.ops.call<{ personId: string; id: string }>("person.createWith", {
+          person,
+          object: JOB,
+          field: "customer",
+          values,
+          allowDuplicates: input.confirmNew === true,
+        });
+        job = await get(ctx, JOB, made.id);
+      } else {
+        job = await ctx.ops.call<HostRecord>("record.create", {
+          object: JOB,
+          values: { ...values, ...(input.customerId ? { customer: input.customerId } : {}) },
+        });
+      }
     } catch (error) {
       // The same request at once: the other call made it.
       if (key && isConflict(error)) {
         const found = await byKey(ctx, JOB, key);
-        if (found) return done(found, true);
+        if (found) return done(await sited(found), true);
       }
       throw error;
     }
+    return done(await sited(job), false);
   },
 });
 
