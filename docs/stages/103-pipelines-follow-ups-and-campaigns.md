@@ -1,0 +1,201 @@
+# Stage 103: Pipelines, follow-ups and campaigns
+
+Read first: [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md) (Pipeline, Step, Card,
+Follow-up, Campaign, Source, Quiet card), ADR
+[1370](../adr/1370-pipelines-follow-ups-and-campaigns.md) (the decisions this stage builds); ADRs
+[1020](../adr/1020-rules-automations-a-business-edits-and-pipelines.md) (stage 82's pipelines,
+amended here), [0675](../adr/0675-consent-to-be-contacted.md) and
+[0678](../adr/0678-every-sender-asks-the-consent-register.md) (consent),
+[0676](../adr/0676-quiet-hours-and-urgent-messages.md) (quiet hours),
+[1320](../adr/1320-a-persons-texts-as-one-history.md) (texts and the message writer),
+[0100](../adr/0100-stage-behaviour-and-object-contract-additions.md) (stages), [0720](../adr/0720-the-intake-door-one-public-write.md) (forms); the plan
+`.kim/plans/2026-12-22-gym-crm-mockups.md` and the mock-ups it lists; stages
+[82](82-rules-automations-pipelines.md) (rules, automations and pipelines) and
+[98](98-text-history-and-the-message-writer.md) (texts); code: `packs/pipelines/`,
+`packages/core/src/follow-ups/`, `packages/core/src/campaigns/`, `packages/core/src/contact/`,
+`packages/core/src/texts/`.
+
+Status: **spec agreed (owner, 2026-12-22).** The owner approved every screen of the mock-ups that
+day and asked for the build on a branch, with nothing live until he says so. The choices in the
+plan he had not answered are built as it recommends and listed under "Questions for the owner".
+
+## Goal
+
+A gym keeps everyone who has asked about it on boards it names itself. A card moves when the
+person books or turns up, and each step can send a text or give staff a task after a wait. A card
+nobody has spoken to stands out. The gym can send one text to a filtered group. Every text that
+is an offer goes only to people who said yes to offers by text.
+
+## What exists today
+
+Read from this branch at 77016dc2d.
+
+- **Stage 82's Pipelines pack is not built** (its step 3), nor its rules, engine or screens. Its
+  measures are (step 1).
+- **Texts** (stage 98): `core_text_message` holds every text with its source (`staff`,
+  `campaign`, `follow_up`, `program`); `text.send` is a staff member's; replies are kept;
+  `text.preview` and the `TextCheck` part are ready for a campaign; the shared chat is
+  `blocks/web-conversation`.
+- **Consent** (ADR 0675): `core_contact_choice` keeps each choice with when, how, by whom and the
+  words shown; `news_and_offers` needs a yes; staff record one with `person.contact.record`.
+  `recordFromForm` exists and nothing calls it.
+- **People**: first and last name kept apart, phones, emails, social profiles; a person needs a
+  name or an email; possible duplicates by the same phone or email, merged by a person.
+- **Forms**: a public enquiry form makes a submission, the Person, and a destination record of
+  another pack (`intake.role: "destination"`).
+- **Journeys** (stage 53): tables and operations, no engine; nothing sends.
+
+## Decided by the owner (2026-12-22)
+
+1. Boards with steps for the walk-in gym and for online coaching. What moves a card is one
+   trigger per step. A free trial booking moves the card.
+2. Follow-ups sit on a board's steps: texts and tasks for staff. A reply stops the rest by
+   default, switchable per step.
+3. Follow-ups and campaigns share one weekly limit per person.
+4. A quiet card stands out after a number of days set per step. Nothing moves by itself. A
+   follow-up sent by itself is not contact.
+5. Offers by text: the enquiry form asks a yes or no question that must be answered, with neither
+   chosen. Staff can record an answer too. Without a yes only the first text that answers the
+   enquiry goes; everything later needs the yes. A No thanks or STOP always beats the terms.
+   Consent from accepted terms alone is a setting, off by default, pending legal advice.
+6. Stage 82's Automations screen stays beside follow-ups.
+7. The business-to-business parts (company, job title, data providers) are left out.
+8. First name (required) and Last name (optional) wherever a person is added; every form says
+   which fields are required and which are optional, in grey words after the label.
+
+## The design
+
+The decisions and their reasons are ADR 1370's. This section says what is built where.
+
+### The Pipelines pack (`packs/pipelines`, general)
+
+- `pipelines.pipeline`: name, order, who new cards go to.
+- `pipelines.step`: name, pipeline, order, type (`open`, `won` shown as Done, `lost` shown as
+  Dropped), what moves a card here (`movesOn`), quiet days.
+- `pipelines.card`: person, pipeline, step, looked after by, note, when it reached its step, when
+  staff last made contact. The `stages` behaviour keeps status and closed date. One open card per
+  person per pipeline (`unique` over the open status, a host rule extended here).
+- `pipelines.source`: name, how people arrive (`staff`, `itself`), where new people start. A
+  person's sources are a field the pack adds to `person`.
+- Tools: the board's read, a card's read, add an enquiry, move, look after, note, log a contact,
+  save a pipeline with its steps, the starters, sources, the audience of a campaign.
+- Automations, each only with the pack it listens to: a booking made (a free trial, or any), a
+  booking attended (a free trial), an appointment booked, a membership or pass started, a
+  membership ended. Each moves the person's open card forward to the step that names it; on a
+  pipeline's first step it starts a card.
+- Screens: the board (Members → Pipelines), pipeline set-up with its Follow-ups tab and Sources
+  (Member settings), Follow-ups sent and coming up, Campaigns.
+
+### Follow-ups in the host (`packages/core/src/follow-ups`)
+
+- `core_follow_up_plan`: what one step does, by a key the pack gives (`pipelines.step:<id>`): its
+  items (a text or a task, each after a wait), whether a reply stops them, and whether its
+  at-once text answers an enquiry. Saved by a person only.
+- `core_follow_up`: one row per item per card: due, held for a person, sent, done, or not sent
+  with the reason. Never two for one card, plan and item.
+- `followUp.start` (a pack's code, when a card reaches a step) stops what was still due from the
+  card's last step and lines up the new step's. `followUp.stop` when a card ends.
+- The minute's step sends what is due: a task is made; a text is decided by the register (an
+  answering text as `follow_up`, every other as `news_and_offers` on text), quiet hours, the
+  weekly limit, and the switch "Follow-ups send by themselves". With the switch off a text waits
+  for a person to press Send.
+- A reply stops the person's follow-ups where the plan says so and gives whoever looks after the
+  card a task to answer.
+
+### Campaigns in the host (`packages/core/src/campaigns`)
+
+- `core_campaign` and `core_campaign_recipient`: a name, the words, who it went to and who was
+  left out with the reason. `campaign.check` answers per person before anything is sent;
+  `campaign.send` is a person's, never an AI's, and cannot be taken back.
+- A campaign text is `news_and_offers` on text: it needs the yes. It counts towards the weekly
+  limit, and a person over it is left out and listed.
+
+### Offers by text
+
+- The register takes `terms` as a way a choice was made. `contact.offers` reads, for people, the
+  answer in force with where it came from.
+- A form question of kind `offers` must be answered; its answer is written to the register in
+  the submission's batch.
+- A setting, off by default: accepted terms count as a yes, with the gym's line. A no or a STOP in
+  force is never overwritten by terms.
+
+## Out of scope
+
+- A real text provider (stages 30 and 73). Tests and local runs use the stand-in.
+- Emails as follow-ups and as campaigns (the mock-ups draw both; the owner's list is texts and
+  tasks). The box, the About choice and the unsubscribe line wait for stage 36.
+- Connecting Facebook lead ads, Instagram messages or a phone line.
+- Stage 82's rules, automations and nudges.
+- The phone app's twins of the screens.
+
+## Acceptance criteria
+
+1. A person on a pipeline has one open card; a second is refused by the host.
+2. A card moved by hand, by a booking and by a check-in each end at the right step, and the
+   card's history says which.
+3. A card reaching a step lines up that step's follow-ups once; moving it on stops what was due.
+4. An answering text goes without a yes; every other follow-up text and every campaign text is
+   refused without one, with the reason listed.
+5. A reply stops the rest where the step says so, and not where it does not.
+6. A person gets at most the weekly limit across follow-ups and campaigns, and one a day.
+7. A card with no contact for its step's days is quiet; a follow-up sent by itself does not
+   clear it; a staff text, a logged call or a reply does.
+8. Two organisations on one host never see each other's cards, follow-ups or campaigns.
+9. A viewer, a customer and an AI caller cannot send a campaign or switch follow-ups on.
+10. No test sends a real text.
+
+## Migrations and numbers
+
+Block **DL** in [`parallel-work.md`](../parallel-work.md): migrations 1950 to 1969, ADRs 1370 to
+1379. ADR 1370 is this spec's.
+
+## Suggested build order
+
+1. **The Pipelines pack.** Objects, the open-card rule, tools, starters, tests.
+2. **Follow-ups in the host.** The plans, the queue, start and stop, the minute's step, the
+   weekly limit, replies.
+3. **What moves a card.** The pack's automations and the free trial mark on a booking.
+4. **The board.** Members → Pipelines, a card with the shared chat, New enquiry, quiet cards.
+5. **Pipeline set-up.** Pipelines, steps, follow-ups on a step, sources.
+6. **Offers by text.** The register's `terms`, the form question, staff's record, the setting.
+7. **Campaigns.** The host's tables and operations, and the screen.
+8. **Free trial booking.** The setting, the page and its form.
+9. **Docs, e2e and the site.**
+
+## Status
+
+Spec agreed (owner, 2026-12-22). Each build step changes its own line here (CONTRIBUTING.md,
+Working in parallel).
+
+- **Step 1** — not built — The Pipelines pack
+
+- **Step 2** — not built — Follow-ups in the host
+
+- **Step 3** — not built — needs: step 1, step 2 — What moves a card
+
+- **Step 4** — not built — needs: step 1, step 2 — The board
+
+- **Step 5** — not built — needs: step 1, step 2 — Pipeline set-up
+
+- **Step 6** — not built — needs: step 2 — Offers by text
+
+- **Step 7** — not built — needs: step 2, step 6 — Campaigns
+
+- **Step 8** — not built — needs: step 3, step 6 — Free trial booking
+
+- **Step 9** — not built — needs: step 8 — Docs, e2e and the site
+
+## Deviations
+
+None yet.
+
+## Questions for the owner
+
+Each is built as the plan recommends; say which to change.
+
+1. **The Automations screen stays beside follow-ups** (plan, "Still open"). Kept.
+2. **The question is about texts only.** An offer by email still needs its own yes.
+3. **Recording a yes later does not bring back a follow-up already skipped.**
+4. **A follow-up sent by itself is not contact**, so a new enquiry nobody has spoken to goes
+   quiet while its follow-ups run.
+5. **Quiet is counted in whole days**, not working days, and raises no task or notice.
