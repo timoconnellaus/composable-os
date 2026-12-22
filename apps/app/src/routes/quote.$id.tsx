@@ -119,9 +119,7 @@ function QuoteView({
       forLabel="Quote for"
       facts={quote.validUntil ? [["Valid until", day(quote.validUntil)]] : []}
       after={
-        quote.deposit.amount > 0
-          ? [["Deposit when you accept", money(quote.deposit.amount)]]
-          : []
+        quote.deposit.amount > 0 ? [["Deposit when you accept", money(quote.deposit.amount)]] : []
       }
     />
   );
@@ -230,7 +228,12 @@ function Decide({
           </Field>
           {error && <FieldError>{error}</FieldError>}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" disabled={busy} onClick={() => setDeclining(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setDeclining(false)}
+            >
               Back
             </Button>
             <Button type="button" variant="destructive" disabled={busy} onClick={decline}>
@@ -250,8 +253,8 @@ function Decide({
       <CardContent className="grid gap-4">
         {quote.deposit.amount > 0 && (
           <span className="text-sm text-muted-foreground">
-            A deposit of {money(quote.deposit.amount)} is due when you accept. The rest is
-            invoiced later.
+            A deposit of {money(quote.deposit.amount)} is due when you accept. The rest is invoiced
+            later.
           </span>
         )}
         {terms ? (

@@ -112,11 +112,7 @@ export function guestDeclineQuote({
  * The invoice a link opens (invoice.view): by its own link's token, or with `quoteId` by the
  * token of the quote whose acceptance issued it as its deposit invoice.
  */
-export function guestInvoice({
-  data,
-}: {
-  data: { id: string; token: string; quoteId?: string };
-}) {
+export function guestInvoice({ data }: { data: { id: string; token: string; quoteId?: string } }) {
   return op<GuestInvoice>("invoice.view", data);
 }
 

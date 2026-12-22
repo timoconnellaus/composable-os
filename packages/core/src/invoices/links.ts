@@ -183,7 +183,7 @@ export async function invoiceForLink(
   if (quoteId !== undefined) {
     if (row.quote_id !== quoteId || row.kind !== "deposit") return null;
     const quote = await quoteForLink(ctx, quoteId, token);
-    if (!quote || quote.state !== "accepted") return null;
+    if (quote?.state !== "accepted") return null;
   } else if (!(await recordLinkOpens(ctx.db, "invoice", row.id, token))) {
     return null;
   }

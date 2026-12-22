@@ -942,6 +942,112 @@ Change a line of a draft quote: its description, quantity, unit, unit price (a t
 | `withdrawnAt` | string or null |   |   |   |
 | `expiredAt` | string or null |   |   |   |
 
+## quote.view
+
+See one quote from its link, as its customer: give the quote's id and the link's token. Returns the quote as it was sent (the work, the prices, the tax, the total and the deposit asked on acceptance), whether it can still be accepted or declined, the business's quote terms to agree to, and once it is accepted its deposit invoice and what that still owes. The link opens that quote only, from when it is sent until 90 days after it is accepted, declined or lapsed, and never once the business withdraws it. A wrong id, a wrong token and an old link are all not found. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer`, `public` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `quoteId` | string | yes | min length 1, max length 64 | The quote's id (qt_…) |
+| `token` | string | yes | min length 1, max length 128 | The token from the link, as the customer's email gave it |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `number` | string or null | yes |   |   |
+| `currency` | string | yes |   |   |
+| `taxMode` | `"exclusive"`, `"inclusive"` | yes |   |   |
+| `billTo` | object | yes |   |   |
+| `billTo.name` | string or null | yes |   |   |
+| `billTo.address` | string or null | yes |   |   |
+| `billTo.taxNumber` | string or null | yes |   |   |
+| `siteAddress` | string or null | yes |   |   |
+| `title` | string or null | yes |   |   |
+| `notes` | string or null | yes |   |   |
+| `lines` | array of object | yes |   |   |
+| `lines[].position` | number | yes |   |   |
+| `lines[].description` | string | yes |   |   |
+| `lines[].quantity` | number | yes |   |   |
+| `lines[].unit` | string or null | yes |   |   |
+| `lines[].unitPrice` | number | yes |   |   |
+| `lines[].taxRate` | object or null | yes |   |   |
+| `lines[].taxRate.label` | string | yes |   |   |
+| `lines[].taxRate.rate` | number | yes |   |   |
+| `lines[].discount` | number | yes |   | What a discount took off this line, in minor units; 0 for none |
+| `lines[].net` | number | yes |   |   |
+| `lines[].tax` | number | yes |   |   |
+| `lines[].total` | number | yes |   |   |
+| `lines[].deduction` | boolean | yes |   | A line that takes off what was paid before (a deposit) |
+| `netTotal` | number | yes |   |   |
+| `taxTotal` | number | yes |   |   |
+| `total` | number | yes |   |   |
+| `taxByRate` | array of object | yes |   |   |
+| `taxByRate[].key` | string | yes |   |   |
+| `taxByRate[].label` | string | yes |   |   |
+| `taxByRate[].rate` | number | yes |   |   |
+| `taxByRate[].net` | number | yes |   |   |
+| `taxByRate[].tax` | number | yes |   |   |
+| `taxByRate[].total` | number | yes |   |   |
+| `business` | object | yes |   |   |
+| `business.name` | string | yes |   | The business's name, as its customers know it |
+| `business.details` | object | yes |   |   |
+| `business.details.legalName` | string or null | yes |   |   |
+| `business.details.addressLines` | array of string | yes | at most 6 |   |
+| `business.details.taxNumber` | string or null | yes |   |   |
+| `business.details.taxNumberLabel` | string or null | yes |   | What the business's tax number is called on its documents |
+| `business.bank` | array of object | yes |   | For a bank transfer, as the business entered them |
+| `business.bank[].label` | string | yes | min length 1, max length 60 |   |
+| `business.bank[].value` | string | yes | min length 1, max length 120 |   |
+| `business.footer` | string or null | yes |   |   |
+| `state` | `"sent"`, `"accepted"`, `"declined"`, `"expired"` | yes |   |   |
+| `sentAt` | string or null | yes |   |   |
+| `validUntil` | string or null | yes |   |   |
+| `canDecide` | boolean | yes |   | Sent and not past its valid-until: it can still be accepted or declined |
+| `deposit` | object | yes |   |   |
+| `deposit.kind` | `"none"`, `"amount"`, `"percent"` | yes |   |   |
+| `deposit.value` | number or null | yes |   |   |
+| `deposit.amount` | number | yes |   | What is due on acceptance, in minor units; 0 for none |
+| `terms` | array of object | yes |   | The business's quote terms in effect, to agree to when accepting |
+| `terms[].id` | string | yes |   |   |
+| `terms[].documentId` | string | yes |   |   |
+| `terms[].number` | number | yes |   |   |
+| `terms[].kind` | string | yes |   |   |
+| `terms[].title` | string | yes |   |   |
+| `terms[].body` | any | yes |   |   |
+| `terms[].tickLabel` | string | yes |   |   |
+| `terms[].questions` | array of object or null | yes |   |   |
+| `terms[].questions.key` | string | yes |   |   |
+| `terms[].questions.text` | string | yes |   |   |
+| `terms[].questions.noteOnYes` | boolean | yes |   |   |
+| `terms[].how` | `"typed"`, `"drawn"` | yes |   |   |
+| `terms[].effectiveFrom` | string | yes |   |   |
+| `terms[].hash` | string | yes |   |   |
+| `acceptedAt` | string or null | yes |   |   |
+| `declinedAt` | string or null | yes |   |   |
+| `depositInvoice` | object or null | yes |   | Once accepted: the deposit invoice the acceptance issued, when the quote asked |
+| `depositInvoice.id` | string | yes |   |   |
+| `depositInvoice.number` | string or null | yes |   |   |
+| `depositInvoice.state` | `"issued"`, `"sent"`, `"part_paid"`, `"paid"`, `"credited"` | yes |   |   |
+| `depositInvoice.total` | number | yes |   |   |
+| `depositInvoice.dueOn` | string or null | yes |   |   |
+| `depositInvoice.money` | object | yes |   |   |
+| `depositInvoice.money.paid` | number | yes |   |   |
+| `depositInvoice.money.credited` | number | yes |   |   |
+| `depositInvoice.money.balance` | number | yes |   | What is still owed, in minor units |
+| `payOnline` | boolean | yes |   | Whether the business takes payments online |
+
 ## quote.withdraw
 
 Withdraw a sent quote: the customer can no longer accept or decline it from its link. To offer something different, revise it (quote.reviseAs) and send the new one, which withdraws it for you. Returns the quote.

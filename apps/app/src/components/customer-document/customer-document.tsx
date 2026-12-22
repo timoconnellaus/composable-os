@@ -188,7 +188,9 @@ export function DocumentPaper({
   const billTo = [
     doc.billTo.name,
     doc.billTo.address,
-    doc.billTo.taxNumber ? `${details.taxNumberLabel ?? "Tax number"} ${doc.billTo.taxNumber}` : null,
+    doc.billTo.taxNumber
+      ? `${details.taxNumberLabel ?? "Tax number"} ${doc.billTo.taxNumber}`
+      : null,
   ]
     .filter(Boolean)
     .join("\n");
@@ -352,12 +354,7 @@ export function PayCard({
       <CardContent className="grid gap-4">
         <div className="flex flex-col">
           {sums.map(([what, value, strong]) => (
-            <MoneyLine
-              key={what}
-              kind={strong ? "total" : "subtotal"}
-              what={what}
-              amount={value}
-            />
+            <MoneyLine key={what} kind={strong ? "total" : "subtotal"} what={what} amount={value} />
           ))}
         </div>
         {waiting ? (

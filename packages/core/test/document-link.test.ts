@@ -348,7 +348,10 @@ describe("an invoice by its link", () => {
     });
     const invoice = await issued();
     const token = await invoiceLink(invoice.id);
-    await rawSql.run("UPDATE core_invoice SET state = 'void', version = version + 1 WHERE id = ?", invoice.id);
+    await rawSql.run(
+      "UPDATE core_invoice SET state = 'void', version = version + 1 WHERE id = ?",
+      invoice.id,
+    );
     await notFound(viewInvoice(invoice.id, token));
     await notFound(pay(invoice.id, token));
   });
