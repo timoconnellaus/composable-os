@@ -110,8 +110,12 @@ customer's own (`self`) with channel `link`, as stage 39 records one. See "Step 
 - **Step 7** — not built — needs: step 1, step 2, step 6 — Sending (the PDF and the email added to
   `quote.send`), the `invoice` attachment, reminders
 
-- **Step 8** — not built — needs: step 3, step 6 — Public and customer surfaces (token reads and
-  `me.quotes.*`; accept and decline by token are step 6's)
+- **Step 8** — in progress — branch `cloud/s7-customer-page` — Public and customer surfaces (token reads and
+  `me.quotes.*`; accept and decline by token are step 6's). Built on the branch (migration 1970,
+  ADR 1640): `quote.view`, `invoice.view` and `invoice.checkout` by a link's token,
+  `invoice.revokeLinks`, a link per email (`core_record_link`; `newInvoiceLink` and `newQuoteLink`
+  for step 7's email), and the customer's pages `/quote/<id>` and `/invoice/<id>`. Not built: `quote.pdf` and
+  `invoice.pdf` by token, `me.quotes.*` and `me.invoices.*`, `order.receipt`
 
 - **Step 9** — not built — needs: step 8, stage 48 step 1, stage 48 step 4, stage 48 step 5 — My
   account
