@@ -16,7 +16,7 @@ async function op<T>(request: APIRequestContext, name: string, input: unknown) {
   return body.data as T;
 }
 
-test("the office books a waiting job from the Schedule, and undoes it", async ({
+test("the office books a waiting job from the Schedule, undoes it, books it again and moves it", async ({
   page,
   browser,
   baseURL,
@@ -49,24 +49,28 @@ test("the office books a waiting job from the Schedule, and undoes it", async ({
     const book = screen
       .getByRole("button", { name: /^(Book a visit|Open Visits to arrange)$/ })
       .locator("visible=true");
-    await expect(book.first()).toBeEnabled({ timeout: 60_000 });
-    await book.first().click();
+    /** Books the waiting job on the last day offered, with the tradie on it. */
+    const bookIt = async () => {
+      await expect(book.first()).toBeEnabled({ timeout: 60_000 });
+      await book.first().click();
 
-    // Which job, and which day: the last day offered, clear of anything else booked.
-    const choose = page.getByRole("dialog", { name: "Book a visit" });
-    await choose.getByText(title, { exact: true }).click();
-    await choose.getByRole("combobox", { name: "Day" }).click();
-    await page.getByRole("option").last().click();
-    await choose.getByRole("button", { name: "Choose a time" }).click();
+      // Which job, and which day: the last day offered, clear of anything else booked.
+      const choose = page.getByRole("dialog", { name: "Book a visit" });
+      await choose.getByText(title, { exact: true }).click();
+      await choose.getByRole("combobox", { name: "Day" }).click();
+      await page.getByRole("option").last().click();
+      await choose.getByRole("button", { name: "Choose a time" }).click();
 
-    // The Book sheet: who goes, then book.
-    const sheet = page.getByRole("dialog").filter({ hasText: "Fixture Street" });
-    await sheet.getByText(tradie.name, { exact: true }).locator("visible=true").first().click();
-    await sheet
-      .getByRole("button", { name: /^Book visit/ })
-      .locator("visible=true")
-      .first()
-      .click();
+      // The Book sheet: who goes, then book.
+      const sheet = page.getByRole("dialog").filter({ hasText: "Fixture Street" });
+      await sheet.getByText(tradie.name, { exact: true }).locator("visible=true").first().click();
+      await sheet
+        .getByRole("button", { name: /^Book visit/ })
+        .locator("visible=true")
+        .first()
+        .click();
+    };
+    await bookIt();
 
     // The page says so, and the week (opened on that visit's week) shows it under who goes.
     const note = screen.getByRole("alert").filter({ hasText: "Visit booked for" });
@@ -80,6 +84,28 @@ test("the office books a waiting job from the Schedule, and undoes it", async ({
     await note.getByRole("button", { name: "Undo" }).click();
     await expect(note).toBeHidden();
     await expect(chips).toHaveCount(0);
+
+    // Booked again, then moved from the week: the visit pressed, "Move visit", the first time
+    // offered. The page says where it went, and its undo puts it back.
+    await bookIt();
+    await expect(note).toBeVisible({ timeout: 30_000 });
+    await expect(chips).toHaveCount(1);
+    await chips.first().click();
+    await page
+      .getByRole("button", { name: "Move visit", exact: true })
+      .locator("visible=true")
+      .first()
+      .click();
+    await page
+      .getByRole("button", { name: /^Move visit and tell/ })
+      .locator("visible=true")
+      .first()
+      .click();
+    const moved = screen.getByRole("alert").filter({ hasText: "Visit moved to" });
+    await expect(moved).toBeVisible({ timeout: 30_000 });
+    await moved.getByRole("button", { name: "Undo" }).click();
+    await expect(moved).toBeHidden();
+    await expect(chips).toHaveCount(1);
   } finally {
     await tradie.context.close();
   }
