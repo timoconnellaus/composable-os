@@ -20,7 +20,7 @@ const MEMBER = { kind: "customer", customerId: "cus_1", personId: "per_me" } as 
 
 const CLASS = {
   id: "cls_1",
-  title: "Hips and Hammies",
+  title: "Morning Mobility",
   classType: "ct_hips",
   startsAt: "2026-12-21T22:30:00.000Z",
   endsAt: "2026-12-21T23:30:00.000Z",
@@ -45,7 +45,7 @@ const RECORDS = {
     { id: "str_str", name: "Strength", colour: "purple", icon: "dumbbell", order: 0 },
   ],
   "bookings.classtype": [
-    { id: "ct_hips", name: "Hips and Hammies", stream: "str_mob" },
+    { id: "ct_hips", name: "Morning Mobility", stream: "str_mob" },
     { id: "ct_open", name: "Open gym" },
     // Its stream was deleted: it is on, in no stream.
     { id: "ct_old", name: "Press", stream: "str_gone" },
@@ -221,7 +221,7 @@ describe("streams (test host)", () => {
     expect(out.streams[1]?.classes).toEqual([
       {
         id: "ct_hips",
-        name: "Hips and Hammies",
+        name: "Morning Mobility",
         // Earliest first, the days in the week's order; an ended weekly class is not listed.
         times: [
           {
@@ -318,7 +318,7 @@ describe("streams (test host)", () => {
 
   it("classAdd refuses a name a class that is on has, whatever its letters' case, and makes nothing", async () => {
     const h = host();
-    await expect(add(h, { name: "hips and hammies" })).rejects.toMatchObject({
+    await expect(add(h, { name: "morning mobility" })).rejects.toMatchObject({
       details: { reason: "name_taken" },
     });
     expect(h.calls.some((c) => c.operation === "record.create")).toBe(false);
@@ -440,7 +440,7 @@ describe("streams (test host)", () => {
         object: "bookings.series",
         records: [
           {
-            title: "Hips and Hammies",
+            title: "Morning Mobility",
             classType: "ct_hips",
             weekdays: ["tue"],
             time: "18:00",
@@ -482,7 +482,7 @@ describe("streams (test host)", () => {
           id: "ser_1",
           weekdays: ["wed"],
           values: {
-            title: "Hips and Hammies",
+            title: "Morning Mobility",
             classType: "ct_hips",
             weekdays: ["wed"],
             time: "18:00",

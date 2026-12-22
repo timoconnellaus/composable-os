@@ -366,7 +366,7 @@ export const streams: Out<"x.bookings.streams"> = {
       classes: [
         {
           id: "ct_hips",
-          name: "Hips and Hammies",
+          name: "Morning Mobility",
           times: [
             {
               id: "ser_2",

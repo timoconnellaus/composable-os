@@ -215,7 +215,12 @@
       "alone": true
     },
     "BarColumn": {
-      "alone": true
+      "alone": true,
+      "intended": {
+        "a11y": {
+          "aria-required-parent": "drawn here without the list around it, which the part that holds it gives (BarChart)"
+        }
+      }
     },
     "HeatCell": {
       "values": {
@@ -433,6 +438,11 @@
           "focus": "focus",
           "selected": "selected"
         }
+      },
+      "intended": {
+        "a11y": {
+          "aria-hidden-focus": "an open list hides the page behind it, and the checks' page keeps the trigger's focus there: on a screen the focus is in the list"
+        }
       }
     },
     "CommandItem": {
@@ -576,7 +586,12 @@
       "alone": true
     },
     "CommandInput": {
-      "slot": "command-input-wrapper"
+      "slot": "command-input-wrapper",
+      "intended": {
+        "a11y": {
+          "aria-required-children": "drawn here with nothing in its list: a list with options has what the role needs"
+        }
+      }
     },
     "EmptyMedia": {
       "slot": "empty-icon"
@@ -588,7 +603,12 @@
       "viewport": [640, 400]
     },
     "CommandDialog": {
-      "slot": "dialog-content"
+      "slot": "dialog-content",
+      "intended": {
+        "a11y": {
+          "aria-required-children": "drawn here with nothing in its list: a list with options has what the role needs"
+        }
+      }
     },
     "SidebarInput": {
       "box": "Input"
@@ -597,13 +617,23 @@
       "box": "Separator"
     },
     "CommandSeparator": {
-      "box": "Separator"
+      "box": "Separator",
+      "intended": {
+        "a11y": {
+          "aria-required-children": "drawn here with nothing in its list: a list with options has what the role needs"
+        }
+      }
     },
     "DropdownMenuSeparator": {
       "box": "Separator"
     },
     "SelectSeparator": {
-      "box": "Separator"
+      "box": "Separator",
+      "intended": {
+        "a11y": {
+          "aria-hidden-focus": "an open list hides the page behind it, and the checks' page keeps the trigger's focus there: on a screen the focus is in the list"
+        }
+      }
     },
     "Tooltip": {
       "box": "content"
@@ -663,7 +693,10 @@
     },
     "CommandShortcut": {
       "intended": {
-        "pictures": "the ⇧ and ⌘ marks are not in Inter: a browser draws them from the system's symbol font and FigCraft from its own fallback, so their shapes differ while their size and place match"
+        "pictures": "the ⇧ and ⌘ marks are not in Inter: a browser draws them from the system's symbol font and FigCraft from its own fallback, so their shapes differ while their size and place match",
+        "a11y": {
+          "aria-required-children": "drawn here with nothing in its list: a list with options has what the role needs"
+        }
       }
     },
     "AvatarImage": {
@@ -680,6 +713,127 @@
     },
     "ScrollBar": {
       "slot": "scroll-area-scrollbar"
+    },
+    "Button": {
+      "intended": {
+        "a11y": {
+          "button-name": "an icon button drawn alone here, with no name: the screen that places it gives its name (a label, or aria-label)"
+        }
+      }
+    },
+    "Checkbox": {
+      "intended": {
+        "a11y": {
+          "button-name": "drawn alone here, with no name: the screen that places it gives its name (a label, or aria-label)"
+        }
+      }
+    },
+    "Switch": {
+      "intended": {
+        "a11y": {
+          "button-name": "drawn alone here, with no name: the screen that places it gives its name (a label, or aria-label)"
+        }
+      }
+    },
+    "SelectTrigger": {
+      "intended": {
+        "a11y": {
+          "button-name": "drawn alone here, with no name: the screen that places it gives its name (a label, or aria-label)"
+        }
+      }
+    },
+    "SidebarMenuAction": {
+      "intended": {
+        "a11y": {
+          "button-name": "drawn alone here, with no name: the screen that places it gives its name (a label, or aria-label)",
+          "list": "drawn here without the list around it, which the part that holds it gives"
+        }
+      }
+    },
+    "SidebarMenuBadge": {
+      "intended": {
+        "a11y": {
+          "list": "drawn here without the list around it, which the part that holds it gives"
+        }
+      }
+    },
+    "SidebarMenuButton": {
+      "intended": {
+        "a11y": {
+          "list": "drawn here without the list around it, which the part that holds it gives"
+        }
+      }
+    },
+    "SidebarMenuSkeleton": {
+      "intended": {
+        "a11y": {
+          "list": "drawn here without the list around it, which the part that holds it gives"
+        }
+      }
+    },
+    "TaskRow": {
+      "intended": {
+        "a11y": {
+          "listitem": "drawn here without the list around it, which the part that holds it gives (TaskList)",
+          "button-name": "its checkbox is named by the screen, through checkboxProps"
+        }
+      }
+    },
+    "DetailItem": {
+      "intended": {
+        "a11y": {
+          "dlitem": "drawn here without the dl around it, which the screen gives"
+        }
+      }
+    },
+    "Command": {
+      "intended": {
+        "a11y": {
+          "aria-required-children": "drawn here with nothing in its list: a list with options has what the role needs"
+        }
+      }
+    },
+    "CommandEmpty": {
+      "intended": {
+        "a11y": {
+          "aria-required-children": "drawn here with nothing in its list: a list with options has what the role needs"
+        }
+      }
+    },
+    "DropdownMenuLabel": {
+      "intended": {
+        "a11y": {
+          "aria-required-children": "drawn here in a menu with no items: a menu with items has what the role needs"
+        }
+      }
+    },
+    "SelectContent": {
+      "intended": {
+        "a11y": {
+          "aria-hidden-focus": "an open list hides the page behind it, and the checks' page keeps the trigger's focus there: on a screen the focus is in the list"
+        }
+      }
+    },
+    "SelectLabel": {
+      "intended": {
+        "a11y": {
+          "aria-hidden-focus": "an open list hides the page behind it, and the checks' page keeps the trigger's focus there: on a screen the focus is in the list"
+        }
+      }
+    },
+    "SelectScrollDownButton": {
+      "intended": {
+        "a11y": {
+          "aria-hidden-focus": "an open list hides the page behind it, and the checks' page keeps the trigger's focus there: on a screen the focus is in the list"
+        }
+      }
+    },
+    "SelectScrollUpButton": {
+      "intended": {
+        "a11y": {
+          "aria-hidden-focus": "an open list hides the page behind it, and the checks' page keeps the trigger's focus there: on a screen the focus is in the list"
+        }
+      }
     }
   },
   "designOnly": {

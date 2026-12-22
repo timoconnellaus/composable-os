@@ -9,8 +9,8 @@ his to confirm before this merges ([ADR 0402](0402-staff-and-customers.md)). Bui
 
 ## Context
 
-The owner's gym runs many classes that belong together: "Squat and hinge" is Strength, "Hips and
-Hammies" and "Shoulders and spine" are Mobility. Staff want to set up and read classes in those
+The owner's gym runs many classes that belong together: "Squat and hinge" is Strength, "Morning
+Mobility" and "Shoulders and spine" are Mobility. Staff want to set up and read classes in those
 groups, and members want to see which group a class is in. Bookings had nothing above a class type:
 a class type carries a colour of its own, and that is all.
 

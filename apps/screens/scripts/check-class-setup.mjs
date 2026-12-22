@@ -272,7 +272,7 @@ try {
       `an Add class outside a stream ${at}`,
     );
     const mobility = page.getByRole("region", { name: "Mobility", exact: true });
-    await mobility.getByRole("button", { name: /^Hips and Hammies\s*Mon 9:30 am$/ }).waitFor();
+    await mobility.getByRole("button", { name: /^Morning Mobility\s*Mon 9:30 am$/ }).waitFor();
     // A class at two times reads as two, each with its days.
     await page
       .getByRole("region", { name: "Handstands", exact: true })
@@ -302,7 +302,7 @@ try {
     assert.ok(await addClass.isDisabled(), `Add class with nothing filled ${at}`);
     await panel.getByLabel("Name").fill("Deep stretch");
     // A name a class that is on already has is refused before it is sent.
-    await panel.getByLabel("Name").fill("hips and hammies");
+    await panel.getByLabel("Name").fill("morning mobility");
     await panel.getByText("Another class has this name").waitFor();
     await panel.getByLabel("Name").fill("Deep stretch");
     // One row per time, its days as buttons; a second time is a second row with its own days.
@@ -325,8 +325,8 @@ try {
       assert.ok(box && box.width <= 400, `the panel is wider than a laptop has room for ${at}`);
       const title = await panel.getByRole("heading").boundingBox();
       assert.ok(title && title.height < 40, `the panel's title is on two lines ${at}`);
-      await mobility.getByRole("button", { name: /^Hips and Hammies/ }).waitFor();
-      const row = await mobility.getByRole("button", { name: /^Hips and Hammies/ }).boundingBox();
+      await mobility.getByRole("button", { name: /^Morning Mobility/ }).waitFor();
+      const row = await mobility.getByRole("button", { name: /^Morning Mobility/ }).boundingBox();
       assert.ok(row && box && row.x + row.width <= box.x + 1, `the panel covers the list ${at}`);
     }
 

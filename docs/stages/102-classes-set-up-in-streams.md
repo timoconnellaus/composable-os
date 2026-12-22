@@ -118,7 +118,7 @@ as on `timoconnellaus/gym-setup-build`, and its block `ui-field-need`. The made-
 
 ## Decided by this build, open to override
 
-1. A stream is above the class type, not the weekly class: "Hips and Hammies" is a class type in
+1. A stream is above the class type, not the weekly class: "Morning Mobility" is a class type in
    the Mobility stream, and each of its times is a weekly class.
 2. Streams are on the timetable's Classes view, a list. The plan of weeks is Programs' Plan,
    which now groups its classes by stream; its bars are still a class's programs, pressed to open

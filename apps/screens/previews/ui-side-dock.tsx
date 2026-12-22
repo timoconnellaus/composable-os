@@ -9,7 +9,7 @@ export default function Preview() {
       <SideDock className="h-full border" pageClassName="p-6">
         <h1 className="text-xl font-semibold">Week of 21 Dec</h1>
         <DockPanel
-          title="Hips and Hammies"
+          title="Handstands"
           line="Mon and Thu 6:00 am, Tue and Thu 6:00 pm"
           footer={<Button>Done</Button>}
           onClose={() => {}}
