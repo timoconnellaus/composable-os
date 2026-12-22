@@ -485,6 +485,10 @@ describe("one person, the coach's work and the desk's (issue #258)", () => {
         },
       ],
       ["x.bookings.classTimes", { classTypeId: "x", from: "2027-01-04", times: [] }],
+      [
+        "x.bookings.classMove",
+        { classId: today, date: "2027-01-04", time: "06:00", length: 60, every: false },
+      ],
       ["record.create", { object: "bookings.stream", values: { name: "Coach's stream" } }],
       ["x.memberships.givePass", { personId: who.personId, passTypeId: "x", reason: "Free" }],
       ["x.deskrelay.relay", { classId: today }],

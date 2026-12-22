@@ -958,6 +958,7 @@ describe("bookings pack (test host)", () => {
         booked: 3,
         available: 9,
         staffOnly: true,
+        weekly: false,
       }),
     ]);
     // Sydney's 2 December starts at 13:00 UTC on 1 December (summer time, +11).

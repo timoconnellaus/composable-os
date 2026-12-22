@@ -1369,6 +1369,7 @@ const staffClass = z.object({
   available: z.number().nullable(),
   state: z.string().nullable(),
   staffOnly: z.boolean().describe("Its class type is booked by staff only"),
+  weekly: z.boolean().describe("Made by a weekly class: it can be moved for every week"),
 });
 
 async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
@@ -1406,6 +1407,7 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
       available: num(v.available),
       state: text(v.state),
       staffOnly: flag(type?.staffOnly),
+      weekly: Boolean(text(v.series)),
     };
   });
 }
@@ -1696,6 +1698,65 @@ async function previewWeekly(
   throw new OpsCallError("conflict", "The host did not preview the change.", { reason: "changed" });
 }
 
+/** One weekly class's change: the values it takes, or its end. */
+interface WeeklyStep {
+  id: string;
+  values: Record<string, unknown>;
+  ends: boolean;
+}
+
+/**
+ * Changes weekly classes from a date, all or none where the host allows: asks the host what each
+ * would move and cancel, answers `confirm` with the totals unless `confirm` is their number of
+ * booked classes, then makes each change with the count the host gave for it.
+ */
+async function changeWeekly(
+  ctx: ExtensionContext,
+  steps: readonly WeeklyStep[],
+  from: string,
+  confirm: number | undefined,
+) {
+  const previews = new Map<string, WeeklyPreview>();
+  for (const step of steps) {
+    previews.set(step.id, await previewWeekly(ctx, step.id, step.values, from));
+  }
+  const total = (pick: (p: WeeklyPreview) => { classes: number; bookings: number }) =>
+    [...previews.values()].reduce(
+      (sum, p) => ({
+        classes: sum.classes + pick(p).classes,
+        bookings: sum.bookings + pick(p).bookings,
+      }),
+      { classes: 0, bookings: 0 },
+    );
+  const moved = total((p) => p.moved);
+  const cancelled = total((p) => p.cancelled);
+  const classes = moved.classes + cancelled.classes;
+  if (classes > 0 && confirm !== classes) {
+    return { result: "confirm" as const, classes, moved, cancelled };
+  }
+  for (const step of steps) {
+    const count = previews.get(step.id)?.count ?? 0;
+    try {
+      await ctx.ops.call("recurring.change", {
+        object: SERIES,
+        id: step.id,
+        values: step.values,
+        from,
+        ...(count > 0 ? { confirm: count } : {}),
+      });
+    } catch (error) {
+      // Booked or cancelled meanwhile: the count the person confirmed no longer holds.
+      if (detailsOf(error).rule === "recurring_confirm") {
+        throw new OpsCallError("conflict", "Bookings changed while this was saved. Try again.", {
+          reason: "changed",
+        });
+      }
+      throw error;
+    }
+  }
+  return { result: "changed" as const, moved, cancelled };
+}
+
 const touched = z.object({
   classes: z.number().describe("Classes with someone booked or waiting"),
   bookings: z.number().describe("Their bookings, waiting ones too"),
@@ -1819,7 +1880,7 @@ export const classTimes = defineTool({
     const same = (a: unknown, b: unknown) =>
       JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
     // What each weekly class it has now is to become: changed values, or its end.
-    const steps: { id: string; values: Record<string, unknown>; ends: boolean }[] = [];
+    const steps: WeeklyStep[] = [];
     const kept = new Set(input.times.flatMap((row) => (row.id ? [row.id] : [])));
     for (const series of current) {
       if (!kept.has(series.id)) {
@@ -1852,42 +1913,9 @@ export const classTimes = defineTool({
       );
       if (Object.keys(values).length) steps.push({ id: series.id, values, ends: false });
     }
-    const previews = new Map<string, WeeklyPreview>();
-    for (const step of steps) {
-      previews.set(step.id, await previewWeekly(ctx, step.id, step.values, input.from));
-    }
-    const total = (pick: (p: WeeklyPreview) => { classes: number; bookings: number }) =>
-      [...previews.values()].reduce(
-        (sum, p) => ({
-          classes: sum.classes + pick(p).classes,
-          bookings: sum.bookings + pick(p).bookings,
-        }),
-        { classes: 0, bookings: 0 },
-      );
-    const moved = total((p) => p.moved);
-    const cancelled = total((p) => p.cancelled);
-    const classes = moved.classes + cancelled.classes;
-    if (classes > 0 && input.confirm !== classes) {
-      return { result: "confirm" as const, classes, moved, cancelled };
-    }
-    for (const step of steps) {
-      const count = previews.get(step.id)?.count ?? 0;
-      try {
-        await ctx.ops.call("recurring.change", {
-          object: SERIES,
-          id: step.id,
-          values: step.values,
-          from: input.from,
-          ...(count > 0 ? { confirm: count } : {}),
-        });
-      } catch (error) {
-        // Booked or cancelled meanwhile: the count the person confirmed no longer holds.
-        if (detailsOf(error).rule === "recurring_confirm") {
-          fail("conflict", "changed", "Bookings changed while this was saved. Try again.");
-        }
-        throw error;
-      }
-    }
+    const done = await changeWeekly(ctx, steps, input.from, input.confirm);
+    if (done.result === "confirm") return done;
+    const { moved, cancelled } = done;
     const fresh = input.times.filter((row) => !row.id);
     let added: string[] = [];
     if (fresh.length) {
@@ -1919,6 +1947,209 @@ export const classTimes = defineTool({
       moved,
       cancelled,
     };
+  },
+});
+
+/** A local date and time of day in a zone, as an instant. */
+function localInstant(date: string, time: string, zone: string): number {
+  const [h = 0, m = 0] = time.split(":").map(Number);
+  // The wall clock that many minutes after the day's midnight, set right across a clock change.
+  const guess = localMidnight(date, zone) + (h * 60 + m) * MINUTE;
+  const shown = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    hourCycle: "h23",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(guess));
+  const [sh = 0, sm = 0] = shown.split(":").map(Number);
+  let off = h * 60 + m - (sh * 60 + sm);
+  if (off > 720) off -= 1440;
+  if (off < -720) off += 1440;
+  return guess + off * MINUTE;
+}
+
+/** The local date and time of day of an instant in a zone. */
+function localOf(instant: string, zone: string): { date: string; time: string; weekday: string } {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(new Date(instant));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  const date = `${get("year")}-${get("month")}-${get("day")}`;
+  return { date, time: `${get("hour")}:${get("minute")}`, weekday: weekdayOf(date) };
+}
+
+/** A local date's weekday, mon to sun. */
+const weekdayOf = (date: string): string =>
+  WEEKDAY_ORDER[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7] as string;
+
+/** A class's bookings that hold a place, a use or a turn in the queue: the people told of a move. */
+const TOLD = ["booked", "waiting", "pending"];
+
+export const classMove = defineTool({
+  description:
+    "Move a scheduled class that has not started to another day or time, or make it longer or " +
+    "shorter: this one class (every false), or its weekly class from this date on (every true: " +
+    "that weekday's class every week takes the new day, start and minutes, and each week's " +
+    "class keeps its bookings when only the day or only this weekday's own time changes; when " +
+    "the weekly class is on other days too and the time or minutes change, this weekday becomes " +
+    "a weekly class of its own and its booked classes from the date are cancelled). When people " +
+    "are booked or waiting, nothing is changed and the answer is confirm with how many classes " +
+    "and bookings move and are cancelled: call again with confirm set to that number of " +
+    "classes. They are then emailed the new time, or that the class is cancelled. A person's " +
+    "act: called by anyone else it waits for a person to approve it. Refused for a class that " +
+    "is not scheduled or has started (not_scheduled, started), and for every on a class that " +
+    "is not weekly (not_weekly).",
+  input: z.object({
+    classId: z.string().min(1).max(64),
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .describe("The local date it moves to, YYYY-MM-DD, in the class's own zone"),
+    time: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .describe("When it starts, HH:MM local time"),
+    length: z.number().int().min(5).max(1440).describe("In minutes"),
+    every: z.boolean().describe("Every week from this class's date on, not this class alone"),
+    confirm: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe("How many booked classes move or are cancelled, as the confirm answer said"),
+  }),
+  output: z.discriminatedUnion("result", [
+    z.object({
+      result: z.literal("confirm"),
+      classes: z.number().describe("The number to confirm with"),
+      moved: touched,
+      cancelled: touched,
+    }),
+    z.object({
+      result: z.literal("changed"),
+      added: z.array(z.string()).describe("A weekly class made for this weekday alone"),
+      moved: touched,
+      cancelled: touched,
+    }),
+  ]),
+  risk: "destructive",
+  personApproves: true,
+  permission: TIMETABLE,
+  async handler(input, ctx) {
+    const fail = (code: string, reason: string, message: string): never => {
+      throw new OpsCallError(code, message, { reason });
+    };
+    const klass = await ctx.ops
+      .call<RecordShape>("record.get", { object: CLASS, id: input.classId })
+      .catch((error: unknown) => {
+        if (error instanceof OpsCallError && error.code === "not_found") {
+          return fail("not_found", "not_found", "No such class.");
+        }
+        throw error;
+      });
+    const v = klass.values;
+    const startsAt = text(v.startsAt);
+    if (text(v.state) !== "scheduled" || !startsAt) {
+      return fail("conflict", "not_scheduled", "This class is not scheduled.");
+    }
+    if (Date.parse(startsAt) <= Date.now()) {
+      return fail("invalid_input", "started", "This class has started: it is not moved.");
+    }
+    const zone = text(v.timezone) ?? "UTC";
+    const starts = localInstant(input.date, input.time, zone);
+    if (starts <= Date.now()) {
+      return fail("invalid_input", "past", "That time has passed.");
+    }
+    const none = { classes: 0, bookings: 0 };
+    if (!input.every) {
+      const told = (
+        await ctx.ops.call<ListShape>("record.list", {
+          object: BOOKING,
+          filter: {
+            and: [
+              { field: "class", op: "eq", value: input.classId },
+              { field: "state", op: "in", value: TOLD },
+            ],
+          },
+          limit: 200,
+        })
+      ).items.length;
+      const moved = told ? { classes: 1, bookings: told } : none;
+      if (told && input.confirm !== 1) {
+        return { result: "confirm" as const, classes: 1, moved, cancelled: none };
+      }
+      await ctx.ops.call("record.update", {
+        object: CLASS,
+        id: input.classId,
+        values: {
+          startsAt: new Date(starts).toISOString(),
+          endsAt: new Date(starts + input.length * MINUTE).toISOString(),
+        },
+      });
+      return { result: "changed" as const, added: [], moved, cancelled: none };
+    }
+    const seriesId = text(v.series);
+    if (!seriesId) return fail("invalid_input", "not_weekly", "This class is not a weekly class.");
+    const series = await ctx.ops.call<RecordShape>("record.get", { object: SERIES, id: seriesId });
+    const was = localOf(startsAt, zone);
+    const to = weekdayOf(input.date);
+    const days = WEEKDAY_ORDER.filter((d) =>
+      (Array.isArray(series.values.weekdays) ? series.values.weekdays : []).includes(d),
+    );
+    const retimed =
+      input.time !== text(series.values.time) || input.length !== num(series.values.length);
+    const from = was.date < input.date ? was.date : input.date;
+    const swapped = WEEKDAY_ORDER.filter(
+      (d) => (d === to || days.includes(d)) && (d === to || d !== was.weekday),
+    );
+    // Its own weekly class when the others on this weekly class keep their time: this weekday
+    // leaves it, and a new weekly class is made for it.
+    const apart = retimed && days.some((d) => d !== was.weekday);
+    const steps: WeeklyStep[] = [
+      apart
+        ? { id: seriesId, values: { weekdays: days.filter((d) => d !== was.weekday) }, ends: false }
+        : {
+            id: seriesId,
+            values: {
+              ...(to !== was.weekday ? { weekdays: swapped } : {}),
+              ...(input.time !== text(series.values.time) ? { time: input.time } : {}),
+              ...(input.length !== num(series.values.length) ? { length: input.length } : {}),
+            },
+            ends: false,
+          },
+    ].filter((step) => Object.keys(step.values).length > 0);
+    const done = await changeWeekly(ctx, steps, from, input.confirm);
+    if (done.result === "confirm") return done;
+    let added: string[] = [];
+    if (apart) {
+      const made = await ctx.ops.call<{ ids: string[] }>("record.createMany", {
+        object: SERIES,
+        records: [
+          {
+            title: text(series.values.title),
+            classType: text(series.values.classType),
+            weekdays: [to],
+            time: input.time,
+            length: input.length,
+            places: num(series.values.places) ?? 0,
+            firstDate: from,
+            ...(text(series.values.room) ? { room: text(series.values.room) } : {}),
+            ...(text(series.values.staffMember)
+              ? { staffMember: text(series.values.staffMember) }
+              : {}),
+            ...(text(series.values.timezone) ? { timezone: text(series.values.timezone) } : {}),
+          },
+        ],
+      });
+      added = made.ids;
+    }
+    return { result: "changed" as const, added, moved: done.moved, cancelled: done.cancelled };
   },
 });
 

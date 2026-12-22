@@ -21,6 +21,7 @@ function staffClass(c: Partial<StaffClass> & Pick<StaffClass, "id" | "title">): 
     available: 16,
     state: "scheduled",
     staffOnly: false,
+    weekly: true,
     ...c,
   };
 }
@@ -305,6 +306,7 @@ export const deskDay: Out<"x.bookings.day"> = {
       booked: 1,
       available: 0,
       staffOnly: true,
+      weekly: true,
     }),
     ...monday.classes.slice(3),
   ],

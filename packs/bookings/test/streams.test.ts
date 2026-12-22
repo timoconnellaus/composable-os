@@ -466,4 +466,156 @@ describe("streams (test host)", () => {
       expect(changes(h)).toEqual([]);
     });
   });
+
+  describe("classMove: a class moved or stretched, alone or every week", () => {
+    // Wednesday 9 January 2030, 9:30 am in Sydney, of the weekly class on Mondays and Wednesdays.
+    const WEEKLY = {
+      ...CLASS,
+      id: "cls_w",
+      series: "ser_1",
+      startsAt: "2030-01-08T22:30:00.000Z",
+      endsAt: "2030-01-08T23:30:00.000Z",
+    };
+    const ONCE = { ...WEEKLY, id: "cls_o", series: null };
+    function moving(bookings: Row[] = []) {
+      return createTestHost(bookings_, {
+        records: {
+          ...RECORDS,
+          "bookings.class": [WEEKLY, ONCE],
+          "bookings.booking": bookings,
+        },
+        operations: {
+          "recurring.change": (input) => {
+            if (input.preview) {
+              throw new ExtensionToolError("conflict", "A preview: nothing was changed.", {
+                rule: "recurring_preview",
+                count: 0,
+                records: [],
+              });
+            }
+            return { id: input.id, values: {} };
+          },
+        },
+      });
+    }
+    const bookings_ = bookings;
+    const called = (h: ReturnType<typeof moving>, operation: string) =>
+      h.calls
+        .map((c) => ({ operation: c.operation, input: c.input as Record<string, unknown> }))
+        .filter((c) => c.operation === operation && !c.input.preview)
+        .map((c) => c.input);
+
+    it("moves one class to another day and time, and stretches it", async () => {
+      const h = moving();
+      const out = await h.runTool(
+        "classMove",
+        { classId: "cls_o", date: "2030-01-10", time: "17:00", length: 90, every: false },
+        { caller: STAFF },
+      );
+      expect(out).toMatchObject({ result: "changed", added: [] });
+      expect(called(h, "record.update")).toEqual([
+        {
+          object: "bookings.class",
+          id: "cls_o",
+          // 5 pm on Thursday 10 January in Sydney, for an hour and a half.
+          values: { startsAt: "2030-01-10T06:00:00.000Z", endsAt: "2030-01-10T07:30:00.000Z" },
+        },
+      ]);
+    });
+
+    it("asks first when people are booked or waiting on the one class", async () => {
+      const h = moving([
+        { id: "bk_1", class: "cls_o", state: "booked" },
+        { id: "bk_2", class: "cls_o", state: "waiting" },
+        { id: "bk_3", class: "cls_o", state: "cancelled" },
+      ]);
+      const input = {
+        classId: "cls_o",
+        date: "2030-01-09",
+        time: "10:00",
+        length: 60,
+        every: false,
+      };
+      expect(await h.runTool("classMove", input, { caller: STAFF })).toEqual({
+        result: "confirm",
+        classes: 1,
+        moved: { classes: 1, bookings: 2 },
+        cancelled: { classes: 0, bookings: 0 },
+      });
+      expect(called(h, "record.update")).toEqual([]);
+      await h.runTool("classMove", { ...input, confirm: 1 }, { caller: STAFF });
+      expect(called(h, "record.update")).toHaveLength(1);
+    });
+
+    it("every week, a day alone: the weekly class swaps that weekday, from the earlier date", async () => {
+      const h = moving();
+      await h.runTool(
+        "classMove",
+        { classId: "cls_w", date: "2030-01-10", time: "09:30", length: 60, every: true },
+        { caller: STAFF },
+      );
+      expect(called(h, "recurring.change")).toEqual([
+        {
+          object: "bookings.series",
+          id: "ser_1",
+          values: { weekdays: ["mon", "thu"] },
+          from: "2030-01-09",
+        },
+      ]);
+      expect(called(h, "record.createMany")).toEqual([]);
+    });
+
+    it("every week, a new time while the weekly class is on other days: this weekday becomes its own weekly class", async () => {
+      const h = moving();
+      const out = await h.runTool<{ added: string[] }>(
+        "classMove",
+        { classId: "cls_w", date: "2030-01-09", time: "10:00", length: 60, every: true },
+        { caller: STAFF },
+      );
+      expect(called(h, "recurring.change")).toEqual([
+        {
+          object: "bookings.series",
+          id: "ser_1",
+          values: { weekdays: ["mon"] },
+          from: "2030-01-09",
+        },
+      ]);
+      expect(out.added).toHaveLength(1);
+      expect(called(h, "record.createMany")).toEqual([
+        {
+          object: "bookings.series",
+          records: [
+            {
+              title: null,
+              classType: "ct_hips",
+              weekdays: ["wed"],
+              time: "10:00",
+              length: 60,
+              places: 14,
+              firstDate: "2030-01-09",
+              room: "room_1",
+            },
+          ],
+        },
+      ]);
+    });
+
+    it("refuses every week for a class that is not weekly, and a class that is not scheduled", async () => {
+      const h = moving();
+      await expect(
+        h.runTool(
+          "classMove",
+          { classId: "cls_o", date: "2030-01-10", time: "09:30", length: 60, every: true },
+          { caller: STAFF },
+        ),
+      ).rejects.toMatchObject({ details: { reason: "not_weekly" } });
+      await expect(
+        h.runTool(
+          "classMove",
+          { classId: "cls_none", date: "2030-01-10", time: "09:30", length: 60, every: false },
+          { caller: STAFF },
+        ),
+      ).rejects.toMatchObject({ details: { reason: "not_found" } });
+    });
+  });
 });
