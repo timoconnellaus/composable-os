@@ -324,6 +324,18 @@ Reversible choices, made by the builder. A product choice that is the owner's is
 - **A deposit's legal limit is stated only for NSW, Queensland and WA**, the three the plan read
   from each state's own page. Victoria, SA, Tasmania, the ACT and the NT show nothing until their
   figures are read from the same kind of source.
+- **A quote for a job is written on the job, not on the quote** (step 5, ADR 1386). The job's
+  estimate lines are what `quoteJob` hands to core, and a revision is the lines changed and
+  handed over again. Any job not charged by the hour can be quoted, not only one priced "Quote
+  first".
+- **A deposit over the limit is a warning for any job in that state** (step 5), since Jobs does
+  not know which jobs are home building work. Queensland's and Western Australia's limits are
+  applied by the quote's price with tax.
+- **A declined quote leaves the job where it is** (step 5). Marking it lost is the office's.
+- **An accepted quote moves the job to the next stage that needs it accepted** (step 5), found
+  from the pipeline's own stages, so a business that renames or reorders its stages is followed.
+- **The quote's valid-until is the invoice settings' validity** (step 5). Jobs' `quoteValidDays`
+  setting is not read; the owner chooses which of the two stays.
 - **Invoice terms and reminders are not Jobs settings.** The drawn page has "An invoice is due"
   and its reminders; those are stage 35's, shown when steps 14 and 15 build them.
 - **Money on the settings page is picked from amounts in steps**, because the Set-up page pattern
@@ -344,7 +356,7 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 4** — not built — needs: stage 98 step 6, blanks a pack declares — Texting inside the Tradies screens
 
-- **Step 5** — not built — needs: step 2, stage 35 step 7 — Quotes for a job
+- **Step 5** — in progress — branch `cloud/j3-job-quotes` — Quotes for a job. Built (Jobs' side, piece J3): `addPriceListLine` (a type of work from the price list as an estimate line), `quoteJob` (the job's estimate lines to core's `quote.create`, one draft kept in step, a revision of a sent quote, the business's usual deposit or one for this quote, a warning over the state's limit), `jobQuote` (the job's quote as it stands) and `followQuote` (an accepted quote sets the job's Accepted fact, approves its lines and moves it to the Accepted stage); the deposit sums in `packs/jobs/pricing.ts`. No quote record and no migration. ADR 1386. Tests: `packs/jobs/test/quotes.test.ts`. Not built: the host calling Jobs when the customer accepts (stage 39 step 9's batch, with step 6), sending (stage 35 step 7), staged payments, any screen
 
 - **Step 6** — not built — needs: step 5, stage 39 step 6, stage 35 step 8 — The customer's link
 
