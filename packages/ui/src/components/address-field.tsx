@@ -124,6 +124,10 @@ function newSession(): string {
   return out;
 }
 
+/** What a country calls its regions: "State", "Province", or "Region" elsewhere. */
+const regionLabel = (country: string) =>
+  country === "AU" || country === "US" ? "State" : country === "CA" ? "Province" : "Region";
+
 /** "Suburb" where an address has one, "Town or city" elsewhere. */
 const cityLabel = (country: string) =>
   country === "AU" || country === "NZ" ? "Suburb" : "Town or city";
@@ -414,8 +418,9 @@ function AddressField({
           )}
           {without.includes("region") ? null : (
             <Field className="gap-1" need={part}>
-              <FieldLabel>State or region</FieldLabel>
+              <FieldLabel>{regionLabel(value.country || businessCountry || "")}</FieldLabel>
               <RegionInput
+                label={regionLabel(value.country || businessCountry || "")}
                 country={value.country || null}
                 regions={rules.regionNamesOf(value.country)}
                 value={value.region || null}

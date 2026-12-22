@@ -121,8 +121,6 @@ async function tellAdminsOnce(ctx: HandlerContext, limit: number) {
   }
 }
 
-let warned = false;
-
 /**
  * Whether this call may reach the provider: `ok`, or the status to answer with. Counts the call.
  * Exported for its test.
@@ -135,13 +133,8 @@ export async function admitLookup(
   const caller = callerKey(ctx);
   if (!caller) return "off";
   if (!lookup.limit) {
-    if (lookup.costs) {
-      if (!warned) {
-        warned = true;
-        console.warn("ADDRESS_LOOKUP_RATE_LIMIT is not bound: the address lookup is off");
-      }
-      return "off";
-    }
+    // No limiter to count with: a provider that costs money is not asked.
+    if (lookup.costs) return "off";
   } else {
     let success = false;
     try {

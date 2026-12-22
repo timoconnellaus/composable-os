@@ -76,10 +76,34 @@ Free-text "where" fields that are not street addresses and were left alone: a pe
 
 ## Pick-up note
 
-Everything above is committed and pushed on `timoconnellaus/address-field`. Left, in order:
-1. `pnpm lint` green locally (docs `generate`, pictures for `ui-address-field`,
-   `ui-place-inputs`, `shop-checkout`).
-2. The security review by a separate agent, and its fixes.
-3. Open the PR, wait for PR 962 to merge, merge `main` in, CI green, squash-merge.
-4. Not run locally: Playwright (`apps/app/e2e/organisations.spec.ts` was changed to the new
+Written 8:48 PM, 22 Dec. Everything is committed and pushed on `timoconnellaus/address-field`;
+no PR is open yet. Run heavy commands through `/Users/tim/.cos/heavy`, on Node 24.
+
+Done: the lookup, the two operations, the field, the four screens, the format, the lint rule, the
+ADR, the runbook, the pictures and docs, the targeted tests, the wording check, and the security
+review by a separate agent (nothing critical or high).
+
+Left, in order:
+1. The review's fixes:
+   - M1: lower `DEFAULT_ADDRESS_DAILY_LIMIT` to 300 (under the runbook's 322 a day at Google) and
+     say in the runbook and ADR that a host with many clients sets `ADDRESS_LOOKUP_DAILY_LIMIT`
+     to the quota divided by its clients.
+   - M2: the limit counts calls, not addresses: `REST_MS` to about 350, `MIN_TYPED` to 4.
+   - L1: tell admins once when the outside share runs out (`tellAdminsOnce` in
+     `operations/address.ts`).
+   - L3: `apps/app/src/server/addresses.ts`: a real key wins over `ADDRESS_LOOKUP_FAKE`.
+   - L5: `pick()` in `address-field.tsx`: when the country is not allowed fill only line 1;
+     leave `without` parts blank; drop the answer if line 1 changed during the wait.
+   - `partsFromGoogle`: `Object.create(null)` for `long` and `short`.
+   - Note in the ADR: a pick needs no earlier suggest (L2), unknown client apps share one
+     30-a-minute bucket (L4), the day rolls at UTC midnight, and `GOOGLE_MAPS_API_KEY` is classed
+     SHARED (safer as HOST: open a `later` issue).
+2. `pnpm lint` green: add `blocks/ui-places/places.ts` to `ALLOW` in `scripts/check-display.mjs`
+   (same reason as `packages/ui/src/lib/places.ts`), then see the rest of the chain through.
+3. After the field changes: `node blocks/web-base.mjs`, `blocks/test/address-field.dom.test.tsx`,
+   `packages/core/test/address-lookup.test.ts`, reshoot `ui-address-field` and `shop-checkout`,
+   `pnpm --filter @composable-os/docs generate`.
+4. Open the PR, wait for PR 962 to merge, merge `main` in, CI green, squash-merge. No release,
+   deploy or live key.
+5. Not run locally: Playwright (`apps/app/e2e/organisations.spec.ts` was changed to the new
    labels). The nightly run is its first real run.

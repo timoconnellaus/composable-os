@@ -269,7 +269,7 @@ describe("the address field", () => {
       "Address",
       "Address line 2 (optional)",
       "Suburb (optional)",
-      "State or region (optional)",
+      "State (optional)",
       "Postcode (optional)",
       "Country",
     ]);
