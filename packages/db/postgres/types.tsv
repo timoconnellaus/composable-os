@@ -2334,6 +2334,9 @@ core_record_file	sha256	TEXT	text	kysely-text
 core_record_file	uploaded_by	TEXT	text	kysely-text	
 core_record_file	created_at	TEXT	timestamptz	name-instant	
 core_record_file	attached_at	TEXT	timestamptz	name-instant	
+core_record_file	object_type	TEXT	text	kysely-text	
+core_record_file	record_id	TEXT	text	kysely-text	
+core_record_file	field	TEXT	text	kysely-text	
 core_record_file_guard	rule	TEXT	text	kysely-text	
 core_record_file_guard	ok	INTEGER	boolean	judgment	a guard row's verdict, tested NEW.ok = 1 by its trigger (1233)
 core_record_handover	id	TEXT	text	kysely-text	
@@ -3089,3 +3092,10 @@ core_connection_event	type	-	text	judgment	migration 1790 (stage 73 step 2): no 
 core_connection_event	payload	-	jsonb	judgment	migration 1790 (stage 73 step 2): no SQLite column
 core_connection_event	received_at	-	timestamptz	judgment	migration 1790 (stage 73 step 2): no SQLite column
 core_connection_event	delivered_at	-	timestamptz	judgment	migration 1790 (stage 73 step 2): no SQLite column
+core_record_link	id	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	object	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	record_id	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	token_hash	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	created_at	-	timestamptz	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	created_by	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	revoked_at	-	timestamptz	judgment	migration 1970 (ADR 1640): no SQLite column

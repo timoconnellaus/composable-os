@@ -215,7 +215,12 @@
       "alone": true
     },
     "BarColumn": {
-      "alone": true
+      "alone": true,
+      "intended": {
+        "a11y": {
+          "aria-required-parent": "drawn here without the list around it, which the part that holds it gives (BarChart)"
+        }
+      }
     },
     "HeatCell": {
       "values": {
@@ -433,6 +438,11 @@
           "focus": "focus",
           "selected": "selected"
         }
+      },
+      "intended": {
+        "a11y": {
+          "aria-hidden-focus": "an open list hides the page behind it, and the checks' page keeps the trigger's focus there: on a screen the focus is in the list"
+        }
       }
     },
     "CommandItem": {
@@ -576,7 +586,12 @@
       "alone": true
     },
     "CommandInput": {
-      "slot": "command-input-wrapper"
+      "slot": "command-input-wrapper",
+      "intended": {
+        "a11y": {
+          "aria-required-children": "drawn here with nothing in its list: a list with options has what the role needs"
+        }
+      }
     },
     "EmptyMedia": {
       "slot": "empty-icon"
@@ -588,7 +603,12 @@
       "viewport": [640, 400]
     },
     "CommandDialog": {
-      "slot": "dialog-content"
+      "slot": "dialog-content",
+      "intended": {
+        "a11y": {
+          "aria-required-children": "drawn here with nothing in its list: a list with options has what the role needs"
+        }
+      }
     },
     "SidebarInput": {
       "box": "Input"
@@ -597,13 +617,23 @@
       "box": "Separator"
     },
     "CommandSeparator": {
-      "box": "Separator"
+      "box": "Separator",
+      "intended": {
+        "a11y": {
+          "aria-required-children": "drawn here with nothing in its list: a list with options has what the role needs"
+        }
+      }
     },
     "DropdownMenuSeparator": {
       "box": "Separator"
     },
     "SelectSeparator": {
-      "box": "Separator"
+      "box": "Separator",
+      "intended": {
+        "a11y": {
+          "aria-hidden-focus": "an open list hides the page behind it, and the checks' page keeps the trigger's focus there: on a screen the focus is in the list"
+        }
+      }
     },
     "Tooltip": {
       "box": "content"
@@ -663,7 +693,10 @@
     },
     "CommandShortcut": {
       "intended": {
-        "pictures": "the ⇧ and ⌘ marks are not in Inter: a browser draws them from the system's symbol font and FigCraft from its own fallback, so their shapes differ while their size and place match"
+        "pictures": "the ⇧ and ⌘ marks are not in Inter: a browser draws them from the system's symbol font and FigCraft from its own fallback, so their shapes differ while their size and place match",
+        "a11y": {
+          "aria-required-children": "drawn here with nothing in its list: a list with options has what the role needs"
+        }
       }
     },
     "AvatarImage": {
@@ -680,6 +713,127 @@
     },
     "ScrollBar": {
       "slot": "scroll-area-scrollbar"
+    },
+    "Button": {
+      "intended": {
+        "a11y": {
+          "button-name": "an icon button drawn alone here, with no name: the screen that places it gives its name (a label, or aria-label)"
+        }
+      }
+    },
+    "Checkbox": {
+      "intended": {
+        "a11y": {
+          "button-name": "drawn alone here, with no name: the screen that places it gives its name (a label, or aria-label)"
+        }
+      }
+    },
+    "Switch": {
+      "intended": {
+        "a11y": {
+          "button-name": "drawn alone here, with no name: the screen that places it gives its name (a label, or aria-label)"
+        }
+      }
+    },
+    "SelectTrigger": {
+      "intended": {
+        "a11y": {
+          "button-name": "drawn alone here, with no name: the screen that places it gives its name (a label, or aria-label)"
+        }
+      }
+    },
+    "SidebarMenuAction": {
+      "intended": {
+        "a11y": {
+          "button-name": "drawn alone here, with no name: the screen that places it gives its name (a label, or aria-label)",
+          "list": "drawn here without the list around it, which the part that holds it gives"
+        }
+      }
+    },
+    "SidebarMenuBadge": {
+      "intended": {
+        "a11y": {
+          "list": "drawn here without the list around it, which the part that holds it gives"
+        }
+      }
+    },
+    "SidebarMenuButton": {
+      "intended": {
+        "a11y": {
+          "list": "drawn here without the list around it, which the part that holds it gives"
+        }
+      }
+    },
+    "SidebarMenuSkeleton": {
+      "intended": {
+        "a11y": {
+          "list": "drawn here without the list around it, which the part that holds it gives"
+        }
+      }
+    },
+    "TaskRow": {
+      "intended": {
+        "a11y": {
+          "listitem": "drawn here without the list around it, which the part that holds it gives (TaskList)",
+          "button-name": "its checkbox is named by the screen, through checkboxProps"
+        }
+      }
+    },
+    "DetailItem": {
+      "intended": {
+        "a11y": {
+          "dlitem": "drawn here without the dl around it, which the screen gives"
+        }
+      }
+    },
+    "Command": {
+      "intended": {
+        "a11y": {
+          "aria-required-children": "drawn here with nothing in its list: a list with options has what the role needs"
+        }
+      }
+    },
+    "CommandEmpty": {
+      "intended": {
+        "a11y": {
+          "aria-required-children": "drawn here with nothing in its list: a list with options has what the role needs"
+        }
+      }
+    },
+    "DropdownMenuLabel": {
+      "intended": {
+        "a11y": {
+          "aria-required-children": "drawn here in a menu with no items: a menu with items has what the role needs"
+        }
+      }
+    },
+    "SelectContent": {
+      "intended": {
+        "a11y": {
+          "aria-hidden-focus": "an open list hides the page behind it, and the checks' page keeps the trigger's focus there: on a screen the focus is in the list"
+        }
+      }
+    },
+    "SelectLabel": {
+      "intended": {
+        "a11y": {
+          "aria-hidden-focus": "an open list hides the page behind it, and the checks' page keeps the trigger's focus there: on a screen the focus is in the list"
+        }
+      }
+    },
+    "SelectScrollDownButton": {
+      "intended": {
+        "a11y": {
+          "aria-hidden-focus": "an open list hides the page behind it, and the checks' page keeps the trigger's focus there: on a screen the focus is in the list"
+        }
+      }
+    },
+    "SelectScrollUpButton": {
+      "intended": {
+        "a11y": {
+          "aria-hidden-focus": "an open list hides the page behind it, and the checks' page keeps the trigger's focus there: on a screen the focus is in the list"
+        }
+      }
     }
   },
   "designOnly": {
@@ -775,6 +929,16 @@
     "packages/ui/src/components/popover.tsx#PopoverTrigger": "no look of its own",
     "packages/ui/src/components/pressable.tsx#Pressable": "no look of its own (a pressed layer of a generated part)",
     "packages/ui/src/components/radar-chart.tsx#RadarMark": "drawn inside LegendKey (a radar line's mark in the chart's key)",
+    "packages/ui/src/components/review.tsx#CommentGroups": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#CommentListRow": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#CommentThread": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#NameChain": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#ReviewComposer": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#ReviewOutline": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#ReviewPin": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#ReviewPinButton": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#ReviewToggle": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/review.tsx#StateBadge": "agreed as the HTML mockups drawn from this code (.kim/mockups/platform/review, stage 105); the design library no longer draws new parts (2026-12-15)",
     "packages/ui/src/components/select.tsx#Select": "no look of its own",
     "packages/ui/src/components/select.tsx#SelectGroup": "no look of its own",
     "packages/ui/src/components/select.tsx#SelectValue": "no look of its own",
@@ -786,6 +950,8 @@
     "packages/ui/src/components/sheet.tsx#SheetHeader": "drawn inside Sheet",
     "packages/ui/src/components/sheet.tsx#SheetTitle": "drawn inside Sheet",
     "packages/ui/src/components/sheet.tsx#SheetTrigger": "no look of its own",
+    "packages/ui/src/components/side-dock.tsx#DockPanel": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/side-dock.tsx#SideDock": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)",
     "packages/ui/src/components/sidebar.tsx#SidebarContent": "drawn inside Sidebar",
     "packages/ui/src/components/sidebar.tsx#SidebarFooter": "drawn inside Sidebar",
     "packages/ui/src/components/sidebar.tsx#SidebarGroup": "drawn inside Sidebar",
@@ -816,6 +982,8 @@
     "packages/ui/src/components/week.tsx#CrewWeek": "the trade file's part (design/apps/trade.figcraft), not the library's",
     "packages/ui/src/components/week.tsx#WeekDay": "the trade file's part (design/apps/trade.figcraft), not the library's",
     "packages/ui/src/components/week.tsx#WeekDays": "the trade file's part (design/apps/trade.figcraft), not the library's",
-    "packages/ui/src/components/week.tsx#WeekHead": "the trade file's part (design/apps/trade.figcraft), not the library's"
+    "packages/ui/src/components/week.tsx#WeekHead": "the trade file's part (design/apps/trade.figcraft), not the library's",
+    "packages/ui/src/components/weekly-times.tsx#WeekdayButtons": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/weekly-times.tsx#WeeklyTimes": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)"
   }
 }

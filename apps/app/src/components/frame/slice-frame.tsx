@@ -40,12 +40,14 @@ import {
   SliceSidebar,
   TopBar,
 } from "@composable-os/ui/components/slice-shell";
+import { COS_ATTRIBUTE } from "@composable-os/ui/lib/cos-name";
 import { cn } from "@composable-os/ui/lib/utils";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Place, placeIcon } from "#/lib/places";
 import { pointAt } from "#/lib/point";
 import {
   type SidebarEntry,
+  screenNameOf,
   sidebarModel,
   type TopLink,
   topLinks,
@@ -360,6 +362,8 @@ export interface FrameEnd {
   search?: ReactNode;
   build?: ReactNode;
   askAI?: ReactNode;
+  /** Review mode's button (stage 105), for whoever may review. */
+  review?: ReactNode;
   notificationBell?: ReactNode;
   userMenu?: ReactNode;
   /** On a phone, under the drawer's menu: what the bar has no room for. */
@@ -400,6 +404,8 @@ export function SliceFrame({
     ? waitingBySlice(today.data?.items ?? [], menu.slices)
     : new Map<string, number>();
   const links = menu ? topLinks(menu, where, waiting, reviewCount) : [];
+  // The page's element name (ADR 1331): the menu place it is at.
+  const screen = screenNameOf(where);
   return (
     <>
       {isMobile && (
@@ -426,6 +432,7 @@ export function SliceFrame({
             search={end.search}
             build={end.build}
             askAI={end.askAI}
+            review={end.review}
             notificationBell={end.notificationBell}
             userMenu={end.userMenu}
           />
@@ -442,6 +449,7 @@ export function SliceFrame({
             id="main"
             tabIndex={-1}
             className="flex min-h-0 min-w-0 flex-1 flex-col self-stretch overflow-hidden pr-[env(safe-area-inset-right)] outline-none"
+            {...(screen ? { [COS_ATTRIBUTE]: screen } : {})}
             {...mainProps}
           >
             {banner}

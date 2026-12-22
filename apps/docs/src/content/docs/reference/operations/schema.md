@@ -92,6 +92,10 @@ List every object in the field registry (core objects and extension objects) wit
 | `objects[].byHand.tool.operation` | string | yes |   |   |
 | `objects[].byHand.tool.input` | map of string | yes |   |   |
 | `objects[].byHand.tool.made` | string | yes |   |   |
+| `objects[].byHand.times` | object or null | yes |   |   |
+| `objects[].byHand.times.weekdays` | string | yes |   |   |
+| `objects[].byHand.times.time` | string | yes |   |   |
+| `objects[].byHand.times.length` | string | yes |   |   |
 | `objects[].archetype` | object or null | yes |   |   |
 | `objects[].archetype.name` | string | yes |   |   |
 | `objects[].archetype.fields` | map of string | yes |   |   |

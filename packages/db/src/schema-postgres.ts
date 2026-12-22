@@ -938,6 +938,16 @@ export interface CoreConnectionSecretTable {
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
+export interface CoreRecordLinkTable {
+  id: string;
+  object: string;
+  record_id: string;
+  token_hash: string;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  created_by: string;
+  revoked_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
 export interface CoreConnectionActionTable {
   connection_id: string;
   resource_key: string;
@@ -3721,6 +3731,9 @@ export interface CoreRecordFileTable {
   uploaded_by: string;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   attached_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  object_type: ColumnType<string | null, string | null | undefined, string | null>;
+  record_id: ColumnType<string | null, string | null | undefined, string | null>;
+  field: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreRecordFileGuardTable {
@@ -4796,6 +4809,7 @@ export interface PostgresCoreDatabase {
   core_workflow_events: CoreWorkflowEventsTable;
   core_connection_state: CoreConnectionStateTable;
   core_connection_secret: CoreConnectionSecretTable;
+  core_record_link: CoreRecordLinkTable;
   core_connection_action: CoreConnectionActionTable;
   core_connection_event: CoreConnectionEventTable;
   core_automation_run_records: CoreAutomationRunRecordsTable;

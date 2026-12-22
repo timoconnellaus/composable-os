@@ -12,7 +12,8 @@
     "RELEVANCE_REAL",
     "SCREEN_CHECKS",
     "COS_POSTGRES_URL",
-    "COS_POSTGRES_WORKERS"
+    "COS_POSTGRES_WORKERS",
+    "COS_RUNNER_SHARDS"
   ],
   "tasks": {
     "build": {

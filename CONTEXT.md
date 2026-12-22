@@ -18,7 +18,8 @@ tabs, each role's menu, record tabs and Settings by place, ADR 1000) and its **w
 (ADR 1160) adds its **product setup**, the switchable parts it turns on (`features`), the order of
 its objects' bindings (`bindings`), a demo dataset and **scenarios**; its staff `theme` (ADR 1041 as
 amended 2026-12-11: a mode of the library's Brand, `Gym` or `Tradies`, never a client's own brand)
-is what its staff app wears on the web and the phone. `gym` and `crm` ship, each
+is what its staff app wears on the web and the phone; `build: false` (ADR 1420) turns **Build** off
+for its businesses, as the gym does. `gym` and `crm` ship, each
 held by `checkProduct` to every pack the release carries; a pack a product drops is **retired**,
 never silently removed (`products/released.json`). A client names its product once
 (`COS_PRODUCT`, `cos client add --product`) and its **additions** apart; the host derives its
@@ -386,11 +387,13 @@ _Avoid_: type (an activity's type: note, email, call), category, template (a kin
 
 **Record file**
 A photo (JPEG, PNG or WebP, at most 10 MB) or a PDF (at most 20 MB) attached to a note (stage 56,
-ADR 0834), typed from its bytes, kept privately in R2 under `files/` with a picture's location,
-camera and other metadata removed, and served only to its note's readers at that moment (the one
+ADR 0834) or to a pack's record through a file field (a review comment's picture, stage 105), typed from its bytes, kept privately in R2 under `files/` with a picture's location,
+camera and other metadata removed, and served only to its note's or record's readers at that moment (the one
 not-found to anyone else; serves of a level 2 or 3 note's file audited). Never in the media
-library. An upload waits for its note for a day, then is purged; at most 20 a note; a storage cap
-a human admin sets. It goes when its note is purged from the Trash or its Person is erased.
+library. An upload waits for its note or record for a day, then is purged; at most 20 a note; a
+storage cap a human admin sets. It goes when its note is purged from the Trash, its record is
+erased or dropped, or its Person is erased. No AI reads its bytes, but an agent on a test
+environment reads a picture whose field allows it (`file.read`).
 _Avoid_: attachment (an email's), media (the library's), document (a customer's Documents section
 lists shared notes and their files)
 
@@ -439,6 +442,21 @@ of them, and settings are filed by slice. The staff app shows the slices as link
 a dot on one where something waits, and the open slice's places as the sidebar; a person who sees
 one slice gets no links. The host gives each person their slices (`places.mine`).
 _Avoid_: section, module, area, app (a slice is not installed; packs are)
+
+**Element name** (ADR 1331, stage 105)
+What an element that means something is called on the screen, written as `data-cos="kind:key"`:
+`screen:<slice>/<place>` (the page, from the menu place), `form:`, `dialog:`, `list:` or `record:`
+and the object (`dialog:bookings.series.new`, `record:bookings.series/<id>`),
+`field:<object>.<field>`, `action:<operation>`, `row:<object>/<id>`, `block:<block folder>`, and
+`part:<screen>.<element>` for a hand-written screen's own element. Names are written from the
+metadata a screen draws (the slice shell, the record form, the made-by-hand dialog, the list and
+its rows, the record page, an operation's button, a pack's block), never typed by hand where
+metadata gives one (`named`, `packages/ui/src/lib/cos-name.ts`). An element's full name is its
+**chain**, from the screen down (`screen:classes/weeklyClasses › dialog:bookings.series.new ›
+field:bookings.series.staffMember`). A review comment carries it, and the end-to-end specs find
+elements by it (`byName`, `apps/app/e2e/names.ts`). They ship in every build; renaming an object,
+field or operation renames its elements.
+_Avoid_: test id, data-testid (`pnpm lint` refuses a new one)
 
 **Preset**
 The org's approval policy: Cautious, Balanced (default) or Autonomous. Changed by human admins only.
@@ -598,7 +616,9 @@ operator.
 The full-screen page (`/build`) where a business's owner and admins (`extensions:manage`) change
 how their app is designed (its screens; later its records, menu and words) by talking to the
 **builder**: one chat per business, kept as rows in its schema (stage 72 step 3, ADR 1313), that
-its admins share, one turn at a time, on model role `build`. The frame draws the Build link, so no product's menu can remove it. Running the business (prices,
+its admins share, one turn at a time, on model role `build`. The frame draws the Build link, so no product's menu can remove it; a product may turn Build off
+whole (`build: false`, ADR 1420, as the gym does), and then the host refuses the link, the page,
+the chat and every `build.*` operation, while saved views and dashboards stay. Running the business (prices,
 settings, records, automations) is not the builder's: that is the app's screens and the Assistant.
 _Avoid_: designer, studio, setup (Setup is the first-visit wizard)
 
@@ -1306,6 +1326,13 @@ price, and `open` or `closed` (a person closes one; the last open one never). Ne
 public reads a public open location's name, short name, address and zone (ADR 0916).
 _Avoid_: site (a site is a client app), branch (except in trades), the location hint
 
+**Area** (stage 99, planned)
+A part of a location where things happen or stand: a gym's floor or studio room, a depot's yard. A
+base record (`area`) inside one location, with a name and a capacity that is only a guide. Bookings'
+classes and appointments are in an area, and an equipment item stands in one. Picking an area never
+fills a class's capacity (ADR 1330).
+_Avoid_: room (Bookings' word before stage 99), place (a menu section), zone (a time zone)
+
 **Main location**
 The first location, made by migration 1390 from the organisation's name and zone. Its zone is the
 organisation's (pay periods and the books) and changes only with it, in Settings → Your business → General. The
@@ -1460,6 +1487,8 @@ command, which can overwrite but never read, and opened only into that client's 
 The one hostname of a host that serves many clients where every gatekeeper's OAuth redirects and
 webhooks arrive (`COS_CALLBACK_HOSTNAME`), no client's. What a callback carries is checked by the
 gatekeeper against what that client's connection stored, so it can only reach that connection.
+Which client's gatekeeper is asked is named by the callback's state, with a MAC under that client's
+own secret (`CALLBACK_STATE_SECRET`, ADR 1600); the name routes and authorises nothing.
 
 **Fleet's domain** (stage 66; ADRs 0618, 0619)
 The domain a fleet deployment's own hostnames are under (`composableos.app` for live): each
@@ -1710,6 +1739,15 @@ The host decides each person's menu: the places their role sees, holding only wh
 _Avoid_: section, group, nav group (a pack names no section of its own), module, the "Extensions"
 list
 
+**Platform page** (ADR 1430)
+One page of Settings → Platform, the machinery an admin reaches from Settings (Installed features,
+Automations, AI, Storage, Updates and the rest): written once in `PLATFORM_PAGES` with its title,
+description, address and icon. A product's menu names the ones its admins see, in order
+(`menu.platform`; left out, all of them), and `places.mine` gives them to an admin. A page a
+product leaves out is hidden from Settings and search; it still opens by its address and no
+permission changes.
+_Avoid_: platform card (in code and docs), admin page, system setting
+
 **Preset**
 The menu of one kind of business, in code (ADR 1000, stage 79 step 3): its places in order, what
 each holds, which role sees which, and the order and labels of a record page's tabs. Since stage 81
@@ -1726,7 +1764,7 @@ _Avoid_: template, theme, layout, menu configuration
 
 **Builder** (stage 87, ADR 1090)
 Where a business's admins change the design of their app, and the only place in the app that
-does: the full-screen Build page, reached from a Build link the frame always draws for `extensions:manage`, with a chat beside the real app running on
+does: the full-screen Build page, reached from a Build link the frame always draws for `extensions:manage` (unless the business's product turns Build off, ADR 1420), with a chat beside the real app running on
 the draft. The chat (model role `build`, rows in the business's schema) is one per business, shared by its
 admins, acting as the admin whose message it answers. It builds anything new (the business's own
 extensions, records, screens, views, dashboards, packs, menu and words) and never edits what is
@@ -2373,7 +2411,11 @@ minutes, 180 minutes, off (stage 31, ADRs 0504 and 0505). Programs assigns class
 
 **Class** (Bookings)
 One dated occurrence of a series, or a one-off: a class type at a time in a zone, with a room, a
-coach and its places. Members see how many places are left, never who has them.
+coach and its places. Members see how many places are left, never who has them. *Changing in stage
+99 (ADR 1330):* a room becomes an area, places are its **class capacity** (members read "4 spots
+left"), and the coach is set on each class, not the weekly class; staff see "No coach" where none is
+set. On screens the owner's word "class" also means a class type ("Bodyweight"), whose page shows
+when it runs, its program and any booking rule that differs from the gym's.
 _Avoid_: session (Programs' word for a dated workout), lesson, event
 
 **Booking**
@@ -3256,6 +3298,7 @@ once sent it has its number and nothing it says changes (a new quote replaces it
 holds the link accepts it as its customer by agreeing to the business's quote terms (an
 **Acceptance** at the platform's `quote` point, channel `link`, with the quote as shown as its
 context) or declines it. A quote asking for a deposit issues its deposit invoice as it is accepted.
+Sending also emails it to the bill-to as printed, with its PDF and the link (ADR 1630).
 States: draft, sent, then accepted, declined, expired (past valid-until) or withdrawn (by staff, or
 by sending the quote that revises it). ADR 0736.
 _Avoid_: estimate (Jobs' estimate lines are what a quote is made from)
@@ -3268,6 +3311,8 @@ and snapshot, and a mistake is put right with a credit note (ADR 0730). Its orde
 it) is due on the invoice's due date and never expires, takes no deal, keeps the document's tax,
 and is moved only through the invoice: paid online or by `invoice.recordPayment`, credited or
 voided (ADR 0731). Its state follows its order: issued, part paid, paid; or credited, void.
+Sending it (`invoice.send`) issues a draft if need be, emails it to the bill-to as printed with its
+PDF, and marks it sent (ADR 1630).
 _Avoid_: bill, the provider's invoice (`core_order.invoice_ref`, a subscription period's, is not
 one of these)
 
@@ -3476,6 +3521,13 @@ state), live. Nothing of a record no record of theirs points to. Read with `my.l
 `my.get`. Not a way to buy: a customer buys only what they read as their own or as the public.
 _Avoid_: related, linked (any relation), shared (the signed-in scope's word)
 
+**Read with** (`readWith`)
+What a field one extension adds to another's object says about customers: they read it with that
+object's own signed-in scope or `customerVia`, on exactly the records that declaration opens (ADR
+0402, amended 2026-12-22). Programs' session number on Bookings' weekly class is read with its
+signed-in scope, which opens the weekly class's identity alone.
+_Avoid_: shared field, public field (the public never read it)
+
 **Sign-in address**
 The address a customer's account signs in with: the one the emailed code was sent to and
 verified on (`me.get`'s `signInEmail`). The only address a company may trust to link its own
@@ -3529,6 +3581,16 @@ tagged unions. A fault is refused with its path (`layout.weeks.1.sessions.0.day`
 are columns of the `rec_*` view; `private` parts are not read by customers or the public. Stage
 28's rich text is one fixed schema of it.
 _Avoid_: JSON field (any column can hold JSON), blob
+
+**Document rule**
+A rule on a document field's content that the host checks itself (ADR 1340): over every value of
+one of the schema's definitions, a key that must be absent or a list that must not be empty, on
+every write or only at publish, and, with `when`, only for records whose select field holds one of
+its values. A class program's set has no load; a block has an exercise before it is published.
+Beside it, a **ref that refuses a delete**: the record it names stays out of the Trash while a
+live working copy names it, and the object's **replacement** (`replacedBy`) is what a restored
+version names instead once it is deleted.
+_Avoid_: validation hook, before-write check (no pack code runs in the write)
 
 **Version** (of a record)
 A snapshot of a publishable record's content fields, taken when a person with `records:publish`
@@ -3947,6 +4009,14 @@ that names where it was copied from, and one can be given to several people as i
 grouped automatically (ADR 1280).
 _Avoid_: templates, folders
 
+**Library** (Programs; a **library block**, a **library session**)
+The blocks and sessions saved to use again in any program ("Save to library" on a block or a
+session, or made on the Library screen), each kept by name: `programs.libraryitem`. Adding one to a
+program puts its exercises there as they are at that moment; a later change to the library's one
+does not change programs that already hold it. Not the **Program library**, which holds whole
+programs (stage 100).
+_Avoid_: template, snippet, copy
+
 **Assignment** (Programs)
 A published version of a program given to a person or to a class type from a start date. It pins
 the version and has one dated session per session of the layout. Repeating a cycle is a new
@@ -4024,3 +4094,22 @@ The three checks that the code draws what the library draws (stage 95, ADR 1210)
 (`design/tools/parts-links.mjs`, in `pnpm lint`), **styles** (`parts-styles.mjs`) and
 **pictures** (`parts-pictures.mjs`). Each fails on anything it finds; a difference that is meant
 is recorded with its reason in `design/parts-checks.json` (a part's `intended`).
+
+**Review comment**
+What someone reviewing the running app said is wrong with one element of a screen (stage 105, the
+Feedback pack's `feedback.comment`): the words, the element's chain of names from the screen down
+(ADR 1331), the screen's address, width, theme and platform, who made it and the role they were
+signed in with, the console errors and failed requests just before, and a picture of the screen.
+It is open, seen, working on it, fixed (saying what changed) or done; only a person marks it done,
+and reopening sends it back to open. Its **replies** are its thread. Made and read only on a test
+environment (local development, a staging client; ADR 1332), by staff holding `feedback:review`.
+_Avoid_: feedback (Forms' answers after a class), review (the adjudicator's), issue, ticket, pin
+(the mark review mode draws for it)
+
+**Waiting for** (a comment **waits for** the reviewer)
+A review comment whose latest reply asks the reviewer a question, and is not done, waits for them
+until a person replies; that reply **answers** it. Derived from the replies, never set by hand:
+the reply's `asks`, kept on the comment as `lastReplyAsks` with the `waiting` formula. Review mode
+shows it as a dot on the pin, the first group of the side panel and the count on the Review
+button, as "Waiting for you".
+_Avoid_: blocked, pending, needs input, unanswered

@@ -5,6 +5,12 @@
 import { ForbiddenError } from "../errors.ts";
 import type { AnyOperation } from "../operation.ts";
 
+/**
+ * Build's own operations (the draft, the preview, Publish, History, its allowance): every
+ * `build.*`. Refused by the pipeline for a business whose product turns Build off (ADR 1420).
+ */
+export const isBuildOperation = (name: string): boolean => name.startsWith("build.");
+
 /** Operations the builder is never given, named so the test can call each and see it refused. */
 export const NEVER_BUILDER_TOOLS = [
   "extension.eject",

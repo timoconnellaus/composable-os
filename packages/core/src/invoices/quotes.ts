@@ -40,6 +40,7 @@ import {
 } from "./drafts.ts";
 import { eventStatement } from "./events.ts";
 import { billToPrinted, businessDays, issueInvoice } from "./issue.ts";
+import { quoteTokenOpens } from "./links.ts";
 import { numberStatements } from "./numbering.ts";
 import { loadInvoiceSettings } from "./settings.ts";
 import { depositShares, mulDivHalfUp, type RateTotal } from "./tax.ts";
@@ -235,14 +236,14 @@ export async function quoteForToken(
   token: string,
 ): Promise<QuoteRow | null> {
   if (!token || token.length > 128) return null;
-  const hash = await hashQuoteToken(token);
   const row = await ctx.db
     .selectFrom("core_quote")
     .selectAll()
     .where("id", "=", quoteId)
     .executeTakeFirst();
-  if (!row?.token_hash || row.token_hash !== hash) return null;
-  if (row.state !== "sent") return null;
+  if (row?.state !== "sent") return null;
+  // The token its sending made, or a later email's own link (links.ts, ADR 1640).
+  if (!(await quoteTokenOpens(ctx.db, row, token))) return null;
   return row;
 }
 

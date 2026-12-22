@@ -5,7 +5,9 @@
 // It is never in a release. The sign-in page imports this module only behind
 // `import.meta.env.DEV`, which `vite build` replaces with false, so the build drops the import and
 // this file, its accounts and their passwords with it (scripts/check-dev-only-absent.mjs, run by
-// `test:built`, fails a build that holds any of them). It shows only on a local hostname too.
+// `test:built`, fails a build that holds any of them). It shows only on a local hostname too, or on
+// a tunnel's hostname the person running `pnpm dev` names in VITE_COS_DEV_QUICK_SIGN_IN_HOSTS
+// (comma-separated), to reach their own dev server from a phone.
 //
 // It holds no authority of its own: no server route, no cookie of its own making. Each account is
 // made and signed in exactly as the e2e suite makes and signs in its own (e2e/global-setup.ts,
@@ -29,9 +31,16 @@ const COACH = {
   password: "coach-password-not-secret",
 };
 
-/** Whether the page was reached on this computer (not through a tunnel or a LAN address). */
+/** Tunnel hostnames named when the dev server was started; none unless named. */
+const NAMED_HOSTS = (import.meta.env.VITE_COS_DEV_QUICK_SIGN_IN_HOSTS ?? "")
+  .split(",")
+  .map((host: string) => host.trim())
+  .filter(Boolean);
+
+/** Whether the page was reached on this computer, or through a tunnel named when dev started. */
 function isLocalHostname(hostname: string): boolean {
   return (
+    NAMED_HOSTS.includes(hostname) ||
     hostname === "localhost" ||
     hostname === "127.0.0.1" ||
     hostname === "[::1]" ||
