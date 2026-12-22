@@ -51,7 +51,7 @@ export function integrationRuntimeFor(
       },
     ]),
   );
-  return runtime as unknown as IntegrationRuntime;
+  return { ...runtime, ...(appOrigin ? { appOrigin } : {}) } as unknown as IntegrationRuntime;
 }
 
 /** The bucket for synced email bodies (ADR 0112). */
