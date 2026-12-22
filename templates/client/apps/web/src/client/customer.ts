@@ -434,7 +434,7 @@ export type Operations = {
   "stock.get": {
     kind: "query";
     input: { object: string; id: string };
-    output: { object: string; id: string; status: ("in_stock") | ("low") | ("sold_out"); available?: number; onHand?: number; held?: number; reorderAt?: (number) | (null); reorderQty?: (number) | (null); atReorderLevel?: boolean; show?: ("exact") | ("low") | ("availability"); lowAt?: (number) | (null); recent?: ({ id: string; kind: string; quantity: number; place: string; at: string; note: (string) | (null) })[] };
+    output: { object: string; id: string; status: ("in_stock") | ("low") | ("sold_out"); available?: number; onHand?: number; held?: number; reorderAt?: (number) | (null); reorderQty?: (number) | (null); atReorderLevel?: boolean; show?: ("exact") | ("low") | ("availability"); lowAt?: (number) | (null); places?: { place: string; onHand: number }[]; recent?: ({ id: string; kind: string; quantity: number; place: string; at: string; note: (string) | (null) })[] };
   };
   /**
    * End a subscription when its current paid period (or trial) ends: nothing more is charged, and what it gives lasts until then. A signed-in customer cancels their own; staff any, with the subscriptions:manage permission. Nothing is refunded (a period's refund is order.refund). It can be undone until the period ends (subscription.resume). Asked of the payment provider: the subscription shows it once the provider confirms. Staff can instead end it at once (`now: true`): nothing more is charged, nothing is refunded and what it gives stops when the provider confirms; a customer cannot. A person decides, not an AI assistant.
