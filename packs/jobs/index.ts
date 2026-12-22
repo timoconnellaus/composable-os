@@ -1232,6 +1232,7 @@ export default defineExtension({
       icon: "user",
       titleField: "title",
       titleDefault: { from: ["crew"], suffix: "member" },
+      byHand: { label: "Add to a crew", fields: ["crew", "staff", "lead"] },
       description:
         "One person usually on a crew. A person is usually on one crew; the one who leads it " +
         "is who the customer deals with on the day.",

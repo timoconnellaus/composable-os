@@ -69,7 +69,7 @@ roster as everyone's shifts.
   business's call-out fee as a labour line that says what it includes (the out-of-hours fee for a
   job **out of hours**), or the type of work's fixed price as an estimate line. A quoted job gets
   no line, since its quote carries the price. `jobPrice` says what the job comes to so far. Every
-  sum is in the pack (`packs/jobs/pricing.ts`); no screen does one (ADR 1382).
+  sum is in the pack (`packs/jobs/pricing.ts`); no screen does one (ADR 1383).
 - **Urgent**: a switch on a job. An urgent job is first in its group in the lists of jobs, and its
   visits say so on the crew's day.
 - **Fixed price** (`jobs.price`): the price of a type of work charged at a fixed price, one for

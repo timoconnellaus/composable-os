@@ -819,6 +819,284 @@ What a job comes to so far, by the way it is priced. Call-out then by the hour: 
 | `unpriced` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `truncated` | boolean | yes |   |   |
 
+### addPriceListLine
+
+Adds a type of work from the price list to what a job quotes, as a draft estimate line: the type's name and its fixed price, times how many. A type with no fixed price takes the price given, and is refused (price_needed) with neither. Prices are in the base currency, before tax. quoteFor then says the quote from the job's estimate lines. Pass requestId to make it safe to send again.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:prices` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+| `workTypeId` | string | yes | min length 1, max length 64 | The type of work (a visit type) |
+| `quantity` | number |   | &gt; 0, ≤ 1000000, default `1` |   |
+| `unitPrice` | number |   | ≥ 0, ≤ 10000000 | A price for this job, in place of the price list's |
+| `description` | string |   | min length 1, max length 200 | What the line says, in place of the type's name |
+| `requestId` | string |   | min length 8, max length 64 | A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `lineId` | string | yes |   |   |
+| `existing` | boolean | yes |   |   |
+| `unitPrice` | number | yes |   | The price taken, in the base currency before tax |
+| `fromPriceList` | boolean | yes |   |   |
+
+### quoteFor
+
+What a quote for a job says, from its estimate lines, ready to hand to quote.create as it stands: whom it is for (the job's organisation with its customer as contact, else the customer), the site, the job it is about, its title, each line's words, quantity and price in minor units before tax, and the business's usual deposit. Also the job's draft or sent quote if it has one, and whether that quote still says what the job's lines say. This writes nothing and sends nothing: a person who may write quotes makes the draft with quote.create, changes it with the quote operations, and sends it. Refused for a job charged by the hour, one the customer has accepted, one with no estimate lines, a line with no price, or no customer. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `jobs:prices` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes |   |   |
+| `create` | object | yes |   | The input of quote.create for this job |
+| `create.billTo` | object | yes |   |   |
+| `create.billTo.personId` | string | yes |   |   |
+| `create.billTo.organisationId` | string |   |   |   |
+| `create.siteAddress` | string |   |   |   |
+| `create.about` | object | yes |   |   |
+| `create.about.object` | string | yes |   |   |
+| `create.about.id` | string | yes |   |   |
+| `create.title` | string |   |   |   |
+| `create.taxMode` | `"exclusive"` | yes |   |   |
+| `create.deposit` | object | yes |   |   |
+| `create.deposit.kind` | `"none"`, `"percent"`, `"amount"` | yes |   |   |
+| `create.deposit.value` | integer or null | yes |   |   |
+| `create.lines` | array of object | yes |   |   |
+| `create.lines[].description` | string | yes |   |   |
+| `create.lines[].quantity` | number | yes |   |   |
+| `create.lines[].unit` | string |   |   |   |
+| `create.lines[].unitPrice` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `create.lines[].taxRate` | string |   |   |   |
+| `netTotal` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | The lines' sum before tax, in minor units |
+| `current` | object or null | yes |   | The job's draft, else the quote its customer holds; null where it has neither |
+| `current.quoteId` | string | yes |   |   |
+| `current.state` | `"draft"`, `"sent"`, `"accepted"`, `"declined"`, `"expired"`, `"withdrawn"` | yes |   |   |
+| `inStep` | boolean or null | yes |   | Whether the current quote's lines are the job's lines; null with no quote |
+
+### jobQuote
+
+A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job has caught up with an accepted quote (followQuote does that). Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `jobs:prices` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+| `deposit` | object |   |   | The deposit this quote asks for, in place of the business's usual one |
+| `deposit.kind` | `"none"`, `"percent"`, `"amount"` | yes |   |   |
+| `deposit.value` | number |   | ≥ 0, ≤ 10000000 | A percent of the quote (10 is 10%), or an amount in the base currency |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes |   |   |
+| `quote` | object or null | yes |   |   |
+| `quote.quoteId` | string | yes |   |   |
+| `quote.number` | string or null | yes |   | Given when the quote is sent |
+| `quote.state` | `"draft"`, `"sent"`, `"accepted"`, `"declined"`, `"expired"`, `"withdrawn"` | yes |   |   |
+| `quote.replaces` | string or null | yes |   | The sent quote this draft revises |
+| `quote.lines` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `quote.netTotal` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `quote.taxTotal` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `quote.total` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `quote.validUntil` | string or null | yes |   |   |
+| `quote.deposit` | object | yes |   |   |
+| `quote.deposit.kind` | `"none"`, `"percent"`, `"amount"` | yes |   |   |
+| `quote.deposit.percent` | number or null | yes |   | The share of the quote, where it is a share |
+| `quote.deposit.amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | What it comes to on this quote, in minor units |
+| `quote.depositWarning` | object or null | yes |   | Set where the deposit is more than the state's limit for home building work at this price. For a person to read: the quote is still written |
+| `quote.depositWarning.code` | `"over_deposit_limit"` | yes |   |   |
+| `quote.depositWarning.limitPercent` | number | yes |   |   |
+| `quote.depositWarning.limitAmount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `quote.depositWarning.message` | string | yes |   |   |
+| `depositToSet` | object or null | yes |   | The deposit asked about, as quote.update takes it; null where none was given |
+| `depositToSet.kind` | `"none"`, `"percent"`, `"amount"` | yes |   |   |
+| `depositToSet.value` | integer or null | yes |   |   |
+| `jobAccepted` | boolean | yes |   | True once the job holds its Accepted fact |
+| `toFollow` | boolean | yes |   | True when the customer accepted the quote and the job does not say so yet |
+
+### followQuote
+
+Brings a job in step with its quote once the customer has accepted it: sets the job's Accepted fact as the quote's (when the customer accepted, and the quote's number), approves the draft estimate lines the quote carries, and moves the job to the stage named, or to the next stage of its pipeline that needs the job accepted. It records what the customer did on the quote's own page and takes nobody's word, so it does nothing while the quote is not accepted, and nothing on a decline: whether a declined job is lost is the office's to say. Lines the accepted quote does not carry stay drafts and are counted, for the office to put right. Safe to send again.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:manage` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+| `stageId` | string |   | min length 1, max length 64 | A stage to move the job to, in place of the usual one |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes |   |   |
+| `quoteId` | string or null | yes |   |   |
+| `quoteState` | `"draft"`, `"sent"`, `"accepted"`, `"declined"`, `"expired"`, `"withdrawn"` or null | yes |   |   |
+| `followed` | boolean | yes |   | True when this call set the job's Accepted fact |
+| `acceptedAt` | string or null | yes |   |   |
+| `stage` | string or null | yes |   |   |
+| `notMoved` | string or null | yes |   | Why the job stayed in its stage, where it did |
+| `approvedLines` | array of string | yes |   |   |
+| `linesNotOnQuote` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Draft estimate lines the quote does not carry |
+
+### clockIn
+
+Starts recording the time you work, from now: on a visit you have a place on (it counts to the visit's job), or on a job itself (workshop or project work with no visit). One started entry at a time. Your own act, never an assistant's. Pass requestId to make it safe to send again.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew`, `jobs:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `visitId` | string |   | min length 1, max length 64 |   |
+| `jobId` | string |   | min length 1, max length 64 |   |
+| `requestId` | string |   | min length 8, max length 64 | A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `entryId` | string | yes |   |   |
+| `existing` | boolean | yes |   |   |
+
+### clockOut
+
+Finishes the time entry you started, now, with the unpaid break minutes you took. It is approved by the host when it matches your visit's times, and otherwise waits for whoever approves time. Your own act, never an assistant's.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew`, `jobs:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `breakMinutes` | integer |   | ≥ 0, ≤ 600 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `entryId` | string | yes |   |   |
+
+### jobTime
+
+The time recorded against a job and its visits: each entry's person, day, minutes and state, whether it is already on a labour line, and the totals of approved minutes and of approved minutes not yet on a line. No prices. For a person in the office, never an assistant; every read is in the audit log.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `jobs:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes |   |   |
+| `entries` | array of object | yes |   |   |
+| `entries[].id` | string | yes |   |   |
+| `entries[].staff` | string | yes |   |   |
+| `entries[].name` | string | yes |   |   |
+| `entries[].date` | string | yes |   |   |
+| `entries[].minutes` | integer or null | yes |   |   |
+| `entries[].state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `entries[].visitPlace` | string or null | yes |   |   |
+| `entries[].lineId` | string or null | yes |   |   |
+| `approvedMinutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `notOnALineMinutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+
+### draftLabour
+
+Drafts labour lines from a job's approved time that is not yet on a line: one draft line for each person, in hours at their rate (the rate named here for them, else their usual rate, else the job's default rate; with none of these the line has no price until the office voids it and drafts again with a rate). notCharged drafts the time at a price of zero, so it is accounted for and not billed. Each entry goes on one line only. Approve a line with approveLine; voiding it frees its time. For a person who sees prices, never an assistant. Pass requestId to make it safe to send again.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:prices` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+| `rates` | array of object |   | at most 50 | A rate for one person's time on this draft (After hours), in place of their usual |
+| `rates[].staffId` | string | yes | min length 1, max length 64 |   |
+| `rates[].rateId` | string | yes | min length 1, max length 64 |   |
+| `staffIds` | array of string |   | at most 50 | Only these people's time |
+| `notCharged` | boolean |   |   |   |
+| `requestId` | string |   | min length 8, max length 64 | A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `lines` | array of object | yes |   |   |
+| `lines[].lineId` | string | yes |   |   |
+| `lines[].staff` | string | yes |   |   |
+| `lines[].name` | string | yes |   |   |
+| `lines[].minutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `lines[].hours` | number | yes |   |   |
+| `lines[].rateId` | string or null | yes |   |   |
+| `lines[].rate` | string or null | yes |   |   |
+| `lines[].priced` | boolean | yes |   |   |
+| `lines[].existing` | boolean | yes |   |   |
+| `minutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+
 ### proposeVariation
 
 Proposes extra work on a job (a variation): what, why and who asked, with its lines (what and how many; the office prices them). It is approved before the work is done. By someone with a place on the job, or the office. Pass requestId to make it safe to send again.
@@ -1121,5 +1399,11 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`agreement.record.acceptances`](/reference/operations/agreement/#agreementrecordacceptances)
 - [`record.contacts`](/reference/operations/record/#recordcontacts)
 - [`extensionSettings.list`](/reference/operations/extensionsettings/#extensionsettingslist)
+- [`quote.get`](/reference/operations/quote/#quoteget)
+- [`quote.list`](/reference/operations/quote/#quotelist)
+- [`invoice.settings.get`](/reference/operations/invoice/#invoicesettingsget)
+- [`staffing.time.clockIn`](/reference/operations/staffing/#staffingtimeclockin)
+- [`staffing.time.clockOut`](/reference/operations/staffing/#staffingtimeclockout)
+- [`staffing.time.forRecord`](/reference/operations/staffing/#staffingtimeforrecord)
 
 Host modules it asks for: `ops`.

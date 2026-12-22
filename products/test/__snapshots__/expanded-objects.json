@@ -7787,6 +7787,14 @@
     ]
   },
   "jobs.crewmember": {
+    "byHand": {
+      "fields": [
+        "crew",
+        "staff",
+        "lead"
+      ],
+      "label": "Add to a crew"
+    },
     "description": "One person usually on a crew. A person is usually on one crew; the one who leads it is who the customer deals with on the day.",
     "fields": {
       "title": {

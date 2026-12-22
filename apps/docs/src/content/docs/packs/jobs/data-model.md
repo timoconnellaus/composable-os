@@ -1111,7 +1111,7 @@ One person usually on a crew. A person is usually on one crew; the one who leads
 | Title field | `title` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `jobs` |
-| Behaviours | [`unique`](/reference/behaviours/#unique) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `crew` |
 
 ### Fields
@@ -1136,6 +1136,14 @@ One person usually on a crew. A person is usually on one crew; the one who leads
 
 ```json
 {
+  "byHand": {
+    "label": "Add to a crew",
+    "fields": [
+      "crew",
+      "staff",
+      "lead"
+    ]
+  },
   "unique": [
     {
       "fields": [

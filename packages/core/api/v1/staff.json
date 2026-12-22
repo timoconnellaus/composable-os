@@ -126694,10 +126694,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -126770,10 +126772,104 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.addPriceListLine",
+      "description": "Adds a type of work from the price list to what a job quotes, as a draft estimate line: the type's name and its fixed price, times how many. A type with no fixed price takes the price given, and is refused (price_needed) with neither. Prices are in the base currency, before tax. quoteFor then says the quote from the job's estimate lines. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "workTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The type of work (a visit type)"
+          },
+          "quantity": {
+            "default": 1,
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000
+          },
+          "unitPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000000,
+            "description": "A price for this job, in place of the price list's"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "What the line says, in place of the type's name"
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice"
+          }
+        },
+        "required": [
+          "jobId",
+          "workTypeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "existing": {
+            "type": "boolean"
+          },
+          "unitPrice": {
+            "type": "number",
+            "description": "The price taken, in the base currency before tax"
+          },
+          "fromPriceList": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lineId",
+          "existing",
+          "unitPrice",
+          "fromPriceList"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -126899,10 +126995,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -126976,10 +127074,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -127062,10 +127162,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -127267,10 +127369,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -127458,10 +127562,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -127513,10 +127619,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -127570,10 +127678,13 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -127612,10 +127723,13 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -127689,10 +127803,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -127836,10 +127952,13 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -128032,10 +128151,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -128253,10 +128374,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -128313,6 +128436,127 @@
         "additionalProperties": false
       },
       "invalidates": [],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.followQuote",
+      "description": "Brings a job in step with its quote once the customer has accepted it: sets the job's Accepted fact as the quote's (when the customer accepted, and the quote's number), approves the draft estimate lines the quote carries, and moves the job to the stage named, or to the next stage of its pipeline that needs the job accepted. It records what the customer did on the quote's own page and takes nobody's word, so it does nothing while the quote is not accepted, and nothing on a decline: whether a declined job is lost is the office's to say. Lines the accepted quote does not carry stay drafts and are counted, for the office to put right. Safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "stageId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A stage to move the job to, in place of the usual one"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "quoteId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quoteState": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "sent",
+                  "accepted",
+                  "declined",
+                  "expired",
+                  "withdrawn"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "followed": {
+            "type": "boolean",
+            "description": "True when this call set the job's Accepted fact"
+          },
+          "acceptedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notMoved": {
+            "description": "Why the job stayed in its stage, where it did",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approvedLines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "linesNotOnQuote": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Draft estimate lines the quote does not carry"
+          }
+        },
+        "required": [
+          "jobId",
+          "quoteId",
+          "quoteState",
+          "followed",
+          "acceptedAt",
+          "stage",
+          "notMoved",
+          "approvedLines",
+          "linesNotOnQuote"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
       "pack": "jobs"
     },
     {
@@ -128479,6 +128723,264 @@
           "total",
           "unpriced",
           "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.jobQuote",
+      "description": "A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job has caught up with an accepted quote (followQuote does that). Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "deposit": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "percent",
+                  "amount"
+                ]
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000000,
+                "description": "A percent of the quote (10 is 10%), or an amount in the base currency"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": {},
+            "description": "The deposit this quote asks for, in place of the business's usual one"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "quoteId": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "description": "Given when the quote is sent",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "sent",
+                      "accepted",
+                      "declined",
+                      "expired",
+                      "withdrawn"
+                    ]
+                  },
+                  "replaces": {
+                    "description": "The sent quote this draft revises",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lines": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "netTotal": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "taxTotal": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "validUntil": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "deposit": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "percent",
+                          "amount"
+                        ]
+                      },
+                      "percent": {
+                        "description": "The share of the quote, where it is a share",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "What it comes to on this quote, in minor units"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "percent",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "depositWarning": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "const": "over_deposit_limit"
+                          },
+                          "limitPercent": {
+                            "type": "number"
+                          },
+                          "limitAmount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "limitPercent",
+                          "limitAmount",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Set where the deposit is more than the state's limit for home building work at this price. For a person to read: the quote is still written"
+                  }
+                },
+                "required": [
+                  "quoteId",
+                  "number",
+                  "state",
+                  "replaces",
+                  "lines",
+                  "netTotal",
+                  "taxTotal",
+                  "total",
+                  "validUntil",
+                  "deposit",
+                  "depositWarning"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "depositToSet": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "percent",
+                      "amount"
+                    ]
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deposit asked about, as quote.update takes it; null where none was given"
+          },
+          "jobAccepted": {
+            "type": "boolean",
+            "description": "True once the job holds its Accepted fact"
+          },
+          "toFollow": {
+            "type": "boolean",
+            "description": "True when the customer accepted the quote and the job does not say so yet"
+          }
+        },
+        "required": [
+          "jobId",
+          "quote",
+          "depositToSet",
+          "jobAccepted",
+          "toFollow"
         ],
         "additionalProperties": false
       },
@@ -129014,10 +129516,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -129069,10 +129573,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -129124,10 +129630,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -129179,10 +129687,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -129297,10 +129807,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -129913,9 +130425,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -130025,13 +130540,217 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.quoteFor",
+      "description": "What a quote for a job says, from its estimate lines, ready to hand to quote.create as it stands: whom it is for (the job's organisation with its customer as contact, else the customer), the site, the job it is about, its title, each line's words, quantity and price in minor units before tax, and the business's usual deposit. Also the job's draft or sent quote if it has one, and whether that quote still says what the job's lines say. This writes nothing and sends nothing: a person who may write quotes makes the draft with quote.create, changes it with the quote operations, and sends it. Refused for a job charged by the hour, one the customer has accepted, one with no estimate lines, a line with no price, or no customer. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "create": {
+            "type": "object",
+            "properties": {
+              "billTo": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "type": "string"
+                  },
+                  "organisationId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "personId"
+                ],
+                "additionalProperties": false
+              },
+              "siteAddress": {
+                "type": "string"
+              },
+              "about": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "title": {
+                "type": "string"
+              },
+              "taxMode": {
+                "type": "string",
+                "const": "exclusive"
+              },
+              "deposit": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "percent",
+                      "amount"
+                    ]
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "description": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "number"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitPrice": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "taxRate": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "description",
+                    "quantity",
+                    "unitPrice"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "billTo",
+              "about",
+              "taxMode",
+              "deposit",
+              "lines"
+            ],
+            "additionalProperties": false,
+            "description": "The input of quote.create for this job"
+          },
+          "netTotal": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The lines' sum before tax, in minor units"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "quoteId": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "sent",
+                      "accepted",
+                      "declined",
+                      "expired",
+                      "withdrawn"
+                    ]
+                  }
+                },
+                "required": [
+                  "quoteId",
+                  "state"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The job's draft, else the quote its customer holds; null where it has neither"
+          },
+          "inStep": {
+            "description": "Whether the current quote's lines are the job's lines; null with no quote",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "jobId",
+          "create",
+          "netTotal",
+          "current",
+          "inStep"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "jobs"
     },
     {
@@ -130116,10 +130835,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -130166,9 +130887,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -130262,10 +130986,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -130318,10 +131044,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -130370,10 +131098,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -130805,10 +131535,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -130875,10 +131607,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
@@ -130934,10 +131668,12 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
         "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],

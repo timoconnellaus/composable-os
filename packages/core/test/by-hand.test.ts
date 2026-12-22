@@ -39,6 +39,8 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "forms.form": "New form | title, kind",
   "forms.submission": { none: "made by answering the form, or by the enter tool for a paper one" },
   "jobs.assignment": { none: "a crew member put on a visit with assignCrew, never from a list" },
+  "jobs.crewmember": "Add to a crew | crew, staff, lead",
+  "jobs.crewteam": "New crew | name",
   "jobs.job": {
     none: "taken with the enquire tool, which opens it at its pipeline's first stage and makes its site",
   },
@@ -46,7 +48,9 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "jobs.line": {
     none: "recorded with addLine or addMaterial: only the tools write its words and numbers",
   },
+  "jobs.order": { none: "made by enquire with its job, when another business ordered the work" },
   "jobs.pipeline": "New pipeline | name",
+  "jobs.price": "New fixed price | name, visitType, amount",
   "jobs.rate": "New rate | name, perHour",
   "jobs.site": "New site | name, customer, line1, suburb, region, postcode",
   "jobs.stage": "New stage | name, pipeline, type, position",
