@@ -213,43 +213,43 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "4e97d1df174bd525"
+    "fingerprint": "3c5f8ac6d0141a2b"
   },
   "jobs-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "ff0c7c2a42183996"
+    "fingerprint": "3a334def2c48e6d1"
   },
   "jobs-parts": {
     "skin": "web",
     "width": 640,
     "height": 366,
-    "fingerprint": "ee87b89cd886db0a"
+    "fingerprint": "fb070e241e323316"
   },
   "jobs-properties": {
     "skin": "web",
     "width": 1024,
     "height": 577,
-    "fingerprint": "d90844badd8cb6ad"
+    "fingerprint": "90f1630e4bbc0720"
   },
   "jobs-schedule": {
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "57f74ca73e9db7f9"
+    "fingerprint": "79f55070a89002cc"
   },
   "jobs-texts": {
     "skin": "web",
     "width": 900,
     "height": 604,
-    "fingerprint": "84b55b7126b34a52"
+    "fingerprint": "0be994a5d64e8a0c"
   },
   "jobs-work-orders": {
     "skin": "web",
     "width": 1024,
-    "height": 432,
-    "fingerprint": "f232f5115b42e422"
+    "height": 495,
+    "fingerprint": "90c41ab812b79f38"
   },
   "knowledge-help-centre": {
     "skin": "web",
