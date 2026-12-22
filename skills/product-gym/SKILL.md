@@ -68,8 +68,11 @@ the sidebar with its settings link, then the places across the business. The own
   today's page with its checklists, tasks, approvals ("Waiting for you") and the desk.
 - **Classes**: Timetable (the Bookings pack's staff week, `bookings/timetable`; a class opens a
   small card with its coach and bookings, and "Open class" its class list in a panel beside the
-  week; Book someone in), Bookings, Appointments, Weekly classes ("New weekly class" takes
-  a row for each time, each with its own days), Equipment (the register and faults); Class settings.
+  week; Book someone in; for staff, never a coach, a Calendar and Classes switch: Classes lists
+  each stream with the classes in it, a class is added inside its stream in a panel beside the
+  page, and a class in a stream has its colour on the week), Bookings, Appointments, Weekly
+  classes ("New weekly class" takes a row for each time, each with its own days), Equipment (the
+  register and faults); Class settings.
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
   Plan (`programs/plan`, stage 100: the classes' programs along the weeks, with "Next program" where
@@ -115,7 +118,7 @@ A member's page has six tabs: **Overview**, **Bookings**, **Training**, **Paymen
 
 `absorbs`: Bookings' suggested place is the Timetable.
 
-Settings by slice: Classes (class types, rooms, coaches, closures, services), Members (plans, pass
+Settings by slice: Classes (streams, class types, rooms, coaches, closures, services), Members (plans, pass
 types), Online (courses), Events (ticket types), Shop (delivery), Team (duties, sections), Website
 (categories, help topics). Rostering's own Team settings screen (the trades' page) is left out:
 a gym sets Rostering on Settings, under Team.
@@ -152,6 +155,9 @@ The reasons are written elsewhere; read them, do not copy them here.
   its series, and a class type runs a queue of programs from a start week. Amended 2026-12-22
   (issue #909): a member reads the weekly class of a class they booked and its session number,
   nothing else of it (ADR 0402 amended), so their class shows its own session, not the week's.
+- [ADR 1350](../../docs/adr/1350-streams-group-classes.md): a stream groups classes ("Strength",
+  "Mobility") and gives them a colour and icon; a class type is in one at most; members see the
+  stream's name with a class; a class is added inside its stream, a weekly class for each time.
 - [ADR 1300](../../docs/adr/1300-the-class-program-builder.md): the class program builder: the
   gym's phases (Base, Build, Peak, Deload, Test), kinds of block, the set table, a coach's note no
   member sees, saved warm-ups.
@@ -162,6 +168,13 @@ The reasons are written elsewhere; read them, do not copy them here.
 
 `product.ts` names what the mockups drew that has nothing behind it yet, and leaves it to stage 80:
 **Overdue** in Payments, **Mine** and **Unassigned** in Inbox, and Reports' own pages.
+
+Of the class set-up click-through (`.kim/mockups/gym/classes-changes`), stage 102 built streams, a
+class added inside its stream and the panel beside the page. Not built: the plan with streams and
+its bars, the calendar on an hour scale with dragging and stretching, changing a class's times
+from its panel (this date or every week), closing the gym from the timetable, locations added in
+place and the filter by location and coach, and the phone's week strip. Its list is in
+[stage 102's spec](../../docs/stages/102-classes-set-up-in-streams.md).
 
 A gym set up before 2026-12-22 that never chose a time zone counts in UTC until an admin sets one
 in Settings → General: nothing asks for it yet (the app asks only while setup is open). A bespoke

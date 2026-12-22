@@ -2242,6 +2242,12 @@ plan paid every period, below), which shares the word and nothing else
 A date range in which a series makes nothing, and whose records already made are cancelled (a
 gym's holidays) (ADR 0500).
 
+**Stream** (Bookings)
+A group of classes (Strength, Mobility, Gymnastics): Bookings' own `bookings.stream`, with a name,
+a colour and an icon its classes show in. A class type is in one stream at most, or in none; staff
+set classes up inside their stream on the timetable's Classes view, and members see the stream's
+name with a class. A stream deleted leaves its classes on, in no stream (stage 102, ADR 1350).
+
 **Class type** (Bookings)
 A kind of class (Strength, Yoga, Kids): Bookings' own `bookings.classtype` (Programs' until stage
 78, ADR 0980), with its **booking rules** (when booking opens and closes, when a cancel is late,

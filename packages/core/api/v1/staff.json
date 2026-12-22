@@ -119240,7 +119240,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -119501,7 +119502,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -119635,7 +119637,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -119689,7 +119692,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -119748,7 +119752,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -119905,7 +119910,135 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.classAdd",
+      "description": "Add a class to the timetable: makes the class (a class type of this name, in the stream given, or in none) and one weekly class for each time, each time with its own days, start and minutes; all the times or none. The host then makes its dated classes ahead. Refused, with nothing made, when a class of that name is already on (name_taken) or when two of the times are the same day and start (same_time). No coach is set here: each dated class gets its coach on the timetable. (Extension tool from Bookings 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The class's name: Ring skills"
+          },
+          "streamId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The stream it is added in"
+          },
+          "times": {
+            "minItems": 1,
+            "maxItems": 14,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekdays": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  }
+                },
+                "time": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                  "description": "When it starts, HH:MM local time"
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440,
+                  "description": "In minutes"
+                }
+              },
+              "required": [
+                "weekdays",
+                "time",
+                "length"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "One for each time of day it is on, with the days of that time"
+          },
+          "roomId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Where it is on"
+          },
+          "places": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Its class capacity"
+          },
+          "firstDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The local date it is first on, YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "name",
+          "times",
+          "places",
+          "firstDate"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "const": "added"
+          },
+          "classTypeId": {
+            "type": "string"
+          },
+          "seriesIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "result",
+          "classTypeId",
+          "seriesIds"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.bookings.classList",
+        "x.bookings.day",
+        "x.bookings.findPeople",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -119971,6 +120104,49 @@
                     "type": "null"
                   }
                 ]
+              },
+              "stream": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "colour": {
+                        "description": "The stream's colour, by its key (teal, orange)",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "icon": {
+                        "description": "The stream's icon, by its key (dumbbell, flame)",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "colour",
+                      "icon"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The stream the class's class type is in; null when it is in none"
               },
               "startsAt": {
                 "type": [
@@ -120044,6 +120220,7 @@
               "id",
               "title",
               "classType",
+              "stream",
               "startsAt",
               "endsAt",
               "timeZone",
@@ -120243,6 +120420,49 @@
                     }
                   ]
                 },
+                "stream": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "colour": {
+                          "description": "The stream's colour, by its key (teal, orange)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "icon": {
+                          "description": "The stream's icon, by its key (dumbbell, flame)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "colour",
+                        "icon"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The stream the class's class type is in; null when it is in none"
+                },
                 "startsAt": {
                   "type": [
                     "string",
@@ -120315,6 +120535,7 @@
                 "id",
                 "title",
                 "classType",
+                "stream",
                 "startsAt",
                 "endsAt",
                 "timeZone",
@@ -120448,7 +120669,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -120621,7 +120843,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -120741,7 +120964,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -120888,7 +121112,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -121035,7 +121260,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -121279,7 +121505,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -121474,7 +121701,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -121648,7 +121876,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -121800,7 +122029,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },
@@ -121866,6 +122096,49 @@
                     "type": "null"
                   }
                 ]
+              },
+              "stream": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "colour": {
+                        "description": "The stream's colour, by its key (teal, orange)",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "icon": {
+                        "description": "The stream's icon, by its key (dumbbell, flame)",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "colour",
+                      "icon"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The stream the class's class type is in; null when it is in none"
               },
               "startsAt": {
                 "type": [
@@ -121939,6 +122212,7 @@
               "id",
               "title",
               "classType",
+              "stream",
               "startsAt",
               "endsAt",
               "timeZone",
@@ -122214,6 +122488,255 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.streams",
+      "description": "Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "streams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "colour": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "classes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "The class type"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "times": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "The weekly class (series) this time is"
+                            },
+                            "weekdays": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "The days it is on: mon to sun"
+                            },
+                            "time": {
+                              "description": "When it starts, HH:MM in its own zone",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "length": {
+                              "description": "In minutes",
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "room": {
+                              "description": "Where it is on, by name",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "places": {
+                              "description": "Its class capacity",
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "weekdays",
+                            "time",
+                            "length",
+                            "room",
+                            "places"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Its weekly classes that are still on, earliest first"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "times"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "colour",
+                "icon",
+                "classes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unstreamed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The class type"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "times": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "The weekly class (series) this time is"
+                      },
+                      "weekdays": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "The days it is on: mon to sun"
+                      },
+                      "time": {
+                        "description": "When it starts, HH:MM in its own zone",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "length": {
+                        "description": "In minutes",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "room": {
+                        "description": "Where it is on, by name",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "places": {
+                        "description": "Its class capacity",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "weekdays",
+                      "time",
+                      "length",
+                      "room",
+                      "places"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Its weekly classes that are still on, earliest first"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "times"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The classes in no stream"
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "streams",
+          "unstreamed",
+          "rooms"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.undoAttended",
       "description": "Untick a booking ticked by mistake: it is booked again (and, once the class is 30 minutes over with others ticked, the host makes it a no-show). Who ticked it and when are cleared. (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
@@ -122356,7 +122879,8 @@
         "x.bookings.day",
         "x.bookings.findPeople",
         "x.bookings.roster",
-        "x.bookings.staffMemberDay"
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
       ],
       "pack": "bookings"
     },

@@ -31,6 +31,9 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 
 ## Concepts
 
+- **Stream** (`bookings.stream`): a group of classes with a name, a colour and an icon (Mobility,
+  Strength). A class type is in one stream or none, and anyone who reads the timetable reads a
+  class's stream with it.
 - **Class type** (`bookings.classtype`): a kind of class (Strength, Yoga, Kids), with its name,
   order and colour, and its own rules when they differ from the organisation's: how many days
   ahead it opens, when booking closes, when a cancel is late, when the waitlist stops, when the
@@ -203,6 +206,9 @@ Stage 31a's steps 3 to 9, as the code has them:
 - today's classes on a wall screen (stage 83's step 5): the `bookings.classes` view, read from
   the booking system's timetable as last loaded from its file, with each class's times, name and
   coach's first name.
+- streams (stage 102): the staff timetable's Classes view lists each stream with its classes and
+  their weekly times; `classAdd` adds a class in a stream with a weekly class for each of its
+  times, and `streams` reads the list.
 
 Not in the code: `cos bookings import` (31a's step 10), and members booking appointments
 themselves, appointment emails, outside practitioners, paying per session and standing

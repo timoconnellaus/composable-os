@@ -37,6 +37,11 @@ The gym's timetable: its scheduled classes between two times (default: the next 
 | `classes[].id` | string | yes |   |   |
 | `classes[].title` | string or null | yes |   | The class's name (its class type's, unless renamed) |
 | `classes[].classType` | string or null | yes |   |   |
+| `classes[].stream` | object or null | yes |   | The stream the class's class type is in; null when it is in none |
+| `classes[].stream.id` | string | yes |   |   |
+| `classes[].stream.name` | string or null | yes |   |   |
+| `classes[].stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
+| `classes[].stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
 | `classes[].startsAt` | string or null | yes |   | When it starts (ISO 8601, UTC) |
 | `classes[].endsAt` | string or null | yes |   |   |
 | `classes[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
@@ -77,6 +82,11 @@ One scheduled class of the timetable: its name, class type, start and end in its
 | `class.id` | string | yes |   |   |
 | `class.title` | string or null | yes |   | The class's name (its class type's, unless renamed) |
 | `class.classType` | string or null | yes |   |   |
+| `class.stream` | object or null | yes |   | The stream the class's class type is in; null when it is in none |
+| `class.stream.id` | string | yes |   |   |
+| `class.stream.name` | string or null | yes |   |   |
+| `class.stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
+| `class.stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
 | `class.startsAt` | string or null | yes |   | When it starts (ISO 8601, UTC) |
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
@@ -93,6 +103,85 @@ One scheduled class of the timetable: its name, class type, start and end in its
 | `class.waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
 | `class.waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
 | `class.cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
+
+### streams
+
+Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `streams` | array of object | yes |   |   |
+| `streams[].id` | string | yes |   |   |
+| `streams[].name` | string or null | yes |   |   |
+| `streams[].colour` | string or null | yes |   |   |
+| `streams[].icon` | string or null | yes |   |   |
+| `streams[].classes` | array of object | yes |   |   |
+| `streams[].classes[].id` | string | yes |   | The class type |
+| `streams[].classes[].name` | string or null | yes |   |   |
+| `streams[].classes[].times` | array of object | yes |   | Its weekly classes that are still on, earliest first |
+| `streams[].classes[].times[].id` | string | yes |   | The weekly class (series) this time is |
+| `streams[].classes[].times[].weekdays` | array of string | yes |   | The days it is on: mon to sun |
+| `streams[].classes[].times[].time` | string or null | yes |   | When it starts, HH:MM in its own zone |
+| `streams[].classes[].times[].length` | number or null | yes |   | In minutes |
+| `streams[].classes[].times[].room` | string or null | yes |   | Where it is on, by name |
+| `streams[].classes[].times[].places` | number or null | yes |   | Its class capacity |
+| `unstreamed` | array of object | yes |   | The classes in no stream |
+| `unstreamed[].id` | string | yes |   | The class type |
+| `unstreamed[].name` | string or null | yes |   |   |
+| `unstreamed[].times` | array of object | yes |   | Its weekly classes that are still on, earliest first |
+| `unstreamed[].times[].id` | string | yes |   | The weekly class (series) this time is |
+| `unstreamed[].times[].weekdays` | array of string | yes |   | The days it is on: mon to sun |
+| `unstreamed[].times[].time` | string or null | yes |   | When it starts, HH:MM in its own zone |
+| `unstreamed[].times[].length` | number or null | yes |   | In minutes |
+| `unstreamed[].times[].room` | string or null | yes |   | Where it is on, by name |
+| `unstreamed[].times[].places` | number or null | yes |   | Its class capacity |
+| `rooms` | array of object | yes |   |   |
+| `rooms[].id` | string | yes |   |   |
+| `rooms[].name` | string or null | yes |   |   |
+
+### classAdd
+
+Add a class to the timetable: makes the class (a class type of this name, in the stream given, or in none) and one weekly class for each time, each time with its own days, start and minutes; all the times or none. The host then makes its dated classes ahead. Refused, with nothing made, when a class of that name is already on (name_taken) or when two of the times are the same day and start (same_time). No coach is set here: each dated class gets its coach on the timetable.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `bookings:timetable` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `name` | string | yes | min length 1, max length 80 | The class's name: Ring skills |
+| `streamId` | string |   | min length 1, max length 64 | The stream it is added in |
+| `times` | array of object | yes | at least 1, at most 14 | One for each time of day it is on, with the days of that time |
+| `times[].weekdays` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes | at least 1 |   |
+| `times[].time` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` | When it starts, HH:MM local time |
+| `times[].length` | integer | yes | ≥ 5, ≤ 1440 | In minutes |
+| `roomId` | string |   | min length 1, max length 64 | Where it is on |
+| `places` | integer | yes | ≥ 0, ≤ 10000 | Its class capacity |
+| `firstDate` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The local date it is first on, YYYY-MM-DD |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `result` | `"added"` | yes |   |   |
+| `classTypeId` | string | yes |   |   |
+| `seriesIds` | array of string | yes |   |   |
 
 ### book
 
@@ -345,6 +434,11 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].classType` | object or null | yes |   |   |
 | `classes[].classType.id` | string | yes |   |   |
 | `classes[].classType.name` | string or null | yes |   |   |
+| `classes[].stream` | object or null | yes |   | The stream the class's class type is in; null when it is in none |
+| `classes[].stream.id` | string | yes |   |   |
+| `classes[].stream.name` | string or null | yes |   |   |
+| `classes[].stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
+| `classes[].stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
 | `classes[].startsAt` | string or null | yes |   |   |
 | `classes[].endsAt` | string or null | yes |   |   |
 | `classes[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
@@ -384,6 +478,11 @@ A class's list for staff and coaches: the class (as on the day view) and every b
 | `class.classType` | object or null | yes |   |   |
 | `class.classType.id` | string | yes |   |   |
 | `class.classType.name` | string or null | yes |   |   |
+| `class.stream` | object or null | yes |   | The stream the class's class type is in; null when it is in none |
+| `class.stream.id` | string | yes |   |   |
+| `class.stream.name` | string or null | yes |   |   |
+| `class.stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
+| `class.stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
 | `class.startsAt` | string or null | yes |   |   |
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
@@ -436,6 +535,11 @@ A class's list for its coach: the class (as on the day view) and every booking o
 | `class.classType` | object or null | yes |   |   |
 | `class.classType.id` | string | yes |   |   |
 | `class.classType.name` | string or null | yes |   |   |
+| `class.stream` | object or null | yes |   | The stream the class's class type is in; null when it is in none |
+| `class.stream.id` | string | yes |   |   |
+| `class.stream.name` | string or null | yes |   |   |
+| `class.stream.colour` | string or null | yes |   | The stream's colour, by its key (teal, orange) |
+| `class.stream.icon` | string or null | yes |   | The stream's icon, by its key (dumbbell, flame) |
 | `class.startsAt` | string or null | yes |   |   |
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |

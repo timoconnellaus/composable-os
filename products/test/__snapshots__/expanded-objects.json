@@ -18,6 +18,11 @@
         "label": "Order",
         "type": "number"
       },
+      "stream": {
+        "label": "Stream",
+        "to": "bookings.stream",
+        "type": "relation"
+      },
       "colour": {
         "description": "How its classes show on the timetable, e.g. #2f6fed.",
         "label": "Colour",
@@ -109,13 +114,201 @@
       "key": "bookings"
     },
     "plural": "Class types",
-    "signedIn": {
+    "public": {
       "read": [
         "name",
-        "order"
+        "order",
+        "stream"
       ]
     },
     "titleField": "name"
+  },
+  "bookings.stream": {
+    "byHand": {
+      "fields": [
+        "name",
+        "colour",
+        "icon"
+      ],
+      "label": "New stream"
+    },
+    "description": "A group of classes (Strength, Mobility, Gymnastics): its name, and the colour and icon its classes show in on the timetable. A class type is in one stream at most.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "colour": {
+        "label": "Colour",
+        "options": [
+          {
+            "label": "Purple",
+            "value": "purple"
+          },
+          {
+            "label": "Indigo",
+            "value": "indigo"
+          },
+          {
+            "label": "Blue",
+            "value": "blue"
+          },
+          {
+            "label": "Sky blue",
+            "value": "sky"
+          },
+          {
+            "label": "Teal",
+            "value": "teal"
+          },
+          {
+            "label": "Green",
+            "value": "green"
+          },
+          {
+            "label": "Lime",
+            "value": "lime"
+          },
+          {
+            "label": "Yellow",
+            "value": "yellow"
+          },
+          {
+            "label": "Orange",
+            "value": "orange"
+          },
+          {
+            "label": "Pink",
+            "value": "pink"
+          },
+          {
+            "label": "Brown",
+            "value": "brown"
+          },
+          {
+            "label": "Grey",
+            "value": "grey"
+          }
+        ],
+        "type": "select"
+      },
+      "icon": {
+        "label": "Icon",
+        "options": [
+          {
+            "label": "Weight",
+            "value": "weight"
+          },
+          {
+            "label": "Dumbbell",
+            "value": "dumbbell"
+          },
+          {
+            "label": "Arm",
+            "value": "arm"
+          },
+          {
+            "label": "Person",
+            "value": "person"
+          },
+          {
+            "label": "Flame",
+            "value": "flame"
+          },
+          {
+            "label": "Timer",
+            "value": "timer"
+          },
+          {
+            "label": "Heart rate",
+            "value": "heart"
+          },
+          {
+            "label": "Bike",
+            "value": "bike"
+          },
+          {
+            "label": "Footprints",
+            "value": "feet"
+          },
+          {
+            "label": "Waves",
+            "value": "waves"
+          },
+          {
+            "label": "Flower",
+            "value": "flower"
+          },
+          {
+            "label": "Leaf",
+            "value": "leaf"
+          },
+          {
+            "label": "Moon",
+            "value": "moon"
+          },
+          {
+            "label": "Mountain",
+            "value": "mountain"
+          },
+          {
+            "label": "Target",
+            "value": "target"
+          },
+          {
+            "label": "Trophy",
+            "value": "trophy"
+          },
+          {
+            "label": "Lightning",
+            "value": "zap"
+          },
+          {
+            "label": "Music",
+            "value": "music"
+          },
+          {
+            "label": "People",
+            "value": "users"
+          },
+          {
+            "label": "Pulse",
+            "value": "activity"
+          }
+        ],
+        "type": "select"
+      },
+      "order": {
+        "internal": true,
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "layers",
+    "label": "Stream",
+    "navigation": "settings",
+    "place": {
+      "key": "bookings"
+    },
+    "plural": "Streams",
+    "public": {
+      "read": [
+        "name",
+        "colour",
+        "icon"
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "name"
+        ]
+      }
+    ]
   },
   "bookings.room": {
     "byHand": {

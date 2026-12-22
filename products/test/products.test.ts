@@ -397,6 +397,7 @@ describe("the product check (stage 81 step 2)", () => {
       // Taking classes' set-up lists away leaves them unplaced, as it should.
       ...[
         "bookings.classtype",
+        "bookings.stream",
         "bookings.room",
         "bookings.staffmember",
         "bookings.closure",
