@@ -3,9 +3,9 @@
 // it starts on. Staff add the sources they pick from; the ones that arrive by themselves are the
 // host's (a website form, a free trial booking).
 import { type PipelinesHooks, refusalOf } from "@composable-os/pack-pipelines/client";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldError, FieldLabel, FieldNeed } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { PageCount } from "../ui-page-header/page-header.tsx";
@@ -43,6 +43,7 @@ export function Sources({
   const list = pipelines.usePipelines();
   const save = pipelines.useSaveSource();
   const [adding, setAdding] = useState(false);
+  const formId = useId();
   const [name, setName] = useState("");
   const [refused, setRefused] = useState<string | null>(null);
 
@@ -149,31 +150,33 @@ export function Sources({
           }}
           title="Add source"
           footer={
-            <Button
-              disabled={!name.trim() || save.isPending}
-              onClick={async () => {
-                if (await write({ name: name.trim() })) {
-                  setName("");
-                  setAdding(false);
-                }
-              }}
-            >
+            <Button type="submit" form={formId} disabled={save.isPending}>
               Add source
             </Button>
           }
         >
-          <Field>
-            <FieldLabel>
-              Name <FieldNeed need="required" />
-            </FieldLabel>
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Open day, Flyer"
-              autoComplete="off"
-            />
-          </Field>
-          {refused && <FieldError>{refused}</FieldError>}
+          <Form
+            id={formId}
+            className="grid gap-4"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (await write({ name: name.trim() })) {
+                setName("");
+                setAdding(false);
+              }
+            }}
+          >
+            <Field need="required" missing="Add a name">
+              <FieldLabel>Name</FieldLabel>
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Open day, Flyer"
+                autoComplete="off"
+              />
+            </Field>
+            {refused && <FieldError>{refused}</FieldError>}
+          </Form>
         </ItemSheet>
       )}
     </div>

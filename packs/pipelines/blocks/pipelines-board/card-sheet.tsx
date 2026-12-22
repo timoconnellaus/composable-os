@@ -24,7 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
-import { Field, FieldError, FieldLabel, FieldNeed } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { DetailItem } from "../ui-record/record.tsx";
 import {
@@ -421,10 +421,8 @@ export function CardSheet({
               <DetailItem label="Last note" value={data.card.note} />
             </dl>
           )}
-          <Field>
-            <FieldLabel>
-              Note <FieldNeed need="optional" />
-            </FieldLabel>
+          <Field need="optional">
+            <FieldLabel>Note</FieldLabel>
             <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
           {note.trim() && (

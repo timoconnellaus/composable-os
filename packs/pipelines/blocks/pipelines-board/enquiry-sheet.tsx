@@ -9,9 +9,9 @@ import {
   possibleDuplicates,
   refusalOf,
 } from "@composable-os/pack-pipelines/client";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldError, FieldLabel, FieldNeed } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import {
@@ -28,20 +28,29 @@ type Hooks = Pick<PipelinesHooks, "useSources" | "useAddCard" | "useRecordOffers
 
 function Asked({
   label,
-  need,
+  missing,
+  empty,
   children,
 }: {
   label: string;
-  need: "required" | "optional";
+  /** What a required field says when it is missed; without it the field is optional. */
+  missing?: string;
+  /** For a field the form reads itself: whether it is empty. */
+  empty?: boolean;
   children: ReactNode;
 }) {
-  return (
-    <Field>
-      <FieldLabel>
-        {label} <FieldNeed need={need} />
-      </FieldLabel>
+  const body = (
+    <>
+      <FieldLabel>{label}</FieldLabel>
       {children}
+    </>
+  );
+  return missing ? (
+    <Field need="required" missing={missing} empty={empty}>
+      {body}
     </Field>
+  ) : (
+    <Field need="optional">{body}</Field>
   );
 }
 
@@ -74,18 +83,10 @@ export function EnquirySheet({
   const [note, setNote] = useState("");
   const [maybe, setMaybe] = useState<{ id: string; name: string }[]>([]);
   const [refused, setRefused] = useState<string | null>(null);
+  const formId = useId();
 
   const byStaff = (sources.data?.items ?? []).filter((s) => s.how === "staff");
   const reachable = [mobile, email, instagram].some((v) => v.trim());
-  const missing = !firstName.trim()
-    ? reachable
-      ? "Add their first name"
-      : "Add a first name and one way to reach them"
-    : !reachable
-      ? "Add one way to reach them: a mobile, an email or Instagram"
-      : !sourceId
-        ? "Choose where they came from"
-        : "";
   const name = [firstName.trim(), lastName.trim()].filter(Boolean).join(" ");
 
   async function save(as: { personId: string } | { confirmNew: boolean }) {
@@ -142,22 +143,9 @@ export function EnquirySheet({
       title={words.newCard}
       footer={
         maybe.length ? undefined : (
-          <>
-            {missing && (
-              <p
-                className="text-[0.8125rem] text-muted-foreground"
-                data-cos="part:pipelines.missing"
-              >
-                {missing}
-              </p>
-            )}
-            <Button
-              disabled={!!missing || add.isPending}
-              onClick={() => void save({ confirmNew: false })}
-            >
-              Add to {firstStep}
-            </Button>
-          </>
+          <Button type="submit" form={formId} disabled={add.isPending}>
+            Add to {firstStep}
+          </Button>
         )
       }
     >
@@ -190,17 +178,23 @@ export function EnquirySheet({
           {refused && <FieldError>{refused}</FieldError>}
         </div>
       ) : (
-        <>
+        <Form
+          id={formId}
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save({ confirmNew: false });
+          }}
+        >
           <div className="grid gap-3 sm:grid-cols-2">
-            <Asked label="First name" need="required">
+            <Asked label="First name" missing="Add a first name">
               <Input
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 autoComplete="off"
-                required
               />
             </Asked>
-            <Asked label="Last name" need="optional">
+            <Asked label="Last name">
               <Input
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
@@ -208,7 +202,11 @@ export function EnquirySheet({
               />
             </Asked>
           </div>
-          <Asked label="Mobile" need="optional">
+          <Asked
+            label="Mobile"
+            missing="Add one way to reach them: a mobile, an email or Instagram"
+            empty={!reachable}
+          >
             <Input
               type="tel"
               value={mobile}
@@ -216,7 +214,7 @@ export function EnquirySheet({
               autoComplete="off"
             />
           </Asked>
-          <Asked label="Email" need="optional">
+          <Asked label="Email">
             <Input
               type="email"
               value={email}
@@ -224,14 +222,14 @@ export function EnquirySheet({
               autoComplete="off"
             />
           </Asked>
-          <Asked label="Instagram" need="optional">
+          <Asked label="Instagram">
             <Input
               value={instagram}
               onChange={(e) => setInstagram(e.target.value)}
               autoComplete="off"
             />
           </Asked>
-          <Asked label={`Ask: “${words.offersQuestion}”`} need="optional">
+          <Asked label={`Ask: “${words.offersQuestion}”`}>
             <ToggleGroup
               type="single"
               variant="outline"
@@ -244,7 +242,7 @@ export function EnquirySheet({
               <ToggleGroupItem value="none">Not asked</ToggleGroupItem>
             </ToggleGroup>
           </Asked>
-          <Asked label="Source" need="required">
+          <Asked label="Source" missing="Choose where they came from" empty={!sourceId}>
             <Select value={sourceId} onValueChange={setSourceId}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="Choose" />
@@ -258,11 +256,11 @@ export function EnquirySheet({
               </SelectContent>
             </Select>
           </Asked>
-          <Asked label="Note" need="optional">
+          <Asked label="Note">
             <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </Asked>
           {refused && <FieldError>{refused}</FieldError>}
-        </>
+        </Form>
       )}
     </ItemSheet>
   );
