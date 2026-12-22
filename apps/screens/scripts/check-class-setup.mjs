@@ -397,6 +397,21 @@ try {
     await save.click();
     await ask.getByRole("button", { name: "Change class" }).click();
     await page.getByRole("status").getByText("Balance saved").waitFor();
+    // A change that goes back exactly offers Undo: a class renamed. (The one above cancelled a
+    // class, so it offered none.)
+    assert.equal(
+      await page.locator('[data-slot="undo"]').count(),
+      0,
+      `no Undo after a cancel ${at}`,
+    );
+    await page.getByRole("button", { name: /^Balance/ }).click();
+    await panel.getByLabel("Name").fill("Balance and core");
+    await save.click();
+    const undone = page.locator('[data-slot="undo"]');
+    await undone.getByText("Balance and core saved").waitFor();
+    await shot("8-saved-undo");
+    await undone.getByRole("button", { name: "Undo" }).click();
+    await page.getByRole("status").getByText("Change undone").waitFor();
 
     // Back to the week, where it was.
     await view.getByRole("radio", { name: "Calendar" }).click();

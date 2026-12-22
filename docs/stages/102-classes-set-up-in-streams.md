@@ -205,6 +205,42 @@ as on `timoconnellaus/gym-setup-build`, and its block `ui-field-need`. The made-
   the day says Closed; opened again, the day no longer does.
 - A coach is refused `classTimes`, `classMove`, `closeGym` and `openGym`.
 
+## Picking this up (written 2026-12-22)
+
+The branch is pushed and waits for its review, after the program builder and the gym set-up. It
+holds two merges of `timoconnellaus/overnight-programs-issues` (with main's move to AWS).
+
+**For the review.**
+- `recurring.split` is new platform code: the operation in
+  `packages/core/src/operations/recurring.ts`, the hand-over in `seriesChanged`
+  (`packages/core/src/recurring/index.ts`, `handTo`). A handed record is written with
+  `checkReferences: false`, because the series it names is made in the same batch.
+- Anyone, signed in or not, can read a class type's name, order and stream (decision 1): open to
+  the security review and the owner.
+- `classTimes`, `classMove`, `closeGym` and `openGym` are a person's act; a coach is refused them.
+
+**Checks, and how they are run.**
+- `pnpm lint` and `pnpm typecheck`; `pnpm cos ext check packs/bookings` and its tests.
+- Core: `test/recurring.test.ts`. Real host: `apps/runner`, `vitest run --config
+  vitest.node.config.ts test/bookings.test.ts test/bookings-coach-desk.test.ts`.
+- The browser check of the screens, at 1024 and 390:
+  `node apps/screens/scripts/check-class-setup.mjs [folder for pictures]`.
+- End to end: `e2e/bookings-series.spec.ts` and `e2e/bookings.spec.ts`, desktop project. The
+  phone project has no bookings test; the phone is checked by the browser check only.
+
+**Known limits.**
+- In the panel, a day taken off a time row and added as a new row keeps its bookings only while
+  the first row changes in nothing else; otherwise that day's booked classes are cancelled (the
+  question says how many first).
+- Undoing a move that made a day its own weekly class puts its time back; it stays its own row.
+- Opening the gym again leaves the classes the closure cancelled as cancelled.
+- A change from a date past the 57 days classes are made ahead is not previewed past them.
+- The form marks (`FieldNeed`) say required and optional; the shared rule that marks only
+  optional fields is not applied here yet.
+
+**Next, in the order the click-through gives.** The list under "Not built" above: the filter by
+coach, dragging on a phone, the plan's bars and its link to the calendar, Undo after adding.
+
 ## Status
 
 Built on the owner's instruction of 2026-12-22, on branch `timoconnellaus/class-setup-build`; not
