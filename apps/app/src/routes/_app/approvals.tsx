@@ -19,6 +19,7 @@ interface ApprovalsSearch {
 }
 
 export const Route = createFileRoute("/_app/approvals")({
+  staticData: { pageWidth: "narrow" },
   validateSearch: (search: Record<string, unknown>): ApprovalsSearch => ({
     ...(search.tab === "history" ? { tab: "history" as const } : {}),
     ...(typeof search.set === "string" && /^chs_[\w-]{1,60}$/.test(search.set)
@@ -35,7 +36,6 @@ function ApprovalsPage() {
   return (
     <PageLayout
       title="Approvals"
-      width="lg"
       description="Changes waiting for you. Agents kept working on top of these as if they'd been applied."
       tabs={
         <Tabs

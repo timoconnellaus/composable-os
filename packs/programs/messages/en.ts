@@ -897,6 +897,13 @@ export const WORDS: Record<string, string> = {
   "gym.classBuilder.delete": "Delete",
   // Deleting a phase programs use: the phase that takes its place in each of them.
   "gym.classBuilder.replaceWith": "Replace it with",
+  // A phase a published program still uses is not deleted (ADR 1340): which programs to change
+  // and publish again, and which still run an earlier version.
+  "gym.classBuilder.phasePublished":
+    "Published programs use this phase: {programs}. Change the phase in each and publish it again, then delete it.",
+  "gym.classBuilder.aProgram": "a program",
+  "gym.classBuilder.phaseRunning":
+    "Classes or people still run an earlier version of {programs}. Delete the phase when it ends.",
   // A phase's colours, as the editor's swatches and the phase menu name them.
   "gym.classBuilder.colour.sky": "Sky",
   "gym.classBuilder.colour.emerald": "Emerald",

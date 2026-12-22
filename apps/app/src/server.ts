@@ -1,94 +1,95 @@
-// cos-app's Worker entry. Its entries are in src/server/entry.ts: each decides the client first
-// (stage 66, ADR 0615; on a single-client deployment, one constant check), then runs as before.
-// The desk origin (its own hostname, src/server/http/desk.ts) is answered first and serves
+// The app's server entry: TanStack Start's (vite.config.ts builds it), and the Node host's (stage
+// 68 step 7). The entry that reads the process environment (node/main.mjs; node/dev.mjs under
+// `pnpm dev`) calls `startHost` with its settings, once; every request then goes through the
+// host's entries (src/server/entry.ts), each of which decides the client first (stage 66, ADR
+// 0615). The desk origin (its own hostname, src/server/http/desk.ts) is answered first and serves
 // nothing else; then /support/enter and /support/exit (hosted support access,
-// src/server/support.ts) come first; the HTTP surface for client apps (/api/v1/*,
-// src/server/http/api.ts) next; OAuth 2.1 and /mcp (src/server/mcp/handler.ts) wrap TanStack
-// Start, which handles every other request; the cron trigger in wrangler.jsonc runs the scheduled
-// Trash purge and expires pending approvals; a 10-minute one catches up embeddings and the policy
-// adjudicator.
+// src/server/support.ts); the HTTP surface for client apps (/api/v1/*, src/server/http/api.ts)
+// next; OAuth 2.1 and /mcp (src/server/mcp/handler.ts) wrap TanStack Start, which handles every
+// other request.
 
-import { provideStaffCodes } from "@composable-os/auth";
-import {
-  setDeployedProduct,
-  setDeployedTestEnvironment,
-  setVideoHost,
-  setVideoHostResolver,
-} from "@composable-os/core";
-import { servesManyClients } from "@composable-os/db/client-entries";
-import { clientNameOf, setProductLabel } from "@composable-os/product";
+import type { IncomingMessage } from "node:http";
+import type { Duplex } from "node:stream";
 import handler from "@tanstack/react-start/server-entry";
-import { type AppParts, hostFetch, hostQueue, hostScheduled } from "./server/entry.ts";
-import { staffCodesFor } from "./server/host-mail.ts";
-import type { ApiEnv } from "./server/http/api.ts";
+import { type NodeHost, startNodeHost } from "./node/host.ts";
+import { quietWhenClientCloses } from "./node/http.ts";
+import type { HostSettings } from "./node/settings.ts";
+import type { AppParts } from "./server/entry.ts";
 import { createAppHandler } from "./server/mcp/handler.ts";
-import { clientVideoHosts, type VideoEnv, videoHostFor } from "./server/media.ts";
-import { deploymentEnv } from "./server/request-env.ts";
 
-// A client product's label (issue #155): a deploy-time var, read once per isolate, which every
-// surface that shows the product's name uses. Unset: the build's own name.
-setProductLabel(clientNameOf(deploymentEnv));
+export {
+  OperatorUsage,
+  RESULT_PREFIX as OPERATOR_RESULT_PREFIX,
+  runOperator,
+  serveOperator,
+} from "./node/operator.ts";
+export { serveHost, shutDownOnSignal } from "./node/serve.ts";
+export { bucketSettings, readSettings, servesHttp } from "./node/settings.ts";
 
-// The deployment's product (stage 79 step 4, stage 81 step 6): a single client's menu; a many-client
-// host reads each client's from its scope instead. A bespoke product pinned by hash
-// (COS_PRODUCT_DEFINITION) is read from BLOBS, which a Worker may read only inside a request: the
-// first request reads it (`deployedProduct`), and one refused is logged and read again by the next.
-let productRead: Promise<void> | null = null;
-function deployedProduct(): Promise<void> {
-  productRead ??= setDeployedProduct(deploymentEnv).catch((error: unknown) => {
-    console.error(`cos-app: ${(error as Error).message}`);
-    productRead = null;
-  });
-  return productRead;
-}
-setDeployedTestEnvironment(deploymentEnv);
-
-// Videos in Cloudflare Stream (stage 42, ADR 0475): the account, its token and signing key are
-// this Worker's own vars and secrets, read once per isolate.
-// On a many-client host the token reaches every client's videos, so each client has a video host
-// of its own (stage 66 step 5, ADR 0617): its uploads stamped with it as their creator, and any
-// call for a video another client created refused. One per client environment.
-if (!servesManyClients(deploymentEnv)) {
-  setVideoHost(videoHostFor(deploymentEnv as unknown as VideoEnv));
-} else {
-  setVideoHostResolver(clientVideoHosts(deploymentEnv as unknown as VideoEnv));
-}
-
-// Staff sign-in codes go out as the host's own mail (ADR 0455). Given for the module env that
-// TanStack Start's routes read (/api/auth/*) as well as the fetch handler's own; a client's
-// environment is given them at its entry (src/server/entry.ts).
-provideStaffCodes(deploymentEnv, staffCodesFor(deploymentEnv as unknown as ApiEnv));
-
-// Each client's parked messages, counted and capped (stage 66, ADR 0615): bound only on a
-// many-client host, by the deploy engine (step 7).
-export { ParkingLedger } from "@composable-os/db/client-parking";
-// Each person's assistant thread (ADR 0340), bound as ASSISTANT in wrangler.jsonc.
-export { AssistantAgent } from "./server/assistant/agent.ts";
-// One object per agent (ADR 0344), bound as AGENT_JOB.
-export { AgentJob } from "./server/assistant/job.ts";
-// The business's builder (stage 87, ADR 1090), bound as BUILDER.
-export { BuilderAgent } from "./server/build/agent.ts";
-// The door a company's web app binds to (stage 24, ADR 0421): customers and the public only.
-export { ClientApp } from "./server/http/bound.ts";
-// One live room per client (stage 83, ADR 1030), bound as LIVE_ROOM.
-export { LiveRoom } from "./server/live/room.ts";
+/** TanStack Start, which logs nothing for a request whose client went away (node/http.ts). */
+const start = (request: Request) => handler.fetch(quietWhenClientCloses(request));
 
 const parts: AppParts = {
-  app: createAppHandler({ fetch: (request) => handler.fetch(request) }),
-  start: (request) => handler.fetch(request),
+  app: createAppHandler({ fetch: start }),
+  start,
 };
 
+let host: NodeHost | null = null;
+
+/**
+ * Under `pnpm dev`, the started host's settings and the host itself, kept on the process: an edit
+ * makes Vite evaluate this module again, and the new copy starts a host of its own code with the
+ * same settings, the old one closed first. Development only.
+ */
+const DEV_HOST = Symbol.for("composable-os.dev-host");
+type DevHost = { settings: HostSettings; host: NodeHost };
+const devHosts = globalThis as unknown as Record<symbol, DevHost | undefined>;
+
+/** Starts the host in this process with `settings` (the entry's, from the process environment). */
+export function startHost(settings: HostSettings): NodeHost {
+  if (host) throw new Error("The host is started once per process");
+  host = startNodeHost(settings, parts);
+  if (settings.development) devHosts[DEV_HOST] = { settings, host };
+  return host;
+}
+
+/** This copy's host under `pnpm dev`, after an edit: the previous copy's closed, this one's started. */
+let restarting: Promise<NodeHost | null> | null = null;
+function devHostAfterEdit(): Promise<NodeHost | null> {
+  restarting ??= (async () => {
+    const previous = devHosts[DEV_HOST];
+    if (!previous) return null;
+    await previous.host.close(1_000);
+    host = startNodeHost(previous.settings, parts);
+    devHosts[DEV_HOST] = { settings: previous.settings, host };
+    return host;
+  })();
+  return restarting;
+}
+
+/**
+ * Under `pnpm dev`, an upgrade request Vite's server does not take (a live socket, stage 74): to
+ * the host serving now. The Node entry's own server hands them to its host (node/serve.ts).
+ */
+export function devUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
+  const serving = devHosts[DEV_HOST]?.host ?? host;
+  if (serving) serving.upgrade(req, socket, head);
+  else socket.destroy();
+}
+
+/** The host serving now under `pnpm dev` (the last copy's), for the dev entry to close on exit. */
+export function currentDevHost(): NodeHost | null {
+  return devHosts[DEV_HOST]?.host ?? host;
+}
+
 export default {
-  fetch: async (request, env, ctx) => {
-    await deployedProduct();
-    return hostFetch(request, env, ctx, parts);
+  /**
+   * One request. The Node entry calls the host's own `fetch`; under `pnpm dev`, Vite's dev server
+   * calls this one, after the dev entry has started the host.
+   */
+  async fetch(request: Request): Promise<Response> {
+    const started = host ?? (await devHostAfterEdit());
+    if (!started) throw new Error("The host has not started: startHost first");
+    return started.fetch(request);
   },
-  queue: async (batch, env) => {
-    await deployedProduct();
-    return hostQueue(batch, env);
-  },
-  scheduled: async (controller, env, ctx) => {
-    await deployedProduct();
-    return hostScheduled(controller, env, ctx);
-  },
-} satisfies ExportedHandler<Env>;
+};

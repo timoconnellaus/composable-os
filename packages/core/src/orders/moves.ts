@@ -54,7 +54,7 @@ import {
   type PricedLine,
 } from "./orders.ts";
 import { viewRow } from "./sellable.ts";
-import { loadOrderCurrency, toMinorUnits } from "./settings.ts";
+import { loadOrderCurrency, noOrderCurrency, toMinorUnits } from "./settings.ts";
 
 /** An object whose records an order moves, with its declaration. */
 export function movesOf(object: ObjectDefinition | undefined): MovesDefinition | undefined {
@@ -274,7 +274,7 @@ export async function startHeld(ctx: HandlerContext, input: StartHeldInput): Pro
   }
 
   const currency = await loadOrderCurrency(ctx.db);
-  if (!currency) throw new ConfigError("No currency is set for orders yet, so nothing can be sold");
+  if (!currency) throw noOrderCurrency();
 
   const orderId = newId("order");
   const host = hostView(ctx);

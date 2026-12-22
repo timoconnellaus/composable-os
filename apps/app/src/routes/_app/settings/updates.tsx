@@ -41,7 +41,10 @@ import { Markdown } from "#/components/markdown";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { useProductName } from "../../../components/product-name.ts";
 
-export const Route = createFileRoute("/_app/settings/updates")({ component: UpdatesPage });
+export const Route = createFileRoute("/_app/settings/updates")({
+  staticData: { pageWidth: "narrow" },
+  component: UpdatesPage,
+});
 
 type Preflight = CoreOutput<"update.preflight">;
 
@@ -59,7 +62,7 @@ function UpdatesPage() {
 
   if (!isAdmin) {
     return (
-      <PageLayout title="Updates" width="md" back={{ to: "/settings", label: "Settings" }}>
+      <PageLayout title="Updates" back={{ to: "/settings", label: "Settings" }}>
         <p className="text-sm text-muted-foreground">Only admins can see and run updates.</p>
       </PageLayout>
     );
@@ -70,7 +73,6 @@ function UpdatesPage() {
   return (
     <PageLayout
       title="Updates"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description={`New releases of ${productName}, read from public GitHub Releases. Nothing about this deployment is sent anywhere.`}
     >

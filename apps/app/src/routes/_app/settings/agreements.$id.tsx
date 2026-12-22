@@ -54,6 +54,7 @@ import { callOp } from "#/lib/operations";
 import { errorMessage, invalidateOps, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/agreements/$id")({
+  staticData: { pageWidth: "narrow" },
   component: AgreementPage,
 });
 
@@ -88,7 +89,6 @@ function AgreementPage() {
   return (
     <PageLayout
       title={doc.data?.title ?? "Agreement"}
-      width="md"
       back={{ to: "/settings/agreements", label: "Agreements" }}
       titleAddon={
         doc.data ? (

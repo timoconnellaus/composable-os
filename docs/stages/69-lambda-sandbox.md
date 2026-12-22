@@ -125,6 +125,20 @@ On 2026-12-14, answering this spec's question:
     task with no route out needed private ECR endpoints, about US$20 to 30 a month whether or not
     a check ran; Lambda pulls its image outside the network, so the sandbox VPC has no endpoint.
 
+On 2026-12-15, after the spike was refused tenant isolation mode
+([`../research/lambda-sandbox-spike.md`](../research/lambda-sandbox-spike.md)):
+
+13. **One sandbox function per client, not one per fleet in tenant isolation mode.** The
+    isolation key is the function: a warm environment serves only the client whose function it
+    is, because no other client's runs are ever sent to it. Stage 70's client commands (`cos
+    client add` and `remove`, its step 5) create and delete the client's function, role and log
+    group with the client. No AWS Support case for tenant isolation; with a modest number of
+    clients the simple choice is enough. Revisiting it as clients grow is issue #920. Where this
+    spec below says tenant isolation, one function per fleet or the tenant id, read the client's
+    own function; within a client's function, a run still gets a fresh token and nothing a run
+    leaves behind is trusted by the next. The checks function is unchanged: it serves the
+    builder, not a client, and one run at a time is invoked with no reuse relied on.
+
 ## The design in one page
 
 ```
@@ -144,13 +158,13 @@ On 2026-12-14, answering this spec's question:
           └───────────────────────┘
 ```
 
-- **One function per fleet.** Its package is our entry and the SDK. Extension code is never
+- **One function per fleet** (2026-12-15: one function per client, decision 13). Its package is our entry and the SDK. Extension code is never
   deployed as a function: it arrives as data.
 - **The host process invokes it once per run** and waits. Host modules are HTTP calls from the
   function back to the process that invoked it, carrying a token that is that run and nothing
   else.
 - **A warm environment is reused only for the same key,** by Lambda's tenant isolation mode, and
-  every key includes the client.
+  every key includes the client. (2026-12-15: the key is the client's own function, decision 13.)
 - **The boundary is the function's microVM and its network rules.** Nothing inside the function
   is trusted to enforce anything.
 
@@ -210,6 +224,8 @@ subnets with no route out. The question was how host calls cross.
 | A function per extension version | Reuse is tied to the code by construction | The host, or the deploy, must be able to create functions, which is the power to create one with a network; seconds to create; no answer for Code Mode or unsaved source |
 
 **Chosen: one generic function, with reuse tied to a key by Lambda's tenant isolation mode.**
+(2026-12-15: the account was refused tenant isolation; the same generic function is deployed once
+per client instead, decision 13.)
 A function created in that mode takes a tenant id on each invocation and never reuses an
 execution environment across tenant ids. We pass the sandbox key as the tenant id.
 
@@ -239,13 +255,31 @@ The script is data, as the 2026-11-26 design had it; only where it runs changes.
 - **The invocation** carries the script, already built by the host (sucrase and the import rules,
   as now), and the run's token. Host modules are `codemode:ops` and the caller's gatekeepers, as
   now, answered by a `RunHost` that acts as the caller.
-- **The key is client, user and runtime.** A script is new code every time, but `globalThis`
+- **The key is client, user and runtime** (2026-12-15: superseded, see the amendment below). A script is new code every time, but `globalThis`
   survives in a warm environment. Keyed per user, what a script leaves behind can only be read by
   that user's next script, which could have read the same records anyway. A person running
   several scripts in a row gets warm runs. A key per script (always cold, about 1.5 s) is the
   alternative.
 - **The entry imports each script as a module of its own** (a fresh file under `/tmp`), so one
   script's module scope is never another's.
+
+> **Amended 2026-12-15: every run starts clean.** With one function per client (decision 13), a
+> warm environment serves every user of the client, and a key per user can no longer choose the
+> environment: `globalThis`, module scope and `/tmp` would carry from one user's run to another's.
+> So each run of a client's code (a tool, an automation step, a manifest, a saved producer, a Code
+> Mode script) runs in a new Node process inside the function, started ahead while the run before
+> is answered and ended when its run is answered. The run's process has no `process` global, no
+> Node built-in modules (and so no filesystem), and the narrowed `fetch`; the run's code directory
+> is written by the function's own process, read-only, and a throwaway script's is deleted after
+> its run. The door's token is per run, and a finished run's token is refused. What carries over
+> in an environment is only the platform's: the code files of a key (no second fetch from the door)
+> and Node's compile cache. The type checker, the platform's own code that runs none of the
+> client's, stays loaded in the function's own process. A `node:vm` realm per run was weighed and
+> not chosen: tightening a realm so that nothing of the main one is reachable (the host proxies,
+> timers, `TextEncoder`, the promises they return) is harder to keep right than a process. The cost
+> is a process per run, hidden by starting it ahead; ADR 0043's warm module state across runs of
+> one key is given up. The conformance suite records the difference (its `AMENDED`), and
+> `apps/sandbox/test/clean-runs.test.ts` shows two users' runs in a row on one warm environment.
 - **One script per user at a time** is a lease in Postgres (a lease row in the client's schema, built by stage 68 step 4),
   named for the client and user as `CodeModeGate` was, with the same expiry: the script's timeout
   plus a margin, so a crashed caller cannot lock a user out. A second script while the lease is
@@ -516,23 +550,139 @@ above.
 
 ## Status
 
-Spec agreed (2026-12-14). No build step is built yet. Each build step changes its own
-line here (CONTRIBUTING.md, Working in parallel).
+Spec agreed (2026-12-14). Steps 2 to 6 are built on branch `aws/69-sandbox`, not yet merged,
+offline (no AWS call: the local sandbox and a fake Lambda), before step 1's rerun reported. Each
+build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: the AWS account — The spike: cold and warm latency, tenant isolation, the network checks, the checks function's start
+Deviation for steps 2 to 6, the amendment of 2026-12-15 ("every run starts clean", under Code
+Mode above): each run of a client's code is a new process inside the function, so module state no
+longer carries from one run to the next, as it could on Worker Loader (ADR 0043's note).
 
-- **Step 2** — not built — needs: step 1, stage 68 step 10 — The entry for Node and the conformance suite, recorded on Worker Loader
+- **Step 1** — built — commit 17d29c81d — The spike: cold and warm latency, tenant isolation, the network checks, the checks function's start
 
-- **Step 3** — not built — needs: step 2, stage 68 step 7 — The door and the Lambda implementation of the port
+  2026-12-15: the first run in the owner's account was refused tenant isolation mode for the account in ap-southeast-2; nothing measured, the resources destroyed. See [the spike's record](../research/lambda-sandbox-spike.md).
+  2026-12-15, with a function per client (decision 13): passes decision 7 (a warm tool call adds 24 ms at p95, a cold one 768 ms, a record-change automation's first step 755 ms cold); no run crossed clients in 1,100; criterion 3 holds from inside the sandbox and checks functions, and criterion 10 for the box's role; a check run of a pack takes 2.4 s at p95. Deviation: the type checker is 6.8 s cold at p95, over the 3 s that would move it to a worker thread on the box, but it peaks at 400 to 600 MB and the box has about 400 MB left with two fleets, so it stays in the function. The throwaway configuration is destroyed.
 
-- **Step 4** — not built — needs: step 3, stage 68 step 4 — Code Mode, throwaway code and the checker in the function
+- **Step 2** — built — commit 54946cc6e — The entry for Node and the conformance suite, recorded on Worker Loader
+  `@composable-os/sandbox` (`apps/sandbox`): the function's entry (`src/function`, bundled by
+  `pnpm --filter @composable-os/sandbox build` to `dist/function/index.mjs` and `run.mjs`, the
+  package stage 70 ships), and the local sandbox that runs it in child processes, replacing
+  `@composable-os/db/local-sandbox`. The conformance suite (`apps/runner/test/conformance`) was
+  recorded on Worker Loader in Miniflare (wrangler 4.157.0) and runs on the local sandbox in the
+  Node suite. Built before step 1's rerun reported. Deviations: the loop past its limit is not
+  recorded (Miniflare does not enforce `cpuMs`); module state is amended to start clean on every
+  run (below); values cross as JSON, so a `Date` arrives as its string.
 
-- **Step 5** — not built — needs: step 3 — Limits and failure
+- **Step 3** — built — commit 54946cc6e; commit 4c6c98a36; commit c1644a3ce — The door and the Lambda implementation of the port
+  The door in each host process (`GET /code`, `POST /call`, a token per run that dies when the
+  call returns or at its deadline; only `call` is callable). `lambdaInvoker` signs Invoke with
+  `@composable-os/aws` (no SDK), reads the tail's REPORT as numbers only, migration 1765 keeps
+  them per tool and manifest run (not per automation step, which records no run). The host reads
+  the settings stage 70's engine writes: `COS_SANDBOX_FUNCTION_PREFIX` (function
+  `<prefix>-<client>`), `COS_SANDBOX_VERSIONS` (client to published version, the Qualifier),
+  `COS_SANDBOX_REGION`, `COS_SANDBOX_DOOR_ADDRESS`, `COS_SANDBOX_DOOR_PORT`; a client with no
+  version is refused plainly (`cos client add` creates its function). Credentials come from the
+  host's env (`COS_AWS_CREDENTIALS_FILE` once stage 70's `packages/aws` is merged). Deviations: a
+  key's code is fetched by the function from the door once per environment, not carried in each
+  invocation (the invocation stays small); the host has no function of its own, so code with no
+  client is refused on a deployment; the contract's `sandbox.functionPrefix` and the docs for the
+  settings are stage 70's (contract 2), not changed here; `COS_CHECKS_FUNCTION` and
+  `COS_CHECKS_VERSION` are left to step 8.
 
-- **Step 6** — not built — needs: step 4, step 5 — Worker Loader deleted
+- **Step 4** — built — commit 54946cc6e; commit c1644a3ce — Code Mode, throwaway code and the checker in the function
+  Code Mode's script is throwaway code (`load()`), written per run and deleted after it; the type
+  checker is the platform's own code (`ours: true`), kept loaded in the function's own process. A
+  throwaway key per user is superseded by the amendment: every run is a new process.
 
-- **Step 7** — not built — needs: step 4, step 5 — The boundary check and the suite against the deployed function
+- **Step 5** — built — commit 54946cc6e; commit 4c6c98a36 — Limits and failure
+  The run's limit goes with the invocation; past it plus a second the run's process is killed and
+  the run fails as a timeout. A throttled invocation is retried at 100, 300 and 900 ms, then fails
+  `rate_limited`, which does not count towards quarantine; a function error is `crashed` and its
+  text is not kept. Criterion 6 (two users of one client see nothing of each other) is shown
+  locally by `apps/sandbox/test/clean-runs.test.ts`; step 7 shows it on the deployed function.
 
-- **Step 8** — not built — needs: step 3, stage 68 step 11 — The checks in a Lambda function; cos-checks and its container deleted
+- **Step 6** — built — commit c1644a3ce — Worker Loader deleted
+  The binding is `SANDBOX` everywhere; `keepLoaderApart` sends a client's calls to its own function (`forClient`). Deviation,
+  criterion 12 only in part: the runner's Workers suites (products, two-client, accounting) still
+  run packs in workerd, so `wrangler.test.jsonc` keeps a Worker Loader bound as `SANDBOX` and
+  `RunHost` stays an `RpcTarget` and the checker a `WorkerEntrypoint` (the function's entry shims
+  `cloudflare:workers`; Worker Loader refuses a plain class) until stage 73 step 9 moves those
+  suites to Node.
 
-- **Step 9** — not built — needs: step 6, step 7, step 8 — Docs, the ADR and the amendments
+- **Step 7** — built — commit e460624f0 — The boundary check and the suite against the deployed function
+  Run on staging 2026-12-15 (0.1.99-beta.6, client `ghetto`): every item held. From inside the
+  sandbox function and the checks function, a public address, a public name, AWS by name and with
+  the function role's keys, the box's public and private listeners and Postgres all failed; the
+  door refused no token, an ended run's token and a token no run holds (401) and answered the
+  run's own; the host role invoked its own two functions (dry run) and was refused GetFunction,
+  UpdateFunctionConfiguration and CreateFunction; the 11 conformance cases matched the recorded
+  results. The other fleet's doors and functions were skipped (live not installed yet): run it
+  again once live is up. CreateFunction's refusal was the cross-account role check, so the host
+  role was also checked with IAM's policy simulator: an explicit deny of CreateFunction,
+  UpdateFunctionCode, UpdateFunctionConfiguration and GetFunction, no PassRole. The first run
+  found the checks image could not start on Lambda (`tini -s`: Lambda refuses a child subreaper),
+  fixed by dropping tini. `cos fleet check --env <e> [--client <id>] [--no-conformance]` sends one SSM
+  command: the box script adds the box's public listener (the instance metadata) and asks the
+  fleet's worker inside its container (`docker exec <name>-worker node … cos.mjs boundary-check`,
+  to a Unix socket only that container reaches), which runs, in `apps/app/src/node/boundary.ts`:
+  the probe (`apps/sandbox/src/probe.ts`) from inside the client's sandbox function (a probe
+  invocation, run in the function's own process with its real network) and from inside the checks
+  function (a check run whose read is the targets and whose answer is the report); criterion 10
+  from the host role's credentials (`checkHostPermissions`: dry-run invokes of its own functions
+  allowed and of the other fleet's refused, GetFunction, UpdateFunctionConfiguration with a revision
+  that never matches and CreateFunction with a role of no account refused by Lambda itself); and
+  the conformance suite (moved to `apps/runner/src/conformance`) through the client's deployed
+  function, each case against the recorded result. PASS, FAIL or SKIP per item; exits 1 on any
+  failure. Docs: `docs/deploying-to-aws.md` (Checking the sandbox's boundary). Deviations: (1) the
+  suite runs in the worker process, on request, not in the operator container: a function can call
+  back only on the doors' ports, which web and worker hold, and the worker has the host role's
+  keys; (2) "another run's token" is a token no run holds: a token is a run's only name at the door,
+  so another run's can only be guessed; (3) a reset connection (ECONNREFUSED) counts as reached;
+  (4) the function role's keys are kept in the function's own process for the probe before they
+  leave the environment; (5) running the check on every deploy stays stage 70's (the engine does
+  not call it yet); criterion 6 on the deployed function (two users' markers) is not part of the
+  check.
+
+- **Step 8** — built — commit 4ca8bccd9; commit 5efad1328; commit 14c91ae38; commit 207059984 — The checks in a Lambda function; cos-checks and its container deleted
+  Extensions' tests on Node: `defineExtensionTestConfig` (`@composable-os/config/extension-test`,
+  UTC, `fetch` refused at once), used by every pack, the SDK, `cos ext test` and the checks; no
+  pack or the SDK needs the Workers pool. The checks image is the checks function: `src/lambda.ts`
+  is its runtime interface client (Lambda's Runtime API, written here, not `aws-lambda-ric`, which
+  needs a native build), one invocation then exit, `/tmp` emptied before and after; `src/function.ts`
+  reads the run from the door (`GET /checks`, once), runs the job (process group, five-minute
+  deadline) and posts the answer (`POST /checks`, once). Each run writes under `/tmp/cos-checks`
+  with a `node_modules` of links to vitest, the SDK and the test config (vite's `.vite-temp` lands
+  there); the tests get none of the function's environment. Host side in `@composable-os/sandbox`:
+  the door's `/checks` path, `checksFunction` (token per run, ended at the answer or at deadline
+  plus a minute), `lambdaChecksInvoker`; the Node host binds it as `CHECKS` from
+  `COS_CHECKS_FUNCTION` and `COS_CHECKS_VERSION` (shared in a client's environment); the runner's
+  `runChecks` uses it, `COS_CHECKS_URL` stays for development. The release builds the image for
+  linux/arm64, proves it as Lambda runs it (`image:test`: no network, read-only but `/tmp`, a user
+  owning nothing, four runs through a stand-in Runtime API and door, a marker one run leaves in
+  `/tmp` not seen by the next), pushes it to GHCR and names it with `--checks-file` (the manifest's
+  `checks`, which stage 70's engine already places). Deleted: `apps/checks/src/worker.ts`, its
+  `wrangler.jsonc` and Workers types, `checks-image-push` and `push-checks-image.ts`,
+  `ensureContainers`, `containersUnavailable` and the Cloudflare client's Containers calls, the
+  manifest's `containers`, `--images-pushed`, `CHECKS_SANDBOX` and `keepChecksApart`.
+  Deviations: (1) the host invokes the function as an event (202), not RequestResponse: the answer
+  comes through the door, and the host holds no connection for five minutes (Node's fetch gives up
+  waiting for headers at 300 s); the module should set `MaximumRetryAttempts: 0`
+  (docs/deploying-to-aws.md, "What the checks function must be"); (2) no tenant isolation: one
+  run per environment comes from the process exiting after each invocation and `/tmp` emptied,
+  to be confirmed on AWS (step 7); (3) the extension's code now runs in Node in the job, so it
+  could forge its own vitest report: the checks are a gate for the builder, the boundary is the
+  function; (4) a product repository's release (`cos release build`) names no checks image yet,
+  so its fleets' checks do not run until it can take the platform's record; (5) criteria 3, 9, 10
+  and 11 for the checks function need the AWS account: proved here only locally and in the image
+  test.
+
+- **Step 9** — built — commit 14410e226 — Docs, the ADR and the amendments
+  [ADR 1315](../adr/1315-pack-and-extension-code-in-lambda-as-built.md) records the stage as built
+  and carries the security statement (one function per client, decision 13; no route out; the door
+  and its tokens; every run a new process; the checks function; `cos fleet check`), with the spike's
+  numbers. `docs/architecture.md` (Extensions: the security statement; Trust boundaries) and
+  `CONTEXT.md` (sandbox function, door, checks function, boundary check) say the same. ADRs 0006,
+  0025, 0042, 0043 and 1092 carry a dated note of 2026-12-15. Deviations: the ADR number is 1315,
+  in block DH, whose row in `docs/parallel-work.md` is left as written (CONTRIBUTING.md); the
+  statement says the deploy does not yet run `cos fleet check` (step 7's deviation 5) and that the
+  runner's Workers suites still bind a Worker Loader until stage 97 step 4 (step 6's deviation).

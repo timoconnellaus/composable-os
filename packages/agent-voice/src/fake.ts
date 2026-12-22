@@ -1,6 +1,6 @@
 // Stand-in speech providers for tests and local e2e: no network and no key. The transcriber
 // "hears" what a test passes to `say`, and speech is silence of a plausible length.
-import type { TranscriberSessionOptions } from "agents/voice/types";
+
 import { pcmMs, type SpokenSegment } from "./playout.ts";
 import type {
   SpeechProviders,
@@ -12,6 +12,7 @@ import type {
   TextToSpeech,
   VoiceOption,
 } from "./providers.ts";
+import type { TranscriberSessionOptions } from "./vendor/types.ts";
 
 const SAMPLE_RATE = 24_000;
 /** A fake voice speaks one character every 60 ms, in 100 ms chunks. */

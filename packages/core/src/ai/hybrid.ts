@@ -2,10 +2,10 @@
 //
 //   lexical, all words    (search.global's prefix match)        weight 1.0
 //   lexical, any word     (recall for natural-language queries) weight 0.5
-//   semantic              (embed role → Vectorize nearest)      weight 1.0
+//   semantic              (embed role → pgvector nearest)       weight 1.0
 //
 // score = Σ weight / (K + rank). A record found by several lists rises; one found by only one
-// still ranks by how high that list put it. Without AI or Vectorize the semantic list is empty
+// still ranks by how high that list put it. Without AI or vectors the semantic list is empty
 // and the ranking is the lexical one. Query embeddings are cached per isolate, and callers embed
 // only when typing pauses (Cmd-K), never per keystroke.
 import type { CoreDatabase } from "@composable-os/db";
@@ -102,7 +102,7 @@ export interface HybridOptions {
   query: string;
   objects?: readonly string[] | undefined;
   limit: number;
-  /** Use the semantic list (default true when AI and Vectorize are configured). */
+  /** Use the semantic list (default true when AI and the vector store are configured). */
   semantic?: boolean;
   /** Attach each hit's indexed text (for retrieval). */
   withText?: boolean;
@@ -159,7 +159,7 @@ export async function hybridSearch(
         semantic = true;
       }
     } catch (error) {
-      // Semantic search is an enhancement: a model or Vectorize failure falls back to text.
+      // Semantic search is an enhancement: a model or vector store failure falls back to text.
       console.error("semantic search failed", error);
     }
   }
@@ -242,7 +242,7 @@ export async function similarRecords(
   if (!deps.vectors) {
     return {
       status: "unavailable",
-      message: "Semantic search is not configured (no Vectorize index)",
+      message: "Semantic search is not configured (no vector store)",
     };
   }
   const state = await deps.db

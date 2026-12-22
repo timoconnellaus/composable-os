@@ -46,7 +46,10 @@ import { formatDateTime, formatDueDay } from "#/lib/format";
 import { formatMoney } from "#/lib/money";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/orders/$id")({ component: OrderPage });
+export const Route = createFileRoute("/_app/orders/$id")({
+  staticData: { pageWidth: "standard" },
+  component: OrderPage,
+});
 
 const KIND_LABELS: Record<string, string> = {
   full: "Whole price",
@@ -84,7 +87,7 @@ function OrderPage() {
 
   if (order.isPending) {
     return (
-      <PageLayout title={`Order ${id}`} width="lg" back={{ to: "/orders", label: "Orders" }}>
+      <PageLayout title={`Order ${id}`} back={{ to: "/orders", label: "Orders" }}>
         <div className="grid gap-3" aria-busy="true">
           <Skeleton className="h-32" />
           <Skeleton className="h-48" />
@@ -94,7 +97,7 @@ function OrderPage() {
   }
   if (order.isError) {
     return (
-      <PageLayout title={`Order ${id}`} width="lg" back={{ to: "/orders", label: "Orders" }}>
+      <PageLayout title={`Order ${id}`} back={{ to: "/orders", label: "Orders" }}>
         <ErrorState
           title="Could not load this order"
           error={order.error}
@@ -114,7 +117,6 @@ function OrderPage() {
     <PageLayout
       title={`Order ${o.id}`}
       titleAddon={<OrderStateBadge state={o.state} testId="order-state" />}
-      width="lg"
       back={{ to: "/orders", label: "Orders" }}
       actions={
         <OrderActions

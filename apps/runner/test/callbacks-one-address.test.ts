@@ -3,21 +3,20 @@
 // say which client's connection it is for, be unguessable, single use and verified before
 // anything acts, and a callback carrying client A's state must never act on client B.
 //
-// The host chooses no client from a callback: the gatekeeper checks the state (here the fake
-// gatekeeper's account object id and its single-use nonce) against what it stored when that
-// connection's own integration host started the flow, and then acts only through the capability
-// that integration host gave it. On a many-client host the integration host of each client's
-// connection is its own object (its name carries the client, step 4); here two connections, one
-// for each of two clients, each started from that client's own address.
-import { env, exports } from "cloudflare:workers";
+// The host chooses no client from a callback: the connections process checks the state (here the
+// connection's id and the flow's single-use token) against the hash it stored when that connection
+// started the flow (stage 73), and then completes only that connection's staged account. Here two
+// connections, one for each of two clients, each started from that client's own address.
+
 import { type ActingUser, type IntegrationRuntime, invokeByName } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, createMember, db } from "./helpers.ts";
 
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 
 /** The one callback address of the deployment, for every client. */
 const CALLBACK = "https://callbacks.fleet.example";
@@ -64,7 +63,7 @@ async function consentAt(path: string, address: string) {
   return { status: done.status, ticket: match?.[1] ?? "", target: match?.[2] ?? "" };
 }
 
-/** `/gatekeeper/fake/connect/<account object id>/<nonce>`: the fake's state, in its path. */
+/** `/gatekeeper/fake/connect/<connection id>/<flow>`: the fake's state, in its path. */
 function stateOf(url: string): { account: string; nonce: string } {
   const [, , , , account, nonce] = url.split("/");
   return { account: account as string, nonce: nonce as string };
@@ -86,12 +85,12 @@ describe("gatekeeper callbacks on one address", () => {
       vendor: "fake",
       scope: "personal",
     });
-    // Each state is unguessable: a 256-bit object id and a fresh 144-bit nonce, never the same.
+    // Each state is unguessable: a fresh 192-bit flow token beside the connection's id.
     const sa = stateOf(a.connect.url);
     const sb = stateOf(b.connect.url);
-    expect(sa.account).toMatch(/^[0-9a-f]{64}$/);
-    // 18 random bytes (144 bits), base64url.
-    expect(sa.nonce).toMatch(/^[A-Za-z0-9_-]{24}$/);
+    expect(sa.account).toBe(a.connection.id);
+    // 24 random bytes (192 bits), base64url.
+    expect(sa.nonce).toMatch(/^[A-Za-z0-9_-]{32}$/);
     expect(sa.account).not.toBe(sb.account);
     expect(sa.nonce).not.toBe(sb.nonce);
 

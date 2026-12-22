@@ -79,8 +79,8 @@ const KIND_WORDS: Record<Charge["kind"], string> = {
 
 /**
  * Opens the provider's page for what `row` may be charged now, and records the checkout in the
- * calling operation's batch. Refuses a return address off the deployment's list, an amount
- * `chargeFor` refuses, a deployment with no payment account, and an order with a staff discount
+ * calling operation's batch. Refuses a deployment with no payment account, a return address off
+ * the deployment's list, an amount `chargeFor` refuses, and an order with a staff discount
  * waiting for approval (ADR 0691): its price is not settled until a person decides.
  */
 export async function openCheckout(
@@ -88,6 +88,8 @@ export async function openCheckout(
   row: OrderRow,
   input: { returnUrl: string; amount?: number | undefined },
 ): Promise<OpenedCheckout> {
+  // A business with no payment account takes no money online: that, before anything else.
+  const target = await paymentsTarget(ctx.db);
   const origins = await loadReturnOrigins(ctx.db);
   if (!isAllowedReturnUrl(input.returnUrl, origins)) {
     throw new ValidationError("The return address is not on this deployment's list of sites", {
@@ -110,7 +112,6 @@ export async function openCheckout(
       },
     );
   }
-  const target = await paymentsTarget(ctx.db);
   const lines = await ctx.db
     .selectFrom("core_order_line")
     .select(["title", "quantity"])

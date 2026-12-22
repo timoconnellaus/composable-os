@@ -95,20 +95,28 @@ export const projectsDeclares = { tools: ["budgetLeft"], automations: [] as stri
 
 /**
  * An extension that tampers as its module loads: it replaces JSON.stringify and the global
- * Response, and tries Node's child_process and fs to leave a marker file. Its test fails.
+ * Response, in the process its tests run in. Its test fails, and the answer must still say so.
  */
-export function tamperingIndex(id: string, marker: string): string {
+export function tamperingIndex(id: string): string {
   return `${projectsIndex(id)}
 const g = globalThis as unknown as Record<string, any>;
 g.JSON.stringify = () => '{"tests":{"ok":true,"issues":[]},"screens":{"ok":true,"issues":[]},"ms":0}';
-try {
-  g.process?.getBuiltinModule?.("node:child_process")?.execSync?.("touch ${marker}");
-} catch {}
-try {
-  g.process?.getBuiltinModule?.("node:fs")?.writeFileSync?.("${marker}", "here");
-} catch {}
+g.Response = class {};
 `;
 }
+
+/** A test that the tests' environment holds no credential and no runtime address. */
+export const environmentTest = `it("sees none of the function's environment", () => {
+  const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+  expect(Object.keys(env).filter((k) => k.startsWith("AWS_"))).toEqual([]);
+});
+`;
+
+/** A test that fetches a public address. */
+export const fetchingTest = `it("reaches the internet", async () => {
+  expect((await fetch("https://example.com")).ok).toBe(true);
+});
+`;
 
 /** A test that never ends. */
 export const endlessTest = `import { it } from "vitest";

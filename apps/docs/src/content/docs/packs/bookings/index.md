@@ -207,8 +207,15 @@ Stage 31a's steps 3 to 9, as the code has them:
   the booking system's timetable as last loaded from its file, with each class's times, name and
   coach's first name.
 - streams (stage 102): the staff timetable's Classes view lists each stream with its classes and
-  their weekly times; `classAdd` adds a class in a stream with a weekly class for each of its
-  times, and `streams` reads the list.
+  their weekly times (`streams`); `classAdd` adds a class in a stream with a weekly class for each
+  of its times, and `classTimes` changes a class's times from a date. Whoever sets classes up has
+  the week on an hour scale: a class is dragged to another day or time or made longer
+  (`classMove`, this week or every week), the gym is closed for a day or more and opened again
+  (`closeGym`, `openGym`), and each asks first with the classes and bookings it moves or cancels.
+  A member's bookings and the timetable say the stream a class is in.
+- live staff screens (stage 74): a booking's class and an appointment's coach are live fields,
+  and the day view, a class's lists and the coaches' day are live reads, so the Front desk and a
+  class's list show a booking made anywhere else within a couple of seconds, with no reload.
 
 Not in the code: `cos bookings import` (31a's step 10), and members booking appointments
 themselves, appointment emails, outside practitioners, paying per session and standing

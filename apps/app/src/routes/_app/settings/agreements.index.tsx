@@ -25,6 +25,7 @@ import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/agreements/")({
+  staticData: { pageWidth: "narrow" },
   component: AgreementsPage,
 });
 
@@ -37,7 +38,6 @@ function AgreementsPage() {
   return (
     <PageLayout
       title="Agreements"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="The documents people agree to, written by the business. A document is needed nowhere until a person publishes it and attaches it to a place."
     >

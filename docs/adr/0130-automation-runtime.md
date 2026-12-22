@@ -210,3 +210,24 @@ the instance and marks the run `cancelled`.
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-15 (stage 68, ADR 1311): jobs and our own engine
+
+The decisions on events, trigger sources, rails, runs, replay and review pauses stand. What carries
+them changed:
+
+- **Events are jobs.** An operation's event messages are `automation-event` jobs inserted in the
+  change's own batch (`core_jobs` in the client's schema), not sent to `cos-automation-events`
+  after commit. A commit that enqueued jobs notifies the `worker` process, which hands them to
+  `dispatchAutomationMessages` with the old queue's rules: 100 at once, 5 retries, then the job is
+  dead, kept 30 days for the operator, in place of the dead-letter queue.
+- **`AutomationWorkflow` runs on the host's own engine** (`@composable-os/core/workflows`), a port
+  of the Workflows calls it used (`step.do`, `step.sleep`, `step.waitForEvent`, `createBatch`,
+  `get`, `sendEvent`, `terminate`, `NonRetryableError`). Its body kept its shape. A step's outcome
+  is stored in the client's schema and returned on replay, as Cloudflare's was.
+- **The minute cron is a schedule.** The runner's minute tick, the app's ten-minute steps and its
+  daily maintenance are one list fired by the `worker` once per client and minute, a firing row
+  keyed by schedule and minute keeping a second tick from running one twice. The kill switch is
+  read first, as before.
+
+"Cloudflare facts relied on" above no longer applies to the host on Node.

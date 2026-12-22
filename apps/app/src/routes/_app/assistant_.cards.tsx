@@ -11,6 +11,7 @@ import { type CardHost, CardHostContext } from "#/components/assistant/cards/hos
 import { Card } from "#/components/assistant/cards/index";
 
 export const Route = createFileRoute("/_app/assistant_/cards")({
+  staticData: { pageWidth: "narrow" },
   validateSearch: z.object({ width: z.number().int().optional() }),
   beforeLoad: () => {
     if (!import.meta.env.DEV) throw notFound();

@@ -1459,6 +1459,8 @@ export const day = defineTool({
   permission: ["bookings:staffmember", "bookings:desk"],
   // On purpose: a coach granted the desk sees any day's classes here (ADR 0600).
   grantLiftsRoleLimits: true,
+  // Live (stage 74): read again when a booking of one of its classes changes.
+  live: true,
   async handler(input, ctx) {
     const from = localMidnight(input.date, input.timeZone);
     const next = new Date(Date.parse(`${input.date}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
@@ -1474,6 +1476,7 @@ export const day = defineTool({
       sort: { field: "startsAt", direction: "asc" },
       limit: 200,
     });
+    for (const klass of page.items) ctx.live.watch(BOOKING, "class", klass.id);
     const closures = await ctx.ops.call<ListShape>("record.list", {
       object: CLOSURE,
       filter: {
@@ -2356,8 +2359,11 @@ export const classList = defineTool({
   risk: "read",
   // The front desk (ADR 0600): any staff member holds it as any tool; a coach is granted it.
   permission: "bookings:desk",
+  // Live (stage 74): read again when one of the class's bookings changes.
+  live: true,
   async handler(input, ctx) {
     const { klass, bookings, names } = await listOf(ctx, input.classId);
+    ctx.live.watch(BOOKING, "class", klass.id);
     const booked = bookings.filter((b) => text(b.values.state) === "booked").map((b) => b.id);
     const [notes, inTimeUntil] = await Promise.all([
       healthNotesOf(ctx, klass.id, names),
@@ -2684,8 +2690,11 @@ export const roster = defineTool({
   }),
   risk: "read",
   permission: "bookings:staffmember",
+  // Live (stage 74): read again when one of the class's bookings changes.
+  live: true,
   async handler(input, ctx) {
     const { klass, bookings, names } = await listOf(ctx, input.classId);
+    ctx.live.watch(BOOKING, "class", klass.id);
     const notes = await healthNotesOf(ctx, klass.id, names);
     return {
       class: klass,
@@ -3556,6 +3565,8 @@ export const staffMemberDay = defineTool({
   }),
   risk: "read",
   permission: ["bookings:desk", "bookings:appointments"],
+  // Live (stage 74): read again when an appointment of one of its coaches changes.
+  live: true,
   async handler(input, ctx) {
     const staffMemberFilter = input.staffMemberId
       ? [{ field: "id", op: "eq", value: input.staffMemberId }]
@@ -3587,6 +3598,7 @@ export const staffMemberDay = defineTool({
       { field: "startsAt", op: "lt", value: new Date(localMidnight(next, zone)).toISOString() },
     ];
     const ids = staffMembers.items.map((c) => c.id);
+    for (const id of ids) ctx.live.watch(APPOINTMENT, "staffMember", id);
     const byCoach = ids.length ? [{ field: "staffMember", op: "in", value: ids }] : [];
     const [classes, appointments] = ids.length
       ? await Promise.all(

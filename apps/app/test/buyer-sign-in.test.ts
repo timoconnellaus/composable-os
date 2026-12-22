@@ -2,8 +2,9 @@
 // sign-up `buyers`, the buyer of a paid order gets a code, signs in on the web (cookie) and
 // natively (tokens, no cookie), and reads their order. An address with only an abandoned
 // checkout, and one with no order, get the same answer and no code.
-import { env } from "cloudflare:workers";
+
 import { newId } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { handleApi, handleCustomerAuth } from "../src/server/http/api.ts";
 import { boundTestEnv, sentCodes, WEB_ORIGIN } from "./bound-env.ts";

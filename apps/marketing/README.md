@@ -67,7 +67,7 @@ pnpm --filter @composable-os/marketing og-image     # re-render public/og.png an
 - **Copy** follows [avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing): no em
   dashes, sentence-case headings. It is written for an owner or operations lead, so it stays
   non-technical until the developer section.
-- The commands in `Developers.astro` match `docs/deploying.md` ("A company's own product").
+- The commands in `Developers.astro` match `docs/deploying.md` ("A client repo").
 - The endpoint still accepts a `waitlist` submission (the first site's forms, `src/team-size.ts`);
   the page no longer has one, and the rows already stored stay.
 

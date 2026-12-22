@@ -2,8 +2,9 @@
 // picker and the merge dialog has the name record pages give it (its title, else the record it is
 // about, else the kind of record), never its id; two choices of one name each say when they were
 // added, in the business's time zone.
-import { env } from "cloudflare:workers";
+
 import type { Principal } from "@composable-os/auth";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import {
   organisationToMergeRecord,

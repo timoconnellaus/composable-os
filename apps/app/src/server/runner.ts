@@ -1,8 +1,12 @@
-// Typed access to cos-runner over the RUNNER service binding. `wrangler types` types the binding
-// as a plain Fetcher (the runner's source is not type-checked against cos-app's Env), so the RPC
-// shape comes from the runner's own exported interface, which its entrypoint implements.
+// The runner, called in process (stage 68 step 7): the Node host constructs the runner's entry once
+// and binds it as RUNNER (src/node/host.ts), so `runner(env)` is the object itself and every call
+// is a function call. There is no service binding and no network door between the app and the
+// runner. `RunnerRpc` (the runner's own exported interface) stays as its type.
 import type { RunnerRpc } from "@composable-os/runner/rpc";
 
-export function runner(env: { RUNNER: Fetcher }): Service<RunnerRpc & Rpc.WorkerEntrypointBranded> {
-  return env.RUNNER as unknown as Service<RunnerRpc & Rpc.WorkerEntrypointBranded>;
+/** What RUNNER is bound to: the runner itself. */
+export type RunnerBinding = RunnerRpc;
+
+export function runner(env: { RUNNER: RunnerBinding }): RunnerRpc {
+  return env.RUNNER;
 }

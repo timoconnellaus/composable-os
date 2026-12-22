@@ -1,22 +1,24 @@
 // What the routine mail tests share (ADR 0590): Programs, Bookings and Memberships as shipped, an
 // email-send connection bound to every Bookings automation that mails, routine email turned on,
 // and the members, passes, classes and bookings the tests make.
-import { introspectWorkflow } from "cloudflare:test";
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type CustomerPrincipal,
   type InvocationContext,
+  jobsEventSink,
   type OutsideInvocationContext,
-  queueEventSink,
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
-import { afterAll, beforeAll, expect, vi } from "vitest";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
+import { env } from "@composable-os/db/testing/env";
+import { afterAll, beforeAll, expect } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
+import { type FastEngines, fastEngines, waitWithJobs } from "./jobs.ts";
 import { gymHost } from "./pack-files.ts";
 
 export const shippedHost = gymHost;
@@ -36,10 +38,10 @@ const MAILING = [
   "dropInOrder",
 ];
 
-let introspector: Awaited<ReturnType<typeof introspectWorkflow>>;
+let fast: FastEngines;
 export let admin: ActingUser;
 export let mailConnection: string;
-const sink = queueEventSink(env.AUTOMATION_EVENTS);
+const sink = jobsEventSink(jobScopeOf(env));
 export const staff = (extra: Partial<InvocationContext> = {}): InvocationContext => ({
   actor: "human",
   user: admin,
@@ -99,7 +101,7 @@ export function mailFlags<T>(row: T): T {
 /** The routine mail rows about a record, once there are `count` decided ones. */
 export async function rowsFor(recordId: string, count = 1): Promise<Row[]> {
   let rows: Row[] = [];
-  await vi.waitFor(
+  await waitWithJobs(
     async () => {
       rows = (
         await rawSql.all<Row>(
@@ -174,11 +176,7 @@ export async function booked(label: string, classId?: string) {
 /** Installs the packs and turns routine email on for the file's tests (and back after). */
 export function useRoutineMail() {
   beforeAll(async () => {
-    introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
-    await introspector.modifyAll(async (m) => {
-      await m.disableSleeps();
-      await m.disableRetryDelays();
-    });
+    fast = fastEngines();
     admin = await createAdmin();
     await setPreset("balanced");
     await refreshSchemaRegistry(db.query);
@@ -221,7 +219,7 @@ export function useRoutineMail() {
 
   afterAll(async () => {
     await setPreset("balanced");
-    await introspector[Symbol.asyncDispose]();
+    await fast[Symbol.asyncDispose]();
   });
 }
 

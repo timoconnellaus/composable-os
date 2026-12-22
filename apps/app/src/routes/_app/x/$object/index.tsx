@@ -88,6 +88,7 @@ function listSetup(info: ObjectInfo) {
 const listKey = (object: string) => ["op", "record.list", object] as const;
 
 export const Route = createFileRoute("/_app/x/$object/")({
+  staticData: { pageWidth: "wide" },
   validateSearch: (search: Record<string, unknown>): ViewSearch => parseViewSearchLoose(search),
   // Rendered in the browser only: its data is read there, never in the server render (ADR 1250).
   ssr: false,
@@ -198,7 +199,6 @@ function ObjectList({ info }: { info: ObjectInfo }) {
   return (
     <PageLayout
       title={plural}
-      width="fluid"
       scroll={scrollFor(type)}
       count={
         <PageCount

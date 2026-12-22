@@ -5,13 +5,12 @@
 //   POST /api/media?name=<name>&alt=<alt>   the file as the body: `media.upload` (staff only)
 //   GET  /api/media/<id>?w=<width>          the picture: `media.serve` decides, R2 streams
 //   GET  /api/v1/media/<id>?w=<width>       the same, beside the HTTP surface: the address a phone
-//                                           (or anyone outside) asks the host's own hostname for,
-//                                           bypassed by Cloudflare Access with the rest of /api/v1
+//                                           (or anyone outside) asks the host's own hostname for
 //                                           (issue #181). The admin's pictures stay on /api/media.
 //   POST /api/v1/media?name=&alt=           an upload by a staff device token only, for a script a
 //                                           person signed in to (`cos content import`, ADR 0470):
-//                                           beside the surface, so it works behind Access, and
-//                                           never with a cookie, so no browser page can reach it.
+//                                           beside the surface, never with a cookie, so no
+//                                           browser page can reach it.
 //   POST /api/media/<id>/captions?language=&label=
 //                                           a video's WebVTT caption track: `media.captionUpload`
 //                                           (staff only; stage 42, ADR 0475)
@@ -31,7 +30,7 @@ import { MEDIA_CAPTION_MAX_BYTES, MEDIA_FILE_MAX_BYTES } from "@composable-os/sd
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import type { Invoker } from "../invoke.ts";
 import type { AnyInvocationContext } from "../pipeline.ts";
-import type { MediaResizer, MediaStore } from "../records/media.ts";
+import type { MediaStore } from "../records/media.ts";
 import { videoHost } from "../records/stream.ts";
 import { errorReply } from "./envelope.ts";
 
@@ -57,8 +56,6 @@ export interface MediaRouteOptions {
   /** The caller, from the request's verified session (staff, a customer or the public). */
   context(request: Request): Promise<AnyInvocationContext>;
   media: MediaStore | undefined;
-  /** Cloudflare Images, when the deployment binds it; without it the original is served. */
-  resizer?: MediaResizer | undefined;
   /** False on the client-app binding: a bound Worker never uploads. */
   uploads: boolean;
   /**
@@ -297,13 +294,9 @@ async function serve(request: Request, url: URL, options: MediaRouteOptions): Pr
   )) as { key: string; type: string; width: number | null; public: boolean };
   const object = await options.media?.get(answer.key);
   if (!object) return notFound();
-  let body = object.body;
-  let type = answer.type;
-  if (answer.width && options.resizer) {
-    const resized = await options.resizer.resize(body, { width: answer.width, type });
-    body = resized.body;
-    type = resized.type;
-  }
+  // The original, whatever width was asked: nothing resizes pictures on the host (stage 71).
+  const body = object.body;
+  const type = answer.type;
   return new Response(request.method === "HEAD" ? null : body, {
     status: 200,
     headers: {

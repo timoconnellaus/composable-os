@@ -7,6 +7,7 @@ import { build } from "esbuild";
 import { mergeConfig } from "vitest/config";
 import { configuratorSpecs } from "./src/components/integrations/configurator/vite-plugin.ts";
 import { knownFailures } from "./test/known-failures.ts";
+import { ON_WORKERS } from "./test/on-workers.ts";
 
 /**
  * ASSEMBLYAI_LIVE=1 only (test/voice-live.test.ts): the key from .dev.vars, which the pool's
@@ -57,14 +58,18 @@ async function companyWebScript(): Promise<string> {
 
 const config = mergeConfig(
   defineWorkersTestConfig({
-    include: ["src/**/*.test.ts", "test/**/*.test.{ts,tsx}"],
+    // Only the files still on the Workers pool (test/on-workers.ts); the rest run in Node.
+    include: Object.keys(ON_WORKERS),
     workers: async () => ({
-      // Bindings and vars come from wrangler.jsonc; main is TanStack Start's entry, which these
+      // Bindings and vars come from wrangler.test.jsonc; main is TanStack Start's entry, which these
       // tests do not load (they exercise src/server/* directly).
-      wrangler: { configPath: "./wrangler.jsonc" },
+      wrangler: { configPath: "./wrangler.test.jsonc" },
       main: "./test/worker.ts",
       // env.DB is the test file's own schema on Postgres (stage 67).
       miniflare: withPostgres({
+        // BLOBS in workerd: Miniflare's R2, a Bucket as the Node host's S3 is (packages/db bucket.ts).
+        // The S3 client does not run in workerd (it needs DOMParser); the Node suites use the local S3.
+        r2Buckets: ["BLOBS"],
         bindings: {
           BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-123",
           // The scripted stand-ins answer every model role (the assistant's conversation object
@@ -100,7 +105,8 @@ const config = mergeConfig(
         ],
       }),
     }),
-    setupFiles: postgresSetupFiles([]),
+    // The deployment's environment, which the Node host hands over at start (stage 68 step 7).
+    setupFiles: postgresSetupFiles(["./test/deployment-env.ts"]),
   }),
   {
     // Gatekeeper resource pickers: the vendored configurator specs, rendered with our runtime.

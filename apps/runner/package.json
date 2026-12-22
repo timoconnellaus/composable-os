@@ -5,27 +5,32 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./rpc": "./src/rpc.ts"
+    "./rpc": "./src/rpc.ts",
+    "./runner": {
+      "types": "./src/runner-entry.d.ts",
+      "default": "./src/runner.ts"
+    },
+    "./conformance": "./src/conformance/suite.ts"
   },
   "scripts": {
     "bundle": "node scripts/bundle.mjs",
     "dev": "node scripts/bundle.mjs && wrangler dev",
-    "build": "node scripts/bundle.mjs && node scripts/build.mjs",
-    "types": "wrangler types --strict-vars=false",
-    "typecheck": "node scripts/bundle.mjs && wrangler types --strict-vars=false --check && tsgo --noEmit",
+    "build": "node scripts/bundle.mjs",
+    "types": "wrangler types -c wrangler.test.jsonc --strict-vars=false",
+    "typecheck": "node scripts/bundle.mjs && wrangler types -c wrangler.test.jsonc --strict-vars=false --check && tsgo --noEmit",
     "test": "node scripts/test.mjs",
     "test:products": "node scripts/bundle.mjs && vitest run --config vitest.products.config.ts",
     "test:two-clients": "node scripts/bundle.mjs && vitest run --config vitest.two-client.config.ts"
   },
   "dependencies": {
-    "@cloudflare/computer": "0.9.0",
     "@composable-os/core": "workspace:*",
     "@composable-os/db": "workspace:*",
     "@composable-os/extension-check": "workspace:*",
     "@composable-os/product": "workspace:*",
+    "@composable-os/sandbox": "workspace:*",
     "@composable-os/hosts": "workspace:*",
+    "@composable-os/pdf": "workspace:*",
     "@composable-os/sdk": "workspace:*",
-    "@platformatic/vfs": "0.5.0",
     "kysely": "0.29.8",
     "sucrase": "3.35.0",
     "typescript": "6.0.3"

@@ -1,5 +1,5 @@
 // Erase reaches every store (ADR 0320, amending ADR 0019): a person seeded across sync, R2 bodies,
-// extension data, automation runs, notifications, integration events and the outbox is erased,
+// extension data, automation runs, notifications, integration events and jobs is erased,
 // and then nothing identifying them is left anywhere in the database or blob storage (outside the audit
 // columns ADR 0019 keeps on purpose). Also: the organisation equivalent (which keeps a body a person
 // is still on, rewritten without its terms; ADR 0320 amendment), sync dropping an erased
@@ -325,7 +325,7 @@ describe("person.erase reaches every store", () => {
 
     // Automation runs: one about them (their record), one that only mentions them; run records;
     // notifications (one from the run, one linking to them, the daily digest); deliveries;
-    // integration events; the outbox.
+    // integration events; jobs.
     const aboutRun = newId("record");
     const mentionRun = newId("record");
     const note = (id: string, title: string, body: string, link: string | null, runId?: string) =>
@@ -409,9 +409,16 @@ describe("person.erase reaches every store", () => {
         now,
       ),
       rawSql.statement(
-        "INSERT INTO core_automation_outbox (id, messages, next_at, created_at) VALUES (?, ?, ?, ?)",
+        "INSERT INTO core_jobs (id, kind, payload, due_at, attempts, state, created_at) VALUES (?, 'automation-event', ?, ?, 0, 'waiting', ?)",
         newId("record"),
-        JSON.stringify([{ record: { object: "person", id: person.id } }, { record: { id: "x" } }]),
+        JSON.stringify({ record: { object: "person", id: person.id } }),
+        now,
+        now,
+      ),
+      rawSql.statement(
+        "INSERT INTO core_jobs (id, kind, payload, due_at, attempts, state, created_at) VALUES (?, 'automation-event', ?, ?, 0, 'waiting', ?)",
+        newId("record"),
+        JSON.stringify({ record: { id: "x" } }),
         now,
         now,
       ),

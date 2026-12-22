@@ -2,8 +2,9 @@
 //
 // A topic is a record kind's declared live field and a value: `programs.session.person=per_1`.
 // The object declares which fields are topics (`live: ["person"]`, a relation to one record or a
-// user field); the host announces them after every commit, from the records the commit changed,
-// before and after both (a session moved from one person to another tells both). No pack hooks a
+// user field); a write announces them with a notice in its own transaction (stage 74, notice.ts),
+// from the records it changed, before and after both (a session moved from one person to another
+// tells both). No pack hooks a
 // write (ADR 0404). A read grants a topic only by naming it in its answer (`ctx.live.watch`), so a
 // topic is never something its holder could not read.
 
@@ -79,7 +80,7 @@ export function commitTopics(changes: readonly RecordChange[]): string[] {
   return [...topics].slice(0, LIVE_TOPICS_MAX);
 }
 
-/** Whether `topic` is shaped as a topic (a relayed one, from another Worker's commit). */
+/** Whether `topic` is shaped as a topic (a relayed one, or one a notice names). */
 export function isLiveTopic(topic: unknown): topic is string {
   return (
     typeof topic === "string" &&

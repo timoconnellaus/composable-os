@@ -1,7 +1,7 @@
 // What an idle host costs every ten minutes (docs/cloudflare-costs.md): cos-app's `*/10 * * * *`
 // cron (the embedding catch-up, the adjudicator's sweep, the blob deletion drain and the agents'
 // sweep) on a host with nothing to do. It writes no row and reads a handful.
-import { env } from "cloudflare:workers";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { runAdjudicatorCron } from "../src/server/adjudicator.ts";
 import { runEmbeddingCron } from "../src/server/ai.ts";

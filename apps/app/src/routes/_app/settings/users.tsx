@@ -60,7 +60,10 @@ import { OperationCallError } from "#/lib/operations";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { ALL_USERS_INPUT } from "#/lib/users-adapter";
 
-export const Route = createFileRoute("/_app/settings/users")({ component: UsersPage });
+export const Route = createFileRoute("/_app/settings/users")({
+  staticData: { pageWidth: "standard" },
+  component: UsersPage,
+});
 
 type Role = "admin" | "member" | "viewer";
 
@@ -88,7 +91,6 @@ function UsersPage() {
   return (
     <PageLayout
       title="Users and roles"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="Everyone who can sign in. Admins invite people and set what each account may do."
     >
@@ -203,13 +205,11 @@ function InviteCard() {
               ),
       });
       toast.success(
-        result.signIn === "access"
-          ? `${result.email} is invited. Add them to the Cloudflare Access policy to let them in.`
-          : result.invitationEmail === "sent"
-            ? `${result.email} is invited and has an email saying how to sign in.`
-            : result.invitationEmail === "pending"
-              ? `${result.email} is invited. The invite email waits in Approvals; they can sign in with “Email me a code” now.`
-              : `${result.email} is invited. No email went out: tell them to sign in with “Email me a code”.`,
+        result.invitationEmail === "sent"
+          ? `${result.email} is invited and has an email saying how to sign in.`
+          : result.invitationEmail === "pending"
+            ? `${result.email} is invited. The invite email waits in Approvals; they can sign in with “Email me a code” now.`
+            : `${result.email} is invited. No email went out: tell them to sign in with “Email me a code”.`,
       );
       setEmail("");
       setPermissions([]);

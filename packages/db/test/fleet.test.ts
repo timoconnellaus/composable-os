@@ -4,7 +4,7 @@
 // handle per unit and by nothing else. Two clients never see each other's rows under interleaved
 // concurrent requests; a client the registry does not have, or does not serve, gets nothing; a
 // client's schema is made and dropped all or nothing, under a name from the registry's rule.
-import { env } from "cloudflare:workers";
+
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -26,6 +26,7 @@ import {
   prepareFleetDatabase,
   registryDb,
 } from "../src/postgres-fleet.ts";
+import { env } from "../testing/env.ts";
 import { baseline, read } from "../testing/postgres-baseline.ts";
 
 /** A served client's database: the handle its environment holds. */
@@ -181,7 +182,7 @@ describe("the client's environment on Postgres", () => {
     expect(await copy.restore("any")).toBe(false);
     await copy.discard();
     expect(await schemaExists(draftSchema)).toBe(false);
-  });
+  }, 120_000); // a whole schema copied: ~45 s on a shared local Postgres
 
   it("keeps two clients apart under interleaved concurrent requests, by id and by hostname", async () => {
     const shared = directory();
@@ -336,25 +337,21 @@ describe("a unit's connection over the binding", () => {
       client as unknown as {
         connection: {
           once(event: "end", f: () => void): void;
-          stream: { _cfSocket: { close(): Promise<void> } };
+          stream: { destroyed: boolean; once(event: "close", f: () => void): void };
         };
       }
     ).connection;
-    // The runtime's socket: the server's close ends its readable side only, so the client closes
-    // it after, or it stays open and a Durable Object holding it cannot be evicted.
-    const socket = wire.stream._cfSocket;
-    const close = socket.close.bind(socket);
-    let socketClosed = false;
-    socket.close = () => {
-      socketClosed = true;
-      return close();
-    };
+    // In Node the socket is a net.Socket, closed once the server has closed its side (in workerd
+    // it was the runtime's socket, which endServerFirst closes after the server: `_cfSocket`).
+    const socket = wire.stream;
+    const socketClosed = new Promise<void>((resolve) => socket.once("close", resolve));
     const ended = new Promise<void>((resolve) => wire.once("end", resolve));
     client.release();
     await ended;
+    await socketClosed;
     expect(closedByClient).toBe(false);
     expect(heard).toEqual([]);
-    expect(socketClosed).toBe(true);
+    expect(socket.destroyed).toBe(true);
     const other = await connection.connect();
     try {
       const left = await other.query("SELECT 1 FROM pg_stat_activity WHERE pid = $1", [pid]);

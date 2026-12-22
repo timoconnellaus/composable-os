@@ -1,36 +1,25 @@
 {
   "name": "@composable-os/gatekeeper-google",
   "version": "0.0.0",
-  "license": "Apache-2.0",
+  "license": "FSL-1.1-ALv2",
   "private": true,
-  "description": "Gatekeeper Worker for Google Workspace (Gmail, Calendar, Drive, Docs, Sheets, Slides, Chat, BigQuery). Vendored from cloudflare-os.",
+  "description": "Google Calendar: Google's OAuth and the Calendar API's reads, run as a module of the connections process.",
   "type": "module",
-  "main": "./src/google.ts",
+  "exports": {
+    "./types": "./src/types.d.ts",
+    "./calendar": "./src/calendar.ts",
+    "./configurator/calendar": "./src/configurator/calendar-configurator-ui.tsx"
+  },
   "scripts": {
-    "build": "node ../../scripts/gatekeeper-configurator-frames.mjs && wrangler deploy --dry-run --outdir dist",
-    "types": "node ../../scripts/gatekeeper-worker-types.mjs",
-    "typecheck": "node ../../scripts/gatekeeper-configurator-frames.mjs && node ../../scripts/gatekeeper-worker-types.mjs --check && tsgo --noEmit && tsgo --noEmit -p tsconfig.test.json",
-    "test": "node ../../scripts/gatekeeper-configurator-frames.mjs && vitest run && vitest run -c vitest.worker.config.ts && vitest run -c vitest.docs-worker.config.ts && vitest run -c vitest.smoke.config.ts"
+    "typecheck": "tsgo --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@composable-os/gatekeeper-configurator-ui": "workspace:*",
-    "@composable-os/gatekeeper-interface": "workspace:*",
-    "@composable-os/gatekeeper-kit": "workspace:*",
-    "@composable-os/gatekeeper-observability": "workspace:*",
-    "capnweb": "0.12.0",
-    "capnweb-validate": "0.3.0",
-    "jose": "6.2.15",
-    "mimetext": "3.0.28",
-    "postal-mime": "4.0.11"
+    "@composable-os/gatekeeper-configurator-ui": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.5.1",
     "@composable-os/config": "workspace:*",
-    "@types/node": "24.19.2",
     "typescript": "6.0.3",
-    "typescript6": "npm:typescript@6.0.3",
-    "vite": "7.3.6",
-    "vitest": "5.1.0",
-    "wrangler": "4.157.0"
+    "vitest": "5.1.0"
   }
 }

@@ -1,21 +1,25 @@
-// Stage 87 step 4 (ADR 1092): what the checks sandbox runs, on real extensions in this checkout,
-// through the job process the server starts for each run (bundle/job.mjs, built first): `cos ext
-// test` (a tool no test names, a failing test, no tests at all), the screen lint (a hand-written
-// shared part, a local money formatter, wherever the file is), and what keeps an extension's code
-// from the checks themselves: it never runs in Node, a run past its deadline is stopped with
-// everything it started, and a cancelled run leaves nothing running. The container's own build
-// and its lack of network are proved by scripts/image-test.mjs.
+// Stage 87 step 4 (ADR 1092), stage 69 step 8: what the checks run, on real extensions in this
+// checkout, through the job process the function (or the development server) starts for each run
+// (bundle/job.mjs, built first): `cos ext test` (a tool no test names, a failing test, no tests at
+// all, a test that fetches), the screen lint (a hand-written shared part, a local money formatter,
+// wherever the file is), and what keeps an extension's code from the checks themselves: its tests
+// see none of the job's environment, tampering in them does not change the answer, a run past its
+// deadline is stopped with everything it started, and a cancelled run leaves nothing running. The
+// image as a function, with no network and a read-only toolchain, is proved by
+// scripts/image-test.mjs.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { badRequest, writtenForTests } from "../src/run.ts";
-import { PACKAGE_DIR } from "../src/run-paths.ts";
+import { PACKAGE_DIR, WORK_ROOT } from "../src/run-paths.ts";
 import { RunCancelled, runChecks } from "../src/supervise.ts";
 import {
   contractOnlyTest,
   endlessTest,
+  environmentTest,
+  fetchingTest,
   handWrittenBlock,
   hiddenScreens,
   projectsDeclares,
@@ -142,13 +146,11 @@ describe("the checks sandbox's checks", () => {
     expect(existsSync(marker)).toBe(false);
   });
 
-  it("never runs the extension's code in Node: tampering as it loads changes nothing", async () => {
-    const marker = join(tmpdir(), `cos-checks-tamper-${process.pid}`);
-    rmSync(marker, { force: true });
+  it("keeps the answer honest when the extension tampers as it loads", async () => {
     const answer = await runChecks([
       {
         id: "tamper",
-        files: { "index.ts": tamperingIndex("tamper", marker), "index.test.ts": projectsTest(61) },
+        files: { "index.ts": tamperingIndex("tamper"), "index.test.ts": projectsTest(61) },
         declares: projectsDeclares,
       },
     ]);
@@ -156,8 +158,29 @@ describe("the checks sandbox's checks", () => {
     expect(answer.tests.issues.map((i) => i.message).join("\n")).toContain(
       'Test "projects says what is left of the budget" failed',
     );
-    expect(existsSync(marker)).toBe(false);
     expect(JSON.stringify({ a: 1 })).toBe('{"a":1}');
+  });
+
+  it("gives the tests none of the environment it runs in (the function's credentials)", async () => {
+    process.env.AWS_SECRET_ACCESS_KEY = "not-for-tests";
+    process.env.AWS_LAMBDA_RUNTIME_API = "127.0.0.1:9001";
+    try {
+      const answer = await runChecks([projects("bare", `${projectsTest()}\n${environmentTest}`)]);
+      expect(answer.tests).toEqual({ ok: true, issues: [] });
+    } finally {
+      delete process.env.AWS_SECRET_ACCESS_KEY;
+      delete process.env.AWS_LAMBDA_RUNTIME_API;
+    }
+  });
+
+  it("fails a test that reaches for the network", async () => {
+    const answer = await runChecks([projects("online", `${projectsTest()}\n${fetchingTest}`)]);
+    expect(answer.tests.issues).toEqual([
+      expect.objectContaining({
+        extension: "online",
+        message: expect.stringContaining('Test "reaches the internet" failed'),
+      }),
+    ]);
   });
 
   it("stops a run at its deadline, with everything it started, and names the extension", async () => {
@@ -195,8 +218,7 @@ describe("the checks sandbox's checks", () => {
   });
 
   it("leaves nothing behind in its work folder", () => {
-    const work = join(PACKAGE_DIR, "work");
-    expect(existsSync(work) ? readdirSync(work) : []).toEqual([]);
+    expect(existsSync(WORK_ROOT) ? readdirSync(WORK_ROOT) : []).toEqual([]);
   });
 
   it("writes for the tests only source files, never a config or a dot-file", () => {

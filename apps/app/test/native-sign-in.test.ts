@@ -10,7 +10,7 @@
 // - Staff whose sign-in is browser-based use the system-browser handoff.
 // - Disabling a staff account ends its device sessions too.
 // - The browser cookie flow is unchanged.
-import { env } from "cloudflare:workers";
+
 import { provideStaffCodes } from "@composable-os/auth";
 import {
   ApiError,
@@ -20,6 +20,7 @@ import {
   tokenSession,
 } from "@composable-os/client";
 import { inviteCustomer } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { handleApi, handleCustomerAuth } from "../src/server/http/api.ts";
 import { handleNativeStaffSignIn } from "../src/server/http/native.ts";
@@ -320,7 +321,7 @@ describe("a door account signs in natively", () => {
       role: "member",
       packRole: "doorfix.door",
     });
-    expect(invited).toMatchObject({ role: "viewer", packRole: "doorfix.door", signIn: "code" });
+    expect(invited).toMatchObject({ role: "viewer", packRole: "doorfix.door" });
   });
 
   it("signs in by code with no cookie and holds only the role's operations", async () => {

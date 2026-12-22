@@ -121,7 +121,9 @@ export default defineExtension({
     write: ["bookings.series"],
     // settings.timezone: the organisation's time zone alone, for the gym's day each tool counts
     // today from, for every caller (stage 100; ADR 0402 amended 2026-12-22).
-    operations: ["settings.timezone"],
+    // record.usedBy: the programs whose published versions in use name a phase, asked by
+    // phaseDelete before it writes anything (ADR 1340, the review of the class builder).
+    operations: ["settings.timezone", "record.usedBy"],
     modules: ["ops", "ai"],
   },
   // The session number each weekly class runs of its class type's current program (stage 93 step
@@ -1250,6 +1252,7 @@ export default defineExtension({
       label: "Exercise bank",
       block: "programs-bank",
       export: "ExerciseBank",
+      width: "wide",
       place: { key: "programs", order: 10 },
       writes: ["programs.exercise"],
     },
@@ -1260,6 +1263,7 @@ export default defineExtension({
       label: "Programs",
       block: "programs-builder",
       export: "ProgramWorkspace",
+      width: "wide",
       place: { key: "programs", order: 5 },
       // Whoever makes or changes programs (a coach too, ADR 1001); its draft is
       // offered to whoever may call them (`access.mine`).
@@ -1271,6 +1275,7 @@ export default defineExtension({
       label: "Plan",
       block: "programs-builder",
       export: "ClassPlan",
+      width: "wide",
       place: { key: "programs", order: 6 },
       opens: ["classQueue", "classNext", "classUnqueue"],
     },
@@ -1280,6 +1285,7 @@ export default defineExtension({
       label: "Library",
       block: "programs-builder",
       export: "LibraryScreen",
+      width: "wide",
       place: { key: "programs", order: 7 },
       writes: ["programs.libraryitem"],
       page: { object: "programs.libraryitem" },
@@ -1288,6 +1294,7 @@ export default defineExtension({
       label: "Programs",
       block: "programs-coach-client",
       export: "CoachClient",
+      width: "standard",
       opens: ["logAdd", "logRemove", "sessionComplete"],
       record: { object: "person", as: "personId", tab: "training" },
     },

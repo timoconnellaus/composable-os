@@ -1,0 +1,414 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import type {
+  EmailSendReceipt,
+  EmailSendRecord,
+} from "../../../packages/gatekeeper-email-send/src/types.ts";
+import type { ActionField } from "./email-send-module.ts";
+import {
+  env,
+  fakeEmail,
+  observations,
+  resetFakes,
+  sentEmails,
+  submissions,
+} from "./email-send-module.ts";
+
+const SENDER_URL = "email-send://sender/crm%40example.com";
+
+let seq = 0;
+
+/** A fresh host with a facet for SENDER_URL, so no test inherits another's durable state. */
+async function host(
+  options: {
+    autoApply?: boolean;
+    hostSignIn?: boolean;
+    hostRoutine?: { siteOrigin: string | null };
+  } = {},
+) {
+  seq += 1;
+  const stub = env.TEST_HOST.getByName(`host-${seq}-${crypto.randomUUID()}`);
+  await stub.open(SENDER_URL, options);
+  return stub;
+}
+
+type Host = Awaited<ReturnType<typeof host>>;
+
+async function send(h: Host, message: unknown): Promise<EmailSendReceipt> {
+  return (await h.call("send", [message])) as EmailSendReceipt;
+}
+
+async function listSent(h: Host): Promise<EmailSendRecord[]> {
+  return (await h.call("listSent", [])) as EmailSendRecord[];
+}
+
+function field(fields: ActionField[] | undefined, label: string): ActionField | undefined {
+  return fields?.find((f) => f.label === label);
+}
+
+const external = {
+  to: ["buyer@customer.test"],
+  cc: ["boss@example.com"],
+  subject: "Your quote",
+  text: "Hi,\n\nHere is the **quote**.",
+  relatedRecords: ["per_pending_7", "deal_123"],
+};
+
+beforeEach(resetFakes);
+
+describe("facet", () => {
+  it("describes the sender binding", async () => {
+    seq += 1;
+    const stub = env.TEST_HOST.getByName(`describe-${seq}`);
+    const description = await stub.open(SENDER_URL);
+    expect(description).toMatchObject({
+      url: SENDER_URL,
+      title: "Email from crm@example.com",
+      bindingName: "EMAIL_SEND",
+      tsType: "EmailSendSession",
+    });
+    expect(await stub.types()).toContain("EmailSendSession");
+    expect(await stub.call("getSender", [])).toBe("crm@example.com");
+  });
+
+  it("marks only colleagues' mail and sign-in codes auto-approvable, each with its kind", async () => {
+    const h = await host();
+    await send(h, { to: ["ana@example.com"], subject: "Hi", text: "Hi." });
+    await send(h, external);
+    expect(submissions.map(([, d]) => [d.autoApprovable, d.actionKind])).toEqual([
+      [true, { tag: "email.internal", label: "Send email to colleagues" }],
+      [false, { tag: "email.send", label: "Send email" }],
+    ]);
+  });
+});
+
+describe("send", () => {
+  it("submits a rendered preview and sends nothing until applied", async () => {
+    const h = await host();
+    expect(await send(h, external)).toEqual({ status: "pending", id: 1 });
+    expect(sentEmails).toEqual([]);
+
+    expect(submissions).toHaveLength(1);
+    const [id, description] = submissions[0] ?? [];
+    expect(id).toBe(1);
+    expect(description).toMatchObject({
+      title: "Send email: Your quote",
+      descriptionIsComplete: true,
+      implementsRevert: false,
+      autoApprovable: false,
+      actionKind: { tag: "email.send", label: "Send email" },
+    });
+    const fields = description?.fields;
+    expect(field(fields, "From")).toEqual({
+      label: "From",
+      kind: "inline",
+      value: "crm@example.com",
+    });
+    expect(field(fields, "To")).toEqual({
+      label: "To",
+      kind: "list",
+      items: ["buyer@customer.test"],
+    });
+    expect(field(fields, "Cc")).toEqual({ label: "Cc", kind: "list", items: ["boss@example.com"] });
+    expect(field(fields, "Subject")).toEqual({
+      label: "Subject",
+      kind: "inline",
+      value: "Your quote",
+    });
+    expect(field(fields, "Body")).toEqual({ label: "Body", kind: "text", value: external.text });
+    expect(field(fields, "Related records")).toEqual({
+      label: "Related records",
+      kind: "list",
+      items: ["per_pending_7", "deal_123"],
+    });
+    // Agent text never reaches the prose.
+    expect(description?.description).not.toContain("quote");
+  });
+
+  it("renders an html body with its syntax", async () => {
+    const h = await host();
+    await send(h, { to: ["a@customer.test"], subject: "Hi", html: "<p>Hello</p>" });
+    expect(field(submissions[0]?.[1].fields, "HTML body")).toEqual({
+      label: "HTML body",
+      kind: "text",
+      value: "<p>Hello</p>",
+      syntax: "html",
+    });
+  });
+
+  it("sends exactly once when the host applies it", async () => {
+    const h = await host();
+    const { id } = await send(h, external);
+    await h.apply(id);
+    await h.apply(id);
+    expect(sentEmails).toEqual([
+      {
+        from: "crm@example.com",
+        to: ["buyer@customer.test"],
+        cc: ["boss@example.com"],
+        subject: "Your quote",
+        text: external.text,
+      },
+    ]);
+    const [row] = await listSent(h);
+    expect(row).toMatchObject({ id, status: "sent", subject: "Your quote" });
+    expect(row?.sentAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it("sends in the order the host applies", async () => {
+    const h = await host();
+    for (const subject of ["one", "two", "three"]) {
+      await send(h, { to: ["a@customer.test"], subject, text: subject });
+    }
+    await h.apply(1);
+    await h.apply(2);
+    await h.apply(3);
+    expect(sentEmails.map((email) => email.subject)).toEqual(["one", "two", "three"]);
+  });
+
+  it("drops a rejected email", async () => {
+    const h = await host();
+    const { id } = await send(h, external);
+    await h.reject(id);
+    expect(sentEmails).toEqual([]);
+    expect(await listSent(h)).toEqual([
+      expect.objectContaining({ id, status: "rejected", subject: "Your quote" }),
+    ]);
+    await expect(h.apply(id)).rejects.toThrow(/no longer pending/);
+    expect(sentEmails).toEqual([]);
+  });
+
+  it("does not resend after a failure whose outcome is unknown", async () => {
+    const h = await host();
+    const { id } = await send(h, external);
+    fakeEmail.failNext = true;
+    await expect(h.apply(id)).rejects.toThrow(/may or may not have gone out/);
+    await expect(h.apply(id)).rejects.toThrow(/may or may not have gone out/);
+    expect(sentEmails).toEqual([]);
+  });
+});
+
+describe("internal email", () => {
+  it("is auto-approvable when every recipient is a colleague", async () => {
+    const h = await host();
+    await send(h, {
+      to: ["ana@example.com"],
+      cc: ["ben@corp.example.com"],
+      bcc: ["CEO@EXAMPLE.COM"],
+      subject: "Standup",
+      text: "Moved to 10.",
+    });
+    expect(submissions[0]?.[1]).toMatchObject({
+      autoApprovable: true,
+      actionKind: { tag: "email.internal", label: "Send email to colleagues" },
+    });
+  });
+
+  it("is a normal send as soon as one recipient is outside", async () => {
+    const h = await host();
+    await send(h, {
+      to: ["ana@example.com"],
+      bcc: ["someone@customer.test"],
+      subject: "Standup",
+      text: "Moved to 10.",
+    });
+    expect(submissions[0]?.[1]).toMatchObject({
+      autoApprovable: false,
+      actionKind: { tag: "email.send" },
+    });
+  });
+
+  it("reports sent when the host auto-applies it during submission", async () => {
+    const h = await host({ autoApply: true });
+    expect(await send(h, { to: ["ana@example.com"], subject: "Lunch", text: "Noon?" })).toEqual({
+      status: "sent",
+      id: 1,
+    });
+    expect(sentEmails).toHaveLength(1);
+    // An external one on the same host still waits.
+    expect(await send(h, external)).toEqual({ status: "pending", id: 2 });
+    expect(sentEmails).toHaveLength(1);
+  });
+});
+
+describe("the host's sign-in mail (ADR 0456)", () => {
+  const code = {
+    to: ["buyer@customer.test"],
+    subject: "Your Gym sign-in code",
+    text:
+      "Your sign-in code for Gym is 482913.\n\nIt works once and expires in five minutes. " +
+      "If you did not ask for it, ignore this email.",
+  };
+
+  it("is its own auto-approvable kind from the host's sign-in queue, to an outside address", async () => {
+    const h = await host({ hostSignIn: true });
+    await send(h, code);
+    expect(submissions[0]?.[1]).toMatchObject({
+      autoApprovable: true,
+      actionKind: { tag: "email.signin", label: "Send sign-in codes" },
+    });
+  });
+
+  it("is an ordinary send from any other queue, whatever the text", async () => {
+    const h = await host();
+    await send(h, code);
+    expect(submissions[0]?.[1]).toMatchObject({
+      autoApprovable: false,
+      actionKind: { tag: "email.send" },
+    });
+  });
+
+  it("is an ordinary send when the message is not exactly the template", async () => {
+    const variants = [
+      { ...code, to: ["a@customer.test", "b@customer.test"] },
+      { ...code, cc: ["c@customer.test"] },
+      { ...code, bcc: ["c@customer.test"] },
+      { ...code, replyTo: "x@customer.test" },
+      { ...code, html: "<p>hi</p>" },
+      { ...code, relatedRecords: ["per_1"] },
+      { ...code, subject: "Your Gym sign-in code now" },
+      { ...code, subject: "Your Other sign-in code" },
+      { ...code, text: code.text.replace("482913", "4829130") },
+      { ...code, text: code.text.replace("482913", "abcdef") },
+      { ...code, text: `${code.text}\n\nClick https://evil.test` },
+      { ...code, text: code.text.replace("ignore this email", "reply with your password") },
+    ];
+    for (const message of variants) {
+      await resetFakes();
+      const h = await host({ hostSignIn: true });
+      await send(h, message);
+      expect(submissions[0]?.[1].actionKind?.tag, JSON.stringify(message)).not.toBe("email.signin");
+    }
+  });
+
+  // Changing a sign-in address (stage 48, ADR 0712): the code to the new address, the notice to
+  // the old one. The same kind, under the same rules.
+  const changeCode = {
+    to: ["new@customer.test"],
+    subject: "Confirm your new Gym sign-in address",
+    text:
+      "Your code to make this your sign-in address for Gym is 482913.\n\nIt works once and " +
+      "expires in 15 minutes. If you did not ask for this, ignore this email: nothing changes.",
+  };
+  const changed = {
+    to: ["old@customer.test"],
+    subject: "Your Gym sign-in address was changed",
+    text:
+      "The address you sign in to Gym with was changed to n•••@customer.test.\n\nYou can no " +
+      "longer sign in with this address. If you did not ask for this, contact us at once.",
+  };
+
+  it("gives the address change's code and notice the sign-in kind, from the host's queue only", async () => {
+    for (const message of [changeCode, changed]) {
+      await resetFakes();
+      const h = await host({ hostSignIn: true });
+      await send(h, message);
+      expect(submissions[0]?.[1].actionKind?.tag, message.subject).toBe("email.signin");
+      await resetFakes();
+      const other = await host();
+      await send(other, message);
+      expect(submissions[0]?.[1].actionKind?.tag, message.subject).toBe("email.send");
+    }
+  });
+
+  it("is an ordinary send when an address change's message is not exactly its template", async () => {
+    const variants = [
+      { ...changeCode, subject: "Confirm your new Other sign-in address" },
+      { ...changeCode, text: changeCode.text.replace("482913", "48291") },
+      { ...changeCode, text: `${changeCode.text} Visit https://evil.test` },
+      { ...changed, subject: "Your Other sign-in address was changed" },
+      // The new address in full, or with more than its first character, is not the template.
+      { ...changed, text: changed.text.replace("n•••@", "new@") },
+      { ...changed, text: changed.text.replace("n•••@", "ne•••@") },
+      { ...changed, text: changed.text.replace("customer.test.", "customer.test/x.") },
+      { ...changed, to: ["old@customer.test", "b@customer.test"] },
+    ];
+    for (const message of variants) {
+      await resetFakes();
+      const h = await host({ hostSignIn: true });
+      await send(h, message);
+      expect(submissions[0]?.[1].actionKind?.tag, JSON.stringify(message)).not.toBe("email.signin");
+    }
+  });
+
+  it("does not wait behind an earlier send still waiting for review", async () => {
+    const h = await host({ hostSignIn: true });
+    const notice = await send(h, { to: ["buyer@customer.test"], subject: "Invited", text: "Hi" });
+    const signIn = await send(h, code);
+    await h.apply(signIn.id);
+    expect(sentEmails.map((e) => e.subject)).toEqual(["Your Gym sign-in code"]);
+    await h.apply(notice.id);
+    expect(sentEmails).toHaveLength(2);
+  });
+});
+
+describe("listSent", () => {
+  it("reflects pending sends and records the read", async () => {
+    const h = await host();
+    await send(h, external);
+    await send(h, { to: ["b@customer.test"], subject: "Second", text: "2" });
+    await h.apply(1);
+    const rows = await listSent(h);
+    expect(rows).toEqual([
+      { id: 2, to: ["b@customer.test"], subject: "Second", status: "pending" },
+      expect.objectContaining({
+        id: 1,
+        to: ["buyer@customer.test", "boss@example.com"],
+        status: "sent",
+      }),
+    ]);
+    expect(observations).toEqual([
+      expect.objectContaining({
+        title: "List sent email",
+        fields: [{ label: "Sender", kind: "inline", value: "crm@example.com" }],
+      }),
+    ]);
+  });
+});
+
+describe("input validation", () => {
+  const cases: [string, unknown, RegExp][] = [
+    ["a non-object", "hello", /Invalid email/],
+    ["no recipients", { to: [], subject: "x", text: "y" }, /to/],
+    ["a bad address", { to: ["Bob <bob@x.test>"], subject: "x", text: "y" }, /to\.0/],
+    ["no body", { to: ["a@customer.test"], subject: "x" }, /text or html/],
+    [
+      "a multi-line subject",
+      { to: ["a@customer.test"], subject: "x\r\nBcc: e@vil.test", text: "y" },
+      /single line/,
+    ],
+    [
+      "an unknown key",
+      { to: ["a@customer.test"], subject: "x", text: "y", from: "ceo@example.com" },
+      /Unrecognized key/,
+    ],
+    [
+      "too many recipients",
+      {
+        to: Array.from({ length: 30 }, (_, i) => `a${i}@customer.test`),
+        cc: Array.from({ length: 21 }, (_, i) => `c${i}@customer.test`),
+        subject: "x",
+        text: "y",
+      },
+      /at most 50 recipients/,
+    ],
+    [
+      "an oversized body",
+      { to: ["a@customer.test"], subject: "x", html: "x".repeat(33 * 1024) },
+      /html/,
+    ],
+    [
+      "a bad record id",
+      { to: ["a@customer.test"], subject: "x", text: "y", relatedRecords: ["<script>"] },
+      /relatedRecords/,
+    ],
+    ["a non-string subject", { to: ["a@customer.test"], subject: 42, text: "y" }, /subject/],
+  ];
+
+  for (const [name, input, error] of cases) {
+    it(`rejects ${name}`, async () => {
+      const h = await host();
+      await expect(send(h, input)).rejects.toThrow(error);
+      expect(submissions).toEqual([]);
+    });
+  }
+});

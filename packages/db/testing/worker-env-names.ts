@@ -9,7 +9,7 @@ const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
 /** Where the names come from, relative to the repository's root. */
 export const ENV_NAME_SOURCES = {
-  /** What `wrangler types` generated from each Worker's wrangler.jsonc. */
+  /** What `wrangler types` generated from each Worker's test-only config (wrangler.test.jsonc). */
   generated: ["apps/app/worker-configuration.d.ts", "apps/runner/worker-configuration.d.ts"],
   /** The secrets and local variables each Worker documents. */
   devVars: ["apps/app/.dev.vars.example", "apps/runner/.dev.vars.example"],

@@ -7,8 +7,7 @@
 //   static assets   the page's scripts and stylesheets are served
 //
 // Usage: node scripts/smoke-deployment.mjs <url>
-// Exits 1 if any check fails. Behind Cloudflare Access, /sign-in redirects to Access, which is
-// reported as a pass with a note, and the asset checks are skipped.
+// Exits 1 if any check fails.
 import { fileURLToPath } from "node:url";
 
 const TIMEOUT_MS = 15_000;
@@ -42,10 +41,6 @@ async function checkHealth(origin) {
 
 async function checkSignIn(origin) {
   const response = await get(`${origin}/sign-in`);
-  const location = response.headers.get("location") ?? "";
-  if (response.status >= 300 && response.status < 400 && location.includes("cloudflareaccess")) {
-    return { note: "redirects to Cloudflare Access", assets: [] };
-  }
   if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
   const type = response.headers.get("content-type") ?? "";
   if (!type.includes("text/html")) throw new Error(`content-type ${type}`);

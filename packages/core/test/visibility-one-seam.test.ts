@@ -267,7 +267,6 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // made is still there to remove.
   "operations/demo.ts": [1, WHY.write],
   "operations/invoice.ts": [2, WHY.invoices],
-  "operations/enrichment.ts": [8, WHY.write],
   "operations/erasure.ts": [2, WHY.write],
   "operations/import.ts": [8, WHY.write],
   "operations/inbox.ts": [2, WHY.inbox],

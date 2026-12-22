@@ -3,8 +3,8 @@
 // it again. A load is thousands of calls, so the page steps the job (`demo.step`) until it says
 // loaded, showing how far it has got; Clear steps `demo.clear` the same way. The host refuses a
 // load on a live client and asks for confirmation on a client that already holds people. With no
-// payments connected, a load connects a pretend payment provider and pays through it, and the
-// confirmation says so; Clear says what it leaves (paid orders stay in the books).
+// payments connected, a load connects a pretend payment provider and pays through it where the
+// host has one (else it skips the paid parts and connects nothing), and the confirmation says so; Clear says what it leaves (paid orders stay in the books).
 
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import {
@@ -209,7 +209,7 @@ export function DemoDataCard() {
 
 /** What the load's confirmation says of payments, by what is connected. */
 const PAYMENTS_SAID = {
-  none: "It connects a pretend payment provider and pays through it: no real money moves, and Clear disconnects it again.",
+  none: "Where this host has the pretend payment provider, it connects it and pays through it: no real money moves, and Clear disconnects it again. Otherwise the parts that are paid for are skipped.",
   pretend:
     "Its payments go through the pretend payment provider already connected: no real money moves.",
   real: "A real payment provider is connected, so the parts that are paid for are skipped.",

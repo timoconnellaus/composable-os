@@ -34,6 +34,7 @@ import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { supportedTimeZones } from "#/lib/time-zones";
 
 export const Route = createFileRoute("/_app/settings/automations")({
+  staticData: { pageWidth: "narrow" },
   component: AutomationSettingsPage,
 });
 
@@ -92,7 +93,6 @@ function AutomationSettingsPage() {
   return (
     <PageLayout
       title="Automations"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description={
         <>

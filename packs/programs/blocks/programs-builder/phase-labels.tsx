@@ -18,6 +18,7 @@ import {
   makeWeekDifferent,
   movePhaseRun,
   type ProgramsHooks,
+  phasePublishedHolders,
   removePhaseRun,
   setPhaseLength,
   weekTiles,
@@ -388,6 +389,27 @@ function EditorFields({
       });
       onDone();
     } catch (e) {
+      // A published program still uses it (ADR 1340): nothing was changed, and no replacement
+      // helps until those programs are published again or have ended.
+      const held = phasePublishedHolders(e);
+      if (held) {
+        const names = (list: (string | null)[]) =>
+          list.map((title) => title ?? t("gym.classBuilder.aProgram")).join(", ");
+        setDeleting(false);
+        setFault(
+          [
+            held.publishAgain.length
+              ? t("gym.classBuilder.phasePublished", { programs: names(held.publishAgain) })
+              : "",
+            held.running.length
+              ? t("gym.classBuilder.phaseRunning", { programs: names(held.running) })
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+        );
+        return;
+      }
       setFault(e instanceof Error ? e.message : String(e));
       // In use after all (a program named it since the list was read): the tool or the host says
       // which programs (ADR 1340), and the coach picks the phase that replaces it.

@@ -501,3 +501,23 @@ admission refuses every call. This is the one exception, and it is narrow:
 
 `REGISTRY` is no longer a D1 binding: a fleet's host reads the registry from the `registry` schema
 through `HYPERDRIVE` (`COS_REGISTRY = "postgres"`), and every test named here runs on Postgres.
+
+## Amended 2026-12-15 (stage 68, ADR 1311): the entries on Node
+
+Every entry still decides the client before anything else and refuses one not served. Several of
+the entries and wrappers above are gone with the Workers:
+
+- **A request** is decided as before, in the `web` process. A client's own web hostname is decided
+  there too (`frontFetch`), so cos-front is deleted.
+- **A job** is decided by its scope: the schema it sits in, named by the notice a commit sends and
+  visited by the minute tick (`@composable-os/db/job-scopes`). A client not served is left out by
+  the tick, and its jobs wait in its schema. The queue messages' client stamps, the Workflow ids'
+  client prefix, fan-out, parking, `ParkingLedger` and `consumeDeadLetters` are deleted.
+- **The runner** is called in process. `callAs` and the props proof stay: the host makes the proof
+  from its props key, as the deploy made the service binding's.
+- **The wrappers** of `@composable-os/db/client-bindings` for queues, Workflows and the OAuth
+  key-value store are deleted. The rest stay: files by a key prefix (now on S3), search, the
+  sandbox (now the Sandbox port), the checks, the runner and the Durable Objects stages 72 to 74
+  replace.
+- **`scripts/check-module-env.mjs`** refuses `process.env` outside the entries (`node/main.mjs`,
+  `node/dev.mjs`) in place of the module-level `env`, which the Node host does not have.

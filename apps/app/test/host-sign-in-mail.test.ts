@@ -4,9 +4,10 @@
 // Once a human admin lets the kind apply, the request is accepted. The send itself is cos-runner's
 // (apps/runner/test/sign-in-mail.test.ts); this suite's runner is a stub, so the code it would
 // send is then deleted as an unsent one (ADR 0455).
-import { env } from "cloudflare:workers";
+
 import { createIdentityProvider, provideStaffCodes } from "@composable-os/auth";
 import { inviteCustomer, newId } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { staffCodesFor } from "../src/server/host-mail.ts";
 import { type ApiEnv, handleApi } from "../src/server/http/api.ts";

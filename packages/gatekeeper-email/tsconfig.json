@@ -1,10 +1,11 @@
 {
   "extends": "@composable-os/config/tsconfig.vendored.json",
   "compilerOptions": {
+    "lib": ["ESNext", "DOM"],
     // Configurator modules (src/configurator/*.tsx) use the authoring API's `h`.
     "jsx": "react",
     "jsxFactory": "h",
-    "types": ["./worker-configuration.d.ts"]
+    "types": []
   },
-  "include": ["src"]
+  "include": ["src", "test"]
 }

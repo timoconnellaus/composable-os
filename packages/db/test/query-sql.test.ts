@@ -5,7 +5,7 @@
 // the catalogue data that matters, any way out of the reader's role, writes, locks and settings
 // that would outlive the query, and a query that runs too long. Then the whole path
 // (`runQuerySql`: the validator, the parameters, the reader) and the values it gives back.
-import { env } from "cloudflare:workers";
+
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DatabaseError } from "../src/database-error.ts";
@@ -32,6 +32,7 @@ import {
   runAsQueryReader,
   runQuerySql,
 } from "../src/query-sql.ts";
+import { env } from "../testing/env.ts";
 import { baseline, read } from "../testing/postgres-baseline.ts";
 
 const connection = hyperdriveConnection(env.HYPERDRIVE);

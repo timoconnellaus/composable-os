@@ -2,36 +2,28 @@
 // of #522, S1 and M5). This suite's Worker gives core a store that refuses code outside every
 // scope, as a many-client host's entry gives it (src/client-scope.ts), so a path that loses its
 // client's scope fails here with `NoClientScopeError`:
-// - a record-triggered automation's Workflow runs to completion for each client: its steps run in
-//   `step.do` callbacks, and its extension code calls back through Worker Loader, both of which
-//   the runtime enters with no AsyncLocalStorage context;
+// - a record-triggered automation's run goes to completion for each client: its events are jobs
+//   in that client's schema, run in its scope as the worker runs them, and its extension code calls
+//   back through Worker Loader, which the runtime enters with no AsyncLocalStorage context;
 // - `callAs` runs a method that reads the schema registry outside any operation (test mode);
-// - a fan-out tick starts a client's due schedule automation.
-import {
-  createExecutionContext,
-  createMessageBatch,
-  getQueueResult,
-  introspectWorkflow,
-} from "cloudflare:test";
-import { env } from "cloudflare:workers";
+// - a minute tick starts a client's due schedule automation.
+import { createExecutionContext } from "cloudflare:test";
 import {
   type ActingUser,
-  type AutomationQueueMessage,
   currentClientId,
   currentProduct,
   type InvocationContext,
   invokeByName,
-  memoryEventSink,
+  jobsEventSink,
   newId,
   recordIntegrationEvents,
 } from "@composable-os/core";
-import { clientObjectName } from "@composable-os/db/client-bindings";
-import { PARKING, PARKING_LEDGER_NAME, runnerCallerProps } from "@composable-os/db/client-entries";
+import { runnerCallerProps } from "@composable-os/db/client-entries";
 import { environmentFor } from "@composable-os/db/client-environment";
 import { CLIENT_OBJECT, refreshOnEachCall } from "@composable-os/db/client-objects";
-import type { ParkingLedger } from "@composable-os/db/client-parking";
-import type { ClientId } from "@composable-os/db/registry";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { clientPacks } from "@composable-os/db/registry";
+import { env } from "@composable-os/db/testing/env";
 import {
   setUpTwoClients,
   TWO_CLIENT_LABELS,
@@ -46,13 +38,12 @@ import { automationHost } from "../src/automations/host.ts";
 import { clientKeyOf, inClientScope } from "../src/client-scope.ts";
 import { RunHost, type RunState } from "../src/executor/host.ts";
 import { listedPacks } from "../src/extensions/shipped-list.ts";
-import Runner, { extensionHost } from "../src/runner.ts";
+import Runner, { extensionHost, minuteTick } from "../src/runner.ts";
 import { FIXTURE_FILES, FIXTURE_ID, ITEM } from "../test/automation-fixture.ts";
+import { drainJobs, fastEngines } from "../test/jobs.ts";
 
 const { a, b } = TWO_CLIENTS;
 const TEST_PROPS_KEY = (env as unknown as { COS_PROPS_KEY: string }).COS_PROPS_KEY;
-/** The suite's object-naming key (vitest.two-client.config.ts). */
-const OBJECT_KEY = "two-client-suite-binding-key-0123456789abcdef";
 
 interface Client {
   id: string;
@@ -72,12 +63,7 @@ async function clientEnv(id: string): Promise<Env> {
 /** The runner's real entry, called as cos-app's binding calls it. */
 function entry(ctx: ExecutionContext = createExecutionContext()): Runner {
   Object.assign(ctx, { props: runnerCallerProps(TEST_PROPS_KEY, "live") });
-  // The parking queue a many-client host binds beside its ledger (nothing is parked here).
-  const host = {
-    ...(env as unknown as Env),
-    CLIENT_PARKING: { send: async () => {}, sendBatch: async () => {} },
-  } as unknown as Env;
-  return new Runner(ctx, host);
+  return new Runner(ctx, env as unknown as Env);
 }
 
 async function setUp(id: string): Promise<Client> {
@@ -122,15 +108,14 @@ async function setUp(id: string): Promise<Client> {
   return client;
 }
 
-/** Runs every Workflow instance `fn` creates to completion (sleeps and retry delays off). */
-async function toCompletion<T>(fn: () => Promise<T>): Promise<T> {
-  await using introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
-  await introspector.modifyAll(async (m) => {
-    await m.disableSleeps();
-    await m.disableRetryDelays();
-  });
+/**
+ * Runs `fn`, then the client's due jobs in its scope, as the worker does, until none is due (sleeps
+ * and retry delays off): the runs `fn` started go to completion.
+ */
+async function toCompletion<T>(client: Client, fn: () => Promise<T>): Promise<T> {
+  await using _fast = fastEngines();
   const result = await fn();
-  for (const instance of await introspector.get()) await instance.waitForStatus("complete");
+  await inClientScope(client.env, () => drainJobs(client.env));
   return result;
 }
 
@@ -150,27 +135,13 @@ beforeAll(async () => {
 describe("a record-triggered automation on a many-client host (review of #522, S1)", () => {
   it("runs to completion for each client, its steps and its extension's calls in that client's scope", async () => {
     for (const client of clients) {
-      const sink = memoryEventSink();
-      const item = (await invokeByName(
-        "record.create",
-        { object: ITEM, values: { name: `Item of ${client.id}`, level: 7 } },
-        client.context({ events: sink }),
+      const item = (await toCompletion(client, () =>
+        invokeByName(
+          "record.create",
+          { object: ITEM, values: { name: `Item of ${client.id}`, level: 7 } },
+          client.context({ events: jobsEventSink(jobScopeOf(client.env)) }),
+        ),
       )) as { id: string };
-      const batch = createMessageBatch<unknown>(
-        "cos-automation-events",
-        sink.messages.map((body: AutomationQueueMessage, i) => ({
-          id: `${client.id}-${i}`,
-          timestamp: new Date(),
-          attempts: 1,
-          body: { cosClient: client.id, body },
-        })),
-      );
-      await toCompletion(async () => {
-        const ctx = createExecutionContext();
-        await entry(ctx).queue(batch);
-        const result = await getQueueResult(batch, ctx);
-        expect(result.retryMessages).toEqual([]);
-      });
       const runs = await runsOf(client, "onCreate");
       expect(runs.map((r) => r.status)).toEqual(["completed"]);
       // The step's task, in this client's database only.
@@ -205,7 +176,7 @@ describe("callAs on a many-client host (review of #522, M5)", () => {
   });
 });
 
-describe("a fan-out tick on a many-client host (review of #522, M5)", () => {
+describe("a minute tick on a many-client host (review of #522, M5)", () => {
   it("runs the client's due work in that client's scope: its schedule and its integration events", async () => {
     const [client] = clients as [Client];
     const at = new Date();
@@ -222,78 +193,12 @@ describe("a fan-out tick on a many-client host (review of #522, M5)", () => {
         occurredAt: at.toISOString(),
       },
     ]);
-    const batch = createMessageBatch<unknown>("cos-runner-fanout", [
-      {
-        id: "tick-a",
-        timestamp: new Date(),
-        attempts: 1,
-        body: { cosFanOut: 1, client: client.id, cron: "* * * * *", scheduledTime: at.getTime() },
-      },
-    ]);
-    await toCompletion(async () => {
-      const ctx = createExecutionContext();
-      await entry(ctx).queue(batch);
-      const result = await getQueueResult(batch, ctx);
-      expect(result.explicitAcks).toEqual(["tick-a"]);
-    });
+    await toCompletion(client, () => inClientScope(client.env, () => minuteTick(client.env, at)));
     expect((await runsOf(client, "nightly")).map((r) => r.status)).toContain("completed");
     const waiting = await asD1(client.env.DB)
       .prepare("SELECT count(*) AS n FROM core_integration_event WHERE consumed_at IS NULL")
       .first<{ n: number }>();
     expect(waiting?.n).toBe(0);
-  });
-});
-
-describe("a parked automation event, handed back once its client is served (review of #522, M4)", () => {
-  it("is consumed in its client's scope: its run starts and completes", async () => {
-    const [client] = clients as [Client];
-    const sink = memoryEventSink();
-    const item = (await invokeByName(
-      "record.create",
-      { object: ITEM, values: { name: "Parked", level: 9 } },
-      client.context({ events: sink }),
-    )) as { id: string };
-    const [message] = sink.messages;
-    const id = crypto.randomUUID();
-    const ledgers = (
-      env as unknown as { CLIENT_PARKING_LEDGER: DurableObjectNamespace<ParkingLedger> }
-    ).CLIENT_PARKING_LEDGER;
-    const ledger = ledgers.get(
-      ledgers.idFromName(
-        clientObjectName(client.id as ClientId, a.generation, PARKING_LEDGER_NAME, OBJECT_KEY),
-      ),
-    );
-    await ledger.admit(id, 1, PARKING.maxPerClient);
-    const batch = createMessageBatch<unknown>("cos-runner-parking", [
-      {
-        id: `parked-${id}`,
-        timestamp: new Date(),
-        attempts: 1,
-        body: {
-          cosParked: 1,
-          id,
-          queue: "cos-automation-events",
-          stamped: { cosClient: client.id, body: message },
-          generation: a.generation,
-          parkedAt: Date.now(),
-          delaySeconds: 60,
-          failures: 0,
-        },
-      },
-    ]);
-    await toCompletion(async () => {
-      const ctx = createExecutionContext();
-      await entry(ctx).queue(batch);
-      const result = await getQueueResult(batch, ctx);
-      expect(result.retryMessages).toEqual([]);
-    });
-    const tasks = await asD1(client.env.DB)
-      .prepare(
-        "SELECT t.title AS title FROM core_task t JOIN core_task_links l ON l.task_id = t.id WHERE l.record_id = ?",
-      )
-      .bind(item.id)
-      .all<{ title: string }>();
-    expect(tasks.results.map((t) => t.title)).toEqual(["Follow up Parked"]);
   });
 });
 

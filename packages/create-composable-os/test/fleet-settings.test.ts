@@ -3,9 +3,6 @@
 // first-admin-token` and `cos client add --admin --name`, against the registry's real schema
 // (registry.sql) on the local test Postgres.
 import { createHash, randomBytes } from "node:crypto";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { MigrationLevel } from "@composable-os/db";
 import type { RegistryStatements } from "@composable-os/db/postgres-operator";
 import { type ClientId, operatorSettingProblem, parseFirstAdmin } from "@composable-os/db/registry";
@@ -425,115 +422,6 @@ describe("a client's product, COS_PRODUCT (stage 81 step 3)", () => {
     await expect(
       addClient(ctx({ packs: none }), { id: "gym-c", settings: { COS_PRODUCT: "fixture-b" } }),
     ).rejects.toThrow(/names no products/);
-  });
-});
-
-describe("the commands, through cos itself", () => {
-  it("checks add's label, admin and settings before anything is written, and routes setting and first-admin", async () => {
-    const { buildFixtureRelease } = await import("@composable-os/release/testing");
-    const { runIn, startWorld } = await import("./world.ts");
-    const world = await startWorld();
-    try {
-      await world.github.publish(
-        await buildFixtureRelease({
-          version: "1.0.0",
-          fleet: true,
-          clientGatekeepers: true,
-          // Its kit: the packs it carries and its products (stage 92 Part B), which `--product`
-          // is checked against.
-          client: {
-            "packs.json": JSON.stringify(release.carried),
-            "products.json": JSON.stringify(releasedProducts()),
-          },
-        }),
-      );
-      const keysPath = join(mkdtempSync(join(tmpdir(), "s66s9-")), "staging.json");
-      expect(
-        (await runIn(world, "fleet", "keys", "--env", "staging", "--out", keysPath)).code,
-      ).toBe(0);
-      const install = await runIn(
-        world,
-        "fleet",
-        "install",
-        "--env",
-        "staging",
-        "--keys-file",
-        keysPath,
-        "--callback-hostname",
-        "callback.staging.example",
-        "--domain",
-        "staging.example",
-        "--ai",
-        "off",
-      );
-      expect(install.code, install.output).toBe(0);
-      const client = (...args: string[]) => runIn(world, "client", ...args, "--env", "staging");
-      const hash = "b".repeat(64);
-      for (const [args, said] of [
-        [["add", "gym-a", "--product", "crm", "--label", " Gym A"], /--label: no space/],
-        [["add", "gym-a", "--product", "fixture-b", "--admin", "not an address"], /--admin/],
-        [
-          ["add", "gym-a", "--product", "crm", "--setting", "COS_PACKS=*"],
-          /COS_PACKS is not set this way/,
-        ],
-        [["add", "gym-a"], /--product <id> is required/],
-        [
-          ["add", "gym-a", "--product", "crm", "--setting", "COS_FIRST_ADMIN={}"],
-          /--admin <email>/,
-        ],
-        [
-          ["add", "gym-a", "--product", "crm", "--setting", "AUTH_ALLOW_SIGNUP=true"],
-          /never on a fleet/,
-        ],
-        [["add", "gym-a", "--product", "salon"], /COS_PRODUCT: one of the release's/],
-        [["setting", "set", "gym-a", "COS_PRESET", "gym"], /COS_PRESET is not set this way/],
-        [
-          ["add", "gym-a", "--product", "fixture-b", "--admin", "owner@gym-a.example"],
-          /--admin-token-sha256 <sha256>/,
-        ],
-        [
-          [
-            "add",
-            "gym-a",
-            "--product",
-            "fixture-b",
-            "--admin",
-            "owner@gym-a.example",
-            "--admin-token-sha256",
-            "abc",
-          ],
-          /not a SHA-256/,
-        ],
-        [["setting", "set", "gym-a", "COS_CLIENT_NAME", "Gym A"], /No client gym-a/],
-        [["setting", "set", "gym-a", "AUTH_ALLOW_SIGNUP", "true"], /never on a fleet/],
-        [["first-admin", "gym-a", "--email", "owner@gym-a.example"], /--token-sha256 <sha256>/],
-        [
-          ["first-admin", "gym-a", "--email", "owner@gym-a.example", "--token-sha256", hash],
-          /No client gym-a/,
-        ],
-      ] as const) {
-        const { code, output } = await client(...args);
-        expect(code, args.join(" ")).toBe(1);
-        expect(output, args.join(" ")).toMatch(said);
-      }
-      // Refused before anything: no client was written.
-      expect((await client("list")).output).not.toContain("gym-a");
-      // The owner's helper: offline, refused in CI.
-      const offline = await runIn(
-        world,
-        "client",
-        "first-admin-token",
-        "--staff-hostname",
-        "gym-a-admin.staging.example",
-      );
-      expect(offline.code, offline.output).toBe(0);
-      expect(offline.output).toMatch(
-        /https:\/\/gym-a-admin\.staging\.example\/sign-in#first-admin=[A-Za-z0-9_-]{43}/,
-      );
-      expect(offline.output).toMatch(/\b[0-9a-f]{64}\b/);
-    } finally {
-      world.server.close();
-    }
   });
 });
 

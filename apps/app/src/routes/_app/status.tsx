@@ -1,4 +1,4 @@
-// System status: the /api/health report and the hello-world Workflow (stage 0 smoke test).
+// System status: the /api/health report.
 
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -10,15 +10,11 @@ import {
   CardTitle,
 } from "@composable-os/ui/components/card";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useState } from "react";
 import { PageLayout } from "#/components/layout/page-layout";
-import {
-  getHelloWorkflowStatus,
-  getSystemHealth,
-  startHelloWorkflow,
-} from "../../server/system.ts";
+import { getSystemHealth } from "../../server/system.ts";
 
 export const Route = createFileRoute("/_app/status")({
+  staticData: { pageWidth: "narrow" },
   loader: () => getSystemHealth(),
   component: StatusPage,
 });
@@ -34,26 +30,10 @@ function Ok({ ok, label }: { ok: boolean; label: string }) {
 function StatusPage() {
   const health = Route.useLoaderData();
   const router = useRouter();
-  const [workflow, setWorkflow] = useState<string>("not started");
-
-  async function runWorkflow() {
-    setWorkflow("starting");
-    const { id } = await startHelloWorkflow({ data: { name: "smoke test" } });
-    for (let i = 0; i < 60; i++) {
-      const status = await getHelloWorkflowStatus({ data: { id } });
-      setWorkflow(status.status);
-      if (status.status === "complete" || status.status === "errored") {
-        if (status.output) setWorkflow(`complete: ${status.output.greeting}`);
-        return;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-  }
 
   return (
     <PageLayout
       title="System status"
-      width="md"
       actions={
         <Button variant="outline" size="sm" onClick={() => router.invalidate()}>
           Refresh
@@ -108,16 +88,6 @@ function StatusPage() {
             </span>
             <Ok ok={health.publicLimits.ok} label="rate limits" />
           </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Hello Workflow</CardTitle>
-          <CardDescription>Runs cos-runner's hello-world Workflow.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex items-center justify-between gap-4 text-sm">
-          <span data-testid="workflow-status">{workflow}</span>
-          <Button onClick={runWorkflow}>Run workflow</Button>
         </CardContent>
       </Card>
     </PageLayout>

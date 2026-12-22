@@ -1,5 +1,5 @@
 // Routine mail (ADR 0590) on the shipped packs, through a real email-send gatekeeper and the fake
-// Email Service, under the default (Balanced) preset. A member's routine email goes out on its
+// SES, under the default (Balanced) preset. A member's routine email goes out on its
 // own; and every way of getting an email out without a person's approval that is not a shipped
 // pack's own declared email to the record's own people is tried here, and fails:
 //   - as the assistant or an MCP client (a change an AI made, not approved: held for a person);
@@ -13,15 +13,16 @@
 //   - the kind switched off: nothing sent, nothing queued;
 //   - the Cautious preset, and over the daily cap per recipient: held.
 // The deploy floor's review and deny are tested in packages/core/test/routine-mail.test.ts.
-import { env } from "cloudflare:workers";
+
 import { type InvocationContext, prepareRoutineMail } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it, vi } from "vitest";
 import { automationHost } from "../src/automations/host.ts";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import { RunHost } from "../src/executor/host.ts";
 import { routineMailConnection } from "../src/integrations/code.ts";
-import { hostFor } from "../src/integrations/runtime.ts";
+import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { db, run, unique } from "./helpers.ts";
@@ -634,7 +635,8 @@ describe("the switch at send time (F2), and off until turned on (D1)", { timeout
     );
     try {
       const connection = await routineMailConnection(env, "bookings.bookingConfirmed");
-      const outcome = await hostFor(env, connection.connectionId).sendRoutineMail({
+      const outcome = await integrationRuntime(env).sendRoutineMessage?.({
+        connectionId: connection.connectionId,
         id: prepared.toSend[0]?.id as string,
         resource: connection.resource,
       });
@@ -821,11 +823,12 @@ describe("the pack switch when a row is claimed (the second review)", { timeout:
     await run("routineMail.settings.update", { packs: { bookings: false } }, staff());
     try {
       const connection = await routineMailConnection(env, "bookings.bookingConfirmed");
-      const outcome = await hostFor(env, connection.connectionId).sendRoutineMail({
+      const outcome = await integrationRuntime(env).sendRoutineMessage?.({
+        connectionId: connection.connectionId,
         id: prepared.toSend[0]?.id as string,
         resource: connection.resource,
       });
-      expect(outcome.status).toBe("waiting");
+      expect(outcome?.status).toBe("waiting");
       const stored = mailFlags(
         await rawSql.first<{ routine: unknown; ordinary: unknown; pending_action_id: string }>(
           "SELECT routine, ordinary, pending_action_id FROM core_routine_mail WHERE id = ?",

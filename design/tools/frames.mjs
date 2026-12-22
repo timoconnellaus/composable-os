@@ -91,11 +91,12 @@ function drawnPlaces(view) {
 
 /** The frames to check: each with its screen, its page's box and how it is drawn. */
 /**
- * The page widths a screen in design/frames.json may give (`"pageWidth": "fluid"`): the
- * `--page-max` PageLayout sets for that width (packages/ui page-layout.tsx), set on the frame's
- * root as the screen's page sets it in the app. Without one a page header centres to 80rem.
+ * The page widths a screen in design/frames.json may give (`"pageWidth": "wide"`): the three the
+ * app has (docs/screen-standards.md, "Page widths"; ADR 1316), each the `--page-max` PageLayout
+ * sets for it (PAGE_MAX in packages/ui page-layout.tsx), set on the frame's root as the screen's
+ * page sets it in the app. Without one a page header centres to 80rem, the standard width.
  */
-export const PAGE_MAX = { fluid: "100%" };
+export const PAGE_MAX = { wide: "100%", standard: "80rem", narrow: "48rem" };
 
 export function framesToCheck(filter = [], config = JSON.parse(readFileSync(FRAMES, "utf8"))) {
   const out = [];

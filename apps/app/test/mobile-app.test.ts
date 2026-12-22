@@ -3,10 +3,11 @@
 // (templates/client/apps/mobile/src/host.ts) runs here as the app runs it, over HTTP to the host's
 // native sign-in routes (/api/v1/auth/customer/*, ADR 0455) and the surface (/api/v1/*); only the secure store is a test's memory. The
 // screens (App.tsx) and Expo itself are not run here: there is no simulator in this suite.
-import { env } from "cloudflare:workers";
+
 import { createIdentityProvider } from "@composable-os/auth";
 import type { FetchLike } from "@composable-os/client";
 import { inviteCustomer } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   hostSession,

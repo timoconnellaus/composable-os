@@ -456,25 +456,15 @@
 - [web-note-composer](https://docs.composableos.dev/reference/blocks/web-note-composer/): The note composer (stage 56 step 2), for the web: a staff screen writes a note about a Person (and, beside them, a class, a session, a job): it picks a kind, fills the kind's template (or writes the note, for a kind with none) and picks who reads it from the levels the host lists for that kind.
 - [web-sign-in](https://docs.composableos.dev/reference/blocks/web-sign-in/): Sign-in with a code by email, for the web app, built on the web base layer.
 - [The cos command](https://docs.composableos.dev/reference/cli/): Every command of the cos CLI, as its own help gives them.
-- [accounting](https://docs.composableos.dev/reference/gatekeepers/accounting/): The accounting contract every accounting gatekeeper implements: its types, input checks, action descriptions, the shared session, a fake accounting system and the conformance suite.
-- [booking-system](https://docs.composableos.dev/reference/gatekeepers/booking-system/): The read-only booking-system contract every booking-system gatekeeper implements: its types, input checks, the shared session, a fake booking system and the conformance suite.
 - [configurator-ui](https://docs.composableos.dev/reference/gatekeepers/configurator-ui/): The authoring API gatekeeper resource-configurator modules import (type-only stubs from cloudflare-os packages/configurator-ui). The upstream sandbox runtime and frame build are not vendored.
-- [email-send](https://docs.composableos.dev/reference/gatekeepers/email-send/): Gatekeeper Worker that sends email through Cloudflare Email Service, each send an approval-queue action.
-- [email](https://docs.composableos.dev/reference/gatekeepers/email/): Gatekeeper Worker that receives inbound email (Cloudflare Email Routing) and delivers it to hooks. Vendored from cloudflare-os.
-- [google](https://docs.composableos.dev/reference/gatekeepers/google/): Gatekeeper Worker for Google Workspace (Gmail, Calendar, Drive, Docs, Sheets, Slides, Chat, BigQuery). Vendored from cloudflare-os.
+- [email-send](https://docs.composableos.dev/reference/gatekeepers/email-send/): Email sending through Amazon SES: the message rules, the SES transport, the calendar file, the agreement copy and the sender configurator, run as a module of the connections process.
+- [email](https://docs.composableos.dev/reference/gatekeepers/email/): Inbound email: the mailbox rules, the parser and the agent-facing types, run as a module of the connections process (mail arrives through Amazon SES receiving). Vendored from cloudflare-os.
+- [google](https://docs.composableos.dev/reference/gatekeepers/google/): Google Calendar: Google's OAuth and the Calendar API's reads, run as a module of the connections process.
 - [Gatekeepers](https://docs.composableos.dev/reference/gatekeepers/)
-- [interface](https://docs.composableos.dev/reference/gatekeepers/interface/): The Cloudflare OS gatekeeper RPC interface (vendored from workshop-shared/src/gatekeeper.ts).
-- [kit](https://docs.composableos.dev/reference/gatekeepers/kit/): Building blocks for gatekeepers: connect-flow, credential, action, observation, and simulation primitives. Vendored from cloudflare-os. Not a deployable Worker.
-- [mcp](https://docs.composableos.dev/reference/gatekeepers/mcp/): Gatekeeper Worker that connects any MCP server an admin supplies. Vendored from cloudflare-os.
-- [microsoft](https://docs.composableos.dev/reference/gatekeepers/microsoft/): Gatekeeper Worker for Microsoft 365 (SharePoint and OneDrive, Outlook mail, Outlook Calendar). Vendored from cloudflare-os.
-- [observability](https://docs.composableos.dev/reference/gatekeepers/observability/): The structured Worker logger the vendored gatekeepers log through (a subset of cloudflare-os packages/observability).
-- [payments](https://docs.composableos.dev/reference/gatekeepers/payments/): Gatekeeper Worker for payments: opens the provider's hosted checkout, submits refunds as approval-queue actions and delivers verified payment events to a bound hook.
-- [slack-post](https://docs.composableos.dev/reference/gatekeepers/slack-post/): Gatekeeper Worker that posts Slack messages and DMs with a bot token, each post an approval-queue action. Shares the Slack app with the vendored read-only Slack gatekeeper.
-- [slack](https://docs.composableos.dev/reference/gatekeepers/slack/): Gatekeeper Worker for Slack (workspaces, conversations and threads). Vendored from cloudflare-os.
-- [text](https://docs.composableos.dev/reference/gatekeepers/text/): Gatekeeper Worker for text messages: sends the host's routine texts and checking codes through the business's own text provider account, and delivers verified receipts and STOP, START and HELP replies to the host.
-- [webhook](https://docs.composableos.dev/reference/gatekeepers/webhook/): Gatekeeper Worker for inbound webhooks: verifies provider signatures and delivers typed events to a bound hook.
-- [websearch](https://docs.composableos.dev/reference/gatekeepers/websearch/): Gatekeeper Worker for web search through Workers AI's websearch() and AI Gateway. Vendored from cloudflare-os.
-- [zoominfo](https://docs.composableos.dev/reference/gatekeepers/zoominfo/): Gatekeeper Worker for ZoomInfo (GTM API: lookup, search, enrich, Copilot, usage). Vendored from cloudflare-os.
+- [microsoft](https://docs.composableos.dev/reference/gatekeepers/microsoft/): Outlook calendars: Microsoft's sign-in and Microsoft Graph's calendar reads, run as a module of the connections process.
+- [payments](https://docs.composableos.dev/reference/gatekeepers/payments/): Payments through a provider's hosted page: the provider code (Stripe and the fake provider), its routes and guards, run as a module of the connections process.
+- [text](https://docs.composableos.dev/reference/gatekeepers/text/): Text messages through the business's own text provider account: the provider interface, the fake provider, the webhook route and the words' rules, run as a module of the connections process.
+- [webhook](https://docs.composableos.dev/reference/gatekeepers/webhook/): Inbound webhooks: verifies each provider's signature and delivers typed events to the event log, as a module of the connections process.
 - [Glossary](https://docs.composableos.dev/reference/glossary/): The words Composable OS uses, from CONTEXT.md.
 - [a2ui.* operations](https://docs.composableos.dev/reference/operations/a2ui/): The core operations named a2ui.*
 - [access.* operations](https://docs.composableos.dev/reference/operations/access/): The core operations named access.*
@@ -513,7 +503,6 @@
 - [dictation.* operations](https://docs.composableos.dev/reference/operations/dictation/): The core operations named dictation.*
 - [discount.* operations](https://docs.composableos.dev/reference/operations/discount/): The core operations named discount.*
 - [duplicate.* operations](https://docs.composableos.dev/reference/operations/duplicate/): The core operations named duplicate.*
-- [enrichment.* operations](https://docs.composableos.dev/reference/operations/enrichment/): The core operations named enrichment.*
 - [eraseRequest.* operations](https://docs.composableos.dev/reference/operations/eraserequest/): The core operations named eraseRequest.*
 - [erasure.* operations](https://docs.composableos.dev/reference/operations/erasure/): The core operations named erasure.*
 - [export.* operations](https://docs.composableos.dev/reference/operations/export/): The core operations named export.*
@@ -558,6 +547,7 @@
 - [quote.* operations](https://docs.composableos.dev/reference/operations/quote/): The core operations named quote.*
 - [record.* operations](https://docs.composableos.dev/reference/operations/record/): The core operations named record.*
 - [recurring.* operations](https://docs.composableos.dev/reference/operations/recurring/): The core operations named recurring.*
+- [residency.* operations](https://docs.composableos.dev/reference/operations/residency/): The core operations named residency.*
 - [rooms.* operations](https://docs.composableos.dev/reference/operations/rooms/): The core operations named rooms.*
 - [routine.* operations](https://docs.composableos.dev/reference/operations/routine/): The core operations named routine.*
 - [routineMail.* operations](https://docs.composableos.dev/reference/operations/routinemail/): The core operations named routineMail.*

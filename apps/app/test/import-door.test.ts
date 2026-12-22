@@ -4,7 +4,7 @@
 // with no assignment, and its sets, `source: import`) is the example: the shape the pack keeps
 // for it. These were proved through `cos programs import` until that command was removed (ADR
 // 0448, amended 2026-12-09); the door's rules did not change, so they are proved on the door here.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type AutomationDefinition,
@@ -18,6 +18,7 @@ import {
   recordTriggerSource,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import bookings from "../../../packs/bookings/index.ts";

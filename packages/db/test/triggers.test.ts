@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CrmDb } from "../src/handle.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { freshSchema, testPool } from "../testing/postgres.ts";
-import { schemaStatements } from "../testing/postgres-baseline.ts";
+import { baselineStatements, migrationFiles } from "../testing/postgres-baseline.ts";
 import atSwitch from "./sqlite-at-switch.json";
 
 /**
@@ -45,7 +45,11 @@ beforeAll(async () => {
   const fresh = await freshSchema(pool, "triggers");
   drop = fresh.drop;
   db = createPostgresCrmDb({ connection: pool, schema: fresh.schema });
-  await db.batch(schemaStatements().map((statement) => CompiledQuery.raw(statement)));
+  await db.batch(baselineStatements().map((statement) => CompiledQuery.raw(statement)));
+  // The migrations after the baseline, whose guards are tested here too (migration 1910).
+  for (const migration of migrationFiles()) {
+    await db.batch(migration.queries.map((statement) => CompiledQuery.raw(statement)));
+  }
 });
 
 afterAll(async () => {

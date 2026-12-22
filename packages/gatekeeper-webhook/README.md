@@ -1,47 +1,39 @@
 # @composable-os/gatekeeper-webhook
 
-The inbound webhook gatekeeper (Worker `cos-gatekeeper-webhook`). External systems POST events to
-the CRM. This Worker verifies each delivery's signature, refuses the ones that don't verify, shapes
-the rest into typed `WebhookEvent`s and delivers them to the hook the CRM's integration host bound.
-The host stores them as events; Stage 5 turns them into automation triggers
-(`docs/stages/06-integrations.md`, "Inbound webhook gatekeeper", acceptance criterion 5).
+The inbound webhook gatekeeper's own parts: the signature schemes (`src/verify.ts`), the shaping of
+a verified delivery into a typed `WebhookEvent` (`src/shape.ts`), the input guards
+(`src/validate.ts`), the types agents code against (`src/types.d.ts`) and the endpoint's
+configurator spec. Since stage 73 step 3 it is a module of the connections process
+(`apps/runner/src/connections/modules/webhook.ts`, ADR 1310 decision 17), not a Worker: the
+`cos-gatekeeper-webhook` Worker and its `WebhookEndpoint` Durable Object are deleted. External
+systems POST events to the host; the connections process verifies each delivery's signature with
+the endpoint's sealed secret, refuses the ones that do not verify, and stores the rest with their
+id in the client's schema, in one transaction with the job that delivers them to the event log
+(ADR 0113). Stage 5 turns them into automation triggers.
 
-It is auto-provisioned (no connect flow, no credentials) and has no outbound actions.
-
-## Exports
-
-| Export | What it is |
-| --- | --- |
-| `GatekeeperVendor` (also the default export) | The vendor entrypoint. Its `fetch` serves the public delivery route. `describe()` reports `autoProvisionsAccount: true`; `createAccount()` mints a `WebhookAccount`; `connectAccount()` throws. |
-| `WebhookAccount` | The account (`GatekeeperUser`). `getGatekeeperClassFor("webhook://endpoint/<id>")` returns the facet class; `startResourceConfigurator("webhook://endpoint/:endpointId")` returns `{ iframeHtml, ui }`. |
-| `WebhookEndpointGatekeeper` | The per-endpoint gatekeeper facet (Durable Object class, `Gatekeeper<WebhookSession>`). |
-| `WebhookHookController` | The `HookController` the session passes to `bindHook()` (props `{ endpointId }`). |
-| `WebhookEndpoint` | The Durable Object per endpoint (`idFromName(endpointId)`): secret, scheme, counters, recent events, seen ids, the hook's initiator and its delivery queue. |
-| `WebhookVerifier` | The trivial `GatekeeperUserVerifier` (every collaborator may observe). |
-
-The agent-facing types are in [`src/types.d.ts`](src/types.d.ts), served by `getTypeScriptTypes()`.
-The configurator spec module is `@composable-os/gatekeeper-webhook/configurator/endpoint`.
+It is auto-provisioned (no connect flow, no credentials of the provider's) and has no outbound
+actions.
 
 ## Resource
 
 One grantable type, **Webhook endpoint**, URL pattern `webhook://endpoint/:endpointId`. An endpoint
-id is 3 to 64 characters of `[a-z0-9-]`. The suggested binding name is `WEBHOOK`.
+id is 3 to 64 characters of `[a-z0-9-]`. The suggested binding name is `WEBHOOK`. An endpoint is
+configured on the connection's account, then bound; a bound endpoint delivers into the event log.
 
 ## Routes
 
-`POST ${BASE_URL}/in/:endpointId`, served by the default entrypoint's `fetch`. The CRM proxies
-`https://<crm-origin>/gatekeeper/webhook/*` to it, so with `BASE_URL=https://crm.example.com/gatekeeper/webhook`
-the public URL is `https://crm.example.com/gatekeeper/webhook/in/<endpointId>`.
+`POST <origin>/gatekeeper/webhook/in/:endpointId`. The web process passes the request to the
+connections process unchanged (body bytes and headers).
 
 | Answer | When |
 | --- | --- |
-| `200 {"ok":true,"id":"<event id>"}` | Verified and stored (and queued for the hook, if one is enabled). |
+| `200 {"ok":true,"id":"<event id>"}` | Verified and stored, with the job that delivers it. |
 | `200 {"ok":true,"id":"…","duplicate":true}` | Verified, but the delivery id was seen before: acknowledged, not stored or delivered again. |
 | `200 {"challenge":"…"}` | A verified Slack `url_verification` request. Nothing is stored. |
-| `401 {"ok":false,"error":"<reason>"}` | Missing, malformed or wrong signature, or a stale timestamp. Nothing is stored or delivered; the rejection is counted. |
-| `404` | Unknown path, invalid endpoint id, or an endpoint with no secret configured. |
+| `401 {"ok":false,"error":"<reason>"}` | Missing, malformed or wrong signature, or a stale timestamp. Nothing is stored; the rejection is counted. |
+| `404` | Unknown path, invalid endpoint id, or an endpoint not configured and bound. |
 | `405` | Not a POST. |
-| `413` | Body over 256 KB (by `Content-Length` or as streamed). |
+| `413` | Body over 256 KB. |
 
 ## Signature schemes
 
@@ -86,79 +78,43 @@ replaced with a generated one. The kept headers are `content-type`, `user-agent`
 `x-slack-retry-reason`, `x-webhook-event`, `x-webhook-id` and `x-webhook-timestamp`. Signature,
 authorization and cookie headers are never kept.
 
-Each endpoint keeps its last 100 events (for `listEvents`) and the delivery ids of the last 30 days
-(at most 10,000) for replay dedupe.
+Each event is kept in `core_connection_event` under its id (a repeat is not stored again); a
+delivered one is kept for 30 days.
 
 ## The session
 
 ```ts
 interface WebhookSession {
   getEndpoint(): Promise<{ endpointId: string; url: string; scheme: WebhookScheme; configured: boolean }>;
-  subscribe(hook: WebhookEventHook): Promise<void>; // a persistent stub
+  subscribe(hook: WebhookEventHook): Promise<void>; // kept for agents written to it: a bound endpoint already delivers
   listEvents(options?: { limit?: number }): Promise<WebhookEvent[]>; // 1..100, default 20, newest first
-}
-interface WebhookEventHook {
-  receiveEvent(event: WebhookEvent): Promise<void>;
 }
 ```
 
 `listEvents` records an observation first. `getEndpoint` never returns the secret. There is no way
 to set or read the secret from a session.
 
-## Configuring an endpoint (host/UI only)
+## Configuring an endpoint (host and Settings only)
 
-The secret is set only through the configurator capability, which the host gets from
-`account.startResourceConfigurator("webhook://endpoint/:endpointId")` as `ui`:
+The secret is set only through the configurator (`connection.configure`, pattern
+`webhook://endpoint/:endpointId`):
 
-- `ui.configure({ endpointId, scheme, secret? })` →
-  `{ endpointId, scheme, secret, url }`. Without `secret`, one is generated (32 random bytes, hex).
-  The secret is returned this once; reconfiguring rotates it.
-- `ui.status(endpointId)` → `{ endpointId, url, configured, scheme, configuredAt, hookEnabled,
+- `configure({ endpointId, scheme, secret? })` → `{ endpointId, scheme, secret, url }`. Without
+  `secret`, one is generated (32 random bytes, hex). It is sealed with the connections process's
+  key, returned this once, and reconfiguring rotates it.
+- `status(endpointId)` → `{ endpointId, url, configured, scheme, configuredAt, hookEnabled,
   accepted, duplicates, rejected, lastReceivedAt, lastRejectedAt, lastRejectionReason }`. Never
   the secret.
-- `ui.resourceUrl(endpointId)` → `webhook://endpoint/<endpointId>`.
+- `resourceUrl(endpointId)` → `webhook://endpoint/<endpointId>`.
 
-Endpoint ids are global to the deployment: whoever holds the capability can (re)configure any
-endpoint. The secret is never logged.
-
-## How the host binds the hook
-
-1. `const account = await vendor.createAccount()`.
-2. `const { class: cls } = await account.getGatekeeperClassFor("webhook://endpoint/<id>")`, then
-   instantiate it as a facet: `ctx.facets.get(name, () => ({ class: cls }))`.
-3. `const session = await facet.startSession(approvalQueue)`; the agent (or host) calls
-   `session.subscribe(hookStub)`, which calls `approvalQueue.bindHook(controller, hookStub,
-   { title, description })`.
-4. Once a human approves, the host calls `controller.enable(initiator, { workspaceId, gadgetId? })`
-   with its persistent `HookInitiator`. The endpoint DO stores the initiator; `controller.disable()`
-   forgets it and cancels pending deliveries.
-5. For each new verified event, the endpoint DO calls `initiator.startHook()` → `{ callback,
-   approvalQueue }`, records an observation (`Webhook event <type>`) through that queue, then calls
-   `callback.receiveEvent(event)`.
-
-Delivery runs from the DO's alarm through the kit's `HookDeliveryQueue`: a failing hook is retried
-with backoff (1 minute doubling, up to an hour, 8 attempts) and then dropped with a warning that
-quotes nothing from the event.
-
-## Environment
-
-| Variable | Meaning |
-| --- | --- |
-| `BASE_URL` | The public base this Worker is served under, e.g. `https://crm.example.com/gatekeeper/webhook`. Builds the delivery URLs and the route prefix. Empty means `http://localhost:5173/gatekeeper/webhook` (the local dev server). |
-
-Bindings: `WEBHOOK_ENDPOINT` (Durable Object `WebhookEndpoint`). Compatibility flag
-`allow_irrevocable_stub_storage` (the stored initiator). No secrets.
+An endpoint belongs to its connection, in its client's schema. The secret is never logged.
 
 ## Development
 
 ```sh
-pnpm --filter @composable-os/gatekeeper-webhook typecheck   # wrangler types --check + tsc
-pnpm --filter @composable-os/gatekeeper-webhook test        # workerd, @cloudflare/vitest-plugin
-pnpm --filter @composable-os/gatekeeper-webhook build       # wrangler deploy --dry-run
+pnpm --filter @composable-os/gatekeeper-webhook typecheck
+pnpm --filter @composable-os/gatekeeper-webhook test        # the schemes and the shaping, in Node
 ```
 
-The tests run `__tests__/worker.ts`, which re-exports the Worker and adds `TestHost` (a Durable
-Object that plays the integration host through `ctx.facets`) and `TestInitiator`.
-
-No capnweb-validate decorators: the CRM's Vite dev server runs this Worker as an auxiliary worker
-and cannot transform them, so every RPC input is checked by hand (`src/validate.ts`).
+The module's routes, storage and delivery are tested with the runner
+(`apps/runner/test/connections-webhook.test.ts`, `apps/runner/test/integrations.test.ts`).

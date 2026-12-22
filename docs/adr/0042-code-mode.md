@@ -55,3 +55,15 @@ how the script reaches operations, as whom, and within what limits.
   - A per-user rate limit through the `CODE_MODE_RATE_LIMIT` Workers Rate Limiting binding in
     ros-app (10 a minute by default; see docs/deploying.md).
   - Scripts no longer share a queue with extension runs.
+
+## Amended 2026-12-15 (stage 69 step 9, [ADR 1315](1315-pack-and-extension-code-in-lambda-as-built.md))
+- **Where it runs.** In the client's own Lambda function, as throwaway code: the host builds the
+  script as before, the function writes it into a directory of its own, runs it in a new process
+  and deletes it after. `codemode:ops` is answered by the per-run host over the door of the host
+  process that invoked the function, with a token for that run alone.
+- **One script per user at a time** is a lease row in the client's schema
+  (`packages/core/src/code-mode-lease.ts`), expiring on its own after the script's timeout and a
+  margin; `CodeModeGate` is deleted. A second script while one runs answers `concurrency_limit`.
+- **The rate limit per user** is counted in the web process (stage 68 step 9), with the same
+  numbers; `CODE_MODE_RATE_LIMIT` is now that count, not a Workers Rate Limiting binding.
+- **The limits** (30 s, 100 calls, 200 `console` lines, a 256 KB result) are unchanged.

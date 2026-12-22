@@ -4,10 +4,8 @@ How releases are built (ADR 0053, ADR 0160, ADR 0161). Deploying them is `packag
 `packages/create-composable-os`.
 
 - `build-release.ts --version X.Y.Z [--out release-out]` runs `pnpm build`, bundles every Worker
-  exactly as `wrangler deploy` would (`--dry-run --outdir`, the pinned wrangler; cos-runner's main
-  module then minified for whitespace only by `apps/runner/scripts/build.mjs`, ADR 0043 as
-  amended 2026-11-23), collects cos-app's
-  assets and the core migrations, generates the manifest and writes `composable-os-<product>-<v>.tar.gz`,
+  exactly as `wrangler deploy` would (`--dry-run --outdir`, the pinned wrangler), collects the
+  Postgres files, generates the manifest and writes `composable-os-<product>-<v>.tar.gz`,
   `composable-os-<product>-<v>.manifest.json` and `SHA256SUMS`. Two builds of one commit are byte-identical; the release
   workflow builds twice and compares.
 - `--hosts all` (what the release workflow runs) builds every product in `hosts/index.ts`,
@@ -20,14 +18,19 @@ How releases are built (ADR 0053, ADR 0160, ADR 0161). Deploying them is `packag
   names the pinned platform version and this checkout's commit. Without them a release names
   itself: `platform: { version, commit }` is its own version and commit. The kit's `catalog.json`
   is read with the platform's own host and catalogue, whatever the build is for.
-- `--images-pushed` (release.yml passes it when its push job pushed this version's checks image,
-  `push-checks-image.ts`): the manifest names the container images. Without it, cos-checks'
-  entry names none and a fleet runs without the checks sandbox (ADR 1092).
+- `--checks-file <checks.json>` (release.yml passes it from its `checks-image` job, stage 69 step
+  8): the checks image's record (`apps/checks/scripts/build-image.mjs --push --record`), the
+  manifest's `checks`, which a fleet's deploy copies into its ECR repository for its checks
+  function. Without it the release names no checks image and the deploy leaves the function as it is.
+- **No app or runner Worker** since stage 68 (ADR 1310): cos-app and cos-runner run on Node and
+  stage 70 builds and deploys them on AWS. Their `wrangler.test.jsonc` is a test-only config for the
+  parts stages 69 to 97 replace, never read here; `manifest-lib.ts` lists `apps/app` and
+  `apps/runner` as not released. A release's Workers are the gatekeepers and the fleet Workers.
 - `manifest-lib.ts` turns each `wrangler.jsonc` into the manifest (bindings, resources, secrets,
   crons, Durable Object migrations, queue consumers), with placeholders for account values. An
   unknown wrangler key fails the build: decide how installed deployments get it, then extend the
   generator. Remote-only bindings the committed configs leave out (stage 7a's `ai` and
-  `vectorize`) come from a package's `deploy-inputs.json` `features`, tagged with the feature so an
+  `vectorize`, the app's and the runner's until stage 68) come from a package's `deploy-inputs.json` `features`, tagged with the feature so an
   install with `--ai off` skips them.
 - **Golden file:** `test/testdata/golden-manifest.json`. Any change to a Worker's config, a
   `deploy-inputs.json` or the migrations changes it. Review the diff, then regenerate:

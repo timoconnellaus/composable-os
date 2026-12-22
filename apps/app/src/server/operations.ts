@@ -1,4 +1,6 @@
+import { processHeld } from "@composable-os/core/held";
 import type { CrmDb } from "@composable-os/db";
+import type { Bucket } from "@composable-os/db/bucket";
 // The UI adapter for the operations registry (ADR 0003): turns a signed-in Principal plus an
 // operation name and input into a pipeline invocation. Framework-free so it is tested directly in
 // workerd; `call-operation.ts` wraps it in a TanStack Start server function, and `#/lib/operations`
@@ -6,9 +8,9 @@ import type { CrmDb } from "@composable-os/db";
 // with a different actor and origin.
 
 // The screens this build holds, for screens.mine (stage 47).
+import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { buildPreviewFor } from "./build/preview-port.ts";
 import "./built-screens.ts";
-import { waitUntil } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import {
   type AgentJobHost,
@@ -19,10 +21,10 @@ import {
   errorForLog,
   type InvocationContext,
   invokeByName,
+  jobsEventSink,
   OperationError,
   type Origin,
   parseFloor,
-  queueEventSink,
   type RateLimitBinding,
   resolveActingUser,
   type SerializedOperationError,
@@ -31,17 +33,16 @@ import {
 } from "@composable-os/core";
 import { type AiAppEnv, aiContextFor } from "./ai.ts";
 import { approvalExpiryDays } from "./approval-expiry.ts";
-import type { AssistantAgent } from "./assistant/agent.ts";
-import { threadStub } from "./assistant/http.ts";
-import { type AgentJob, jobName } from "./assistant/job.ts";
+import type { AssistantHub } from "./assistant/hub.ts";
+import { agentJobHost } from "./assistant/job-host.ts";
 import { clientKeyOf } from "./client-key.ts";
 import { type DeskEnv, deskHostFor } from "./desk.ts";
 import { hostMailFor } from "./host-mail.ts";
 import { blobStoreFor, integrationRuntimeFor } from "./integrations.ts";
-import { deleteGrantTokens } from "./mcp/handler.ts";
+import { deleteGrantTokens, type McpEnv } from "./mcp/handler.ts";
 import { mediaStoreFor } from "./media.ts";
 import { personCodeKeysEntry } from "./person-codes.ts";
-import { runner } from "./runner.ts";
+import { type RunnerBinding, runner } from "./runner.ts";
 import { updaterRuntimeFor } from "./updater.ts";
 
 export interface OperationsEnv extends AiAppEnv, DeskEnv {
@@ -52,83 +53,56 @@ export interface OperationsEnv extends AiAppEnv, DeskEnv {
   APPROVAL_EXPIRY_DAYS?: string;
   /** The packs the deployment (or the client) has: the runner installs them (ADR 0420). */
   COS_PACKS?: string;
-  /** The OAuth provider's store, so revoking a connected app also deletes its tokens. */
-  OAUTH_KV?: KVNamespace;
-  /** cos-runner: the extension host (ADR 0025). */
-  RUNNER?: Fetcher;
+  /** The runner, in process: the extension host (ADR 0025). */
+  RUNNER?: RunnerBinding;
   /** The automation events queue (ADR 0130): committed changes start automations in cos-runner. */
-  AUTOMATION_EVENTS?: Queue;
   /** Code Mode runs per user (Workers Rate Limiting, ADR 0043). */
   CODE_MODE_RATE_LIMIT?: RateLimitBinding;
-  /** Synced email bodies (R2, ADR 0112). */
-  BLOBS?: R2Bucket;
+  /** Synced email bodies and the media library (the fleet's bucket, ADR 0112). */
+  BLOBS?: Bucket;
   /** Release (stage 8): the installed version, release repository and account (ADR 0164). */
   COS_RELEASE_VERSION?: string;
   COS_RELEASE_REPO?: string;
   COS_ACCOUNT_ID?: string;
   /** Optional scoped token for in-app updates (a secret). */
   COS_UPDATE_TOKEN?: string;
-  /** Each person's assistant thread (ADR 0340): thread.* operations and erase reach it. */
-  ASSISTANT?: DurableObjectNamespace<AssistantAgent>;
-  /** One object per agent (ADR 0344). */
-  AGENT_JOB?: DurableObjectNamespace<AgentJob>;
+  /**
+   * The process's assistant threads (ADR 0340; stage 72 step 3, assistant/hub.ts): thread.*
+   * operations and erase reach a person's thread through them.
+   */
+  ASSISTANT?: AssistantHub;
   /** The host's auth secret: the keys of check-in codes and PINs are derived from it (ADR 0783). */
   BETTER_AUTH_SECRET?: string;
 }
 
-/** The agents' objects as operations see them (ADR 0344). */
-export function agentJobsFor(env: OperationsEnv): AgentJobHost | undefined {
-  const namespace = env.AGENT_JOB;
-  if (!namespace) return undefined;
-  const stub = (jobId: string) => namespace.get(namespace.idFromName(jobName(jobId)));
-  return {
-    async begin(jobId) {
-      await stub(jobId).begin(jobId);
-    },
-    async stop(jobId) {
-      await stub(jobId).stop(jobId);
-    },
-    async wait(jobId, ms) {
-      try {
-        return await stub(jobId).wait(jobId, ms);
-      } catch {
-        // It restarted: it carries on by its alarm, and the card takes over.
-        return false;
-      }
-    },
-    async scrub(jobId, scrub) {
-      await stub(jobId).scrub(jobId, scrub);
-    },
-  };
+/**
+ * Agents as operations see them (ADR 0344): their slices on the client's queue, run by the worker
+ * process (stage 72 step 4, job-host.ts).
+ */
+export function agentJobsFor(env: OperationsEnv): AgentJobHost {
+  return agentJobHost(env.DB, jobScopeOf(env));
 }
 
 /**
- * The assistant threads as operations see them (ADR 0340): each person's AssistantAgent object,
- * for `thread.*` and for an erase to redact (ADR 0019 amendment).
+ * The assistant threads as operations see them (ADR 0340): each person's thread, rows in the
+ * client's schema (assistant/thread.ts, loaded at the first call), for `thread.*` and for an erase
+ * to redact (ADR 0019 amendment).
  */
 export function assistantThreadsFor(env: OperationsEnv): AssistantThreadStore | undefined {
-  const namespace = env.ASSISTANT;
-  if (!namespace) return undefined;
-  const stub = (userId: string) => threadStub(namespace, userId);
+  if (!env.ASSISTANT) return undefined;
+  const threads = async () => {
+    const { assistantThreads } = await import("./assistant/thread.ts");
+    const store = assistantThreads(env);
+    if (!store) throw new Error("The assistant is not available on this deployment");
+    return store;
+  };
   return {
-    async search(userId, query, limit) {
-      return (await stub(userId)).search(userId, query, limit);
-    },
-    async deleteMessage(userId, seq) {
-      return (await stub(userId)).deleteMessage(userId, seq);
-    },
-    async markSeen(userId, seq) {
-      return (await stub(userId)).markSeen(userId, seq);
-    },
-    async postCard(userId, part, via) {
-      return (await stub(userId)).postCard(userId, part, via);
-    },
-    async deliverRoutine(userId, delivery) {
-      return (await stub(userId)).deliverRoutine(userId, delivery);
-    },
-    async scrub(userId, scrub) {
-      await (await stub(userId)).scrub(scrub);
-    },
+    search: async (userId, query, limit) => (await threads()).search(userId, query, limit),
+    deleteMessage: async (userId, seq) => (await threads()).deleteMessage(userId, seq),
+    markSeen: async (userId, seq) => (await threads()).markSeen(userId, seq),
+    postCard: async (userId, part, via) => (await threads()).postCard(userId, part, via),
+    deliverRoutine: async (userId, delivery) => (await threads()).deliverRoutine(userId, delivery),
+    scrub: async (userId, scrub) => (await threads()).scrub(userId, scrub),
   };
 }
 
@@ -144,15 +118,15 @@ export function extensionHostFor(env: OperationsEnv): ExtensionHost | undefined 
 }
 
 /**
- * The automation wiring for an invocation (ADR 0130): committed record changes go to the
- * AUTOMATION_EVENTS queue, and automation.test / run / retry / replay / cancel reach cos-runner.
+ * The automation wiring for an invocation (ADR 0130): a change's record events are jobs in its own
+ * batch (stage 68 step 8), and automation.test / run / retry / replay / cancel reach the runner.
  */
 export function automationWiring(env: OperationsEnv): {
   events?: EventSink;
   automationHost?: AutomationHost;
 } {
   const out: { events?: EventSink; automationHost?: AutomationHost } = {};
-  if (env.AUTOMATION_EVENTS) out.events = queueEventSink(env.AUTOMATION_EVENTS);
+  out.events = jobsEventSink(jobScopeOf(env));
   if (env.RUNNER) {
     const stub = runner({ RUNNER: env.RUNNER });
     out.automationHost = {
@@ -236,17 +210,13 @@ interface ShippedInstall {
 // environment is its own object, and each client's database needs its own install.
 const shippedInstalls = new WeakMap<object, ShippedInstall>();
 
-/** waitUntil inside a request, so the work outlives it; outside one (tests) the promise runs. */
+/** Held by the process, so the work outlives its request and shutdown waits for it. */
 function outlive(work: Promise<unknown>): void {
-  try {
-    waitUntil(work);
-  } catch {
-    // Outside a request: the promise still runs.
-  }
+  processHeld().waitUntil(work);
 }
 
 function startShippedInstall(
-  binding: Fetcher,
+  binding: RunnerBinding,
   key: object,
   packs: string | undefined,
   keepAlive: (work: Promise<unknown>) => void,
@@ -465,10 +435,11 @@ export async function runOperation(
   try {
     const ctx = await staffContext(env, principal, { surface: "ui" }, appOrigin);
     const data = await invokeByName(call.name, call.input, ctx);
-    if (call.name === "connectedApp.revoke" && env.OAUTH_KV) {
-      // Core marks the connection revoked, which already stops it; also delete its tokens.
+    if (call.name === "connectedApp.revoke") {
+      // Core marks the connection revoked, which already stops it; also delete its tokens from
+      // the OAuth provider's store (the client's `core_oauth_kv`).
       const revoked = data as { grantId: string | null; userId: string };
-      await deleteGrantTokens({ ...env, OAUTH_KV: env.OAUTH_KV }, revoked.grantId, revoked.userId);
+      await deleteGrantTokens(env as McpEnv, revoked.grantId, revoked.userId);
     }
     return toWire({ ok: true, data });
   } catch (error) {

@@ -128,8 +128,6 @@ export async function recordInviteAccount(
  * the connection the host's mail goes out from, as the system user (`hostMailCall`).
  */
 export interface HostMail {
-  /** How staff sign in here: by an emailed code (Better Auth) or through Cloudflare Access. */
-  readonly staffSignIn: "code" | "access";
   /** Sends the invite notice, which holds no secret: sent, waiting for review, or not. Never throws. */
   sendStaffInvite(message: {
     to: string;

@@ -116,12 +116,10 @@ export interface ToolCascade {
 
 /**
  * What a tool's run says about live topics (stage 83, ADR 1030): what a live read's handler
- * watched, and the topics the run's own operation calls committed in cos-runner, which the
- * calling Worker announces with its own call.
+ * watched. What its own operation calls changed each announced in its own batch (stage 74).
  */
 export interface RunToolLive {
   watched?: [string, string, string][];
-  changed?: string[];
 }
 
 export type RunToolResult =
@@ -306,7 +304,7 @@ export interface ProducerResult {
   /** What the script returned: an A2UI document, not yet validated. */
   value?: unknown;
   error?: { code: string; message: string };
-  /** The stable id it ran on (`LOADER.get`). */
+  /** The stable key it ran on (the Sandbox port's `get`). */
   workerId?: string;
   durationMs: number;
 }
@@ -402,7 +400,7 @@ export interface ExtensionHost {
    */
   runCode(input: { code: string; caller: CodeCaller }): Promise<CodeResult>;
   /**
-   * Runs a saved A2UI producer as `caller` on a stable worker (`LOADER.get`, ADR 0043): no model,
+   * Runs a saved A2UI producer as `caller` on a stable key (the Sandbox port's `get`, ADR 0043): no model,
    * no network, and only read operations.
    */
   runProducer(input: ProducerRun): Promise<ProducerResult>;

@@ -1,10 +1,10 @@
 // Connecting the fake provider as a person does it: create the connection, walk the fake's consent
 // page and handoff with an address, then complete it (integrations.test.ts checks each step).
-import { exports } from "cloudflare:workers";
+import { env } from "@composable-os/db/testing/env";
+import Runner from "../src/runner.ts";
+import { executionContext } from "./execution-context.ts";
 
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 
 /** Calls an operation as the connection's owner. */
 type Call = (name: string, input: unknown) => Promise<unknown>;

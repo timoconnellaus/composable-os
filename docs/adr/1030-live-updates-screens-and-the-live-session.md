@@ -147,3 +147,14 @@ The owner's interview of 2026-12-09 (stage 83, decisions 13 to 17):
   (stage 65), reloaded when the timetable changes; not from Bookings. There will be no live
   connection to that system.
 
+
+## Note, 2026-12-15: on Postgres, no room
+
+Stage 74 moved live updates onto the Node host (ADR 1310 decision 16). **Decision 1's
+`LiveRoom` Durable Object is gone:** the web process holds the sockets, and a write announces its
+topics with a Postgres `NOTIFY` in its own transaction, heard on each process's one listening
+connection. Decision 2's "the host announces it after commit from `onCommitted`" becomes "in the
+write's transaction, before it commits": Postgres delivers the notice only if it does. The rest
+holds as decided: "changed" and nothing else, topics as declared fields with an id for their
+value, a ticket from a read, and reading again and polling when the socket is down. As built:
+[ADR 1312](1312-live-updates-on-postgres-as-built.md).

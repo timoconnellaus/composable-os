@@ -125,13 +125,13 @@
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-builder/builder-view.tsx#BuilderView",
       "fixture": "apps/screens/previews/frames/programs-builder.tsx",
-      "pageWidth": "fluid"
+      "pageWidth": "wide"
     },
     "programs-class-builder": {
       "file": "design/apps/gym.figcraft",
       "view": "apps/screens/waiting/programs/class-builder.tsx#ClassBuilderScreen",
       "fixture": "apps/screens/waiting/programs/class-builder.fixture.ts",
-      "pageWidth": "fluid"
+      "pageWidth": "wide"
     },
     "programs-class-levels": {
       "file": "design/apps/gym.figcraft",
@@ -242,7 +242,7 @@
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-builder/weeks-view.tsx#WeeksView",
       "fixture": "apps/screens/previews/frames/programs-weeks.tsx",
-      "pageWidth": "fluid"
+      "pageWidth": "wide"
     },
     "rostering-away": {
       "file": "design/apps/trade.figcraft",

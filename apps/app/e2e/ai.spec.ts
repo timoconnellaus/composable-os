@@ -11,13 +11,14 @@ test("Settings → AI lists the model roles and tests one", async ({ page }) => 
   await open(page, "/settings/ai");
   await expect(page.getByRole("heading", { level: 1, name: "AI" })).toBeVisible();
   const role = page.getByTestId("ai-role-summarise");
-  await expect(role.getByTestId("role-model")).toContainText("Workers AI");
+  await expect(role.getByTestId("role-model")).toContainText("Amazon Bedrock");
+  await expect(role.getByTestId("role-route")).toContainText("US");
   await role.getByRole("button", { name: "Test the Summarise role" }).click();
   const result = role.getByTestId("role-test-result");
   await expect(result).toHaveAttribute("data-ok", "true");
   await expect(result).toContainText("OK in");
   await expect(result).toContainText("fake");
-  // Provider keys, usage and semantic search sections render.
+  // Providers, usage and semantic search sections render.
   await expect(page.getByTestId("ai-providers")).toBeVisible();
   await expect(page.getByTestId("ai-usage")).toBeVisible();
   await expect(page.getByTestId("ai-semantic-search")).toBeVisible();

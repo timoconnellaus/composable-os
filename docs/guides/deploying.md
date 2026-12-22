@@ -49,24 +49,28 @@ the steps are in [docs/deploying.md](../deploying.md), "A host of many clients")
   not the CRM: every `cos fleet` and `cos client` command takes `--host composable`, and its
   Workers are `composable-app`, `composable-runner` and so on. A release carries its bundle beside
   the CRM's.
-- `cos fleet keys` makes the deployment's keys file once; `cos fleet install` installs the host,
-  its registry and the operator's Worker; `cos fleet upgrade` takes a release across every client,
-  staging first, after a backup of the database (`--backup-taken`), and creates any resource the
-  release adds before its upload. A client's builder preview copy is a second schema beside its
-  own.
-- `cos client add` gives a client its schema and hostnames with no Worker upload, and the
-  product its required `--product <id>` names (`gym`, `crm`), with any additions (`--add
-  <pack>`): its packs are the product's and the additions, derived at every request; `pause`,
-  `resume`, `secret`, `export`, `import` and `remove` follow it through its life.
-- **Email.** Every fleet gets the email-send gatekeeper from `cos fleet install`, kept by each
-  upgrade; it is the only gatekeeper on a fleet. It needs no secret: it sends through Cloudflare
-  Email Service in the fleet's own account. A client's sign-in mail takes two steps, both the
-  operator's:
-  1. The operator onboards the client's domain to Email Sending in that account, with every record
-     valid. The domain must be exactly the From address's domain: `gym.example` does not cover
-     `hello@mail.gym.example`.
-  2. The operator runs `cos client sender add <id> <domain>`, then `cos client sender verify <id>
-     <domain>`.
+- On AWS (stage 70, being built; [docs/deploying-to-aws.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/deploying-to-aws.md)):
+  `cos fleet install --env <e> --domain <d> --callback-hostname <h>` puts the release on the
+  fleet's box, making the fleet's keys and secrets once in SSM; `cos fleet upgrade --env <e>` takes
+  a newer release across every client: the image, each client's sandbox function, the migrations,
+  the restart, a smoke check through CloudFront. A fleet needs no payments setting.
+  `cos fleet rollback --env <e>` restarts the release before (refused after a breaking
+  migration); `cos fleet status --env <e>` says what runs; `cos fleet check --env <e>` proves the
+  sandbox's boundary from inside the deployed functions and runs the conformance suite through
+  one, PASS or FAIL per item. The Cloudflare fleet commands are gone.
+- `cos client add` gives a client its schema, its own sandbox function and the product its
+  required `--product <id>` names (`gym`, `crm`), with any additions (`--add <pack>`): its packs
+  are the product's and the additions, derived at every request; `pause`, `resume`, `secret`,
+  `export` (to the files bucket) and `remove` follow it through its life. Each reaches the box
+  through SSM. A client's own domain is a CloudFront tenant (`cos client hostname add`).
+- **Email.** Mail goes through SES in the fleet's region. On a fleet whose deployment names its
+  mail domain, `cos client add` gives the client the sender `<id>.<mail domain>`, verified, with no
+  record of its own. For its own domain:
+  1. The operator runs `cos client sender add <id> <domain>`: an SES identity tagged with the
+     fleet, its DKIM and MAIL FROM records printed for the client's DNS. The domain must be exactly
+     the From address's domain: `gym.example` does not cover `hello@mail.gym.example`.
+  2. Once the records are in, `cos client sender verify <id> <domain>` marks it verified when SES
+     has seen them.
 
   Then the client's host sends its own mail from `no-reply@<domain>`, its built-in mail, with no
   connection for the client's admin to set up; nobody can reply to it. Its sign-in codes go out at
@@ -82,7 +86,7 @@ the steps are in [docs/deploying.md](../deploying.md), "A host of many clients")
   ([ADR 0616](../adr/0616-secrets-and-addresses-per-client.md), "Email sending per client").
 - **The first admin.** The owner runs `cos client first-admin-token --staff-hostname <host>` on
   his own machine (refused in CI): it makes a setup token and prints the link and the token's
-  SHA-256. The operator's workflow gets only the hash: `cos client add <id> --admin <email>
+  SHA-256. The command that names the admin gets only the hash: `cos client add <id> --admin <email>
   --admin-token-sha256 <sha256>` (or later `cos client first-admin <id> --email <email>
   --token-sha256 <sha256>`), which prints neither a token, a link nor the address. The owner sends
   the link himself. Only that address, with that link, by password, within 72 hours, makes the

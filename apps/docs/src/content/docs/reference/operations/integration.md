@@ -8,7 +8,7 @@ editUrl: false
 
 ## integration.call
 
-Call a method on a connected gatekeeper's session, e.g. Gmail `searchMessages('from:ada')` or email sending `send({...})`. Find connections and resources with connection.list and the session's TypeScript API with integration.types. Reads are recorded as observations. Side effects (sending, posting) are NOT applied at once: each becomes an outbound action that a person approves in the Approvals inbox (unless an admin let that kind auto-apply), returned in `pending`; until then the gatekeeper simulates it. Cursor results return the first page. For several steps or nested objects (a message's thread, replies), use the Code Mode tool with `import { connect } from "codemode:<gatekeeper>"`.
+Call a method on a connected gatekeeper's session, e.g. a calendar's `listEvents({...})` or email sending `send({...})`. Find connections and resources with connection.list and the session's TypeScript API with integration.types. Reads are recorded as observations. Side effects (sending, posting) are NOT applied at once: each becomes an outbound action that a person approves in the Approvals inbox (unless an admin let that kind auto-apply), returned in `pending`; until then the gatekeeper simulates it. Cursor results return the first page. For several steps or nested objects (a message's thread, replies), use the Code Mode tool with `import { connect } from "codemode:<gatekeeper>"`.
 
 |  |  |
 | --- | --- |
@@ -21,7 +21,7 @@ Call a method on a connected gatekeeper's session, e.g. Gmail `searchMessages('f
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `connectionId` | string (starts_with) | yes | max length 64, pattern `^con_.*` | Connection id (con_…) |
-| `resource` | string | yes | min length 1, max length 200 | Resource key or binding name, e.g. GMAIL |
+| `resource` | string | yes | min length 1, max length 200 | Resource key or binding name, e.g. CALENDAR |
 | `method` | string | yes | pattern `^[a-zA-Z][a-zA-Z0-9]{0,60}$` |   |
 | `args` | array of any |   | at most 10, default `[]` |   |
 
@@ -35,7 +35,7 @@ Call a method on a connected gatekeeper's session, e.g. Gmail `searchMessages('f
 
 ## integration.catalogue
 
-The gatekeepers this CRM ships (Google, Microsoft, Slack, MCP, email, ZoomInfo, web search, inbound webhooks, …): what each does, whether an admin enabled it for this deployment, whether it is deployed, and whether it syncs mail or calendars. Read-only.
+The gatekeepers this CRM ships (Google Calendar, Outlook calendar, inbound and outbound email, inbound webhooks, payments, text messages): what each does, whether an admin enabled it for this deployment, whether this host offers it, and whether it syncs calendars. Read-only.
 
 |  |  |
 | --- | --- |

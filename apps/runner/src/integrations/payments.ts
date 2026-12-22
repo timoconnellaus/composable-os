@@ -4,16 +4,17 @@
 import {
   applyPendingPaymentEvents,
   invoke,
+  jobsEventSink,
   orderExpiryDue,
   type PaymentEventDeps,
   parseFloor,
-  queueEventSink,
   runCoolOffSweep,
   runRefundsDue,
   runUnsettledGuests,
   SYSTEM_USER,
   sweepSubscriptions,
 } from "@composable-os/core";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { appOrigin } from "../notifications/deliver.ts";
 import { integrationRuntime } from "./runtime.ts";
 
@@ -22,7 +23,7 @@ export function paymentEventDeps(env: Env, clock?: () => Date): PaymentEventDeps
   return {
     crm: env.DB,
     integrations: integrationRuntime(env),
-    ...(env.AUTOMATION_EVENTS ? { events: queueEventSink(env.AUTOMATION_EVENTS) } : {}),
+    events: jobsEventSink(jobScopeOf(env)),
     floor: parseFloor(env.APPROVAL_FLOOR),
     appOrigin: appOrigin(env),
     ...(clock ? { clock } : {}),

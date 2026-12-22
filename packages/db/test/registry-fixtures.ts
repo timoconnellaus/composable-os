@@ -2,7 +2,7 @@
 // the registry (stage 66 step 7); these stand in for it. Each test file that imports this has a
 // registry schema of its own in the suite's Postgres database (`registrySchema`), behind the
 // writers' interface (`registry`, `registryStatements`) and as the registry's handle (`registryHandle`).
-import { env } from "cloudflare:workers";
+
 import { afterAll } from "vitest";
 import { CORE_SCHEMA_VERSION } from "../src/migrate.ts";
 import { dropSchema } from "../src/postgres.ts";
@@ -15,6 +15,7 @@ import {
 import { registryStatements } from "../src/postgres-operator.ts";
 import type { RegistrySnapshot } from "../src/registry.ts";
 import type { RegistryStatement, RegistryStatements } from "../src/registry-statements.ts";
+import { env } from "../testing/env.ts";
 import { read } from "../testing/postgres-baseline.ts";
 
 export const connection = hyperdriveConnection(env.HYPERDRIVE);

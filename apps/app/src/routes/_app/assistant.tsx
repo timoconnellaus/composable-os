@@ -1,6 +1,7 @@
 // /assistant (ADR 0030, ADR 0340): the person's one thread on a full page, the same thread the
 // docked sidebar shows. No conversation list and no "new conversation": the chat never resets.
 // "Search this chat" finds anything said in it, and "Jump to" scrolls there.
+import { pageWidthClass } from "@composable-os/ui/components/page-layout";
 import { cn } from "@composable-os/ui/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -19,6 +20,7 @@ import { VoiceStartButton } from "#/components/assistant/voice";
 import { errorMessage } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/assistant")({
+  staticData: { pageWidth: "narrow" },
   // `seq` jumps to a message: a memory line's source link (ADR 0342).
   validateSearch: (search: Record<string, unknown>): { seq?: number } =>
     typeof search.seq === "number" ? { seq: search.seq } : {},
@@ -60,7 +62,7 @@ function AssistantPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="shrink-0 border-b px-4 py-3 md:px-8">
-        <div className="mx-auto max-w-3xl space-y-3">
+        <div className={cn(pageWidthClass("narrow"), "space-y-3")}>
           <div className="flex items-center gap-2">
             <h1 className="flex-1 text-lg font-semibold" data-page-title tabIndex={-1}>
               {name}
@@ -83,7 +85,7 @@ function AssistantPage() {
         className={cn("min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-8", searching && "hidden")}
         data-testid="assistant-scroll"
       >
-        <div className="mx-auto max-w-3xl">
+        <div className={pageWidthClass("narrow")}>
           {thread.items.length === 0 && !thread.running && !thread.loading ? (
             <p className="text-sm text-muted-foreground">
               Ask {name} anything about your records, or to change them. This is one chat that keeps
@@ -107,7 +109,7 @@ function AssistantPage() {
         </div>
       </div>
       <div className="border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-8">
-        <div className="mx-auto max-w-3xl">
+        <div className={pageWidthClass("narrow")}>
           <Composer
             conversation={thread}
             context={assistant.pageContext()}

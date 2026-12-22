@@ -2,9 +2,10 @@
 // 0455): the template's mobile host module signs an invited door-role coach in by code and in the
 // system browser, keeps the staff session apart from the customer's, and the session reaches the
 // role's operations and nothing else over the real HTTP surface. Signing out ends it on the host.
-import { env } from "cloudflare:workers";
+
 import { createIdentityProvider, provideStaffCodes } from "@composable-os/auth";
 import { createClient, type FetchLike, type Tokens } from "@composable-os/client";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type SecureRandom, staffSession } from "../../../templates/client/apps/mobile/src/host.ts";
 import { handleApi } from "../src/server/http/api.ts";

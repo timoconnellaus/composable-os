@@ -12,7 +12,6 @@ import { ruleCode } from "@composable-os/db/errors";
 import { checkGrant } from "@composable-os/sdk";
 import { type Compilable, type CompiledQuery, sql } from "kysely";
 import { ADJUDICATOR_PRINCIPAL } from "./adjudicator/review.ts";
-import type { AiAdmin } from "./ai/admin.ts";
 import type { AiEnv } from "./ai/client.ts";
 import { embeddingQueueStatement, SELF_ENQUEUEING } from "./ai/embedding.ts";
 import type { VectorStore } from "./ai/vectors.ts";
@@ -39,14 +38,8 @@ import { type GrantGuard, outsideSession } from "./assistant/grants.ts";
 import type { AssistantThreadStore } from "./assistant/threads.ts";
 import { allowsAudience, isOpenOutside, OUTSIDE_RISK_CLASSES } from "./audiences.ts";
 import { eventOriginOf, isBulkOperation, recordEventMessages } from "./automations/events.ts";
-import {
-  deliverOutbox,
-  type OutboxEntry,
-  outboxEntries,
-  outboxInserts,
-} from "./automations/outbox.ts";
 import { createTestSimulation, type TestSimulation } from "./automations/simulate.ts";
-import type { AutomationHost, EventSink } from "./automations/types.ts";
+import type { AutomationHost, AutomationQueueMessage, EventSink } from "./automations/types.ts";
 import type { BuildPreview } from "./build/copy.ts";
 import { checkCarriedClock } from "./carried-clock.ts";
 import { clientState, inDatabaseScope } from "./client-scope.ts";
@@ -353,16 +346,14 @@ export interface InvocationContext {
    * evaluated and recorded, writes are dry-run, nothing is written and no events are sent.
    */
   simulate?: TestSimulation;
-  /** Record embeddings (Vectorize, ADR 0154); absent: semantic search is off. */
+  /** Record embeddings (`core_vectors`, ADR 0154, stage 71); absent: semantic search is off. */
   vectors?: VectorStore;
   /**
-   * Set where the automation events consumer embeds committed changes (a Vectorize binding on
-   * cos-runner, ADR 0154 amendment): with `events`, the pipeline then writes no embedding queue
+   * Set where the automation events consumer embeds committed changes (cos-runner with real
+   * models, ADR 0154 amendment): with `events`, the pipeline then writes no embedding queue
    * row, so every write is embedded exactly once, from its event.
    */
   embedViaEvents?: boolean;
-  /** Cloudflare API access for Settings → AI (keys, usage; ADR 0151, 0152). */
-  aiAdmin?: AiAdmin;
   /** The Worker's AI environment, for provider readiness in Settings → AI. */
   aiEnv?: AiEnv;
   /**
@@ -415,7 +406,8 @@ export interface CommitEvent {
   embeddingsQueued: boolean;
   /**
    * The live topics it changed (stage 83, ADR 1030): its records' declared live fields before
-   * and after, and those a tool's run committed in another Worker for it. Empty in test mode.
+   * and after, and those it relayed (a screen's showing). Its batch sent a notice for each (stage
+   * 74). Empty in test mode.
    */
   topics: string[];
 }
@@ -1233,7 +1225,6 @@ async function invokeOnce<O extends AnyOperation>(
     ...(ctx.widgetCache ? { widgetCache: ctx.widgetCache } : {}),
     ...(ctx.updater ? { updater: ctx.updater } : {}),
     ...(ctx.vectors ? { vectors: ctx.vectors } : {}),
-    ...(ctx.aiAdmin ? { aiAdmin: ctx.aiAdmin } : {}),
     ...(ctx.aiEnv ? { aiEnv: ctx.aiEnv } : {}),
     ...(ctx.events && !ctx.simulate ? { events: ctx.events } : {}),
     ...(ctx.automationHost ? { automationHost: ctx.automationHost } : {}),
@@ -1344,7 +1335,6 @@ async function invokeOnce<O extends AnyOperation>(
       ...(ctx.judge ? { judge: ctx.judge } : {}),
       ...(ctx.widgetCache ? { widgetCache: ctx.widgetCache } : {}),
       ...(ctx.vectors ? { vectors: ctx.vectors } : {}),
-      ...(ctx.aiAdmin ? { aiAdmin: ctx.aiAdmin } : {}),
       ...(ctx.aiEnv ? { aiEnv: ctx.aiEnv } : {}),
       ...(ctx.onCommitted ? { onCommitted: ctx.onCommitted } : {}),
       ...(ctx.onQueued ? { onQueued: ctx.onQueued } : {}),
@@ -1678,7 +1668,7 @@ async function invokeOnce<O extends AnyOperation>(
   statements.push(...activities);
   // Records whose text changed must be re-embedded exactly once (ADR 0154 amendment): where the
   // stage 5 events consumer embeds (`embedViaEvents`), it does so from the record events this call
-  // emits and no queue row is written; otherwise (no Vectorize, local dev, tests, scripts) they
+  // emits and no queue row is written; otherwise (no embed role, local dev, tests, scripts) they
   // are queued in this batch for the post-commit drain and the cron.
   // Operations that queue their own embeddings (erase, sync) decide exactly what to queue.
   const embedding =
@@ -1730,9 +1720,9 @@ async function invokeOnce<O extends AnyOperation>(
     );
   }
 
-  // The record changes become automation events (ADR 0130), written to the outbox in this same
-  // batch (ADR 0171) and sent after commit: a failed send is retried by cos-runner's cron.
-  let outbox: OutboxEntry[] = [];
+  // The record changes become automation events (ADR 0130), jobs in this same batch (stage 68
+  // step 8): they exist if and only if the change commits, and the commit's notice wakes the worker.
+  let events: AutomationQueueMessage[] = [];
   if (ctx.events && changes.length) {
     const origin = eventOriginOf({
       actor: ctx.actor,
@@ -1742,12 +1732,16 @@ async function invokeOnce<O extends AnyOperation>(
       auditId,
       bulk: isBulkOperation(op.name, bulkSize),
     });
-    outbox = outboxEntries(recordEventMessages(auditId, now, origin, changes));
-    statements.push(...outboxInserts(ctx.db, outbox, now));
+    events = recordEventMessages(auditId, now, origin, changes);
+    statements.push(...ctx.events.statements(ctx.db, events, now));
   }
   if (op.risk !== "read" && ctx.inBatch) {
     statements.push(...ctx.inBatch({ kind: "applied", output, deferred: Boolean(deferred) }));
   }
+  // The live topics it changed (stage 74, ADR 1310 decision 37): a notice each, in this batch, so
+  // a socket hears of it only once it commits, from whichever process made it.
+  const topics = op.risk === "read" ? [] : announcedTopics(changes, relayed, Boolean(ctx.simulate));
+  if (topics.length && ctx.events?.announce) statements.push(...ctx.events.announce(topics));
 
   if (statements.length) {
     try {
@@ -1776,8 +1770,7 @@ async function invokeOnce<O extends AnyOperation>(
   // Committed: a call an approved action made reports what it made, for that action's bindings.
   ctx.applying?.report(applyingLog);
 
-  const topics = announcedTopics(changes, relayed, Boolean(ctx.simulate));
-  if ((statements.length || topics.length) && ctx.onCommitted) {
+  if (statements.length && ctx.onCommitted) {
     try {
       ctx.onCommitted({
         operation: op.name,
@@ -1790,8 +1783,8 @@ async function invokeOnce<O extends AnyOperation>(
     }
   }
 
-  // Committed: send the events (one send per outbox row, usually one per operation).
-  if (ctx.events && outbox.length) await deliverOutbox(ctx.db, ctx.events, outbox);
+  // Committed: the events' jobs with it.
+  if (events.length) ctx.events?.committed?.(events);
 
   if (deferred) {
     const checked = op.output.safeParse(await runAfterCommit(deferred));
@@ -3036,7 +3029,7 @@ async function invokeOutside<O extends AnyOperation>(
     );
   }
 
-  let outbox: OutboxEntry[] = [];
+  let events: AutomationQueueMessage[] = [];
   if (ctx.events && changes.length) {
     const eventOrigin = eventOriginOf({
       actor,
@@ -3046,12 +3039,15 @@ async function invokeOutside<O extends AnyOperation>(
       auditId,
       bulk: false,
     });
-    outbox = outboxEntries(recordEventMessages(auditId, now, eventOrigin, changes));
-    statements.push(...outboxInserts(ctx.db, outbox, now));
+    events = recordEventMessages(auditId, now, eventOrigin, changes);
+    statements.push(...ctx.events.statements(ctx.db, events, now));
   }
   if (!isRead && ctx.inBatch) {
     statements.push(...ctx.inBatch({ kind: "applied", output, deferred: Boolean(deferred) }));
   }
+  // Its live topics, a notice each in this batch, as on a staff call (stage 74).
+  const topics = isRead ? [] : announcedTopics(changes, relayed, false);
+  if (topics.length && ctx.events?.announce) statements.push(...ctx.events.announce(topics));
 
   if (statements.length) {
     try {
@@ -3072,8 +3068,7 @@ async function invokeOutside<O extends AnyOperation>(
   }
   if (isRead) await countOutsideRead(ctx.db, op, actor, subjectId, now);
 
-  const topics = announcedTopics(changes, relayed, false);
-  if ((statements.length || topics.length) && ctx.onCommitted) {
+  if (statements.length && ctx.onCommitted) {
     try {
       ctx.onCommitted({
         operation: op.name,
@@ -3085,7 +3080,7 @@ async function invokeOutside<O extends AnyOperation>(
       console.error("post-commit hook failed", op.name, errorForLog(error));
     }
   }
-  if (ctx.events && outbox.length) await deliverOutbox(ctx.db, ctx.events, outbox);
+  if (events.length) ctx.events?.committed?.(events);
 
   if (deferred) {
     let late: unknown;

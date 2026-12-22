@@ -31,6 +31,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/checklists")({
+  staticData: { pageWidth: "narrow" },
   component: ChecklistsPage,
 });
 
@@ -85,7 +86,6 @@ function ChecklistsPage() {
   return (
     <PageLayout
       title="Checklists"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="Lists of steps staff tick off, such as a close-down clean or opening up. Give one set days to be done on its own, or pick it on a duty and each of its shifts gets it to tick off."
     >

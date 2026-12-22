@@ -18,7 +18,10 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
 import { useOp } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/settings/plan")({ component: PlanPage });
+export const Route = createFileRoute("/_app/settings/plan")({
+  staticData: { pageWidth: "narrow" },
+  component: PlanPage,
+});
 
 const PLAN_NAMES: Record<string, string> = {
   free: "Free",
@@ -32,7 +35,6 @@ function PlanPage() {
   return (
     <PageLayout
       title="Plan"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="Your plan's limits and how much of them you use."
     >

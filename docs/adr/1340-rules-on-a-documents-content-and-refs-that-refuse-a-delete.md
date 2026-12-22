@@ -209,3 +209,21 @@ The cost: one more read per guarded field of a publishable object, the versions 
 the id, joined to the live record and, through `pinnedBy`, to the live records that run them.
 `apps/runner/test/document-rules.test.ts` holds the proof: a current version, a queued class's
 version and a person's running version each refuse the delete, and history does not.
+
+## Amended 2026-12-23: after the class builder's review
+
+- **Asked before any write.** `record.usedBy { object, id }` (staff, `records:read`) answers the
+  live records that hold one out of the Trash and where: `working`, `current` or `running`. The
+  delete's guard and this read are one function. `phaseDelete` asks it first: when a published
+  version in use names the phase it refuses, writing nothing, with reason `published`, the
+  programs to change and publish again (`publishAgain`) and those whose classes or people run an
+  earlier version (`running`). The phase editor says so in its own words. Before, the tool
+  rewrote every working copy and the person's delete was then refused.
+- **Back from the Trash.** `record.restore` of a record whose document names, by a `refuseDelete`
+  ref, a record put in the Trash meanwhile writes the replacement in, as a restored version does,
+  and with no replacement is refused naming the path. Before, the record came back naming a phase
+  in the Trash, and every later save of it was refused.
+- **Not changed: nothing holds the delete at commit.** A save naming the phase and its delete in
+  the same instant can both pass (Consequences, above). A guard in the delete's batch needs a new
+  kind of `core_write_guard` (a migration) and its words; left for an issue. A scheduled publish
+  whose snapshot names a phase deleted before it goes live is not mapped either.

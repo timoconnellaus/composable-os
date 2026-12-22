@@ -17,7 +17,10 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { same } from "#/lib/draft";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/settings/inbox")({ component: InboxSettingsPage });
+export const Route = createFileRoute("/_app/settings/inbox")({
+  staticData: { pageWidth: "narrow" },
+  component: InboxSettingsPage,
+});
 
 const MAX_CATEGORIES = 50;
 
@@ -28,7 +31,6 @@ function InboxSettingsPage() {
   return (
     <PageLayout
       title="Inbox"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="How the shared inbox files its conversations."
     >

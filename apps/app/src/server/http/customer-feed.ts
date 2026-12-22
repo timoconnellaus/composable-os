@@ -6,8 +6,8 @@
 //
 // The token in the address is the only credential (a bearer secret): 32 random bytes, which the
 // host keeps only as a hash (`core_customer_feed`), made by the customer's own
-// `me.calendarFeed.rotate`. The path sits under the HTTP surface's `/api/v1/*`, which Cloudflare
-// Access bypasses (src/server/access-layout.ts): a calendar app cannot sign in. It is served here,
+// `me.calendarFeed.rotate`. The path sits under the HTTP surface's `/api/v1/*`: a calendar
+// app cannot sign in. It is served here,
 // before the surface, through the shared feed module (calendar-feed.ts): every path under
 // `/api/v1/me/feed/` is answered there, a token that opens nothing gets the surface's own 404,
 // limited per client address (`CUSTOMER_FEED_ADDRESS_RATE_LIMIT`) and per token

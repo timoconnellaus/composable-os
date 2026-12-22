@@ -76,40 +76,6 @@ import {
 import { installAll, movePlatformVersions, staleInstalls } from "./platform-versions.ts";
 import { locateState } from "./postgres-deployment.ts";
 
-/** The web app's routes that reach the host: the template's, unless product.ts says others. */
-export function hostRoutes(product?: Pick<ClientProductDefinition, "web">): string[] {
-  return [
-    product?.web?.routes?.signIn ?? "/auth/",
-    product?.web?.routes?.operations ?? "/api/v1/op/",
-  ];
-}
-
-/**
- * The edge rule worth adding for a web app open to the public (ADR 0415, ADR 0421, ADR 0940), as a
- * step to do. The host limits calls itself, per visitor and per caller; this stops floods before
- * they reach the Workers, at a level a shared network does not reach. It names only the routes that
- * reach the host (the sign-in route and the operation route), so on a site with its own API it
- * does not throttle the site's own routes for everyone behind one address.
- */
-export function edgeRuleStep(
-  product?: Pick<ClientProductDefinition, "web"> & { packs?: readonly string[] },
-): string {
-  const expression = [
-    ...hostRoutes(product).map((route) => `starts_with(http.request.uri.path, "${route}")`),
-    // With Forms, the form page the site forwards to the host (stage 29, ADR 0728): a form's own
-    // page and a personal link's, which post to the host as the operation route does.
-    ...(product?.packs?.includes("forms")
-      ? ['starts_with(http.request.uri.path, "/f/")', 'http.request.uri.path eq "/form"']
-      : []),
-  ].join(" or ");
-  return `The host limits calls from the web app itself, per visitor (ADR 0940). Against floods, also
-add a rate limiting rule on the web app's zone (Security > WAF > Rate limiting rules): calls over
-the binding do not pass the host's zone. It names only the routes that reach the host (web.routes in
-product.ts), so the site's own pages and API are not limited by it:
-  Expression:  (${expression})
-  Counting:    IP (ip.src), 300 requests per 10 seconds; action Block for 10 seconds`;
-}
-
 /** Where the client kit's files are inside it. */
 const KIT = { template: "template/", skills: "skills/", blocks: "blocks/", contract: "contract/" };
 
@@ -652,7 +618,7 @@ export async function create(argv: string[], flags: Flags, deps: Deps): Promise<
   io.out(
     `Created ${values.label} in ${target}: ${files.size} files and ${skills} skills from ${release.label} ${version}.`,
   );
-  io.out(`\nNext:\n  cd ${target}\n  pnpm install\n  pnpm cos deploy\n\n${edgeRuleStep(product)}`);
+  io.out(`\nNext:\n  cd ${target}\n  pnpm install\n  pnpm cos deploy`);
   return 0;
 }
 
@@ -831,17 +797,6 @@ export async function init(flags: Flags, deps: Deps): Promise<number> {
             worker: existingName ?? `${id}-web`,
             clientDir,
             deploy: "own" as const,
-            // The routes the site serves to reach the host: what the edge rule names.
-            ...(str(flags, "sign-in-route") || str(flags, "operation-route")
-              ? {
-                  routes: {
-                    ...(str(flags, "sign-in-route") ? { signIn: str(flags, "sign-in-route") } : {}),
-                    ...(str(flags, "operation-route")
-                      ? { operations: str(flags, "operation-route") }
-                      : {}),
-                  },
-                }
-              : {}),
           },
         }
       : {}),
@@ -1010,7 +965,7 @@ export const product = defineClientProduct(${JSON.stringify(product, null, 2)});
       io.out("\nNot changed. Apply the diffs above by hand, or run cos init again with --yes.");
     }
   }
-  io.out(`\nNext: pnpm install, then pnpm cos deploy.\n\n${edgeRuleStep(product)}`);
+  io.out("\nNext: pnpm install, then pnpm cos deploy.");
   return 0;
 }
 
@@ -1647,7 +1602,6 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
   io.out(
     `\nThe host's staff admin${envLabel}: ${hostWorker}'s address (printed above); open /setup there to create the first admin. Then a human admin, in Settings → Users, chooses the host's mail connection and turns on "Send sign-in codes without review" for it: until then sign-in by code (customers and staff) answers that it is not set up. cos deploy does not do this step.`,
   );
-  io.out(`\n${edgeRuleStep(product)}`);
   return 0;
 }
 

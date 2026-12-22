@@ -1,8 +1,7 @@
 // What a deployment installs as shipped (stage 24, ADR 0422): the packs its product lists
 // (COS_PACKS) and the org's own extensions, pinned by hash in BLOBS (COS_ORG_EXTENSIONS).
 
-import { createExecutionContext } from "cloudflare:test";
-import { env } from "cloudflare:workers";
+import { env } from "@composable-os/db/testing/env";
 import { productById } from "@composable-os/products/built";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -16,6 +15,7 @@ import {
 } from "../src/extensions/shipped-list.ts";
 import { PRODUCT_PACKS, SHIPPED_EXTENSIONS } from "../src/generated/shipped.ts";
 import Runner from "../src/runner.ts";
+import { executionContext } from "./execution-context.ts";
 
 /** The fixture product's packs: the fixture host's default product. */
 const FIXTURE_PACKS = productById("fixture")?.packs ?? [];
@@ -128,13 +128,13 @@ describe("the packs a deployment installs", () => {
 
   it("the runner's ping fails with it, so /api/health is degraded, and logs it", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    const runner = new Runner(createExecutionContext(), { ...env, COS_PACKS: "tickets" } as Env);
+    const runner = new Runner(executionContext(), { ...env, COS_PACKS: "tickets" } as Env);
     await expect(runner.ping()).rejects.toThrow(/COS_PACKS names the pack tickets/);
     expect(errors.mock.calls.flat().join("\n")).toMatch(
       /cos-runner: COS_PACKS names the pack tickets/,
     );
     errors.mockRestore();
-    const fine = new Runner(createExecutionContext(), { ...env, COS_PACKS: "ticketing" } as Env);
+    const fine = new Runner(executionContext(), { ...env, COS_PACKS: "ticketing" } as Env);
     await expect(fine.ping()).resolves.toMatchObject({ ok: true });
   });
 });

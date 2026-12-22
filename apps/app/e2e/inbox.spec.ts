@@ -58,6 +58,8 @@ test("two staff work one conversation: take it, see who has it, file it, note it
     await dialog.getByLabel("Title").fill(savedTitle);
     await dialog.getByLabel("Words").fill("Hi ");
     await dialog.getByRole("button", { name: "Their first name" }).click();
+    // The box puts the caret after the name on the next frame: type once it has.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
     await dialog.getByLabel("Words").press("End");
     await dialog.getByLabel("Words").pressSequentially(", of course: which class suits you?");
     await dialog.getByLabel("Shared with everyone on the inbox").check();

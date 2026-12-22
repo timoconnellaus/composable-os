@@ -465,6 +465,8 @@ here.
    Cloudflare engine, `apps/operator` and the Cloudflare install test deleted.
 5. **The client commands over SSM;** rollback, status; additive and breaking migrations and the
    lint.
+   (2026-12-15: `cos client add` and `remove` also create and delete the client's own sandbox
+   function, its role and log group; stage 69 decision 13, issue #920.)
 6. **The module, complete** (private): every part of the table above, its tests against the schema,
    the credentials unit, the backup units, alarms. Staging goes up: acceptance 3, 4, 5, 9, 10.
 7. **Client domains:** the tenant per domain, `cos client hostname add`, the front rules in the web
@@ -509,22 +511,112 @@ Steps 2 and 3 can run side by side; 6 after 1 and 3; 7 after 4.
 Spec agreed (2026-12-14). Each build step changes its own
 line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: stage 68, the owner's AWS account — Spike in the owner's account (private)
+- **Step 1** — built — commit d5efc8ae0 — Spike in the owner's account (private)
+  Run 2026-12-15, in part (`docs/research/box-spike.md`): it answered the VPC origin to a box with
+  its own public address (works, one per fleet on one instance), wal-g's archive lag (0.5 s after a
+  switch, under 60 s quiet), isolation on the shared box, one SSM command deploying both fleets
+  (43 s) and the month's cost (about US$25 on a t4g.small). Not answered: memory with both fleets
+  (the placeholders did not hold their size; measured again with the real image after step 2) and
+  a CloudFront distribution tenant for a client domain (no domain given). The step stays "not
+  built" until both are.
+  2026-12-15, the rest, on staging: **a client domain as a tenant works**, with two changes to
+  the engine. CloudFront refuses to make a tenant with a CloudFront-validated certificate until
+  the domain's CNAME points at the connection group's routing endpoint ("Could not verify Domain
+  Name ownership"), so `hostname add` now records the hostname and prints its records, and
+  `verify` makes the tenant once the CNAME is in place. CloudFront then issued the certificate
+  within minutes, but served the domain only once the tenant named it (a handshake failure until
+  then), so `verify` now puts the issued certificate on the tenant. A throwaway name on
+  `composableos.dev` answered `/api/health` and `/sign-in` through its own certificate 30 s after.
+  **Memory with the real image:** one fleet with one client idle takes about 780 MiB of the
+  t4g.small's 1.8 GiB (web 157, worker 147, connections 133, Postgres 208 MiB), so two fleets
+  take about 1.45 GiB; the box now has 2 GiB of swap (the module, swappiness 10). Measure again
+  under the gym's real use.
 
-- **Step 2** — not built — needs: stage 68, stage 69 — The image and the sandbox package in the release
+- **Step 2** — built — commit e7ec2fa52 — The image and the sandbox package in the release. `apps/app/Dockerfile` (Node 24 slim by digest, no RUN step, the built app copied in, `USER node`) and `node/cos.mjs` (roles web, worker, connections, all, and `operator <command>`); the operator process (`apps/app/src/node/operator.ts`: prepare, preflight, migrate, clients, op, over a pool, the operator Worker's code) with its tests on a real Postgres; `scripts/release/build-image.ts` (docker buildx for linux/arm64, `rewrite-timestamp` and the commit's time, so two builds give one digest; pushed only with `--push`, else an OCI layout); the manifest's `image`, `sandbox`, `checks` and `contract` fields, checked by `deployableProblems`; the sandbox package found where a workspace package declares `"cos": { "sandboxPackage": … }` (stage 69's seam), carried in the bundle as `sandbox/sandbox.zip` and verified by size and hash; `cos release build --image … [--push-image]` in a product repository; release.yml's `host-image` job (the fixture host's image to GHCR, a second unpushed build compared). Also: the AWS client reads a `credential_process` file (COS_AWS_CREDENTIALS_FILE) and re-reads it before expiry; `CloudFront-Viewer-Address` is read without its port. Deviations: (1) the sandbox zip travels inside the release's tarball, not as a separate asset; (2) the app is built outside Docker and copied in (a product repository's files are outside the image's context); (3) the web process measured about 200 MiB idle, one container; the two-fleet memory measure is still step 1's.
 
-- **Step 3** — not built — needs: step 1 — The contract: the document, the schema, the parameter's reader
+- **Step 3** — built — commit b6ecb5d1a — The contract: the document, the schema, the parameter's reader. `docs/deploying-to-aws.md` (contract 1: the parameter's fields, the fixed places, the box, the deployer's and the host's permissions, what `cos` says when it is wrong); `packages/release/src/deployment-contract.ts`: the contract in zod, `parseDeployment` and `readDeployment` (every problem listed at once, each naming the field; a number lower than the release's lowest lists the change for each number between; a newer number's extra fields ignored, an unknown field refused up to the number known; the secrets path and token under `/<name>/`, the ports apart, the buckets apart, the region the one read in), `ssmParameterSource` (GetParameter signed with `@composable-os/aws`, no SDK) and the fixed names (`/<name>/release`, `/srv/cos/<name>/`, the credentials file, `/<name>/secret/postgres`); `packages/release/deployment-contract.schema.json`, generated from it (`pnpm --filter @composable-os/release contract-schema`, a test holds them equal) and written into each release by `build-release.ts`, listed in `SHA256SUMS` and once in a merged release (`merge.ts` refuses two parts whose copies differ). Built before step 1 is complete: the spike's answers it needed (VPC origin, one SSM command, the hop limit) are in. Deviations: (1) the spec's "connections port" is not in the parameter: stage 73 runs the connections process on a Unix socket in a volume `cos` makes, with no port; (2) added what the spec's list leaves out and `cos` needs: the box's private address and the web and worker processes' sandbox door ports (stage 69: the module opens them to the sandbox security group, and a run is told its door's address); (3) the checks ECR repository is named without its registry, so no account id is written; (4) contract 1 describes the shape with every switch off; a switch that changes what `cos` does adds its fields under a later number; (5) the release's manifest `contract` field is step 2's: `readDeployment` takes the lowest number as `lowest`, and step 4 passes the manifest's.
 
-- **Step 4** — not built — needs: step 2, step 3 — The AWS engine; the install test on a box in CI; the Cloudflare engine and the operator's Worker deleted
+- **Step 4** — in progress — branch `aws/70-engine` — The AWS engine; the install test on a box in CI; the Cloudflare engine and the operator's Worker deleted
+  Built (commits 2604cca34, 97d86be4d): contract 2, aligned with the module (2026-12-15): one sandbox function per client (`sandbox.functionPrefix`, `subnetIds`, `roleArn`), `cloudfront.fleet` and `cloudfront.clients`, the image in the fleet's ECR repository, no token; it changes contract 1's fields once, before any fleet ran on it. `packages/release/src/aws/`: locate, preflight (the record, the secrets by name, the box, the operator's preflight), the image copied to ECR and pulled by digest, the settings written on the box (secrets read there, never in a command), every client's sandbox function given the package and published (the network always sent with a configuration change), the checks image and function, migrate (one client's failure named, the others go on), units and restart on `cos-<name>` as uid 1000 with `awslogs`, the smoke check through CloudFront on the callback hostname, `/<name>/release` with the one before; `cos fleet install` makes the fleet's secrets once and writes `/<name>/settings`. Nothing requires a payments setting (a test installs with none). The install test on a box (`scripts/box-install-test.mjs`, release.yml's smoke job), written, not yet run in CI. Left: deleting the Cloudflare fleet engine, `apps/operator` and the Cloudflare install test (the Cloudflare commands take `--cloudflare` meanwhile: `cos client`, fleet-operate and the staging check still use them until step 5); a run of the box test in CI; an upgrade N to N+1 with a migration in that test (it upgrades `--again`).
+  2026-12-15 (branch `aws/70-clients`, commit 39e2979fb): the Cloudflare fleet path deleted. `cos fleet` and `cos client` are AWS only (no `--cloudflare`, no `cos fleet keys`); `apps/operator`, the Cloudflare fleet engine in `create-composable-os` (update, forced failure, gatekeepers, the operator's stream and client), `fleet-operate.yml`, `fleet-staging-check.yml` and their scripts and tests are gone; the release reads the wrangler version from `apps/checks`. Left: a run of the box test in CI and its upgrade with a migration. Deviations: (1) `install-test.yml`, the single-client Cloudflare install test, stays: it tests `cos deploy` of one client's own host on Workers, which is not the fleet engine; (2) `packages/release` keeps its Cloudflare fleet branches (`fleet.ts`, `deploy.ts`, `provision.ts`, `install.ts`, `postgres.ts`) for now: they sit inside the single-client Workers deploy that `cos deploy` still runs, and nothing reaches the fleet part; they go with that deploy.
 
-- **Step 5** — not built — needs: step 4 — The client commands over SSM; rollback, status; additive and breaking migrations
+- **Step 5** — built — commit 79c2c8a85; commit cc86c8b6c; commit fe08f6b40; commit 40ea75274; commit d52d9b697 — The client commands over SSM; rollback, status; additive and breaking migrations
+  The operator process in the host image serves the client commands on the box: each registry statement goes through one SSM command to `<name>-operator-session` (a container started by the first call, a Unix socket, gone after 60 s idle), answers packed with zlib on a `COS-RESULT-Z` line; migrations travel as the marker `release` and the box reads its own release's files. `cos client add` (`--product`), `list`, `remove`, `setting`, `secret set`, `pause`, `resume`, `sender add|verify|remove`, `hostname add|verify|remove` on AWS (`withAwsContext`: the fleet opened, the running release verified, the registry over SSM). `add` makes the client's sandbox function `<functionPrefix>-<client>` from the release's `sandbox/sandbox.zip` (nodejs24.x, `index.handler`, arm64, 1024 MB, the sandbox role, always the VPC config), its log group `/aws/lambda/<fn>` kept 30 days, publishes a version, records it in `/<name>/release` and rewrites `COS_SANDBOX_VERSIONS` (worker and web restart); `remove` deletes the function and the log group. `apps/sandbox`'s build zips `dist/function` deterministically into `dist/sandbox.zip` and declares it (`cos.sandboxPackage`), so a release carries it. `cos fleet rollback` (asks for the fleet's name, or `--yes`) restarts the release before with its sandbox versions and refuses across a breaking migration; `cos fleet status` lists the release, the units, each client's sandbox version and the newest backup. A migration with the line `-- cos: breaking` stops the processes before it runs, and the release record names it; `scripts/check-migrations.mjs` (in `pnpm lint`) refuses a drop, a rename or a tightened constraint without that line from migration 1791 on. Contract 3 adds `mail: { domain } | null` (the fleet's mail domain); the release still deploys to contract 2 (`RELEASE_CONTRACT` 2), where `client add` says no sender is made. Exports go to the files bucket under `exports/`. Deviations: (1) one SSM command per registry statement, so `client add` takes minutes; batching is a later change; (2) `cos client export --out` and `cos client import` are refused on AWS (the file would sit on the box); export to the bucket works; (3) the sandbox function's memory and timeout (1024 MB, 300 s) are placeholders until stage 69's measure (the account caps Lambda at 3008 MB); (4) the box test does not yet add a client.
 
-- **Step 6** — not built — needs: step 1, step 3, stage 92 step 5 — The module, complete (private); staging up on AWS
+- **Step 6** — in progress — branch `aws-infra` — The module, complete (private, in `Composable-OS/products`); staging up on AWS
+  2026-12-15: the module is written in `Composable-OS/products` (`infra/aws/`: `bootstrap`, the box
+  stack, the fleet stack with `envs/staging` and `envs/live`, `modules/deployment-parameter`), with
+  offline checks (`infra/aws/test/run.sh`: fmt, validate, `tofu test` with mock providers, the
+  parameter against `deployment-contract.schema.json`, shellcheck, a scan for account ids and
+  secrets). Applied: the state bucket and the box stack (the box up, its setup association
+  succeeded). The fleet stacks wait on steps 2 and 4 (the image and the engine). Run from the
+  owner's machine with his login, not the private repository's CI, so stage 92 step 5 does not
+  hold it. Deviations: no SNS topic in us-east-1 (the organisation's policy refuses SNS there), so
+  CloudFront's alarms carry no action; a backup role per fleet apart from the host's; the box
+  writes `/<name>/secret/postgres` once at first start; nothing about Stripe is required (the
+  owner, 2026-12-15). Contract 2 (step 4) adds what decision 13 of stage 69 and the two
+  CloudFront distributions need. Staging is up on AWS (2026-12-15): `cos fleet install --env
+  staging` of a local trial release (0.1.99-beta.1, its image built on the owner's machine into a
+  local registry and copied to the fleet's ECR by the engine) answers
+  `https://callback.staging.composableos.app/api/health` through CloudFront; the Cloudflare
+  staging fleet's `callback.staging` and `ghetto-admin.staging` custom domains were removed for it
+  (stage 97, the owner's approval). Also refused by the organisation's policy: CloudWatch alarms in
+  us-east-1, so the CloudFront alarm is off. Memory with one fleet idle (step 1's open question,
+  in part): web, worker and connections about 143 MiB each, Postgres 50 MiB, 817 MiB used of the
+  t4g.small's 1.8 GiB with no swap. Two fleets fit idle; measure again under load before live.
+  2026-12-15, later: staging runs 0.1.99-beta.3 (the connections process no longer starts the
+  sandbox it has no door for) with its first client, `gym` (`cos client add gym --product gym`: its
+  schema, its sandbox function at version 1, its sender `gym.staging.composableos.dev` verified,
+  `gym-admin` and `gym-preview` answering through the fleet distribution's wildcard). Acceptance 4:
+  `tofu plan` of the box and the staging fleet shows no change (the DNS Firewall's wildcard is
+  written `*.`, as AWS keeps it). Acceptance 5: `cos fleet upgrade --again` with a request loop
+  through CloudFront every 0.25 s saw one gap of about 2.3 s (four 504s). Acceptance 9: no SSH key,
+  metadata hop limit 1, ports 22, 80, 443, 5433, 8080 to 8092 and 9000 closed from outside; 8081
+  open to the CloudFront origin's security group only, the doors to the sandbox's only.
+  Acceptance 3 in part: `scripts/smoke-deployment.mjs` passes on `gym-admin.staging`; the
+  Playwright sign-in journey waits for the gym's first account (the owner's link). Acceptance 10
+  waits for the live fleet (stage 97).
 
-- **Step 7** — not built — needs: step 4, step 6 — Client domains: tenants, `cos client hostname add`, the front rules in the web process
+- **Step 7** — built — commit fe08f6b40 — Client domains: tenants, `cos client hostname add`, the front rules in the web process
+  `cos client hostname add <client> <domain>` on AWS makes a CloudFront distribution tenant on the clients distribution (`cloudfront.clients`), tagged with the fleet, its certificate CloudFront-managed (validated by CloudFront once the CNAME points at it), and prints the CNAME to the connection group's routing endpoint and the `_cos-client` TXT; `verify` marks it active once the tenant is enabled and its certificate issued; `remove` disables and deletes the tenant. A tenant of another fleet, or one AWS refuses to show, is refused. The tenant's id is kept where the Cloudflare custom hostname's was (`customHostnameId`). A fleet with `cloudfront.clients` null refuses client domains and says so. The front rules already ran in the web process (`apps/app/src/server/entry.ts`, `frontFetch` for `web` surfaces) and `apps/front` was already gone before this step. Deviations: (1) hostnames under the fleet's own domains need no tenant (the fleet distribution's wildcard serves them), so `attach` and `detach` of those do nothing; (2) built against the fake only: the first real tenant is the owner's to make on staging.
 
 - **Step 8** — superseded — by stage 69 step 8 (ADR 1310 decision 26) — The builder's checks off Cloudflare Containers
 
-- **Step 9** — not built — needs: step 6 — Backups and the restore drill (private)
+- **Step 9** — built — commit aaf3ddf — Backups and the restore drill (private)
+  In `Composable-OS/products` (branch `aws-infra`): `infra/aws/RESTORE.md` (restoring a fleet on its
+  box, when the box is gone, one client's schema, the drill) and `infra/aws/scripts/restore.sh`
+  (the backup role assumed, the fleet's Postgres image built, the newest base backup before the
+  target fetched, the WAL replayed to it, promoted). Drilled 2026-12-15 on staging: a marker row
+  before a named second and one 20 s after; a fresh t4g.small with the box's profile restored to the
+  second in about 2 min 15 s from launch (34 s to answer SSM, 70 s to install Docker, 23 s for wal-g
+  and the image, 4 s to fetch the base backup, 3 s to replay 1 h 12 min of WAL); all 327 tables'
+  row counts matched the source, the marker held the first row only, `c_gym` at its 13th
+  migration; the nightly dump restored into an empty Postgres with `pg_restore --exit-on-error`.
+  The script, run again on the box itself, took 16 s. Deviation: the target is named to the second
+  and rounded up past the last commit to keep (a target cut to the whole second stopped before a
+  commit 0.29 s into it), so "a named minute" is "a named second".
 
-- **Step 10** — not built — needs: step 5, step 7, step 9 — Docs, the skill and the site
+- **Step 10** — built — commit 330c41bf4 — Docs, the skill and the site
+  `docs/deploying-to-aws.md` is now the fleet's page, not only the contract: "A fleet on AWS" (the
+  box: one t4g.small for both fleets, about 780 MiB a fleet idle, 2 GiB of swap; CloudFront in
+  front; the sandbox; the commands `cos fleet install|upgrade|rollback|status|check` and `cos client
+  add|remove|hostname|sender|export`), "Client domains" (the CNAME first, then `verify` makes the
+  CloudFront tenant and puts the issued certificate on it) and "Backups and restore" (wal-g, base
+  backups and WAL 14 days, dumps 30 days; the private repository's runbook; about 2¼ minutes onto a
+  fresh box, 16 s on the box). `docs/deploying.md`: the banner says the fleet runs on AWS and the
+  single-client Cloudflare install and `cos deploy` are going (stage 97 step 4); its many-clients
+  section is rewritten for AWS, keeping what still holds (products and packs, settings, the first
+  day without the workflow, mail on SES) and dropping the keys file, the operator's Worker,
+  Cloudflare for SaaS, cos-front, Stream and `--backup-taken`. `docs/architecture.md` (On AWS: the
+  box, the deploy, clients, the boundary, backups; the operator's commands; hostnames and the
+  front rules; the Cloudflare engine marked going) and `CONTEXT.md` (Target, Box, Fleet deployment,
+  Fleet backups, Fleet's domain, Client's own domain, Front rules; the Operator's Worker marked
+  deleted) say the same; the docs site's glossary is regenerated. The `start-client-app` skill
+  opens with the two paths: a client on the fleet (`cos client add`, `hostname add` and `verify`)
+  and the Cloudflare `cos deploy`, going. The site's developer section no longer offers `cos
+  deploy` or names Cloudflare (SITE.md row 9 says why); the site builds and its three checks pass
+  on both pages. Deviations: (1) the AI section's claim that `cos fleet install --model-roles` sets
+  every client's roles was not true on AWS and now says `cos fleet` sets none; (2) the Cloudflare
+  single-client sections of `docs/deploying.md` (installing, updates, where data is stored) stay as
+  written under the banner, for stage 97 step 4 to delete with the code; (3) the glossary
+  regenerated here also carries stage 69 step 9's new terms.

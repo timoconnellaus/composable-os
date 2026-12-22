@@ -1,14 +1,12 @@
 // A routine's run (ADR 0343). A routine has no extension code, so its Workflow does two things:
 //
 //   checks ─► plain gates, then Jev gates, before any model call
-//   deliver ─► one message on ROUTINE_DELIVERY for cos-app, which owns the person's thread
+//   deliver ─► one `routine-delivery` job in the client's queue, for the person's assistant thread
 //
-// cos-runner cannot reach the AssistantAgent directly: cos-app already binds to cos-runner, and a
-// binding back would make the first deploy of either Worker fail. A queue has no such order, and
-// retries a delivery that fails. The message holds ids only: nothing about a person sits in the
-// queue. The checks stay in the run's `report`, where the why panel and an erase find them.
+// The job holds ids only: nothing about a person sits in the queue. The worker process posts it
+// into the person's thread (the app's job kinds, stage 72 step 3). The checks stay in the run's
+// `report`, where the why panel and an erase find them.
 import {
-  errorForLog,
   judgeUsageStatement,
   loadTriggerRecord,
   parseDefinition,
@@ -17,13 +15,13 @@ import {
   type RoutineRunReport,
   runRoutineChecks,
 } from "@composable-os/core";
+import { enqueue, ROUTINE_DELIVERY_RULES } from "@composable-os/core/queue";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { runnerJudge } from "../extensions/ai.ts";
 import type { AutomationRunParams } from "./dispatch.ts";
 import { PermanentStepError, type RunEnv } from "./run.ts";
 
-export interface RoutineRunEnv extends RunEnv {
-  ROUTINE_DELIVERY?: Queue<RoutineDeliveryMessage>;
-}
+export type RoutineRunEnv = RunEnv;
 
 export const isRoutineRun = (params: AutomationRunParams) =>
   params.extensionId === ROUTINE_EXTENSION;
@@ -79,29 +77,24 @@ export async function checkRoutineRun(
   return { deliver: result.pass, ...(result.reason ? { reason: result.reason } : {}) };
 }
 
-/** Step `deliver`: hands the message to cos-app. A repeat is harmless: delivery is per run. */
+/** Step `deliver`: a `routine-delivery` job. A repeat is harmless: delivery is per run. */
 export async function queueRoutineDelivery(
   env: RoutineRunEnv,
   params: AutomationRunParams,
 ): Promise<void> {
-  if (!env.ROUTINE_DELIVERY) {
-    throw new PermanentStepError("no_delivery", "This deployment has no delivery queue");
-  }
   const row = await env.DB.query
     .selectFrom("core_routine")
     .select(["id", "owner_user_id"])
     .where("automation_id", "=", params.automationId)
     .executeTakeFirst();
   if (!row) return;
-  try {
-    await env.ROUTINE_DELIVERY.send({
-      v: 1,
-      routineId: row.id,
-      runId: params.runId,
-      userId: row.owner_user_id,
-    });
-  } catch (error) {
-    console.error("routine delivery could not be queued", errorForLog(error));
-    throw error;
-  }
+  const message: RoutineDeliveryMessage = {
+    v: 1,
+    routineId: row.id,
+    runId: params.runId,
+    userId: row.owner_user_id,
+  };
+  await enqueue(env.DB, [{ kind: ROUTINE_DELIVERY_RULES.name, payload: message }], {
+    clientId: jobScopeOf(env),
+  });
 }

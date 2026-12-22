@@ -194,6 +194,17 @@ amended 2026-12-22).
 - **Decided (the owner, 2026-12-22):** a signed-in member may list the active weekly classes' ids
   and session numbers (`my.list` of `bookings.series`), and nothing else of them. Fine as built.
 
+## The class builder's review (2026-12-23)
+
+- Deleting a phase from the screen: `phaseDelete` now asks the host (`record.usedBy`) before it
+  writes anything, and refuses while a published version in use names the phase, naming the
+  programs to publish again and those still running an earlier version; the phase editor has its
+  own words for it (finding 1).
+- A program back from the Trash names its deleted phase's replacement, or stays in the Trash
+  naming the path (finding 3). A scheduled publish naming a deleted phase is not covered.
+- `readWith` is checked at install against the object it joins (finding 6).
+- Left: a guard at commit for the phase's delete (finding 4) needs a migration; ADR 1340 says so.
+
 ## For the security review before merge
 
 Two changes loosen or leave open a rule, and the review must pass each:

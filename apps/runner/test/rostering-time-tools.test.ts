@@ -10,7 +10,7 @@
 // or amount reaches the audit log.
 //
 // Clocks: a tool's own calls read the real clock, so shifts and entries are placed from now.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type ExtensionHost,
@@ -18,6 +18,7 @@ import {
   newId,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { atLocal } from "./at-local.ts";

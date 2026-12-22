@@ -41,6 +41,7 @@ import { formatDate } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/assistant-memory")({
+  staticData: { pageWidth: "narrow" },
   component: AssistantMemoryPage,
 });
 
@@ -72,7 +73,6 @@ function AssistantMemoryPage() {
   return (
     <PageLayout
       title="What your assistant remembers"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="Your assistant saves these as you chat, and reads them in every reply. Facts about customers stay on their records, not here."
     >

@@ -21,7 +21,9 @@ import {
   ItemGroup,
   ItemTitle,
 } from "@composable-os/ui/components/item";
+import { pageWidthClass } from "@composable-os/ui/components/page-layout";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { cn } from "@composable-os/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { SearchIcon, UsersIcon } from "lucide-react";
 import { useDeferredValue, useState } from "react";
@@ -35,7 +37,7 @@ export function CoachMemberFinder() {
   const text = useDeferredValue(query.trim());
   const found = useOp("person.find", { query: text }, { enabled: text.length >= 2 });
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-4 px-4 py-6 sm:px-6">
+    <div className={cn(pageWidthClass("narrow"), "grid gap-4 px-4 py-6 sm:px-6")}>
       <h1 className="text-xl font-semibold" data-page-title tabIndex={-1}>
         Members
       </h1>
@@ -124,7 +126,7 @@ export function CoachPersonBasics({ id }: { id: string }) {
   const coming = person.bookings.filter((b) => !b.at || Date.parse(b.at) >= now);
   const past = person.bookings.filter((b) => b.at && Date.parse(b.at) < now);
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-6 sm:px-6">
+    <div className={cn(pageWidthClass("narrow"), "grid gap-6 px-4 py-6 sm:px-6")}>
       <header className="grid gap-1">
         <h1 className="text-xl font-semibold" data-page-title tabIndex={-1}>
           {person.name ?? person.email ?? "No name"}

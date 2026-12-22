@@ -1,7 +1,8 @@
 // The context a signed-in person's call runs with (src/server/operations.ts `staffContext`).
-import { env } from "cloudflare:workers";
+
 import type { Principal } from "@composable-os/auth";
 import { DEFAULT_APPROVAL_EXPIRY_DAYS } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { staffContext } from "../src/server/operations.ts";
 

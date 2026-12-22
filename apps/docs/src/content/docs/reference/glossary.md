@@ -142,17 +142,103 @@ _Avoid_: tenant, instance (except "Cloudflare OS instance" when quoting upstream
 ### Target
 
 Where a deployment runs. There is one: **AWS** (ADR 1310, 2026-12-14): a Node host on an EC2 box
-with Postgres beside it, S3 for files and a Lambda function as the sandbox. Until stage 97 is
-built, the fleet still runs on Cloudflare as built (Workers, Neon), frozen at its release. ADR 1100's
+with Postgres beside it, S3 for files and a Lambda function as the sandbox. The staging fleet runs
+there since stage 70; the Cloudflare fleets (Workers, Neon), frozen at their release, are shut
+down by stage 97, and the single-client install on Cloudflare goes with stage 97 step 4. ADR 1100's
 second target is reversed. Operations, packs and extensions never ask where they run.
 _Avoid_: platform (that is Composable OS), cloud, backend, provider (a provider is a model's or a
 payment's)
 
+### Box
+
+(stage 70, ADR 1310)
+
+The one EC2 instance a fleet's processes run on, a t4g.small in Sydney with 2 GiB of swap,
+staging's and live's side by side, each fleet on its own Docker network `cos-<name>` with its own
+Postgres. `cos` reaches it only through SSM Run Command; only CloudFront reaches each fleet's web
+port. Its infrastructure is the private repository's module, which tells `cos` what it made in
+the **deployment contract** (`/<name>/deployment`).
+_Avoid_: server, instance (in prose), VM
+
+### Operator process
+
+(stage 70 step 4)
+
+The host image run on the box (`operator prepare|preflight|migrate|clients|op`), the only
+process that writes the registry and makes or changes a client's schema, in place of the
+operator's Worker of the Cloudflare fleet. For `cos client` it runs in a session container that takes one statement
+per SSM command and ends after a minute idle.
+_Avoid_: migration job, operator Worker (the Cloudflare one)
+
 ### Host
 
-The trusted Workers of one deployment: the app Worker (staff UI, `/mcp`, the operations registry
-and approval pipeline and, from stage 23, the HTTP surface), the runner Worker and the gatekeeper
-Workers. Client apps and extension code reach it only through operations.
+The trusted code of one deployment: the app (staff UI, `/mcp`, the operations registry and
+approval pipeline and, from stage 23, the HTTP surface), the runner and the gatekeepers. Client
+apps and extension code reach it only through operations. Since stage 68 (ADR 1311) it is one Node
+image run as **processes** by **role**, with the runner called in process; before, it was the app
+Worker, the runner Worker and the gatekeeper Workers, and the gatekeepers stay Workers until stage
+73.
+
+### Role
+
+(of a process; stage 68, ADR 1311)
+
+What one process of the host runs, from `COS_ROLE`: `web` (HTTP: pages, the API, `/mcp`, a
+client's own web domain), `worker` (the **schedules**, the **jobs** and the **workflow engine**) or
+`all` (both, for local development and the tests). `connections` is reserved for stage 73. Both
+roles hold the runner's code and call it as a function.
+_Avoid_: service, server (for one role), Worker (for the Node host)
+
+### Job
+
+(the queue's; stage 68, ADR 1311)
+
+A row in `core_jobs` in the client's own schema: background work of one kind (`automation-event`,
+`routine-delivery`, `workflow-slice`), with its payload, due time, attempts, claim and state
+(waiting, done or **dead**). It is enqueued in the batch of the change that causes it, so it exists
+exactly when that change committed; the `worker` claims it, runs it, and retries it by its kind's
+rules. A job that fails its last retry is **dead**: kept 30 days with its last error, shown to the
+operator, run by nobody. A **one-off wake-up** is a job with a key: setting it again replaces it.
+Not the Jobs pack's **Job** (a piece of trade work) or an assistant's **job** (an agent).
+_Avoid_: message, task, queue item
+
+### Schedule
+
+and **firing** (stage 68, ADR 1311)
+
+A schedule is an entry in the host's list in code (a name, a cron expression in UTC, a handler):
+the runner's minute tick, the app's ten-minute steps and its daily maintenance. Each minute the
+`worker` fires what is due for each client it serves; a firing is the row keyed by schedule and
+minute that keeps it from running twice. "The minute cron" in older text is the minute schedule.
+_Avoid_: cron trigger (that was Cloudflare's)
+
+### Notice
+
+(stage 68, ADR 1311)
+
+A Postgres `NOTIFY` a process sends and another hears on its one listening connection: a hint with
+an id as its payload, never the data, delivered only if the transaction that sent it commits. A
+commit that enqueued jobs sends one on `cos_jobs` naming its **job scope**; the minute tick catches
+up anything a lost notice missed.
+_Avoid_: event (that is an automation's), message
+
+### Job scope
+
+(stage 68, ADR 1311)
+
+The schema a job is in, as the `worker` names it: a client's id, `single` for a single-client
+deployment, or `<scope>~draft` for a builder's draft over its preview copy. A scope that is not
+served (paused, moving, behind) runs nothing; its jobs wait.
+
+### Workflow engine
+
+(stage 68, ADR 1311)
+
+The host's own durable runs over three tables in the client's schema: an instance, its named
+steps' stored outcomes, and the events sent to it. `run` is replayed from the top in **slices**
+(jobs), each step's outcome returned on replay, so a step that finished runs once; a sleep or a
+wait ends the slice and sets a wake-up. `AutomationWorkflow` runs on it, in the shape it had on
+Cloudflare Workflows.
 
 ### Org
 
@@ -570,20 +656,72 @@ _Avoid_: package (that means a pnpm workspace package), plugin, app
 
 ### Extension workspace
 
-The `@cloudflare/computer` Workspace (Durable Object filesystem + git) that holds runtime extension
-source and the build cache. A commit is a version, approval reviews a diff, and rollback is a
-revert. It runs no code: the executor does.
+Extension source as rows in the client's schema (stage 68 step 3, migration 1750): versions (a
+version is a set of files with a message and an author), one working copy per extension, and the
+build and summary caches. Approval reviews a diff, and rollback reinstalls an earlier version. It
+runs no code: the executor does. Before stage 68 it was an `@cloudflare/computer` Durable Object
+with a git repository per extension.
 
 ### Executor
 
-What runs extension code, from cos-runner's stateless entrypoint (and from Workflow steps in stage
-5). Each run gets a Dynamic Worker from `LOADER.get` with a **stable loader id**, and its context
-arrives as RPC arguments.
+What runs extension code, from the runner (and from workflow steps). Each run gets its code from
+the **Sandbox port**'s `get` with a **stable loader id**, and its context arrives as arguments.
 _Avoid_: sandbox host (for the DO)
+
+### Sandbox port
+
+and **local sandbox** (stages 68 and 69, ADR 1311)
+
+Where pack, extension and Code Mode code runs (`SANDBOX`, `@composable-os/db/sandbox`), in the
+Worker Loader's shape: code by a stable key, throwaway code, and the type checker.
+`@composable-os/sandbox` implements it: a deployment's is each client's own Lambda function (the
+**sandbox function**, `<prefix>-<client>`), whose runs call back on the host process's **door**
+with a token for that run alone; the local sandbox runs the same entry in child processes on a
+developer's machine, allowed only in development and tests and never a boundary. Every run of
+client code is a fresh process, so no run sees what another left.
+
+### Sandbox function
+
+(stage 69, ADR 1315)
+
+A client's own Lambda function on a fleet, `<functionPrefix>-<client>`, where its pack code,
+extension code, saved producers and Code Mode scripts run, a new process per run. It sits in the
+sandbox subnets with no route out and no name resolution, and reaches only its fleet's doors.
+`cos client add` makes it and `cos client remove` deletes it; `cos fleet upgrade` publishes a new
+version of each client's. One per client is the isolation: no other client's run is sent to it.
+_Avoid_: lambda (in prose), worker, tenant function
+
+### Door
+
+(stage 69, ADR 1315)
+
+The second listener of a host process that runs code (web and worker), on the box's private
+address, the only place a sandbox function or the checks function can reach. It answers a key's
+code, a run's host calls and a check run's files and answer, and only for the token of a run in
+progress in that process; the token ends with the run.
+_Avoid_: callback, proxy, gateway
+
+### Checks function
+
+(stage 69 step 8, ADR 1315)
+
+A fleet's Lambda function built from the checks image, where a business's extension tests and the
+screen lint run: one invocation per check run, in the sandbox subnets, exiting after each. See
+**Checks sandbox**.
+
+### Boundary check
+
+(`cos fleet check`, stage 69 step 7)
+
+The proof, on a deployed fleet, of the sandbox's security statement: from inside a client's
+sandbox function and the checks function nothing is reachable but the door, the door answers only
+the run's own token, the host role can invoke only its own fleet's functions and change none, and
+the conformance suite gives its recorded results. Run after an install, an upgrade, a new client
+or a change to the module's network or roles.
 
 ### Stable loader id
 
-The deterministic Worker Loader id of code that runs more than once. For a tool it hashes the
+The deterministic sandbox key (the Worker Loader's id before stage 68) of code that runs more than once. For a tool it hashes the
 extension id, commit, host-module set, SDK and runtime hash, contract version and compatibility
 settings. The same inputs always mean the same code. Only throwaway code (Code Mode scripts) runs
 without one, through `load()`.
@@ -626,9 +764,8 @@ operator.
 
 The full-screen page (`/build`) where a business's owner and admins (`extensions:manage`) change
 how their app is designed (its screens; later its records, menu and words) by talking to the
-**builder**: one `BuilderAgent` Durable Object per
-business (named `build` in the client's namer), one chat its admins share, one turn at a time, on
-model role `build`. The frame draws the Build link, so no product's menu can remove it. Running the business (prices,
+**builder**: one chat per business, kept as rows in its schema (stage 72 step 3, ADR 1313), that
+its admins share, one turn at a time, on model role `build`. The frame draws the Build link, so no product's menu can remove it. Running the business (prices,
 settings, records, automations) is not the builder's: that is the app's screens and the Assistant.
 _Avoid_: designer, studio, setup (Setup is the first-visit wizard)
 
@@ -954,7 +1091,8 @@ _Avoid_: daily summary, newsletter
 
 An admin rule that posts a short message with a link to a Slack channel when a record of an object
 is created, updated, deleted or has a field change (e.g. deal won → #sales); activities are never
-routed.
+routed. Dormant since stage 73 step 9 deleted the Slack gatekeepers (ADR 1310 decision 29): with no
+Slack connection there is nothing to post through, and the same holds for a person's Slack choice.
 
 ### Escalation
 
@@ -968,29 +1106,51 @@ A `codemode:*` import that extension code can call, backed by trusted host code.
 
 ### Gatekeeper
 
-A Worker that mediates all access to one external service. It handles OAuth accounts, exposes a
-capability API per resource, journals actions and simulates pending ones. The term and interface
-come from Cloudflare OS.
-_Avoid_: connector, integration (when you mean the Worker)
+The code that mediates all access to one external service: a module of the **connections
+process**, on our own gatekeeper interface (stage 73, ADR 1314). It handles the account (OAuth or
+a key), exposes a capability API per resource, journals actions and answers the provider's
+requests. The term comes from Cloudflare OS, whose gatekeepers were Workers. The ones that ship:
+Google Calendar, Outlook calendar, inbound and outbound email, inbound webhooks, payments, text
+messages, and the fake provider in development.
+_Avoid_: connector, integration (when you mean the code)
 
 ### Integration
 
-The user-facing name for a connected gatekeeper ("Gmail integration").
+The user-facing name for a connected gatekeeper ("Google Calendar integration").
 
 ### Connection
 
 One connected gatekeeper account: **personal** (a user's own; only that user's actors may use it)
-or **org** (set up by an admin, e.g. a shared inbox or the company Slack; everyone's actors use it).
-It has an owner, a sharing level, a status (connecting, active, expired, error, disconnected) and
-its bound **resources** (a mailbox, a calendar, a Drive folder, a Slack workspace, a webhook
-endpoint), each served by one gatekeeper facet. Settings → Platform → Integrations manages them.
+or **org** (set up by an admin, e.g. a shared inbox or the business's payments; everyone's actors
+use it). It has an owner, a sharing level, a status (connecting, active, expired, error,
+disconnected) and its bound **resources** (a mailbox, a calendar, a webhook endpoint), each served
+by its gatekeeper. Settings → Platform → Integrations manages them.
 _Avoid_: connected app (that is an MCP client), account (the provider's side)
 
 ### Integration host
 
-The Durable Object in cos-runner, one per connection, that implements the Workshop side of the
-gatekeeper interface: it owns the connection's account, facets and hooks, runs the connect handoff,
-decides outbound actions and observations, and runs sync. The database only mirrors its state for the UI.
+The Durable Object in cos-runner, one per connection, that implemented the Workshop side of the
+gatekeeper interface until stage 73 step 9 deleted it: the **connections process** took its place
+(ADR 1314). The connections process's per-connection part (`ConnectionHost`) does what it did: owns
+the connection's account and hooks, runs the connect handoff, decides outbound actions and
+observations, and runs sync.
+
+### Connections process
+
+The process on the box that alone holds the key to connections' credentials (`CONNECTIONS_KEY`) and
+so alone calls providers with them (ADR 1310 decision 17). Web and worker reach it with a local call
+over a Unix socket; it keeps each connection's state, sealed credentials, action journal and inbound
+events as rows in the client's schema, takes one Postgres advisory lock per connection for each
+call, and runs each gatekeeper as a module of our own interface, not a Worker. A provider's request
+at `/gatekeeper/<vendor>/*` passes through web to it unchanged.
+_Avoid_: connections service, integration worker
+
+### Received mail
+
+Mail sent to a mailbox at the deployment's own domain (`<name>@<domain>`, the `email` gatekeeper):
+Amazon SES receives it into the deployment's bucket, and the connections process hands it to the
+host's ingest as a synced mailbox's mail (stage 73 step 6). Only on a host of one business.
+_Avoid_: email routing (that was Cloudflare's), inbound hook
 
 ### Sharing level
 
@@ -1001,21 +1161,23 @@ marked **private** afterwards (only its owner sees it).
 
 ### Outbound action
 
-A side effect a gatekeeper submits (send an email, post to Slack, spend ZoomInfo credits). It is
-gated as risk `outbound` by its **action kind** (`email.send`, `slack.post`); under Balanced it
+A side effect a gatekeeper submits (send an email, send a text, refund a payment). It is
+gated as risk `outbound` by its **action kind** (`email.send`, `payments.refund`); under Balanced it
 waits in the Approvals inbox unless the gatekeeper marks the kind auto-approvable and an admin
 enabled it. Approving it makes the gatekeeper apply it, in order per resource.
 _Avoid_: operation (an outbound action is not in the registry)
 
 ### Accounting contract
 
-The typed session every accounting gatekeeper serves (`AccountingSession`, in
-`packages/gatekeeper-accounting`, ADR 0880): read the books' accounts, tax rates, lock date and
+The typed session an accounting gatekeeper served (`AccountingSession`, ADR 0880). No gatekeeper
+serves it since stage 73 step 9 deleted the package and its fake books (ADR 1310 decision 29), so
+**accounting sync** is dormant: no books can be chosen. A later product that needs it ports it from
+git history. It was: read the books' accounts, tax rates, lock date and
 contacts; post a contact, a summary, a transfer, an invoice, a credit note, a payment or a refund,
 each with the host's **reference** (`cos:…`) so it is found again and never written twice; void
 only a document the host posted, always approved by a person. No delete, no edit of a posted
-entry. Each accounting system is its own gatekeeper Worker that passes the contract's
-**conformance suite**; the fake books (`accounting-fake`) are for development and tests only.
+entry. Each accounting system was its own gatekeeper that passed the contract's **conformance
+suite**; the fake books (`accounting-fake`) were for development and tests only.
 The connection is **the host's alone** (ADR 0881): only the host's own call (`callAsHost`,
 purpose `accounting`) reaches it, never a person, an AI, Code Mode or an extension
 (`accounting_host_only`).
@@ -1049,15 +1211,16 @@ _Avoid_: queue (the automation events' outbox is **Outbox**), job, sync log
 
 ### Booking system contract
 
-The typed session every booking-system gatekeeper serves (`BookingSystemSession`, in
-`packages/gatekeeper-booking-system`, ADR 0920): read the site, its people, membership types,
+The typed session a booking system's data is read through (`BookingSystemSession`, in
+`packages/booking-system`, ADR 0920): read the site, its people, membership types,
 memberships and passes, class types, classes, bookings, staff, one person's past visits, and the
 hints the system sent. Read only: no write of any kind and no outbound action, so nothing is
 journalled or approved. Every answer is copied into the contract's shape, so nothing else about a
-person leaves the gatekeeper. It is served from **loaded files** (the **file source**: a people
-file and optionally a timetable a business exported, mapped by column and dry run first) or, for a
-system read through its API, by a gatekeeper Worker; each passes the contract's **conformance
-suite**. The fake booking system (`booking-system-fake`) is for development and tests only.
+person leaves it. It is served from **loaded files** (the **file source**: a people file and
+optionally a timetable a business exported, mapped by column and dry run first), which passes the
+contract's **conformance suite**. No gatekeeper serves it since stage 73 step 9 deleted the
+booking-system gatekeeper and its fake (ADR 1310 decision 29): a system read through its API would
+be a gatekeeper of the connections process again.
 _Avoid_: connector, sync adapter, import
 
 ### Booking system
@@ -1146,9 +1309,9 @@ into `webhook` and `syncEvent` triggers and marks them consumed.
 
 (automation events)
 
-Where an operation's automation events are written in the same batch as its change, sent to the
-queue after commit and deleted; cos-runner's cron retries any that are left, so a failed send
-never loses an event.
+Where an operation's automation events were written in the same batch as its change, sent to the
+queue after commit and deleted (ADR 0171). Since stage 68 the events are **jobs** in that batch,
+and the outbox table is gone (migration 1758).
 
 ### Principal
 
@@ -1162,8 +1325,8 @@ _Avoid_: user (when you mean the caller of a request), session
 
 ### Identity adapter
 
-The deploy-time choice of how a Principal is resolved: `better-auth` (default) or
-`cloudflare-access`, selected by `IDENTITY_PROVIDER`. Implements `IdentityProvider`.
+The deploy-time choice of how a Principal is resolved: `better-auth`, the only one since stage 71
+deleted `cloudflare-access`, selected by `IDENTITY_PROVIDER`. Implements `IdentityProvider`.
 
 ### Assistant
 
@@ -1177,8 +1340,9 @@ _Avoid_: Claude, chatbot, copilot
 
 ### Thread
 
-A person's one chat with their assistant, which never resets: an `AssistantAgent` Durable Object
-named `user:<userId>` plus one `core_assistant_thread` row. A **turn** is one message and
+A person's one chat with their assistant, which never resets: rows in the client's schema (its
+messages, turns and small values, stage 72 step 3, ADR 1313), one writer at a time by the thread's
+lock, plus one `core_assistant_thread` row. A **turn** is one message and
 everything the assistant did to answer it. Older messages stay searchable (`thread.search`). "Your
 chat" in the UI (ADR 0340).
 _Avoid_: conversation (stage 7b had many per person; there is now one), session
@@ -1226,8 +1390,8 @@ _Avoid_: note (that is on a record), fact
 
 ### Agent
 
-Longer work the assistant hands off so the chat can carry on: an `AgentJob` Durable Object, a
-**job** in code, with a brief, records by id, the memory read at start and a **grant**. **Awaited**:
+Longer work the assistant hands off so the chat can carry on: a **job** in code, run a slice at
+a time by the worker process, with a brief, records by id, the memory read at start and a **grant**. **Awaited**:
 the reply waits for it, with no card, until a time limit. **Background**: a progress card, results
 later. It stages what needs review and never asks; a person can stop it, not chat with it (ADR
 0344).
@@ -1262,8 +1426,8 @@ _Avoid_: reminder, alert, task
 
 ### Agent (UI) / job (code)
 
-Longer work the assistant hands off: an `AgentJob` Durable Object named `job:<jobId>`, awaited or in
-the background, with a brief, the records, read-only memory and a **grant**. It stages changes for
+Longer work the assistant hands off: a job's row and its slices on the client's queue (keyed by
+the job's id), awaited or in the background, with a brief, the records, read-only memory and a **grant**. It stages changes for
 review and never chats. "Agents" in the UI; `job` in code and storage (ADR 0344). A CRM **Task** is
 a to-do on a record, and a **job change** is a person's new employer: both unrelated.
 _Avoid_: task, subagent (in UI copy), worker
@@ -1307,15 +1471,22 @@ provider + model in the model registry. Code asks for a role, never a model.
 
 The core table (`packages/core/src/ai/roles.ts`) that resolves each model role to
 `{ provider, model, params, fallback }` through three layers: shipped defaults (every text role on
-Workers AI, the speech roles on AssemblyAI), deploy config (`AI_MODEL_ROLES`) and admin overrides (Settings → Platform → AI, stored in
+Amazon Bedrock, the speech roles on AssemblyAI), deploy config (`AI_MODEL_ROLES`) and admin overrides (Settings → Platform → AI, stored in
 `core_settings`, settings only). Each role declares the capabilities it needs (tool use, JSON
 output, context size, vision, embeddings); the registry rejects a model that lacks one. "JSON
 output" is met by JSON mode (`json_object`) or a JSON schema; no role sends a schema yet
-(ADR 0192). Calls run through the AI SDK and AI Gateway: Workers AI over the binding, other
-providers through the unified endpoint as `provider/model`, custom providers as
-`custom-<slug>/<model>` (ADR 0150, ADR 0203). Provider keys are AI Gateway BYOK or Workers
-secrets, never the database (ADR 0151). On a hosted deployment Workers AI roles run as **Platform AI**.
+(ADR 0192). Calls run through the AI SDK: Bedrock with the box's role, through a model's
+**inference profile** (Australian first, else Sydney on demand, else the US profile), other
+providers at their own URL (ADR 0150, stage 71). Provider keys are the operator's secrets, never
+the database and never set from Settings (ADR 0151).
 _Avoid_: model config, LLM settings
+
+### Inference profile
+
+How a Bedrock model is called: the Australian profile (`au.` ids, kept in Australia), the model
+on demand in Sydney, or the US profile (`us.` ids, us-east-1). A catalogue entry names the ones its
+model has and `bedrockRoute` picks in that order; Settings → AI shows each role's (stage 71).
+_Avoid_: region (a profile may span several)
 
 ### Judge
 
@@ -1340,9 +1511,8 @@ _Avoid_: judge (that is the Jev seam)
 ### Jev
 
 TypeSafe AI's decision model, the judge's provider, pinned to one version in code
-(`JEV_MODEL`). It never writes text or acts. Reached through AI Gateway's custom provider
-`custom-typesafe`; its key is BYOK or the Worker secret `TYPESAFE_API_KEY`, which an admin can
-store from Settings → Platform → AI (ADR 0234). See
+(`JEV_MODEL`). It never writes text or acts. Called directly with the operator's secret
+`TYPESAFE_API_KEY` (ADR 0234; set from Settings no longer, stage 71). See
 `docs/jev.md`.
 
 ### Placement
@@ -1368,12 +1538,11 @@ _Avoid_: test set, golden set
 ### Model role preset
 
 A named, ready deploy-config layer (`ROLE_PRESETS` in `roles.ts`) that one deployment chooses
-with `create-composable-os --model-roles <name>` (or `COS_AI_MODEL_ROLES` for `pnpm run deploy`). It
+with `create-composable-os --model-roles <name>`. It
 becomes that deployment's `AI_MODEL_ROLES` and never changes the shipped defaults. The first is
-`deepseek-flash`: every role but `embed` on DeepSeek V4.1 Flash with Workers AI fallbacks
-(ADR 0192). `workers-deepseek-flash` is the same model hosted by Workers AI, with no third-party
-key, for every text role but `review` (ADR 1003). A host of many clients chooses one for every
-client with `cos fleet install --model-roles`.
+`deepseek-flash`: every role but `embed` on DeepSeek V4.1 Flash with Bedrock fallbacks
+(ADR 0192). A host of many clients chooses one for every client with
+`cos fleet install --model-roles`.
 _Avoid_: profile, model pack
 
 ### AI summary
@@ -1385,10 +1554,11 @@ generated on request (ADR 0153).
 
 ### Semantic search
 
-Search by meaning: records' text embedded by the `embed` role into Vectorize, re-embedded only
+Search by meaning: records' text embedded by the `embed` role into `core_vectors` (pgvector, in
+the client's own schema, stage 71), re-embedded only
 when the text's hash changes, merged with full-text results by rank (hybrid search). Powers Cmd-K's
 "Related by meaning", Similar records and the assistant's retrieval (ADR 0154, ADR 0155).
-_Avoid_: vector search (for the feature; Vectorize is the store)
+_Avoid_: vector search (for the feature; `core_vectors` is the store)
 
 ### View spec
 
@@ -1504,9 +1674,7 @@ separate build session.
 
 ### Hosted deployment
 
-A deployment we run for a customer in our Cloudflare account, with Platform AI: its **tenant id**
-(`t…`) never appears in the deployment's data, which sees it only as a deploy var
-(`COS_TENANT_ID`), for the **tenant tag** on Platform AI calls. Stage 10's control plane, which
+A deployment we run for a customer, with **Platform AI**. Stage 10's control plane, which
 was to make one in a Workers for Platforms dispatch namespace (ADR 0210), was deleted by stage 92
 step 8; a client is hosted on a fleet (**Client**).
 
@@ -1525,8 +1693,9 @@ _Avoid_: tenant, multi-tenant (in prose and UI copy)
 (stage 67; ADR 1101)
 
 A schema of its own in the fleet's Postgres database, `c_<client id>` (hyphens as underscores),
-made from the baseline when the client is added. The host reaches the database through one
-Hyperdrive binding and gives each client's environment a handle for its schema alone
+made from the baseline when the client is added. The host reaches the database through one pool
+per process (still bound as `HYPERDRIVE`) and gives each client's environment a handle for its
+schema alone
 (`clientDatabase`, `@composable-os/db/postgres-fleet`): every unit of work sets the schema path
 itself, and every write holds the client's lock. No table holds a client's id. A deployment with
 one client has one schema, `host`. The handle (`CrmDb`) is the same for both.
@@ -1562,24 +1731,45 @@ write moves. Built in steps 3 and 6; written by the operator's commands since st
 
 ### Operator's Worker
 
-(stage 66 step 7; ADR 0618)
+(stage 66 step 7; ADR 0618; deleted in stage 70 step 4)
 
-`cos-operator`: the one Worker that reaches every client's schema and the registry's for writing, and a
-client's part of the shared stores, through which `cos` adds, updates, exports, imports and removes clients. It answers
-only the token `cos` sets on it for one command; no Worker of the host binds it.
+`cos-operator`: on the Cloudflare fleet, the one Worker that reached every client's schema and the
+registry's for writing, through which `cos` added, updated, exported, imported and removed
+clients. On AWS the **operator process** does this.
 
 ### Fleet deployment
 
-(stage 66 step 7; ADR 0618)
+, **fleet** (stage 66 step 7; ADR 0618; on AWS since stage 70)
 
-A deployment of the host for many clients: its state says so (`fleet`: its environment, callback
-hostname, domain, its zone and how its hostnames are attached, and public sealing key), and the deploy engine adds the bindings, keys, queues and
-Workers a host of many clients needs (ADR 0615's list), never to the committed configuration. Live
-and staging are two fleet deployments. It is installed as the **hosted product**
-(`cos fleet install --host composable`), from a published, attested release. Its keys live in the operator's keys file, never in the
-state. Its gatekeepers are a list fixed by the platform, not chosen by the operator: email sending
-alone, today.
+A deployment of the host for many clients. Live and staging are two fleets, side by side on one
+**box**, each with its own processes, Postgres, buckets, sandbox functions, roles and secrets
+(SecureString parameters under `/<name>/secret/`, made once by `cos fleet install`). It is
+installed as the **hosted product** (`--host composable`) and run with `cos fleet
+install|upgrade|rollback|status|check` and `cos client`, each through SSM on the box. Its name
+prefix is the host's id and the environment (`composable-staging`).
 _Avoid_: tenant (stage 10's hosted CRM), cluster
+
+### Fleet backups
+
+(stage 70 step 9)
+
+A fleet's Postgres write-ahead log archived by wal-g to its backup bucket within a minute, a base
+backup nightly (both kept 14 days) and a nightly `pg_dump` (30 days), all in Sydney. A **restore**
+rewinds the whole fleet's database to a named second, by the private repository's runbook, and is
+the owner's decision: about 2¼ minutes onto a fresh box, 16 seconds on the box.
+_Avoid_: export (that is one client's, **Client export**), snapshot
+
+### Deployment contract
+
+(stage 70; ADR 1310 decision 5)
+
+What a fleet's AWS infrastructure must give `cos`, written by the private repository's OpenTofu
+module as the SSM parameter `/<name>/deployment` (`<name>` the fleet's name prefix,
+`composable-staging`): the box, its ports, the buckets, the sandbox and checks functions, the
+distribution, the secrets' path, the image's repository and the log group. It has a number; a
+release names the lowest it runs on and `cos` refuses a lower one, naming the change to make
+(`docs/deploying-to-aws.md`, `deployment-contract.schema.json`).
+_Avoid_: infra config, outputs (the module's own word for what it writes)
 
 ### Derived secret
 
@@ -1615,34 +1805,40 @@ gatekeeper against what that client's connection stored, so it can only reach th
 
 The domain a fleet deployment's own hostnames are under (`composableos.app` for live): each
 client's staff hostname (`<id>-admin.<domain>`, unless it has one on its own domain), its desk
-hostname (`<id>-desk.<domain>`), the
-callback address, and `clients.<domain>`, where clients' own domains point. Only our code is
-served under its registrable domain: it is not on the Public Suffix List, so a client's web code
-never is (the owner's rule of 2026-11-27). `cos` attaches each hostname on the domain's **zone**
-(a Workers Custom Domain each, or one wildcard route).
+hostname (`<id>-desk.<domain>`), its preview hostname (`<id>-preview.<domain>`) and the callback
+address. Only our code is served under its registrable domain: it is not on the Public Suffix
+List, so a client's web code never is (the owner's rule of 2026-11-27). One wildcard DNS record
+(DNS only, on Cloudflare) and one wildcard certificate on the fleet's CloudFront distribution
+serve them all, so nothing is attached per client.
 
 ### Client's own domain
 
-(stage 66 step 8; ADR 0619)
+(stage 66 step 8; ADR 0619; on AWS, stage 70 step 7)
 
 A client's web hostname, on a domain whose DNS the client holds (`www.gym-a.example`): a
-Cloudflare for SaaS custom hostname on the fleet's zone, recorded unverified, proved by the
-client's CNAME to the fleet (Cloudflare's real-time validation) and named by its `_cos-client` TXT
-record, verified in the registry only once both hold, and then served by cos-front. A subdomain,
-never a bare domain. One client's alone, and never under the fleet's registrable domain. Since
-stage 67 step 13 a client's staff and desk hostnames may be on its own domain too
-(`admin.gym-a.example`, `desk.gym-a.example`), the same way, served by cos-app once verified;
-the staff one is then the client's staff address.
+**tenant** of the fleet's multi-tenant CloudFront distribution, with a certificate CloudFront
+issues for that one name. `cos client hostname add` records it unverified and prints the client's
+two records: a CNAME to the connection group's routing endpoint and a `_cos-client` TXT naming the
+client. CloudFront makes the tenant only once the CNAME points at it, so `verify` makes it then,
+puts the issued certificate on it, and marks the hostname verified once the TXT names the client.
+The web process serves it with the front rules. A subdomain, never a bare domain. One client's
+alone, and never under the fleet's registrable domain. Since stage 67 step 13 a client's staff and
+desk hostnames may be on its own domain too (`admin.gym-a.example`, `desk.gym-a.example`), the
+same way; the staff one is then the client's staff address. On the Cloudflare fleet it was a
+Cloudflare for SaaS custom hostname served by cos-front.
 _Avoid_: vanity domain, custom domain (that is a Workers Custom Domain)
 
-### cos-front
+### Front rules
 
 (stage 66 step 8; ADR 0619)
 
-The Worker of a fleet that receives every request for a client's own domain, looks the hostname
-up exactly in the registry, and hands the request to that client's **web target** with the client
-fixed by itself, never by the request. It holds no client's database and no secret. Its one
-target today is a holding page; stage 75 step 5 adds the client's published version.
+How the web process answers a request for a client's own domain (`frontFetch`): the hostname
+looked up exactly in the registry, every header that could name a client removed, and the request
+handed to that client's **web target** with the client fixed by the registry, never by the
+request. Its one target today is a holding page; stage 75 step 5 adds the client's published
+version. Before stage 68 this was **cos-front**, a Worker of the fleet; it and `apps/front` are
+deleted.
+_Avoid_: cos-front (for the web process's rules)
 
 ### Same-origin write
 
@@ -1660,8 +1856,8 @@ own web address or allowed origins, and gatekeeper callbacks are the exceptions.
 
 A domain a client of a host that serves many clients sends its email from, held in the registry
 for that client alone (none under or over another client's), and used only once the operator has
-verified it: onboarded to Email Sending in the deployment's Cloudflare account, and the client's.
-The email-send gatekeeper refuses a sender on any other domain. Verifying one gives the client its
+verified it: onboarded to Email Sending in the deployment's account (on AWS, an SES identity in
+Sydney), and the client's. The email-send gatekeeper refuses a sender on any other domain. Verifying one gives the client its
 built-in mail, `no-reply@` that domain (ADR 0991).
 _Avoid_: allowed sender domains (that is a single-client deployment's list)
 
@@ -1731,20 +1927,19 @@ _Avoid_: tenant tag
 
 ### Fan-out
 
-(stage 66; ADR 0615)
+(stage 66; ADR 0615; deleted in stage 68)
 
-How a many-client host runs a cron: the tick sends one message per client served to the Worker's
-own fan-out queue (`CLIENT_FANOUT`) and does no client's work; each client's tick runs as its
-message is consumed, in its environment, acked or retried alone.
+How a many-client host on Workers ran a cron: one message per client served on the Worker's own
+fan-out queue (`CLIENT_FANOUT`). On the Node host the `worker`'s minute tick visits each client
+served itself.
 
 ### Parking
 
-(stage 66; ADR 0615)
+(stage 66; ADR 0615; deleted in stage 68)
 
-What a many-client host does with a queue message for a client it does not serve for a while
-(paused, moving, behind): it waits on the Worker's own parking queue (`CLIENT_PARKING`), counted
-and capped per client by a ledger, and is handled when the client is served again, or given up and
-reported as a dead letter.
+What a many-client host on Workers did with a queue message for a client it did not serve for a
+while: it waited on a parking queue (`CLIENT_PARKING`), counted by a ledger per client. On the Node
+host that client's **jobs** wait in its own schema and run once it is served again.
 
 ### Plan
 
@@ -1752,26 +1947,16 @@ Free, Team, Business or Enterprise (ADR 0211). Said alone, "plan" means this hos
 company's customers subscribe to is a **subscription plan** (or, in the Memberships pack, a
 membership plan). Its limits reach a hosted deployment as
 **entitlements**: one `core_entitlements` row the deployment enforces
-(users, records, **Platform AI**: models we pay for, as opposed to the customer's own keys or MCP).
+(users, records, **Platform AI**: models we pay for, as opposed to the operator's keys or MCP).
 A self-hosted deployment has no entitlements and no limits.
 
 ### Platform AI
 
-The AI a hosted deployment's plan pays for and we bill (ADR 0213 and its amendment): Workers AI's
-models, as the registry provider `platform`, called through the **one shared platform gateway** in
-our account. On a hosted deployment every Workers AI role is Platform AI. Each call carries the
-**tenant tag** (`cf-aig-metadata`: role, tenant, plan), set only by host code in the model client,
-never by extension code; the gateway keeps metadata, tokens and cost, never prompts or replies,
-and caches nothing. Metering filters the gateway's logs by the tag. Self-hosted installs have no
-Platform AI: Workers AI runs through their own gateway (ADR 0180).
+The AI a hosted deployment's plan pays for (ADR 0213 and its amendment): since stage 71, the
+Amazon Bedrock calls the fleet makes for a client, counted in its `core_ai_usage` (`billed`) and
+gated by its `platformAi` entitlement. A provider the operator keyed is never blocked by it. The
+shared Cloudflare gateway it once ran through is gone.
 _Avoid_: built-in AI, credits
-
-### Own key (hosted BYOK)
-
-On a hosted deployment, a provider key the customer adds in Settings → Platform → AI, stored as a
-secret on the deployment's Workers; calls with it go directly to the provider (or through the customer's own AI Gateway, if connected),
-never through the platform gateway. Shown in the workspace's usage, never billed, never in the database.
-On a self-hosted install "BYOK" means keys stored in its own AI Gateway (ADR 0151, ADR 0180).
 
 ### Paused / suspended
 
@@ -1944,7 +2129,7 @@ _Avoid_: template, theme, layout, menu configuration
 
 Where a business's admins change the design of their app, and the only place in the app that
 does: the full-screen Build page, reached from a Build link the frame always draws for `extensions:manage`, with a chat beside the real app running on
-the draft. The chat is a `BuilderAgent` (model role `build`), one per business, shared by its
+the draft. The chat (model role `build`, rows in the business's schema) is one per business, shared by its
 admins, acting as the admin whose message it answers. It builds anything new (the business's own
 extensions, records, screens, views, dashboards, packs, menu and words) and never edits what is
 standard: a shipped pack, a block's code or a product in `products/`. Running the business (prices,
@@ -1954,13 +2139,13 @@ _Avoid_: studio, editor (for the whole page), the assistant (a person's own thre
 
 ### Checks sandbox
 
-(stage 87 step 4, ADR 1092)
+(stage 87 step 4, ADR 1092; stage 69 step 8)
 
-The container where a business's own extension gets the checks a pack gets in a checkout that need
-Node: `cos ext test` (every tool and automation named in a test, and the tests passing) and the
-screen lint. Built for each release from the platform's checkout, with no network, one per
-business. The builder's extension changes and Publish run it; extension code itself still runs in
-the runner.
+Where a business's own extension gets the checks a pack gets in a checkout: `cos ext test` (every
+tool and automation named in a test, and the tests passing) and the screen lint. The fleet's checks
+function, a Lambda function built for each release from the platform's checkout, with no route
+out, one invocation per check run, which reads the files from the host's door and answers there.
+The builder's extension changes and Publish run it.
 _Avoid_: test runner, CI (for this)
 
 ### Draft
@@ -2129,8 +2314,8 @@ for the **public limit** (ADR 0940).
 The host's rate limits on calls to operations open to the public (ADR 0940): per client address for
 floods only, set high (600 reads, 120 writes a minute), since many people share one address; and
 per caller, tight (10 a minute per signed-in account or guest order), on order starts, checkout,
-code checks and form answers. In the Workers Rate Limiting binding, keyed by a hash of the address
-(an IPv6 address by its /64). Over either: `rate_limited`, HTTP 429.
+code checks and form answers. Counted in the `web` process (stage 68, ADR 1311; the Workers Rate
+Limiting binding before), keyed by a hash of the address (an IPv6 address by its /64). Over either: `rate_limited`, HTTP 429.
 _Avoid_: edge rule (that is the deployment's own, optional, at Cloudflare's zone)
 
 ### Audience
@@ -2276,10 +2461,11 @@ ADRs 0403, 0418).
 
 ### Live update
 
-(stage 83 step 1: ADRs 1030, 1031)
+(stage 83 step 1: ADRs 1030, 1031; stage 74: ADR 1310)
 
-A screen kept current without polling: after a commit the client's **live room** tells every
-socket that read something the commit changed "changed", with a number and nothing else, and the
+A screen kept current without polling: a write's **live notice** reaches the web process, whose
+**live sockets** tell every socket that read something the write changed "changed", with a number
+and nothing else, and the
 app reads again through the same operation, which checks everything again. No data travels on the
 socket. A dropped socket reconnects with backoff and reads everything again; a screen marked live
 polls every 15 seconds while its socket has been down 30.
@@ -2291,9 +2477,9 @@ _Avoid_: push (a notification to a closed app, stage 30), realtime sync, subscri
 
 What a socket listens to: an object's declared live field and a value,
 `programs.session.person=<id>`. The object declares its live fields (`live: ["person"]`, a
-relation to one record or a user field; a shipped pack only); the host announces a commit's topics
-from the records it changed, the value before and after both. A read grants one only by naming it
-(`ctx.live.watch` in an operation or tool declaring `live: true`).
+relation to one record or a user field; a shipped pack only); a write announces its topics from
+the records it changed, the value before and after both, as live notices. A read grants one only by
+naming it (`ctx.live.watch` in an operation or tool declaring `live: true`).
 _Avoid_: channel, subscription key
 
 ### Live ticket
@@ -2306,16 +2492,27 @@ with a key derived per client. A socket's first message must be one; a re-read r
 or its caller signed out, deactivated or revoked, the socket closes at its next message.
 _Avoid_: token (a sign-in's), subscription
 
-### Live room
+### Live notice
 
-(stage 83 step 1: ADR 1030)
+(stage 74: ADR 1310)
 
-The one Durable Object per client (`LiveRoom`, named `live` in the client's namer) holding the
-hibernatable sockets of everyone watching that client's records, at `/api/v1/live` and the desk
-origin's `/live`. It keeps each socket's topics, numbered in the order its tickets named them, and
-sends `{"changed":[n,…]}`, coalesced over 250 ms. A commit in cos-app tells it directly; one in
-cos-runner comes back with a tool's answer or on cos-routine-delivery (ADR 1031).
-_Avoid_: channel, hub (the client package's side, which keeps one socket per host)
+What a write sends for each topic it changed: a Postgres `NOTIFY` on `cos_live` in the write's own
+transaction, naming the client's scope and the topic (`<scope> <topic>`), never a field's content.
+Postgres delivers it only if the write commits. Sent wherever the write runs: the web, the worker,
+a sandboxed tool's calls.
+_Avoid_: event (an automation's), message
+
+### Live sockets
+
+(stage 74: ADR 1310)
+
+The web process's sockets of everyone watching a client's records, at `/api/v1/live` and the desk
+origin's `/live` (`LIVE_SOCKETS`), in place of stage 83's live room (`LiveRoom`, deleted). Each
+socket's topics are numbered in the order its tickets named them; a live notice heard on the
+process's listening connection sends `{"changed":[n,…]}` to that client's sockets holding the
+topic, coalesced over 250 ms. A restart closes every socket; the app reconnects and reads again.
+_Avoid_: live room (retired), channel, hub (the client package's side, which keeps one socket per
+host)
 
 ### API contract
 
@@ -2339,8 +2536,7 @@ _Avoid_: token session, API key
 
 A human admin's invitation of a person to a staff account, by email address, with the role, pack
 role and permission grants the account will hold from the start. Accepted once, before it expires,
-by signing in with a code the host emails to that address, or under Cloudflare Access by the first
-request. It never applies to an account that exists, and it holds no secret (ADR 0455).
+by signing in with a code the host emails to that address. It never applies to an account that exists, and it holds no secret (ADR 0455).
 _Avoid_: sign-up link, invitation token
 
 ### Host mail
@@ -2355,7 +2551,7 @@ chose: customer and staff sign-in codes, invite notices, a declined erase reques
 (ADR 0991)
 
 On a host of many clients, the host mail of a client whose sender domain the operator verified:
-from `no-reply@<domain>`, kept by the runner in the client's integration host object
+from `no-reply@<domain>`, kept by the connections process as the client's connection
 `con_host_mail` from its environment's verified domains, with no admin step and no connection row.
 Used while no human admin has chosen a connection; it has no inbox, so nobody reads replies to it.
 Unverifying the domain stops it. Its sign-in mail applies without review (under Balanced, where the
@@ -2377,7 +2573,7 @@ _Avoid_: registration, membership
 ### Sign-in mail
 
 The host's sign-in code email, its own outbound kind (`email.signin`): given only when the
-integration host says the send is its own (`callAsHost`, purpose `sign-in`) and the message is one
+connections process says the send is its own (`callAsHost`, purpose `sign-in`) and the message is one
 of its fixed templates (the sign-in code; an address change's code and its notice to the old
 address, ADR 0712). A human admin lets it apply without review; until then sign-in by code is not
 set up (ADR 0456). Through the built-in mail of a host of many clients, the operator's verified
@@ -2460,7 +2656,7 @@ The record of a Person's contact choices (`core_contact_choice`): per channel an
 or a routine message kind), on or off (news and offers: yes or no), with when, how and by whom, and
 the words shown for a yes. Never rewritten: the latest choice is in force, the earlier ones its
 history. Every sender asks it at the moment of sending: routine messages through one question
-(`contactDecision`), every other message to people (an email, a calendar invitation, a connected server's tool call naming an address or a number) at the integration host's approval queue
+(`contactDecision`), every other message to people (an email, a calendar invitation, a text naming a number) at the connections process's approval queue
 (`checkSend`), whoever sends it and whatever the approval preset; a refusal is final, never held
 for a person, and the sender is told only `recipient_stopped` (ADR 0678). Beside it the
 **suppression list**: salted hashes of addresses and numbers that asked to stop, kept after erase
@@ -4314,7 +4510,7 @@ its pipeline (seeded Trades and Projects). Charged at a **fixed price** (its acc
 approved variations) or by **time and materials** (the labour and materials used). Its
 **accepted**, **signed off** and **invoiced** facts are the host's: the Accepted, Signed off and
 Invoiced stages need them, and only the act they record sets them (ADR 0750). A plain project is a
-job with no site or visits. Not an **agent**'s job (an `AgentJob` in code).
+job with no site or visits. Not an **agent**'s job (`core_agent_job` in code).
 _Avoid_: ticket, work order, project record (say job)
 
 ### Visit

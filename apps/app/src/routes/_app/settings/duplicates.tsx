@@ -23,6 +23,7 @@ import { callOp } from "#/lib/operations";
 import { errorMessage, invalidateOps, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/duplicates")({
+  staticData: { pageWidth: "narrow" },
   component: DuplicateSettingsPage,
 });
 
@@ -34,7 +35,6 @@ function DuplicateSettingsPage() {
   return (
     <PageLayout
       title="Duplicates"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="The scan that looks for duplicates, and what counts as a match."
     >

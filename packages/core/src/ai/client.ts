@@ -1,24 +1,18 @@
-// Running model roles (ADR 0009, ADR 0150, ADR 0203). The registry (roles.ts) says which provider
-// and model serve a role; this turns that into a call through the AI SDK (`ai`). Gateway-first:
-// - Workers AI: over REST through the deployment's gateway with payload logging off, when the
-//   installer says the gateway token can call Workers AI (AI_GATEWAY_REST, ADR 0330); otherwise
-//   the `AI` binding (workers-ai-provider), with the binding's `gateway` option when AI_GATEWAY_ID
-//   is set (in-account, no token).
-// - Every other provider: OpenAI-compatible (@ai-sdk/openai-compatible). With AI Gateway
-//   configured, chat goes to its unified endpoint `…/{gateway}/compat` with `provider/model` ids
-//   (`deepseek/deepseek-flash`, `custom-<slug>/<model>`); otherwise the provider's own URL.
-// Every gateway call carries `cf-aig-metadata: {"role": …}`, so usage and spend are per role.
-//
-// Hosted deployments (platform.ts, ADR 0213 amendment) differ only in placement: every Workers AI
-// role is Platform AI, called through the shared platform gateway with a tenant tag the host sets
-// (never extension code), and other providers use the customer's own key (a secret on the tenant
-// Worker), called directly, or through the customer's own gateway if they connected one.
-//
-// Provider keys come only from Workers secrets in the environment (AI_KEY_<PROVIDER>) or from
-// AI Gateway BYOK (no key sent at all). Nothing here reads or writes a key in the database (ADR 0151).
+// Running model roles (ADR 0009, ADR 0150, stage 71). The registry (roles.ts) says which provider
+// and model serve a role; this turns that into a call through the AI SDK (`ai`):
+// - Amazon Bedrock (`@ai-sdk/amazon-bedrock`): Converse and InvokeModel, signed with SigV4 as the
+//   box's role (instance credentials, refreshed before they expire) or with AWS keys in the
+//   environment. Each call goes to the region of its model's route (roles.ts `bedrockRoute`): the
+//   Australian profile or the model in Sydney, otherwise the US profile.
+// - Every other provider: OpenAI-compatible (@ai-sdk/openai-compatible), at the provider's own URL,
+//   with the key the operator set as a secret (AI_KEY_<PROVIDER>, stage 70's secret command).
+// Every call's tokens are reported (`recordUsage`): usage.ts counts them per day, role and
+// provider, which is what Settings → AI shows. Nothing here reads or writes a key in the database.
 
+import { createAmazonBedrock } from "@ai-sdk/amazon-bedrock";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { JSONObject } from "@ai-sdk/provider";
+import { type AwsCredentialProvider, awsCredentialProvider } from "@composable-os/aws";
 import { host } from "@composable-os/hosts/active";
 import {
   embedMany,
@@ -30,46 +24,27 @@ import {
   Output,
   wrapLanguageModel,
 } from "ai";
-import { createWorkersAI } from "workers-ai-provider";
-import {
-  customerGateway,
-  isHosted,
-  type PlatformAiEnv,
-  type PlatformConfig,
-  platformBaseUrl,
-  platformConfig,
-  platformFetch,
-  platformHeaders,
-  type TenantTag,
-} from "./platform.ts";
 import { redactError, redactorForEnv } from "./redact.ts";
 import {
   assertCapable,
   capabilitiesOf,
   catalogueModel,
-  gatewayModelId,
   isSpeechRole,
   type ModelCapabilities,
   type ModelPricing,
   type ModelRef,
   type ModelRole,
   modelPricing,
-  onPlatform,
   PROVIDER_INFO,
   type ProviderId,
   parseRoleLayer,
-  platformRef,
   type ResolvedRole,
   type RoleLayer,
   resolveRoles,
+  routeOf,
   type Thinking,
+  VECTOR_DIMENSIONS,
 } from "./roles.ts";
-import {
-  workersAiRest,
-  workersAiRestBaseUrl,
-  workersAiRestFetch,
-  workersAiRestHeaders,
-} from "./workers-ai-rest.ts";
 
 export interface ModelMessage {
   role: "system" | "user" | "assistant";
@@ -97,7 +72,7 @@ export interface ModelRunOptions {
   maxTokens?: number;
   /**
    * Ask for a JSON object (JSON mode: `response_format: json_object` on OpenAI-compatible
-   * providers, a bare object schema on Workers AI). The reply is still text: callers parse and
+   * providers, a JSON tool on Bedrock). The reply is still text: callers parse and
    * validate it, since JSON mode does not guarantee their shape (ADR 0204).
    */
   json?: boolean;
@@ -125,7 +100,7 @@ export interface ModelRunner {
   /**
    * AI SDK language models for a role, primary first then its fallback, for callers that drive
    * the model themselves (the assistant's tool loop, stage 7b). Each carries the provider options
-   * and gateway headers the runner would send.
+   * the runner would send.
    */
   chatModels?(role: ModelRole): Promise<ChatModel[]>;
 }
@@ -133,8 +108,16 @@ export interface ModelRunner {
 /** A role's resolved settings (ADR 0351): output limit, temperature and thinking. */
 export interface RoleParams {
   maxTokens: number;
-  temperature: number;
+  /** Left out for a model that refuses one (`noTemperature` in the catalogue). */
+  temperature?: number | undefined;
   thinking?: Thinking | undefined;
+}
+
+/** A role's settings as one model takes them: no temperature for a model that refuses one. */
+function paramsForModel(ref: ModelRef, params: RoleParams): RoleParams {
+  if (!catalogueModel(ref.provider, ref.model)?.noTemperature) return params;
+  const { temperature: _dropped, ...rest } = params;
+  return rest;
 }
 
 /** One model for a role, ready for the AI SDK's generateText / streamText. */
@@ -152,8 +135,6 @@ export interface ChatModel {
   contextTokens: number;
   /** Provider options to pass to the AI SDK call (DeepSeek's thinking switch, …). */
   providerOptions?: Record<string, JSONObject>;
-  /** Extra request headers (AI Gateway metadata and authorization). */
-  headers?: Record<string, string>;
   /**
    * The runner's redactor (redact.ts): what a caller applies to this model's error text before
    * it shows, logs, stores or sends it to a model again.
@@ -166,17 +147,16 @@ export class AiNotConfiguredError extends Error {
 }
 
 /**
- * The hosted plan's platform AI allowance is used up (ADR 0211): models paid for by the platform
- * (Workers AI over the `AI` binding, providers keyed by a Workers secret) are refused, while
- * BYOK providers and MCP keep working. Adapters map it to a `plan_limit` operation error.
+ * The hosted plan's AI allowance is used up (ADR 0211): models the fleet pays for (Bedrock) are
+ * refused, while a provider the operator set a key for and MCP keep working. Adapters map it to a
+ * `plan_limit` operation error.
  */
 export class AiAllowanceError extends AiNotConfiguredError {
   override name = "AiAllowanceError";
   constructor() {
     super(
-      "Your plan's AI allowance or credit is used up. AI features that use your own provider " +
-        "key (BYOK in Settings → AI) and AI apps connected over MCP still work. Add credit or " +
-        `upgrade at ${host.billingUrl}`,
+      "Your plan's AI allowance or credit is used up. AI apps connected over MCP still work. " +
+        `Add credit or upgrade at ${host.billingUrl}`,
     );
   }
 }
@@ -184,48 +164,34 @@ export class AiAllowanceError extends AiNotConfiguredError {
 /** The admin layer stored in core_settings (`ai_settings`): settings only, never keys. */
 export interface AiAdminSettings {
   roles: RoleLayer;
-  /** Providers whose key is held by AI Gateway (BYOK) rather than a Workers secret. */
-  byok: ProviderId[];
 }
 
-export const EMPTY_AI_SETTINGS: AiAdminSettings = { roles: {}, byok: [] };
+export const EMPTY_AI_SETTINGS: AiAdminSettings = { roles: {} };
 
-/** The Workers AI binding, as far as the roles need it (structural, so tests can fake it). */
-export interface WorkersAiBinding {
-  run(model: string, input: unknown, options?: unknown): Promise<unknown>;
-}
-
-/** What the runner reads from a Worker's environment. Keys are secrets, never vars. */
-export interface AiEnv extends PlatformAiEnv {
-  AI?: unknown;
-  /** Route every call through this AI Gateway. */
-  AI_GATEWAY_ID?: string;
-  /** Account id, for AI Gateway URLs of third-party providers and the Cloudflare API. */
-  CLOUDFLARE_ACCOUNT_ID?: string;
+/** What the runner reads from the environment. Keys are secrets, never vars. */
+export interface AiEnv {
   /**
-   * Secret: the gateway's `cf-aig-authorization` token, for an authenticated gateway. With
-   * AI_GATEWAY_REST it also holds Workers AI Read (ADR 0330).
+   * "true": the host may call Bedrock, as the box's role (stage 70 grants it the catalogue's
+   * models and profiles) or with the AWS keys below. Set by the deploy; off in local development,
+   * where the stand-ins answer (AI_FAKE_MODEL).
    */
-  AI_GATEWAY_TOKEN?: string;
-  /** Var: "true" sends Workers AI over REST through the gateway, payload logging off (ADR 0330). */
-  AI_GATEWAY_REST?: string;
+  AI_BEDROCK?: string;
+  /** AWS keys, when Bedrock is called with keys rather than the box's role (a developer's run). */
+  AWS_ACCESS_KEY_ID?: string;
+  AWS_SECRET_ACCESS_KEY?: string;
+  AWS_SESSION_TOKEN?: string;
+  /** The fleet's host-role credentials file on the box (stage 70), in place of the box's role. */
+  COS_AWS_CREDENTIALS_FILE?: string;
   /** Deploy config: a JSON role layer (shipped defaults → this → admin overrides). */
   AI_MODEL_ROLES?: string;
   /** Deploy config: JSON `{ "<provider>": { "baseURL": "…" } }` for openai-compatible. */
   AI_PROVIDERS?: string;
   /**
-   * Deploy config: comma-separated providers whose key is stored in AI Gateway as BYOK (e.g.
-   * `deepseek`), set by `create-composable-os --provider-key` (ADR 0192). Joins the admin layer's `byok`.
-   */
-  AI_GATEWAY_BYOK?: string;
-  /** Size of the Vectorize index; the embed role must match it. */
-  VECTORIZE_DIMENSIONS?: string;
-  /**
    * The builder's monthly allowance in US dollars (stage 87 step 7): on a host of many clients the
    * operator's client setting; none, the host definition's `buildMonthlyUsd` (`buildMonthlyLimit`).
    */
   COS_BUILD_MONTHLY_USD?: string;
-  /** "true": deterministic stand-ins for every role when there is no AI binding (dev / e2e). */
+  /** "true": deterministic stand-ins for Bedrock's roles when Bedrock is off (dev / e2e). */
   AI_FAKE_MODEL?: string;
   /** Secrets: provider keys (ADR 0151), one per provider that needs one. */
   AI_KEY_OPENAI?: string;
@@ -237,13 +203,18 @@ export interface AiEnv extends PlatformAiEnv {
   /** Speech-to-text and text-to-speech (ADR 0349): voice is off until it is set. */
   AI_KEY_ASSEMBLYAI?: string;
   /**
-   * The judge (ADR 0230), beside the registry: TypeSafe's key as a Worker secret, "true" when
-   * AI Gateway holds it as BYOK under `custom-typesafe`, and the deploy layer of its placement
-   * switches (JSON). Operations see "set" for the key, never its value (aiEnvView).
+   * The judge (ADR 0230), beside the registry: TypeSafe's key as a secret, and the deploy layer of
+   * its placement switches (JSON). Operations see "set" for the key, never its value (aiEnvView).
    */
   TYPESAFE_API_KEY?: string;
-  JUDGE_BYOK?: string;
   JUDGE_PLACEMENTS?: string;
+  /** "true" on a hosted (SaaS) deployment: the judge's record-content placements stay off. */
+  JUDGE_HOSTED?: string;
+  /**
+   * The client's Turnstile secret, seen by operations as "set" only (`aiEnvView`): read for the
+   * residency statement (`residency.get`). The check itself is the intake runtime's.
+   */
+  TURNSTILE_SECRET_KEY?: string;
 }
 
 export interface ModelRunnerOptions {
@@ -252,22 +223,19 @@ export interface ModelRunnerOptions {
   loadSettings?: () => Promise<AiAdminSettings>;
   /** Used for every non-binding HTTP call (tests pass a fake). */
   fetch?: typeof fetch;
-  /** Stand-ins used when AI_FAKE_MODEL is "true" and there is no binding. */
+  /** Stand-ins used when AI_FAKE_MODEL is "true" and Bedrock is off. */
   fakes?: FakeModels;
   /**
-   * Hosted plans (ADR 0211): may calls use platform-paid models (Workers AI, Workers-secret
-   * keys)? False → those calls throw AiAllowanceError; BYOK providers still run. Absent: allowed.
-   * Asked once per call that needs a platform model (the answer is cached by the caller).
+   * Hosted plans (ADR 0211): may calls use the models the fleet pays for (Bedrock)? False → those
+   * calls throw AiAllowanceError; a provider the operator set a key for still runs. Absent:
+   * allowed. Asked once per call that needs a fleet-paid model (the caller caches the answer).
    */
   platformAi?: () => Promise<boolean>;
+  /** Bedrock's credentials (tests pass a fixed one); by default the environment's or the box's. */
+  awsCredentials?: AwsCredentialProvider;
   /**
-   * Hosted deployments: the plan for the tenant tag (`cf-aig-metadata`), from the entitlement row
-   * the control plane writes. Never from a caller, an operation's input or extension code.
-   */
-  plan?: () => Promise<string | null>;
-  /**
-   * Called after every model call with its token usage (hosted deployments record it, so
-   * Settings → AI shows the customer's own keys' usage as well as Platform AI's).
+   * Called after every model call with its token usage: usage.ts adds it to the day's count, which
+   * Settings → AI shows (stage 71: there is no gateway to read it from).
    */
   recordUsage?: (usage: ModelUsage) => void;
 }
@@ -277,7 +245,7 @@ export interface ModelUsage {
   role: ModelRole;
   provider: ProviderId;
   model: string;
-  /** Platform AI (billed to the plan) or the customer's own key (never billed). */
+  /** Paid for by the fleet (Bedrock), or by the operator's own key at another provider. */
   billed: boolean;
   tokensIn: number;
   tokensOut: number;
@@ -293,16 +261,11 @@ export interface FakeModels {
   chatInfo?(): { pricing: ModelPricing | null; contextTokens: number };
 }
 
-/** A provider key from the environment (a Workers secret), by secret name. */
+/** A provider key from the environment (a secret the operator set), by secret name. */
 export function keyFromEnv(env: AiEnv, secretName: string | undefined): string | undefined {
   if (!secretName) return undefined;
   const value = (env as Record<string, unknown>)[secretName];
   return typeof value === "string" && value ? value : undefined;
-}
-
-export function vectorDimensions(env: AiEnv): number | undefined {
-  const n = Number.parseInt(env.VECTORIZE_DIMENSIONS ?? "", 10);
-  return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
 interface ProviderConfig {
@@ -318,78 +281,12 @@ function providerConfig(env: AiEnv): Partial<Record<ProviderId, ProviderConfig>>
   }
 }
 
-/** Base URL of AI Gateway's endpoints. */
-export const AI_GATEWAY_URL = "https://gateway.ai.cloudflare.com/v1";
-
-/**
- * Provider-native paths under the gateway, used only for embeddings: the unified (compat)
- * endpoint documents chat completions, not embeddings (ADR 0203).
- */
-const GATEWAY_EMBED_PATHS: Partial<Record<ProviderId, string>> = {
-  openai: "openai",
-  google: "google-ai-studio/v1beta/openai",
-  openrouter: "openrouter",
-};
-
-/**
- * `https://gateway.ai.cloudflare.com/v1/{account}/{gateway}`, when both are configured. On a
- * hosted deployment that is the customer's own gateway, if they connected one: the platform's
- * shared gateway is for Platform AI only, and the customer's keys never go through it.
- */
-function gatewayBase(env: AiEnv): string | null {
-  if (isHosted(env)) {
-    const own = customerGateway(env);
-    return own ? `${AI_GATEWAY_URL}/${own.accountId}/${own.gatewayId}` : null;
-  }
-  const account = env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  const gateway = env.AI_GATEWAY_ID?.trim();
-  return account && gateway ? `${AI_GATEWAY_URL}/${account}/${gateway}` : null;
-}
-
-/** Where one call to a third-party provider goes (ADR 0203). */
-export interface ProviderRoute {
-  baseURL: string;
-  /** The model id sent in the request body. */
-  modelId: string;
-  /** Through AI Gateway: the gateway headers are sent, and BYOK is possible. */
-  viaGateway: boolean;
-}
-
-/**
- * Gateway-first routing for a provider other than Workers AI (ADR 0203). With AI Gateway
- * configured (AI_GATEWAY_ID and CLOUDFLARE_ACCOUNT_ID), chat goes to the unified endpoint
- * `…/{gateway}/compat` with a `provider/model` id; embeddings go to the provider-native path
- * where there is one. Without a gateway, or for a provider the gateway does not know
- * (openai-compatible), the provider's own base URL. A custom provider has no direct URL: null
- * without a gateway.
- */
-export function providerRoute(
-  env: AiEnv,
-  provider: ProviderId,
-  model: string,
-  purpose: "chat" | "embed" = "chat",
-): ProviderRoute | null {
-  const base = gatewayBase(env);
-  const compatId = gatewayModelId(provider, model);
-  if (base && compatId) {
-    const nativePath = GATEWAY_EMBED_PATHS[provider];
-    if (purpose === "embed" && nativePath) {
-      return { baseURL: `${base}/${nativePath}`, modelId: model, viaGateway: true };
-    }
-    return { baseURL: `${base}/compat`, modelId: compatId, viaGateway: true };
-  }
-  if (PROVIDER_INFO[provider].gatewayOnly) return null;
-  const direct = providerConfig(env)[provider]?.baseURL ?? PROVIDER_INFO[provider].baseURL;
-  return direct ? { baseURL: direct, modelId: model, viaGateway: false } : null;
-}
-
-/** Providers whose key is held by AI Gateway (BYOK): the admin layer's, plus deploy config's. */
-function byokProviders(env: AiEnv, settings: AiAdminSettings): ProviderId[] {
-  const fromEnv = (env.AI_GATEWAY_BYOK ?? "")
-    .split(",")
-    .map((p) => p.trim())
-    .filter((p): p is ProviderId => p in PROVIDER_INFO);
-  return [...new Set([...settings.byok, ...fromEnv])];
+/** Is Bedrock on here: the deploy says so, or AWS keys are in the environment? */
+export function bedrockOn(env: AiEnv): boolean {
+  return (
+    env.AI_BEDROCK?.trim().toLowerCase() === "true" ||
+    Boolean(env.AWS_ACCESS_KEY_ID?.trim() && env.AWS_SECRET_ACCESS_KEY?.trim())
+  );
 }
 
 /** OpenAI-compatible providers that take `reasoning_effort` for a thinking level (ADR 0351). */
@@ -398,7 +295,6 @@ const REASONING_EFFORT_PROVIDERS = new Set<ProviderId>([
   "openrouter",
   "google",
   "openai-compatible",
-  "custom",
 ]);
 
 /**
@@ -406,26 +302,13 @@ const REASONING_EFFORT_PROVIDERS = new Set<ProviderId>([
  * (ADR 0351): DeepSeek's thinking switch (a level turns it on), and `reasoning_effort` for a
  * thinking level on other OpenAI-compatible providers. The OpenAI-compatible provider copies
  * unknown provider options into the body. Providers without a switch get nothing.
- *
- * A catalogued Workers AI model with a `reasoningEffort` map (ADR 1003) gets its own
- * `reasoning_effort` for thinking off and for each level, under `workers-ai` in both spellings:
- * the binding's provider (workers-ai-provider) reads `reasoning_effort`, and the REST path's
- * OpenAI-compatible client reads `reasoningEffort` and writes `reasoning_effort` over any copied
- * key of that name. Thinking on (`true`) sends nothing: the model's default applies.
  */
 export function providerBody(
   provider: ProviderId,
   params: { thinking?: Thinking | undefined },
-  model?: string,
 ): Record<string, JSONObject> | undefined {
   const thinking = params.thinking;
   if (thinking === undefined) return undefined;
-  if (provider === "workers-ai") {
-    const effort = model ? catalogueModel(provider, model)?.reasoningEffort : undefined;
-    if (!effort || thinking === true) return undefined;
-    const value = thinking === false ? effort.off : effort[thinking];
-    return { "workers-ai": { reasoning_effort: value, reasoningEffort: value } };
-  }
   if (provider === "deepseek") {
     return { [provider]: { thinking: { type: thinking === false ? "disabled" : "enabled" } } };
   }
@@ -442,213 +325,121 @@ export function secretFor(provider: ProviderId): string | undefined {
 }
 
 /**
- * Where a provider's key comes from: the `AI` binding (self-hosted Workers AI), a Workers secret,
- * AI Gateway BYOK, or the platform (Platform AI on a hosted deployment).
+ * Where a provider's credential comes from: the host's role or AWS keys (Bedrock), or a secret the
+ * operator set (every other provider).
  */
-export type KeySource = "secret" | "byok" | "binding" | "platform";
+export type KeySource = "role" | "secret";
 
 /**
- * Is a call with this key paid for by the platform, and so subject to the plan's AI allowance
- * (ADR 0211)? Platform AI is. On a hosted deployment a Workers secret is the customer's own key
- * (a secret on the deployment's Workers), so it is not. Self-hosted, the binding and
- * Workers secrets count as before (there is no entitlement row, so no limit anyway).
+ * Is a call with this credential paid for by the fleet, and so subject to the plan's AI allowance
+ * (ADR 0211)? Bedrock is; a provider keyed by the operator's own secret is not.
  */
-export function platformPaid(env: AiEnv, keySource: KeySource | undefined): boolean {
-  if (keySource === "platform") return true;
-  if (isHosted(env)) return false;
-  return keySource === "binding" || keySource === "secret";
+export function platformPaid(keySource: KeySource | undefined): boolean {
+  return keySource === "role";
 }
 
-/** Is a provider usable in this environment (binding, key or BYOK, and a base URL)? */
+/** Is a provider usable in this environment (Bedrock on, or a key and a base URL)? */
 export function providerStatus(
   env: AiEnv,
-  settings: AiAdminSettings,
   provider: ProviderId,
 ): { ready: boolean; reason?: string; keySource?: KeySource } {
-  if (provider === "platform") {
-    if (!isHosted(env)) {
-      return { ready: false, reason: "Platform AI is only on hosted workspaces" };
-    }
-    const config = platformConfig(env);
-    if ("missing" in config) {
-      return { ready: false, reason: `Platform AI is not set up: ${config.missing.join(", ")}` };
-    }
-    return { ready: true, keySource: "platform" };
-  }
-  if (provider === "workers-ai" && isHosted(env)) {
-    // Every Workers AI role is Platform AI here (onPlatform): never called untagged.
-    return { ready: false, reason: "On a hosted workspace, Workers AI is Platform AI" };
-  }
-  if (provider === "workers-ai") {
-    // Over REST (ADR 0330) or the binding: in-account Workers AI either way.
-    if (env.AI || workersAiRest(env)) return { ready: true, keySource: "binding" };
-    if (env.AI_FAKE_MODEL === "true") return { ready: true, keySource: "binding" };
-    return { ready: false, reason: "No `ai` binding on this Worker (docs/deploying.md)" };
+  if (provider === "bedrock") {
+    if (bedrockOn(env)) return { ready: true, keySource: "role" };
+    if (env.AI_FAKE_MODEL === "true") return { ready: true, keySource: "role" };
+    return { ready: false, reason: "Amazon Bedrock is not on here (AI_BEDROCK)" };
   }
   const info = PROVIDER_INFO[provider];
-  const viaGateway = Boolean(gatewayBase(env) && info.gatewaySlug);
-  if (info.gatewayOnly) {
-    // A custom provider exists only in the gateway, and its key is BYOK there (ADR 0203).
-    if (!gatewayBase(env)) {
-      return {
-        ready: false,
-        reason: "Custom providers need AI Gateway (AI_GATEWAY_ID and CLOUDFLARE_ACCOUNT_ID)",
-      };
-    }
-    return { ready: true, keySource: "byok" };
-  }
   const base = providerConfig(env)[provider]?.baseURL ?? info.baseURL;
-  if (!base && !viaGateway) {
-    return { ready: false, reason: `No base URL: set AI_PROVIDERS.${provider}.baseURL` };
-  }
-  if (byokProviders(env, settings).includes(provider)) {
-    if (!viaGateway)
-      return { ready: false, reason: "BYOK needs AI_GATEWAY_ID and CLOUDFLARE_ACCOUNT_ID" };
-    return { ready: true, keySource: "byok" };
-  }
-  const secret = keyFromEnv(env, info.secretName);
-  if (secret) return { ready: true, keySource: "secret" };
-  return { ready: false, reason: `No key: add one in Settings → AI (secret ${info.secretName})` };
+  if (!base) return { ready: false, reason: `No base URL: set AI_PROVIDERS.${provider}.baseURL` };
+  if (keyFromEnv(env, info.secretName)) return { ready: true, keySource: "secret" };
+  return { ready: false, reason: `No key: the operator sets the secret ${info.secretName}` };
 }
 
 /**
- * Headers for a call through AI Gateway: `cf-aig-metadata` with the role (usage per role, ADR
- * 0152), `cf-aig-collect-log-payload: false` and, for an authenticated gateway,
- * `cf-aig-authorization`. Never sent to a provider called directly: the gateway token is for the
- * gateway only.
- *
- * Payload logging is off (ADR 0320): the gateway keeps each call's metadata, tokens and cost (what
- * Settings → AI's usage reads) but never the prompt or the response, which can hold record
- * content that an erase cannot reach in the gateway's logs.
+ * The fleet's host role (its credentials file on the box, stage 70) or the box's role, shared by
+ * every runner: its credentials are read once and refreshed before they expire. Only the
+ * deployment's own role, nothing of a client's.
  */
-function gatewayHeaders(env: AiEnv, role: ModelRole): Record<string, string> {
-  // Hosted: the customer's own gateway and its token, never the platform's.
-  const token = isHosted(env) ? customerGateway(env)?.token : env.AI_GATEWAY_TOKEN;
-  return {
-    "cf-aig-metadata": JSON.stringify({ role }),
-    "cf-aig-collect-log-payload": "false",
-    ...(token ? { "cf-aig-authorization": `Bearer ${token}` } : {}),
-  };
-}
-
-/** The extra request headers for one call to a provider (none for Workers AI's binding). */
-function requestHeaders(
-  env: AiEnv,
-  ref: ModelRef,
-  role: ModelRole,
-  tag: TenantTag | null,
-): Record<string, string> | undefined {
-  if (ref.provider === "workers-ai") {
-    const rest = workersAiRest(env);
-    return rest ? workersAiRestHeaders(rest, role) : undefined;
-  }
-  if (ref.provider === "platform") {
-    const config = platformConfig(env);
-    return tag && !("missing" in config) ? platformHeaders(config, role, tag) : undefined;
-  }
-  return providerRoute(env, ref.provider, ref.model)?.viaGateway
-    ? gatewayHeaders(env, role)
-    : undefined;
-}
-
-const withHeaders = (headers: Record<string, string> | undefined) => (headers ? { headers } : {});
+let instanceRole: AwsCredentialProvider | undefined;
 
 /**
- * An OpenAI-compatible client for a third-party provider, routed by providerRoute. With a key in
- * a Workers secret it sends `Authorization: Bearer <key>`; with BYOK it sends no Authorization
- * header, so the gateway adds the stored key.
+ * The host's own AWS credentials, handed over once at start by a host that has them (the Node host
+ * on the fleet's box, stage 70). A client's environment never carries the host's credentials file
+ * (it is a HOST name, client-env-names.ts), so without this every model call made for a client
+ * would fall back to the instance metadata service, which the box keeps from its containers.
  */
-function openAiCompatible(
-  options: ModelRunnerOptions,
-  settings: AiAdminSettings,
-  ref: ModelRef,
-  role: ModelRole,
-  purpose: "chat" | "embed",
-  tag: TenantTag | null,
-) {
+export function setHostAwsCredentials(provider: AwsCredentialProvider): void {
+  instanceRole = provider;
+}
+
+function bedrockCredentials(options: ModelRunnerOptions): AwsCredentialProvider {
+  if (options.awsCredentials) return options.awsCredentials;
   const { env } = options;
-  const info = PROVIDER_INFO[ref.provider];
-  const status = providerStatus(env, settings, ref.provider);
-  if (!status.ready) throw new AiNotConfiguredError(`${info.label}: ${status.reason}`);
-  if (ref.provider === "platform") {
-    const config = platformConfig(env) as PlatformConfig;
-    if (!tag) throw new AiNotConfiguredError("Platform AI: no tenant tag");
-    // The platform token and the tenant tag are forced at the fetch: nothing a caller passes can
-    // change who a Platform AI call is billed to.
-    const client = createOpenAICompatible({
-      name: "platform",
-      baseURL: platformBaseUrl(config.accountId),
-      headers: platformHeaders(config, role, tag),
-      fetch: platformFetch(config, role, tag, options.fetch),
-    });
-    return { client, modelId: ref.model };
+  if (env.AWS_ACCESS_KEY_ID?.trim() || options.fetch) {
+    return awsCredentialProvider({ env, ...(options.fetch ? { fetch: options.fetch } : {}) });
   }
-  const route = providerRoute(env, ref.provider, ref.model, purpose);
-  if (!route) throw new AiNotConfiguredError(`${info.label}: no endpoint for ${ref.model}`);
-  const key =
-    status.keySource === "secret" && info.secretName ? keyFromEnv(env, info.secretName) : undefined;
-  const client = createOpenAICompatible({
-    // The name is also the provider-options key that body fields come from (providerBody).
-    name: ref.provider,
-    baseURL: route.baseURL.replace(/\/+$/, ""),
-    ...(key ? { apiKey: key } : {}),
-    ...(route.viaGateway ? { headers: gatewayHeaders(env, role) } : {}),
+  const file = env.COS_AWS_CREDENTIALS_FILE?.trim();
+  instanceRole ??= awsCredentialProvider(file ? { env: { COS_AWS_CREDENTIALS_FILE: file } } : {});
+  return instanceRole;
+}
+
+/** A Bedrock client for one route's region. */
+function bedrock(options: ModelRunnerOptions, region: string) {
+  const credentials = bedrockCredentials(options);
+  return createAmazonBedrock({
+    region,
+    credentialProvider: credentials,
     ...(options.fetch ? { fetch: options.fetch } : {}),
   });
-  return { client, modelId: route.modelId };
 }
 
-function workersAi(options: ModelRunnerOptions, role: ModelRole) {
+/** The Bedrock route for a ref, or a "not configured" error saying why there is none. */
+function bedrockRouteFor(ref: ModelRef) {
+  const route = routeOf(ref);
+  if (!route) {
+    throw new AiNotConfiguredError(
+      `Amazon Bedrock: ${ref.model} has no Australian or US profile and is not in Sydney`,
+    );
+  }
+  return route;
+}
+
+/**
+ * An OpenAI-compatible client for a provider other than Bedrock, at its own URL, with the key the
+ * operator set as a secret.
+ */
+function openAiCompatible(options: ModelRunnerOptions, ref: ModelRef) {
   const { env } = options;
-  if (isHosted(env)) {
-    throw new AiNotConfiguredError("On a hosted workspace, Workers AI is Platform AI");
-  }
-  const rest = workersAiRest(env);
-  if (rest) {
-    // ADR 0330: Workers AI's REST endpoint through the deployment's gateway. The fetch forces the
-    // gateway headers, so payload logging is off on every call, whatever a caller passes.
-    const client = createOpenAICompatible({
-      name: "workers-ai",
-      baseURL: workersAiRestBaseUrl(rest),
-      headers: workersAiRestHeaders(rest, role),
-      fetch: workersAiRestFetch(rest, role, options.fetch),
-    });
-    return {
-      chat: (model: string) => client.chatModel(model),
-      embedding: (model: string) => client.textEmbeddingModel(model),
-    };
-  }
-  if (!env.AI) throw new AiNotConfiguredError("AI is not configured: no `ai` binding");
-  const binding = createWorkersAI({
-    binding: env.AI as Ai,
-    ...(env.AI_GATEWAY_ID ? { gateway: { id: env.AI_GATEWAY_ID, metadata: { role } } } : {}),
+  const info = PROVIDER_INFO[ref.provider];
+  const status = providerStatus(env, ref.provider);
+  if (!status.ready) throw new AiNotConfiguredError(`${info.label}: ${status.reason}`);
+  const baseURL = (providerConfig(env)[ref.provider]?.baseURL ?? info.baseURL ?? "").replace(
+    /\/+$/,
+    "",
+  );
+  const key = keyFromEnv(env, info.secretName);
+  return createOpenAICompatible({
+    // The name is also the provider-options key that body fields come from (providerBody).
+    name: ref.provider,
+    baseURL,
+    ...(key ? { apiKey: key } : {}),
+    ...(options.fetch ? { fetch: options.fetch } : {}),
   });
-  return {
-    chat: (model: string) => binding(model),
-    embedding: (model: string) => binding.textEmbedding(model),
-  };
 }
 
-function languageModel(
-  options: ModelRunnerOptions,
-  settings: AiAdminSettings,
-  role: ModelRole,
-  ref: ModelRef,
-  tag: TenantTag | null,
-): LanguageModel {
+function languageModel(options: ModelRunnerOptions, role: ModelRole, ref: ModelRef): LanguageModel {
   let model: Exclude<LanguageModel, string>;
-  if (ref.provider === "workers-ai") {
-    model = workersAi(options, role).chat(ref.model);
+  if (ref.provider === "bedrock") {
+    const status = providerStatus(options.env, "bedrock");
+    if (!status.ready) throw new AiNotConfiguredError(`AI is not configured: ${status.reason}`);
+    const route = bedrockRouteFor(ref);
+    model = bedrock(options, route.region).languageModel(route.modelId);
   } else {
-    const { client, modelId } = openAiCompatible(options, settings, ref, role, "chat", tag);
-    model = client.chatModel(modelId);
+    model = openAiCompatible(options, ref).chatModel(ref.model);
   }
   const record = options.recordUsage;
   if (!record) return model;
-  const billed = platformPaid(
-    options.env,
-    providerStatus(options.env, settings, ref.provider).keySource,
-  );
+  const billed = platformPaid(providerStatus(options.env, ref.provider).keySource);
   return wrapLanguageModel({
     model,
     middleware: usageMiddleware((tokensIn, tokensOut) =>
@@ -696,15 +487,24 @@ function usageMiddleware(report: (tokensIn: number, tokensOut: number) => void) 
   return middleware;
 }
 
-function embeddingModel(
-  options: ModelRunnerOptions,
-  settings: AiAdminSettings,
-  ref: ModelRef,
-  tag: TenantTag | null,
-) {
-  if (ref.provider === "workers-ai") return workersAi(options, "embed").embedding(ref.model);
-  const { client, modelId } = openAiCompatible(options, settings, ref, "embed", "embed", tag);
-  return client.textEmbeddingModel(modelId);
+function embeddingModel(options: ModelRunnerOptions, ref: ModelRef) {
+  if (ref.provider === "bedrock") {
+    const status = providerStatus(options.env, "bedrock");
+    if (!status.ready) throw new AiNotConfiguredError(`AI is not configured: ${status.reason}`);
+    const route = bedrockRouteFor(ref);
+    return bedrock(options, route.region).embedding(route.modelId);
+  }
+  return openAiCompatible(options, ref).textEmbeddingModel(ref.model);
+}
+
+/**
+ * Bedrock's embedding options: Titan V2 and Nova make vectors of a size asked for, so the embed
+ * role always asks for the stored size, normalised (cosine).
+ */
+function embedOptions(ref: ModelRef): Record<string, JSONObject> | undefined {
+  if (ref.provider !== "bedrock") return undefined;
+  const dimensions = capabilitiesOf(ref)?.dimensions ?? VECTOR_DIMENSIONS;
+  return { bedrock: { dimensions, normalize: true } };
 }
 
 const MAX_PROMPT_CHARS = 60_000;
@@ -716,11 +516,11 @@ const JSON_OBJECT_OUTPUT = Output.object({
 
 /** Is this runner backed by the deterministic stand-ins? */
 function useFakes(options: ModelRunnerOptions): boolean {
-  return !options.env.AI && options.env.AI_FAKE_MODEL === "true" && Boolean(options.fakes);
+  return !bedrockOn(options.env) && options.env.AI_FAKE_MODEL === "true" && Boolean(options.fakes);
 }
 
-/** The stand-ins answer Workers AI's roles, hosted (Platform AI) or not. */
-const fakeable = (provider: ProviderId) => provider === "workers-ai" || provider === "platform";
+/** The stand-ins answer Bedrock's roles. */
+const fakeable = (provider: ProviderId) => provider === "bedrock";
 
 /** Speech roles move audio over their own connections (ADR 0349), never through the text runner. */
 function assertTextRole(role: ModelRole): void {
@@ -741,36 +541,19 @@ export function createModelRunner(options: ModelRunnerOptions): ModelRunner {
     );
     return settingsPromise;
   };
-  const dims = vectorDimensions(options.env);
-  const hosted = isHosted(options.env);
   const resolved = async () => {
     const s = await settings();
-    const roles = resolveRoles(
-      { deploy: parseRoleLayer(options.env.AI_MODEL_ROLES), admin: s.roles },
-      dims ? { vectorDimensions: dims } : {},
-    );
-    // Hosted: every Workers AI model is Platform AI (the shared gateway, tagged).
-    return hosted ? onPlatform(roles) : roles;
+    return resolveRoles({ deploy: parseRoleLayer(options.env.AI_MODEL_ROLES), admin: s.roles });
   };
 
-  // The tenant tag for Platform AI: the tenant from the deployment's env (set by provisioning)
-  // and the plan from the entitlement row (written by the control plane). Built only here.
-  const tagFor = async (ref: ModelRef): Promise<TenantTag | null> => {
-    if (ref.provider !== "platform") return null;
-    const config = platformConfig(options.env);
-    if ("missing" in config) return null;
-    const plan = (await options.plan?.().catch(() => null)) ?? null;
-    return { tenant: config.tenant, plan: plan ?? "unknown" };
-  };
-
-  // ADR 0211: platform-paid models (Platform AI; self-hosted, the binding or a Workers-secret key)
-  // need the plan's AI allowance. Checked before every call, fallbacks included, so a fallback
-  // never reaches a blocked model. The customer's own keys are never blocked.
+  // ADR 0211: the models the fleet pays for (Bedrock) need the plan's AI allowance. Checked before
+  // every call, fallbacks included, so a fallback never reaches a blocked model. A provider the
+  // operator set a key for is never blocked.
   const assertPlatformAllowed = async (ref: ModelRef): Promise<void> => {
     if (!options.platformAi) return;
-    const status = providerStatus(options.env, await settings(), ref.provider);
+    const status = providerStatus(options.env, ref.provider);
     // Not ready: the call fails with its own "not configured" reason.
-    if (!status.ready || !platformPaid(options.env, status.keySource)) return;
+    if (!status.ready || !platformPaid(status.keySource)) return;
     if (!(await options.platformAi())) throw new AiAllowanceError();
   };
 
@@ -778,21 +561,20 @@ export function createModelRunner(options: ModelRunnerOptions): ModelRunner {
     role: ModelRole,
     ref: ModelRef & { capabilities?: ModelCapabilities },
     messages: readonly ModelMessage[],
-    params: RoleParams,
+    roleParams: RoleParams,
     json = false,
   ): Promise<ModelRunResult> => {
+    const params = paramsForModel(ref, roleParams);
     await assertPlatformAllowed(ref);
     if (useFakes(options) && fakeable(ref.provider)) {
       const text = await (options.fakes as FakeModels).run(role, messages);
       return { text: text.trim(), model: "fake", provider: "fake" };
     }
-    const s = await settings();
     // AI SDK 7 takes system text as `instructions`, the rest as messages.
     const system = messages.filter((m) => m.role === "system").map((m) => m.content);
-    const providerOptions = providerBody(ref.provider, params, ref.model);
-    const tag = await tagFor(ref);
+    const providerOptions = providerBody(ref.provider, params);
     const call = generateText({
-      model: languageModel(options, s, role, ref, tag),
+      model: languageModel(options, role, ref),
       ...(system.length ? { instructions: system.join("\n\n").slice(0, MAX_PROMPT_CHARS) } : {}),
       messages: messages
         .filter((m) => m.role !== "system")
@@ -801,10 +583,9 @@ export function createModelRunner(options: ModelRunnerOptions): ModelRunner {
           content: m.content.slice(0, MAX_PROMPT_CHARS),
         })),
       maxOutputTokens: params.maxTokens,
-      temperature: params.temperature,
+      ...(params.temperature !== undefined ? { temperature: params.temperature } : {}),
       maxRetries: 1,
       ...(providerOptions ? { providerOptions } : {}),
-      ...withHeaders(requestHeaders(options.env, ref, role, tag)),
       ...(json ? { output: JSON_OBJECT_OUTPUT } : {}),
     });
     try {
@@ -834,21 +615,22 @@ export function createModelRunner(options: ModelRunnerOptions): ModelRunner {
       const vectors = (options.fakes as FakeModels).embed(texts);
       return { vectors, model: "fake", dimensions: vectors[0]?.length ?? 0 };
     }
-    const s = await settings();
+    const providerOptions = embedOptions(ref);
     const { embeddings, usage } = await embedMany({
-      model: embeddingModel(options, s, ref, await tagFor(ref)),
+      model: embeddingModel(options, ref),
       values: [...texts],
       maxRetries: 1,
       maxParallelCalls: 2,
+      ...(providerOptions ? { providerOptions } : {}),
     });
     if (options.recordUsage) {
-      const status = providerStatus(options.env, s, ref.provider);
+      const status = providerStatus(options.env, ref.provider);
       try {
         options.recordUsage({
           role: "embed",
           provider: ref.provider,
           model: ref.model,
-          billed: platformPaid(options.env, status.keySource),
+          billed: platformPaid(status.keySource),
           tokensIn: usage?.tokens ?? 0,
           tokensOut: 0,
         });
@@ -862,8 +644,9 @@ export function createModelRunner(options: ModelRunnerOptions): ModelRunner {
   const chatModelFor = async (
     role: ModelRole,
     ref: ModelRef,
-    params: RoleParams,
+    roleParams: RoleParams,
   ): Promise<ChatModel | null> => {
+    const params = paramsForModel(ref, roleParams);
     if (useFakes(options) && fakeable(ref.provider)) {
       const fake = options.fakes?.chat?.(role);
       return fake
@@ -877,11 +660,9 @@ export function createModelRunner(options: ModelRunnerOptions): ModelRunner {
           }
         : null;
     }
-    const s = await settings();
-    const providerOptions = providerBody(ref.provider, params, ref.model);
-    const tag = await tagFor(ref);
+    const providerOptions = providerBody(ref.provider, params);
     return {
-      model: languageModel(options, s, role, ref, tag),
+      model: languageModel(options, role, ref),
       provider: ref.provider,
       modelId: ref.model,
       params,
@@ -889,7 +670,6 @@ export function createModelRunner(options: ModelRunnerOptions): ModelRunner {
       contextTokens: capabilitiesOf(ref)?.contextTokens ?? 0,
       redact: (text: string) => redact(text),
       ...(providerOptions ? { providerOptions } : {}),
-      ...withHeaders(requestHeaders(options.env, ref, role, tag)),
     };
   };
 
@@ -929,7 +709,7 @@ export function createModelRunner(options: ModelRunnerOptions): ModelRunner {
       try {
         return await generate(role, config, messages, params, json);
       } catch (error) {
-        // A primary blocked by the plan (AiAllowanceError) may still fall back to a BYOK model;
+        // A primary blocked by the plan (AiAllowanceError) may still fall back to a keyed model;
         // the fallback is checked the same way. Other "not configured" errors stop here.
         if (!config.fallback) throw clean(error);
         if (error instanceof AiNotConfiguredError && !(error instanceof AiAllowanceError)) {
@@ -970,11 +750,11 @@ export function createModelRunner(options: ModelRunnerOptions): ModelRunner {
     ref: Parameters<NonNullable<ModelRunner["test"]>>[1],
   ): Promise<Awaited<ReturnType<NonNullable<ModelRunner["test"]>>>> {
     const config = (await resolved())[role];
-    const target = ref ? (hosted ? platformRef(ref) : ref) : config;
-    assertCapable(role, target, dims ? { vectorDimensions: dims } : {});
+    const target = ref ?? config;
+    assertCapable(role, target);
     if (isSpeechRole(role)) {
       // Report whether the provider is set up, without calling it: a test would open a socket.
-      const status = providerStatus(options.env, await settings(), target.provider);
+      const status = providerStatus(options.env, target.provider);
       if (!status.ready) {
         throw new AiNotConfiguredError(
           `${PROVIDER_INFO[target.provider].label}: ${status.reason ?? "not configured"}`,
@@ -1012,23 +792,20 @@ export function withoutKeys(error: unknown, env: AiEnv): Error {
 }
 
 /**
- * The model runner for a Worker's environment: the registry over Workers AI (and any configured
- * providers) when there is an `AI` binding or another provider is configured; the stand-ins when
+ * The model runner for an environment: the registry over Bedrock (and any provider the operator set
+ * a key for) when Bedrock is on or another provider is configured; the stand-ins when
  * AI_FAKE_MODEL is "true" (local dev and e2e only); otherwise none ("AI is not configured").
  */
 export function modelRunnerFromEnv(
   env: AiEnv,
   options: Omit<ModelRunnerOptions, "env"> = {},
 ): ModelRunner | undefined {
-  const hasBinding = Boolean(env.AI && typeof (env.AI as WorkersAiBinding).run === "function");
   const configured =
-    hasBinding ||
-    isHosted(env) ||
-    Boolean(workersAiRest(env)) ||
+    bedrockOn(env) ||
     Boolean(env.AI_MODEL_ROLES?.trim()) ||
     // A speech-only key (AssemblyAI) does not make text AI configured.
     Object.values(PROVIDER_INFO).some((p) => !p.speechOnly && keyFromEnv(env, p.secretName));
-  if (hasBinding || (env.AI_FAKE_MODEL === "true" && options.fakes) || configured) {
+  if (configured || (env.AI_FAKE_MODEL === "true" && options.fakes)) {
     return createModelRunner({ env, ...options });
   }
   return undefined;

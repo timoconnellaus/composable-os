@@ -1,8 +1,8 @@
-// The person's one assistant thread in the browser (ADR 0340). One WebSocket per tab to their
-// AssistantAgent object carries the thread to every view of it: the docked sidebar and /assistant
-// show the same items, a reply started on another device streams here too, and the unread badge
-// on the "Ask AI" button and the nav stays current. The socket hibernates on the server between
-// messages, so keeping it open costs little.
+// The person's one assistant thread in the browser (ADR 0340). One WebSocket per tab to the web
+// process (their thread's socket, stage 72 step 3) carries the thread to every view of it: the
+// docked sidebar and /assistant show the same items, a reply started on another device streams
+// here too, and the unread badge on the "Ask AI" button and the nav stays current. Between
+// messages the socket only waits, so keeping it open costs little.
 //
 // Two contexts, so the badge does not re-render on every streamed word: `useThread` (everything)
 // and `useThreadUnread` (the count).

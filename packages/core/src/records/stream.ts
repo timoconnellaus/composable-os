@@ -3,7 +3,7 @@
 // Stream's REST API. The fake one, for tests and local development, is `stream-fake.ts`.
 //
 // Stream is on the deployment's own Cloudflare account. The host reaches it itself, as it reaches
-// R2 and Cloudflare Images, rather than through a gatekeeper: no extension, model or client can
+// its files bucket, rather than through a gatekeeper: no extension, model or client can
 // call it (only the media operations do), and signing a playback token must not cost a call to
 // anything. Its credentials are the host's own Worker secrets (STREAM_API_TOKEN, the signing key),
 // set by a person at deploy time, never stored in the database and never configurable by an AI.

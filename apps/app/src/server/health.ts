@@ -4,7 +4,7 @@ import { PUBLIC_LIMIT_BINDING_NAMES, PUBLIC_LIMIT_DOWN_NOTICE } from "@composabl
 import { type CrmDb, getMigrationLevel, type MigrationLevel } from "@composable-os/db";
 import { postgresRegistryOf, registryKind } from "@composable-os/db/client-environment";
 import { readPostgresRegistryStamp } from "@composable-os/db/postgres-fleet";
-import { runner } from "./runner.ts";
+import { type RunnerBinding, runner } from "./runner.ts";
 
 export interface HealthEnv {
   /** The client's database handle (stage 67 step 10). */
@@ -12,7 +12,7 @@ export interface HealthEnv {
   /** The installed release (stage 8); empty for a source deploy. */
   COS_RELEASE_VERSION?: string;
   IDENTITY_PROVIDER?: string;
-  RUNNER: Fetcher;
+  RUNNER: RunnerBinding;
 }
 
 /**

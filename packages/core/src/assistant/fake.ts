@@ -72,6 +72,8 @@ export const fakeStandIn: {
   requests: ChatRequestBody[] | null;
   /** While set, an agent's model calls wait for this. */
   holdAgent: Promise<void> | null;
+  /** While set, a chat turn's model calls (not an agent's, not a summary) wait for this. */
+  holdTurn: Promise<void> | null;
 } = {
   pricing: null,
   contextTokens: 0,
@@ -79,6 +81,7 @@ export const fakeStandIn: {
   holdSummary: null,
   requests: null,
   holdAgent: null,
+  holdTurn: null,
 };
 
 function tokensOf(value: unknown): number {
@@ -686,6 +689,7 @@ export function fakeAssistantModel(options: FakeChatServerOptions = {}): Languag
       fakeStandIn.requests?.push(body);
       if (isSummaryCall(body)) await fakeStandIn.holdSummary;
       if (isAgentCall(body)) await fakeStandIn.holdAgent;
+      else if (!isSummaryCall(body)) await fakeStandIn.holdTurn;
     },
     ...options,
   });

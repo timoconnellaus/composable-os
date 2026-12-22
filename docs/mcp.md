@@ -12,7 +12,7 @@ for a person to approve it. Below, "the client" means the MCP client and the mod
 | Part | What you get |
 | --- | --- |
 | Endpoint | `https://<your-deployment>/mcp`, Streamable HTTP transport, stateless. |
-| Sign-in | OAuth 2.1 with dynamic client registration. Sign-in goes through the deployment's identity provider (Better Auth or Cloudflare Access), then a consent page. |
+| Sign-in | OAuth 2.1 with dynamic client registration. Sign-in goes through the deployment's own sign-in (Better Auth), then a consent page. |
 | Scopes | `read`, `write` and `admin`. `admin` is only offered to admins. What a connection may do is your role ∩ the scopes you granted. Policy changes stay with people whatever the scope. |
 | Tools | About 25 curated tools for everyday work and Code Mode, plus `describe_operations` and `call_operation` for every other operation MCP may reach. |
 | Resource | `crm://schema`: objects and fields, operations, their risk classes and whether you may call them. |
@@ -87,7 +87,7 @@ From a fresh deployment to Claude doing CRM work, end to end. It takes about fiv
    `TODO(screenshot): Claude "Add custom connector" dialog with the /mcp URL filled in`
 
 3. **Sign in.** Claude opens the CRM in your browser. If you are not signed in, sign in as usual
-   (Better Auth, or your Cloudflare Access portal).
+   (the host's own sign-in page).
 
 4. **Consent.** The CRM asks **Connect Claude to the CRM?**, shows who you are signed in as and
    which scopes to grant. Leave **Read** and **Write** ticked (admins also see **Admin**) and
@@ -129,8 +129,7 @@ You need the deployment's public URL, for example `https://crm-app.<your-subdoma
 The MCP URL is that plus `/mcp`.
 
 claude.ai and Claude Desktop connect from Anthropic's cloud, not from your computer, so the
-deployment must be reachable from the public internet (see [Cloudflare Access](#cloudflare-access)
-if you use it). Claude Code connects from your machine.
+deployment must be reachable from the public internet. Claude Code connects from your machine.
 
 ### claude.ai and Claude Desktop (Pro, Max)
 
@@ -285,15 +284,20 @@ Pending actions expire after `APPROVAL_EXPIRY_DAYS` (default 7). The daily cron 
 
 Plain vars in `apps/app/wrangler.jsonc` (change them in your fork):
 
+> Since stage 68 (ADR 1310) the app runs on Node: these are its settings (`apps/app/src/node/settings.ts`),
+> and the file is `wrangler.test.jsonc`, a test-only config. Stage 70 deploys the app on AWS.
+
 | Name | Default | Purpose |
 | --- | --- | --- |
 | `APPROVAL_EXPIRY_DAYS` | `7` | Days before a Pending action expires |
 | `MCP_ACCESS_TOKEN_TTL` | `3600` | Access token lifetime in seconds (minimum 60). Refresh tokens last 30 days |
 | `MCP_RESOURCE` | request origin + `/mcp` | Optional. The public `/mcp` URL tokens are bound to. Set it if the app answers on several hostnames, e.g. `https://crm.example.com/mcp` |
 
+OAuth clients, grants and hashed tokens are rows in the client's own schema (`core_oauth_kv`),
+not a binding.
+
 | Binding | Purpose |
 | --- | --- |
-| `OAUTH_KV` | KV namespace for OAuth clients, grants and hashed tokens. Created by name on the first deploy. |
 | `MCP_RATE_LIMIT` | Workers Rate Limiting: requests per Connected app, default 120 per 60 s. Edit `ratelimits` in `wrangler.jsonc` ([deploying.md](deploying.md#rate-limits)). |
 | `MCP_WRITE_RATE_LIMIT` | Workers Rate Limiting: changes (non-read tool calls) per Connected app, default 30 per 60 s. |
 
@@ -401,19 +405,6 @@ rejected or expired, or belongs to another session. Use `approval_status`: an ap
 for a different `/mcp` URL than the one being called. This happens when the app answers on several
 hostnames (a custom domain and `workers.dev`) or behind a proxy. Set `MCP_RESOURCE` to the one
 public URL and connect with exactly that URL.
-
-<a id="cloudflare-access"></a>
-**Cloudflare Access deployments.** People sign in at Access, and the consent page
-(`/oauth/consent`) needs the Access cookie, so keep it behind Access. But Claude's servers call
-the token flow without an Access login, so these paths must bypass Access (an Access application
-or policy with a **Bypass** action for them):
-
-- `/mcp`
-- `/oauth/token`, `/oauth/register`
-- `/.well-known/*`
-
-They are protected by OAuth instead. If they are not bypassed, connecting fails at discovery or
-token exchange with an Access login page or 403 instead of JSON.
 
 **claude.ai or Desktop cannot reach the server.** Connections come from Anthropic's cloud. A
 deployment on a private network or VPN only is unreachable for them; Claude Code on a machine

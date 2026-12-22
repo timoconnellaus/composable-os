@@ -15,24 +15,20 @@ which starts from this one's part 3: [`subscriptions-stripe-runbook.md`](subscri
   keys for this run.
 - A deployment of the CRM you can reach over https (Stripe sends webhooks to it), with the email
   channel set in the account menu's Notifications → Notification delivery if you want to see the confirmation email.
-- Wrangler logged in to the deployment's Cloudflare account.
+- An admin's sign-in on the deployment.
 
 ## 1. Keys
 1. In Stripe (test mode) → Developers → API keys, create a **restricted key** with write access to
    Checkout Sessions and Refunds and read access to Payment Intents (or use the test secret key,
    `sk_test_…`).
-2. Deploy the gatekeeper and set its secrets (they live only in this Worker):
-   ```sh
-   pnpm --filter @composable-os/gatekeeper-payments exec wrangler deploy
-   pnpm --filter @composable-os/gatekeeper-payments exec wrangler secret put STRIPE_SECRET_KEY
-   ```
-3. Set its `BASE_URL` var to `https://<crm-origin>/gatekeeper/payments` and leave
-   `PAYMENTS_FAKE_PROVIDER` at `"false"`. If the org's account is a Stripe Connect connected account
-   of a platform account whose key you set above, set `STRIPE_ACCOUNT` to its `acct_…` id: every
-   call then carries `Stripe-Account`, and the money goes to that account.
-4. Bind it to cos-runner: in `apps/runner/wrangler.jsonc` `services`, add
-   `{ "binding": "GATEKEEPER_PAYMENTS", "service": "cos-gatekeeper-payments", "entrypoint": "GatekeeperVendor" }`,
-   and deploy cos-runner.
+2. The gatekeeper is a module of the connections process (stage 73 step 4): nothing to deploy.
+   As an admin, Settings → Platform → Integrations: enable **Payments** and create the org
+   connection. Set the key on it with `connection.configure` (`pattern`
+   `payments://merchant/:provider`, method `setStripeKeys`, `args: [{ "secretKey": "sk_test_…" }]`).
+   It is sealed in the client's schema with the connections process's key and never shown again.
+3. Leave `PAYMENTS_FAKE_PROVIDER` unset. If the org's account is a Stripe Connect connected
+   account of a platform account whose key you set above, pass its `acct_…` id as `account` in the
+   same call: every call then carries `Stripe-Account`, and the money goes to that account.
 
 ## 2. The webhook
 1. Stripe → Developers → Webhooks → Add endpoint:
@@ -42,11 +38,11 @@ which starts from this one's part 3: [`subscriptions-stripe-runbook.md`](subscri
    `payment_intent.succeeded` and `terminal.reader.action_failed`, and the restricted key needs
    write access to Terminal readers and locations and to Payment Intents (the reader run itself
    is the till's step 10: not yet tried against Stripe).
-3. Copy the signing secret (`whsec_…`) and set it:
-   `wrangler secret put STRIPE_WEBHOOK_SECRET` (in `packages/gatekeeper-payments`).
+3. Copy the signing secret (`whsec_…`) and set it with the key, by calling `setStripeKeys` again
+   with both: `{ "secretKey": "sk_test_…", "webhookSecret": "whsec_…" }`.
 
 ## 3. Connect and set up
-1. As an admin, Settings → Platform → Integrations: enable **Payments**, create the org connection, add the
+1. As an admin, Settings → Platform → Integrations: on the Payments connection from part 1, add the
    resource **Payment account** → Stripe. **Check 1:** the connection is active with one resource.
 2. Settings → Your business → Order settings: currency (the one your test prices are in), and under "Sites a buyer may
    come back to" the CRM's own origin (`https://<crm-origin>`) and any shop site.

@@ -6,6 +6,7 @@
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import {
   type ExtensionManifest,
+  GATEKEEPER_MODULES,
   type ManifestIssue,
   type PartsState,
   resolveParts,
@@ -21,7 +22,8 @@ import { automationSyncStatements } from "../automations/registry.ts";
 import { calendarEntryHostIssues } from "../customers/calendar-entry-check.ts";
 import { dashboardSpecSchema } from "../dashboards/spec.ts";
 import { ConfigError, ConflictError, ValidationError } from "../errors.ts";
-import { listObjects } from "../fields/index.ts";
+import { getObject, listObjects } from "../fields/index.ts";
+import { gatekeeperNotOffered } from "../integrations/catalogue.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import type { HandlerContext } from "../operation.ts";
 import { schemaObjectNames } from "../operations/query.ts";
@@ -168,6 +170,16 @@ export async function checkManifest(
   // Who an extension opens the host to is never AI-configurable (ADR 0402): a runtime extension,
   // written in the workspace, may not open a tool or show an object to anyone but staff.
   if (manifest && options.source === "runtime") all.push(...outsideDeclarations(manifest));
+  // A gatekeeper module the host does not offer (stage 73 step 7): its calls would all be
+  // refused, so the extension is told now, at its check and install.
+  if (manifest && options.offeredGatekeepers) {
+    all.push(...(await unofferedModules(manifest, options.offeredGatekeepers)));
+  }
+  // A field read with another object's declaration (`readWith`, ADR 0402 amended 2026-12-22)
+  // needs that object installed with the declaration it names, and a signedIn on an object with
+  // its own customer reads only what customer.read lists, which a field another extension adds
+  // never is: each would make every customer read of the object fail, so it is refused here.
+  if (manifest) all.push(...readWithIssues(manifest));
   // The extensions it requires must be installed and on (stage 42, ADR 0478): Courses needs
   // Programs. A missing one is named, never assumed, and named first: without it, what the
   // extension names of it is unknown too.
@@ -309,6 +321,38 @@ export interface CheckOptions {
   knownObjects?: readonly string[];
   /** The schema state to plan from, when an earlier plan in the same batch changes it. */
   current?: SchemaState;
+  /**
+   * The gatekeepers offered here (stage 73 step 7, `IntegrationRuntime.availableVendors`), read
+   * only when the manifest declares a gatekeeper module: one it declares that is not offered is
+   * an issue. Absent: not checked (`cos ext check`, which has no host).
+   */
+  offeredGatekeepers?: () => Promise<readonly string[]>;
+}
+
+/** Declared `codemode:<gatekeeper>` modules the host does not offer (stage 73 step 7). */
+async function unofferedModules(
+  manifest: ExtensionManifest,
+  offered: () => Promise<readonly string[]>,
+): Promise<CheckIssue[]> {
+  const declared = manifest.permissions.modules
+    .map((module, i) => ({ module: String(module), i }))
+    .filter(({ module }) => (GATEKEEPER_MODULES as readonly string[]).includes(module));
+  if (!declared.length) return [];
+  const available = new Set(await offered());
+  return declared
+    .filter(({ module }) => !available.has(module))
+    .map(({ module, i }) => ({
+      stage: "contract" as const,
+      code: "not_offered",
+      path: `permissions.modules.${i}`,
+      message: `${gatekeeperNotOffered(module)}. Remove "${module}" from permissions.modules.`,
+    }));
+}
+
+/** The gatekeepers `ctx`'s host offers, when it has an integration runtime (stage 73 step 7). */
+function offeredBy(ctx: HandlerContext): CheckOptions["offeredGatekeepers"] {
+  const integrations = ctx.integrations;
+  return integrations ? () => integrations.availableVendors() : undefined;
 }
 
 /** The installed, active extensions' tiers and objects, and `beside` (which wins on an id). */
@@ -379,6 +423,37 @@ async function roleIssues(
 const INBOX_OPERATION = /^(?:inbox|conversation|message|savedReply)\./;
 
 /** Issues for everything in `manifest` that opens the host to customers or the public. */
+/** What a field's `readWith` names that the object it joins does not hold up. */
+function readWithIssues(manifest: ExtensionManifest): CheckIssue[] {
+  const issues: CheckIssue[] = [];
+  for (const [target, fields] of Object.entries(manifest.fields ?? {})) {
+    for (const [local, field] of Object.entries(fields)) {
+      if (!field.readWith?.length) continue;
+      const path = `fields.${target}.${local}.readWith`;
+      const object = getObject(target);
+      if (!object) continue; // Not installed here: the contract's knownObjects names it.
+      for (const key of field.readWith) {
+        if (!object[key]) {
+          issues.push({
+            stage: "contract",
+            code: "contract",
+            path,
+            message: `${target} declares no ${key}: nothing reads this field with it`,
+          });
+        } else if (key === "signedIn" && object.customer) {
+          issues.push({
+            stage: "contract",
+            code: "contract",
+            path,
+            message: `${target} declares a customer, whose customer.read cannot list a field another extension adds: read it with customerVia, or not at all`,
+          });
+        }
+      }
+    }
+  }
+  return issues;
+}
+
 function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
   const issues: CheckIssue[] = [];
   const why =
@@ -842,8 +917,10 @@ export async function checkExtension(
 ): Promise<CheckResult> {
   const host = requireHost(ctx);
   // What `extension.check` checks is always workspace source: a runtime extension.
+  const offeredGatekeepers = offeredBy(ctx);
   return checkEvaluated(ctx.db, input.id, await host.evaluate(input), ctx.now, {
     source: "runtime",
+    ...(offeredGatekeepers ? { offeredGatekeepers } : {}),
   });
 }
 
@@ -970,12 +1047,21 @@ export async function installExtension(
   const features = input.features ? [...input.features] : jsonList(existing?.features);
   const active = await activeExtensions(ctx.db);
   active.add(input.id);
+  // A runtime extension is refused a gatekeeper module the host does not offer (stage 73 step
+  // 7). A shipped pack is not: what is offered to a business changes with its settings (a sender
+  // domain not yet verified), and its calls are refused at the call until then.
+  const offeredGatekeepers = input.source === "runtime" ? offeredBy(ctx) : undefined;
   const { issues, manifest, declared, on, plan } = await checkManifest(
     ctx.db,
     input.id,
     evaluated.manifest,
     ctx.now,
-    { source: input.source, features, active },
+    {
+      source: input.source,
+      features,
+      active,
+      ...(offeredGatekeepers ? { offeredGatekeepers } : {}),
+    },
   );
   if (issues.length || !manifest || !plan) {
     throw new ValidationError(`${input.id} failed its check${firstIssue(issues)}`, { issues });

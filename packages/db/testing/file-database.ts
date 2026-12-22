@@ -7,9 +7,10 @@
 // The copy's schema is FILE_SCHEMA, the whole baseline as `buildSchema` leaves it. What a template
 // does not copy is made here: the schema's query reader, a role of the server's named from the
 // database (query-reader.ts), made for each copy as createClientSchema makes a client's.
-import { env } from "cloudflare:workers";
+
 import pg from "pg";
 import { inject } from "vitest";
+import { env } from "./env.ts";
 import { addQueryReader } from "./postgres-baseline.ts";
 import { FILE_SCHEMA, runOf } from "./postgres-template-names.ts";
 

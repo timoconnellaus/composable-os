@@ -29,7 +29,7 @@ const SOURCE_PHRASES: Record<Role["source"], string> = {
 };
 
 export interface AiSetupLine {
-  /** What runs, e.g. "DeepSeek V4.1 Flash" or "Workers AI in your Cloudflare account". */
+  /** What runs, e.g. "DeepSeek V4.1 Flash" or "Amazon Bedrock". */
   what: string;
   roles: string[];
   /** e.g. "every role except search". */
@@ -66,9 +66,13 @@ function rolesPhrase(roles: string[], all: string[]): string {
   return `the ${list(roles)} ${roles.length === 1 ? "role" : "roles"}`;
 }
 
-/** "DeepSeek V4.1 Flash", or "GPT-4.1 mini (OpenAI)" when the model's name doesn't say. */
+/**
+ * "DeepSeek V4.1 Flash", or "GPT-4.1 mini (OpenAI)" when the model's name doesn't say. A name
+ * that starts with the provider's first word ("Amazon Titan …" on Amazon Bedrock) says enough.
+ */
 function modelWithProvider(model: string, provider: string): string {
-  return model.toLowerCase().startsWith(provider.toLowerCase()) ? model : `${model} (${provider})`;
+  const lead = (provider.split(" ")[0] ?? provider).toLowerCase();
+  return model.toLowerCase().startsWith(lead) ? model : `${model} (${provider})`;
 }
 
 /** Describes the resolved role table in plain words: what runs where, and from which layer. */
@@ -78,8 +82,8 @@ export function describeAiSetup(settings: Settings): AiSetupSummary {
   const speech = settings.roles.filter((r) => r.kind === "speech");
   const textRoles = settings.roles.filter((r) => r.kind !== "speech");
   const all = textRoles.map((r) => ROLE_NAMES[r.role] ?? r.role);
-  // One line per provider, largest first: Workers AI runs a different model per role, so it is
-  // named as a provider; another provider with one model for all its roles is named by model.
+  // One line per provider, largest first: a provider with one model for all its roles is named by
+  // model, one with a different model per role (Bedrock's defaults) by provider.
   const byProvider = new Map<string, Role[]>();
   for (const role of textRoles) {
     byProvider.set(role.provider, [...(byProvider.get(role.provider) ?? []), role]);
@@ -90,13 +94,9 @@ export function describeAiSetup(settings: Settings): AiSetupSummary {
       const names = roles.map((r) => ROLE_NAMES[r.role] ?? r.role);
       const models = new Set(roles.map((r) => r.label));
       const what =
-        provider === "workers-ai"
-          ? "Workers AI in your Cloudflare account"
-          : provider === "platform"
-            ? "Platform AI, included with your plan"
-            : models.size === 1
-              ? modelWithProvider([...models][0] as string, providerLabel(provider))
-              : providerLabel(provider);
+        models.size === 1
+          ? modelWithProvider([...models][0] as string, providerLabel(provider))
+          : providerLabel(provider);
       const sources = new Set(roles.map((r) => r.source));
       const source = sources.size === 1 ? ([...sources][0] as Role["source"]) : null;
       return {
@@ -169,8 +169,8 @@ export function AiSetupSummaryView({ settings }: { settings: Settings }) {
         >
           <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
-            AI is not configured for this deployment yet: it needs the Workers AI binding or a
-            provider key. AI features say so until then.
+            AI is not configured for this deployment yet: Amazon Bedrock is not on. AI features say
+            so until then.
           </span>
         </p>
       )}

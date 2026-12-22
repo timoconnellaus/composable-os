@@ -31,14 +31,16 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { fromMajorInput, toMajorInput } from "#/lib/money";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/settings/orders")({ component: OrderSettingsPage });
+export const Route = createFileRoute("/_app/settings/orders")({
+  staticData: { pageWidth: "narrow" },
+  component: OrderSettingsPage,
+});
 
 function OrderSettingsPage() {
   const { isAdmin } = Route.useRouteContext();
   return (
     <PageLayout
       title="Orders"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description={
         <>

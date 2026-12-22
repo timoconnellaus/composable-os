@@ -7,7 +7,7 @@
 //
 // With COS_POSTGRES_KEEP_SCHEMAS=1 nothing is dropped, to look at a file's database after it.
 
-import { env } from "cloudflare:workers";
+import { env } from "@composable-os/db/testing/env";
 import { dropFileDatabase, makeFileDatabase } from "@composable-os/db/testing/file-database";
 import { afterAll, beforeAll } from "vitest";
 import "./schema.ts";

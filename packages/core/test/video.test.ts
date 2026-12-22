@@ -7,7 +7,7 @@
 // token plays and stops at its expiry; the public and a made-up id get the one not-found; the id
 // with no token does not play; a public trailer plays for anyone; no token allows a download.
 // Who holds access to a course's lessons is visibility/access.ts's (access.test.ts).
-import { env } from "cloudflare:workers";
+
 import { MEDIA_FILE_MAX_BYTES } from "@composable-os/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -25,6 +25,7 @@ import {
   streamSigner,
   tokenClaims,
 } from "../src/index.ts";
+import { localBucket } from "./bucket.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
@@ -50,7 +51,7 @@ async function atClock<T>(at: number, body: () => Promise<T>): Promise<T> {
   }
 }
 
-const bucket = (env as unknown as { MEDIA_TEST: R2Bucket }).MEDIA_TEST;
+const bucket = localBucket();
 const store: MediaStore = {
   put: async (key, bytes, type) => {
     await bucket.put(key, bytes, { httpMetadata: { contentType: type } });

@@ -84,7 +84,7 @@ export interface EmailSendRecord {
   subject: string;
   /** `"pending"` awaits approval; `"rejected"` was turned down and never sent. */
   status: "pending" | "sent" | "rejected";
-  /** ISO 8601 time the email was handed to Email Service. */
+  /** ISO 8601 time the email was handed to SES. */
   sentAt?: string;
 }
 

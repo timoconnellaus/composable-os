@@ -6,7 +6,7 @@
 // last test, skipped unless asked for:
 //   MEASURE_DRAFT_COPY=1 pnpm exec vitest run --config vitest.postgres.config.ts test-postgres/draft-copy.test.ts
 // (from packages/db; vitest hands a variable of the shell to the test as `import.meta.env`).
-import { env } from "cloudflare:workers";
+
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CrmDb } from "../src/handle.ts";
@@ -24,6 +24,7 @@ import {
   hyperdriveConnection,
   registryDb,
 } from "../src/postgres-fleet.ts";
+import { env } from "../testing/env.ts";
 import { baseline } from "../testing/postgres-baseline.ts";
 
 const connection = hyperdriveConnection(env.HYPERDRIVE);

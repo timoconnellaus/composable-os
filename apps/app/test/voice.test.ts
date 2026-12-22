@@ -1,9 +1,8 @@
-// Voice end to end in workerd (ADR 0349): a call on the person's AssistantAgent socket with the
-// stand-in speech providers (AI_FAKE_VOICE) and the scripted model. A spoken turn lands in the one
-// thread, the browser's played milliseconds decide what was heard, dictation only types, usage is
-// logged, and erase reaches the words not heard.
-import { runInDurableObject } from "cloudflare:test";
-import { env } from "cloudflare:workers";
+// Voice end to end on the Node host (ADR 0349; stage 72 step 6): a call on the person's socket in
+// the web process, with the stand-in speech providers (AI_FAKE_VOICE) and the scripted model. A
+// spoken turn lands in the one thread, the browser's played milliseconds decide what was heard,
+// dictation only types, usage is logged, and erase reaches the words not heard. The call cases are
+// the ones this file had on the Durable Object (before stage 72 step 3), brought back.
 import type { Principal } from "@composable-os/auth";
 import {
   fakeModels,
@@ -12,9 +11,12 @@ import {
   type TranscriptItem,
   type VoicePrefs,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
-import { type AssistantHttpEnv, handleSocket, threadStub } from "../src/server/assistant/http.ts";
+import { type AssistantHttpEnv, handleSocket } from "../src/server/assistant/http.ts";
+import { assistantThread, threadVoice } from "../src/server/assistant/thread.ts";
 import { speechProviders, voiceContextFor } from "../src/server/assistant/voice.ts";
+import { type LiveServerSocket, offerSocket } from "../src/server/live/upgrade.ts";
 import { threadState as state } from "./assistant-helpers.ts";
 
 const ORIGIN = "https://crm.test";
@@ -53,25 +55,48 @@ interface Frame {
   turn?: number;
 }
 
-/** A voice socket, collecting what the server sends. */
+/**
+ * A voice socket, as the web process's HTTP server offers it (src/node/upgrade.ts), collecting
+ * what the server sends: its frames, and how many bytes of audio.
+ */
 async function voiceSocket(principal: Principal, kind: "talk" | "dictation") {
-  const response = await handleSocket(
-    new Request(`${ORIGIN}/api/assistant/socket?call=${kind}`, {
-      headers: { upgrade: "websocket", origin: ORIGIN },
-    }),
-    appEnv,
-    principal,
-  );
-  expect(response.status).toBe(101);
-  const ws = response.webSocket;
-  if (!ws) throw new Error("no WebSocket");
-  ws.accept();
+  const request = new Request(`${ORIGIN}/api/assistant/socket?call=${kind}`, {
+    headers: { upgrade: "websocket", origin: ORIGIN },
+  });
   const frames: Frame[] = [];
   let audioBytes = 0;
-  ws.addEventListener("message", (message) => {
-    if (typeof message.data === "string") frames.push(JSON.parse(message.data) as Frame);
-    else audioBytes += (message.data as unknown as Blob).size;
+  const onText: ((text: string) => void)[] = [];
+  const onBinary: ((data: ArrayBuffer) => void)[] = [];
+  const onClose: (() => void)[] = [];
+  const server: LiveServerSocket = {
+    send: (text) => frames.push(JSON.parse(text) as Frame),
+    sendBinary: (data) => {
+      audioBytes += data.byteLength;
+    },
+    close: () => {
+      for (const handler of onClose.splice(0)) handler();
+    },
+    onMessage: (handler) => onText.push(handler),
+    onBinary: (handler) => onBinary.push(handler),
+    onClose: (handler) => onClose.push(handler),
+  };
+  let opened = false;
+  offerSocket(request, (open) => {
+    opened = true;
+    open(server);
   });
+  await handleSocket(request, appEnv, principal);
+  if (!opened) throw new Error("the voice socket was refused");
+  // The browser's side of the socket: what it sends, and closing it.
+  const ws = {
+    send: (text: string) => {
+      for (const handler of onText) handler(text);
+    },
+    audio: (data: ArrayBuffer) => {
+      for (const handler of onBinary) handler(data);
+    },
+    close: () => server.close(1000, ""),
+  };
   const until = async (test: (f: Frame) => boolean, from = 0) => {
     for (let i = 0; i < 1000; i++) {
       const found = frames.slice(from).find(test);
@@ -199,6 +224,28 @@ describe("voice chat", () => {
     expect(rows.find((r) => r.role === "speak")?.characters).toBeGreaterThan(0);
   });
 
+  it("relays the browser's audio to speech-to-text and counts it", async () => {
+    const { principal, user } = await member();
+    const call = await voiceSocket(principal, "dictation");
+    // One second of 16 kHz 16-bit mono, as the browser's microphone sends it, in 100 ms frames.
+    for (let i = 0; i < 10; i++) call.ws.audio(new ArrayBuffer(3_200));
+    call.send({ type: "end_call" });
+    await call.until((f) => f.type === "status" && f.status === "idle");
+    let seconds = 0;
+    for (let i = 0; i < 200 && seconds === 0; i++) {
+      const row = await db.query
+        .selectFrom("core_voice_usage")
+        .select("audio_seconds")
+        .where("user_id", "=", user.id)
+        .where("role", "=", "transcribe")
+        .executeTakeFirst();
+      seconds = Number(row?.audio_seconds ?? 0);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(seconds).toBe(1);
+    call.ws.close();
+  });
+
   it("erases the words not heard along with the message", async () => {
     const { principal, user } = await member();
     const call = await voiceSocket(principal, "talk");
@@ -208,8 +255,7 @@ describe("voice chat", () => {
     const items = await settled(principal, (i) => Boolean(replyOf(i)?.playout));
     const playout = replyOf(items).playout as { unsaid: string };
     const word = playout.unsaid.split(" ").find((w) => /^[a-z]{5,}$/i.test(w)) as string;
-    const stub = await threadStub(appEnv.ASSISTANT as never, user.id);
-    await stub.scrub({ terms: [], names: [word] });
+    await assistantThread(appEnv, user.id).scrub({ terms: [], names: [word] });
     const after = await settled(principal, (i) => Boolean(replyOf(i)));
     expect(JSON.stringify(replyOf(after).playout)).not.toContain(word);
     call.ws.close();
@@ -217,16 +263,13 @@ describe("voice chat", () => {
 });
 
 describe("call limits", () => {
-  const limit = async (user: User, limits: { callMs: number; silenceMs: number }) => {
-    const namespace = appEnv.ASSISTANT as NonNullable<typeof appEnv.ASSISTANT>;
-    await runInDurableObject(await threadStub(namespace, user.id), (agent) => {
-      agent.voiceLimits = limits;
-    });
+  const limit = (user: User, limits: { callMs: number; silenceMs: number }) => {
+    threadVoice(appEnv, user.id).limits = limits;
   };
 
   it("ends a call nobody is talking on", async () => {
     const { principal, user } = await member();
-    await limit(user, { callMs: 60_000, silenceMs: 300 });
+    limit(user, { callMs: 60_000, silenceMs: 300 });
     const call = await voiceSocket(principal, "talk");
     await call.until((f) => f.type === "status" && f.status === "idle");
     call.ws.close();
@@ -234,7 +277,7 @@ describe("call limits", () => {
 
   it("ends a call at its time limit, however much is said", async () => {
     const { principal, user } = await member();
-    await limit(user, { callMs: 300, silenceMs: 60_000 });
+    limit(user, { callMs: 300, silenceMs: 60_000 });
     const call = await voiceSocket(principal, "dictation");
     await call.until((f) => f.type === "status" && f.status === "idle");
     call.ws.close();

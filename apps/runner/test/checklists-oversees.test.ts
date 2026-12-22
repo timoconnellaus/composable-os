@@ -6,7 +6,7 @@
 // cannot, and Rostering's own runs stay the rosterers'. A visit is marked done only once its run
 // is done, by its tool, the record page and a board alike; a missed run moves its visit to missed
 // in the cron's batch and tells the overseers once. The harness is rostering-checklists.test.ts's.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type ExtensionHost,
@@ -15,6 +15,7 @@ import {
   refreshSchemaRegistry,
   runChecklistDue,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";

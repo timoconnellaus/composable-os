@@ -9,10 +9,9 @@
 // holds nothing.
 import { z } from "zod";
 import { CODE_NOT_VALID, workOutDeal } from "../discounts/deal.ts";
-import { ConfigError } from "../errors.ts";
 import { defineOperation } from "../operation.ts";
 import { priceLines } from "../orders/orders.ts";
-import { loadOrderCurrency } from "../orders/settings.ts";
+import { loadOrderCurrency, noOrderCurrency } from "../orders/settings.ts";
 import { callerOf } from "../records/transitions.ts";
 import { codeSchema, orderStartInput } from "./order.ts";
 
@@ -65,7 +64,7 @@ export const discountCheck = defineOperation({
   async handler(input, ctx) {
     const currency = await loadOrderCurrency(ctx.db);
     if (!currency) {
-      throw new ConfigError("No currency is set for orders yet, so nothing can be sold");
+      throw noOrderCurrency();
     }
     const priced = await priceLines(ctx.db, input.lines, currency, ctx.now, callerOf(ctx));
     const caller = ctx.principal;

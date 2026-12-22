@@ -81,6 +81,21 @@ From ADR 1310 (2026-12-14):
 | 32 | The Cloudflare fleets' Neon projects are deleted with no copy when they are shut down |
 | 33 | The live fleet is left down. It stopped on 2026-12-13 and no one uses it; Neon is not upgraded, and the gym is set up again on the AWS fleet |
 
+On 2026-12-15, the owner: "You have my approval to move everything over." This is his approval of
+the stage: the Cloudflare fleets shut down and their Neon projects deleted (step 1), the live fleet
+up on AWS (step 2), the cut-over (step 3) and Cloudflare removed (steps 4 and 5). A GitHub
+environment gate (`fleet-live`) is still his to pass on each run; nobody passes it for him.
+
+Checked the same day: **the gym uses only its screens, and they do not run on either fleet.** The
+TV is the gym's own website's `/tv` page (its `TvScreen` Durable Object), deployed from the gym's
+own repository to the gym's own Cloudflare account; the live website has no platform address set
+(`PLATFORM_HOST_URL` is set only on its staging). So shutting the fleets down (step 1) changes
+nothing the gym sees. Only the gym's staging website points at `admin-staging.ghettomovement.com`
+(the staging fleet), and it loses that with the staging fleet. The sentence above that has the TV
+"paired to the live fleet's desk hostname" was wrong. In the cut-over, step 5 moves the TV from
+the website's page onto the AWS fleet's screens: a change in the gym's own repository, opened as
+a draft pull request for the owner, which also stays on the old page until the new one is checked.
+
 These answer what this spec first asked: when the gym moves (28), what happens to the frozen live
 fleet's data (32), and what becomes of a client repository's deploy and the single-client install
 (30).
@@ -146,7 +161,8 @@ uses the live fleet, decision 39), in this order:
    passkey are made at the final address. Each person who uses Claude with the gym's `/mcp`
    connects it again: the old OAuth grants went with the old fleet.
 5. **The TV paired again** (live): its screen token is new. If the desk hostname changed, the gym's
-   website's TV page changes in the gym's own repository.
+   website's TV page changes in the gym's own repository. (2026-12-15: the TV has never been on a
+   fleet; this step moves it from the website's own page onto the AWS fleet's screens, above.)
 6. **A week's watch:** the owner and the staff use it; the alarms of stage 70 are on. A fix goes
    to staging, then live, as any release.
 
@@ -274,7 +290,22 @@ waits for stages 72 and 73.
 Spec agreed (2026-12-14). Each
 build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: stage 70 step 6, the owner's approval — The Cloudflare fleets shut down, with their Neon projects deleted and no copy
+- **Step 1** — built — commit 153f0b27e — The Cloudflare fleets shut down, with their Neon projects deleted and no copy
+  2026-12-16, with the owner's approval the same day: on the owner's Cloudflare account, the 13
+  `composable-*` Workers (app, runner, checks, front, operator, the email gatekeeper, the staging
+  client database; staging and live), their 24 queues (consumers removed first), 2 KV namespaces,
+  4 R2 buckets (the live blobs bucket held 11 of the gym's media files, deleted with it), 2
+  Hyperdrive configurations, 2 D1 databases, the Custom Domains `callback.composableos.app` and
+  `ghetto-preview.composableos.app`, the custom hostname `admin.ghettomovement.com` and the
+  fallback origin `clients.composableos.app`, and the records `clients.composableos.app` and
+  `clients.staging.composableos.app`. Neon: `cos-fleet-staging` and `cos-fleet-live` deleted, no
+  dump. No Containers were the fleets'. Checked before and after: the gym's TV (the Stair TV) and
+  its slides are the gym's own website on the gym's own Cloudflare account; the live website has no
+  platform address, the slides on the TV reach only the website and its booking links, and the TV
+  stayed online. Left on purpose: the marketing and docs sites, DNS, the AWS staging records, the
+  Cloudflare for SaaS add-on (empty), and three other Neon projects (`cos-install-test`,
+  `cos-fleet-staging-check`, `composable-os`) and the `cos-pg-proof` Hyperdrive configuration,
+  which were never a fleet. Whether the Workers Paid plan is still needed is the owner's call.
 
 - **Step 2** — not built — needs: step 1, stage 70, stage 71, stage 74, the owner's approval — The live fleet up on AWS
 
