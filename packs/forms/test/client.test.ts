@@ -100,6 +100,20 @@ describe("plain functions", () => {
     expect(answersFrom(questions, { before: true, where: "a\r\nb " }).where).toBe("a\nb");
   });
 
+  it("reads a number's commas as a person wrote them: thousands in groups of three, else a decimal", () => {
+    const amount = (typed: string) => answersFrom(questions, { age: typed }).age;
+    // Groups of three are thousands: never a thousandth of what was typed.
+    expect(amount("1,250")).toBe(1250);
+    expect(amount("12,345,678")).toBe(12_345_678);
+    expect(amount("1,250.50")).toBe(1250.5);
+    // One comma that is not a group of three is a decimal comma.
+    expect(amount("1,5")).toBe(1.5);
+    expect(amount("0,25")).toBe(0.25);
+    expect(amount("36")).toBe(36);
+    // Anything else is sent as typed, for the check to name.
+    expect(amount("1,2,3")).toBe("1,2,3");
+  });
+
   it("shows a question only while the answer it waits on holds", () => {
     const keys = (draft: Record<string, unknown>) =>
       shownItems(questions, draft as never).map((i) => i.key);
@@ -354,5 +368,44 @@ describe("hooks", () => {
       message: "The spam check did not pass: try again",
     });
     expect(filler.draft).toMatchObject({ name: "Ada", email: "ada@example.com" });
+  });
+
+  it("counts the sends that went out and were not taken, so a screen asks for a new spam check", async () => {
+    const h = harness();
+    const form = opened();
+    const render = () => h.render(() => h.hooks.useAnswer(form, { via: "site" }));
+    let filler = render();
+    expect(filler.refused).toBe(0);
+    // Stopped by the check before sending: nothing went out, the spam check's token is unused.
+    expect(await filler.send({ turnstileToken: "t1" })).toBe(false);
+    filler = render();
+    expect(filler.refused).toBe(0);
+
+    filler.set("name", "Ada");
+    filler.set("email", "ada@example.com");
+    filler.set("terms", true);
+    // The host checked the token (which uses it up) and then turned the answers away.
+    h.answers(async () => {
+      throw Object.assign(new Error("Too many answers just now: try again later"), {
+        name: "ApiError",
+        code: "tool_failed",
+        details: { code: "rate_limited", details: { rule: "intake_cap" } },
+      });
+    });
+    filler = render();
+    expect(await filler.send({ turnstileToken: "t1" })).toBe(false);
+    filler = render();
+    expect(filler.refused).toBe(1);
+    expect(filler.problem?.kind).toBe("later");
+    expect(await filler.send({ turnstileToken: "t1" })).toBe(false);
+    filler = render();
+    expect(filler.refused).toBe(2);
+
+    // Taken: the count stays, and the form is done.
+    h.answers(async () => ({ received: true }));
+    expect(await filler.send({ turnstileToken: "t2" })).toBe(true);
+    filler = render();
+    expect(filler.refused).toBe(2);
+    expect(filler.status).toBe("sent");
   });
 });
