@@ -11,6 +11,7 @@ import extension from "../index.ts";
 const JOB = "jobs.job";
 const VISIT = "jobs.visit";
 const PLACE = "jobs.assignment";
+const LINE = "jobs.line";
 
 type Row = { id: string } & Record<string, unknown>;
 
@@ -167,5 +168,105 @@ describe("the Book sheet's request id", () => {
     expect(bookingRequestId(starts, null)).not.toBe(one);
     expect(bookingRequestId("2031-06-03T22:00:00.000Z", crew)).not.toBe(one);
     expect(bookingRequestId(starts, "crew:rec_01KD2M8Q4T6V9XBZC3E5G7J9LR")).not.toBe(one);
+  });
+});
+
+const plainHost = (records: Record<string, Row[]> = {}) =>
+  createTestHost(extension, {
+    records: {
+      [JOB]: [{ id: "job_1", title: "Repaint", billing: "fixed" }],
+      "jobs.visittype": [{ id: "vt_1", name: "Painting", defaultMinutes: 120 }],
+      ...records,
+    },
+  });
+
+describe("a visit's times", () => {
+  it("bookVisit refuses an end that is not after the start, and books nothing", async () => {
+    const host = plainHost();
+    for (const ends of ["2031-06-02T21:00:00.000Z", "2031-06-02T22:00:00.000Z"]) {
+      await expect(
+        host.runTool("bookVisit", {
+          jobId: "job_1",
+          visitTypeId: "vt_1",
+          starts: "2031-06-02T22:00:00.000Z",
+          ends,
+        }),
+      ).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    expect([...(host.records.get(VISIT)?.values() ?? [])]).toEqual([]);
+  });
+
+  it("moveVisit refuses an end that is not after the start, and moves nothing", async () => {
+    const visit = {
+      id: "v_1",
+      job: "job_1",
+      starts: "2031-06-02T22:00:00.000Z",
+      ends: "2031-06-03T00:00:00.000Z",
+      state: "booked",
+    };
+    const host = plainHost({ [VISIT]: [visit] });
+    await expect(
+      host.runTool("moveVisit", {
+        visitId: "v_1",
+        starts: "2031-06-04T22:00:00.000Z",
+        ends: "2031-06-04T20:00:00.000Z",
+      }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    expect(host.records.get(VISIT)?.get("v_1")).toMatchObject(visit);
+  });
+});
+
+describe("crew on a cancelled visit", () => {
+  it("assignCrew refuses: nobody gets a live place, a shift on the roster, for a visit that is off", async () => {
+    const host = plainHost({
+      [VISIT]: [
+        {
+          id: "v_off",
+          job: "job_1",
+          starts: "2031-06-02T22:00:00.000Z",
+          ends: "2031-06-03T00:00:00.000Z",
+          state: "cancelled",
+        },
+      ],
+    });
+    await expect(
+      host.runTool("assignCrew", { visitId: "v_off", staffId: "usr_dale" }),
+    ).rejects.toMatchObject({ code: "conflict", details: { rule: "visit_cancelled" } });
+    expect([...(host.records.get(PLACE)?.values() ?? [])]).toEqual([]);
+  });
+});
+
+describe("a draft line corrected twice from the same draft", () => {
+  it("editLine refuses the second, different correction, naming the first; the same again finds it", async () => {
+    const host = plainHost({
+      [LINE]: [
+        {
+          id: "l_1",
+          job: "job_1",
+          kind: "material",
+          description: "Cable",
+          quantity: 30,
+          unit: "m",
+          state: "draft",
+        },
+      ],
+    });
+    const first = await host.runTool<{ id: string; unitPrice: number }>("editLine", {
+      lineId: "l_1",
+      unitPrice: 1.1,
+    });
+    expect(first.unitPrice).toBe(1.1);
+    // Someone whose screen still shows the draft prices it differently: not answered the first
+    // price as though theirs was taken.
+    await expect(host.runTool("editLine", { lineId: "l_1", unitPrice: 1.2 })).rejects.toMatchObject(
+      { code: "conflict", details: { rule: "replaced", line: first.id } },
+    );
+    await expect(host.runTool("editLine", { lineId: "l_1", unit: null })).rejects.toMatchObject({
+      code: "conflict",
+    });
+    // The same correction sent again (a retry) still finds its line.
+    const again = await host.runTool<{ id: string }>("editLine", { lineId: "l_1", unitPrice: 1.1 });
+    expect(again.id).toBe(first.id);
+    expect([...(host.records.get(LINE)?.values() ?? [])]).toHaveLength(2);
   });
 });

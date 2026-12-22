@@ -613,6 +613,13 @@ async function crewFor(
   return [...out.values()];
 }
 
+/** A visit ends after it starts: bookDays asks the same of each day. */
+function endsAfterStart(starts: string, ends: string | undefined) {
+  if (ends !== undefined && Date.parse(ends) <= Date.parse(starts)) {
+    throw new OpsCallError("invalid_input", "A visit ends after it starts");
+  }
+}
+
 /** A visit cancelled because its booking was refused: the refusal is what the caller hears. */
 const unbook = (ctx: ExtensionContext, visitId: string) =>
   ctx.ops
@@ -723,6 +730,7 @@ export const bookVisit = defineTool({
   personApproves: true,
   async handler(input, ctx) {
     staffOf(ctx);
+    endsAfterStart(input.starts, input.ends);
     // The key names the job it books for: the same request id on another job is another visit.
     const key = input.requestId ? `visit:${input.jobId}:${input.requestId}` : null;
     const booked = await bookOne(ctx, input, await crewFor(ctx, input), key);
@@ -870,6 +878,7 @@ export const moveVisit = defineTool({
   personApproves: true,
   async handler(input, ctx) {
     staffOf(ctx);
+    endsAfterStart(input.starts, input.ends);
     let ends = input.ends;
     if (!ends) {
       const visit = await get(ctx, VISIT, input.visitId);
@@ -941,8 +950,13 @@ export const assignCrew = defineTool({
   risk: "write",
   permission: SCHEDULE,
   personApproves: true,
-  handler: (input, ctx) => {
+  handler: async (input, ctx) => {
     staffOf(ctx);
+    // A place on a cancelled visit would be a live shift on the roster for a visit that is off.
+    const visit = await get(ctx, VISIT, input.visitId);
+    if (text(visit.values.state) === "cancelled") {
+      throw refuse("visit_cancelled", "This visit is cancelled, so nobody can be put on it.");
+    }
     return place(ctx, input.visitId, input.staffId, input.lead);
   },
 });
@@ -1524,7 +1538,25 @@ export const editLine = defineTool({
       recordedBy: caller.userId,
       recordedByName: caller.name,
     });
-    return lineOf(await get(ctx, LINE, made.lineId));
+    const line = await get(ctx, LINE, made.lineId);
+    if (made.existing) {
+      // Corrected already, from the same draft: this is that correction sent again, or another
+      // one from a screen that still showed the draft, which is not answered as though taken.
+      const blank = (v: unknown) => (v === undefined || v === "" ? null : v);
+      const differs = Object.entries(changes).some(([name, asked]) => {
+        const now = blank(line.values[name]);
+        const want = blank(asked);
+        return typeof want === "number" ? num(now) !== want : now !== want;
+      });
+      if (differs) {
+        throw refuse(
+          "replaced",
+          "This line was corrected already. Open the corrected line and change that one.",
+          { line: line.id },
+        );
+      }
+    }
+    return lineOf(line);
   },
 });
 
