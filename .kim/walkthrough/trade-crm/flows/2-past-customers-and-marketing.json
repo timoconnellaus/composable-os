@@ -1,0 +1,114 @@
+[
+  {
+    "name": "A customer says yes to marketing",
+    "description": "Hannah Reid books on the website and ticks the box for service reminders and offers; the job it makes shows her yes, where and when she gave it, and the words she saw.",
+    "steps": [
+      {
+        "wait": 2000
+      },
+      {
+        "click": "css:[data-jump='form']",
+        "pause": 2000
+      },
+      {
+        "type": "Hannah",
+        "into": "css:#site-first",
+        "pause": 400
+      },
+      {
+        "type": "Reid",
+        "into": "css:#site-last",
+        "pause": 400
+      },
+      {
+        "type": "0491 570 384",
+        "into": "css:#site-mobile",
+        "pause": 400
+      },
+      {
+        "type": "12 Gordon Street, Petersham",
+        "into": "css:#site-address",
+        "pause": 400
+      },
+      {
+        "type": "Outdoor tap leaking at the wall",
+        "into": "css:#site-need",
+        "pause": 1200
+      },
+      {
+        "click": "css:[data-name='marketing box'] button",
+        "pause": 2500
+      },
+      {
+        "click": "Request booking",
+        "pause": 3000
+      },
+      {
+        "click": "css:[data-jump='job']",
+        "pause": 6000
+      }
+    ]
+  },
+  {
+    "name": "A reminder skips a customer who said no",
+    "description": "Four hot water and gas services come due: Fiona said yes and gets the reminder, Greg said no and gets nothing, and Follow-ups lists who was left out and why.",
+    "steps": [
+      {
+        "wait": 2000
+      },
+      {
+        "click": "css:[data-jump='board']",
+        "pause": 3500
+      },
+      {
+        "click": "css:[data-card='fiona']",
+        "pause": 4500
+      },
+      {
+        "press": "Escape",
+        "pause": 800
+      },
+      {
+        "click": "css:[data-card='greg']",
+        "pause": 4500
+      },
+      {
+        "press": "Escape",
+        "pause": 800
+      },
+      {
+        "click": "css:[data-name='follow-ups']",
+        "pause": 5000
+      },
+      {
+        "click": "Sent",
+        "pause": 3500
+      }
+    ]
+  },
+  {
+    "name": "Record a yes over the phone",
+    "description": "Linda Ng was never asked, so her reminder was held: Jo asks her on the phone, records the yes, and the reminder goes.",
+    "steps": [
+      {
+        "wait": 2000
+      },
+      {
+        "click": "css:[data-jump='board']",
+        "pause": 2500
+      },
+      {
+        "click": "css:[data-card='linda']",
+        "pause": 3500
+      },
+      {
+        "click": "css:[data-name='record answer']",
+        "pause": 3000
+      },
+      {
+        "click": "css:[data-name='record yes']",
+        "pause": 5000
+      }
+    ]
+  }
+]

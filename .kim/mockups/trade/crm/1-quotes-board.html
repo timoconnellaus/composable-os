@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en" data-brand="Tradies" class="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tradies CRM 1. The Quotes board, click-through</title>
+<meta name="kim-frame" content="1280x800">
+<link rel="stylesheet" href="../../shared/css/a4536ab9586388bb.css">
+<link rel="stylesheet" href="../../shared/css/a58bb3260c40fd39.css">
+<link rel="stylesheet" href="crm.css">
+<link rel="stylesheet" href="message-writer.css">
+<link rel="stylesheet" href="messages.css">
+<link rel="stylesheet" href="board-quiet.css">
+<link rel="stylesheet" href="trade.css">
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="crm.js"></script>
+<script src="message-icons.js"></script>
+<script src="message-writer.js"></script>
+<script src="marsh.js"></script>
+<script src="board.js"></script>
+<script>
+// Customers → Pipelines at a plumbing business: the Quotes board. A card is a customer with a quote
+// out; it is added when the quote is sent from the job and moves when the customer accepts it. The
+// job keeps the work (the quote, visits, invoice); the card keeps the follow-up with the customer.
+const STEPS = ["Quote sent", "Followed up", "Wants changes"];
+const ENDS = ["Accepted", "Declined"];
+const h = BIZ.hist;
+const line = (what, price) => ({ what, price });
+const CARDS = () => [
+  { id: "tom", name: "Tom Gallagher", step: "Quote sent", job: "J-1880", what: "Gas cooktop connection", amount: "$385.00", days: "1 day", owner: "JM", mobile: "0491 570 211", address: "8 Cavendish Street, Stanmore", sent: "Tue 8 Dec", valid: "Tue 22 Dec", lines: [line("Connect gas cooktop, with compliance certificate", "$385.00")], hist: [h("zap", "Quote sent from the job. Added to Quote sent.", "Tue 8 Dec, 3:20 pm")] },
+  { id: "helen", name: "Helen Zhou", step: "Quote sent", job: "J-1873", what: "Replace hot water system", amount: "$2,480.00", days: "2 days", owner: "JM", mobile: "0491 570 204", email: "helen.zhou@example.com", address: "22 Wells Street, Newtown", sent: "Mon 7 Dec", valid: "Mon 21 Dec", lines: [line("315 L electric hot water system, supplied and fitted", "$2,150.00"), line("Tempering valve", "$210.00"), line("Remove and dispose of the old unit", "$120.00")], hist: [h("zap", "Quote sent from the job. Added to Quote sent.", "Mon 7 Dec, 11:05 am")] },
+  { id: "sophie", idle: 5, since: "Fri 4 Dec", name: "Sophie Laurent", step: "Quote sent", job: "J-1861", what: "Bathroom renovation rough-in", amount: "$6,940.00", days: "5 days", owner: "JM", mobile: "0491 570 236", email: "sophie.laurent@example.com", address: "5 Railway Avenue, Petersham", sent: "Fri 4 Dec", valid: "Fri 18 Dec", lines: [line("Rough-in for shower, vanity and toilet", "$4,300.00"), line("Fit off after tiling", "$2,640.00")], hist: [h("zap", "Quote sent from the job. Added to Quote sent.", "Fri 4 Dec, 4:40 pm")] },
+  { id: "arjun", name: "Arjun Mehta", step: "Followed up", job: "J-1866", what: "Blocked stormwater drain", amount: "$660.00", days: "2 days", owner: "JM", mobile: "0491 570 248", address: "41 Frederick Street, Ashfield", sent: "Thu 3 Dec", valid: "Thu 17 Dec", lines: [line("Clear stormwater drain with jetter", "$440.00"), line("Camera inspection, with video", "$220.00")], hist: [h("phone", "Jo Marsh called. Talking to the neighbour about the shared drain first.", "Mon 7 Dec, 10:15 am"), h("user", "Jo Marsh moved the card to Followed up", "Mon 7 Dec, 10:16 am"), h("zap", "Quote sent from the job. Added to Quote sent.", "Thu 3 Dec, 2:05 pm")] },
+  { id: "linda", idle: 7, since: "Wed 2 Dec", name: "Linda Park", step: "Followed up", job: "J-1849", what: "Replace 3 mixer taps", amount: "$742.50", days: "7 days", owner: "PM", mobile: "0491 570 259", address: "3/17 Livingstone Road, Marrickville", sent: "Mon 30 Nov", valid: "Mon 14 Dec", lines: [line("Supply and fit 3 mixer taps", "$742.50")], hist: [h("smartphone", "Pat Marsh texted", "Wed 2 Dec, 9:30 am"), h("user", "Pat Marsh moved the card to Followed up", "Wed 2 Dec, 9:31 am"), h("zap", "Quote sent from the job. Added to Quote sent.", "Mon 30 Nov, 1:10 pm")] },
+  { id: "omar", name: "Omar Haddad", step: "Wants changes", job: "J-1858", what: "Relocate gas meter", amount: "$1,950.00", days: "1 day", owner: "PM", mobile: "0491 570 263", address: "60 Illawarra Road, Marrickville", sent: "Thu 3 Dec", valid: "Thu 17 Dec", note: "Wants a price without the trenching", lines: [line("Relocate gas meter to the side wall", "$1,250.00"), line("Trench and backfill, 6 m", "$700.00")], hist: [h("phone", "Pat Marsh called. Wants a price without the trenching.", "Tue 8 Dec, 2:30 pm"), h("user", "Pat Marsh moved the card to Wants changes", "Tue 8 Dec, 2:31 pm"), h("zap", "Quote sent from the job. Added to Quote sent.", "Thu 3 Dec, 9:00 am")] },
+  { id: "kate", name: "Kate Brennan", step: "Accepted", job: "J-1852", what: "Install rainwater tank pump", amount: "$1,320.00", days: "1 day", owner: "JM", mobile: "0491 570 270", address: "14 Warren Road, Marrickville", sent: "Wed 2 Dec", valid: "Wed 16 Dec", accepted: "Tue 8 Dec", visit: "Mon 14 Dec, 8 am · Dale Nguyen", lines: [line("Supply and fit pressure pump", "$1,320.00")], hist: [h("zap", "Accepted the quote online. Moved to Accepted.", "Tue 8 Dec, 7:48 pm"), h("zap", "Quote sent from the job. Added to Quote sent.", "Wed 2 Dec, 12:20 pm")] },
+  { id: "peter", name: "Peter Novak", step: "Declined", job: "J-1840", what: "Heat pump hot water upgrade", amount: "$4,850.00", days: "6 days", owner: "PM", mobile: "0491 570 281", address: "9 Harrow Road, Stanmore", sent: "Thu 26 Nov", valid: "Thu 10 Dec", note: "Went with another plumber", lines: [line("Heat pump hot water system, supplied and fitted", "$4,850.00")], hist: [h("user", "Pat Marsh moved the card to Declined: went with another plumber", "Thu 3 Dec, 11:00 am"), h("zap", "Quote sent from the job. Added to Quote sent.", "Thu 26 Nov, 3:15 pm")] },
+  // A job whose quote has not been sent: no card yet.
+  { id: "ruby", name: "Ruby Chen", step: null, job: "J-1884", what: "Replace leaking toilet suite", amount: "$890.00", days: "Today", owner: "JM", mobile: "0491 570 292", email: "ruby.chen@example.com", address: "27 Denison Street, Camperdown", valid: "Wed 23 Dec", lines: [line("Close-coupled toilet suite, supplied and fitted", "$760.00"), line("Remove and dispose of the old suite", "$130.00")], hist: [] },
+];
+
+const S = App.S;
+function reset() {
+  Object.assign(S, { screen: "board", cards: CARDS(), open: null, note: "", toast: null, chats: {}, chat: null, me: BIZ.me, now: "9:41 am", quietOnly: false, site: { done: false } });
+  Board.quiet = { "Quote sent": 3, "Followed up": 5 };
+}
+const card = (id) => S.cards.find((c) => c.id === id);
+const onBoard = () => S.cards.filter((c) => c.step);
+const first = (c) => c.name.split(" ")[0];
+const jobStatus = (c) => (!c.step ? "Quote not sent" : c.step === "Accepted" ? (c.visit ? "Booked" : "To book") : c.step === "Declined" ? "Quote declined" : "Quote sent");
+
+function move(c, step, o = {}) {
+  if (c.step === step) return;
+  const from = c.step;
+  c.step = step;
+  Board.touch(c);
+  c.days = "Today";
+  S.cards.forEach((x) => delete x.moved);
+  c.moved = true;
+  c.hist.unshift(h(o.auto ? "zap" : "user", o.text ?? `Jo Marsh moved the card to ${step}`, o.when ?? BIZ.now));
+  if (!o.quiet) S.toast = { title: `${c.name} moved to ${step}`, do: "undoMove", arg: `${c.id}|${from}` };
+}
+
+Board.card = (c) =>
+  `<button class="c-card ${c.moved ? "c-moved" : ""} ${Board.isQuiet(c) ? "c-is-quiet" : ""}" data-do="card" data-arg="${c.id}" data-card="${c.id}" data-name="${P.esc(c.name)}"><span class="c-name">${P.esc(c.name)}</span><span class="c-next">${P.esc(c.what)}</span>${Board.quietMark(c)}<span class="c-foot"><span class="c-grow">${P.esc(c.amount)} · ${P.esc(c.days)}</span>${P.avatar(c.owner)}</span></button>`;
+
+function boardPage() {
+  const cards = onBoard();
+  return (
+    P.header({ title: "Quotes", count: cards.length, actions: Board.quietToggle(cards, S.quietOnly) + P.btn("Pipeline settings", { do: "noop" }) }) +
+    Board.draw({ steps: STEPS, ends: ENDS, cards, quietOnly: S.quietOnly })
+  );
+}
+
+// The job a card belongs to, as the card and the customer's page show it.
+const jobBlock = (c) =>
+  `<div class="c-panel t-job" data-name="job"><div class="t-job-h"><span class="c-xs c-muted">Job ${P.esc(c.job)}</span>${P.badge(jobStatus(c))}</div><b>${P.esc(c.what)}</b><span class="c-small c-muted">Quote ${P.esc(c.amount)} including GST${c.sent ? ` · sent ${P.esc(c.sent)}` : ""}${c.accepted ? ` · accepted ${P.esc(c.accepted)}` : ` · valid until ${P.esc(c.valid)}`}</span>${c.visit ? `<span class="c-small c-muted">Visit ${P.esc(c.visit)}</span>` : ""}<div>${P.btn("Open job", { size: "sm", do: "job", name: "open job" })}</div></div>`;
+
+function cardSheet() {
+  const c = card(S.open);
+  const i = S.cards.indexOf(c);
+  const next = STEPS.includes(c.step) ? STEPS[STEPS.indexOf(c.step) + 1] : null;
+  const reach = [
+    c.mobile && `<div class="c-reach"><span>Mobile</span><span>${c.mobile}</span>${P.btn("Call", { size: "sm", do: "log", arg: "call" })}${P.btn("Text", { size: "sm", do: "log", arg: "text", name: "text them" })}</div>`,
+    c.email && `<div class="c-reach"><span>Email</span><span>${c.email}</span>${P.btn("Email", { size: "sm", do: "log", arg: "email" })}</div>`,
+  ].filter(Boolean).join("");
+  return P.sheet({
+    wide: true,
+    title: c.name,
+    desc: `${c.step} · ${c.days === "Today" ? "since today" : "for " + c.days}`,
+    body:
+      Board.quietNote(c) +
+      `<div class="c-stack" data-name="contact details">${reach}</div>` +
+      jobBlock(c) +
+      `<div class="c-two-col">${P.field("Step", P.select({ bind: `cards.${i}.step`, options: [...STEPS, { sep: true }, ...ENDS], fill: true, name: "step" }))}${P.field("Looked after by", P.select({ bind: `cards.${i}.owner`, options: Object.entries(BIZ.staff).map(([v, label]) => ({ v, label })), fill: true, name: "looked after by" }))}</div>` +
+      P.field("Note", P.textarea({ bind: "note", id: "card-note", rows: 2 }), { id: "card-note", need: "optional" }) +
+      (S.note.trim() ? `<div>${P.btn("Add note", { size: "sm", do: "note" })}</div>` : "") +
+      `<div class="c-section"><h2 class="c-h2">History</h2>${BIZ.histList(c.hist)}</div>`,
+    footer: (next ? P.btn(`Move to ${next}`, { variant: "default", do: "next", arg: next }) : "") + P.btn(`Open ${first(c)}'s page`, { do: "noop" }),
+  });
+}
+
+// The job's own page, in Jobs. It says where its customer is on the Quotes board.
+function jobPage() {
+  const c = card(S.open);
+  const lines = c.lines.map((l) => `<div class="t-line"><span>${P.esc(l.what)}</span><span>${P.esc(l.price)}</span></div>`).join("");
+  const pipeline = c.step
+    ? `<dl class="c-dl"><dt>Quotes</dt><dd>${P.esc(c.step)} · ${c.days === "Today" ? "since today" : "for " + c.days}</dd></dl><dl class="c-dl"><dt>Looked after by</dt><dd>${BIZ.staff[c.owner]}</dd></dl><div>${P.btn("Open card", { size: "sm", do: "toCard", name: "open card" })}</div>`
+    : `<p class="c-small c-muted" style="margin:0" data-name="no card yet">Not on a pipeline yet</p>`;
+  return (
+    P.header({ title: c.what, back: "Work orders", backDo: "noop", actions: c.step ? (c.step === "Accepted" && !c.visit ? P.btn("Book a visit", { variant: "default", do: "noop" }) : "") : P.btn("Send quote", { variant: "default", do: "sendQuote", name: "send quote" }) }).replace("</h1>", `</h1>${P.badge(jobStatus(c))}`) +
+    P.tabsBar(["Overview", "Visits", "Quote", "Invoice", "Photos"], "Overview", "noop") +
+    `<div class="c-page"><div class="c-cards">` +
+    `<div class="c-panel"><h2 class="c-h2">Customer</h2><dl class="c-dl"><dt>Name</dt><dd>${P.esc(c.name)}</dd></dl><dl class="c-dl"><dt>Address</dt><dd>${P.esc(c.address)}</dd></dl><dl class="c-dl"><dt>Mobile</dt><dd>${P.esc(c.mobile)}</dd></dl></div>` +
+    `<div class="c-panel" data-name="quote"><h2 class="c-h2">Quote</h2>${lines}<div class="t-line t-total"><span>Total including GST</span><span>${P.esc(c.amount)}</span></div><span class="c-small c-muted">${c.sent ? `Sent ${P.esc(c.sent)} · ` : ""}${c.accepted ? `accepted ${P.esc(c.accepted)}` : `${c.sent ? "valid" : "Valid"} until ${P.esc(c.valid)}`}</span></div>` +
+    `<div class="c-panel" data-name="pipelines"><h2 class="c-h2">Pipelines</h2>${pipeline}</div>` +
+    `<div class="c-panel"><h2 class="c-h2">Visits</h2><p class="c-small c-muted" style="margin:0">${c.visit ? P.esc(c.visit) : "No visits booked"}</p></div>` +
+    `</div></div>`
+  );
+}
+
+// The quote as the customer opens it from the text or email.
+function sitePage() {
+  const c = card("helen");
+  const bar = `<div class="c-site-bar">Marsh Plumbing &amp; Gas<span>Quote ${c.job}</span></div>`;
+  if (S.site.done) return `<div class="c-site">${bar}<div class="c-site-main" data-name="quote accepted"><h1>Quote accepted</h1><p style="margin:0">Thanks, ${first(c)}. We'll call you today to book a time.</p></div></div>`;
+  return `<div class="c-site">${bar}<div class="c-site-main"><h1>${P.esc(c.what)}</h1><p class="c-muted c-small" style="margin:0">For ${P.esc(c.name)} · ${P.esc(c.address)}</p><div class="c-panel">${c.lines.map((l) => `<div class="t-line"><span>${P.esc(l.what)}</span><span>${P.esc(l.price)}</span></div>`).join("")}<div class="t-line t-total"><span>Total including GST</span><span>${P.esc(c.amount)}</span></div></div><p class="c-muted c-small" style="margin:0">Valid until ${P.esc(c.valid)}. Questions? Call 02 5550 0142.</p>${P.btn("Accept quote", { variant: "default", do: "accept", name: "accept quote" })}</div></div>`;
+}
+
+App.view = () => {
+  if (S.screen === "site") return sitePage();
+  const sheets = S.open && S.screen === "board" ? (S.chat ? BIZ.chatSheet(S.chat) : cardSheet()) : "";
+  if (S.screen === "job") return BIZ.shell("Work orders", jobPage(), { slice: "Jobs", side: BIZ.jobsSide }) + (S.toast ? P.toast(S.toast) : "");
+  return BIZ.shell("Pipelines", boardPage()) + sheets + (S.toast ? P.toast(S.toast) : "");
+};
+App.changed = (bind, v) => {
+  const m = bind.match(/^cards\.(\d+)\.step$/);
+  if (m) { const c = S.cards[+m[1]]; const to = v; c.step = c.was ?? c.step; S.open = null; move(c, to); }
+};
+Board.onDrop = (id, step) => { S.toast = null; move(card(id), step); App.draw(); };
+Board.before = () => S.cards.forEach((c) => (c.was = c.step));
+Object.assign(App.actions, {
+  noop() {},
+  place(where) { if (where === "pipelines") { S.screen = "board"; S.open = null; } },
+  card(id) { S.open = id; S.note = ""; S.chat = null; },
+  close() { if (S.screen === "board") S.open = null; S.chat = null; },
+  chatBack() { S.chat = null; },
+  quietOnly() { S.quietOnly = !S.quietOnly; },
+  job() { S.screen = "job"; },
+  toCard() { S.screen = "board"; S.chat = null; },
+  // Sending the quote from the job is what puts its customer on the board.
+  sendQuote() {
+    const c = card(S.open);
+    c.sent = "Wed 9 Dec";
+    c.hist.unshift(h("zap", "Quote sent from the job. Added to Quote sent.", BIZ.now));
+    c.step = "Quote sent";
+    S.cards.forEach((x) => delete x.moved);
+    c.moved = true;
+    S.toast = { title: `Quote sent to ${c.name}`, desc: "Added to Quotes" };
+  },
+  // The customer accepts on their own page: the job and the card both change.
+  accept() { S.site.done = true; const c = card("helen"); c.accepted = "Wed 9 Dec"; move(c, "Accepted", { auto: true, quiet: true, text: "Accepted the quote online. Moved to Accepted." }); },
+  // A text sent from the card's conversation is in its history too.
+  sent(key) { Board.touch(card(key)); card(key).hist.unshift(h("smartphone", "Jo Marsh texted", BIZ.now)); },
+  next(step) { const c = card(S.open); S.open = null; move(c, step); },
+  undoMove(arg) { const [id, from] = arg.split("|"); const c = card(id); c.step = from; c.hist.shift(); delete c.moved; },
+  log(kind) {
+    const c = card(S.open);
+    // Text opens the conversation with the customer, in the message writer.
+    if (kind === "text") return BIZ.cardChat(c, { about: `Quotes: ${c.step}`, msgs: [BIZ.auto("Quote sent", c.sent, "4:40 pm", `Marsh Plumbing & Gas: Hi ${first(c)}, here is your quote, ${c.amount} including GST: marshplumbing.example/q/${c.job.slice(2)}`)] });
+    Board.touch(c);
+    c.hist.unshift(h(kind === "call" ? "phone" : "mail", `Jo Marsh ${kind === "call" ? "called" : "emailed"}`, BIZ.now));
+  },
+  note() { const c = card(S.open); c.hist.unshift(h("user", `Jo Marsh: ${S.note.trim()}`, BIZ.now)); c.note = S.note.trim(); S.note = ""; },
+});
+App.title = "Tradies CRM 1. The Quotes board";
+App.again = reset;
+reset();
+App.jumps = [
+  { id: "board", label: "Quotes board", start: () => { S.screen = "board"; S.open = null; S.chat = null; } },
+  { id: "job", label: "A job with a quote to send", start: () => { S.screen = "job"; S.open = "ruby"; } },
+  { id: "quote", label: "Helen's quote on her phone", start: () => { S.screen = "site"; } },
+];
+App.start();
+</script>
+</body>
+</html>
