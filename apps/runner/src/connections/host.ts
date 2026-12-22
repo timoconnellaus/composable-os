@@ -52,6 +52,8 @@ import {
 } from "@composable-os/core";
 import { cancelWakeUp, setWakeUp } from "@composable-os/core/queue";
 import type { CrmDb } from "@composable-os/db";
+import { nameCallbackState } from "@composable-os/db/callbacks";
+import { clientOf } from "@composable-os/db/client-environment";
 import { CompiledQuery } from "kysely";
 import { runnerJudge } from "../extensions/ai.ts";
 import { isBuiltInHostMail } from "../integrations/host-mail.ts";
@@ -411,9 +413,28 @@ export class ConnectionHost {
     const { url } = await gatekeeper.beginConnect(this.#accountContext(vendor, true), {
       token: flow,
       mode,
+      state: (inner) => this.#callbackState(vendor, inner),
     });
     await this.#scheduleWake(Date.now() + STAGE_TTL_MS);
     return { url, nonce };
+  }
+
+  /**
+   * The state a connect flow sends to a provider (ADR 1600). On a host of many clients the
+   * provider's callback arrives at the one address with no client, so the state names this
+   * connection's client, MACed with that client's own secret; the client is the one the
+   * environment was built for (`clientOf`), never a value a caller gave. A host of one business
+   * sends the gatekeeper's own state, as before.
+   */
+  async #callbackState(vendor: string, inner: string): Promise<string> {
+    const client = clientOf(this.#env);
+    if (client === null) return inner;
+    // The client's own derived secret (ADR 0616): without it the flow does not start.
+    const env = this.#env as { CALLBACK_STATE_SECRET?: string };
+    return nameCallbackState(
+      { CALLBACK_STATE_SECRET: env.CALLBACK_STATE_SECRET },
+      { vendor, client, inner },
+    );
   }
 
   /**
