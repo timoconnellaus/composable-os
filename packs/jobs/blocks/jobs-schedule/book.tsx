@@ -13,6 +13,7 @@
 
 import { formatClockRange, formatDay, formatMinutes, plural } from "@composable-os/client";
 import {
+  bookingRequestId,
   bookingWindows,
   crewChoices,
   crewsOf,
@@ -134,7 +135,7 @@ export function BookVisit({
         days: days.map(({ starts, ends }) => ({ starts, ends })),
         zone,
         ...crewOf(),
-        requestId: `${jobId}:${first.date}:${days.length}:${lead ?? ""}`,
+        requestId: bookingRequestId(first.starts, lead, days.length),
       });
       onOpenChange(false);
       onBooked?.({
@@ -165,7 +166,7 @@ export function BookVisit({
         ends: endsAt,
         zone,
         ...crewOf(),
-        requestId: `${jobId}:${startsAt}:${lead ?? ""}`,
+        requestId: bookingRequestId(startsAt, lead),
       });
       onOpenChange(false);
       onBooked?.({

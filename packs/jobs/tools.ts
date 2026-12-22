@@ -642,6 +642,13 @@ async function crewFor(
   return [...out.values()];
 }
 
+/** A visit ends after it starts: bookDays asks the same of each day. */
+function endsAfterStart(starts: string, ends: string | undefined) {
+  if (ends !== undefined && Date.parse(ends) <= Date.parse(starts)) {
+    throw new OpsCallError("invalid_input", "A visit ends after it starts");
+  }
+}
+
 /** A visit cancelled because its booking was refused: the refusal is what the caller hears. */
 const unbook = (ctx: ExtensionContext, visitId: string) =>
   ctx.ops
@@ -675,7 +682,7 @@ async function bookOne(
   key: string | null,
 ) {
   let visit = key ? await byKey(ctx, VISIT, key, VISIT_OPEN) : null;
-  const existing = visit !== null;
+  let existing = visit !== null;
   if (!visit) {
     let ends = at.ends;
     if (!ends) {
@@ -683,21 +690,29 @@ async function bookOne(
       const minutes = num(type.values.defaultMinutes) ?? 60;
       ends = new Date(Date.parse(at.starts) + minutes * 60_000).toISOString();
     }
-    visit = await ctx.ops.call<HostRecord>("record.create", {
-      object: VISIT,
-      values: {
-        job: at.jobId,
-        visitType: at.visitTypeId,
-        starts: at.starts,
-        ends,
-        ...(at.zone ? { zone: at.zone } : {}),
-        ...(at.arrivalWindow ? { arrivalWindow: at.arrivalWindow } : {}),
-        ...(at.crewNotes ? { crewNotes: at.crewNotes } : {}),
-        ...(at.wholeDay ? { wholeDay: true } : {}),
-        ...(at.span ? { span: at.span } : {}),
-        ...(key ? { requestKey: key } : {}),
-      },
-    });
+    try {
+      visit = await ctx.ops.call<HostRecord>("record.create", {
+        object: VISIT,
+        values: {
+          job: at.jobId,
+          visitType: at.visitTypeId,
+          starts: at.starts,
+          ends,
+          ...(at.zone ? { zone: at.zone } : {}),
+          ...(at.arrivalWindow ? { arrivalWindow: at.arrivalWindow } : {}),
+          ...(at.crewNotes ? { crewNotes: at.crewNotes } : {}),
+          ...(at.wholeDay ? { wholeDay: true } : {}),
+          ...(at.span ? { span: at.span } : {}),
+          ...(key ? { requestKey: key } : {}),
+        },
+      });
+    } catch (error) {
+      // The same request at once: the other call made it, and it is not this call's to cancel.
+      const other = key && isConflict(error) ? await byKey(ctx, VISIT, key, VISIT_OPEN) : null;
+      if (!other) throw error;
+      visit = other;
+      existing = true;
+    }
   }
   const places: z.infer<typeof placeOut>[] = [];
   try {
@@ -705,7 +720,9 @@ async function bookOne(
       places.push(await place(ctx, visit.id, member.staffId, member.lead));
     }
   } catch (error) {
-    if (!existing && isConflict(error)) await unbook(ctx, visit.id);
+    // Whatever refused the crew (a clash, or the host not letting this caller roster, or a
+    // person it does not know): the visit this call made does not stay booked with nobody on it.
+    if (!existing) await unbook(ctx, visit.id);
     throw error;
   }
   return { visitId: visit.id, existing, crew: places };
@@ -742,6 +759,7 @@ export const bookVisit = defineTool({
   personApproves: true,
   async handler(input, ctx) {
     staffOf(ctx);
+    endsAfterStart(input.starts, input.ends);
     // The key names the job it books for: the same request id on another job is another visit.
     const key = input.requestId ? `visit:${input.jobId}:${input.requestId}` : null;
     const booked = await bookOne(ctx, input, await crewFor(ctx, input), key);
@@ -823,7 +841,7 @@ export const bookDays = defineTool({
       }
     } catch (error) {
       // One day refused refuses the booking: the days already made go with it.
-      if (isConflict(error)) for (const visitId of made) await unbook(ctx, visitId);
+      for (const visitId of made) await unbook(ctx, visitId);
       throw error;
     }
     return { span, existing, visits };
@@ -889,6 +907,7 @@ export const moveVisit = defineTool({
   personApproves: true,
   async handler(input, ctx) {
     staffOf(ctx);
+    endsAfterStart(input.starts, input.ends);
     let ends = input.ends;
     if (!ends) {
       const visit = await get(ctx, VISIT, input.visitId);
@@ -960,8 +979,13 @@ export const assignCrew = defineTool({
   risk: "write",
   permission: SCHEDULE,
   personApproves: true,
-  handler: (input, ctx) => {
+  handler: async (input, ctx) => {
     staffOf(ctx);
+    // A place on a cancelled visit would be a live shift on the roster for a visit that is off.
+    const visit = await get(ctx, VISIT, input.visitId);
+    if (text(visit.values.state) === "cancelled") {
+      throw refuse("visit_cancelled", "This visit is cancelled, so nobody can be put on it.");
+    }
     return place(ctx, input.visitId, input.staffId, input.lead);
   },
 });
@@ -1573,7 +1597,25 @@ export const editLine = defineTool({
       recordedBy: caller.userId,
       recordedByName: caller.name,
     });
-    return lineOf(await get(ctx, LINE, made.lineId));
+    const line = await get(ctx, LINE, made.lineId);
+    if (made.existing) {
+      // Corrected already, from the same draft: this is that correction sent again, or another
+      // one from a screen that still showed the draft, which is not answered as though taken.
+      const blank = (v: unknown) => (v === undefined || v === "" ? null : v);
+      const differs = Object.entries(changes).some(([name, asked]) => {
+        const now = blank(line.values[name]);
+        const want = blank(asked);
+        return typeof want === "number" ? num(now) !== want : now !== want;
+      });
+      if (differs) {
+        throw refuse(
+          "replaced",
+          "This line was corrected already. Open the corrected line and change that one.",
+          { line: line.id },
+        );
+      }
+    }
+    return lineOf(line);
   },
 });
 
