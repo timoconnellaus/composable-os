@@ -12,12 +12,13 @@ import {
   dayRefusal,
   dayStateLabel,
   type HistoryDay,
+  historyEnd,
+  shownDay,
   stepsOf,
   tickLabel,
   timeIn,
-  todayIn,
 } from "@composable-os/pack-dailychecks/client";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
@@ -47,13 +48,23 @@ export function ChecklistHistory({
   days?: number;
 }) {
   const id = useId();
-  // Today in the browser's zone: only a starting point for the dates shown; the host decides.
-  const [to, setTo] = useState(() => todayIn());
+  // The list ends on the day the person chose, or today in the business's zone. The zone is the
+  // host's (its answer names it) and is kept here, since an answer is not kept past its query;
+  // before the first answer the device's own date stands in.
+  const [picked, setPicked] = useState<string | null>(null);
+  const [zone, setZone] = useState<string | null>(null);
+  const to = historyEnd(picked, zone);
   const span = Math.min(Math.max(days, 1), 62);
   const from = addDays(to, -(span - 1));
   const answer = dailychecks.useHistory({ from, to });
-  const [open, setOpen] = useState<HistoryDay | null>(null);
+  // The opened day is kept by its run and shown only while the list still has it.
+  const [openRun, setOpenRun] = useState<string | null>(null);
   const data = answer.data;
+  const open = shownDay(openRun, data?.days);
+  const answeredZone = data?.zone;
+  useEffect(() => {
+    if (answeredZone) setZone(answeredZone);
+  }, [answeredZone]);
   return (
     <section className="grid gap-3" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className="text-lg font-semibold">
@@ -66,10 +77,10 @@ export function ChecklistHistory({
             id={`${id}-to`}
             type="date"
             value={to}
-            onChange={(e) => e.target.value && setTo(e.target.value)}
+            onChange={(e) => e.target.value && setPicked(e.target.value)}
           />
         </Field>
-        <Button type="button" variant="outline" onClick={() => setTo(addDays(to, -span))}>
+        <Button type="button" variant="outline" onClick={() => setPicked(addDays(to, -span))}>
           Earlier
         </Button>
       </div>
@@ -151,7 +162,7 @@ export function ChecklistHistory({
                     className="max-md:h-11"
                     aria-label={`${open?.run === d.run ? "Close" : "Open"} ${d.template.name} on ${dateLabel(d.date, locale)}`}
                     aria-expanded={open?.run === d.run}
-                    onClick={() => setOpen(open?.run === d.run ? null : d)}
+                    onClick={() => setOpenRun(open?.run === d.run ? null : d.run)}
                   >
                     {open?.run === d.run ? "Close" : "Open"}
                   </Button>

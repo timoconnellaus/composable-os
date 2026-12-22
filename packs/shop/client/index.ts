@@ -325,21 +325,38 @@ export function parseBasket(text: string | null): BasketLine[] {
   }
 }
 
-/** The basket with `quantity` more of a variant (a new line, or added to its line). */
+/**
+ * The basket with `quantity` more of a variant (a new line, or added to its line), never past
+ * `max` when one is given: the most one order may hold (`pickMax`). The host refuses a whole
+ * basket with a line over it, so adding the same thing twice must not get there.
+ */
 export function addToBasket(
   basket: readonly BasketLine[],
   variantId: string,
   quantity: number,
+  max?: number,
 ): BasketLine[] {
-  const count = Math.max(0, Math.trunc(quantity));
-  if (count === 0) return [...basket];
   const found = basket.find((line) => line.variantId === variantId);
+  const room =
+    typeof max === "number" ? Math.max(0, Math.trunc(max) - (found?.quantity ?? 0)) : Infinity;
+  const count = Math.min(Math.max(0, Math.trunc(quantity)), room);
+  if (count === 0) return [...basket];
   if (found) {
     return basket.map((line) =>
       line.variantId === variantId ? { ...line, quantity: line.quantity + count } : line,
     );
   }
   return [...basket, { variantId, quantity: count }].slice(0, BASKET_MAX_LINES);
+}
+
+/**
+ * How many a buyer typed in a quantity box: a whole number, 0 or more. Null when the box holds
+ * no such number, as when it is emptied on the way to typing another: the basket then stays as
+ * it is (an empty box is not 0, which takes the line out).
+ */
+export function typedQuantity(text: string): number | null {
+  const typed = text.trim();
+  return /^\d{1,6}$/.test(typed) ? Number(typed) : null;
 }
 
 /** The basket with a line's quantity set; 0 takes the line out. */
@@ -650,7 +667,9 @@ function allShopHooks(react: ShopReact, api: ShopClient, storage: () => BasketSt
         lines,
         ready,
         count: lines.reduce((n, line) => n + line.quantity, 0),
-        add: (variantId: string, quantity = 1) => save(addToBasket(current(), variantId, quantity)),
+        /** `max`: the most one order may hold of it (`pickMax`), never added past. */
+        add: (variantId: string, quantity = 1, max?: number) =>
+          save(addToBasket(current(), variantId, quantity, max)),
         set: (variantId: string, quantity: number) =>
           save(setBasketQuantity(current(), variantId, quantity)),
         remove: (variantId: string) => save(setBasketQuantity(current(), variantId, 0)),

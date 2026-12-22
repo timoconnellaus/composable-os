@@ -25,7 +25,7 @@ import type { ObjectDefinition, StaffedOpenDefinition } from "../fields/types.ts
 import type { HandlerContext } from "../operation.ts";
 import { pathReader, staffOnlySet, windowJudge } from "../records/windows.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { localParts, wallClockOf, wallClockToInstant } from "../time/local.ts";
+import { instantSeconds, localParts, wallClockOf, wallClockToInstant } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { type KindRef, openRanges, type Range } from "./hours.ts";
 import { queuedClaims } from "./index.ts";
@@ -74,10 +74,6 @@ export interface FreeQuery {
 }
 
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
-const secondsOf = (value: unknown): number | null => {
-  const ms = typeof value === "string" ? Date.parse(value) : Number.NaN;
-  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
-};
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 const key = (object: string, id: string) => `${object}\u0000${id}`;
 /** Minutes as the claim's triggers read them: a whole number from 0 to 1,440, as seconds. */
@@ -565,8 +561,8 @@ export async function assertOnFreeTime(
   if (!def || !open || !asksCheck(object, before, after)) return;
   const who = text(after[def.who.field]);
   const kind = text(after[def.kind]);
-  const starts = secondsOf(after[def.starts]);
-  const ends = secondsOf(after[def.ends]);
+  const starts = instantSeconds(after[def.starts]);
+  const ends = instantSeconds(after[def.ends]);
   if (!who || !kind || starts === null || ends === null) {
     const field = !who ? def.who.field : !kind ? def.kind : def.starts;
     throw new ValidationError(`${object.label}: choose who, what and a free time`, {
@@ -660,8 +656,8 @@ export async function hostRoomFor(
   const state = stateField ? (text(values[stateField]) ?? object.states?.initial) : null;
   if (typeof state !== "string" || !occupies.live.includes(state)) return undefined;
   const kind = text(values[def.kind]);
-  const starts = secondsOf(values[def.starts]);
-  const ends = secondsOf(values[def.ends]);
+  const starts = instantSeconds(values[def.starts]);
+  const ends = instantSeconds(values[def.ends]);
   if (!kind || starts === null || ends === null || !(ends > starts)) return undefined;
   const facts = await kindFacts(ctx, object, open, kind);
   if (!facts?.rooms?.length) return undefined;

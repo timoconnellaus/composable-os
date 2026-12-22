@@ -24,7 +24,8 @@ _Avoid_: framework, engine
 What one kind of business runs, built once in code (stage 81, ADR 1002, as built): "the gym
 product" is one definition, `products/<id>/product.ts` (`defineProduct`, `@composable-os/products`),
 and every client of that kind runs it. It holds its **packs**, its **menu** (stage 79's places,
-tabs, each role's menu, record tabs and Settings by place, ADR 1000) and its **words**; stage 91
+tabs, each role's menu, record tabs and Settings by place, ADR 1000) and its **words** (a
+glossary of the platform's terms, ADR 1400); stage 91
 (ADR 1160) adds its **product setup**, the switchable parts it turns on (`features`), the order of
 its objects' bindings (`bindings`), a demo dataset and **scenarios**; its staff `theme` (ADR 1041 as
 amended 2026-12-11: a mode of the library's Brand, `Gym` or `Tradies`, never a client's own brand)
@@ -1501,6 +1502,26 @@ its provider is **Jev**. With no Jev key it is off, makes no network call, and n
 (ADR 0230).
 _Avoid_: reviewer (that is the adjudicator's), classifier, the `review` role
 
+### Review
+
+(stage 54; ADRs 0810, 1720)
+
+A Person's rating and words about the business (`reviews.review`), theirs to write and nobody
+else's to change. Its state is their consent: not to be shown, may be shown, or withdrawn. It is
+shown only when it may be shown and a person published it, as written.
+_Avoid_: testimonial (there is one record only), rating (a Forms answer kind)
+
+### Review ask
+
+An invitation to one Person to review (`reviews.ask`), with the moment it was made for. One live
+per Person; a child is never asked.
+
+### Private feedback
+
+What an unhappy reviewer told the business privately: a restricted field of the review (ADR 0811),
+read only by a person holding `reviews:feedback`, every read recorded.
+_Avoid_: feedback (alone: Forms' submission kind)
+
 ### Reviewer
 
 Who gives the policy adjudicator its verdict, behind the `PolicyReviewer` seam: the LLM reviewer
@@ -2012,6 +2033,23 @@ release carries every pack; a product lists the packs its deployments install (`
 (ADR 0420 as amended).
 _Avoid_: module, plugin (plugins were withdrawn, ADR 0347), app
 
+### Term
+
+and **glossary** (stage 78 step 10, ADR 1400)
+
+A **term** is a word that depends on the kind of business, named once by the platform with a
+neutral word: `business`, `customer`, `staffmember`, `class`, `session`, `pass` (`TERMS`,
+`@composable-os/sdk/messages`). A general pack's label or message refers to it
+(`{term:customer}`, `{term:customers}`, `{Term:customer}` with a capital) and never spells the
+word out. A product's **glossary** (`Product.glossary`) gives its own words for the terms it says
+differently, for one and for other: the Gym says "member", "coach" and "gym". The host fills a
+reference when it reads a label for the product the request runs under (`currentGlossary`); what
+is stored keeps the reference, so nothing of the words is kept per client. `places.mine` gives the
+app the words in force, and the assistant is told them. A product gives words and never a new
+term. A business that needs other words has its own product (**bespoke**), with a glossary of its
+own.
+_Avoid_: label override, translation (another language is another message file), dictionary
+
 ### General pack
 
 and **domain pack**
@@ -2107,6 +2145,9 @@ own a place: each screen and each object's list **suggests** one by a **place ke
 share), and a pack's settings name the place they are about (`settingsPlace`). An object with no
 place is reached by links and search only. A business's preset decides its places and maps the
 keys to them; with no preset the menu has one place per suggested key, named by the key's words.
+A product may **leave out** one of the host's own pages its kind of business does not have
+(`menu.without`, ADR 1440: a gym has no Suggested contacts): it is in no place and the command
+palette does not offer it, and its operations and data are untouched.
 The host decides each person's menu: the places their role sees, holding only what they may open
 (`places.mine`).
 _Avoid_: section, group, nav group (a pack names no section of its own), module, the "Extensions"
@@ -3646,7 +3687,10 @@ the customer, in My account; revoked by them or by staff, and when the account i
 or erased. Both feeds share one **feed module** (token, hash, limits, headers, the one 404), but
 keep their tokens apart. Which records appear is a pack's **calendar entry** (`calendarEntry` on an
 object with a customer): its start, end, title and place as paths the customer may read, and the
-states in which a record shows; shipped packs only.
+states in which a record shows; shipped packs only. Bookings declares it on a class booking (the
+class type's name, the room) and Ticketing on a ticket (the event's name, the venue), since stage
+62 step 2. The business may turn the names off (`calendarNames` in the customer settings): every
+event is then "Booking at" the business, with its time and place.
 _Avoid_: calendar sync (nothing is written into anyone's calendar), subscription (a paid plan)
 
 ### Counted for pay

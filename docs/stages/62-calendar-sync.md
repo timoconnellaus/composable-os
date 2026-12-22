@@ -57,11 +57,35 @@ host's own feeds are written; the host never writes into anyone's calendar in th
   the read); a child's prefix is their given name and never drops an event; rotate refuses an
   account no longer active.
 
-- **Step 2** — not built — needs: step 1 — Bookings and Ticketing declare `calendarEntry`; the "Your
-  calendar" section (web and native) and the names setting.
+- **Step 2** — in progress — branch `cloud/calendar-sync` — Bookings and Ticketing declare
+  `calendarEntry`; the "Your calendar" section (web and native) and the names setting. Built
+  (2026-12-22): `calendarEntry` on `bookings.booking` (the class type's name, the room, the class's
+  times; live while booked or attended, so a waitlist place is not an event) and on
+  `ticketing.ticket` (the event's name, venue and times; live while valid or used); the names
+  setting as `calendarNames` on `customer.settings.get` and `.update` (default on, a person who is
+  an admin only), which the feed reads on every fetch (criterion 2). No migration and no ADR.
+  Left: the "Your calendar" section, web and native, and the switch on a Settings screen: both are
+  new screens, so each needs its frame agreed first (AGENTS.md, Screens), and stage 48's shell,
+  which is on main now. `bookings.appointment` declares nothing yet: it has no `customer` of its
+  own until stage 49 step 5. Until the section is built a customer has no screen to make a link
+  from; `me.calendarFeed.rotate` works for a client app that calls it.
 
-- **Step 3** — not built — Busy times: `core_staff_busy` (1351), the `busy` purpose and pass, adapters,
-  `staffing.busy.*`; the Google and Microsoft free/busy bindings.
+- **Step 3** — not built — needs: this step's design brought up to date with the move to AWS (an owner decision) — Busy times: `core_staff_busy` (1351), the `busy` purpose and pass, adapters,
+  `staffing.busy.*`; the Google and Microsoft free/busy bindings. Checked 2026-12-22 and not
+  started, because what this step builds on was replaced after the spec was agreed (stages 67 to
+  73, ADR 1310): the integration host is no longer a Durable Object with alarms
+  (`apps/runner/src/integrations/host.ts` and `fake.ts` are gone; a connection is
+  `apps/runner/src/connections/host.ts`, its wake-ups one-off jobs on the queue, the fake provider
+  `connections/modules/fake.ts`); the calendar gatekeepers are modules of the connections process
+  (`connections/modules/calendar.ts`) whose sessions list calendars and events and read one event,
+  with no free/busy read to call, so the "free/busy only" grant and binding are new work there and
+  not a change to a vendored Worker (`UPSTREAMS.md` V5 may not apply); the database is Postgres,
+  so "D1" in criterion 8 and migration 1351 are out of date (migrations are at 1790 on main, 1891
+  on the Tradies branch and 1910 on the gym set-up branch). The decisions (1 to 10) and the model
+  still stand. To decide before a build: where the busy pass runs and how it repeats every 10
+  minutes on the queue; the free/busy read and the narrow grant in the calendar module for each
+  provider; the migration number. This step also needs the security review the Risks section
+  asks for.
 
 - **Step 4** — not built — needs: step 3 — Rostering's busy tools and the My calendar blocks gain the
   connection and the switch.

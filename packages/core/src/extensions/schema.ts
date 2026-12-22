@@ -58,6 +58,7 @@ import type {
   ObjectSignal,
   RestrictedFieldDefinition,
 } from "../fields/types.ts";
+import { currentProduct, inProductWords } from "../product.ts";
 import {
   CORE_TARGETS,
   type CoreTarget,
@@ -1808,13 +1809,17 @@ export async function refreshSchemaRegistry(db: Kysely<CoreDatabase>): Promise<v
       || '/' || (SELECT count(*) || ':' || coalesce(CAST(max(updated_at) AS text), '') FROM core_extension_objects)
       || '/' || (SELECT count(*) || ':' || coalesce(CAST(max(updated_at) AS text), '') || ':' || coalesce(sum(length(CAST(options AS text))), 0) FROM core_field_options) AS stamp
   `.execute(db);
-  const stamp = row.rows[0]?.stamp ?? "";
+  // The registry holds labels in the product's words (stage 78 step 10, ADR 1400), so a client
+  // moved to another product reads its schema again.
+  const stamp = `${row.rows[0]?.stamp ?? ""}/${currentProduct()?.id ?? ""}`;
   const held = registry.get();
   if (held.cached?.stamp === stamp) return;
   const loaded = await loadSchemaState(db);
   const overrides = await db.selectFrom("core_field_options").selectAll().execute();
   const state = withEditedOptions(loaded, overrides);
-  const objects = buildRegistry(state);
+  // What is read out (labels, option labels, by-hand words) is in the product's words; what is
+  // stored, and the storage map below, keep the declaration's `{term:...}`.
+  const objects = buildRegistry(inProductWords(state));
   const storage = new Map<string, FieldStorage>();
   for (const f of state.fields) {
     // A restricted field has no storage a record operation writes (ADR 0811).

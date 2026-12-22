@@ -22,3 +22,9 @@ onlyBuiltDependencies:
 # package with a caret; this holds it to the version reviewed.
 overrides:
   "@hpke/common": "1.13.0"
+  # Held at releases with published fixes, where a package we depend on still asks for an older
+  # one (`pnpm audit`, 2026-12-22): ws under miniflare, cross-spawn under the MCP client,
+  # node-forge under Expo's command line. Drop a line when its parent asks for the fix itself.
+  "ws@8": "8.23.2"
+  "cross-spawn@7": "7.1.2"
+  "node-forge@1": "1.4.4"

@@ -187,6 +187,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "ai/summaries.ts": [17, WHY.later],
   "finance/book.ts": [8, WHY.finance],
   "accounting/documents.ts": [5, WHY.accounting],
+  "accounting/readback.ts": [1, WHY.accounting],
   // Stage 32b (ADR 0493): a spend checks its Person is not in the Trash, in the write's own path.
   "agreements/due.ts": [2, WHY.agreements],
   // Stage 44 step 4 (ADR 0645): the signed PDF names whom it is for, and a paper copy goes to
@@ -291,6 +292,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "texts/history.ts": [3, WHY.texts],
   "texts/send.ts": [2, WHY.texts],
   "inbox/index.ts": [2, WHY.inbox],
+  // Stage 36 step 2 (ADR 0741): the host matches an inbound email's sender to the one Person who
+  // holds the address, and finds the conversation a reply names. It answers no reader.
+  "inbox/email-in.ts": [4, WHY.inbox],
   // Stage 44 (the review of PR #280): order.setPerson reads the People an order's address is
   // theirs (and merges of them) and the order's lines for their agreement points. Stage 37
   // step 3 (ADR 0682): order.delivery.get reads the delivery line's title with the delivery.
@@ -334,7 +338,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "stock/moves.ts": [7, WHY.write],
   // Whether an object gaining or losing `stock` has any record or counter (ADR 0680, the review
   // of #370): one row at most, read by the reconcile that would change it.
-  "extensions/reconciler.ts": [1, WHY.write],
+  "extensions/reconcile/data.ts": [1, WHY.write],
   // Stage 44 step 3 (ADR 0644): honouring a late payment reads the order's lines for their points.
   "orders/late.ts": [3, WHY.host],
   // ADR 0560: a record an order moves, read as the host (its values, a twin of it for its Person, who a buyer may point at, members' unpaid holds, unsettled guest holds, a Person in the Trash; ADR 0694: whether a payment taken another way moves one).
@@ -369,7 +373,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "retention.ts": [1, WHY.org],
   // Routine mail (ADR 0590): the host reads the record it is about, its order, its person and
   // the orders an address paid itself, for a shipped pack's automation run with no caller.
-  "routine-mail/index.ts": [4, WHY.org],
+  "routine-mail/recipients.ts": [3, WHY.org],
+  "routine-mail/records.ts": [1, WHY.org],
   // Texts (stage 30 step 3, ADR 0673): the host reads the recipient's phones to find their
   // textable mobile, for a routine message it is preparing (no caller reads them back).
   "routine-mail/texts.ts": [1, WHY.org],
