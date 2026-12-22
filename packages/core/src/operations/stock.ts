@@ -266,6 +266,55 @@ export const stockMovements = defineOperation({
   },
 });
 
+export const stockLevels = defineOperation({
+  name: "stock.levels",
+  description:
+    "What one place holds of a thing kept in several places (a van's parts): each record of " +
+    "the object the place holds any of, with how many, by record id. With ids, only those " +
+    "records (one the place holds none of is left out). At most 500 a call; pass nextCursor " +
+    "back as after for the rest. Staff only. Read-only.",
+  input: z.object({
+    object: target.object,
+    place: z.string().min(1).max(63).describe("The id of the place's record"),
+    ids: z.array(z.string().min(1).max(63)).min(1).max(500).optional(),
+    limit: z.number().int().min(1).max(500).default(200),
+    after: z.string().max(63).optional().describe("nextCursor of the last page"),
+  }),
+  output: z.object({
+    object: z.string(),
+    place: z.string(),
+    items: z.array(z.object({ id: z.string(), onHand: z.number() })),
+    nextCursor: z.string().nullable(),
+  }),
+  permission: "records:read",
+  risk: "read",
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    const object = getObject(input.object);
+    if (!object?.stock) throw unknownObject(input.object);
+    const place = await placeOf(ctx, object, input.place);
+    let query = ctx.db
+      .selectFrom("core_stock_level")
+      .select(["record_id", "on_hand"])
+      .where("object_type", "=", input.object)
+      .where("place", "=", place)
+      .where("on_hand", "<>", 0);
+    if (input.ids) query = query.where("record_id", "in", input.ids);
+    if (input.after) query = query.where("record_id", ">", input.after);
+    const rows = await query
+      .orderBy("record_id")
+      .limit(input.limit + 1)
+      .execute();
+    const page = rows.slice(0, input.limit);
+    return {
+      object: input.object,
+      place,
+      items: page.map((row) => ({ id: row.record_id, onHand: Number(row.on_hand) })),
+      nextCursor: rows.length > input.limit ? (page.at(-1)?.record_id ?? null) : null,
+    };
+  },
+});
+
 const changed = z.object({
   object: z.string(),
   id: z.string(),
@@ -423,4 +472,10 @@ export const stockAdjust = defineOperation({
   },
 });
 
-export const stockOperations = [stockGet, stockMovements, stockOpening, stockAdjust] as const;
+export const stockOperations = [
+  stockGet,
+  stockMovements,
+  stockLevels,
+  stockOpening,
+  stockAdjust,
+] as const;

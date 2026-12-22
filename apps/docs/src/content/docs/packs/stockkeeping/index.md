@@ -1,0 +1,113 @@
+---
+title: "Stock"
+description: "Parts, the places that hold them (a warehouse, each van) and stocktakes. Count a place, see what is short or over, and set its stock to what was counted."
+sidebar:
+  label: "Overview"
+  order: 0
+editUrl: false
+---
+
+Parts, the places that hold them (a warehouse, each van) and stocktakes. Count a place, see what is short or over, and set its stock to what was counted.
+
+
+## What it is for
+
+Stock is for a business that keeps parts and counts them. It says what its parts are and where they
+are kept: a warehouse, each van, a second site. The host records how many of each part each place
+holds. A stocktake counts one place: someone enters how many of each part they found, the
+differences from what was recorded are shown, and finishing sets that place's stock to what was
+counted.
+
+It requires no other pack, and nothing in it knows a trade. Its id is `stockkeeping`.
+
+## Concepts
+
+- **Stock place** (`stockkeeping.place`): where stock is kept, with a name, a kind (warehouse, vehicle
+  or other) and whether it is in use.
+- **Place holder** (`stockkeeping.holder`): a staff account that holds a place, such as a tradie and
+  their van. A place has any number of holders.
+- **Part** (`stockkeeping.part`): something kept and used, never sold here, with a name, a code, what
+  it is counted in ("Rolls", "Boxes of 50") and notes. The host keeps how many each place holds.
+- **Stocktake** (`stockkeeping.stocktake`): one count of one place. It is being counted, then
+  finished. It keeps who started and finished it, and when.
+- **Count** (`stockkeeping.countline`): one part counted in one stocktake. It keeps what was counted,
+  what the place held when the part was counted (recorded), what came on or off the place since
+  (moved since), the number the place is set to, and who counted it and when.
+
+## How the pieces fit
+
+- **The numbers are the host's.** A part declares [stock](/reference/behaviours/#stock) kept in
+  several places. Every change is a row in a ledger nobody edits, and the database keeps a level
+  for each part at each place. Opening stock and a correction are the host's `stock.opening` and
+  `stock.adjust`, at a place, for whoever holds `stock:adjust`. No tool of the pack writes a number
+  of stock.
+- **Finishing is a stock move.** A count declares
+  [stockMoves](/reference/behaviours/#stockmoves): when its stocktake becomes finished, the host
+  sets the place's level of each counted part, in the same batch, and writes one `counted` row for
+  each part that differs. A stocktake becomes finished only through `finishStocktake` and
+  `undoFinish`, which a person calls or approves.
+- **One stocktake for a place at a time.** The host refuses a second stocktake of a place while one
+  is being counted ([unique](/reference/behaviours/#unique)), and `startStocktake` names who
+  started the first and when.
+- **A count is kept once.** Every count carries a key made where it was entered and the time it was
+  counted. The same key again changes nothing. Of two counts of one part, the later by its own time
+  is kept, whichever arrived first. A phone's clock that is ahead counts as now.
+- **A part used after it was counted ends right.** Recorded is what the place held when the part
+  was counted. What the place holds now, less recorded, is what moved since, and the place is set
+  to counted plus moved. `finishStocktake` works this out again just before it moves the
+  stocktake.
+- **A part nobody counted is left as recorded.** A stocktake lists the parts its place holds that
+  have no count.
+- **A finish can be undone for ten minutes.** `undoFinish` makes a stocktake of its own that sets
+  each changed part back and finishes it, so the ledger gains rows and loses none. Then it opens a
+  new stocktake of the place with the same counts to carry on from. It is refused when a part has
+  been used since and the place cannot go back, or when another stocktake of the place has
+  started.
+- **Who does what.** Parts, places and holders are ordinary records: admins and members write
+  them. `stockkeeping:count` (every admin and member, and the **Stockroom** role) starts a stocktake,
+  counts, finishes and undoes a finish, at any place. A place's holder reads that place's stock and
+  counts it while a stocktake of it is open, through tools every staff account may call, which
+  answer only for a place the caller holds. A holder neither starts nor finishes a stocktake.
+  Nothing is open to a customer or the public.
+
+## Main flows
+
+1. **Set up.** An admin adds the places and the parts, names who holds each van, and records each
+   part's opening stock at each place with `stock.opening`.
+2. **Count a place.** The storeperson calls `startStocktake` for the van. They, or the van's
+   holder, enter a count for each part with `count` or `countMine`. `stocktake` shows what is
+   counted, what is short, what is over and what nobody has counted.
+3. **Finish.** `finishStocktake` sets the van's stock to what was counted. The ledger shows one
+   `counted` row for each part that differed, naming the stocktake.
+4. **Undo.** Within ten minutes `undoFinish` puts the van back and opens a new stocktake with the
+   same counts.
+5. **Read a place.** `stockAt` lists what a place holds; with `search` it finds a part the place
+   holds none of. A holder uses `myPlaces` and `myStockAt`.
+
+## What is built
+
+The five objects, the Stockroom role and eleven tools: `stockAt`, `stocktakes`, `stocktake`,
+`startStocktake`, `count`, `finishStocktake`, `undoFinish`, `myPlaces`, `myStockAt`, `myStocktake`
+and `countMine`. A stocktake counts up to 500 parts. Tests run the tools against the SDK's test
+host (`packs/stockkeeping/test/`) and against the real host with Postgres
+(`apps/runner/test/stockkeeping.test.ts`).
+
+Screens for the office and the phone, and counts kept on a phone with no signal, are later steps
+of the same stage.
+
+
+## Reference
+
+Generated from the code:
+
+- [Data model](/packs/stockkeeping/data-model/)
+- [Operations and tools](/packs/stockkeeping/tools/)
+- [Permissions and roles](/packs/stockkeeping/permissions/)
+- [Screens](/packs/stockkeeping/screens/)
+- [Messages](/packs/stockkeeping/messages/)
+- [Settings](/packs/stockkeeping/settings/)
+- [Decisions](/packs/stockkeeping/decisions/)
+
+The specification is stage 105's, [105-stock-and-stocktakes.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/105-stock-and-stocktakes.md).
+
+This page is [stockkeeping/docs/overview.md](https://github.com/timoconnellaus/composable-os/blob/main/packs/stockkeeping/docs/overview.md), written by hand beside the code.

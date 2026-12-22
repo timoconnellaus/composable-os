@@ -47,14 +47,17 @@ that place's stock to what was counted. This is the second thing the first custo
 
 ## The pack
 
-`packs/stock`, `tier: "general"`, requiring no other pack (ADR 1130 decision 6).
+`packs/stockkeeping`, `tier: "general"`, requiring no other pack (ADR 1130 decision 6). People read
+"Stock"; the id is `stockkeeping` because the host keeps `stock` for its own permission (see
+"Decided while building").
 
 | Object | What it is | Fields that matter |
 | --- | --- | --- |
-| `stock.place` | Where stock is kept: the warehouse, a van, a second site | name; kind (warehouse, vehicle, other); who holds it (staff accounts, any number); in use |
-| `stock.part` | Something kept and used, never sold here. Declares `stock`, counted at each place | name; code; unit ("Lengths", "Rolls", "Boxes of 50"); notes |
-| `stock.stocktake` | One count of one place | place; state (counting, finished); started by and when; finished by and when |
-| `stock.countline` | One part counted in one stocktake | stocktake; part; counted; counted by and when; the number recorded when it was counted |
+| `stockkeeping.place` | Where stock is kept: the warehouse, a van, a second site | name; kind (warehouse, vehicle, other); in use |
+| `stockkeeping.holder` | A staff account that holds a place (a tradie and their van); a place has any number | place; person |
+| `stockkeeping.part` | Something kept and used, never sold here. Declares `stock`, counted at each place | name; code; unit ("Lengths", "Rolls", "Boxes of 50"); notes |
+| `stockkeeping.stocktake` | One count of one place | place; state (counting, finished); started by and when; finished by and when |
+| `stockkeeping.countline` | One part counted in one stocktake | stocktake; part; counted; counted by and when; the number recorded when it was counted; what moved since; the number the place is set to |
 
 Rules, each a behaviour of the host or a refusal in a tool, never a block's:
 
@@ -79,9 +82,10 @@ Rules, each a behaviour of the host or a refusal in a tool, never a block's:
 
 | Permission | Who has it | What it allows |
 | --- | --- | --- |
-| `stock:manage` | Admins and members | Parts and places; opening stock and corrections; every stocktake; checking differences |
-| `stock:count` | The `stockroom` role (ADR 1130: it becomes Stock's), and admins and members | Starting a stocktake, entering counts, finishing it, at any place |
-| a place's holder | A staff account named on the place (a tradie and their van) | Reading that place's stock; counting it when a stocktake of it is open. Not starting or finishing one, unless they hold `stock:count` |
+| writing records | Admins and members | Parts, places and who holds each place (ordinary records) |
+| `stock:adjust` (the host's) | Admins, and whoever an admin grants it | Opening stock and corrections, at a place |
+| `stockkeeping:count` | The `stockroom` role (ADR 1130: it becomes Stock's), and admins and members | Reading any place's stock; starting a stocktake, entering counts, finishing it and undoing the finish, at any place |
+| a place's holder | A staff account named on the place (a tradie and their van) | Reading that place's stock; counting it when a stocktake of it is open. Not starting or finishing one, unless they hold `stockkeeping:count` |
 
 No account in a customer's or the public's audience reads anything of Stock. A fixed-role account
 (the storeperson) reads parts and places and no price, person or job.
@@ -119,7 +123,7 @@ designed already and none is deleted.
    `stockMoves` take a place; on hand is kept for each record at each place and the total is their
    sum; `stock.get`, `stock.movements`, `stock.opening` and `stock.adjust` take a place; an object
    that names none keeps the one default place, so Shop is unchanged. Migrations from 1960.
-2. **The pack's data and tools** (M). `packs/stock` with the four objects, the permissions and
+2. **The pack's data and tools** (M). `packs/stockkeeping` with its objects, the permission and
    the `stockroom` role; tools `startStocktake`, `count`, `stocktake` (its lines, what is not
    counted, the differences so far), `finishStocktake`, `undoFinish`, `stockAt` (a place's parts
    and numbers); a test for each rule above, and against the real host.
@@ -142,7 +146,7 @@ designed already and none is deleted.
 5. A part moved after it was counted and before the stocktake is finished ends at the right
    number.
 6. Undoing a finish puts the place back to what was recorded.
-7. A place's holder without `stock:count` cannot start or finish a stocktake, and reads no other
+7. A place's holder without `stockkeeping:count` cannot start or finish a stocktake, and reads no other
    place.
 8. A count sent twice, or out of order, ends as one count: the latest by its own time.
 9. A count entered with no signal is sent when signal returns, and the screen says which are not
@@ -170,11 +174,40 @@ designed already and none is deleted.
   5. The total stays the database's guard for what unpaid orders hold. A sale still takes from
      `default`; selling from a named place is stage 78 step 15's.
 
+- **Step 2's decisions (2026-12-22).**
+  1. **The id is `stockkeeping`.** A pack's id is its permissions' namespace, and the host
+     reserves the namespace of each of its own permissions; `stock:adjust` is one. The glossary
+     keeps "inventory" out. Every word a person reads is still "Stock" (ADR 1130, note of this
+     date).
+  2. **One permission, not two.** `stock:manage` had nothing to hold: parts and places are
+     ordinary records that admins and members write, and opening stock and corrections are the
+     host's, for `stock:adjust`. The spec's table above is corrected.
+  3. **Holders are records of their own** (`stockkeeping.holder`), since a user field holds one
+     account and a place has any number.
+  4. **A holder's tools are separate tools** every staff account may call in person (`myPlaces`,
+     `myStockAt`, `myStocktake`, `countMine`). A tool cannot ask what its caller may do, only who
+     they are, so one tool cannot serve both the permission and the holder.
+  5. **Recorded, moved since, set to.** A count keeps what the place held when the part was
+     counted, worked out from the ledger and the phone's time, so a count sent late is still
+     right. Finishing sets the place to counted plus what moved since, never below nothing.
+  6. **Undo is a stocktake of its own.** A finished stocktake cannot leave its state (ADR 0681),
+     and a pack's code cannot correct stock. `undoFinish` makes a stocktake that sets each changed
+     part back and finishes it, then opens a new one with the same counts. Ten minutes; refused
+     when a part has been used since, or another stocktake of the place has started.
+  7. **A stocktake counts up to 500 parts**, the most lines the host moves in one batch. A bigger
+     place is counted in more than one.
+  8. **A new host read, `stock.levels`**: what one place holds, in one statement (ADR 1387, note
+     of this date).
+  9. **Known and left:** between `finishStocktake` reading the levels and the host's move, a
+     movement at the place is not in "moved since" (the window is one tool call). Undo's three
+     writes are not one batch: if the last fails the place is already back and the person starts
+     a new stocktake.
+
 ## Status
 
 - **Step 1** — built — branch `timoconnellaus/stock-pack` — Stock in several places, in the host (ADR 1387). Built: migration 1960 (`core_stock_level`, a level for each record at each place kept by a trigger on the ledger; a named place refused below nothing; opening stock once at each place); `stock: { places }`; `place` on `stock.opening`, `stock.adjust`, `stock.movements` and in `stock.get`'s answer; `stockMoves.place`, a count setting one place. Tests: `packages/core/test/stock.test.ts`, `packages/core/test/stock-moves.test.ts`. Not built: low-stock notices for a place; selling from a named place
 
-- **Step 2** — not built — needs: step 1 — The pack's data and tools
+- **Step 2** — built — branch `timoconnellaus/stock-pack` — The pack's data and tools. Built: `packs/stockkeeping` (places, holders, parts, stocktakes, counts; the `stockroom` role; `stockkeeping:count`); tools `stockAt`, `stocktakes`, `stocktake`, `startStocktake`, `count`, `finishStocktake`, `undoFinish`, `myPlaces`, `myStockAt`, `myStocktake`, `countMine`; the host read `stock.levels`. Tests: `packs/stockkeeping/test/stockkeeping.test.ts`, `apps/runner/test/stockkeeping.test.ts` (the real host: acceptance criteria 1 to 8 and 10). Not built: transfers, receipts and the rest of "Not in this stage"
 
 - **Step 3** — not built — needs: step 2 — The office's screens
 

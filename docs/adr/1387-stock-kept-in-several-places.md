@@ -53,3 +53,11 @@ one of them at a time, so a place has to hold a number of its own.
   expects is no longer the baseline's: a client's schema is behind until it is migrated.
 - A transfer between places is two movements; it is not built here.
 - Low-stock notices still watch the total, not a place.
+
+## Note, 2026-12-22 (stage 105 step 2: reading a place)
+
+`stock.levels { object, place, ids?, limit, after? }` answers what one place holds: each record of
+the object the place holds any of, with how many, from `core_stock_level` in one statement, 500 a
+call at most. Staff only (`records:read`); the place is checked as a movement's is. The Stock pack
+reads a van's parts and a stocktake's differences with it, where `stock.get` would be a call for
+each part.

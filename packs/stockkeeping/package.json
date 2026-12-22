@@ -1,0 +1,30 @@
+{
+  "name": "@composable-os/pack-stockkeeping",
+  "version": "1.0.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "description": "Stock and stocktakes (stage 105, ADR 1130): parts, the places that hold them and counts of a place. Bundled as source into cos-runner.",
+  "composableOs": {
+    "optional": true,
+    "label": "Stock",
+    "description": "Parts, the places that hold them (a warehouse, each van) and stocktakes: count a place, see what is short or over, and set its stock to what was counted."
+  },
+  "scripts": {
+    "typecheck": "tsgo --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@composable-os/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261104.1",
+    "@composable-os/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

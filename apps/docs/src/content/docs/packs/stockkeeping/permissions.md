@@ -1,0 +1,37 @@
+---
+title: "Stock: permissions and roles"
+sidebar:
+  label: "Permissions and roles"
+  order: 3
+editUrl: false
+---
+
+A tool with no permission of its own is held by admins and members as any tool is (a viewer only when its risk is `read`). A permission a tool names is held by the roles that list it; a **restricted** one is held by admins and by a staff account an admin granted it, and by nobody else; a **grantable** one can be granted to a staff account one by one.
+
+## Permissions its tools declare
+
+| Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
+| --- | --- | --- | --- | --- | --- |
+| `stockkeeping:count` | [stockAt](/packs/stockkeeping/tools/#stockat), [stocktakes](/packs/stockkeeping/tools/#stocktakes), [stocktake](/packs/stockkeeping/tools/#stocktake), [startStocktake](/packs/stockkeeping/tools/#startstocktake), [count](/packs/stockkeeping/tools/#count), [finishStocktake](/packs/stockkeeping/tools/#finishstocktake), [undoFinish](/packs/stockkeeping/tools/#undofinish) |   |   | `stockkeeping.stockroom` |   |
+
+## Roles
+
+### Stockroom (`stockkeeping.stockroom`)
+
+Sees parts, places and stocktakes, and counts stock. Nothing else: no people, jobs, prices or settings.
+
+|  |  |
+| --- | --- |
+| Permissions | `stockkeeping:count` |
+| Reads | `stockkeeping.part`, `stockkeeping.place`, `stockkeeping.stocktake`, `stockkeeping.countline` |
+
+## Who may call, beyond permissions
+
+| Tool | A person only | A person approves | Every staff account | Core permission |
+| --- | --- | --- | --- | --- |
+| [finishStocktake](/packs/stockkeeping/tools/#finishstocktake) |   | yes |   |   |
+| [undoFinish](/packs/stockkeeping/tools/#undofinish) |   | yes |   |   |
+| [myPlaces](/packs/stockkeeping/tools/#myplaces) | yes |   | yes |   |
+| [myStockAt](/packs/stockkeeping/tools/#mystockat) | yes |   | yes |   |
+| [myStocktake](/packs/stockkeeping/tools/#mystocktake) | yes |   | yes |   |
+| [countMine](/packs/stockkeeping/tools/#countmine) | yes |   | yes |   |

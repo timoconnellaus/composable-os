@@ -463,6 +463,23 @@ describe("stock kept in several places", () => {
     expect((await ledger(part, van)).map((m) => [m.kind, m.quantity, m.place])).toEqual([
       ["opening", 6, van],
     ]);
+    // What one place holds, across the parts: only what it holds any of.
+    const other = await create(PART, { name: unique("Basin mixer") });
+    await opening(other, warehouse, 3);
+    const held = (place: string, ids?: string[]) =>
+      run<{ items: { id: string; onHand: number }[]; nextCursor: string | null }>(
+        "stock.levels",
+        { object: PART, place, ...(ids ? { ids } : {}) },
+        context(admin),
+      );
+    expect((await held(van, [part, other])).items).toEqual([{ id: part, onHand: 6 }]);
+    expect(
+      (await held(warehouse, [part, other])).items.sort((a, b) => b.onHand - a.onHand),
+    ).toEqual([
+      { id: part, onHand: 10 },
+      { id: other, onHand: 3 },
+    ]);
+    expect(await refusal(held("rec_nowhere"))).toMatchObject({ code: "not_found" });
   });
 
   it("a movement names a real place where there are several, and none where there is one", async () => {

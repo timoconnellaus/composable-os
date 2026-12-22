@@ -2028,13 +2028,24 @@ stage 43).
 
 ### Stock pack
 
-and **stock place** (stage 78 steps 14 to 16, ADR 1130, decided, not built)
+and **stock place** (stage 78 steps 14 to 16, ADR 1130; stage 105 builds its first part)
 
 A general pack, out of Shop, for stock that is kept and used, not only sold: **stock places**
 (the warehouse, each van, a second site; a place names who holds it), parts, transfers, counts,
 receipts, purchase orders and suppliers. It counts any object that declares `stock` per place:
-its own parts, and Shop's variants when both are installed. Neither requires the other.
+its own parts, and Shop's variants when both are installed. Neither requires the other. Built in
+stage 105: places and their holders, parts and **stocktakes** (`packs/stockkeeping`). Its id is
+`stockkeeping`, since `stock` is the namespace of the host's own permission (`stock:adjust`) and
+no pack may take it; people read "Stock".
 _Avoid_: stockroom (Shop's single place today, and the role), inventory (for the pack)
+
+### Stocktake
+
+One count of one stock place (Stock pack, stage 105): being counted, then finished. Each part
+counted is a **count**, which keeps what was counted and what the place held then (recorded).
+Finishing sets the place's stock to what was counted, with what moved since each count; parts
+nobody counted are left as recorded. A place has one stocktake not finished at a time. A finish
+can be undone for ten minutes, by rows of its own in the ledger.
 
 ### Block
 

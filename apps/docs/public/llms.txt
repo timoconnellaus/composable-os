@@ -157,6 +157,14 @@
 - [Signage: screens](https://docs.composableos.dev/packs/signage/screens/)
 - [Signage: settings](https://docs.composableos.dev/packs/signage/settings/)
 - [Signage: operations and tools](https://docs.composableos.dev/packs/signage/tools/)
+- [Stock: data model](https://docs.composableos.dev/packs/stockkeeping/data-model/)
+- [Stock: decisions](https://docs.composableos.dev/packs/stockkeeping/decisions/)
+- [Stock](https://docs.composableos.dev/packs/stockkeeping/): Parts, the places that hold them (a warehouse, each van) and stocktakes. Count a place, see what is short or over, and set its stock to what was counted.
+- [Stock: messages](https://docs.composableos.dev/packs/stockkeeping/messages/)
+- [Stock: permissions and roles](https://docs.composableos.dev/packs/stockkeeping/permissions/)
+- [Stock: screens](https://docs.composableos.dev/packs/stockkeeping/screens/)
+- [Stock: settings](https://docs.composableos.dev/packs/stockkeeping/settings/)
+- [Stock: operations and tools](https://docs.composableos.dev/packs/stockkeeping/tools/)
 - [Ticketing: data model](https://docs.composableos.dev/packs/ticketing/data-model/)
 - [Ticketing: decisions](https://docs.composableos.dev/packs/ticketing/decisions/)
 - [Ticketing](https://docs.composableos.dev/packs/ticketing/): Events, ticket types for sale and the tickets a paid order grants, with check-in at the door. Buyers are people; tickets are theirs to see.

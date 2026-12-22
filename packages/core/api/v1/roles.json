@@ -35,7 +35,11 @@
         "x.dailychecks.tick",
         "x.dailychecks.today",
         "x.knowledge.confirm",
-        "x.knowledge.toRead"
+        "x.knowledge.toRead",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake"
       ]
     },
     {
@@ -73,7 +77,11 @@
         "x.jobs.startSignOff",
         "x.jobs.writeWorkDone",
         "x.knowledge.confirm",
-        "x.knowledge.toRead"
+        "x.knowledge.toRead",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake"
       ]
     },
     {
@@ -131,7 +139,11 @@
         "x.programs.sessionComplete",
         "x.programs.sessionGet",
         "x.programs.standing",
-        "x.programs.today"
+        "x.programs.today",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake"
       ]
     },
     {
@@ -185,7 +197,11 @@
         "x.rostering.tick",
         "x.rostering.week",
         "x.rostering.withdraw",
-        "x.rostering.withdrawTime"
+        "x.rostering.withdrawTime",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake"
       ]
     },
     {
@@ -239,7 +255,11 @@
         "x.rostering.tick",
         "x.rostering.week",
         "x.rostering.withdraw",
-        "x.rostering.withdrawTime"
+        "x.rostering.withdrawTime",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake"
       ]
     },
     {
@@ -267,7 +287,54 @@
         "x.dailychecks.today",
         "x.knowledge.confirm",
         "x.knowledge.toRead",
-        "x.shop.stockLevels"
+        "x.shop.stockLevels",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake"
+      ]
+    },
+    {
+      "name": "stockkeeping.stockroom",
+      "pack": "stockkeeping",
+      "label": "Stockroom",
+      "description": "Sees parts, places and stocktakes, and counts stock. Nothing else: no people, jobs, prices or settings.",
+      "read": [
+        "stockkeeping.countline",
+        "stockkeeping.part",
+        "stockkeeping.place",
+        "stockkeeping.stocktake"
+      ],
+      "operations": [
+        "access.mine",
+        "ack.confirm",
+        "ack.mine",
+        "content.search",
+        "content.staffGet",
+        "content.staffList",
+        "places.mine",
+        "record.get",
+        "record.list",
+        "screens.mine",
+        "today.get",
+        "today.rows",
+        "x.dailychecks.day",
+        "x.dailychecks.done",
+        "x.dailychecks.tick",
+        "x.dailychecks.today",
+        "x.knowledge.confirm",
+        "x.knowledge.toRead",
+        "x.stockkeeping.count",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.finishStocktake",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.startStocktake",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.undoFinish"
       ]
     },
     {
@@ -295,6 +362,10 @@
         "x.dailychecks.today",
         "x.knowledge.confirm",
         "x.knowledge.toRead",
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
         "x.ticketing.checkIn",
         "x.ticketing.undoCheckIn"
       ]
@@ -543,6 +614,7 @@
     "rostering": "general",
     "shop": "general",
     "signage": "general",
+    "stockkeeping": "general",
     "ticketing": "general"
   },
   "owner": {

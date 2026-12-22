@@ -272,7 +272,15 @@ extension declares it; it never implements it. Each behaviour the platform has i
   permission of one of your tools, with `reorderAt`) names who the host tells when a record falls
   to its reorder level, once per crossing; without it the admins are told. Never send that notice
   from a tool or an automation. The object must be sellable goods (`sellable.goods`), or moved
-  by a `stockMoves`.
+  by a `stockMoves`. A thing kept in several places (a part in a warehouse and in each van, ADR
+  1387) declares `stock: { places: "<id>.<object>" }`, another object of yours whose records are
+  the places; never on a sellable object. Then every movement names a place (`stock.opening` and
+  `stock.adjust` take `place`, a live record's id), the host keeps a level for each record at
+  each place and refuses a place going below nothing, `stock.get` answers each place's number,
+  and `stock.levels { object, place }` answers what one place holds (add it to
+  `permissions.operations`). Never keep a number for a place in a field. A pack's code cannot call
+  `stock.opening` or `stock.adjust`: they are a person's. An extension's id cannot be `stock`
+  (the host's permission namespace). See Stock: `packs/stockkeeping/index.ts`.
 - **`stockMoves`** on an object whose records move stock (a receipt, a write-off, a count line):
   `stockMoves: { move: "add" | "remove" | "set", on: "<relation to a stock object>", quantity:
   "<number field>", when: "<state>", through?: "<relation to the record whose state it is>",
@@ -283,7 +291,11 @@ extension declares it; it never implements it. Each behaviour the platform has i
   `create.in` the state (make the record, then move it through the tool): moving stock is a
   person's act, and an AI's waits for one. Never change stock from a tool otherwise: move the
   record. What moved stock cannot be edited afterwards. A shipped pack only. See
-  `StockMovesSpec` and ADR 0681.
+  `StockMovesSpec` and ADR 0681. When `on` names an object kept in several places, add
+  `place: "<relation>"`: a relation to the places object on the record whose state it is (the
+  `through` record when there is one, so a stocktake names its place once and each count line
+  sets that place). A `set` then sets that place's level, not the total. At most 500 lines move
+  in one batch. See Stock's `countline`.
 - **`discount`** on an object whose records are money off (a promo code's discount, a member's
   price): `discount: { kind: "<select of percent, amount, price>", percent?, amount?, live:
   [<states>], automatic?: "<boolean>", code?: "<text>", codes?: { object, discount, word, uses?,

@@ -80,6 +80,37 @@ How many of a thing in stock there are (a variant of an item in a shop). Staff g
 | `recent[].at` | string | yes |   |   |
 | `recent[].note` | string or null | yes |   |   |
 
+## stock.levels
+
+What one place holds of a thing kept in several places (a van's parts): each record of the object the place holds any of, with how many, by record id. With ids, only those records (one the place holds none of is left out). At most 500 a call; pass nextCursor back as after for the rest. Staff only. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80 | An extension object that declares stock |
+| `place` | string | yes | min length 1, max length 63 | The id of the place's record |
+| `ids` | array of string |   | at least 1, at most 500 |   |
+| `limit` | integer |   | ≥ 1, ≤ 500, default `200` |   |
+| `after` | string |   | max length 63 | nextCursor of the last page |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes |   |   |
+| `place` | string | yes |   |   |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].onHand` | number | yes |   |   |
+| `nextCursor` | string or null | yes |   |   |
+
 ## stock.movements
 
 The stock ledger of one record, newest first: every movement with its kind (opening, received, sold, returned, written_off, counted, adjusted, used), signed quantity, place, what made it (an order line, a record or a person), who and when. With place, only that place's movements. Movements are never changed or deleted. Staff only.
