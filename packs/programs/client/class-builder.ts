@@ -829,6 +829,52 @@ export function cardSummary(p: Prescription, inRounds = false): CardSummary {
   return { text: [head, ...tail].join(" "), rest };
 }
 
+// --- What a person did, beside the plan (stage 101) ---------------------------------------------
+
+/** One set as it was logged. */
+export interface DidSet {
+  reps: number | null;
+  seconds: number | null;
+  load: number | null;
+}
+
+/** Logged sets as the plan words its own: `4 × 5 @ 67.5 kg`. Empty: nothing was logged. */
+export function didText(sets: readonly DidSet[]): string {
+  const targets: SetTarget[] = [];
+  for (const s of sets) {
+    const load = s.load === null ? {} : { load: s.load };
+    if (s.reps !== null) targets.push({ kind: "reps", reps: s.reps, ...load });
+    else if (s.seconds !== null) targets.push({ kind: "time", seconds: s.seconds, ...load });
+  }
+  return targets.length ? cardSummary({ exercise: "", sets: targets }).text : "";
+}
+
+/**
+ * What goes beside an exercise in a person's program: what they did in this session (`off` when
+ * it is not what was planned), or, before it is done, what they did the last time.
+ */
+export function didBeside(
+  planned: Prescription | null,
+  did: readonly DidSet[] | undefined,
+  last: readonly DidSet[] | undefined,
+): { words: string; off: boolean } | null {
+  const now = did ? didText(did) : "";
+  if (now) {
+    const plan = planned
+      ? cardSummary({
+          exercise: "",
+          sets: planned.sets.map((s) => {
+            const { rest: _rest, rpe: _rpe, percent: _percent, ...kept } = s;
+            return (kept.kind === "reps" ? { ...kept, tempo: undefined } : kept) as SetTarget;
+          }),
+        }).text
+      : "";
+    return { words: t("gym.programs.did", { sets: now }), off: now !== plan };
+  }
+  const then = last ? didText(last) : "";
+  return then ? { words: t("gym.programs.lastTime", { sets: then }), off: false } : null;
+}
+
 // --- Undo (decision 58) -----------------------------------------------------------------------------
 
 /** One change of the working copy: what it was before, and the words that name it. */

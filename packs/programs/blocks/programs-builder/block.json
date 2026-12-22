@@ -29,7 +29,13 @@
     "x.programs.classQueue",
     "x.programs.classNext",
     "x.programs.classUnqueue",
-    "x.programs.librarySave"
+    "x.programs.librarySave",
+    "x.programs.clients",
+    "x.programs.clientDid",
+    "x.programs.clientProgram",
+    "x.programs.clientRefresh",
+    "x.programs.clientUndo",
+    "person.create"
   ],
   "files": [
     "program-editor.tsx",
@@ -46,6 +52,8 @@
     "client-builder.tsx",
     "online-builder.tsx",
     "give-program.tsx",
+    "clients-screen.tsx",
+    "client-program-palette.tsx",
     "class-session.tsx",
     "class-reorder.tsx",
     "whole-program.tsx",
@@ -92,7 +100,9 @@
     "ui-checkbox",
     "ui-table",
     "ui-pressable",
-    "ui-kbd"
+    "ui-kbd",
+    "ui-avatar",
+    "ui-side-dock"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"

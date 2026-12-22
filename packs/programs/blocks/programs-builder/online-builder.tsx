@@ -44,6 +44,7 @@ export function OnlineBuilder({
   backHref,
   onBack,
   onTrash,
+  back,
 }: {
   programs: OnlineBuilderHooks;
   programId: string;
@@ -51,6 +52,8 @@ export function OnlineBuilder({
   backHref?: string | undefined;
   onBack?: (() => void) | undefined;
   onTrash?: (() => void) | undefined;
+  /** Where "back" goes when it was opened from somewhere other than the list: `Online`. */
+  back?: string | undefined;
 }) {
   const [giving, setGiving] = useState(false);
   const [setup, setSetup] = useState(false);
@@ -58,6 +61,7 @@ export function OnlineBuilder({
   const published = (programs.useVersions(programId).data?.items ?? []).some((v) => v.current);
   const edge: ProgramEdge = {
     kind: "course",
+    back,
     subtitle: `${kindWords("course")} · ${lengthWords(copy.layout as Layout)}`,
     loads: true,
     publish: true,

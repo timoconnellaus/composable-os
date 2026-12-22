@@ -64,6 +64,14 @@ export {
   weekOfProgram,
 } from "../timetable.ts";
 
+import type {
+  clientDid,
+  clientProgram,
+  clientRefresh,
+  clients,
+  clientUndo,
+} from "../client-tools.ts";
+import { dayKeys, groupName } from "../clients.ts";
 import { MAX_PROGRESSION_LEVELS, progressionEntry } from "../layout.ts";
 import type {
   assign,
@@ -102,6 +110,16 @@ import {
 
 /** A date as every screen words it: `3 Dec 2026` (issue #577). */
 export { formatDay } from "@composable-os/client";
+export {
+  type ClientSlot,
+  clientEnd,
+  clientSlots,
+  clientWeek,
+  dayKeys,
+  groupName,
+  nextStart,
+  trainingDays,
+} from "../clients.ts";
 export { EXERCISE_OPTIONS } from "../exercise-options.ts";
 export * from "../training.ts";
 export * from "./builder.ts";
@@ -180,6 +198,17 @@ export type ProgramsOperations = {
   "x.programs.classNext": { kind: "mutation" } & Io<typeof classNext>;
   "x.programs.classRefresh": { kind: "mutation" } & Io<typeof classRefresh>;
   "x.programs.classUnqueue": { kind: "mutation" } & Io<typeof classUnqueue>;
+  "x.programs.clients": { kind: "query" } & Io<typeof clients>;
+  "x.programs.clientDid": { kind: "query" } & Io<typeof clientDid>;
+  "x.programs.clientProgram": { kind: "mutation" } & Io<typeof clientProgram>;
+  "x.programs.clientRefresh": { kind: "mutation" } & Io<typeof clientRefresh>;
+  "x.programs.clientUndo": { kind: "mutation" } & Io<typeof clientUndo>;
+  /** A person put on file: a new client who is not on file yet. */
+  "person.create": {
+    kind: "mutation";
+    input: { givenName: string; familyName?: string | null };
+    output: { id: string; displayName: string | null };
+  };
   "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
   "record.list": { kind: "query"; input: ListInput; output: Page };
   /** A customer's read of what they may see (the class types, ADR 0447). */
@@ -284,6 +313,7 @@ export const LOG = "programs.log";
 export const PHASE = "programs.phase";
 export const WARMUP = "programs.warmup";
 export const LIBRARY_ITEM = "programs.libraryitem";
+export const CLIENT = "programs.client";
 
 /** Something the Add box found (`x.programs.libraryFind`), with the blocks adding it puts in. */
 export type FoundToAdd = Omit<Out<"x.programs.libraryFind">["results"][number], "blocks"> & {
@@ -1590,6 +1620,15 @@ export const PROGRAMS_HOOKS_CALL = {
   useClassNext: ["x.programs.classNext"],
   useClassRefresh: ["x.programs.classRefresh", "record.delete"],
   useClassUnqueue: ["x.programs.classUnqueue", "record.delete"],
+  // A coach's clients and their programs (stage 101).
+  useClients: ["x.programs.clients"],
+  useClient: ["x.programs.clients"],
+  useClientDid: ["x.programs.clientDid"],
+  useAddClient: ["record.create", "person.create"],
+  useUpdateClient: ["record.update", "x.programs.clientRefresh", "record.delete"],
+  useClientProgram: ["x.programs.clientProgram", "record.delete"],
+  useClientRefresh: ["x.programs.clientRefresh", "record.delete"],
+  useClientUndo: ["x.programs.clientUndo", "x.programs.clientRefresh", "record.delete"],
 } as const;
 
 type ProgramsReact = {
@@ -2164,6 +2203,150 @@ function allProgramsHooks(
           return out;
         },
         isPending: unqueue.isPending || remove.isPending,
+      };
+    },
+    // A coach's clients (stage 101, ADR 1350).
+    /** Every client: their people, days, the program they are on and what is up next. */
+    useClients() {
+      return useQuery(api.query("x.programs.clients", {}));
+    },
+    /** One client, with every session of the program they are on. */
+    useClient(clientId: string | null) {
+      return useQuery({
+        ...api.query("x.programs.clients", { clientId: clientId ?? "" }),
+        enabled: Boolean(clientId),
+      });
+    },
+    /** What each person of a client did in one session, beside what was planned. */
+    useClientDid(input: In<"x.programs.clientDid"> | null) {
+      return useQuery({
+        ...api.query(
+          "x.programs.clientDid",
+          input ?? { programId: "", clientId: "", week: 1, position: 0 },
+        ),
+        enabled: Boolean(input),
+      });
+    },
+    /**
+     * A client added: people already on file by id, and people who are not by their name (a
+     * first name, and a last name when there is one), put on file first. One person is a client
+     * by their own name; more are a small group, named by `name` or by their first names.
+     */
+    useAddClient() {
+      const create = useMutation(api.mutation("record.create"));
+      const person = useMutation(api.mutation("person.create"));
+      return {
+        mutateAsync: async (input: {
+          people: readonly (
+            | { id: string; name: string }
+            | { givenName: string; familyName?: string | undefined }
+          )[];
+          name?: string | undefined;
+          days: readonly number[];
+        }) => {
+          const ids: string[] = [];
+          const names: string[] = [];
+          for (const who of input.people) {
+            if ("id" in who) {
+              ids.push(who.id);
+              names.push(who.name);
+              continue;
+            }
+            const family = who.familyName?.trim();
+            const made = await person.mutateAsync({
+              givenName: who.givenName.trim(),
+              ...(family ? { familyName: family } : {}),
+            });
+            ids.push(made.id);
+            names.push([who.givenName.trim(), family].filter(Boolean).join(" "));
+          }
+          return create.mutateAsync({
+            object: CLIENT,
+            values: {
+              name: input.name?.trim() || (names.length === 1 ? names[0] : groupName(names)),
+              people: ids,
+              days: dayKeys(input.days),
+            },
+          });
+        },
+        isPending: create.isPending || person.isPending,
+      };
+    },
+    /**
+     * A client's training days, people or name changed. Their sessions that are not done move
+     * to the new days at once, and the ones their program no longer has are deleted.
+     */
+    useUpdateClient() {
+      const update = useMutation(api.mutation("record.update"));
+      const refresh = useMutation(api.mutation("x.programs.clientRefresh"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        mutateAsync: async (input: {
+          clientId: string;
+          days?: readonly number[] | undefined;
+          name?: string | undefined;
+          people?: readonly string[] | undefined;
+        }) => {
+          await update.mutateAsync({
+            object: CLIENT,
+            id: input.clientId,
+            values: {
+              ...(input.days ? { days: dayKeys(input.days) } : {}),
+              ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+              ...(input.people ? { people: [...input.people] } : {}),
+            },
+          });
+          if (!input.days) return;
+          const out = await refresh.mutateAsync({ clientId: input.clientId });
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+        },
+        isPending: update.isPending || refresh.isPending || remove.isPending,
+      };
+    },
+    /** A client's program started, or their next one lined up. */
+    useClientProgram() {
+      const start = useMutation(api.mutation("x.programs.clientProgram"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        // The tool names the sessions of the program it cut short that will not be done; the
+        // person's own call deletes them (a tool's delete would wait for an approval).
+        mutateAsync: async (input: In<"x.programs.clientProgram">) => {
+          const out = await start.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          return out;
+        },
+        isPending: start.isPending || remove.isPending,
+      };
+    },
+    /** A client's sessions brought up to their program as it was just saved. */
+    useClientRefresh() {
+      const refresh = useMutation(api.mutation("x.programs.clientRefresh"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        mutateAsync: async (input: In<"x.programs.clientRefresh">) => {
+          const out = await refresh.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          return out;
+        },
+        isPending: refresh.isPending || remove.isPending,
+      };
+    },
+    /** A client's program that has not started taken back: the way back from lining it up. */
+    useClientUndo() {
+      const undo = useMutation(api.mutation("x.programs.clientUndo"));
+      const refresh = useMutation(api.mutation("x.programs.clientRefresh"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        mutateAsync: async (input: In<"x.programs.clientUndo">) => {
+          const out = await undo.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          if (out.removableProgramId)
+            await remove.mutateAsync({ object: PROGRAM, id: out.removableProgramId });
+          // The program given its last day back gets the sessions it lost made again.
+          if (input.restore?.length) await refresh.mutateAsync({ clientId: input.clientId });
+          return out;
+        },
+        isPending: undo.isPending || refresh.isPending || remove.isPending,
       };
     },
     /** The session number a weekly class runs (Programs' field on it); null runs 1. */

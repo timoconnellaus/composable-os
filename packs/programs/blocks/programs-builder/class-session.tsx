@@ -173,7 +173,13 @@ interface Services {
   cardOf: (exercise: ExerciseInfo) => Item;
   /** Sets carry kilograms: a person's program. A class's never do (ADR 1300). */
   loads: boolean;
+  /** What a person did at an exercise, beside what is planned (a client's program). */
+  did?: DidBeside | undefined;
 }
+type DidBeside = (
+  exercise: string,
+  planned: Prescription | null,
+) => { words: string; off: boolean } | null;
 const ServicesContext = createContext<Services | null>(null);
 function useServices(): Services {
   const found = useContext(ServicesContext);
@@ -420,6 +426,7 @@ export function SessionBody({
   blockTools,
   single = false,
   loads = false,
+  did,
 }: {
   session: Session;
   layout: Layout;
@@ -448,6 +455,8 @@ export function SessionBody({
   single?: boolean;
   /** Sets carry kilograms (a client's and an online program's, stage 101). */
   loads?: boolean | undefined;
+  /** What a person did at an exercise (a client's program, stage 101). */
+  did?: DidBeside | undefined;
 }) {
   const start = useShown();
   const [coachNotes, setCoachNotes] = useState<Set<string>>(new Set());
@@ -495,6 +504,7 @@ export function SessionBody({
     library,
     cardOf: (e) => cardFor(layout, e, others),
     loads,
+    did,
   };
 
   return (
@@ -1283,7 +1293,7 @@ function CardView({
   replacing: ReactNode;
   onAddLevel: (exercise: ExerciseInfo) => void;
 }) {
-  const { lookup, programs, progressions, library: libraryActions } = useServices();
+  const { lookup, programs, progressions, library: libraryActions, did } = useServices();
   const start = useShown();
   const [addingLevel, setAddingLevel] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -1293,6 +1303,7 @@ function CardView({
   const p = prescriptionOf(item);
   const summary = p ? cardSummary(p, rounds !== null) : null;
   const rest = restOfItem(item);
+  const beside = p && did ? did(p.exercise, p) : null;
   if (replacing) return <>{replacing}</>;
   return (
     <div
@@ -1328,6 +1339,17 @@ function CardView({
             }
           />
           {library || own ? <LevelBars count={item.levels.length} solid={library} wide /> : null}
+          {beside ? (
+            <span
+              className={cn(
+                "text-sm tabular-nums",
+                beside.off ? "font-medium text-foreground" : "text-muted-foreground",
+              )}
+              data-cos="part:programs.card.did"
+            >
+              {beside.words}
+            </span>
+          ) : null}
         </div>
         <CardMenu
           defaultOpen={at !== undefined && start.cardMenu === at}

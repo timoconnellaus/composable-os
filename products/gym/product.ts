@@ -115,7 +115,8 @@ export const gym = defineProduct({
           { screen: "programs/plan" },
           { screen: "programs/library" },
           { screen: "programs/bank" },
-          { list: "programs.assignment", label: "Who has what" },
+          // A coach's clients and each one's program (stage 101), where "Who has what" was.
+          { screen: "programs/clients" },
           // Until the Progressions library is drawn and agreed (stage 93 step 2), its list.
           { list: "programs.progression", label: "Progressions" },
         ],
@@ -312,6 +313,9 @@ export const gym = defineProduct({
       "programs.warmup",
       // The library has its own screen (stage 100).
       "programs.libraryitem",
+      // Clients has its own screen, which reads who is on what (stage 101).
+      "programs.client",
+      "programs.assignment",
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",

@@ -16,6 +16,7 @@
 // reads, whether there is a Publish, and what the ⋯ menu adds.
 
 import { formatDay } from "@composable-os/client";
+import type { Prescription } from "@composable-os/pack-programs/client";
 import {
   addSession,
   addWeek,
@@ -193,6 +194,16 @@ export interface ProgramEdge {
   saved?: (() => void) | undefined;
   /** More of the ⋯ menu, under the program's name. */
   menu?: ReactNode;
+  /** Where "back" goes when it is not the list of programs: `Clients`, `Online`. */
+  back?: string | undefined;
+  /** The week and session it opens on (each from 0); left out, the first. */
+  startAt?: { week: number; session: number } | undefined;
+  /** Told the week and session in view (each from 0), at the start and as it changes. */
+  onPlace?: ((place: { week: number; session: number }) => void) | undefined;
+  /** What a person did at an exercise, beside what is planned (a client's program). */
+  did?:
+    | ((exercise: string, planned: Prescription | null) => { words: string; off: boolean } | null)
+    | undefined;
   /** Beside the session tabs: whose log is beside the plan (a small group). */
   aside?: ReactNode;
 }
@@ -272,7 +283,7 @@ export function ProgramPage({
 
   // --- Where the coach is, and what is open (the app opens it at the start: `ClassBuilderShown`) ---
   const start = useShown();
-  const [place, setPlace] = useState(start.place ?? { week: 0, session: 0 });
+  const [place, setPlace] = useState(start.place ?? edge.startAt ?? { week: 0, session: 0 });
   const [mode, setMode] = useState<Mode>(start.mode ?? "session");
   const [stack, setStack] = useState<UndoStack<Doc> | null>(() => {
     if (!start.undo && !start.redo) return null;
@@ -585,6 +596,11 @@ export function ProgramPage({
     if (savedAs.current !== "saved" && copy.state === "saved") tellSaved.current?.();
     savedAs.current = copy.state;
   }, [copy.state]);
+  const tellPlace = useRef(edge.onPlace);
+  tellPlace.current = edge.onPlace;
+  useEffect(() => {
+    tellPlace.current?.({ week: place.week, session: place.session });
+  }, [place.week, place.session]);
   const doPublish = async () => {
     // A block may be empty while it is written; a program with one is not published.
     const empty = emptyBlocks(layout)[0];
@@ -1250,7 +1266,7 @@ export function ProgramPage({
               }}
             >
               <PageBackMark />
-              {t("gym.programs.builder.programs")}
+              {edge.back ?? t("gym.programs.builder.programs")}
             </PageBack>
           }
           actions={actions}
@@ -1308,6 +1324,7 @@ export function ProgramPage({
               gaps={{ at, adding, keys: COMMAND, onOpen: openPalette }}
               blockTools={blockTools}
               loads={edge.loads}
+              did={edge.did}
               session={session}
               layout={layout}
               phone={phone}

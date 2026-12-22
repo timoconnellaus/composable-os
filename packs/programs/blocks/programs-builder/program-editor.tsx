@@ -210,12 +210,18 @@ export function ProgramEditor({
   programId,
   backHref,
   onBack,
+  back,
+  startAt,
 }: {
   programs: BuilderHooks;
   programId: string;
   /** Where "Programs" goes (the list). */
-  backHref?: string;
-  onBack?: () => void;
+  backHref?: string | undefined;
+  onBack?: (() => void) | undefined;
+  /** What "back" says when it was opened from another screen: `Clients`, `Online`. */
+  back?: string | undefined;
+  /** The week and session it opens on (each from 0). */
+  startAt?: { week: number; session: number } | undefined;
 }) {
   const copy = programs.useWorkingCopy(programId);
   const bankPage = programs.useBank();
@@ -246,9 +252,9 @@ export function ProgramEditor({
       {kind === "class" ? (
         <ClassBuilder {...shared} />
       ) : kind === "course" ? (
-        <OnlineBuilder {...shared} onTrash={onTrash} />
+        <OnlineBuilder {...shared} onTrash={onTrash} back={back} />
       ) : (
-        <ClientBuilder {...shared} onTrash={onTrash} />
+        <ClientBuilder {...shared} onTrash={onTrash} back={back} startAt={startAt} />
       )}
       {problem ? (
         <Alert

@@ -1360,6 +1360,15 @@ export default defineExtension({
       writes: ["programs.libraryitem"],
       page: { object: "programs.libraryitem" },
     },
+    // A coach's clients, one person or a small group, and each one's program (stage 101).
+    clients: {
+      label: "Clients",
+      block: "programs-builder",
+      export: "ClientsScreen",
+      place: { key: "programs", order: 8 },
+      writes: ["programs.client"],
+      opens: ["clients", "clientProgram", "clientRefresh", "clientUndo", "clientDid"],
+    },
     client: {
       label: "Programs",
       block: "programs-coach-client",
