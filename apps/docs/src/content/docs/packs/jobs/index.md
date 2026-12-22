@@ -62,6 +62,17 @@ roster as everyone's shifts.
 - **Type of work**: a visit type, read as a row of the price list: its usual length, how it is
   priced (**call-out, then by the hour**, a **fixed price** or **quote first**) and who does it
   where it takes a licence. It holds no price, because a crew account reads visit types.
+- **How a job is priced**: a job says its type of work and how it is priced, which starts as the
+  type's own way and the office changes on one job (`setPricing`) until the customer accepts. The
+  way decides how the job is charged: call-out then by the hour is time and materials, a fixed
+  price and a quote are fixed price. `priceJob` writes the starting price as one draft line: the
+  business's call-out fee as a labour line that says what it includes (the out-of-hours fee for a
+  job **out of hours**), or the type of work's fixed price as an estimate line. The call-out
+  includes each person's first minutes on site, which labour drafted from time then leaves out. A quoted job gets
+  no line, since its quote carries the price. `jobPrice` says what the job comes to so far. Every
+  sum is in the pack (`packs/jobs/pricing.ts`); no screen does one (ADR 1383).
+- **Urgent**: a switch on a job. An urgent job is first in its group in the lists of jobs, and its
+  visits say so on the crew's day.
 - **Fixed price** (`jobs.price`): the price of a type of work charged at a fixed price, one for
   each visit type. A crew account does not read it.
 - **Trade**: what the business does (plumbing and gas, electrical, painting and the rest), chosen
@@ -191,16 +202,18 @@ tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `vis
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
 `markDone`, `markMissed`, `addMaterial`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `writeWorkDone`,
-`startApproval`, `startSignOff`, `unbilled` and `exportUnbilled`; the `variation` and `signoff`
+`startApproval`, `startSignOff`, `unbilled` and `exportUnbilled`; time on a job (ADR 1384): a job
+and a crew place declare stage 58's `workedOn`, `clockIn` and `clockOut` start and finish the
+caller's own time on a visit or a job, `jobTime` reads a job's time, and `draftLabour` turns its
+approved time into a draft labour line for each person at their rate, each entry on one line; the `variation` and `signoff`
 record points, their hold and copy, and the phone page on the desk address; its lines billable
 by stage 35's invoices; and the office's Work orders screen (stage 96): the open jobs by stage.
 
-Not in the code yet: clocking in and out, time on a job and labour lines from it; the customer's
+Not in the code yet: Start and Finish on the phone, a job's time on a screen; the customer's
 private link and approving or signing off in My account; access notes; notices to the customer
 and staff; photos and files; the office's other screens (a work order, properties, agencies, job
 reports, invoices, Jobs settings: generated and waiting on their wiring), the crew and My account
-screens; quotes made from a job; and
-labour lines covering time.
+screens; and quotes made from a job.
 
 
 ## Reference

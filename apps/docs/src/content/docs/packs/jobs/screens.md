@@ -12,6 +12,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
+| `schedule` | Schedule | [jobs-schedule](/reference/blocks/jobs-schedule/) (`Schedule`) | `jobs`, 3 | [bookVisit](/packs/jobs/tools/#bookvisit), [moveVisit](/packs/jobs/tools/#movevisit) |   |
 | `workOrders` | Work orders | [jobs-work-orders](/reference/blocks/jobs-work-orders/) (`WorkOrders`) | `jobs`, 5 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
 | `texts` | Texts | [jobs-texts](/reference/blocks/jobs-texts/) (`JobsTexts`) | `jobs`, 6 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
 | `savedMessages` | Saved messages | [jobs-texts](/reference/blocks/jobs-texts/) (`JobsSavedMessages`) | `jobs`, 90 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
@@ -54,4 +55,4 @@ Web. The office's texts with customers and tenants (stage 98 step 5, ADR 1320): 
 
 Web. The work orders list (stage 96 step 2): the open jobs by stage, from the host's answer (record.list on jobs and their stages, through the Jobs pack's hooks). [The block](/reference/blocks/jobs-work-orders/).
 
-<img class="cos-screen" src="/screens/jobs-work-orders.png" alt="jobs-work-orders, drawn with dummy data" width="1024" height="432" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/jobs-work-orders.png" alt="jobs-work-orders, drawn with dummy data" width="1024" height="495" loading="lazy" decoding="async" />

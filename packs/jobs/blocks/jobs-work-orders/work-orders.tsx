@@ -1,11 +1,12 @@
 // The work orders list (stage 96 step 2): the open jobs by stage, from the host's answer
 // (record.list on jobs and their stages, through the Jobs pack's hooks). A row says the ordering
 // business's spending limit and its own number when the job has a work order (jobs.order, stage
-// 104 step 3). Taking a new work order waits on the sheet's choices (agency, property) being
+// 104 step 3), how the job is priced, and "Urgent" in red on an urgent one, which is first in its
+// group (step 2). Taking a new work order waits on the sheet's choices (agency, property) being
 // wired; until then the screen reads.
 import { formatMinor } from "@composable-os/client";
 import type { JobsHooks, OrderDetails, WorkOrderGroup } from "@composable-os/pack-jobs/client";
-import { ordersByJob, workOrderGroups } from "@composable-os/pack-jobs/client";
+import { ordersByJob, pricingWords, workOrderGroups } from "@composable-os/pack-jobs/client";
 import { FieldError } from "../ui-field/field.tsx";
 import { WorkOrdersView, type WorkOrdersViewQueueGroup } from "./view.tsx";
 
@@ -30,9 +31,12 @@ export function workOrderQueueGroups(
       line: "",
       fact1: limit(orders.get(job.id)),
       fact2: orders.get(job.id)?.number ?? "",
-      fact3: "",
+      // How it is priced, until money is on it (stage 104 step 2).
+      fact3: pricingWords(job.pricing),
       divider: i > 0,
-      hasAttention: false,
+      // Urgent is first in its group (workOrderGroups) and says so in red.
+      hasAttention: job.urgent,
+      ...(job.urgent ? { attention: "Urgent" } : {}),
     })),
   }));
 }
@@ -40,7 +44,13 @@ export function workOrderQueueGroups(
 /** The work orders list, from the host. */
 export function WorkOrders({
   jobs,
+  only = "all",
 }: {
+  /**
+   * "ordered": only the jobs another business ordered (those with a work order), for a business
+   * that also has the Customer jobs list. "all" by default: every open job.
+   */
+  only?: "all" | "ordered";
   jobs: Pick<JobsHooks, "useOpenJobs" | "useJobStages"> &
     Partial<Pick<JobsHooks, "useOrders" | "useCurrency">>;
 }) {
@@ -52,9 +62,12 @@ export function WorkOrders({
   // TODO-words
   if (open.error || stages.error || !open.data || !stages.data)
     return <FieldError>We could not load the work orders.</FieldError>;
+  const byJob = ordersByJob(orders?.data?.items ?? []);
+  const listed =
+    only === "ordered" ? open.data.items.filter((job) => byJob.has(job.id)) : open.data.items;
   const groups = workOrderQueueGroups(
-    workOrderGroups(open.data.items, stages.data.items),
-    ordersByJob(orders?.data?.items ?? []),
+    workOrderGroups(listed, stages.data.items),
+    byJob,
     currency?.data?.baseCurrency,
   );
   const rows = groups.map((g) => ({

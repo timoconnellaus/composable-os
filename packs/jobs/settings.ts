@@ -61,6 +61,38 @@ export const DEPOSITS = [
   { value: "amount", label: "An amount" },
 ] as const;
 
+/**
+ * The legal limit on a deposit for home building work, where the business's state has one this
+ * knows: the most it can be as a share of the price, and the sentence that says it. The figures
+ * are each state's own (NSW Fair Trading, the QBCC, WA Consumer Protection), read 22 December
+ * 2026. A state not listed has no figure here, which is not a statement that it has no limit.
+ */
+export function depositLimit(state: unknown): { percent: number; words: string } | null {
+  switch (state) {
+    case "NSW":
+      return {
+        percent: 10,
+        words: "In New South Wales a deposit for home building work can be no more than 10%.",
+      };
+    case "QLD":
+      return {
+        percent: 20,
+        words:
+          "In Queensland a deposit for home building work can be no more than 20% up to " +
+          "$3,300, 10% up to $19,999 and 5% from $20,000.",
+      };
+    case "WA":
+      return {
+        percent: 6.5,
+        words:
+          "In Western Australia a deposit for home building work between $7,500 and $500,000 " +
+          "can be no more than 6.5%.",
+      };
+    default:
+      return null;
+  }
+}
+
 /** When the out-of-hours prices apply. Before 7 am counts as out of hours in each. */
 export const OUT_OF_HOURS = [
   { value: "17", label: "After 5 pm" },
@@ -228,7 +260,7 @@ export const SETTINGS = {
   callOutFee: money("Call-out fee", "Charged on a job priced by call-out, then by the hour."),
   callOutIncludesMinutes: {
     type: "number",
-    label: "Minutes of labour the call-out includes",
+    label: "Minutes the call-out includes for each tradie",
     default: 30,
     min: 0,
     max: 240,

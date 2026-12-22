@@ -118,6 +118,68 @@ Later the same day, relayed from the owner:
   the office go ahead for that one day. The reason on a day off is a shared idea, since a gym's
   staff could need it.
 
+## First customer live (the owner's order, 2026-12-22, 8:18 pm)
+
+The first goal is one real business, an electrical contractor, running on Tradies with two
+things: scheduling jobs, and stocktaking. Its name, its people and its settings are kept out of
+this repository. The order of work changes to suit:
+
+1. **Scheduling, end to end, for a real crew:** add a customer and a job, book it on the week,
+   the tradie sees it on the phone, it is moved, it is marked done.
+2. **Stocktaking**, as a pack of its own that any product can use: parts, the places that hold
+   stock (vans too), counts, a stocktake with its differences. A short spec first, then the pack
+   on its own branch, then a fresh security review.
+3. **After those two**, and none of it deleted: quotes, invoices, the pricing screens, the CRM
+   boards, and work ordered by other businesses.
+
+Each line below is marked truthfully. "Done" means built, tested and pushed. "Part" says what is
+missing. A screen counts as done only once it has been used in the running app.
+
+### Scheduling
+
+| What it needs | State | What is missing |
+| --- | --- | --- |
+| A customer, a site and a job made in one go (`enquire`) | Done | |
+| A visit booked for a window or for whole days, refused where the crew is already booked (`bookVisit`, `bookDays`) | Done | |
+| Crews: a name, a vehicle, their people and who leads | Done | |
+| A visit moved, cancelled, its crew changed (`moveVisit`, `cancelVisit`, `assignCrew`) | Done | |
+| The tradie's own visits, and on the way, on site, done (`myVisits`, `markOnTheWay`, `markOnSite`, `markDone`) | Done | Run against the app with the tradie's own sign-in (`jobs-crew-day`) |
+| The week by crew, the day by crew, the Book sheet and the Move sheet, as blocks | Part | The week and the Book sheet have run in the app (journey tests: a booking with its undo, a person taken off a visit). The Move sheet and the day by crew have been seen as pictures only |
+| The schedule as a place in the office's menu | Done | Schedule is the first tab of Jobs in the staff app, where Rostering is installed too (a screen names the other packs it reads, ADR 1385) |
+| One Schedule page that joins them: the week, "Book a visit" choosing the job and the day, a visit pressed to move it, what was just booked or moved with its undo | Part | Booking a waiting job and undoing it runs in the app (`apps/app/e2e/jobs-schedule.spec.ts`). Moving a visit from it has not been run there. The day by crew is not on it. On a week with nothing booked the button reads "Open Visits to arrange" and opens the same sheet, which is the drawn view's wording and wants the owner's eye |
+| A new customer and job typed in by the office | Not done | `enquire` makes all three and no screen calls it: the pack's client has no hook for it. The designed form (beside the page, with the shared name part) waits on pull request 964 |
+| The jobs waiting to be booked, where the office picks one | Part | "Book a visit" on the Schedule lists them. The "To arrange" screen of its own is not built |
+| The tradie's day on the phone (`jobs-native-my-day`) | Part | The block is built and pictured. It has never run in a phone app |
+| A Tradies phone app a tradie signs in to | Not done | A client's phone app is made from the template in the product's repository; none exists for Tradies |
+| A tradie moving their own visit from the phone | Not done | Moving is the office's (`jobs:schedule`). A one-person business holds every permission, so the tools allow it; the phone has no Move |
+| The office seeing a visit marked done on the week | Part | The office's read of the visit says done (journey test `jobs-crew-day`). The week greys a visit by the clock, not by what the tradie marked |
+| Usual hours for each person (who works which days) | Not done | Step 8; waits on pull request 964. The Book sheet says who is already booked, not who is at work |
+| A text to the customer when a visit is booked or moved | Not done | Waits on the blanks a pack declares; not needed to start |
+
+### Stocktaking
+
+| What it needs | State | What is missing |
+| --- | --- | --- |
+| The screens drawn (counting, entering a count, differences, finished; the office's list) | Done | `.kim/mockups/trade/crew-app-storeperson-stocktake/` and `stocktakes/` |
+| Stock the host keeps from a ledger, and a count that sets it (`stock`, `stockMoves`) | Part | Built for one place. Stock in several places (a warehouse and each van) was designed in stage 37 step 14 and never built |
+| A Stock pack: parts, stock places, counts, a stocktake and its differences | Not done | Decided in ADR 1130 (stage 78 steps 14 to 16), not built. Shop has items sold to customers; Equipment has things a business keeps and looks after, not counted stock |
+| The spec for the pack | Part | Written: [stage 105](105-stock-and-stocktakes.md). The owner has not read it |
+| Counting on site with poor signal | Not done | Settled in the spec: counts are kept on the phone and sent when signal returns. Not built |
+| A fresh security review of the pack | Not done | |
+
+### What is not programming
+
+| What it needs | State | What is missing |
+| --- | --- | --- |
+| The Tradies product definition (its packs, menu, words, set-up records) | Not done | The private repository's (ADR 1180); nothing is written there |
+| A host for this business, deployed | Not done | In the private repository. Nothing goes to staging or live until the owner says so |
+| Each of its people given an account and a role | Not done | |
+| Its customers, sites and open jobs brought in from the system it uses now | Not done | Nothing brings in customers, sites or jobs from another system yet |
+| Its parts list and opening stock for each place | Not done | Needs the Stock pack |
+| The phone app on each tradie's phone | Not done | Needs the app built and a way to hand it out |
+| Training: the office on the schedule, the crew on the phone, whoever counts on a stocktake | Not done | |
+| Running beside its current system until it trusts this one | Not done | The owner's call when |
+
 ## Suggested build order
 
 Each step names what it reuses and gives the reason for anything new. Sizes are the plan's.
@@ -256,7 +318,7 @@ step 14's invoice (S6), step 15 (S8), step 17 (S4), step 18 (Pipelines for any p
 boards agreed).
 
 Numbers, as the session landing the Mac's branches set them (2026-12-22): this branch holds ADRs
-1380 to 1389 (1380, 1381 and 1382 are written) and migrations 1960 to 1969 (none written; the gym
+1380 to 1389 (1380 to 1383 are written) and migrations 1960 to 1969 (none written; the gym
 line keeps 1910 to 1929). A cloud builder takes ADRs from 1400 and stage numbers from 120. The
 panel beside a page and the weekly hours editor reach `main` by pull request 964: take `main` in
 to use them, and copy neither from a gym branch.
@@ -327,37 +389,115 @@ Reversible choices, made by the builder. A product choice that is the owner's is
 - **A deposit's legal limit is stated only for NSW, Queensland and WA**, the three the plan read
   from each state's own page. Victoria, SA, Tasmania, the ACT and the NT show nothing until their
   figures are read from the same kind of source.
+- **A quote for a job is written on the job, not on the quote** (step 5, ADR 1386). The job's
+  estimate lines are what `quoteFor` supplies to core's `quote.create`, which the office calls
+  itself, because a pack's account may not write a quote. Any job not charged by the hour can be
+  quoted, not only one priced "Quote first".
+- **A deposit over the limit is a warning for any job in that state** (step 5), since Jobs does
+  not know which jobs are home building work. Queensland's and Western Australia's limits are
+  applied by the quote's price with tax.
+- **A declined quote leaves the job where it is** (step 5). Marking it lost is the office's.
+- **An accepted quote moves the job to the next stage that needs it accepted** (step 5), found
+  from the pipeline's own stages, so a business that renames or reorders its stages is followed.
+- **The quote's valid-until is the invoice settings' validity** (step 5). Jobs' `quoteValidDays`
+  setting is not read; the owner chooses which of the two stays.
 - **Invoice terms and reminders are not Jobs settings.** The drawn page has "An invoice is due"
   and its reminders; those are stage 35's, shown when steps 14 and 15 build them.
 - **Money on the settings page is picked from amounts in steps**, because the Set-up page pattern
   has a pick and a switch and no typed amount. A typed amount is a change to the shared part, for
   the owner's review of the screen.
+- **A job's way to price decides how it is charged** (ADR 1383). Call-out then by the hour is
+  time and materials; a fixed price and a quote are fixed price. The way is not changed once the
+  customer has accepted the job.
+- **A call-out is a labour line, and a fixed price an estimate line**, each written once for a job
+  by `priceJob`. A business with no call-out fee set gets no line. A fixed price given for one
+  job does not change the price list.
+- **Saying how a job is priced is for anyone who manages jobs; writing and reading the price is
+  for those who see prices.** An office member without prices picks "Fixed price" and someone who
+  sees prices writes the line. If the office should always write it, `priceJob` moves to
+  everyone who manages jobs, and they then see that one price.
+- **Out of hours is ticked on the job.** It is not worked out from the booked time, because a job
+  is priced before it is booked and Jobs keeps no list of public holidays.
+- **The call-out's included minutes cover the job once**, not each visit.
+- **Urgent changes the order of a list and nothing else**: no price, no text and no alert follows
+  from it.
 
-## Pick-up note (2026-12-22, evening)
+## Pick-up note (2026-12-22, late evening)
 
 Where the branch stands, for whoever builds next.
 
-- **Steps 1, 3 and 7 are each part built**; none is finished. Their Status bullets say what is
-  built and what is not. Step 2, 5 and 10 are with cloud builders (J1 to J3, above).
-- **Next in `packs/jobs/` on this Mac, in order:**
-  1. The week's bar across a booking's days. The grouping is `dayBars`; the week grid
-     (`blocks/ui-week`) has no bar, and the mock-up does not draw one, so it is drawn and agreed
-     first.
-  2. Look at the Book sheet in the app. It now offers crews and, as the time's last choice, whole
-     days (1 to 10 working days, 7 am to 3:30 pm until usual hours say otherwise), booked through
-     `bookDays`. It passes typecheck and the pack's tests but has not been opened in a browser.
-     Each crew's line does not yet say who is free on the days (mock-up 02 does).
-  3. The "To arrange" screen over `visitsToArrange`, once step 4 says what was texted.
-  4. A crew's page under Team, when step 8 builds Team's pages; crews are made in Jobs settings
-     until then.
-- **Still waiting on a shared piece:** step 1's page (a product's words), typing a work order in
-  (the name part), step 8 (the weekly hours editor), "Who is told" (blanks a pack declares). None
-  of these was on `main` at 853374aee's merge of `main`.
+- **The order changed at 8:18 pm (the owner): the first customer comes first.** Read "First
+  customer live" above: it lists what is done and not done for scheduling, stocktaking and the
+  parts that are not programming.
+- **Done since then:** the Schedule in the office's menu (a screen may name the other packs it
+  reads, ADR 1385), booking a waiting job from it with undo, and its journey test in the running
+  app; the spec for stock and stocktakes ([stage 105](105-stock-and-stocktakes.md)).
+- **Next, in order:**
+  1. Stage 105 step 1, stock in several places in the host. It is platform work: branch from
+     `main`, migrations from 1960.
+  2. Stage 105 step 2, the Stock pack's data and tools, on a branch of its own, then a fresh
+     security review.
+  3. The new job form typed in by the office, when pull request 964 is on `main` (it was open and
+     blocked at 8:40 pm).
+  4. For the owner to say: whether a tradie moves their own visit from the phone.
+- **Running the app's journey tests here:** make a database of your own in the shared Postgres,
+  export `COS_POSTGRES_URL` for it, run `node scripts/dev-setup.mjs`, then
+  `E2E_PORT=<free> pnpm exec playwright test e2e/jobs-schedule.spec.ts` in `apps/app`. Delete
+  `apps/runner/.dev.vars` afterwards (it breaks the runner's own tests) and drop the database.
+
+What follows was written before the order changed and still holds.
+
+- **Merged in:** J1 (step 2, pricing and urgent, pull request 990, ADR 1383), J3 (step 5, quotes,
+  974, ADR 1386) and J2 (step 10, time on a job, 965, ADR 1384). Each was read before it was
+  merged; the pack's 113 tests, the products tests, the Jobs real-host tests and `pnpm lint` pass
+  on the three together.
+- **Steps 1, 2, 3, 5, 7 and 10 are each part built**; their Status bullets say what is built and
+  what is not.
+- **The review of Jobs is in** (pull request 1000: seven faults fixed, each with a test).
+- **The call-out and time on a job are joined** (the owner's answer, 2026-12-22): a call-out
+  covers each person's first minutes on site, by the business's number. `draftLabour` leaves
+  them out at each person's own rate, and the call-out line says "Includes the first half hour
+  for each tradie" (ADR 1383, amended).
+- **The CRM is the shared CRM pack**, not on `main` yet. When it is, the Tradies product sets up
+  its boards, words and templates as the gym does; nothing here builds a second one. The owner's
+  defaults: a card for each quote; service reminders only to people who said yes; no marketing
+  question on the page where a customer accepts a quote; no review request yet. The marketing
+  question is a Yes and a No button, neither chosen, from the shared part the gym's enquiry form
+  uses; never a tick box.
+- **For the owner to see as a mock-up:** one bar across the days of a job booked for whole days,
+  on the week by crew. Nothing draws it yet; the week says "All day · day 2 of 5" on each day.
+- **A platform change sits on this branch and belongs on `main`:** a screen names the other
+  packs it reads (`uses`, ADR 1385: the SDK, `screens.mine`, the admin's build and its screen
+  loader). It goes up as a pull request of its own.
+- **Two tests that the texting work left stale are brought up to date:** the build's list of
+  screens (Texts, Saved messages) and the pack-role walk (`text.thread`, ADR 1320 as amended).
+- **Next on this Mac, in order:**
+  1. When pull request 964 is on `main` (the panel beside a page and the weekly hours editor),
+     take `main` in. Then the new job form with Price and Urgent on it, and typing a work order
+     in (step 3), in that panel with the shared name part; then step 8.
+  2. Looked at, as pictures from a preview: the week by crew and the Book sheet both draw as
+     built (the crews' rows; each crew's people and whether it is free). Two faults seen on the
+     Book sheet, not fixed: the Window's value is cut short at this width, and with no crew
+     chosen "Who is told" is empty and the button says "Book visit and tell" with no names
+     (both wait on "Who is told").
+  3. Built: the Book sheet says on each crew's line whether it is free for the time asked.
+  4. The "To arrange" screen over `visitsToArrange`, once step 4 says what was texted.
+- **Still waiting on a shared piece:** step 1's page (a product's words), "Who is told" (blanks a
+  pack declares), Today for one person (Today by declaration).
 - **One rule that is not Jobs' to build:** the last person qualified for a visit's work cannot
   be taken off it while others stay. Who is qualified is the roster's, and a pack does not hook
   writes, so it is a host rule on a crew place.
+- **Customer jobs has no red "Urgent" yet.** Its view is generated and its row has no place for
+  the mark; an urgent job is first in its group there. The product's menu chooses the lists: with
+  work ordered by other businesses on, Work orders (`only="ordered"`) and Customer jobs; with it
+  off, one list.
+- **A fault to fix in the shared row:** a work order row with no name and no line under its title
+  draws a lone dot there.
 - **Running the real-host tests here:** `node scripts/bundle.mjs` in `apps/runner`, then
   `pnpm exec vitest run --config vitest.node.config.ts test/jobs.test.ts`.
+- **After merging `main`:** keep this branch's `apps/docs/public/screens/screens.json`, then run
+  the docs `generate` and reshoot what it names. Taking `main`'s copy marks about 160 pictures
+  stale.
 - **Kept off the branch:** the first cut of the Jobs settings page, on the local branch
   `timoconnellaus/tradies-held-settings-page` (not pushed). It is reworked onto a product's
   words before it is used.
@@ -370,23 +510,23 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 1** — in progress — branch `timoconnellaus/tradies-build` — The trade's settings. Built: the settings (`packs/jobs/settings.ts`), the price list's fields on a visit type (`pricing`, `doneBy`), the fixed price record (`jobs.price`) and its tab on a type of work, the trades and their starter lists as data (`packs/jobs/trades.ts`), the client's reads (`packs/jobs/client/settings.ts`, the settings, rates and fixed price hooks). Tests: `packs/jobs/test/trades.test.ts`. Not built: the Jobs settings page, which waits for a product's words
 
-- **Step 2** — not built — needs: step 1 — Ways to price, and urgent
+- **Step 2** — in progress — branch `timoconnellaus/tradies-build` — Ways to price, and urgent. Built (ADR 1383): the job's `pricing`, `workType`, `outOfHours` and `urgent`; `enquire` taking them; `setPricing`, `priceJob` and `jobPrice`; the sums (`packs/jobs/pricing.ts`); urgent first in the work orders list's groups and on the crew's day (`myVisits`). Tests: `packs/jobs/test/pricing.test.ts`. Not built: the screens that show it (the new job form's Price and Urgent, a row's price words, Urgent on the schedule and the phone), and urgent first on the general board and tables, which sort by one field
 
-- **Step 3** — in progress — branch `timoconnellaus/tradies-build` — Work orders. Built, the rules (ADR 1382): the work order beside its job (`jobs.order`: the ordering business's number, its spending limit, how it came), `enquire` taking one, the client's reads (`ordersByJob`, `useOrders`), and the limit and number on each row of the work orders list. Tests: `packs/jobs/test/orders.test.ts`. Not built: typing one in (its form waits for the shared name part and the side panel), the six groups by what a job is waiting on (they need quotes, step 5, and what was texted, step 4; the list groups by stage until then), search and one business's orders only
+- **Step 3** — in progress — branch `timoconnellaus/tradies-build` — Work orders. Built, the rules (ADR 1382): the work order beside its job (`jobs.order`: the ordering business's number, its spending limit, how it came), `enquire` taking one, the client's reads (`ordersByJob`, `useOrders`), the limit and number on each row of the work orders list, with how the job is priced and "Urgent" in red on an urgent one; the Customer jobs list (`blocks/jobs-work-orders/customer-jobs.tsx`): the open jobs with no work order, each row saying how it is priced, and Work orders able to show only the ordered ones. Tests: `packs/jobs/test/orders.test.ts`. Not built: typing one in (its form waits for the shared name part and the side panel), the six groups by what a job is waiting on (they need quotes, step 5, and what was texted, step 4; the list groups by stage until then), search and one business's orders only
 
 - **Step 4** — not built — needs: stage 98 step 6, blanks a pack declares — Texting inside the Tradies screens
 
-- **Step 5** — not built — needs: step 2, stage 35 step 7 — Quotes for a job
+- **Step 5** — in progress — branch `cloud/j3-job-quotes` — Quotes for a job. Built (Jobs' side, piece J3): `addPriceListLine` (a type of work from the price list as an estimate line), `quoteFor` (a read: the job's estimate lines, bill-to, site and the business's usual deposit as the input of core's `quote.create`, and whether the job's quote still carries its lines), `jobQuote` (the job's quote as it stands, what a deposit comes to and a warning over the state's limit) and `followQuote` (an accepted quote sets the job's Accepted fact, approves its lines and moves it to the Accepted stage); the deposit sums in `packs/jobs/pricing.ts`. Jobs writes no quote: its account may not, so the office calls `quote.create` with what `quoteFor` supplies. No quote record and no migration. ADR 1386. Tests: `packs/jobs/test/quotes.test.ts`, `apps/runner/test/jobs-quotes.test.ts`. Not built: the host calling Jobs when the customer accepts (stage 39 step 9's batch, with step 6), one call that writes the quote (a core `quote.fromRecord`), sending (stage 35 step 7), staged payments, any screen
 
 - **Step 6** — not built — needs: step 5, stage 39 step 6, stage 35 step 8 — The customer's link
 
-- **Step 7** — in progress — branch `timoconnellaus/tradies-build` — The schedule by crew. Built (ADR 1381): the crew and its members (`jobs.crewteam`, `jobs.crewmember`); `bookVisit` taking a crew; `bookDays` for whole days (one visit a day under one span, all or none); `visitsToArrange` (booked visits nobody is on, and open jobs at a site with no visit); the client's rows, columns and bars (`packs/jobs/client/crews.ts`); the week with a row a crew and the day with a column a crew (`blocks/jobs-schedule`), a whole day saying which day of its booking it is; the Book sheet offering crews and whole days. Tests: `packs/jobs/test/crews.test.ts`, `apps/runner/test/jobs.test.ts`. Not built: one bar across a booking's days (needs a bar in the shared week grid, a screen for the owner to see); the "To arrange" screen over `visitsToArrange` (its drawn groups are by what was texted, so it waits for step 4); "Who is told" on Book and Move (waits for blanks a pack declares); crews following usual hours (step 8); dragging a visit
+- **Step 7** — in progress — branch `timoconnellaus/tradies-build` — The schedule by crew. Built (ADR 1381): the crew and its members (`jobs.crewteam`, `jobs.crewmember`); `bookVisit` taking a crew; `bookDays` for whole days (one visit a day under one span, all or none); `visitsToArrange` (booked visits nobody is on, and open jobs at a site with no visit); the client's rows, columns and bars (`packs/jobs/client/crews.ts`); the week with a row a crew and the day with a column a crew (`blocks/jobs-schedule`), a whole day saying which day of its booking it is; the Book sheet offering crews and whole days and saying whether each crew is free; the Schedule screen in the office's menu (`schedule.tsx`: the week, "Book a visit" from the jobs waiting, moving, and the note with its undo), given the roster's hooks by `uses` (ADR 1385). Tests: `packs/jobs/test/crews.test.ts`, `apps/runner/test/jobs.test.ts`, `packages/core/test/screens.test.ts`. Not built: one bar across a booking's days (needs a bar in the shared week grid, a screen for the owner to see); the "To arrange" screen over `visitsToArrange` (its drawn groups are by what was texted, so it waits for step 4); "Who is told" on Book and Move (waits for blanks a pack declares); crews following usual hours (step 8); dragging a visit
 
 - **Step 8** — not built — needs: the weekly hours editor on main — Usual hours
 
 - **Step 9** — not built — needs: step 7 — The crew's day on the phone
 
-- **Step 10** — not built — needs: step 9, stage 39 step 8b — Time on a job
+- **Step 10** — in progress — branch `cloud/j2-job-time` — Time on a job. Built, the data and tools (ADR 1384): `workedOn` on a job and `partOf` on a crew place, `clockIn`, `clockOut`, `jobTime`, and `draftLabour` (a draft labour line for each person at their rate, each entry on one line: `jobs.labourtime`); a person's usual rate on their crew member record. Tests: `packs/jobs/test/job-time.test.ts`. Not built: Start and Finish on the phone (step 9), a job's time on the office's screens, approving time through Jobs where Rostering is not installed, and a test against the real host
 
 - **Step 11** — not built — needs: step 5, step 6, step 9, Today by declaration — The whole job on the phone, for one person
 

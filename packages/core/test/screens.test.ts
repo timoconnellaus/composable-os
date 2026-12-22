@@ -287,6 +287,21 @@ describe("screens.mine (ADR 0660)", () => {
     }
   });
 
+  it("a screen that reads another pack is listed only where that pack is installed (ADR 1385)", async () => {
+    const admin = await createUser("admin");
+    await install("jobs");
+    // Jobs' schedule reads the roster: Rostering is installed here.
+    expect(await mine(admin)).toContain("jobs/schedule");
+    await install("rostering", "disabled");
+    const without = await mine(admin);
+    expect(without).not.toContain("jobs/schedule");
+    // Its other screens need no other pack.
+    expect(without).toContain("jobs/workOrders");
+    await install("rostering");
+    expect(await mine(admin)).toContain("jobs/schedule");
+    await rawSql.run("DELETE FROM core_extensions WHERE id = 'jobs'");
+  });
+
   it("a pack disabled, not installed or not shipped contributes nothing", async () => {
     const admin = await createUser("admin");
     await install("bookings", "disabled");
@@ -512,6 +527,10 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
       const todays = ["today.get", "today.rows"];
       // And anyone's basics, for a role a part of which declares it (stage 79 step 12).
       const people = role.people === "basics" ? ["person.basics", "person.find"] : [];
+      // And the texts of the People its holder looks after, to read (stage 98, ADR 1320 as
+      // amended on 2026-12-22): only a role that reads anyone's basics and looks after people.
+      const texts =
+        role.people === "basics" && role.looksAfter !== undefined ? ["text.thread"] : [];
       // And the record writes of a role that makes or changes records itself (ADR 1001).
       const writes = Object.keys(role.writes ?? {}).length ? PACK_ROLE_WRITES : [];
       expect(reached.sort()).toEqual(
@@ -523,6 +542,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...staffReads,
           ...todays,
           ...people,
+          ...texts,
           ...writes,
         ].sort(),
       );
@@ -536,6 +556,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...staffReads,
           ...todays,
           ...people,
+          ...texts,
           ...writes,
         ].sort(),
       );

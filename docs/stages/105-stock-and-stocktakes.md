@@ -1,0 +1,168 @@
+# Stage 105: Stock and stocktakes
+
+Read first: [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md) (Stock, Stock
+movement, Stock move, Stock pack and stock place), ADRs
+[0680](../adr/0680-the-stock-behaviour.md) (the stock behaviour),
+[0681](../adr/0681-stock-moves-a-record-s-state-moves-stock.md) (a record's state moves stock) and
+[1130](../adr/1130-neutral-identifiers-declared-parts-and-the-stock-pack.md) (decision 6, the
+Stock pack); stage [37](37-shop.md) step 14 and stage [78](78-general-packs.md) steps 14 to 16;
+[stage 104](104-tradies-first-version.md), "First customer live"; the mock-ups in
+`.kim/mockups/trade/crew-app-storeperson-stocktake/` (the phone) and
+`.kim/mockups/trade/stocktakes/` (the office); code: `packages/core/src/stock/`,
+`packages/sdk/src/stock.ts`, `packs/shop/`, `packs/equipment/`.
+
+Status: **spec written on the owner's order of 2026-12-22 (8:18 pm): "write a short spec … then
+build it as its own pack that any product can use, on its own branch, and get a fresh security
+review."** He has not read this text. What it leaves open is decided while building and recorded
+under "Decided while building".
+
+## Goal
+
+A business that keeps parts counts them. It says what its parts are and where they are kept (a
+warehouse, each van), records what each place holds, and runs a stocktake of a place: someone
+counts each part on a phone, the differences from what was recorded are shown, and finishing sets
+that place's stock to what was counted. This is the second thing the first customer needs
+(stage 104). The pack is general: nothing in it knows a trade.
+
+## Checked against the code
+
+1. **The host already keeps stock, in one place.** An object that declares `stock` has a ledger
+   nobody edits (`core_stock_movement`), an on-hand number the database guards, opening stock and
+   corrections (`stock.opening`, `stock.adjust`), and reads (`stock.get`, `stock.movements`).
+   Every ledger row has a `place` column, and every row is written with the one default place.
+2. **A count is already a behaviour.** `stockMoves` with `move: "set"` makes a count line set on
+   hand to what was counted when its count is applied (ADR 0681). It sets the one place.
+3. **Stock in several places was designed and never built** (stage 37 step 14, waiting for "a
+   trades client who needs it"). This stage is that client. It is platform work and comes first.
+4. **Shop cannot be the home.** `shop.variant` is the only stocked object today and it is
+   something sold to a customer, with a price and a shop page. Shop's purchase orders, receipts
+   and counts (its step 6) were never built, and ADR 1130 moved them to Stock.
+5. **Equipment is not stock.** It holds single things a business looks after (a ladder, a tester,
+   a vehicle), each with a keeper, a location and checks. Nothing in it is counted. A van is an
+   Equipment item and also a stock place; the two are joined by name only in this stage.
+6. **No Stock pack exists.** Its screens were drawn (`apps/screens/waiting/stock/`) and wait for
+   it.
+7. **Nothing keeps a write on the phone while there is no signal.** The client calls the host and
+   shows the refusal.
+
+## The pack
+
+`packs/stock`, `tier: "general"`, requiring no other pack (ADR 1130 decision 6).
+
+| Object | What it is | Fields that matter |
+| --- | --- | --- |
+| `stock.place` | Where stock is kept: the warehouse, a van, a second site | name; kind (warehouse, vehicle, other); who holds it (staff accounts, any number); in use |
+| `stock.part` | Something kept and used, never sold here. Declares `stock`, counted at each place | name; code; unit ("Lengths", "Rolls", "Boxes of 50"); notes |
+| `stock.stocktake` | One count of one place | place; state (counting, finished); started by and when; finished by and when |
+| `stock.countline` | One part counted in one stocktake | stocktake; part; counted; counted by and when; the number recorded when it was counted |
+
+Rules, each a behaviour of the host or a refusal in a tool, never a block's:
+
+- **A place has at most one stocktake not finished.** Starting a second is refused, naming who
+  started the first and when.
+- **A count is a number of whole units, zero or more.** Counting a part again replaces its count;
+  both people are kept as having counted.
+- **A part used after it was counted is still right.** The differences are worked out from the
+  ledger: a movement at that place after a part's count changes its count by the same amount, and
+  the screen says who moved what and when (mock-up "A part used after it was counted").
+- **A part nobody counted is left as recorded**, and the stocktake says how many were not counted
+  before it is finished.
+- **Finishing sets the place's stock to what was counted** (`stockMoves`, `set`, at that place):
+  one ledger row for each part that differs, kind `counted`, naming the stocktake. Parts short and
+  parts over are listed with "Recorded 6, counted 5".
+- **Finishing can be undone for a short while** (U20): the rows are reversed by rows of their own;
+  the ledger is never edited.
+- **A part found at a place that held none** is counted there like any other (mock-up: "PVC trap
+  50 mm, 1 over. Recorded 0, counted 1").
+
+## Who can do what
+
+| Permission | Who has it | What it allows |
+| --- | --- | --- |
+| `stock:manage` | Admins and members | Parts and places; opening stock and corrections; every stocktake; checking differences |
+| `stock:count` | The `stockroom` role (ADR 1130: it becomes Stock's), and admins and members | Starting a stocktake, entering counts, finishing it, at any place |
+| a place's holder | A staff account named on the place (a tradie and their van) | Reading that place's stock; counting it when a stocktake of it is open. Not starting or finishing one, unless they hold `stock:count` |
+
+No account in a customer's or the public's audience reads anything of Stock. A fixed-role account
+(the storeperson) reads parts and places and no price, person or job.
+
+## Poor signal on site
+
+A stocktake is counted in a shed or the back of a van, so the phone must not lose counts.
+
+- **Opening a stocktake loads everything it needs once:** the place's parts, what is recorded for
+  each and the counts already entered. The list is kept on the phone.
+- **A count entered with no signal is kept on the phone** and shown as counted, marked "Not sent
+  yet". It is sent when the phone has signal again, oldest first.
+- **Every count carries its own id and the time it was counted on the phone.** Sending one twice
+  changes nothing. Two people counting the same part: the later time wins, whichever arrived
+  first.
+- **Starting and finishing need signal**, because they change what the place holds and who else
+  may count. Without it the phone says so and keeps the counts.
+- **A count the host refuses** (the stocktake was finished by someone else, the part was removed)
+  stays on the phone with the host's words beside it until the person dismisses it.
+
+Keeping writes on the phone is new to the platform. It is built as a shared piece of the client
+(`packages/client`), not inside Stock, and Jobs' on the way, on site and done use it afterwards.
+
+## Not in this stage
+
+Transfers between places; receiving a delivery; purchase orders and suppliers; a minimum for each
+part at each place and "below minimum"; a part used on a job coming off the van (stage 78 step
+16); Shop's variants counted at Stock's places (stage 78 step 15); writing a difference off or
+adding it to a job (the office's "a difference to check" screens); barcodes. Each is drawn or
+designed already and none is deleted.
+
+## Suggested build order
+
+1. **Stock in several places, in the host** (L, platform, on `main` first). `stock` and
+   `stockMoves` take a place; on hand is kept for each record at each place and the total is their
+   sum; `stock.get`, `stock.movements`, `stock.opening` and `stock.adjust` take a place; an object
+   that names none keeps the one default place, so Shop is unchanged. Migrations from 1960.
+2. **The pack's data and tools** (M). `packs/stock` with the four objects, the permissions and
+   the `stockroom` role; tools `startStocktake`, `count`, `stocktake` (its lines, what is not
+   counted, the differences so far), `finishStocktake`, `undoFinish`, `stockAt` (a place's parts
+   and numbers); a test for each rule above, and against the real host.
+3. **The office's screens** (M): Stock (parts by place), Stock settings (places, parts, opening
+   stock), Stocktakes (not finished, finished, a finished one's differences). From the drawn
+   screens in `apps/screens/waiting/stock/`.
+4. **The phone's screens** (M): Stocktakes, New stocktake, Counting, Enter a count, Differences,
+   Finished. Native blocks, from the mock-ups.
+5. **Counts kept on the phone with no signal** (M, shared client piece).
+6. **A fresh security review** of the pack and of step 1, by an agent that did not write them,
+   before either merges.
+
+## Acceptance criteria
+
+1. A product listing Stock alone installs Stock alone.
+2. A part's stock is recorded at two places, and each place's number is its own.
+3. A second stocktake of a place with one not finished is refused, naming who started it.
+4. A stocktake finished with one part short and one over writes two `counted` rows at that place
+   and leaves every other place and part unchanged.
+5. A part moved after it was counted and before the stocktake is finished ends at the right
+   number.
+6. Undoing a finish puts the place back to what was recorded.
+7. A place's holder without `stock:count` cannot start or finish a stocktake, and reads no other
+   place.
+8. A count sent twice, or out of order, ends as one count: the latest by its own time.
+9. A count entered with no signal is sent when signal returns, and the screen says which are not
+   sent yet.
+10. No customer or public caller reads a part, a place or a stocktake.
+
+## Decided while building
+
+Nothing yet.
+
+## Status
+
+- **Step 1** — not built — Stock in several places, in the host
+
+- **Step 2** — not built — needs: step 1 — The pack's data and tools
+
+- **Step 3** — not built — needs: step 2 — The office's screens
+
+- **Step 4** — not built — needs: step 2 — The phone's screens
+
+- **Step 5** — not built — needs: step 4 — Counts kept on the phone with no signal
+
+- **Step 6** — not built — needs: step 2 — A fresh security review

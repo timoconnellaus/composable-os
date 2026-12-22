@@ -279,3 +279,42 @@ export function workingDaysFrom(date: string, count: number, zone: string): Work
   }
   return out;
 }
+
+/** How busy a crew is over a booking: who is asked, and what they are already on. */
+export interface CrewLoad {
+  /** For a window: the crew is on nothing that overlaps it. */
+  free: boolean;
+  /** For whole days: each day's date and the visits the crew is already on that day. */
+  days: { date: string; visits: number }[];
+}
+
+/**
+ * What a crew is already on, from the roster's shifts: for a window (`at`), whether any of its
+ * people is on something that overlaps it; for whole days (`dates`), how many visits its people
+ * are on each day, a visit two of them share counted once. The host still decides on booking:
+ * this only says what the office will see refused or have to move.
+ */
+export function crewLoad(
+  accounts: readonly string[],
+  shifts: readonly ScheduleShift[],
+  zone: string,
+  over: { at?: { startsAt: string; endsAt: string }; dates?: readonly string[] },
+): CrewLoad {
+  const mine = shifts.filter((s) => !s.uncovered && s.account && accounts.includes(s.account));
+  const from = over.at ? Date.parse(over.at.startsAt) : Number.NaN;
+  const to = over.at ? Date.parse(over.at.endsAt) : Number.NaN;
+  const free = !mine.some((s) => {
+    const start = Date.parse(s.startsAt);
+    const end = s.endsAt ? Date.parse(s.endsAt) : start;
+    return start < to && end > from;
+  });
+  const days = (over.dates ?? []).map((date) => ({
+    date,
+    visits: new Set(
+      mine
+        .filter((s) => dateIn(s.startsAt, zone) === date)
+        .map((s) => [s.startsAt, s.endsAt ?? "", s.place ?? "", s.title].join("|")),
+    ).size,
+  }));
+  return { free, days };
+}

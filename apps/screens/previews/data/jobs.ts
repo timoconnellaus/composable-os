@@ -165,7 +165,24 @@ const crewMembers = [
   { id: "cm_4", values: { crew: "crew_3", staff: priya[0], lead: true } },
 ];
 
+/** The jobs waiting for a visit, as "Book a visit" lists them. */
+const toArrange = [
+  ["job_1", "Blocked drain at the back", "Nick Papadakis", "14 Marsh Lane, Leeds"],
+  ["job_2", "Switchboard upgrade", "Hartley Homes", "5 Holden Street, Leeds"],
+].map(([jobId = "", title = "", customer = "", site = ""]) => ({
+  jobId,
+  title,
+  site,
+  customer,
+  organisation: null,
+  stage: "To book",
+  accepted: true,
+  missed: false,
+  since: null,
+}));
+
 export const jobsAnswers: Answers<JobsOperations> = {
+  "x.jobs.visitsToArrange": { toMove: [], toArrange, truncated: false },
   "record.list": (input) => ({
     items:
       input.object === "jobs.crewteam"

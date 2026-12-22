@@ -62,6 +62,8 @@
         "x.dailychecks.tick",
         "x.dailychecks.today",
         "x.jobs.addMaterial",
+        "x.jobs.clockIn",
+        "x.jobs.clockOut",
         "x.jobs.markDone",
         "x.jobs.markMissed",
         "x.jobs.markOnSite",
@@ -380,9 +382,15 @@
       "restricted": true,
       "operations": [
         "x.jobs.addLine",
+        "x.jobs.addPriceListLine",
         "x.jobs.approveLine",
+        "x.jobs.draftLabour",
         "x.jobs.editLine",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.priceJob",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.voidLine"
       ]

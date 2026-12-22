@@ -6274,6 +6274,45 @@
         "required": true,
         "type": "select"
       },
+      "pricing": {
+        "description": "The call-out fee then the hourly rate, the type of work's fixed price, or a quote first. Starts as the type of work's own way; the office changes it on one job with setPricing.",
+        "label": "Priced by",
+        "options": [
+          {
+            "label": "Call-out, then by the hour",
+            "value": "callout"
+          },
+          {
+            "label": "Fixed price",
+            "value": "fixed"
+          },
+          {
+            "label": "Quote first",
+            "value": "quote"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "workType": {
+        "description": "What the job is, from the price list: it gives the way the job is priced and, at a fixed price, the price. Set by enquire and setPricing.",
+        "label": "Type of work",
+        "readOnly": true,
+        "to": "jobs.visittype",
+        "type": "relation"
+      },
+      "outOfHours": {
+        "description": "The work is done out of hours: its call-out is the out-of-hours one where the business has out-of-hours prices. Set by enquire and setPricing.",
+        "label": "Out of hours",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "urgent": {
+        "default": false,
+        "description": "First in its group in every list of jobs, and marked for the crew. The office sets it when the job is taken or at any time after.",
+        "label": "Urgent",
+        "type": "boolean"
+      },
       "defaultRate": {
         "description": "The charge-out rate its labour is priced at unless changed.",
         "label": "Default rate",
@@ -6468,7 +6507,14 @@
           "requestKey"
         ]
       }
-    ]
+    ],
+    "workedOn": {
+      "live": [
+        "open"
+      ],
+      "readers": "jobs:manage",
+      "title": "title"
+    }
   },
   "jobs.site": {
     "byHand": {
@@ -7013,7 +7059,15 @@
           "booked"
         ]
       }
-    ]
+    ],
+    "workedOn": {
+      "live": [
+        "booked"
+      ],
+      "partOf": "visit.job",
+      "readers": "jobs:manage",
+      "title": "title"
+    }
   },
   "jobs.line": {
     "billable": {
@@ -7161,6 +7215,35 @@
         "label": "Recorded by (name)",
         "readOnly": true,
         "type": "text"
+      },
+      "worker": {
+        "description": "On a labour line made from recorded time: the person who worked it.",
+        "label": "Whose time",
+        "readOnly": true,
+        "type": "user"
+      },
+      "minutes": {
+        "description": "On a labour line made from recorded time: the approved minutes it stands for.",
+        "label": "Minutes",
+        "max": 6000000,
+        "min": 0,
+        "readOnly": true,
+        "type": "number"
+      },
+      "coveredMinutes": {
+        "description": "On a labour line made from recorded time, on a job priced by call-out: the minutes of it the call-out fee includes for this person, left out of the hours charged.",
+        "label": "Minutes the call-out covers",
+        "max": 6000000,
+        "min": 0,
+        "readOnly": true,
+        "type": "number"
+      },
+      "rate": {
+        "description": "On a labour line made from recorded time: the rate it was priced at.",
+        "label": "Rate",
+        "readOnly": true,
+        "to": "jobs.rate",
+        "type": "relation"
       },
       "invoice": {
         "description": "The invoice holding the line, a draft or issued one. Set by the host when the line is put on an invoice, cleared when it is taken off or the invoice is voided.",
@@ -7712,6 +7795,14 @@
     ]
   },
   "jobs.crewmember": {
+    "byHand": {
+      "fields": [
+        "crew",
+        "staff",
+        "lead"
+      ],
+      "label": "Add to a crew"
+    },
     "description": "One person usually on a crew. A person is usually on one crew; the one who leads it is who the customer deals with on the day.",
     "fields": {
       "title": {
@@ -7733,6 +7824,12 @@
         "description": "Leads each visit the crew is booked on.",
         "label": "Leads the crew",
         "type": "boolean"
+      },
+      "rate": {
+        "description": "The rate this person's time on a job is charged at (Standard, Apprentice). Left empty, the job's default rate is used.",
+        "label": "Usual rate",
+        "to": "jobs.rate",
+        "type": "relation"
       }
     },
     "icon": "user",
@@ -7758,6 +7855,98 @@
       {
         "fields": [
           "staff"
+        ]
+      }
+    ]
+  },
+  "jobs.labourtime": {
+    "description": "One approved time entry a labour line stands for. An entry is on one labour line at a time; voiding the line frees it to be put on another.",
+    "fields": {
+      "entry": {
+        "description": "The time entry's id (the host keeps the entry itself).",
+        "label": "Time entry",
+        "readOnly": true,
+        "type": "text"
+      },
+      "line": {
+        "label": "Labour line",
+        "readOnly": true,
+        "to": "jobs.line",
+        "type": "relation"
+      },
+      "worker": {
+        "label": "Whose time",
+        "readOnly": true,
+        "type": "user"
+      },
+      "minutes": {
+        "label": "Minutes",
+        "max": 100000,
+        "min": 0,
+        "readOnly": true,
+        "type": "number"
+      },
+      "state": {
+        "default": "counted",
+        "label": "State",
+        "options": [
+          {
+            "color": "green",
+            "label": "On the line",
+            "value": "counted"
+          },
+          {
+            "color": "gray",
+            "label": "Released",
+            "value": "released"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "clock",
+    "indexes": [
+      [
+        "line",
+        "state"
+      ]
+    ],
+    "label": "Time on a labour line",
+    "navigation": "none",
+    "plural": "Time on labour lines",
+    "states": {
+      "create": {
+        "requires": [
+          "entry",
+          "line",
+          "minutes"
+        ]
+      },
+      "field": "state",
+      "initial": "counted",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "counted",
+          "to": "released",
+          "tools": [
+            "voidLine",
+            "draftLabour"
+          ]
+        }
+      ]
+    },
+    "titleField": "entry",
+    "unique": [
+      {
+        "fields": [
+          "entry"
+        ],
+        "states": [
+          "counted"
         ]
       }
     ]
