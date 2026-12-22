@@ -37,7 +37,7 @@ async function createDeal(page: Page, name: string): Promise<string> {
   await page.getByRole("button", { name: "New deal" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/^Name( \*)?$/).fill(name);
-  await dialog.getByLabel(/^Value$/).fill("12000");
+  await dialog.getByLabel(/^Value( \(optional\))?$/).fill("12000");
   await dialog.getByRole("button", { name: "Create deal" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   return page.url().split("/x/deals.deal/")[1]?.split("?")[0] ?? "";

@@ -39,7 +39,7 @@ test("create a deal, move it through stages, and see it on both timelines", asyn
   await page.getByRole("button", { name: "New deal" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/^Name( \*)?$/).fill(`Platform ${token}`);
-  await dialog.getByLabel(/^Value$/).fill("24000");
+  await dialog.getByLabel(/^Value( \(optional\))?$/).fill("24000");
   await choose(page, dialog, "Pipeline", "New business");
   await dialog.getByRole("button", { name: /^Organisation:/ }).click();
   await page.getByRole("combobox", { name: "Search for organisation" }).fill(token);
@@ -99,7 +99,7 @@ async function createDeal(page: Page, name: string, value: string): Promise<stri
   await page.getByRole("button", { name: "New deal" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/^Name( \*)?$/).fill(name);
-  await dialog.getByLabel(/^Value$/).fill(value);
+  await dialog.getByLabel(/^Value( \(optional\))?$/).fill(value);
   await dialog.getByRole("button", { name: "Create deal" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   await expect(page.getByTestId("record-fields")).toContainText("New business");
