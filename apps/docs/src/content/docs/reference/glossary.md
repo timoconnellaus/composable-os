@@ -2782,7 +2782,8 @@ object's `show` (stage 37, ADR 0680).
 
 ### Stock movement
 
-One row of the stock ledger: a record, a place (one default place until stock is kept in several),
+One row of the stock ledger: a record, a place (the one default place, or for a thing kept in
+several, the record of the object it names as its places: each place holds its own number, ADR 1387),
 a signed quantity, a kind (opening, received, sold, returned, written off, counted, adjusted, used),
 what made it (an order line, a record or a person), who and when. Never changed or deleted.
 

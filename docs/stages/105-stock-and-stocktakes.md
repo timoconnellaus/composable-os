@@ -172,7 +172,7 @@ designed already and none is deleted.
 
 ## Status
 
-- **Step 1** — in progress — branch `timoconnellaus/stock-pack` — Stock in several places, in the host. Built: migration 1960 (`core_stock_level`, a level for each record at each place kept by a trigger on the ledger; a named place refused below nothing; opening stock once at each place); a movement names its place (`MovementInput.place`); `readStockLevels`. Tests: `packages/core/test/stock.test.ts`. Not built: an object naming its places (`stock.places`), `place` on `stock.opening`, `stock.adjust`, `stock.get`, `stock.movements` and `stockMoves`, a count setting one place, the ADR
+- **Step 1** — built — branch `timoconnellaus/stock-pack` — Stock in several places, in the host (ADR 1387). Built: migration 1960 (`core_stock_level`, a level for each record at each place kept by a trigger on the ledger; a named place refused below nothing; opening stock once at each place); `stock: { places }`; `place` on `stock.opening`, `stock.adjust`, `stock.movements` and in `stock.get`'s answer; `stockMoves.place`, a count setting one place. Tests: `packages/core/test/stock.test.ts`, `packages/core/test/stock-moves.test.ts`. Not built: low-stock notices for a place; selling from a named place
 
 - **Step 2** — not built — needs: step 1 — The pack's data and tools
 
