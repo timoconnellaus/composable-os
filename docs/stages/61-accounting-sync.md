@@ -92,7 +92,7 @@ steps 1 to 4 and 8; summaries wait for stage 52, documents for stage 35.
 - **Step 5** — not built — needs: step 4, stage 52 — Summaries and payouts: daily, late events, the
   reopen adjustment, transfers (needs stage 52's figures, close and payouts).
 
-- **Step 6** — in progress — branches `cloud/s9-xero-fake`, `cloud/s9-xero-fake-2` — Documents built (stage 104 piece S9, ADR 1660, no
+- **Step 6** — in progress — branch `cloud/s9-xero-fake-2` — Documents built (stage 104 piece S9, ADR 1660, no
   migration): `accounting/documents.ts`, run by the outbox runner before its sends, reads the
   document event log and queues an invoice issued (its customer's contact first, one contact
   reference per person or organisation), a payment applied, a payment reversed, a credit note
