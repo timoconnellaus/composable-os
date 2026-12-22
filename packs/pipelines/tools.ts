@@ -7,10 +7,10 @@
 import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
 import {
   cardGroupKey,
-  MOVES_ON_VALUES,
-  type MovesOn,
   QUIET_DAYS,
+  SIGNAL_ID,
   stepPlanKey,
+  type TemplateOutline,
 } from "./starters.ts";
 
 export interface Rec {
@@ -63,15 +63,17 @@ const stepSchema = z.object({
   /** `open`: a step. `won` or `lost`: an ending. */
   type: z.enum(["open", "won", "lost"]),
   position: z.number(),
-  movesOn: z.enum(MOVES_ON_VALUES),
+  /** What moves a card here by itself (a move's id), or null: when someone moves it. */
+  movesOn: z.string().nullable(),
   quietDays: z.number(),
 });
 export type StepOut = z.infer<typeof stepSchema>;
 
 const stepType = (value: unknown): StepOut["type"] =>
   value === "won" || value === "lost" ? value : "open";
-const movesOn = (value: unknown): MovesOn =>
-  (MOVES_ON_VALUES as readonly string[]).includes(String(value)) ? (value as MovesOn) : "hand";
+/** How a card reached its step: a person moved it, or something that happened did. */
+export type MovedBy = "hand" | "itself";
+const movedBy = (value: unknown): MovedBy => (value === "itself" ? "itself" : "hand");
 
 export function stepOf(record: Rec): StepOut {
   return {
@@ -79,7 +81,7 @@ export function stepOf(record: Rec): StepOut {
     name: text(record.values.name) ?? "",
     type: stepType(record.values.type),
     position: num(record.values.position),
-    movesOn: movesOn(record.values.movesOn),
+    movesOn: text(record.values.movesOn),
     quietDays: num(record.values.quietDays),
   };
 }
@@ -184,7 +186,7 @@ const cardSchema = z.object({
   /** When the card reached its step. */
   stepSince: z.string().nullable(),
   /** What moved it there: `hand`, or a booking or a check-in. */
-  movedBy: z.enum(MOVES_ON_VALUES),
+  movedBy: z.enum(["hand", "itself"]),
   movedWhy: z.string().nullable(),
   /** The last call, email or message a staff member logged. */
   lastContactAt: z.string().nullable(),
@@ -280,7 +282,7 @@ function cardOf(
     source: sourceId ? (sources.get(sourceId) ?? null) : null,
     note: text(v.note),
     stepSince: text(v.stepSince) ?? record.createdAt ?? null,
-    movedBy: movesOn(v.movedBy),
+    movedBy: movedBy(v.movedBy),
     movedWhy: text(v.movedWhy),
     lastContactAt: text(v.lastContactAt),
     group: cardGroupKey(record.id, num(v.round) || 1),
@@ -666,7 +668,7 @@ export async function placeCard(
     ownerId?: string | null;
     sourceId?: string | null;
     note?: string | null;
-    movedBy: MovesOn;
+    movedBy: MovedBy;
     movedWhy?: string | null;
   },
 ): Promise<{ id: string; created: boolean; from: string | null; moved: boolean }> {
@@ -971,7 +973,13 @@ export const contactLog = defineTool({
 const stepIn = z.object({
   id: z.string().min(1).max(100).optional().describe("An existing step; left out, a new one"),
   name: z.string().trim().min(1).max(100),
-  movesOn: z.enum(MOVES_ON_VALUES).default("hand"),
+  movesOn: z
+    .string()
+    .min(1)
+    .max(100)
+    .nullable()
+    .default(null)
+    .describe("What moves a card here by itself (a move's id); null: when someone moves it"),
   quietDays: z
     .number()
     .int()
@@ -987,7 +995,8 @@ export const pipelineSave = defineTool({
     "Saves a pipeline as a whole: its name, its steps in order and where a card ends, each with " +
     "what moves a card there (and, for a step, after how many days without contact a card is " +
     "quiet), and who new cards go to. With no id, a new pipeline. A step left out is removed, " +
-    "which is refused while cards are on it. Returns the pipeline with its steps' ids.",
+    "which is refused while cards are on it (a person removes one with stepRemove, which does " +
+    "not wait for approval). Returns the pipeline with its steps' ids.",
   risk: "write",
   input: z.object({
     id: z.string().min(1).max(100).optional(),
@@ -1041,7 +1050,7 @@ export const pipelineSave = defineTool({
       pipelineId = made.id;
     }
     const write = async (
-      step: { id?: string | undefined; name: string; movesOn: MovesOn },
+      step: { id?: string | undefined; name: string; movesOn: string | null },
       extra: Record<string, unknown>,
     ) => {
       const stepValues = { name: step.name, movesOn: step.movesOn, ...extra };
@@ -1077,6 +1086,43 @@ export const pipelineSave = defineTool({
       newCardsGoTo: text(pipeline.values.newCardsGoTo),
       steps: await stepsOf(ctx, pipeline.id),
     };
+  },
+});
+
+/**
+ * Removing is a person's act (ADR 0552): a person on the staff removes at once, and anyone else's
+ * call (the assistant, an MCP client, an automation) waits for a person to approve it.
+ */
+const SETUP_PERMISSION = "pipelines:setup";
+const BY_A_PERSON = { personApproves: true, permission: SETUP_PERMISSION } as const;
+
+export const stepRemove = defineTool({
+  description:
+    "Removes a step or an ending from its pipeline. Refused while cards are on it: move them " +
+    "to another step first. Its follow-ups stop with it.",
+  risk: "destructive",
+  ...BY_A_PERSON,
+  input: z.object({ stepId: z.string().min(1).max(100) }),
+  output: z.object({ removed: z.boolean() }),
+  async handler(input, ctx) {
+    const step = await ctx.ops.call<Rec>("record.get", {
+      object: "pipelines.step",
+      id: input.stepId,
+    });
+    const on = await ctx.ops.call<Page>("record.list", {
+      object: "pipelines.card",
+      filter: { field: "step", op: "eq", value: input.stepId },
+      limit: 1,
+    });
+    if (on.items.length) {
+      throw new OpsCallError(
+        "conflict",
+        `Move the cards on ${text(step.values.name) ?? "this step"} to another step first`,
+        { rule: "step_in_use", stepId: input.stepId },
+      );
+    }
+    await ctx.ops.call("record.delete", { object: "pipelines.step", id: input.stepId });
+    return { removed: true };
   },
 });
 
@@ -1156,6 +1202,152 @@ export const sourceSave = defineTool({
   },
 });
 
+// --- What moves a card, and templates ------------------------------------------------------------
+
+const moveSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  key: z.string().nullable(),
+  /** The signals that count, any one of them: `<pack>.<name>`. */
+  signals: z.array(z.string()),
+});
+export type MoveOut = z.infer<typeof moveSchema>;
+
+const signalsOf = (value: unknown): string[] => {
+  const items = (value as { items?: unknown } | null)?.items;
+  return Array.isArray(items) ? items.filter((s): s is string => typeof s === "string") : [];
+};
+
+export function moveOf(record: Rec): MoveOut {
+  return {
+    id: record.id,
+    name: text(record.values.name) ?? "",
+    key: text(record.values.key),
+    signals: signalsOf(record.values.signals),
+  };
+}
+
+export async function movesList(ctx: ExtensionContext): Promise<MoveOut[]> {
+  const { items } = await listAll(ctx, "pipelines.move", undefined, PAGE, {
+    field: "position",
+    direction: "asc",
+  });
+  return items.map(moveOf);
+}
+
+export const moves = defineTool({
+  description:
+    "Lists what moves a card to a step by itself, in the business's words (“when they accept a " +
+    "quote”), each with the signals that count as it. A signal is something an installed pack " +
+    "says happens to a person (journey.signals lists them). Read-only.",
+  risk: "read",
+  input: z.object({}),
+  output: z.object({ items: z.array(moveSchema) }),
+  async handler(_input, ctx) {
+    return { items: await movesList(ctx) };
+  },
+});
+
+export const moveSave = defineTool({
+  description:
+    "Adds something that moves a card by itself, or changes its name or the signals that count " +
+    "as it (each <pack>.<name>, from journey.signals; any one of them moves the card). Steps " +
+    "that use it follow the change.",
+  risk: "write",
+  input: z.object({
+    id: z.string().min(1).max(100).optional(),
+    name: z.string().trim().min(1).max(100),
+    signals: z.array(z.string().regex(SIGNAL_ID)).min(1).max(12),
+  }),
+  output: z.object({ id: z.string() }),
+  async handler(input, ctx) {
+    const values = { name: input.name, signals: { items: [...new Set(input.signals)] } };
+    if (input.id) {
+      await ctx.ops.call("record.update", { object: "pipelines.move", id: input.id, values });
+      return { id: input.id };
+    }
+    const others = await movesList(ctx);
+    const made = await ctx.ops.call<Rec>("record.create", {
+      object: "pipelines.move",
+      values: { ...values, position: others.length + 1 },
+    });
+    return { id: made.id };
+  },
+});
+
+export const moveRemove = defineTool({
+  description:
+    "Removes something that moves a card by itself. Refused while a step uses it: choose " +
+    "another for that step first.",
+  risk: "destructive",
+  ...BY_A_PERSON,
+  input: z.object({ id: z.string().min(1).max(100) }),
+  output: z.object({ removed: z.boolean() }),
+  async handler(input, ctx) {
+    const used = await ctx.ops.call<Page>("record.list", {
+      object: "pipelines.step",
+      filter: { field: "movesOn", op: "eq", value: input.id },
+      limit: 1,
+    });
+    const step = used.items[0];
+    if (step) {
+      throw new OpsCallError(
+        "conflict",
+        `The step ${text(step.values.name) ?? ""} uses it: choose another for that step first`,
+        { rule: "move_in_use", stepId: step.id },
+      );
+    }
+    await ctx.ops.call("record.delete", { object: "pipelines.move", id: input.id });
+    return { removed: true };
+  },
+});
+
+const templateStep = z.object({
+  name: z.string(),
+  move: z.string().optional(),
+  quietDays: z.number().optional(),
+  ownMatter: z.boolean().optional(),
+  followUps: z
+    .array(z.object({ after: z.number(), kind: z.enum(["text", "task"]), words: z.string() }))
+    .optional(),
+});
+const templateSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  steps: z.array(templateStep),
+  ends: z.array(
+    z.object({ name: z.string(), move: z.string().optional(), type: z.enum(["won", "lost"]) }),
+  ),
+});
+
+export const templates = defineTool({
+  description:
+    "Lists the templates a pipeline can be started from: each one's steps and endings, the key " +
+    "of what moves a card to each (a move's key) and the follow-ups offered with a step. " +
+    "Read-only.",
+  risk: "read",
+  input: z.object({}),
+  output: z.object({ items: z.array(templateSchema) }),
+  async handler(_input, ctx) {
+    const { items } = await listAll(ctx, "pipelines.template", undefined, PAGE, {
+      field: "position",
+      direction: "asc",
+    });
+    return {
+      items: items.flatMap((record) => {
+        const outline = record.values.outline as TemplateOutline | null;
+        const parsed = templateSchema.safeParse({
+          id: record.id,
+          name: text(record.values.name) ?? "",
+          steps: outline?.steps ?? [],
+          ends: outline?.ends ?? [],
+        });
+        return parsed.success ? [parsed.data] : [];
+      }),
+    };
+  },
+});
+
 /** The most people one campaign is worked out for. */
 export const AUDIENCE_MAX = 400;
 
@@ -1221,7 +1413,12 @@ export const pipelineTools = {
   cardUpdate,
   contactLog,
   pipelineSave,
+  stepRemove,
   sources,
   sourceSave,
+  moves,
+  moveSave,
+  moveRemove,
+  templates,
   audience,
 };

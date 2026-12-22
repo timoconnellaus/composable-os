@@ -3,16 +3,28 @@
 import type { TextsHooks } from "@composable-os/client";
 import {
   type BoardStep,
-  MOVES_ON,
+  BY_HAND,
+  type Move,
   type PipelineSaveInput,
   type PipelineSummary,
   type PipelinesHooks,
+  type PipelinesWords,
   refusalOf,
-  type STARTERS,
   stepPlanKey,
+  type Template,
 } from "@composable-os/pack-pipelines/client";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "../ui-alert-dialog/alert-dialog.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel, FieldNeed } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
@@ -29,11 +41,18 @@ import { StepFollowUps } from "./step-follow-ups.tsx";
 
 type Hooks = Pick<
   PipelinesHooks,
-  "useStaff" | "useSavePipeline" | "useFollowUpPlan" | "useSaveFollowUpPlan" | "useFollowUpPreview"
+  | "useStaff"
+  | "useMoves"
+  | "useSavePipeline"
+  | "useRemoveStep"
+  | "useFollowUpPlan"
+  | "useSaveFollowUpPlan"
+  | "useFollowUpPreview"
 >;
 
-type Starter = (typeof STARTERS)[number];
 type MovesOn = BoardStep["movesOn"];
+/** The select's value for a step someone moves a card to. */
+const HAND = "hand";
 
 interface Row {
   /** Its own key on the page: a saved step's id, else made here. */
@@ -44,8 +63,10 @@ interface Row {
   quietDays: number;
   /** An ending: it went well (Done) or it did not (Dropped). */
   type: "won" | "lost";
-  /** A starter's follow-ups, saved with the pipeline the first time. */
-  followUps?: Starter["steps"][number]["followUps"];
+  /** A template's follow-ups, saved with the pipeline the first time. */
+  followUps?: Template["steps"][number]["followUps"];
+  /** A template's suggestion that the step's texts are not offers: a person is asked. */
+  ownMatter?: boolean;
 }
 
 export interface Draft {
@@ -59,7 +80,7 @@ export interface Draft {
 let made = 0;
 const fresh = (more: Partial<Row> = {}): Row => {
   made += 1;
-  return { key: `new_${made}`, name: "", movesOn: "hand", quietDays: 0, type: "lost", ...more };
+  return { key: `new_${made}`, name: "", movesOn: null, quietDays: 0, type: "lost", ...more };
 };
 
 export const blankDraft = (): Draft => ({
@@ -69,13 +90,29 @@ export const blankDraft = (): Draft => ({
   newCardsGoTo: "",
 });
 
-export function starterDraft(starter: Starter, taken: readonly string[]): Draft {
+/**
+ * A copy of a template to make the business's own. What moves a card is named by key: one the
+ * business no longer has leaves the step to be moved by hand.
+ */
+export function templateDraft(
+  template: Template,
+  taken: readonly string[],
+  moves: readonly Move[],
+): Draft {
+  const moveOf = (key: string | undefined) =>
+    (key ? moves.find((m) => m.key === key)?.id : null) ?? null;
   return {
-    name: taken.includes(starter.name) ? `${starter.name} 2` : starter.name,
-    steps: starter.steps.map((s) =>
-      fresh({ name: s.name, movesOn: s.movesOn, quietDays: s.quietDays, followUps: s.followUps }),
+    name: taken.includes(template.name) ? `${template.name} 2` : template.name,
+    steps: template.steps.map((s) =>
+      fresh({
+        name: s.name,
+        movesOn: moveOf(s.move),
+        quietDays: s.quietDays ?? 0,
+        ...(s.followUps ? { followUps: s.followUps } : {}),
+        ...(s.ownMatter ? { ownMatter: true } : {}),
+      }),
     ),
-    ends: starter.ends.map((s) => fresh({ name: s.name, movesOn: s.movesOn, type: s.type })),
+    ends: template.ends.map((s) => fresh({ name: s.name, movesOn: moveOf(s.move), type: s.type })),
     newCardsGoTo: "",
   };
 }
@@ -133,10 +170,14 @@ const missing = (d: Draft) =>
 function Rows({
   rows,
   ends,
+  moves,
+  words,
   onChange,
 }: {
   rows: Row[];
   ends: boolean;
+  moves: readonly Move[];
+  words: PipelinesWords;
   onChange: (rows: Row[]) => void;
 }) {
   const set = (i: number, more: Partial<Row>) =>
@@ -163,19 +204,23 @@ function Rows({
             <span className="text-sm text-muted-foreground tabular-nums">{ends ? "" : i + 1}</span>
             <Input
               aria-label={`${what} ${i + 1}`}
-              placeholder={ends ? "Joined, Not now" : "Step name"}
+              placeholder={ends ? words.endingHint : "Step name"}
               value={row.name}
               onChange={(e) => set(i, { name: e.target.value })}
             />
             <div className="col-start-2 flex min-w-0 gap-2 sm:col-start-3">
-              <Select value={row.movesOn} onValueChange={(v) => set(i, { movesOn: v as MovesOn })}>
+              <Select
+                value={row.movesOn ?? HAND}
+                onValueChange={(v) => set(i, { movesOn: v === HAND ? null : v })}
+              >
                 <SelectTrigger className="w-full min-w-0" aria-label={`A card moves to ${named}`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {MOVES_ON.map((m) => (
-                    <SelectItem key={m.value} value={m.value}>
-                      {m.label}
+                  <SelectItem value={HAND}>{BY_HAND}</SelectItem>
+                  {moves.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -189,8 +234,8 @@ function Rows({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="won">Done</SelectItem>
-                    <SelectItem value="lost">Dropped</SelectItem>
+                    <SelectItem value="won">{words.won}</SelectItem>
+                    <SelectItem value="lost">{words.lost}</SelectItem>
                   </SelectContent>
                 </Select>
               )}
@@ -236,11 +281,13 @@ export function PipelineEdit({
   texts,
   draft: start,
   taken,
+  words,
   onBack,
   onSaved,
 }: {
   pipelines: Hooks;
   texts: TextsHooks;
+  words: PipelinesWords;
   draft: Draft;
   /** The names the other pipelines have. */
   taken: readonly string[];
@@ -249,7 +296,11 @@ export function PipelineEdit({
   onSaved: (saved: PipelineSummary | null) => void;
 }) {
   const staff = pipelines.useStaff();
+  const moves = pipelines.useMoves();
   const save = pipelines.useSavePipeline();
+  const removeStep = pipelines.useRemoveStep();
+  // A template's steps whose texts it suggests are not offers: a person says so, or they are.
+  const [asking, setAsking] = useState(false);
   const savePlan = pipelines.useSaveFollowUpPlan();
   const [draft, setDraft] = useState(start);
   const [dirty, setDirty] = useState(!start.id);
@@ -267,9 +318,17 @@ export function PipelineEdit({
       ? "Another pipeline has that name"
       : "");
 
-  async function onSave() {
+  const suggested = draft.id ? [] : draft.steps.filter((s) => s.ownMatter);
+
+  async function onSave(notOffers = false) {
     setRefused(null);
+    setAsking(false);
     try {
+      // A step taken out is removed first, as the person's own act; the rest is then saved.
+      const kept = new Set([...draft.steps, ...draft.ends].map((s) => s.id));
+      for (const gone of [...savedAs.steps, ...savedAs.ends]) {
+        if (gone.id && !kept.has(gone.id)) await removeStep.mutateAsync({ stepId: gone.id });
+      }
       const saved = await save.mutateAsync(saveInput(draft));
       // A starter's follow-ups, saved once with the new pipeline: texts still wait for a person
       // to send unless the business has switched that off.
@@ -277,16 +336,19 @@ export function PipelineEdit({
         const open = saved.steps.filter((s) => s.type === "open");
         for (const [i, row] of draft.steps.entries()) {
           const step = open[i];
-          if (!step || !row.followUps?.length) continue;
+          const own = notOffers && !!row.ownMatter;
+          if (!step || (!row.followUps?.length && !own)) continue;
           await savePlan.mutateAsync({
             key: stepPlanKey(step.id),
-            items: row.followUps.map((f, at) => ({
+            items: (row.followUps ?? []).map((f, at) => ({
               id: `f${at + 1}`,
               after: f.after,
               kind: f.kind,
               words: f.words,
             })),
             stopOnReply: true,
+            // Only what the person just said: a template never marks a step's texts by itself.
+            marketing: !own,
           });
         }
       }
@@ -314,7 +376,7 @@ export function PipelineEdit({
         back={
           <PageBack onClick={onBack}>
             <PageBackMark />
-            Pipelines
+            {words.title}
           </PageBack>
         }
         tabs={
@@ -332,6 +394,7 @@ export function PipelineEdit({
         <StepFollowUps
           pipelines={pipelines}
           texts={texts}
+          words={words}
           steps={savedAs.steps}
           ends={savedAs.ends.map((e) => e.name)}
           staff={users}
@@ -358,7 +421,13 @@ export function PipelineEdit({
             </Field>
             <section className="grid gap-3">
               <h2 className="text-sm font-medium">Steps</h2>
-              <Rows rows={draft.steps} ends={false} onChange={(steps) => change({ steps })} />
+              <Rows
+                rows={draft.steps}
+                ends={false}
+                moves={moves.data?.items ?? []}
+                words={words}
+                onChange={(steps) => change({ steps })}
+              />
               <div>
                 <Button
                   variant="outline"
@@ -372,7 +441,13 @@ export function PipelineEdit({
             </section>
             <section className="grid gap-3">
               <h2 className="text-sm font-medium">Where a card ends</h2>
-              <Rows rows={draft.ends} ends onChange={(ends) => change({ ends })} />
+              <Rows
+                rows={draft.ends}
+                ends
+                moves={moves.data?.items ?? []}
+                words={words}
+                onChange={(ends) => change({ ends })}
+              />
               <div>
                 <Button
                   variant="outline"
@@ -420,7 +495,7 @@ export function PipelineEdit({
               </Button>
               <Button
                 disabled={!!why || !dirty || save.isPending || savePlan.isPending}
-                onClick={() => void onSave()}
+                onClick={() => (suggested.length ? setAsking(true) : void onSave())}
               >
                 Save pipeline
               </Button>
@@ -428,6 +503,24 @@ export function PipelineEdit({
           </div>
         </>
       )}
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are these texts offers?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The follow-up texts on {suggested.map((s) => s.name).join(", ")} look like they are
+              about the person's own enquiry, quote or job. A text like that needs no yes to offers
+              by text. A text that sells something does.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => void onSave(false)}>
+              They are offers
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={() => void onSave(true)}>Not offers</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

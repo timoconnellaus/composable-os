@@ -2,7 +2,11 @@
 // up for every card, what went, and what did not go with why. A text waiting for a person is sent
 // from here or from its card.
 import { formatDayTime, type ScreenLinks } from "@composable-os/client";
-import type { FollowUp, PipelinesHooks } from "@composable-os/pack-pipelines/client";
+import {
+  type FollowUp,
+  type PipelinesHooks,
+  pipelinesWords,
+} from "@composable-os/pack-pipelines/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -31,7 +35,17 @@ function last(item: FollowUp, tab: Tab): string {
   return item.held ? "Waiting to be sent" : when(item.waitUntil ?? item.dueAt);
 }
 
-export function FollowUpsLog({ pipelines, links }: { pipelines: Hooks; links?: ScreenLinks }) {
+export function FollowUpsLog({
+  pipelines,
+  links,
+  words: given,
+}: {
+  pipelines: Hooks;
+  links?: ScreenLinks;
+  /** The product's own words for this pack's screens (`pipelines.<key>`). */
+  words?: Readonly<Record<string, string>>;
+}) {
+  const words = pipelinesWords(given);
   const [tab, setTab] = useState<Tab>("coming");
   const list = pipelines.useFollowUps({ tab, limit: 100 });
   const send = pipelines.useSendFollowUp();
@@ -60,7 +74,7 @@ export function FollowUpsLog({ pipelines, links }: { pipelines: Hooks; links?: S
           links ? (
             <PageBack href={links.screen("board")}>
               <PageBackMark />
-              Pipelines
+              {words.title}
             </PageBack>
           ) : undefined
         }

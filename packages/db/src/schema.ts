@@ -2226,6 +2226,8 @@ export interface CoreFollowUpPlanTable {
   /** JSON: the items, each `{ id, after, kind, words, assigneeId? }`. */
   items: ColumnType<unknown, string, string>;
   stop_on_reply: Defaulted<number>;
+  /** Migration 1952: 0 when the texts are about the person's own matter and need no yes. */
+  marketing: Defaulted<number>;
   updated_at: string;
   updated_by: string | null;
 }

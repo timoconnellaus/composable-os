@@ -53,6 +53,11 @@ const planSchema = z.object({
   key: z.string(),
   items: z.array(followUpItemSchema),
   stopOnReply: z.boolean().describe("A reply from the person stops what is left"),
+  marketing: z
+    .boolean()
+    .describe(
+      "True: texts after the first are offers and need the person's yes. False: they are about the person's own enquiry, quote or job",
+    ),
   updatedAt: z.string().nullable(),
 });
 
@@ -94,13 +99,17 @@ export const followUpPlanSave = defineOperation({
     "once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may " +
     "hold {first name}, {business name} and {my first name}; the host adds the business's name " +
     "first and the stop line last, and it must fit two texts. Cards already on the step keep " +
-    "what was lined up for them. Admins only, and only a person: these words go out with nobody " +
-    "pressing Send.",
+    "what was lined up for them. `marketing` (true unless a person says otherwise): every text " +
+    "after the one that answers the enquiry is an offer and needs the person's yes to offers by " +
+    "text; false says the step's texts are about the person's own enquiry, quote or job, which " +
+    "need no yes (a STOP still stops them). Admins only, and only a person: these words go out " +
+    "with nobody pressing Send, and which texts are marketing is a legal matter.",
   input: z
     .object({
       key: planKey,
       items: z.array(followUpItemSchema).max(FOLLOW_UP_MAX),
       stopOnReply: z.boolean().default(true),
+      marketing: z.boolean().optional(),
     })
     .strict(),
   output: planSchema,
@@ -131,6 +140,9 @@ export const followUpPlanSave = defineOperation({
     const items = [...input.items].sort((a, b) => a.after - b.after);
     const value = JSON.stringify(items);
     const stop = input.stopOnReply ? 1 : 0;
+    // Left out, what the step already says; a new step's texts are offers until a person says not.
+    const marketing = input.marketing ?? before.marketing;
+    const offers = marketing ? 1 : 0;
     ctx.write(
       ctx.db
         .insertInto("core_follow_up_plan")
@@ -138,6 +150,7 @@ export const followUpPlanSave = defineOperation({
           key: input.key,
           items: value,
           stop_on_reply: stop,
+          marketing: offers,
           updated_at: ctx.now,
           updated_by: ctx.user.id,
         })
@@ -145,6 +158,7 @@ export const followUpPlanSave = defineOperation({
           oc.column("key").doUpdateSet({
             items: value,
             stop_on_reply: stop,
+            marketing: offers,
             updated_at: ctx.now,
             updated_by: ctx.user.id,
           }),
@@ -154,10 +168,20 @@ export const followUpPlanSave = defineOperation({
       object: "settings",
       id: `follow_up_plan:${input.key}`,
       action: "update",
-      before: { items: before.items, stopOnReply: before.stopOnReply },
-      after: { items, stopOnReply: input.stopOnReply },
+      before: {
+        items: before.items,
+        stopOnReply: before.stopOnReply,
+        marketing: before.marketing,
+      },
+      after: { items, stopOnReply: input.stopOnReply, marketing },
     });
-    return { key: input.key, items, stopOnReply: input.stopOnReply, updatedAt: ctx.now };
+    return {
+      key: input.key,
+      items,
+      stopOnReply: input.stopOnReply,
+      marketing,
+      updatedAt: ctx.now,
+    };
   },
 });
 

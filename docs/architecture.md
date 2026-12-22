@@ -2117,6 +2117,11 @@ included) and an approval's dry run records nothing. One statement a batch, its 
 parameter. The rows are in no `rec_*` view; erase and the Trash's purge delete a Person's, and
 merge keeps the later of each; a signal no longer declared, or a dropped object, loses its rows. A
 runtime extension may not declare them.
+A signal also starts automations (ADR 1370 as amended 2026-12-22): a trigger of type `signal`,
+optionally only some signals, runs once for each signal a write recorded, with the Person as its
+record and the signal's id and record on the event; it is filed under `person`, which the
+automation must read. `journey.signals` lists what the installed packs declare. Pipelines moves
+a card this way and names no other pack: Bookings adds `appointmentBooked` for it.
 
 **Measures** (stage 82 step 1, [ADR 1020](adr/1020-rules-automations-a-business-edits-and-pipelines.md),
 `packages/sdk/src/measures.ts`, `packages/core/src/journeys/measures.ts`, migration 1610). A

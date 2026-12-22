@@ -7,7 +7,7 @@
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "@composable-os/client";
 import { packHooks } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
-import { FOLLOW_UP_AFTER, MOVES_ON } from "../starters.ts";
+import { FOLLOW_UP_AFTER } from "../starters.ts";
 import type {
   board,
   card,
@@ -15,20 +15,20 @@ import type {
   cardMove,
   cardUpdate,
   contactLog,
+  moveRemove,
+  moveSave,
+  moves,
   pipelineSave,
   pipelines,
   sourceSave,
   sources,
+  stepRemove,
+  templates,
 } from "../tools.ts";
+import { PIPELINES_WORDS, type PipelinesWords } from "../words.ts";
 
-export {
-  FOLLOW_UP_AFTER,
-  MOVES_ON,
-  QUIET_DAYS,
-  STARTERS,
-  stepPlanKey,
-  TRIAL_MOVES,
-} from "../starters.ts";
+export { FOLLOW_UP_AFTER, QUIET_DAYS, stepPlanKey } from "../starters.ts";
+export { PIPELINES_WORDS, type PipelinesWords, pipelinesWords } from "../words.ts";
 
 type Tool<T extends { input: z.ZodType; output: z.ZodType }, K extends "query" | "mutation"> = {
   kind: K;
@@ -50,6 +50,8 @@ export interface FollowUpPlan {
   key: string;
   items: FollowUpItem[];
   stopOnReply: boolean;
+  /** False: a person said this step's texts are about the person's own matter, not offers. */
+  marketing: boolean;
   updatedAt: string | null;
 }
 
@@ -81,8 +83,14 @@ export interface FollowUpSettings {
   termsLine: string;
 }
 
-/** The offers question every form and every staff member asks, in the same words. */
-export const OFFERS_QUESTION = "Want free trials and offers by text?";
+/** Something an installed pack says happens to a person (`journey.signals`). */
+export interface Signal {
+  id: string;
+  label: string;
+  description: string | null;
+  /** The pack's name. */
+  pack: string;
+}
 
 /** A person's answer to offers by text, as the register holds it. */
 export interface OffersAnswer {
@@ -115,6 +123,16 @@ export type PipelinesOperations = {
   "x.pipelines.contactLog": Tool<typeof contactLog, "mutation">;
   "x.pipelines.pipelineSave": Tool<typeof pipelineSave, "mutation">;
   "x.pipelines.sourceSave": Tool<typeof sourceSave, "mutation">;
+  "x.pipelines.moves": Tool<typeof moves, "query">;
+  "x.pipelines.moveSave": Tool<typeof moveSave, "mutation">;
+  "x.pipelines.moveRemove": Tool<typeof moveRemove, "mutation">;
+  "x.pipelines.stepRemove": Tool<typeof stepRemove, "mutation">;
+  "x.pipelines.templates": Tool<typeof templates, "query">;
+  "journey.signals": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { items: Signal[] };
+  };
   "user.list": {
     kind: "query";
     input: { fields?: string[]; limit?: number };
@@ -155,7 +173,7 @@ export type PipelinesOperations = {
   "followUp.plan.get": { kind: "query"; input: { key: string }; output: FollowUpPlan };
   "followUp.plan.save": {
     kind: "mutation";
-    input: { key: string; items: FollowUpItem[]; stopOnReply?: boolean };
+    input: { key: string; items: FollowUpItem[]; stopOnReply?: boolean; marketing?: boolean };
     output: FollowUpPlan;
   };
   "followUp.preview": {
@@ -187,6 +205,10 @@ export type PipelineSummary =
 export type PipelineSaveInput = PipelinesOperations["x.pipelines.pipelineSave"]["input"];
 export type Source = PipelinesOperations["x.pipelines.sources"]["output"]["items"][number];
 export type NewEnquiry = PipelinesOperations["x.pipelines.cardAdd"]["input"];
+/** Something that moves a card by itself, in the business's words, with the signals behind it. */
+export type Move = PipelinesOperations["x.pipelines.moves"]["output"]["items"][number];
+/** A pipeline to start from. */
+export type Template = PipelinesOperations["x.pipelines.templates"]["output"]["items"][number];
 
 // --- Words ----------------------------------------------------------------------------------------
 
@@ -205,12 +227,16 @@ export function sinceWords(since: string | null, now: string): string {
 export const waitWords = (after: number) =>
   FOLLOW_UP_AFTER.find((w) => w.minutes === after)?.label ?? `After ${after} minutes`;
 
-/** What moves a card to a step, as set-up says it: "when they book a free trial class". */
-export const movesOnWords = (value: BoardStep["movesOn"]) =>
-  MOVES_ON.find((m) => m.value === value)?.label ?? "";
+/** What moves a card when nothing else is named. */
+export const BY_HAND = "when someone moves it";
+
+/** What moves a card to a step, as set-up says it: "when they book a class". */
+export const movesOnWords = (value: BoardStep["movesOn"], moves: readonly Move[]) =>
+  (value ? moves.find((m) => m.id === value)?.name : null) ?? BY_HAND;
 
 /** An ending's kind as a board names it. */
-export const endWords = (type: BoardStep["type"]) => (type === "won" ? "Done" : "Dropped");
+export const endWords = (type: BoardStep["type"], words: PipelinesWords = PIPELINES_WORDS) =>
+  type === "won" ? words.won : words.lost;
 
 /** A staff member's initials, for the mark on a card. */
 export function initials(name: string | null | undefined): string {
@@ -271,7 +297,13 @@ export const PIPELINES_HOOKS_CALL = {
   useUpdateCard: ["x.pipelines.cardUpdate"],
   useLogContact: ["x.pipelines.contactLog"],
   useSavePipeline: ["x.pipelines.pipelineSave"],
+  useRemoveStep: ["x.pipelines.stepRemove"],
   useSaveSource: ["x.pipelines.sourceSave"],
+  useMoves: ["x.pipelines.moves"],
+  useSaveMove: ["x.pipelines.moveSave"],
+  useRemoveMove: ["x.pipelines.moveRemove"],
+  useTemplates: ["x.pipelines.templates"],
+  useSignals: ["journey.signals"],
   useOffers: ["contact.offers"],
   useRecordOffers: ["person.contact.record"],
   useFollowUps: ["followUp.list"],
@@ -301,7 +333,13 @@ function allPipelinesHooks({ useQuery, useMutation }: React, api: PipelinesClien
     useUpdateCard: () => useMutation(api.mutation("x.pipelines.cardUpdate")),
     useLogContact: () => useMutation(api.mutation("x.pipelines.contactLog")),
     useSavePipeline: () => useMutation(api.mutation("x.pipelines.pipelineSave")),
+    useRemoveStep: () => useMutation(api.mutation("x.pipelines.stepRemove")),
     useSaveSource: () => useMutation(api.mutation("x.pipelines.sourceSave")),
+    useMoves: () => useQuery(api.query("x.pipelines.moves", {})),
+    useSaveMove: () => useMutation(api.mutation("x.pipelines.moveSave")),
+    useRemoveMove: () => useMutation(api.mutation("x.pipelines.moveRemove")),
+    useTemplates: () => useQuery(api.query("x.pipelines.templates", {})),
+    useSignals: () => useQuery(api.query("journey.signals", {})),
     useOffers: (personId: string | null) =>
       useQuery({
         ...api.query("contact.offers", { personIds: personId ? [personId] : [], stops: true }),
@@ -341,10 +379,10 @@ export function createPipelinesHooks<C extends ClientHolding>(react: React, clie
 export type PipelinesHooks = ReturnType<typeof allPipelinesHooks>;
 
 /** What staff record when a person answers the offers question in front of them. */
-export const offersRecord = (personId: string, value: "yes" | "no") => ({
+export const offersRecord = (personId: string, value: "yes" | "no", question: string) => ({
   personId,
   choices: [{ scope: "news_and_offers" as const, channel: "text" as const, value }],
   how: "staff_on_request" as const,
   reason: "Asked by staff",
-  wording: OFFERS_QUESTION,
+  wording: question,
 });

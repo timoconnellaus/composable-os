@@ -1,6 +1,8 @@
 // Pipeline set-up (stage 103 step 5, ADR 1370): the business's pipelines, a new one from a
-// starter or blank, one pipeline's steps and the follow-ups on each, the sources people arrive
-// from and how messages go out. Reached from a board's Pipeline settings.
+// template or blank, one pipeline's steps and the follow-ups on each, the sources people arrive
+// from, what moves a card by itself and how messages go out. Reached from a board's Pipeline
+// settings. The templates, the sources and what moves a card are the business's records: a
+// product's setup makes the first ones and the business changes them.
 //
 // It holds no rule. A step in use is not removed, a plan is an admin's to save and what may be
 // sent to whom is decided when it is due: all the host's, shown here as it answers.
@@ -8,7 +10,7 @@ import type { ScreenLinks, TextsHooks } from "@composable-os/client";
 import {
   type PipelineSummary,
   type PipelinesHooks,
-  STARTERS,
+  pipelinesWords,
 } from "@composable-os/pack-pipelines/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -19,7 +21,8 @@ import { PageCount } from "../ui-page-header/page-header.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { Tabs, TabsList, TabsTrigger } from "../ui-tabs/tabs.tsx";
 import { MessageSettings } from "./messages.tsx";
-import { blankDraft, type Draft, draftOf, PipelineEdit, starterDraft } from "./pipeline-edit.tsx";
+import { Moves } from "./moves.tsx";
+import { blankDraft, type Draft, draftOf, PipelineEdit, templateDraft } from "./pipeline-edit.tsx";
 import { Sources } from "./sources.tsx";
 
 type Hooks = Pick<
@@ -28,7 +31,13 @@ type Hooks = Pick<
   | "useStaff"
   | "useSources"
   | "useSavePipeline"
+  | "useRemoveStep"
   | "useSaveSource"
+  | "useMoves"
+  | "useSignals"
+  | "useSaveMove"
+  | "useRemoveMove"
+  | "useTemplates"
   | "useFollowUpPlan"
   | "useSaveFollowUpPlan"
   | "useFollowUpPreview"
@@ -36,7 +45,7 @@ type Hooks = Pick<
   | "useUpdateFollowUpSettings"
 >;
 
-type Tab = "pipelines" | "sources" | "messages";
+type Tab = "pipelines" | "sources" | "moves" | "messages";
 type View = { kind: "list" } | { kind: "new" } | { kind: "edit"; draft: Draft };
 
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
@@ -46,14 +55,20 @@ export function PipelinesSetup({
   texts,
   links,
   recordId,
+  words: given,
 }: {
   pipelines: Hooks;
   texts: TextsHooks;
   links?: ScreenLinks;
+  /** The product's own words for this pack's screens (`pipelines.<key>`). */
+  words?: Readonly<Record<string, string>>;
   /** The pipeline opened (`?record=`); the list without one. */
   recordId?: string;
 }) {
+  const words = pipelinesWords(given);
   const list = pipelines.usePipelines();
+  const templates = pipelines.useTemplates();
+  const moves = pipelines.useMoves();
   const [tab, setTab] = useState<Tab>("pipelines");
   const [view, setView] = useState<View>({ kind: "list" });
   const [opened, setOpened] = useState(false);
@@ -69,8 +84,9 @@ export function PipelinesSetup({
   const tabs = (
     <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)}>
       <TabsList variant="line">
-        <TabsTrigger value="pipelines">Pipelines</TabsTrigger>
+        <TabsTrigger value="pipelines">{words.title}</TabsTrigger>
         <TabsTrigger value="sources">Sources</TabsTrigger>
+        <TabsTrigger value="moves">What moves a card</TabsTrigger>
         <TabsTrigger value="messages">Messages</TabsTrigger>
       </TabsList>
     </Tabs>
@@ -78,15 +94,18 @@ export function PipelinesSetup({
   const back = board ? (
     <PageBack href={board}>
       <PageBackMark />
-      Pipelines
+      {words.title}
     </PageBack>
   ) : undefined;
 
   if (tab === "sources") {
     return <Sources pipelines={pipelines} back={back} tabs={tabs} />;
   }
+  if (tab === "moves") {
+    return <Moves pipelines={pipelines} back={back} tabs={tabs} />;
+  }
   if (tab === "messages") {
-    return <MessageSettings pipelines={pipelines} back={back} tabs={tabs} />;
+    return <MessageSettings pipelines={pipelines} words={words} back={back} tabs={tabs} />;
   }
 
   if (view.kind === "edit") {
@@ -94,6 +113,7 @@ export function PipelinesSetup({
       <PipelineEdit
         pipelines={pipelines}
         texts={texts}
+        words={words}
         draft={view.draft}
         taken={(list.data?.items ?? []).map((p) => p.name)}
         onBack={() => setView({ kind: "list" })}
@@ -114,16 +134,21 @@ export function PipelinesSetup({
           back={
             <PageBack onClick={() => setView({ kind: "list" })}>
               <PageBackMark />
-              Pipelines
+              {words.title}
             </PageBack>
           }
         />
         <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-6">
-          {STARTERS.map((starter) => (
+          {(templates.data?.items ?? []).map((starter) => (
             <ItemButton
-              key={starter.key}
+              key={starter.id}
               data-testid="starter"
-              onClick={() => setView({ kind: "edit", draft: starterDraft(starter, names) })}
+              onClick={() =>
+                setView({
+                  kind: "edit",
+                  draft: templateDraft(starter, names, moves.data?.items ?? []),
+                })
+              }
             >
               <ItemContent>
                 <ItemTitle>{starter.name}</ItemTitle>
@@ -154,7 +179,7 @@ export function PipelinesSetup({
   return (
     <div className="flex flex-col">
       <PageHeader
-        title="Pipelines"
+        title={words.title}
         count={
           <PageCount value={list.data ? items.length : undefined} isPending={list.isPending} />
         }
@@ -169,7 +194,7 @@ export function PipelinesSetup({
         )}
         {list.data && !items.length && (
           <EmptyState
-            title="No pipelines yet"
+            title={words.none}
             action={<Button onClick={() => setView({ kind: "new" })}>New pipeline</Button>}
           />
         )}

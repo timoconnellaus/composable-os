@@ -9778,39 +9778,10 @@
         "type": "select"
       },
       "movesOn": {
-        "default": "hand",
+        "description": "What moves a card to this step by itself. Empty: when someone moves it.",
         "label": "A card moves here",
-        "options": [
-          {
-            "label": "when someone moves it",
-            "value": "hand"
-          },
-          {
-            "label": "when they book a free trial class",
-            "value": "trialBooked"
-          },
-          {
-            "label": "when they come to their trial class",
-            "value": "trialAttended"
-          },
-          {
-            "label": "when they book any class",
-            "value": "classBooked"
-          },
-          {
-            "label": "when they book an appointment",
-            "value": "appointmentBooked"
-          },
-          {
-            "label": "when they start a membership or buy a pass",
-            "value": "joined"
-          },
-          {
-            "label": "when their membership ends",
-            "value": "membershipEnded"
-          }
-        ],
-        "type": "select"
+        "to": "pipelines.move",
+        "type": "relation"
       },
       "quietDays": {
         "description": "A card here with no contact by staff and no reply for this many days is marked quiet. 0 or empty: never.",
@@ -9909,42 +9880,22 @@
         "type": "datetime"
       },
       "movedBy": {
-        "description": "What moved the card to its step: a person, or a booking or check-in.",
+        "description": "What moved the card to its step: a person, or something that happened.",
         "label": "Moved by",
         "options": [
           {
-            "label": "when someone moves it",
+            "label": "A person",
             "value": "hand"
           },
           {
-            "label": "when they book a free trial class",
-            "value": "trialBooked"
-          },
-          {
-            "label": "when they come to their trial class",
-            "value": "trialAttended"
-          },
-          {
-            "label": "when they book any class",
-            "value": "classBooked"
-          },
-          {
-            "label": "when they book an appointment",
-            "value": "appointmentBooked"
-          },
-          {
-            "label": "when they start a membership or buy a pass",
-            "value": "joined"
-          },
-          {
-            "label": "when their membership ends",
-            "value": "membershipEnded"
+            "label": "By itself",
+            "value": "itself"
           }
         ],
         "type": "select"
       },
       "movedWhy": {
-        "description": "What happened, in words: “Booked a free trial class”.",
+        "description": "What happened, in words: “Quote accepted”.",
         "label": "How it moved",
         "type": "text"
       },
@@ -10088,38 +10039,6 @@
       "key": "people"
     },
     "plural": "Sources",
-    "seed": {
-      "freeTrialBooking": {
-        "how": "itself",
-        "name": "Free trial booking",
-        "position": 2
-      },
-      "instagramMessage": {
-        "how": "staff",
-        "name": "Instagram message",
-        "position": 5
-      },
-      "phoneCall": {
-        "how": "staff",
-        "name": "Phone call",
-        "position": 4
-      },
-      "referral": {
-        "how": "staff",
-        "name": "Referral",
-        "position": 6
-      },
-      "walkIn": {
-        "how": "staff",
-        "name": "Walk-in",
-        "position": 3
-      },
-      "websiteForm": {
-        "how": "itself",
-        "name": "Website form",
-        "position": 1
-      }
-    },
     "titleField": "name",
     "unique": [
       {
@@ -10128,6 +10047,192 @@
         ]
       }
     ]
+  },
+  "pipelines.move": {
+    "description": "Something that moves a card to a step by itself, in the business's words (“when they accept a quote”), and the things installed packs say happen to a person that count as it.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "key": {
+        "description": "What a template names it by.",
+        "internal": true,
+        "label": "Key",
+        "type": "text"
+      },
+      "signals": {
+        "description": "The signals (<pack>.<name>) that count, any one of them.",
+        "label": "When",
+        "required": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "items": {
+                "max": 12,
+                "min": 1,
+                "of": {
+                  "max": 80,
+                  "min": 3,
+                  "type": "text"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "position": {
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "zap",
+    "indexes": [
+      [
+        "position"
+      ]
+    ],
+    "label": "What moves a card",
+    "navigation": "settings",
+    "place": {
+      "key": "people"
+    },
+    "plural": "What moves a card",
+    "titleField": "name"
+  },
+  "pipelines.template": {
+    "description": "A pipeline to start from: its steps and endings, what moves a card to each, and the follow-ups offered with a step. Starting from one copies it; the copy is the business's.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "outline": {
+        "label": "Steps",
+        "required": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "steps": {
+                "max": 12,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "name": {
+                      "max": 100,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "move": {
+                      "max": 40,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "quietDays": {
+                      "integer": true,
+                      "max": 14,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    },
+                    "ownMatter": {
+                      "optional": true,
+                      "type": "boolean"
+                    },
+                    "followUps": {
+                      "max": 8,
+                      "of": {
+                        "fields": {
+                          "after": {
+                            "integer": true,
+                            "max": 10080,
+                            "min": 0,
+                            "type": "number"
+                          },
+                          "kind": {
+                            "options": [
+                              "text",
+                              "task"
+                            ],
+                            "type": "choice"
+                          },
+                          "words": {
+                            "max": 600,
+                            "min": 1,
+                            "multiline": true,
+                            "type": "text"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "optional": true,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "ends": {
+                "max": 6,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "name": {
+                      "max": 100,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "move": {
+                      "max": 40,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "type": {
+                      "options": [
+                        "won",
+                        "lost"
+                      ],
+                      "type": "choice"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "position": {
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "copy",
+    "indexes": [
+      [
+        "position"
+      ]
+    ],
+    "label": "Pipeline template",
+    "navigation": "settings",
+    "place": {
+      "key": "people"
+    },
+    "plural": "Pipeline templates",
+    "titleField": "name"
   },
   "programs.exercise": {
     "byHand": {

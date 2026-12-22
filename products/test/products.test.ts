@@ -514,9 +514,10 @@ describe("a product's demo (stage 91 step 6)", () => {
     ]);
     const named = catalog.demos.gym ?? [];
     // Its set-up records; a call (equipment:location-from-place) makes none for a demo to name.
+    // The demo has no pipeline yet (stage 103), so it names none of what Pipelines starts from.
     expect([...named].sort()).toEqual(
       (gym.setup ?? [])
-        .filter((e) => "record" in e)
+        .filter((e) => "record" in e && !e.key.startsWith("pipelines:"))
         .map((e) => e.key)
         .sort(),
     );

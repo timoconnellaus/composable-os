@@ -36,15 +36,32 @@ function usesStageType(match: ValueMatch | undefined): boolean {
   return match !== null && typeof match === "object" && "stageType" in match;
 }
 
-/** Records changed: `record` and `fieldChanged` triggers. */
+/**
+ * Records changed: `record` and `fieldChanged` triggers, and `signal` triggers for the journey
+ * signals a change was (the trigger record is the signal's Person).
+ */
 export const recordTriggerSource: TriggerSource<RecordEventMessage> = {
   kind: "record",
-  triggerTypes: ["record", "fieldChanged"],
+  triggerTypes: ["record", "fieldChanged", "signal"],
   match(message, automations) {
     const out: RunCandidate[] = [];
     for (const change of message.changes) {
       for (const automation of automations) {
         const trigger = automation.spec.trigger;
+        if (trigger.type === "signal") {
+          if (message.origin.imported) continue;
+          if (message.origin.bulk && !trigger.includeBulk) continue;
+          for (const signal of change.signals ?? []) {
+            if (trigger.signals && !trigger.signals.includes(signal.id)) continue;
+            out.push({
+              automation,
+              idempotencyKey: `${message.id}:${change.id}:${signal.id}`,
+              record: { object: "person", id: signal.person },
+              signal: { id: signal.id, record: { object: change.object, id: change.id } },
+            });
+          }
+          continue;
+        }
         if (trigger.type !== "record" && trigger.type !== "fieldChanged") continue;
         if (trigger.object !== change.object) continue;
         // One import must not start thousands of runs (cost audit U3).
@@ -131,7 +148,12 @@ export function triggerSourceFor(kind: string): TriggerSource | undefined {
 
 /** The objects a message touches (to narrow the automations loaded for it). */
 export function messageObjects(message: AutomationQueueMessage): string[] | undefined {
-  if (message.kind === "record") return [...new Set(message.changes.map((c) => c.object))];
+  if (message.kind === "record") {
+    const objects = new Set(message.changes.map((c) => c.object));
+    // A `signal` trigger is filed under the Person it is about (registry `triggerObject`).
+    if (message.changes.some((c) => c.signals?.length)) objects.add("person");
+    return [...objects];
+  }
   return undefined;
 }
 

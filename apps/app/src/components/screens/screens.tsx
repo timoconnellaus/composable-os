@@ -317,6 +317,15 @@ function PackScreenView({
   const [failed, setFailed] = useState(false);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  // The product's own words for this pack's screens (`<pack>.<key>`), which the pack's screen
+  // lays over its own (ADR 0980 decision 5).
+  const mine = useMyScreens();
+  const words = useMemo(() => {
+    const prefix = `${screen.pack}.`;
+    return Object.fromEntries(
+      Object.entries(mine.data?.words ?? {}).filter(([key]) => key.startsWith(prefix)),
+    );
+  }, [mine.data?.words, screen.pack]);
   const links = useMemo<ScreenLinks>(
     () => ({
       screen: (key, record) =>
@@ -395,6 +404,7 @@ function PackScreenView({
   // Every screen is given the texts hooks (stage 98, ADR 1320), for the conversation block a
   // pack places: the host decides each call, whatever the screen.
   props.texts = textsHooks;
+  props.words = words;
   return (
     <ScreenBoundary label={screen.label}>
       <div data-screen={scope} {...pointAt({ kind: "block", block: scope, label: screen.label })}>

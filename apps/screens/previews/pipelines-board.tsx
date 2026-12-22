@@ -6,7 +6,7 @@ import {
 } from "@composable-os/pack-pipelines/client";
 import { PipelinesBoard } from "../../../packs/pipelines/blocks/pipelines-board/board.tsx";
 import { fakeClient, react } from "../src/fake.ts";
-import { board, staff } from "./data/pipelines.ts";
+import { board, gymWords, staff } from "./data/pipelines.ts";
 
 const pipelines = createPipelinesHooks(
   react,
@@ -20,5 +20,5 @@ const texts = createTextsHooks(react as never, fakeClient<TextsOperations>(TEXTS
 export const width = 1280;
 
 export default function Preview() {
-  return <PipelinesBoard pipelines={pipelines} texts={texts} />;
+  return <PipelinesBoard pipelines={pipelines} texts={texts} words={gymWords} />;
 }

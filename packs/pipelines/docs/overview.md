@@ -1,9 +1,9 @@
 ---
 title: Pipelines
-summary: Boards a business names itself, with a card for each person that moves by hand, by a booking or by a check-in, the sources people arrive from, and follow-ups on each step.
+summary: Boards a business names itself, with a card for each person that moves by hand or when something another pack records happens to them, the sources people arrive from, and follow-ups on each step.
 stage: 103
 spec: docs/stages/103-pipelines-follow-ups-and-campaigns.md
-adrs: [0100, 0502, 1020, 1370]
+adrs: [0100, 0502, 0802, 1020, 1370]
 ---
 
 ## What it is for
@@ -13,17 +13,21 @@ wants back. A gym has a board of enquiries: someone asks about joining, is calle
 trial, comes to it and joins or does not. An online coach has a board from first enquiry to
 signed up. The business names its own pipelines and steps.
 
-It requires no other pack. Beside Bookings a class booking or a check-in moves a card; beside
-Memberships a new membership, a pass or a membership ending does.
+It requires no other pack and names none. Any installed pack that declares a journey signal (a
+class booked, a membership started, a quote accepted) can move a card. The boards, sources and
+words a business starts with come from its product's setup, and the business changes them.
 
 ## Concepts
 
 - **Pipeline** (`pipelines.pipeline`): a board. Its name, its place in the list and who new cards
   go to.
 - **Step** (`pipelines.step`): a column of a pipeline, or one of the places a card ends (**Done**
-  or **Dropped**). Each says what moves a card there (**by hand**, a trial class booked, a trial
-  class attended, any class booked, an appointment booked, a membership or pass started, a
-  membership ended) and after how many days without contact a card on it is **quiet**.
+  or **Dropped**). Each says what moves a card there (by hand, or one of the business's
+  **moves**) and after how many days without contact a card on it is **quiet**.
+- **Move** (`pipelines.move`): something that moves a card by itself, named in the business's
+  words ("when they book a free trial class"), and the journey signals that count as it.
+- **Template** (`pipelines.template`): a pipeline to start from, with its steps, endings and
+  follow-ups. Making a pipeline from one copies it; the pipeline is then the business's.
 - **Card** (`pipelines.card`): one person on one pipeline. Its step, who looks after it, where
   the person came from, the last note, when it reached its step, what moved it there and when a
   staff member last made contact. A person has one card per pipeline; a card that ended and
@@ -59,8 +63,9 @@ Memberships a new membership, a pass or a membership ending does.
    step. The step's follow-ups are lined up.
 2. **Staff work the card.** They call or text, log the contact, add a note, change who looks
    after it and move it on. Each move stops what was still due from the step it left.
-3. **A booking moves it.** The person books a class: the card moves to the step that waits for a
-   trial booking. They are ticked off at the class: it moves to the step that waits for that.
+3. **Something happens.** In a gym the person books a class: the card moves to the step that
+   waits for a trial booking. They are ticked off at the class: it moves to the step that waits
+   for that. In a trade a quote is accepted and the card ends as Done.
 4. **It ends.** They start a membership and the card ends as Done, or staff move it to Dropped.
    Follow-ups stop.
 5. **They come back.** A second enquiry puts the same card back on a step, with its history, and
@@ -68,15 +73,15 @@ Memberships a new membership, a pass or a membership ending does.
 
 ## What is built
 
-- The four objects, the one-card rule and a person's sources.
+- The six objects, the one-card rule and a person's sources.
 - Tools: `pipelines` and `board` (reads), `card`, `cardAdd`, `cardMove`, `cardUpdate`,
-  `contactLog`, `pipelineSave`, `sources`, `sourceSave` and `audience` (who a campaign would go
-  to).
+  `contactLog`, `pipelineSave`, `sources`, `sourceSave`, `moves`, `moveSave`, `moveRemove`,
+  `templates` and `audience` (who a campaign would go to).
 - Automations: `cardAdded` and `cardMoved` keep the host's follow-ups in step with a card
-  however it was written; `classBooked`, `classAttended` and `appointmentBooked` wait for
-  Bookings; `membershipStarted`, `passBought` and `membershipEnded` wait for Memberships.
-- Starter pipelines a business can begin from: enquiries, online coaching, win back and member
-  check-ins.
+  however it was written; `signalled` moves a card when a journey signal a move names is
+  recorded for its person.
+- Words a product replaces (`words.ts`): the board's title, the new-card button, the names of the
+  endings, the offers question and the line about terms.
 
 Not built: a reply moving a card, pipelines only some roles can see, and connecting an outside
 source.

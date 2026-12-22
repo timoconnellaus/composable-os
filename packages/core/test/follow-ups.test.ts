@@ -393,6 +393,49 @@ describe("what is due", () => {
     expect(listed.items).toMatchObject([{ reason: "said_no", why: "Said no to offers by text" }]);
   });
 
+  it("a step a person marked as not marketing sends its later texts without a yes, never past a STOP", async () => {
+    await sendOnOwn(true);
+    const key = `pipelines.step:${unique("s")}`;
+    // Marketing unless a person says otherwise, and the mark is kept when a save leaves it out.
+    expect(
+      await invoke("followUp.plan.save", { key, items: [TEXT_2D] }, context(admin)),
+    ).toMatchObject({ marketing: true });
+    await invoke("followUp.plan.save", { key, items: [TEXT_2D], marketing: false }, context(admin));
+    expect(
+      await invoke("followUp.plan.save", { key, items: [TEXT_2D] }, context(admin)),
+    ).toMatchObject({ marketing: false });
+    expect(await invoke("followUp.plan.get", { key }, context(member))).toMatchObject({
+      marketing: false,
+    });
+    const asked = await person();
+    const saidNo = await person();
+    await sayYes(saidNo.id, "no");
+    const number = mobile();
+    const stopped = await person(number);
+    await applyTextEvent(db.query, {
+      kind: "reply",
+      eventId: unique("evt"),
+      provider: "fake",
+      from: number,
+      keyword: "stop",
+      body: "STOP",
+      at: MIDDAY,
+    });
+    const groups = [group(), group(), group()];
+    await start(key, groups[0] as string, asked.id);
+    await start(key, groups[1] as string, saidNo.id);
+    await start(key, groups[2] as string, stopped.id);
+    await run(later(2881));
+    // Not asked, and a no to offers: the text is about their own matter, so it goes.
+    expect(await texts(asked.id)).toHaveLength(1);
+    expect(await texts(saidNo.id)).toHaveLength(1);
+    expect((await texts(stopped.id)).filter((t) => t.source === "follow_up")).toEqual([]);
+    expect(
+      (await invoke("followUp.list", { tab: "not_sent", group: groups[2] }, context(member)))
+        .items[0]?.why,
+    ).toBe("Asked for no texts");
+  });
+
   it("a person with no mobile, and one who replied STOP, are listed with why", async () => {
     await sendOnOwn(true);
     const key = await plan([TEXT_NOW]);

@@ -115,6 +115,8 @@ export interface AutomationRunOptions {
   period?: string;
   manual?: AutomationEvent["manual"];
   approval?: AutomationEvent["approval"];
+  /** A `signal` trigger's signal: `record` is then the Person it happened to. */
+  signal?: AutomationEvent["signal"];
   /** waitForEvent payloads by step name. Default null (the wait timed out). */
   events?: Record<string, unknown>;
   runId?: string;
@@ -940,6 +942,7 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
       ...(run.period ? { period: run.period } : {}),
       ...(run.manual ? { manual: run.manual } : {}),
       ...(run.approval ? { approval: run.approval } : {}),
+      ...(run.signal ? { signal: run.signal } : {}),
       test: run.test ?? false,
     };
 

@@ -405,3 +405,21 @@ decisions are ADR 1370. Nothing is live.
 7. **The time zone branch (`overnight-programs-issues`) is not merged in.** Waits are counted in
    hours from when the card reached the step, quiet hours use the business's existing setting,
    and a quiet card is counted in whole 24 hours.
+
+### One CRM for every product (the owner, 22 Dec, after the gym's steps 1 to 6)
+
+Tradies gets the CRM in its first version, and it is this one, set up its own way. A product's
+setup is a starting point a business changes, never a lock. What changed in the build:
+
+- What moves a card is a record the business keeps (name, and the events of other packs that
+  count as it). The pack names no other pack; any pack's declared event can move a card.
+- The pack ships no board, source or starter. The gym's are in the gym product's setup, as
+  ordinary records, and reach a gym already running once.
+- The pack's screens use neutral words; the gym's words are in the gym product.
+- A step's texts are marketing unless a person says they are about the person's own enquiry,
+  quote or job. Only a person can say so. STOP and the weekly limit still hold.
+- Proved by a test: a second product with its own pack sets up its board, sources and an event
+  with no change to the Pipelines pack.
+
+Not built, waiting on the owner: follow-ups by email, to an organisation or later than a week;
+more than one card for a person on a board.

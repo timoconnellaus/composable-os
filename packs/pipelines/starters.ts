@@ -1,23 +1,10 @@
-// What moves a card, and the pipelines a business may start from (stage 103, ADR 1370). A starter
-// is a suggestion: the business names and orders every step itself, and may start blank. Each
-// starter step may carry the follow-ups the screen offers to save with it (the host keeps a
-// step's follow-ups, saved by a person; ADR 1370 decision 5).
-
-/** What moves a card to a step: one per step (ADR 1370 decision 3). */
-export const MOVES_ON = [
-  { value: "hand", label: "when someone moves it" },
-  { value: "trialBooked", label: "when they book a free trial class" },
-  { value: "trialAttended", label: "when they come to their trial class" },
-  { value: "classBooked", label: "when they book any class" },
-  { value: "appointmentBooked", label: "when they book an appointment" },
-  { value: "joined", label: "when they start a membership or buy a pass" },
-  { value: "membershipEnded", label: "when their membership ends" },
-] as const;
-export type MovesOn = (typeof MOVES_ON)[number]["value"];
-export const MOVES_ON_VALUES = MOVES_ON.map((m) => m.value) as [MovesOn, ...MovesOn[]];
-
-/** The triggers that need free trial classes switched on. */
-export const TRIAL_MOVES: readonly MovesOn[] = ["trialBooked", "trialAttended"];
+// What a pipeline is built from (stage 103, ADR 1370 as amended 2026-12-22). Nothing here is one
+// kind of business's: what moves a card, the templates a business may start a pipeline from and
+// the sources people arrive by are records, made by a product's setup or by the business itself
+// and changed by the business as it likes. A template is a suggestion: the business names and
+// orders every step itself, and may start blank. A template's step may carry the follow-ups the
+// screen offers to save with it (the host keeps a step's follow-ups, saved by a person).
+import type { DocumentSchema } from "@composable-os/sdk";
 
 /** Days a card may sit on a step with no contact before it is quiet. 0 is never. */
 export const QUIET_DAYS = [0, 1, 2, 3, 5, 7, 14] as const;
@@ -34,117 +21,99 @@ export const FOLLOW_UP_AFTER = [
   { minutes: 10080, label: "After 1 week" },
 ] as const;
 
-export interface StarterFollowUp {
+/** A follow-up a template offers with a step. */
+export interface TemplateFollowUp {
   after: number;
   kind: "text" | "task";
   words: string;
 }
 
-export interface StarterStep {
+export interface TemplateStep {
   name: string;
-  movesOn: MovesOn;
-  quietDays: number;
-  followUps?: readonly StarterFollowUp[];
+  /** The key of what moves a card here (a `pipelines.move`'s `key`); left out, by hand. */
+  move?: string;
+  quietDays?: number;
+  followUps?: readonly TemplateFollowUp[];
+  /**
+   * The template's suggestion that this step's texts are about the person's own enquiry, quote
+   * or job, not offers. Only a person makes it so: the screen asks before it saves.
+   */
+  ownMatter?: boolean;
 }
 
-export interface StarterEnding {
+export interface TemplateEnding {
   name: string;
-  movesOn: MovesOn;
+  move?: string;
   /** `won`: it ended well (shown as Done). `lost`: it did not (Dropped). */
   type: "won" | "lost";
 }
 
-export interface Starter {
-  key: string;
-  name: string;
-  steps: readonly StarterStep[];
-  ends: readonly StarterEnding[];
+/** What a template holds: the steps in order, then where a card ends. */
+export interface TemplateOutline {
+  steps: readonly TemplateStep[];
+  ends: readonly TemplateEnding[];
 }
 
-const step = (
-  name: string,
-  quietDays = 0,
-  movesOn: MovesOn = "hand",
-  followUps: readonly StarterFollowUp[] = [],
-): StarterStep => ({ name, movesOn, quietDays, followUps });
-const done = (name: string, movesOn: MovesOn = "hand"): StarterEnding => ({
-  name,
-  movesOn,
-  type: "won",
-});
-const dropped = (name: string): StarterEnding => ({ name, movesOn: "hand", type: "lost" });
+const NAME = { type: "text", max: 100, min: 1 } as const;
+const MOVE = { type: "text", max: 40, optional: true } as const;
 
-const DAY = 1440;
+/** A template's outline, as its record keeps it (`pipelines.template.outline`). */
+export const TEMPLATE_SCHEMA: DocumentSchema = {
+  root: {
+    type: "object",
+    fields: {
+      steps: {
+        type: "array",
+        min: 1,
+        max: 12,
+        of: {
+          type: "object",
+          fields: {
+            name: NAME,
+            move: MOVE,
+            quietDays: { type: "number", integer: true, min: 0, max: 14, optional: true },
+            ownMatter: { type: "boolean", optional: true },
+            followUps: {
+              type: "array",
+              max: 8,
+              optional: true,
+              of: {
+                type: "object",
+                fields: {
+                  after: { type: "number", integer: true, min: 0, max: 10_080 },
+                  kind: { type: "choice", options: ["text", "task"] },
+                  words: { type: "text", max: 600, min: 1, multiline: true },
+                },
+              },
+            },
+          },
+        },
+      },
+      ends: {
+        type: "array",
+        min: 1,
+        max: 6,
+        of: {
+          type: "object",
+          fields: { name: NAME, move: MOVE, type: { type: "choice", options: ["won", "lost"] } },
+        },
+      },
+    },
+  },
+};
 
-export const STARTERS: readonly Starter[] = [
-  {
-    key: "enquiries",
-    name: "Enquiries",
-    steps: [
-      step("New", 2, "hand", [
-        {
-          after: 0,
-          kind: "text",
-          words:
-            "Hi {first name}, thanks for getting in touch. One of us will call you today. Any questions, just reply here.",
-        },
-        { after: DAY, kind: "task", words: "Follow up with {first name}" },
-        {
-          after: 2 * DAY,
-          kind: "text",
-          words: "Hi {first name}, your first class with us is free. Reply here to book it.",
-        },
-      ]),
-      step("Contacted", 5),
-      step("Trial booked", 0, "trialBooked"),
-      step("Came to trial", 3, "trialAttended", [
-        {
-          after: 120,
-          kind: "text",
-          words: "How was your first class, {first name}? Any questions, just reply here.",
-        },
-        { after: 2 * DAY, kind: "task", words: "Call {first name} about joining" },
-      ]),
-    ],
-    ends: [done("Joined", "joined"), dropped("Not now")],
+/** The signals that move a card, as a move's record keeps them (`pipelines.move.signals`). */
+export const SIGNALS_SCHEMA: DocumentSchema = {
+  root: {
+    type: "object",
+    fields: {
+      items: { type: "array", min: 1, max: 12, of: { type: "text", max: 80, min: 3 } },
+    },
   },
-  {
-    key: "onlineCoaching",
-    name: "Online coaching",
-    steps: [
-      step("Enquiry", 3),
-      step("Discovery call booked", 0, "appointmentBooked"),
-      step("Plan sent", 5),
-    ],
-    ends: [done("Signed up", "joined"), dropped("Not a fit")],
-  },
-  {
-    key: "winBack",
-    name: "Win back",
-    steps: [
-      step("Membership ended", 0, "membershipEnded"),
-      step("Contacted", 5),
-      step("Booked a class", 0, "classBooked"),
-    ],
-    ends: [done("Back", "joined"), dropped("Not coming back")],
-  },
-  {
-    key: "memberCheckIn",
-    name: "Member check-in",
-    steps: [step("To contact", 3), step("Contacted", 5), step("Booked in", 0, "classBooked")],
-    ends: [done("Back"), dropped("Not coming back")],
-  },
-];
+};
 
-/** The sources every business starts with, each added by staff or arriving by itself. */
-export const SOURCE_SEEDS = {
-  websiteForm: { name: "Website form", how: "itself", position: 1 },
-  freeTrialBooking: { name: "Free trial booking", how: "itself", position: 2 },
-  walkIn: { name: "Walk-in", how: "staff", position: 3 },
-  phoneCall: { name: "Phone call", how: "staff", position: 4 },
-  instagramMessage: { name: "Instagram message", how: "staff", position: 5 },
-  referral: { name: "Referral", how: "staff", position: 6 },
-} as const;
+/** A signal's id: `<pack>.<name>`, as the pack that declares it names it. */
+export const SIGNAL_ID = /^[a-z][a-z0-9]*\.[a-z][a-zA-Z0-9]{0,39}$/;
 
 /** The key the host keeps a step's follow-ups under (`core_follow_up_plan.key`). */
 export const stepPlanKey = (stepId: string) => `pipelines.step:${stepId}`;

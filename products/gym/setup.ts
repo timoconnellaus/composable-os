@@ -46,4 +46,339 @@ export const setup = [
     key: "content:category:news",
     record: { object: "content.category", values: { name: "News" } },
   },
+  // Pipelines (stage 103, ADR 1370 as amended 2026-12-22): what a gym's boards start from. Each
+  // is an ordinary record the gym changes or removes in Pipeline settings; none is made again.
+  // What moves a card by itself, in a gym's words, and the signals of Bookings and Memberships
+  // that count as it.
+  {
+    key: "pipelines:move:trialBooked",
+    upgrade: true,
+    record: {
+      object: "pipelines.move",
+      find: { key: "trialBooked" },
+      values: {
+        key: "trialBooked",
+        name: "when they book a free trial class",
+        signals: { items: ["bookings.booked"] },
+        position: 1,
+      },
+    },
+  },
+  {
+    key: "pipelines:move:trialAttended",
+    upgrade: true,
+    record: {
+      object: "pipelines.move",
+      find: { key: "trialAttended" },
+      values: {
+        key: "trialAttended",
+        name: "when they come to their trial class",
+        signals: { items: ["bookings.attended"] },
+        position: 2,
+      },
+    },
+  },
+  {
+    key: "pipelines:move:classBooked",
+    upgrade: true,
+    record: {
+      object: "pipelines.move",
+      find: { key: "classBooked" },
+      values: {
+        key: "classBooked",
+        name: "when they book any class",
+        signals: { items: ["bookings.booked"] },
+        position: 3,
+      },
+    },
+  },
+  {
+    key: "pipelines:move:appointmentBooked",
+    upgrade: true,
+    record: {
+      object: "pipelines.move",
+      find: { key: "appointmentBooked" },
+      values: {
+        key: "appointmentBooked",
+        name: "when they book an appointment",
+        signals: { items: ["bookings.appointmentBooked"] },
+        position: 4,
+      },
+    },
+  },
+  {
+    key: "pipelines:move:joined",
+    upgrade: true,
+    record: {
+      object: "pipelines.move",
+      find: { key: "joined" },
+      values: {
+        key: "joined",
+        name: "when they start a membership or buy a pass",
+        signals: { items: ["memberships.started", "memberships.passStarted"] },
+        position: 5,
+      },
+    },
+  },
+  {
+    key: "pipelines:move:membershipEnded",
+    upgrade: true,
+    record: {
+      object: "pipelines.move",
+      find: { key: "membershipEnded" },
+      values: {
+        key: "membershipEnded",
+        name: "when their membership ends",
+        signals: { items: ["memberships.ended"] },
+        position: 6,
+      },
+    },
+  },
+  // The pipelines a gym may start from. A step's `move` is the key of what moves a card to it.
+  {
+    key: "pipelines:template:enquiries",
+    upgrade: true,
+    record: {
+      object: "pipelines.template",
+      find: { name: "Enquiries" },
+      values: {
+        name: "Enquiries",
+        position: 1,
+        outline: {
+          steps: [
+            {
+              name: "New",
+              quietDays: 2,
+              followUps: [
+                {
+                  after: 0,
+                  kind: "text",
+                  words:
+                    "Hi {first name}, thanks for getting in touch. One of us will call you today. Any questions, just reply here.",
+                },
+                {
+                  after: 1440,
+                  kind: "task",
+                  words: "Follow up with {first name}",
+                },
+                {
+                  after: 2880,
+                  kind: "text",
+                  words:
+                    "Hi {first name}, your first class with us is free. Reply here to book it.",
+                },
+              ],
+            },
+            {
+              name: "Contacted",
+              quietDays: 5,
+            },
+            {
+              name: "Trial booked",
+              move: "trialBooked",
+            },
+            {
+              name: "Came to trial",
+              move: "trialAttended",
+              quietDays: 3,
+              followUps: [
+                {
+                  after: 120,
+                  kind: "text",
+                  words: "How was your first class, {first name}? Any questions, just reply here.",
+                },
+                {
+                  after: 2880,
+                  kind: "task",
+                  words: "Call {first name} about joining",
+                },
+              ],
+            },
+          ],
+          ends: [
+            {
+              name: "Joined",
+              type: "won",
+              move: "joined",
+            },
+            {
+              name: "Not now",
+              type: "lost",
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    key: "pipelines:template:onlineCoaching",
+    upgrade: true,
+    record: {
+      object: "pipelines.template",
+      find: { name: "Online coaching" },
+      values: {
+        name: "Online coaching",
+        position: 2,
+        outline: {
+          steps: [
+            {
+              name: "Enquiry",
+              quietDays: 3,
+            },
+            {
+              name: "Discovery call booked",
+              move: "appointmentBooked",
+            },
+            {
+              name: "Plan sent",
+              quietDays: 5,
+            },
+          ],
+          ends: [
+            {
+              name: "Signed up",
+              type: "won",
+              move: "joined",
+            },
+            {
+              name: "Not a fit",
+              type: "lost",
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    key: "pipelines:template:winBack",
+    upgrade: true,
+    record: {
+      object: "pipelines.template",
+      find: { name: "Win back" },
+      values: {
+        name: "Win back",
+        position: 3,
+        outline: {
+          steps: [
+            {
+              name: "Membership ended",
+              move: "membershipEnded",
+            },
+            {
+              name: "Contacted",
+              quietDays: 5,
+            },
+            {
+              name: "Booked a class",
+              move: "classBooked",
+            },
+          ],
+          ends: [
+            {
+              name: "Back",
+              type: "won",
+              move: "joined",
+            },
+            {
+              name: "Not coming back",
+              type: "lost",
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    key: "pipelines:template:memberCheckIn",
+    upgrade: true,
+    record: {
+      object: "pipelines.template",
+      find: { name: "Member check-in" },
+      values: {
+        name: "Member check-in",
+        position: 4,
+        outline: {
+          steps: [
+            {
+              name: "To contact",
+              quietDays: 3,
+            },
+            {
+              name: "Contacted",
+              quietDays: 5,
+            },
+            {
+              name: "Booked in",
+              move: "classBooked",
+            },
+          ],
+          ends: [
+            {
+              name: "Back",
+              type: "won",
+            },
+            {
+              name: "Not coming back",
+              type: "lost",
+            },
+          ],
+        },
+      },
+    },
+  },
+  // How people arrive at a gym: added by staff, or arriving by themselves.
+  {
+    key: "pipelines:source:websiteForm",
+    upgrade: true,
+    record: {
+      object: "pipelines.source",
+      find: { name: "Website form" },
+      values: { name: "Website form", how: "itself", position: 1 },
+    },
+  },
+  {
+    key: "pipelines:source:freeTrialBooking",
+    upgrade: true,
+    record: {
+      object: "pipelines.source",
+      find: { name: "Free trial booking" },
+      values: { name: "Free trial booking", how: "itself", position: 2 },
+    },
+  },
+  {
+    key: "pipelines:source:walkIn",
+    upgrade: true,
+    record: {
+      object: "pipelines.source",
+      find: { name: "Walk-in" },
+      values: { name: "Walk-in", how: "staff", position: 3 },
+    },
+  },
+  {
+    key: "pipelines:source:phoneCall",
+    upgrade: true,
+    record: {
+      object: "pipelines.source",
+      find: { name: "Phone call" },
+      values: { name: "Phone call", how: "staff", position: 4 },
+    },
+  },
+  {
+    key: "pipelines:source:instagramMessage",
+    upgrade: true,
+    record: {
+      object: "pipelines.source",
+      find: { name: "Instagram message" },
+      values: { name: "Instagram message", how: "staff", position: 5 },
+    },
+  },
+  {
+    key: "pipelines:source:referral",
+    upgrade: true,
+    record: {
+      object: "pipelines.source",
+      find: { name: "Referral" },
+      values: { name: "Referral", how: "staff", position: 6 },
+    },
+  },
 ] as const satisfies readonly SetupEntry[];

@@ -1,6 +1,9 @@
 // Pipelines (stage 103, ADR 1370): boards a business names itself. A pipeline has steps and
-// endings in an order the business chooses; a card is one person on one pipeline, moved by hand,
-// by a booking or by a check-in; a source says how a person arrived and where they start. The
+// endings in an order the business chooses; a card is one person on one pipeline, moved by hand
+// or by something another pack says happened to the person (its journey signals: a booking, a
+// quote accepted); a source says how a person arrived and where they start. Nothing here is one
+// kind of business's: what moves a card, the templates and the sources are records, made by a
+// product's setup or by the business, and the business changes them as it likes. The
 // `stages` behaviour (ADR 0100) keeps a card's status and closed date and posts every move on
 // the card and the person, for every actor.
 //
@@ -8,7 +11,7 @@
 // person and sent by the host; this pack only says which card reached which step.
 import { defineExtension } from "@composable-os/sdk";
 import { pipelineAutomations } from "./automations.ts";
-import { MOVES_ON, SOURCE_SEEDS } from "./starters.ts";
+import { SIGNALS_SCHEMA, TEMPLATE_SCHEMA } from "./starters.ts";
 import { pipelineTools } from "./tools.ts";
 
 const STEP_TYPES = [
@@ -38,7 +41,8 @@ export default defineExtension({
   label: "Pipelines",
   description:
     "Boards a business names itself: steps in its own order, a card for each person that moves " +
-    "by hand, by a booking or by a check-in, and the sources people arrive from.",
+    "by hand or when something another pack names happens to them, and the sources people " +
+    "arrive from.",
   permissions: {
     read: ["person"],
     write: ["person", "task"],
@@ -50,6 +54,8 @@ export default defineExtension({
       "followUp.start",
       "followUp.stop",
       "followUp.forGroups",
+      // What installed packs say can happen to a person: what a card may move on.
+      "journey.signals",
     ],
     modules: ["ops", "log"],
   },
@@ -102,10 +108,10 @@ export default defineExtension({
           description: "A step, or an ending: Done when it ended well, Dropped when it did not.",
         },
         movesOn: {
-          type: "select",
+          type: "relation",
           label: "A card moves here",
-          default: "hand",
-          options: [...MOVES_ON],
+          to: "pipelines.move",
+          description: "What moves a card to this step by itself. Empty: when someone moves it.",
         },
         quietDays: {
           type: "number",
@@ -170,13 +176,16 @@ export default defineExtension({
         movedBy: {
           type: "select",
           label: "Moved by",
-          options: [...MOVES_ON],
-          description: "What moved the card to its step: a person, or a booking or check-in.",
+          options: [
+            { value: "hand", label: "A person" },
+            { value: "itself", label: "By itself" },
+          ],
+          description: "What moved the card to its step: a person, or something that happened.",
         },
         movedWhy: {
           type: "text",
           label: "How it moved",
-          description: "What happened, in words: “Booked a free trial class”.",
+          description: "What happened, in words: “Quote accepted”.",
         },
         lastContactAt: {
           type: "datetime",
@@ -242,7 +251,57 @@ export default defineExtension({
         position: { type: "number", label: "Order", min: 0, step: 1 },
       },
       unique: [{ fields: ["name"] }],
-      seed: SOURCE_SEEDS,
+      indexes: [["position"]],
+    },
+    move: {
+      label: "What moves a card",
+      plural: "What moves a card",
+      icon: "zap",
+      titleField: "name",
+      navigation: "settings",
+      place: { key: "people" },
+      description:
+        "Something that moves a card to a step by itself, in the business's words (“when they " +
+        "accept a quote”), and the things installed packs say happen to a person that count as it.",
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        key: {
+          type: "text",
+          label: "Key",
+          internal: true,
+          description: "What a template names it by.",
+        },
+        signals: {
+          type: "document",
+          label: "When",
+          schema: SIGNALS_SCHEMA,
+          required: true,
+          description: "The signals (<pack>.<name>) that count, any one of them.",
+        },
+        position: { type: "number", label: "Order", min: 0, step: 1 },
+      },
+      indexes: [["position"]],
+    },
+    template: {
+      label: "Pipeline template",
+      plural: "Pipeline templates",
+      icon: "copy",
+      titleField: "name",
+      navigation: "settings",
+      place: { key: "people" },
+      description:
+        "A pipeline to start from: its steps and endings, what moves a card to each, and the " +
+        "follow-ups offered with a step. Starting from one copies it; the copy is the business's.",
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        outline: {
+          type: "document",
+          label: "Steps",
+          schema: TEMPLATE_SCHEMA,
+          required: true,
+        },
+        position: { type: "number", label: "Order", min: 0, step: 1 },
+      },
       indexes: [["position"]],
     },
   },

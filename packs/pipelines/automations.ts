@@ -1,30 +1,47 @@
-// The Pipelines automations (stage 103, ADR 1370). Two keep a card's follow-ups in step with the
-// card however it was written (a tool, the admin's own record page, an enquiry form): they tell
-// the host which card reached which step, and nothing else. The rest are what moves a card by
-// itself: a booking, a check-in, a membership. Those wait for Bookings or Memberships
-// (`onlyWith`), so the pack installs without them.
+// The Pipelines automations (stage 103, ADR 1370 as amended 2026-12-22). Two keep a card's
+// follow-ups in step with the card however it was written (a tool, the admin's own record page,
+// an enquiry form): they tell the host which card reached which step, and nothing else. The third
+// is what moves a card by itself: it hears every signal an installed pack declares (a
+// booking made, a quote accepted) and moves the person's cards whose next step
+// waits for it. It names no pack and no object, so a pack that declares a signal can move a card
+// without this pack changing.
 //
-// What moves a card (ADR 1370, decision 3): each step names one thing. When it happens to a
+// What moves a card (ADR 1370, decision 3): each step names one thing, a record of the
+// business's (`pipelines.move`) that lists the signals counting as it. When one happens to a
 // person, their open card on that pipeline goes forward to the next step that names it, never
 // back. A person with no card there gets one only when the pipeline's first step names it, and a
 // card that ended comes back only to that first step.
 import { type AutomationEvent, defineAutomation, type ExtensionContext } from "@composable-os/sdk";
-import type { MovesOn } from "./starters.ts";
-import { followStep, inOrder, listAll, placeCard, type Rec, stepOf } from "./tools.ts";
+import { followStep, inOrder, listAll, movesList, placeCard, type Rec, stepOf } from "./tools.ts";
 
 const CARD = "pipelines.card";
 const STEP = "pipelines.step";
 
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
 
-/** Moves the person's cards on for something that happened to them. Returns the cards it moved. */
+/**
+ * Moves the person's cards on for a signal they had. Returns the cards it moved. `why` is what
+ * the card's history says happened.
+ */
 export async function advance(
   ctx: ExtensionContext,
   personId: string,
-  trigger: Exclude<MovesOn, "hand">,
+  signal: string,
   why: string,
 ): Promise<string[]> {
-  const named = await listAll(ctx, STEP, { field: "movesOn", op: "eq", value: trigger }, 200);
+  const waiting = new Set(
+    (await movesList(ctx)).filter((move) => move.signals.includes(signal)).map((move) => move.id),
+  );
+  if (!waiting.size) return [];
+  const named = {
+    items: (
+      await Promise.all(
+        [...waiting].map((id) =>
+          listAll(ctx, STEP, { field: "movesOn", op: "eq", value: id }, 200),
+        ),
+      )
+    ).flatMap((page) => page.items),
+  };
   const pipelineIds = [
     ...new Set(named.items.map((s) => text(s.values.pipeline)).filter((id): id is string => !!id)),
   ];
@@ -48,14 +65,15 @@ export async function advance(
     let target = null;
     if (card?.values.status !== "open") {
       // No card, or one that ended: only the pipeline's first step takes them.
-      if (first && first.type === "open" && first.movesOn === trigger) target = first;
+      if (first && first.type === "open" && first.movesOn && waiting.has(first.movesOn))
+        target = first;
     } else {
       const at = steps.findIndex((s) => s.id === text(card.values.step));
-      target = steps.find((s, i) => i > at && s.movesOn === trigger) ?? null;
+      target = steps.find((s, i) => i > at && !!s.movesOn && waiting.has(s.movesOn)) ?? null;
     }
     const step = target ? byId.get(target.id) : null;
     if (!step) continue;
-    const placed = await placeCard(ctx, { personId, step, movedBy: trigger, movedWhy: why });
+    const placed = await placeCard(ctx, { personId, step, movedBy: "itself", movedWhy: why });
     if (placed.moved) {
       await followStep(ctx, placed.id);
       moved.push(placed.id);
@@ -65,11 +83,6 @@ export async function advance(
 }
 
 const FOLLOW = {
-  reads: [CARD, STEP, "pipelines.pipeline"],
-  writes: [{ object: CARD }],
-  calls: ["followUp.start", "followUp.stop"],
-};
-const MOVE = {
   reads: [CARD, STEP, "pipelines.pipeline"],
   writes: [{ object: CARD }],
   calls: ["followUp.start", "followUp.stop"],
@@ -128,147 +141,47 @@ export const cardMoved = defineAutomation({
   },
 });
 
-const personOf = (event: AutomationEvent) => text(event.record?.data?.person);
+/** What a signal is called by the pack that declares it: what the card's history says. */
+async function signalWords(ctx: ExtensionContext, signal: string): Promise<string> {
+  const declared = await ctx.ops.call<{ items: { id: string; label: string }[] }>(
+    "journey.signals",
+    {},
+  );
+  return declared.items.find((s) => s.id === signal)?.label ?? "Moved by itself";
+}
 
-export const classBooked = defineAutomation({
-  label: "Move a card when its person books a class",
+export const signalled = defineAutomation({
+  label: "Move a card when something happens to its person",
   description:
-    "When someone is booked into a class, moves their card to the next step that waits for a " +
-    "class booking. A step that waits for a trial booking counts a person's first booking.",
-  onlyWith: ["bookings"],
-  trigger: { type: "record", object: "bookings.booking", on: ["created"] },
-  conditions: {
-    and: [
-      { field: "state", op: "eq", value: "booked" },
-      { field: "person", op: "is_not_null" },
-    ],
-  },
-  rails: { debounceSeconds: 0 },
-  steps: [{ name: "move", label: "Move the person's card", ...MOVE }],
-  async run(event, step, ctx) {
-    const personId = personOf(event);
-    if (!personId) return { moved: [] };
-    return step.do("move", async () => ({
-      moved: [
-        ...(await advance(ctx, personId, "trialBooked", "Booked a class")),
-        ...(await advance(ctx, personId, "classBooked", "Booked a class")),
-      ],
-    }));
-  },
-});
-
-export const classAttended = defineAutomation({
-  label: "Move a card when its person comes to their trial class",
-  description:
-    "When someone is ticked off at a class, moves their card to the next step that waits for " +
-    "them to come to their trial.",
-  onlyWith: ["bookings"],
-  trigger: { type: "fieldChanged", object: "bookings.booking", field: "state", to: "attended" },
-  conditions: { field: "person", op: "is_not_null" },
-  rails: { debounceSeconds: 0 },
-  steps: [{ name: "move", label: "Move the person's card", ...MOVE }],
-  async run(event, step, ctx) {
-    const personId = personOf(event);
-    if (!personId) return { moved: [] };
-    return step.do("move", async () => ({
-      moved: await advance(ctx, personId, "trialAttended", "Came to a class"),
-    }));
-  },
-});
-
-export const appointmentBooked = defineAutomation({
-  label: "Move a card when its person books an appointment",
-  description:
-    "When an appointment is booked for someone, moves their card to the next step that waits " +
-    "for an appointment.",
-  onlyWith: ["bookings"],
-  trigger: { type: "record", object: "bookings.appointment", on: ["created"] },
-  conditions: {
-    and: [
-      { field: "state", op: "eq", value: "booked" },
-      { field: "person", op: "is_not_null" },
-    ],
-  },
-  rails: { debounceSeconds: 0 },
-  steps: [{ name: "move", label: "Move the person's card", ...MOVE }],
-  async run(event, step, ctx) {
-    const personId = personOf(event);
-    if (!personId) return { moved: [] };
-    return step.do("move", async () => ({
-      moved: await advance(ctx, personId, "appointmentBooked", "Booked an appointment"),
-    }));
-  },
-});
-
-export const membershipStarted = defineAutomation({
-  label: "Move a card when its person starts a membership",
-  description:
-    "When a membership starts for someone, moves their card to the next step or ending that " +
-    "waits for them to join.",
-  onlyWith: ["memberships"],
-  trigger: { type: "record", object: "memberships.membership", on: ["created"] },
-  conditions: { field: "person", op: "is_not_null" },
-  rails: { debounceSeconds: 0 },
-  steps: [{ name: "move", label: "Move the person's card", ...MOVE }],
-  async run(event, step, ctx) {
-    const personId = personOf(event);
-    if (!personId) return { moved: [] };
-    return step.do("move", async () => ({
-      moved: await advance(ctx, personId, "joined", "Started a membership"),
-    }));
-  },
-});
-
-export const passBought = defineAutomation({
-  label: "Move a card when its person gets a pass",
-  description:
-    "When someone buys or is given a pass, moves their card to the next step or ending that " +
-    "waits for them to join.",
-  onlyWith: ["memberships"],
-  trigger: { type: "record", object: "memberships.pass", on: ["created"] },
-  conditions: { field: "person", op: "is_not_null" },
-  rails: { debounceSeconds: 0 },
-  steps: [{ name: "move", label: "Move the person's card", ...MOVE }],
-  async run(event, step, ctx) {
-    const personId = personOf(event);
-    if (!personId) return { moved: [] };
-    return step.do("move", async () => ({
-      moved: await advance(ctx, personId, "joined", "Got a pass"),
-    }));
-  },
-});
-
-export const membershipEnded = defineAutomation({
-  label: "Move a card when its person's membership ends",
-  description:
-    "When someone's membership ends, moves their card to the next step that waits for that, or " +
+    "When something an installed pack names happens to a person (a booking made, a quote " +
+    "accepted), moves their card to the next step that waits for it, or " +
     "starts one on a pipeline whose first step does.",
-  onlyWith: ["memberships"],
-  trigger: {
-    type: "fieldChanged",
-    object: "memberships.membership",
-    field: "status",
-    to: "ended",
-  },
-  conditions: { field: "person", op: "is_not_null" },
+  trigger: { type: "signal" },
   rails: { debounceSeconds: 0 },
-  steps: [{ name: "move", label: "Move or start the person's card", ...MOVE }],
-  async run(event, step, ctx) {
-    const personId = personOf(event);
-    if (!personId) return { moved: [] };
-    return step.do("move", async () => ({
-      moved: await advance(ctx, personId, "membershipEnded", "Membership ended"),
-    }));
+  steps: [
+    {
+      name: "move",
+      label: "Move the person's card",
+      reads: [CARD, STEP, "pipelines.pipeline", "pipelines.move"],
+      writes: [{ object: CARD }],
+      calls: ["followUp.start", "followUp.stop", "journey.signals"],
+    },
+  ],
+  async run(event: AutomationEvent, step, ctx) {
+    const personId = text(event.record?.id);
+    const signal = text(event.signal?.id);
+    if (!personId || !signal) return { moved: [] };
+    return step.do("move", async () => {
+      // Read only when a step waits for this signal: most signals move nothing.
+      const waits = (await movesList(ctx)).some((move) => move.signals.includes(signal));
+      if (!waits) return { moved: [] };
+      return { moved: await advance(ctx, personId, signal, await signalWords(ctx, signal)) };
+    });
   },
 });
 
 export const pipelineAutomations = {
   cardAdded,
   cardMoved,
-  classBooked,
-  classAttended,
-  appointmentBooked,
-  membershipStarted,
-  passBought,
-  membershipEnded,
+  signalled,
 };

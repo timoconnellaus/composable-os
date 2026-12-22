@@ -79,10 +79,11 @@ The decisions and their reasons are ADR 1370's. This section says what is built 
   person's sources are a field the pack adds to `person`.
 - Tools: the board's read, a card's read, add an enquiry, move, look after, note, log a contact,
   save a pipeline with its steps, the starters, sources, the audience of a campaign.
-- Automations, each only with the pack it listens to: a booking made (a free trial, or any), a
-  booking attended (a free trial), an appointment booked, a membership or pass started, a
-  membership ended. Each moves the person's open card forward to the step that names it; on a
-  pipeline's first step it starts a card.
+- `pipelines.move`: what moves a card by itself, in the business's words, and the journey signals
+  of installed packs that count as it. `pipelines.template`: a pipeline to start from. Both are
+  made by a product's setup and kept by the business (amended 2026-12-22).
+- One automation on the `signal` trigger moves the person's open card forward to the next step
+  whose move names the signal; on a pipeline's first step it starts a card.
 - Screens: the board (Members → Pipelines), pipeline set-up with its Follow-ups tab and Sources
   (Member settings), Follow-ups sent and coming up, Campaigns.
 
@@ -180,6 +181,8 @@ Working in parallel).
 
 - **Step 6** — built — branch `timoconnellaus/gym-crm-build` — Offers by text: a form's yes/no question marked `offers` (always answered, once a form, never anonymous) is kept on the consent register with its words; staff record an answer on a card or with a new enquiry; `contact.offers` reads each person's answer and where it came from. A yes from accepted terms (`recordFromTerms`, how `terms`, migration 1951) is written only while the business's setting is on with the line from its terms, never over an answer already given, and counts only while the setting stays on. The offers answer from an address the host could not confirm as that person's is not kept
 
+- **Step 6a** — built — branch `timoconnellaus/gym-crm-build` — One pack for every product (ADR 1370 as amended 2026-12-22): what moves a card is a record (`pipelines.move`) naming journey signals, followed by one automation on the new `signal` trigger; `journey.signals` lists what installed packs declare; Bookings declares `appointmentBooked`. The pack ships no board, source or starter: the gym's are setup entries in `products/gym/setup.ts` (six moves, four pipelines to start from, six sources), and its words are `products/gym/product.ts`'s. A plan is marked marketing or not by a person (migration 1952). `apps/runner/test/pipelines-second-product.test.ts` sets up a second product with its own pack's signal and no change to the pack
+
 - **Step 7** — not built — needs: step 2, step 6 — Campaigns
 
 - **Step 8** — not built — needs: step 3, step 6 — Free trial booking
@@ -198,6 +201,12 @@ Working in parallel).
 - **An ending says whether it is Done or Dropped** in set-up: the mock-up drew no control for it
   and the host needs to know which (the `stages` behaviour's won and lost).
 - **"New cards go to" offers staff only**, not "the coach of their trial class".
+
+- **Amended 2026-12-22, one pack for every product.** A card's history now says what happened in
+  the declaring pack's words ("Class booked", not "Booked a class"). Set-up has a tab the
+  mock-ups did not draw, "What moves a card", and a step's follow-ups have a switch for whether
+  its texts are offers. A source or a pipeline to start from is removed or edited in the
+  settings lists, not on a drawn screen.
 
 ## Questions for the owner
 

@@ -5,8 +5,8 @@
 // The host holds each setting and applies it when a text is due (`followUp.settings.*`); only an
 // admin, and only a person, changes one.
 import {
-  OFFERS_QUESTION,
   type PipelinesHooks,
+  type PipelinesWords,
   refusalOf,
 } from "@composable-os/pack-pipelines/client";
 import { type ReactNode, useId, useState } from "react";
@@ -31,10 +31,12 @@ type Hooks = Pick<PipelinesHooks, "useFollowUpSettings" | "useUpdateFollowUpSett
 
 export function MessageSettings({
   pipelines,
+  words,
   back,
   tabs,
 }: {
   pipelines: Hooks;
+  words: PipelinesWords;
   back?: ReactNode;
   tabs?: ReactNode;
 }) {
@@ -119,12 +121,12 @@ export function MessageSettings({
             </section>
             <section className="grid gap-1" data-testid="offers-by-text">
               <h2 className="text-sm font-medium">Offers by text</h2>
-              <p className="text-sm">Forms and staff ask: “{OFFERS_QUESTION}”</p>
+              <p className="text-sm">Forms and staff ask: “{words.offersQuestion}”</p>
               <SettingSentence
                 control="switch"
                 before={
                   data.termsCount
-                    ? "Accepting the terms for a free trial or a membership counts as a yes."
+                    ? words.termsCount
                     : "Accepting the terms does not count as a yes."
                 }
                 hasSays

@@ -4,7 +4,7 @@
 import { createTestHost, type TestHostOptions } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import extension from "../index.ts";
-import { cardGroupKey, FOLLOW_UP_AFTER, STARTERS, stepPlanKey } from "../starters.ts";
+import { cardGroupKey, stepPlanKey } from "../starters.ts";
 import { quietFor } from "../tools.ts";
 
 type Row = { id: string } & Record<string, unknown>;
@@ -17,7 +17,7 @@ const STEPS: Row[] = [
     pipeline: "pip_1",
     position: 1,
     type: "open",
-    movesOn: "hand",
+    movesOn: null,
     quietDays: 2,
   },
   {
@@ -26,7 +26,7 @@ const STEPS: Row[] = [
     pipeline: "pip_1",
     position: 2,
     type: "open",
-    movesOn: "hand",
+    movesOn: null,
     quietDays: 5,
   },
   {
@@ -35,7 +35,7 @@ const STEPS: Row[] = [
     pipeline: "pip_1",
     position: 3,
     type: "open",
-    movesOn: "trialBooked",
+    movesOn: "mov_trialBooked",
     quietDays: 0,
   },
   {
@@ -44,7 +44,7 @@ const STEPS: Row[] = [
     pipeline: "pip_1",
     position: 4,
     type: "open",
-    movesOn: "trialAttended",
+    movesOn: "mov_trialAttended",
     quietDays: 3,
   },
   {
@@ -53,7 +53,7 @@ const STEPS: Row[] = [
     pipeline: "pip_1",
     position: 101,
     type: "won",
-    movesOn: "joined",
+    movesOn: "mov_joined",
     quietDays: 0,
   },
   {
@@ -62,7 +62,7 @@ const STEPS: Row[] = [
     pipeline: "pip_1",
     position: 102,
     type: "lost",
-    movesOn: "hand",
+    movesOn: null,
     quietDays: 0,
   },
 ];
@@ -74,7 +74,7 @@ const WIN_BACK: Row[] = [
     pipeline: "pip_2",
     position: 1,
     type: "open",
-    movesOn: "membershipEnded",
+    movesOn: "mov_membershipEnded",
     quietDays: 0,
   },
   {
@@ -83,10 +83,57 @@ const WIN_BACK: Row[] = [
     pipeline: "pip_2",
     position: 101,
     type: "won",
-    movesOn: "joined",
+    movesOn: "mov_joined",
     quietDays: 0,
   },
 ];
+// What moves a card, as a gym's setup makes them: the business's words and the signals behind.
+const MOVES: Row[] = [
+  {
+    id: "mov_trialBooked",
+    key: "trialBooked",
+    name: "when they book a free trial class",
+    signals: { items: ["bookings.booked"] },
+    position: 1,
+  },
+  {
+    id: "mov_trialAttended",
+    key: "trialAttended",
+    name: "when they come to their trial class",
+    signals: { items: ["bookings.attended"] },
+    position: 2,
+  },
+  {
+    id: "mov_appointmentBooked",
+    key: "appointmentBooked",
+    name: "when they book an appointment",
+    signals: { items: ["bookings.appointmentBooked"] },
+    position: 3,
+  },
+  {
+    id: "mov_joined",
+    key: "joined",
+    name: "when they start a membership or buy a pass",
+    signals: { items: ["memberships.started", "memberships.passStarted"] },
+    position: 4,
+  },
+  {
+    id: "mov_membershipEnded",
+    key: "membershipEnded",
+    name: "when their membership ends",
+    signals: { items: ["memberships.ended"] },
+    position: 5,
+  },
+];
+const SIGNAL_WORDS: Record<string, string> = {
+  "bookings.booked": "Class booked",
+  "bookings.attended": "Class attended",
+  "bookings.appointmentBooked": "Appointment booked",
+  "memberships.started": "Membership started",
+  "memberships.passStarted": "Pass started",
+  "memberships.ended": "Membership ended",
+  "quotes.accepted": "Quote accepted",
+};
 const SOURCES: Row[] = [
   { id: "src_walkin", name: "Walk-in", how: "staff", start: "stp_new", position: 1 },
   { id: "src_referral", name: "Referral", how: "staff", start: null, position: 2 },
@@ -109,9 +156,18 @@ function host(extra: Record<string, Row[]> = {}, people: Row[] = [NOAH]) {
       "pipelines.pipeline": [PIPELINE, WIN_BACK[0] as Row],
       "pipelines.step": [...STEPS, ...(WIN_BACK.slice(1) as Row[])],
       "pipelines.source": SOURCES,
+      "pipelines.move": MOVES,
       ...extra,
     },
     operations: {
+      "journey.signals": () => ({
+        items: Object.entries(SIGNAL_WORDS).map(([id, label]) => ({
+          id,
+          label,
+          description: null,
+          pack: id.split(".")[0],
+        })),
+      }),
       "followUp.start": (input) => {
         followUps.push({ operation: "start", input });
         return { started: 1 };
@@ -181,6 +237,13 @@ function host(extra: Record<string, Row[]> = {}, people: Row[] = [NOAH]) {
   return { test, followUps, activities };
 }
 
+/** Something a pack says happened to Noah, as the host tells the pack. */
+const happened = (h: ReturnType<typeof host>, signal: string, record = "rec_1") =>
+  h.test.runAutomation("signalled", {
+    record: { object: "person", id: "per_noah" },
+    signal: { id: signal, record: { object: `${signal.split(".")[0]}.thing`, id: record } },
+  });
+
 const cards = (h: ReturnType<typeof host>) => [
   ...(h.test.records.get("pipelines.card")?.values() ?? []),
 ];
@@ -193,15 +256,18 @@ describe("pipelines (test host)", () => {
     expect(test.manifest.objects.card?.stages).toMatchObject({ field: "step", status: "status" });
   });
 
-  it("ships starters whose follow-ups use only the offered delays", () => {
-    const delays = new Set<number>(FOLLOW_UP_AFTER.map((d) => d.minutes));
-    for (const starter of Object.values(STARTERS)) {
-      expect(starter.steps.length).toBeGreaterThan(0);
-      expect(starter.ends.length).toBeGreaterThan(0);
-      for (const step of starter.steps) {
-        for (const followUp of step.followUps ?? []) expect(delays.has(followUp.after)).toBe(true);
-      }
+  it("names no other pack: no object, signal or word of one kind of business", () => {
+    const { test } = host();
+    const text = JSON.stringify(test.manifest);
+    for (const word of ["bookings.", "memberships.", "trial", "gym", "class booked"]) {
+      expect(text.toLowerCase()).not.toContain(word);
     }
+    expect(Object.keys(test.manifest.automations ?? {})).toEqual([
+      "cardAdded",
+      "cardMoved",
+      "signalled",
+    ]);
+    expect(test.manifest.objects.source?.seed).toBeUndefined();
   });
 
   it("adds an enquiry for someone on file and starts the step's follow-ups", async () => {
@@ -383,7 +449,7 @@ describe("pipelines (test host)", () => {
     }>("pipelineSave", {
       name: "Online coaching",
       steps: [{ name: "Enquiry" }, { name: "Plan sent", quietDays: 3 }],
-      ends: [{ name: "Signed up", type: "won", movesOn: "joined" }, { name: "Not a fit" }],
+      ends: [{ name: "Signed up", type: "won", movesOn: "mov_joined" }, { name: "Not a fit" }],
     });
     expect(made.steps.map((s) => [s.name, s.type])).toEqual([
       ["Enquiry", "open"],
@@ -398,7 +464,7 @@ describe("pipelines (test host)", () => {
       name: "Online coaching",
       steps: [{ id: planSent?.id, name: "Plan sent", quietDays: 3 }],
       ends: [
-        { id: signedUp?.id, name: "Signed up", type: "won", movesOn: "joined" },
+        { id: signedUp?.id, name: "Signed up", type: "won", movesOn: "mov_joined" },
         { id: notAFit?.id, name: "Not a fit" },
       ],
     };
@@ -408,6 +474,32 @@ describe("pipelines (test host)", () => {
     await h.test.runTool("cardMove", { cardId: cards(h)[0]?.id, stepId: planSent?.id });
     const saved = await h.test.runTool<{ steps: { name: string }[] }>("pipelineSave", without);
     expect(saved.steps.map((s) => s.name)).toEqual(["Plan sent", "Signed up", "Not a fit"]);
+  });
+
+  it("removes a step by itself, never from under a card", async () => {
+    const h = host();
+    const made = await h.test.runTool<{ id: string; steps: { id: string; name: string }[] }>(
+      "pipelineSave",
+      {
+        name: "Repairs",
+        steps: [{ name: "Asked" }, { name: "Quoted" }],
+        ends: [{ name: "No go" }],
+      },
+    );
+    const [asked, quoted] = made.steps;
+    await h.test.runTool("cardAdd", { personId: "per_noah", stepId: asked?.id });
+    await expect(h.test.runTool("stepRemove", { stepId: asked?.id })).rejects.toThrow(
+      /Move the cards on Asked/,
+    );
+    expect(await h.test.runTool("stepRemove", { stepId: quoted?.id })).toEqual({ removed: true });
+    const after = await h.test.runTool<{ items: { id: string; steps: { name: string }[] }[] }>(
+      "pipelines",
+      {},
+    );
+    expect(after.items.find((p) => p.id === made.id)?.steps.map((s) => s.name)).toEqual([
+      "Asked",
+      "No go",
+    ]);
   });
 
   it("lists sources with where people start, and saves one", async () => {
@@ -496,7 +588,7 @@ describe("pipelines automations (test host)", () => {
           stepSince: "2026-12-01T00:00:00.000Z",
           followedStep: "stp_new:1",
           round: 1,
-          movedBy: "trialBooked",
+          movedBy: "itself",
         },
       ],
     });
@@ -520,103 +612,151 @@ describe("pipelines automations (test host)", () => {
   });
 
   it("a class booking moves a card forward to the trial step, never back", async () => {
-    const h = host({
-      "bookings.booking": [{ id: "bkg_1", person: "per_noah", state: "booked" }],
-    });
+    const h = host();
     const { cardId } = await h.test.runTool<{ cardId: string }>("cardAdd", {
       personId: "per_noah",
       pipelineId: "pip_1",
     });
-    const run = await h.test.runAutomation("classBooked", {
-      record: { object: "bookings.booking", id: "bkg_1" },
-    });
+    const run = await happened(h, "bookings.booked");
     expect(run.error).toBeNull();
     expect(run.undeclared).toEqual([]);
     expect(cards(h)[0]).toMatchObject({
       step: "stp_trial",
-      movedBy: "trialBooked",
-      movedWhy: "Booked a class",
+      movedBy: "itself",
+      movedWhy: "Class booked",
     });
     // Ticked off at the class: on to Came to trial.
-    h.test.records
-      .get("bookings.booking")
-      ?.set("bkg_1", { id: "bkg_1", person: "per_noah", state: "attended" });
-    await h.test.runAutomation("classAttended", {
-      record: { object: "bookings.booking", id: "bkg_1" },
-    });
-    expect(cards(h)[0]).toMatchObject({ step: "stp_came", movedBy: "trialAttended" });
+    await happened(h, "bookings.attended");
+    expect(cards(h)[0]).toMatchObject({ step: "stp_came", movedWhy: "Class attended" });
     // A second booking does not take the card back to Trial booked.
-    h.test.records
-      .get("bookings.booking")
-      ?.set("bkg_2", { id: "bkg_2", person: "per_noah", state: "booked" });
-    await h.test.runAutomation("classBooked", {
-      record: { object: "bookings.booking", id: "bkg_2" },
-    });
+    await happened(h, "bookings.booked", "rec_2");
     expect(cards(h)[0]).toMatchObject({ id: cardId, step: "stp_came" });
   });
 
   it("a booking starts no card for someone with none", async () => {
-    const h = host({
-      "bookings.booking": [{ id: "bkg_1", person: "per_noah", state: "booked" }],
-    });
-    await h.test.runAutomation("classBooked", {
-      record: { object: "bookings.booking", id: "bkg_1" },
-    });
+    const h = host();
+    await happened(h, "bookings.booked");
     expect(cards(h)).toHaveLength(0);
   });
 
   it("a membership ends the enquiry as Joined, and its ending starts a win-back card", async () => {
-    const h = host({
-      "memberships.membership": [{ id: "mem_1", person: "per_noah", status: "active" }],
-    });
+    const h = host();
     await h.test.runTool("cardAdd", { personId: "per_noah", pipelineId: "pip_1" });
-    const joined = await h.test.runAutomation("membershipStarted", {
-      record: { object: "memberships.membership", id: "mem_1" },
-    });
+    const joined = await happened(h, "memberships.started");
     expect(joined.error).toBeNull();
     expect(joined.undeclared).toEqual([]);
     expect(cards(h)).toHaveLength(1);
-    expect(cards(h)[0]).toMatchObject({ step: "stp_joined", status: "won", movedBy: "joined" });
+    expect(cards(h)[0]).toMatchObject({ step: "stp_joined", status: "won", movedBy: "itself" });
     expect(h.followUps.at(-1)).toMatchObject({ operation: "stop" });
 
-    const ended = await h.test.runAutomation("membershipEnded", {
-      record: { object: "memberships.membership", id: "mem_1" },
-      change: { action: "updated", diff: { status: { before: "active", after: "ended" } } },
-    });
+    const ended = await happened(h, "memberships.ended");
     expect(ended.error).toBeNull();
     expect(ended.undeclared).toEqual([]);
     const winBack = cards(h).find((c) => c.pipeline === "pip_2");
-    expect(winBack).toMatchObject({ step: "stp_ended", movedBy: "membershipEnded", round: 1 });
+    expect(winBack).toMatchObject({ step: "stp_ended", movedWhy: "Membership ended", round: 1 });
     // The enquiry that ended as Joined stays ended.
     expect(cards(h).find((c) => c.pipeline === "pip_1")).toMatchObject({ step: "stp_joined" });
   });
 
   it("a pass and an appointment move a card too", async () => {
-    const h = host({
-      "memberships.pass": [{ id: "pas_1", person: "per_noah", status: "active" }],
-      "bookings.appointment": [{ id: "apt_1", person: "per_noah", state: "booked" }],
-    });
+    const h = host();
     await h.test.runTool("pipelineSave", {
       id: "pip_2",
       name: "Win back",
       steps: [
-        { id: "stp_ended", name: "Membership ended", movesOn: "membershipEnded" },
-        { name: "Call booked", movesOn: "appointmentBooked" },
+        { id: "stp_ended", name: "Membership ended", movesOn: "mov_membershipEnded" },
+        { name: "Call booked", movesOn: "mov_appointmentBooked" },
       ],
-      ends: [{ id: "stp_back", name: "Back", type: "won", movesOn: "joined" }],
+      ends: [{ id: "stp_back", name: "Back", type: "won", movesOn: "mov_joined" }],
     });
     await h.test.runTool("cardAdd", { personId: "per_noah", pipelineId: "pip_2" });
-    const booked = await h.test.runAutomation("appointmentBooked", {
-      record: { object: "bookings.appointment", id: "apt_1" },
-    });
+    const booked = await happened(h, "bookings.appointmentBooked");
     expect(booked.error).toBeNull();
     expect(booked.undeclared).toEqual([]);
-    expect(cards(h)[0]).toMatchObject({ movedBy: "appointmentBooked" });
-    const pass = await h.test.runAutomation("passBought", {
-      record: { object: "memberships.pass", id: "pas_1" },
-    });
+    expect(cards(h)[0]).toMatchObject({ movedWhy: "Appointment booked" });
+    const pass = await happened(h, "memberships.passStarted");
     expect(pass.error).toBeNull();
     expect(pass.undeclared).toEqual([]);
     expect(cards(h)[0]).toMatchObject({ step: "stp_back", status: "won" });
+  });
+
+  it("a business adds what moves a card from a signal another pack declares, and removes it", async () => {
+    const h = host();
+    // Nothing waits for a quote yet: the signal moves nothing.
+    await h.test.runTool("cardAdd", { personId: "per_noah", pipelineId: "pip_1" });
+    await happened(h, "quotes.accepted");
+    expect(cards(h)[0]).toMatchObject({ step: "stp_new" });
+    const made = await h.test.runTool<{ id: string }>("moveSave", {
+      name: "when they accept a quote",
+      signals: ["quotes.accepted"],
+    });
+    await expect(
+      h.test.runTool("moveSave", { name: "x", signals: ["Not A Signal"] }),
+    ).rejects.toThrow();
+    const pipeline = await h.test.runTool<{ steps: { id: string; name: string }[] }>(
+      "pipelineSave",
+      {
+        name: "Quotes",
+        steps: [{ name: "Quote sent" }, { name: "Accepted", movesOn: made.id }],
+        ends: [{ name: "Lost" }],
+      },
+    );
+    await h.test.runTool("cardAdd", { personId: "per_noah", stepId: pipeline.steps[0]?.id });
+    const run = await happened(h, "quotes.accepted");
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    expect(cards(h).find((c) => c.step === pipeline.steps[1]?.id)).toMatchObject({
+      movedBy: "itself",
+      movedWhy: "Quote accepted",
+    });
+    const listed = await h.test.runTool<{ items: { name: string; signals: string[] }[] }>(
+      "moves",
+      {},
+    );
+    expect(listed.items.at(-1)).toMatchObject({
+      name: "when they accept a quote",
+      signals: ["quotes.accepted"],
+    });
+    // In use by a step: not removed until the step names another.
+    await expect(h.test.runTool("moveRemove", { id: made.id })).rejects.toThrow(/Accepted uses it/);
+    await h.test.runTool("pipelineSave", {
+      id: (pipeline as unknown as { id: string }).id,
+      name: "Quotes",
+      steps: pipeline.steps.slice(0, 2).map((s) => ({ id: s.id, name: s.name })),
+      ends: [{ id: pipeline.steps[2]?.id, name: "Lost" }],
+    });
+    expect(await h.test.runTool("moveRemove", { id: made.id })).toEqual({ removed: true });
+  });
+
+  it("lists the templates a product's setup made, for a pipeline to start from", async () => {
+    const h = host({
+      "pipelines.template": [
+        {
+          id: "tpl_1",
+          name: "Quotes",
+          position: 1,
+          outline: {
+            steps: [
+              {
+                name: "Quote sent",
+                ownMatter: true,
+                followUps: [{ after: 2880, kind: "text", words: "Did you get our quote?" }],
+              },
+              { name: "Accepted", move: "quoteAccepted" },
+            ],
+            ends: [{ name: "Lost", type: "lost" }],
+          },
+        },
+      ],
+    });
+    const list = await h.test.runTool<{ items: unknown[] }>("templates", {});
+    expect(list.items).toMatchObject([
+      {
+        id: "tpl_1",
+        name: "Quotes",
+        steps: [{ name: "Quote sent", ownMatter: true }, { move: "quoteAccepted" }],
+        ends: [{ name: "Lost", type: "lost" }],
+      },
+    ]);
   });
 });

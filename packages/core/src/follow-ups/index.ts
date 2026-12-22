@@ -70,6 +70,11 @@ export interface FollowUpPlan {
   items: FollowUpItem[];
   /** A reply from the person stops what is left of this step's follow-ups. */
   stopOnReply: boolean;
+  /**
+   * Its texts after the first are offers, which need the person's yes to offers by text (the
+   * default). False: they are about the person's own enquiry, quote or job, and need no yes.
+   */
+  marketing: boolean;
   updatedAt: string | null;
 }
 
@@ -79,12 +84,13 @@ export async function loadFollowUpPlan(db: Db, key: string): Promise<FollowUpPla
     .selectAll()
     .where("key", "=", key)
     .executeTakeFirst();
-  if (!row) return { key, items: [], stopOnReply: true, updatedAt: null };
+  if (!row) return { key, items: [], stopOnReply: true, marketing: true, updatedAt: null };
   const parsed = z.array(followUpItemSchema).safeParse(jsonColumn(row.items));
   return {
     key,
     items: parsed.success ? parsed.data : [],
     stopOnReply: Number(row.stop_on_reply) === 1,
+    marketing: Number(row.marketing) !== 0,
     updatedAt: row.updated_at,
   };
 }
@@ -244,7 +250,9 @@ export async function startFollowUps(
         about: input.about?.slice(0, 200) ?? null,
         record_object: input.record?.object ?? null,
         record_id: input.record?.id ?? null,
-        answers: item.id === answering ? 1 : 0,
+        // No yes is needed by the text that answers the enquiry, nor by any text of a step a
+        // person marked as about the person's own matter.
+        answers: item.id === answering || !plan.marketing ? 1 : 0,
         stop_on_reply: plan.stopOnReply ? 1 : 0,
         due_at: new Date(at + item.after * MINUTE_MS).toISOString(),
         status: "due" as const,

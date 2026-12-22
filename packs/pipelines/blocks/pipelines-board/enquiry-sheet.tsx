@@ -3,9 +3,9 @@
 // (`x.pipelines.cardAdd`); when it may be, the people it may be are shown and staff choose.
 import {
   type NewEnquiry,
-  OFFERS_QUESTION,
   offersRecord,
   type PipelinesHooks,
+  type PipelinesWords,
   possibleDuplicates,
   refusalOf,
 } from "@composable-os/pack-pipelines/client";
@@ -46,12 +46,14 @@ function Asked({
 }
 
 export function EnquirySheet({
+  words,
   pipelines,
   pipelineId,
   firstStep,
   onClose,
   onAdded,
 }: {
+  words: PipelinesWords;
   pipelines: Hooks;
   pipelineId: string;
   /** The step a new enquiry starts on, for the button. */
@@ -108,7 +110,10 @@ export function EnquirySheet({
     try {
       const done = await add.mutateAsync(input);
       // The card is added either way; an answer that could not be kept is asked again on the card.
-      if (offers) await record.mutateAsync(offersRecord(done.personId, offers)).catch(() => null);
+      if (offers)
+        await record
+          .mutateAsync(offersRecord(done.personId, offers, words.offersQuestion))
+          .catch(() => null);
       const who = "personId" in as ? (maybe.find((p) => p.id === as.personId)?.name ?? name) : name;
       onAdded(
         done.cardCreated
@@ -125,7 +130,7 @@ export function EnquirySheet({
       setRefused(
         refusal?.code === "invalid_input" && refusal.message
           ? refusal.message
-          : "The enquiry could not be added. Try again soon.",
+          : words.newCardFailed,
       );
     }
   }
@@ -134,7 +139,7 @@ export function EnquirySheet({
     <ItemSheet
       open
       onOpenChange={(open) => !open && onClose()}
-      title="New enquiry"
+      title={words.newCard}
       footer={
         maybe.length ? undefined : (
           <>
@@ -223,7 +228,7 @@ export function EnquirySheet({
               autoComplete="off"
             />
           </Asked>
-          <Asked label={`Ask: “${OFFERS_QUESTION}”`} need="optional">
+          <Asked label={`Ask: “${words.offersQuestion}”`} need="optional">
             <ToggleGroup
               type="single"
               variant="outline"

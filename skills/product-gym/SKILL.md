@@ -55,8 +55,10 @@ definition; nothing is redefined here.
 | freeze | pause | [Pause](../../CONTEXT.md) |
 | cancelled by the gym | a class cancelled by staff with a reason | [Cancelled by the gym](../../CONTEXT.md) |
 
-`words` in `product.ts` is empty today. The gym's words are the menu labels (for example
-"Timetable", "Weekly classes", "Everyone").
+`words` in `product.ts` holds the gym's words for what a pack names neutrally, by
+`<pack>.<key>`: for Pipelines, the offers question ("Want free trials and offers by text?"), the
+line about terms and the hint for an ending's name. A pack's screen is given its own. The rest of
+the gym's words are the menu labels (for example "Timetable", "Weekly classes", "Everyone").
 
 ## Screens
 
@@ -165,6 +167,13 @@ The reasons are written elsewhere; read them, do not copy them here.
 ## Where things live
 
 - `products/gym/product.ts`: packs, menu, words, theme.
+- `products/gym/setup.ts` also holds what a gym's Pipelines start from (ADR 1370 as amended
+  2026-12-22): six moves (what moves a card, each naming Bookings' or Memberships' journey
+  signals), four pipelines to start from (Enquiries, Online coaching, Win back, Member check-in)
+  with their follow-ups, and six sources. They are ordinary records the gym changes or removes
+  in Pipeline settings; each is an `upgrade` entry with a `find`, so a gym already running gets
+  them once and one it already has is left alone. The Pipelines pack itself names nothing of a
+  gym's.
 - `products/gym/setup.ts`: the set-up records every gym starts with (safety and front-desk
   sections, two help topics, the News category), and one upgrade for gyms already running:
   `equipment:location-from-place`, which carries each item's old free-text place into its

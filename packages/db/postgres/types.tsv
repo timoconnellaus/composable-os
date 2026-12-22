@@ -3105,6 +3105,7 @@ core_text_message	updated_at	-	timestamptz	judgment	migration 1890 (stage 98 ste
 core_follow_up_plan	key	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
 core_follow_up_plan	items	-	jsonb	judgment	migration 1950 (stage 103 step 2): no SQLite column
 core_follow_up_plan	stop_on_reply	-	bigint	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up_plan	marketing	-	bigint	judgment	migration 1952 (stage 103): no SQLite column
 core_follow_up_plan	updated_at	-	timestamptz	judgment	migration 1950 (stage 103 step 2): no SQLite column
 core_follow_up_plan	updated_by	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
 core_follow_up	seq	-	bigint identity	judgment	migration 1950 (stage 103 step 2): no SQLite column

@@ -6,10 +6,10 @@ import {
   type CardDetail,
   daysWords,
   type FollowUp,
-  OFFERS_QUESTION,
   type OffersAnswer,
   offersRecord,
   type PipelinesHooks,
+  type PipelinesWords,
   type StaffUser,
 } from "@composable-os/pack-pipelines/client";
 import { ArrowLeftIcon } from "lucide-react";
@@ -124,6 +124,7 @@ function ComingUp({
 }
 
 export function CardSheet({
+  words,
   pipelines,
   texts,
   links,
@@ -133,6 +134,7 @@ export function CardSheet({
   onChanged,
   onMoved,
 }: {
+  words: PipelinesWords;
   pipelines: Hooks;
   texts: TextsHooks;
   links?: ScreenLinks | undefined;
@@ -200,7 +202,7 @@ export function CardSheet({
     setAsking(false);
     if (!personId) return;
     void run(async () => {
-      await record.mutateAsync(offersRecord(personId, value));
+      await record.mutateAsync(offersRecord(personId, value, words.offersQuestion));
       await offers.refetch?.();
     }, "The answer could not be saved. Try again soon.");
   };
@@ -509,7 +511,7 @@ export function CardSheet({
           <DialogHeader>
             <DialogTitle>Offers by text</DialogTitle>
             <DialogDescription>
-              Ask {first}: “{OFFERS_QUESTION}”
+              Ask {first}: “{words.offersQuestion}”
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

@@ -4,6 +4,7 @@ import type {
   BoardCard,
   BoardStep,
   FollowUpPlan,
+  Move,
   PipelineSummary,
   StaffUser,
 } from "@composable-os/pack-pipelines/client";
@@ -17,17 +18,17 @@ const step = (
   name: string,
   position: number,
   quietDays = 0,
-  movesOn: BoardStep["movesOn"] = "hand",
+  movesOn: BoardStep["movesOn"] = null,
   type: BoardStep["type"] = "open",
 ): BoardStep => ({ id, name, type, position, movesOn, quietDays });
 
 export const steps: BoardStep[] = [
   step("stp_new", "New", 1, 2),
   step("stp_contacted", "Contacted", 2, 5),
-  step("stp_trial", "Trial booked", 3, 0, "trialBooked"),
-  step("stp_came", "Came to trial", 4, 3, "trialAttended"),
-  step("stp_joined", "Joined", 1, 0, "joined", "won"),
-  step("stp_notnow", "Not now", 2, 0, "hand", "lost"),
+  step("stp_trial", "Trial booked", 3, 0, "mov_trialBooked"),
+  step("stp_came", "Came to trial", 4, 3, "mov_trialAttended"),
+  step("stp_joined", "Joined", 1, 0, "mov_joined", "won"),
+  step("stp_notnow", "Not now", 2, 0, null, "lost"),
 ];
 
 export const staff: StaffUser[] = [
@@ -103,20 +104,20 @@ export const cards: BoardCard[] = [
     quietDays: 5,
   }),
   card("Priya Raman", "stp_trial", "Website form", 1, "usr_ravi", null, {
-    movedBy: "trialBooked",
+    movedBy: "itself",
     movedWhy: "Booked Strength Basics",
   }),
   card("Ben Ashworth", "stp_trial", "Walk-in", 2, "usr_tess", null, {
-    movedBy: "trialBooked",
+    movedBy: "itself",
     movedWhy: "Booked Barbell Beginners",
   }),
   card("Aroha Ngata", "stp_came", "Phone call", 2, "usr_tess", null, {
-    movedBy: "trialAttended",
+    movedBy: "itself",
     movedWhy: "Came to Barbell Beginners",
   }),
   card("Kirra Thompson", "stp_came", "Referral", 1, "usr_ravi", "Asked about twice a week"),
   card("Mei-Ling Zhou", "stp_joined", "Phone call", 1, "usr_sam", null, {
-    movedBy: "joined",
+    movedBy: "itself",
     movedWhy: "Bought a 10-class pass",
   }),
   card("Oscar Lindqvist", "stp_notnow", "Walk-in", 5, "usr_sam", "Moving away in January"),
@@ -140,6 +141,7 @@ export const pipelinesList: PipelineSummary[] = [
 export const newStepPlan: FollowUpPlan = {
   key: "pipelines.step:stp_new",
   stopOnReply: true,
+  marketing: true,
   updatedAt: NOW_ISO,
   items: [
     {
@@ -157,4 +159,33 @@ export const newStepPlan: FollowUpPlan = {
       words: "Hi {first name}, your first class with us is free. Reply here to book it.",
     },
   ],
+};
+
+/** What moves a card, as the gym's setup makes them. */
+export const moves: Move[] = [
+  {
+    id: "mov_trialBooked",
+    key: "trialBooked",
+    name: "when they book a free trial class",
+    signals: ["bookings.booked"],
+  },
+  {
+    id: "mov_trialAttended",
+    key: "trialAttended",
+    name: "when they come to their trial class",
+    signals: ["bookings.attended"],
+  },
+  {
+    id: "mov_joined",
+    key: "joined",
+    name: "when they start a membership or buy a pass",
+    signals: ["memberships.started", "memberships.passStarted"],
+  },
+];
+
+/** The gym's own words for the pack's screens, as the host hands them over. */
+export const gymWords = {
+  "pipelines.offersQuestion": "Want free trials and offers by text?",
+  "pipelines.termsCount": "Accepting the terms for a free trial or a membership counts as a yes.",
+  "pipelines.endingHint": "Joined, Not now",
 };

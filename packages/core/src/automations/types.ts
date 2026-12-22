@@ -94,6 +94,8 @@ export interface RecordEventChange {
   action: RecordEventType;
   /** Updates: changed fields only, before → after (values capped to keep messages small). */
   diff?: FieldDiff;
+  /** The journey signals this change was (ADR 0802), each with its Person: `signal` triggers. */
+  signals?: { id: string; person: string }[];
 }
 
 /** One operation's committed record changes (a chunk of them, for bulk operations). */
@@ -212,6 +214,8 @@ export interface RunCandidate {
     connectionId: string | null;
     payload: unknown;
   };
+  /** signal triggers: which signal, and the record that made it (`AutomationEvent.signal`). */
+  signal?: { id: string; record: { object: string; id: string } };
   /** Delay before the run starts (debounce), seconds. */
   delaySeconds?: number;
 }

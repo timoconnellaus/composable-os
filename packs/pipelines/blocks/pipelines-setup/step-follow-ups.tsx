@@ -14,6 +14,7 @@ import {
   FOLLOW_UP_AFTER,
   type FollowUpItem,
   type PipelinesHooks,
+  type PipelinesWords,
   QUIET_DAYS,
   refusalOf,
   type StaffUser,
@@ -22,6 +23,16 @@ import {
 } from "@composable-os/pack-pipelines/client";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "../ui-alert-dialog/alert-dialog.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, FieldNeed } from "../ui-field/field.tsx";
@@ -57,11 +68,17 @@ const quietWords = (days: number) =>
         ? "2 weeks"
         : `${days} ${days === 1 ? "day" : "days"}`;
 
-/** Who a text goes to, by whether it answers the enquiry. */
-const whoGetsIt = (item: Pick<FollowUpItem, "kind" | "after">) =>
-  item.kind === "text" && item.after === 0
-    ? "For a new enquiry that starts here it goes without a yes to offers by text"
-    : "Only to people who said yes to offers by text";
+/** Who a text goes to: by whether the step's texts are offers, and whether it is the first. */
+const whoGetsIt = (
+  item: Pick<FollowUpItem, "kind" | "after">,
+  offers: boolean,
+  words: PipelinesWords,
+) =>
+  !offers
+    ? "It goes without a yes to offers by text"
+    : item.kind === "text" && item.after === 0
+      ? words.firstText
+      : "Only to people who said yes to offers by text";
 
 function FollowUpSheet({
   pipelines,
@@ -69,11 +86,16 @@ function FollowUpSheet({
   step,
   staff,
   saving,
+  offers,
+  words: packWords,
   onClose,
   onAdd,
 }: {
   pipelines: Hooks;
   texts: TextsHooks;
+  /** The step's texts are offers, which need a yes. */
+  offers: boolean;
+  words: PipelinesWords;
   step: string;
   staff: StaffUser[];
   saving: boolean;
@@ -185,7 +207,7 @@ function FollowUpSheet({
             />
           </Field>
           <p className="text-[0.8125rem] text-muted-foreground" data-testid="who-gets-it">
-            {whoGetsIt({ kind, after: minutes })}.
+            {whoGetsIt({ kind, after: minutes }, offers, packWords)}.
           </p>
           {preview.data && (
             <section className="grid gap-2">
@@ -255,10 +277,12 @@ export function StepFollowUps({
   steps,
   ends,
   staff,
+  words,
   onQuietDays,
 }: {
   pipelines: Hooks;
   texts: TextsHooks;
+  words: PipelinesWords;
   steps: Step[];
   ends: string[];
   staff: StaffUser[];
@@ -271,6 +295,7 @@ export function StepFollowUps({
   const plan = pipelines.useFollowUpPlan(key);
   const save = pipelines.useSaveFollowUpPlan();
   const [adding, setAdding] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
 
   if (!step?.id || !key) return null;
@@ -278,11 +303,17 @@ export function StepFollowUps({
   const items = [...(plan.data?.items ?? [])].sort((a, b) => a.after - b.after);
   const names = new Map(staff.map((u) => [u.id, u.name ?? ""]));
 
-  async function write(next: FollowUpItem[], stopOnReply: boolean) {
+  async function write(next: FollowUpItem[], stopOnReply: boolean, marketing?: boolean) {
     if (!key) return false;
     setRefused(null);
     try {
-      await save.mutateAsync({ key, items: next, stopOnReply });
+      // What the texts are is left as the step has it unless the person just changed it.
+      await save.mutateAsync({
+        key,
+        items: next,
+        stopOnReply,
+        ...(marketing === undefined ? {} : { marketing }),
+      });
       await plan.refetch?.();
       return true;
     } catch (error) {
@@ -298,6 +329,7 @@ export function StepFollowUps({
     }
   }
   const stopOnReply = plan.data?.stopOnReply ?? true;
+  const offers = plan.data?.marketing ?? true;
 
   return (
     <div className="grid gap-6 p-4 sm:p-6 md:grid-cols-[14rem_minmax(0,1fr)]">
@@ -344,7 +376,7 @@ export function StepFollowUps({
                               ? names.get(item.assigneeId) || "a staff member"
                               : "whoever looks after the card"
                           }`
-                        : `Text. ${whoGetsIt(item)}`}
+                        : `Text. ${whoGetsIt(item, offers, words)}`}
                     </span>
                   </div>
                   <Button
@@ -372,6 +404,24 @@ export function StepFollowUps({
             </Button>
           </div>
           {refused && <FieldError>{refused}</FieldError>}
+        </section>
+        <section className="grid gap-1" data-testid="texts-are">
+          <h2 className="text-sm font-medium">These texts</h2>
+          <SettingSentence
+            control="switch"
+            before={
+              offers
+                ? "Texts after the first are offers. They go only to people who said yes."
+                : "These texts are about the person's own enquiry, quote or job. They need no yes."
+            }
+            switchProps={{
+              checked: offers,
+              disabled: save.isPending || plan.isPending,
+              "aria-label": "These texts are offers",
+              onCheckedChange: (on: boolean) =>
+                on ? void write(plan.data?.items ?? [], stopOnReply, true) : setAsking(true),
+            }}
+          />
         </section>
         <section className="grid gap-1">
           <h2 className="text-sm font-medium">These stop when</h2>
@@ -424,6 +474,8 @@ export function StepFollowUps({
           texts={texts}
           step={step.name}
           staff={staff}
+          offers={offers}
+          words={words}
           saving={save.isPending}
           onClose={() => setAdding(false)}
           onAdd={async (item) => {
@@ -434,6 +486,29 @@ export function StepFollowUps({
           }}
         />
       )}
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>These texts are not offers?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Every text on {step.name} will go without a yes to offers by text. Say so only if none
+              of them sells anything: a text that does, sent to someone who has not said yes, can
+              break spam law.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep as offers</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setAsking(false);
+                void write(plan.data?.items ?? [], stopOnReply, false);
+              }}
+            >
+              They are not offers
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

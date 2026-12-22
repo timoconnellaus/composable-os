@@ -12,7 +12,7 @@
   "composableOs": {
     "optional": true,
     "label": "Pipelines",
-    "description": "Boards a business names itself, with a card for each person that moves by hand, by a booking or by a check-in, the sources people arrive from, and follow-ups on each step."
+    "description": "Boards a business names itself, with a card for each person that moves by hand or when something another pack names happens to them, the sources people arrive from, and follow-ups on each step."
   },
   "scripts": {
     "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json",

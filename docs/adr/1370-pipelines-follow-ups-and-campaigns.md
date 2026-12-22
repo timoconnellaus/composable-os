@@ -136,3 +136,39 @@ hang off a step, a mark on a card nobody has spoken to, campaigns, and a yes to 
   gives people who get one answering text and nothing after.
 - Whether accepted terms are consent to marketing texts is not settled here; the setting ships
   off and says so.
+
+## Amended 2026-12-22: one Pipelines pack, set up by each product
+
+The owner decided the same day that every product uses this one pack, each set up its own way,
+and that what a product ships is a starting point a business changes, never a lock. Decisions 3
+and 15 are amended; the consent rules of decisions 9 to 12 are unchanged.
+
+- **What moves a card is a record, not a fixed list (amends decision 3).** A step's `movesOn` is
+  a relation to `pipelines.move`: a name in the business's words and the journey signals
+  ([ADR 0802](0802-journey-signals-declared-by-shipped-packs-recorded-in-the-write.md)) that count as it. The pack names no other pack. A pack
+  that wants its events to move cards declares a journey signal (Bookings gains
+  `appointmentBooked`); a business adds, changes and removes moves in Pipeline settings. The
+  three rules that bound a move (forward only, a first step starts a card, an ended card comes
+  back only to a first step) stay in the pack's code and name no board, step or signal.
+- **A signal starts an automation.** An automation's trigger may be `{ type: "signal" }`
+  (optionally only some signals): it runs once per signal the host recorded in a write, with the
+  Person as its record and the signal's id and record on the event. It needs `person` among what
+  it reads. The pack's six automations for Bookings and Memberships are one, `signalled`.
+  `journey.signals` (read) lists what the installed packs declare, for the screen that picks them.
+- **A product's starting boards are its setup (amends decision 15).** The pack ships no pipeline,
+  source, move or starter. A product's setup entries make them as ordinary records
+  (`pipelines.move`, `pipelines.template`, `pipelines.source`, and a pipeline with its steps where
+  a product wants a board from the first day). Setup makes each once; a business that changes or
+  removes one keeps its change. A template carries a pipeline's outline and its follow-ups; the
+  follow-ups are saved when a person makes a pipeline from it, since only a person saves a plan
+  (decision 6).
+- **A product's words.** The pack's screens say "Pipelines", "New enquiry", the offers question
+  and the line about terms in neutral words (`packs/pipelines/words.ts`); a product replaces any
+  of them in its `words` under `pipelines.<key>`. `screens.mine` returns the product's words and
+  the staff app gives a pack's screen the ones under its own id.
+- **A step's texts are marketing unless a person says they are not.** `core_follow_up_plan`
+  gains `marketing` (migration 1952), true unless a person saving the plan sets it false. The
+  first text answering an enquiry needs no yes, as before. On a plan marked not marketing the
+  later texts need no yes either ("Did you get our quote?"); a STOP, a blocked number and the
+  weekly limit still hold. Only a person saves a plan, so only a person sets the mark; setup, an
+  assistant and pack code cannot. The screen asks before it is switched off.

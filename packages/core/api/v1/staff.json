@@ -47734,6 +47734,10 @@
             "type": "boolean",
             "description": "A reply from the person stops what is left"
           },
+          "marketing": {
+            "type": "boolean",
+            "description": "True: texts after the first are offers and need the person's yes. False: they are about the person's own enquiry, quote or job"
+          },
           "updatedAt": {
             "type": [
               "string",
@@ -47745,6 +47749,7 @@
           "key",
           "items",
           "stopOnReply",
+          "marketing",
           "updatedAt"
         ],
         "additionalProperties": false
@@ -47753,7 +47758,7 @@
     },
     {
       "name": "followUp.plan.save",
-      "description": "Saves the follow-ups of one step as a whole: at most eight, each a text or a task, due at once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may hold {first name}, {business name} and {my first name}; the host adds the business's name first and the stop line last, and it must fit two texts. Cards already on the step keep what was lined up for them. Admins only, and only a person: these words go out with nobody pressing Send.",
+      "description": "Saves the follow-ups of one step as a whole: at most eight, each a text or a task, due at once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may hold {first name}, {business name} and {my first name}; the host adds the business's name first and the stop line last, and it must fit two texts. Cards already on the step keep what was lined up for them. `marketing` (true unless a person says otherwise): every text after the one that answers the enquiry is an offer and needs the person's yes to offers by text; false says the step's texts are about the person's own enquiry, quote or job, which need no yes (a STOP still stops them). Admins only, and only a person: these words go out with nobody pressing Send, and which texts are marketing is a legal matter.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -47821,6 +47826,9 @@
           },
           "stopOnReply": {
             "default": true,
+            "type": "boolean"
+          },
+          "marketing": {
             "type": "boolean"
           }
         },
@@ -47891,6 +47899,10 @@
             "type": "boolean",
             "description": "A reply from the person stops what is left"
           },
+          "marketing": {
+            "type": "boolean",
+            "description": "True: texts after the first are offers and need the person's yes. False: they are about the person's own enquiry, quote or job"
+          },
           "updatedAt": {
             "type": [
               "string",
@@ -47902,6 +47914,7 @@
           "key",
           "items",
           "stopOnReply",
+          "marketing",
           "updatedAt"
         ],
         "additionalProperties": false
@@ -58272,6 +58285,7 @@
         "journey.log",
         "journey.preview",
         "journey.settings",
+        "journey.signals",
         "journey.version"
       ]
     },
@@ -58819,6 +58833,7 @@
         "journey.log",
         "journey.preview",
         "journey.settings",
+        "journey.signals",
         "journey.version"
       ]
     },
@@ -58918,6 +58933,7 @@
         "journey.log",
         "journey.preview",
         "journey.settings",
+        "journey.signals",
         "journey.version"
       ]
     },
@@ -59374,6 +59390,7 @@
         "journey.log",
         "journey.preview",
         "journey.settings",
+        "journey.signals",
         "journey.version"
       ]
     },
@@ -59648,6 +59665,7 @@
         "journey.log",
         "journey.preview",
         "journey.settings",
+        "journey.signals",
         "journey.version"
       ]
     },
@@ -59992,6 +60010,7 @@
         "journey.log",
         "journey.preview",
         "journey.settings",
+        "journey.signals",
         "journey.version"
       ]
     },
@@ -60046,6 +60065,7 @@
         "journey.log",
         "journey.preview",
         "journey.settings",
+        "journey.signals",
         "journey.version"
       ]
     },
@@ -60196,8 +60216,64 @@
         "journey.log",
         "journey.preview",
         "journey.settings",
+        "journey.signals",
         "journey.version"
       ]
+    },
+    {
+      "name": "journey.signals",
+      "description": "What installed packs say can happen to a person (their journey signals: “Class booked”, “Membership started”, “Quote accepted”): each one's id (<pack>.<name>), its words and the pack that declares it. What a journey starts on and what moves a card on a board are chosen from these. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pack": {
+                  "type": "string",
+                  "description": "The pack's name"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "description",
+                "pack"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "journey.stop",
@@ -60255,6 +60331,7 @@
         "journey.log",
         "journey.preview",
         "journey.settings",
+        "journey.signals",
         "journey.version"
       ]
     },
@@ -60809,6 +60886,7 @@
         "journey.log",
         "journey.preview",
         "journey.settings",
+        "journey.signals",
         "journey.version"
       ]
     },
@@ -93800,6 +93878,31 @@
                       "event"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "signal"
+                      },
+                      "signals": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*\\.[a-z][a-zA-Z0-9]{0,39}$"
+                        }
+                      },
+                      "includeBulk": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "additionalProperties": false
                   }
                 ],
                 "description": "schedule { cron } in the workspace timezone, record { object, on }, fieldChanged, dateRelative or syncEvent { event } (for example email.received)"
@@ -94578,6 +94681,31 @@
                     "required": [
                       "type",
                       "event"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "signal"
+                      },
+                      "signals": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*\\.[a-z][a-zA-Z0-9]{0,39}$"
+                        }
+                      },
+                      "includeBulk": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "type"
                     ],
                     "additionalProperties": false
                   }
@@ -95431,6 +95559,31 @@
                     "required": [
                       "type",
                       "event"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "signal"
+                      },
+                      "signals": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*\\.[a-z][a-zA-Z0-9]{0,39}$"
+                        }
+                      },
+                      "includeBulk": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "type"
                     ],
                     "additionalProperties": false
                   }
@@ -96806,6 +96959,31 @@
                     "required": [
                       "type",
                       "event"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "signal"
+                      },
+                      "signals": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*\\.[a-z][a-zA-Z0-9]{0,39}$"
+                        }
+                      },
+                      "includeBulk": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "type"
                     ],
                     "additionalProperties": false
                   }
@@ -100165,7 +100343,7 @@
     },
     {
       "name": "screens.mine",
-      "description": "The staff screens of the installed packs the signed-in person may open in the admin: each one's pack, key, label, the place it is suggested for, its route, the object whose record page shows it as a tab, and the object whose records it is the page of. A screen is listed only when the person could call every tool that gates it. Empty for anyone but a person. Read-only.",
+      "description": "The staff screens of the installed packs the signed-in person may open in the admin: each one's pack, key, label, the place it is suggested for, its route, the object whose record page shows it as a tab, and the object whose records it is the page of. A screen is listed only when the person could call every tool that gates it. With them, the product's own words for what packs name neutrally (`words`, by `<pack>.<key>`), which a pack's screen is given. Empty for anyone but a person. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -100307,10 +100485,21 @@
               ],
               "additionalProperties": false
             }
+          },
+          "words": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         },
         "required": [
-          "screens"
+          "screens",
+          "words"
         ],
         "additionalProperties": false
       },
@@ -133500,15 +133689,9 @@
                           "type": "number"
                         },
                         "movesOn": {
-                          "type": "string",
-                          "enum": [
-                            "hand",
-                            "trialBooked",
-                            "trialAttended",
-                            "classBooked",
-                            "appointmentBooked",
-                            "joined",
-                            "membershipEnded"
+                          "type": [
+                            "string",
+                            "null"
                           ]
                         },
                         "quietDays": {
@@ -133643,12 +133826,7 @@
                   "type": "string",
                   "enum": [
                     "hand",
-                    "trialBooked",
-                    "trialAttended",
-                    "classBooked",
-                    "appointmentBooked",
-                    "joined",
-                    "membershipEnded"
+                    "itself"
                   ]
                 },
                 "movedWhy": {
@@ -133891,12 +134069,7 @@
                 "type": "string",
                 "enum": [
                   "hand",
-                  "trialBooked",
-                  "trialAttended",
-                  "classBooked",
-                  "appointmentBooked",
-                  "joined",
-                  "membershipEnded"
+                  "itself"
                 ]
               },
               "movedWhy": {
@@ -134016,15 +134189,9 @@
                   "type": "number"
                 },
                 "movesOn": {
-                  "type": "string",
-                  "enum": [
-                    "hand",
-                    "trialBooked",
-                    "trialAttended",
-                    "classBooked",
-                    "appointmentBooked",
-                    "joined",
-                    "membershipEnded"
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "quietDays": {
@@ -134227,8 +134394,10 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.moves",
         "x.pipelines.pipelines",
-        "x.pipelines.sources"
+        "x.pipelines.sources",
+        "x.pipelines.templates"
       ],
       "pack": "pipelines"
     },
@@ -134296,8 +134465,10 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.moves",
         "x.pipelines.pipelines",
-        "x.pipelines.sources"
+        "x.pipelines.sources",
+        "x.pipelines.templates"
       ],
       "pack": "pipelines"
     },
@@ -134357,8 +134528,10 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.moves",
         "x.pipelines.pipelines",
-        "x.pipelines.sources"
+        "x.pipelines.sources",
+        "x.pipelines.templates"
       ],
       "pack": "pipelines"
     },
@@ -134418,14 +134591,179 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.moves",
         "x.pipelines.pipelines",
-        "x.pipelines.sources"
+        "x.pipelines.sources",
+        "x.pipelines.templates"
       ],
       "pack": "pipelines"
     },
     {
+      "name": "x.pipelines.moveRemove",
+      "description": "Removes something that moves a card by itself. Refused while a step uses it: choose another for that step first. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.pipelines.audience",
+        "x.pipelines.board",
+        "x.pipelines.card",
+        "x.pipelines.moves",
+        "x.pipelines.pipelines",
+        "x.pipelines.sources",
+        "x.pipelines.templates"
+      ],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.moveSave",
+      "description": "Adds something that moves a card by itself, or changes its name or the signals that count as it (each <pack>.<name>, from journey.signals; any one of them moves the card). Steps that use it follow the change. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "signals": {
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]*\\.[a-z][a-zA-Z0-9]{0,39}$"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "signals"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.pipelines.audience",
+        "x.pipelines.board",
+        "x.pipelines.card",
+        "x.pipelines.moves",
+        "x.pipelines.pipelines",
+        "x.pipelines.sources",
+        "x.pipelines.templates"
+      ],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.moves",
+      "description": "Lists what moves a card to a step by itself, in the business's words (“when they accept a quote”), each with the signals that count as it. A signal is something an installed pack says happens to a person (journey.signals lists them). Read-only. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "signals": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "key",
+                "signals"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "pipelines"
+    },
+    {
       "name": "x.pipelines.pipelineSave",
-      "description": "Saves a pipeline as a whole: its name, its steps in order and where a card ends, each with what moves a card there (and, for a step, after how many days without contact a card is quiet), and who new cards go to. With no id, a new pipeline. A step left out is removed, which is refused while cards are on it. Returns the pipeline with its steps' ids. (Extension tool from Pipelines 0.1.0.)",
+      "description": "Saves a pipeline as a whole: its name, its steps in order and where a card ends, each with what moves a card there (and, for a step, after how many days without contact a card is quiet), and who new cards go to. With no id, a new pipeline. A step left out is removed, which is refused while cards are on it (a person removes one with stepRemove, which does not wait for approval). Returns the pipeline with its steps' ids. (Extension tool from Pipelines 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -134463,16 +134801,17 @@
                   "maxLength": 100
                 },
                 "movesOn": {
-                  "default": "hand",
-                  "type": "string",
-                  "enum": [
-                    "hand",
-                    "trialBooked",
-                    "trialAttended",
-                    "classBooked",
-                    "appointmentBooked",
-                    "joined",
-                    "membershipEnded"
+                  "default": null,
+                  "description": "What moves a card here by itself (a move's id); null: when someone moves it",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "quietDays": {
@@ -134507,16 +134846,17 @@
                   "maxLength": 100
                 },
                 "movesOn": {
-                  "default": "hand",
-                  "type": "string",
-                  "enum": [
-                    "hand",
-                    "trialBooked",
-                    "trialAttended",
-                    "classBooked",
-                    "appointmentBooked",
-                    "joined",
-                    "membershipEnded"
+                  "default": null,
+                  "description": "What moves a card here by itself (a move's id); null: when someone moves it",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "type": {
@@ -134592,15 +134932,9 @@
                   "type": "number"
                 },
                 "movesOn": {
-                  "type": "string",
-                  "enum": [
-                    "hand",
-                    "trialBooked",
-                    "trialAttended",
-                    "classBooked",
-                    "appointmentBooked",
-                    "joined",
-                    "membershipEnded"
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "quietDays": {
@@ -134631,8 +134965,10 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.moves",
         "x.pipelines.pipelines",
-        "x.pipelines.sources"
+        "x.pipelines.sources",
+        "x.pipelines.templates"
       ],
       "pack": "pipelines"
     },
@@ -134692,15 +135028,9 @@
                         "type": "number"
                       },
                       "movesOn": {
-                        "type": "string",
-                        "enum": [
-                          "hand",
-                          "trialBooked",
-                          "trialAttended",
-                          "classBooked",
-                          "appointmentBooked",
-                          "joined",
-                          "membershipEnded"
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "quietDays": {
@@ -134795,8 +135125,10 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.moves",
         "x.pipelines.pipelines",
-        "x.pipelines.sources"
+        "x.pipelines.sources",
+        "x.pipelines.templates"
       ],
       "pack": "pipelines"
     },
@@ -134852,6 +135184,174 @@
                 "how",
                 "startStepId",
                 "thisMonth"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.stepRemove",
+      "description": "Removes a step or an ending from its pipeline. Refused while cards are on it: move them to another step first. Its follow-ups stop with it. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "stepId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "stepId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.pipelines.audience",
+        "x.pipelines.board",
+        "x.pipelines.card",
+        "x.pipelines.moves",
+        "x.pipelines.pipelines",
+        "x.pipelines.sources",
+        "x.pipelines.templates"
+      ],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.templates",
+      "description": "Lists the templates a pipeline can be started from: each one's steps and endings, the key of what moves a card to each (a move's key) and the follow-ups offered with a step. Read-only. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "move": {
+                        "type": "string"
+                      },
+                      "quietDays": {
+                        "type": "number"
+                      },
+                      "ownMatter": {
+                        "type": "boolean"
+                      },
+                      "followUps": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "after": {
+                              "type": "number"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "text",
+                                "task"
+                              ]
+                            },
+                            "words": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "after",
+                            "kind",
+                            "words"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "ends": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "move": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "won",
+                          "lost"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "steps",
+                "ends"
               ],
               "additionalProperties": false
             }

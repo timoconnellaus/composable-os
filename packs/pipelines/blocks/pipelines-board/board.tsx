@@ -11,6 +11,7 @@ import {
   daysWords,
   initials,
   type PipelinesHooks,
+  pipelinesWords,
   sinceWords,
 } from "@composable-os/pack-pipelines/client";
 import { type ComponentProps, type DragEvent, useMemo, useState } from "react";
@@ -79,13 +80,17 @@ export function PipelinesBoard({
   texts,
   links,
   recordId,
+  words: given,
 }: {
   pipelines: Hooks;
   texts: TextsHooks;
   links?: ScreenLinks;
+  /** The product's own words for this pack's screens (`pipelines.<key>`). */
+  words?: Readonly<Record<string, string>>;
   /** The pipeline shown (`?record=`); the first without one. */
   recordId?: string;
 }) {
+  const words = pipelinesWords(given);
   const [chosen, setChosen] = useState<string | undefined>(recordId);
   const board = pipelines.useBoard(chosen);
   const staff = pipelines.useStaff();
@@ -116,10 +121,10 @@ export function PipelinesBoard({
   if (!pipeline) {
     return (
       <div className="flex flex-col">
-        <PageHeader title="Pipelines" />
+        <PageHeader title={words.title} />
         <div className="p-4 sm:p-6">
           <EmptyState
-            title="No pipelines yet"
+            title={words.none}
             description="A pipeline is a board with a step for each stage a person goes through."
             action={
               setUp ? (
@@ -273,7 +278,7 @@ export function PipelinesBoard({
                 <a href={setUp}>Pipeline settings</a>
               </Button>
             )}
-            <Button onClick={() => setAdding(true)}>New enquiry</Button>
+            <Button onClick={() => setAdding(true)}>{words.newCard}</Button>
           </div>
         }
       />
@@ -310,6 +315,7 @@ export function PipelinesBoard({
       </div>
       {open && (
         <CardSheet
+          words={words}
           pipelines={pipelines}
           texts={texts}
           links={links}
@@ -326,6 +332,7 @@ export function PipelinesBoard({
       )}
       {adding && (
         <EnquirySheet
+          words={words}
           pipelines={pipelines}
           pipelineId={pipeline.id}
           firstStep={first?.name ?? ""}
