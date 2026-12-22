@@ -9,6 +9,7 @@ import {
   descriptionParagraphs,
   formatPrice,
   mediaPath,
+  pickMax,
   priceLabel,
   stockLabel,
 } from "@composable-os/pack-shop/client";
@@ -100,8 +101,17 @@ export function ItemView({
 
   function add() {
     if (!variant) return;
-    basket.add(variant.id, picker.quantity);
-    setAdded(`${picker.quantity} × ${variant.name ?? item.name} added to your basket.`);
+    // Never past the most one order may hold, counting what the basket has of it already: the
+    // host refuses a whole basket with a line over it.
+    const max = pickMax(variant);
+    const held = basket.lines.find((line) => line.variantId === variant.id)?.quantity ?? 0;
+    const adding = Math.min(picker.quantity, Math.max(0, max - held));
+    if (adding === 0) {
+      setAdded("That is more than one order may hold.");
+      return;
+    }
+    basket.add(variant.id, adding, max);
+    setAdded(`${adding} × ${variant.name ?? item.name} added to your basket.`);
   }
 
   return (

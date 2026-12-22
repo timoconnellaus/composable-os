@@ -9,7 +9,10 @@ import { listRead, MEMBER } from "./data/programs.ts";
 
 const programs = createProgramsHooks(
   react,
-  fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, { "record.list": listRead }),
+  fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
+    "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
+    "record.list": listRead,
+  }),
 );
 
 export default function Preview() {

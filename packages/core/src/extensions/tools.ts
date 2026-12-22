@@ -7,6 +7,7 @@ import { type ExtensionManifest, type ToolManifest, toolPermissions } from "@com
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { TOOL_OPERATION_RE } from "../approvals/describe.ts";
+import { onTestEnvironment } from "../carried-clock.ts";
 import {
   ForbiddenError,
   OperationError,
@@ -15,7 +16,9 @@ import {
 } from "../errors.ts";
 import { type AnyOperation, defineOperation, markHostTool } from "../operation.ts";
 import { GRANTABLE_PERMISSIONS, type Permission } from "../principals.ts";
+import { inProductWords } from "../product.ts";
 import { callerMarks } from "../routine-mail/marks.ts";
+import type { ExtensionHost } from "./host.ts";
 import { requireHost } from "./install.ts";
 
 export { TOOL_OPERATION_RE };
@@ -29,6 +32,13 @@ function schemaFrom(json: Record<string, unknown>, fallback: z.ZodType): z.ZodTy
 }
 
 const cache = new Map<string, AnyOperation>();
+
+/** Whether a waited-on read's answer has nothing yet (ADR 1332): its key empty, false or missing. */
+export function isEmptyAnswer(value: unknown, key: string): boolean {
+  const v =
+    value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined;
+  return v === undefined || v === null || v === false || (Array.isArray(v) && v.length === 0);
+}
 
 /** The audit summary's own keys (pipeline.ts): a tool's `redactResult` never hides them. */
 const AUDIT_SUMMARY_KEYS: readonly string[] = ["id", "count", "records"];
@@ -171,7 +181,14 @@ export function toolOperation(
       // No pack's tool is open to a practitioner (ADR 0581: the SDK's tool audiences do not name
       // them yet), so none runs for one; this holds if a call got this far.
       if (ctx.principal.kind === "practitioner") throw new UnknownOperationError(opName);
-      const result = await requireHost(ctx).runTool({
+      // Only on a test environment (ADR 1332): local development or a staging client. Refused
+      // before the tool runs, whoever calls, from any extension.
+      if (tool.testOnly && !onTestEnvironment()) {
+        throw new ForbiddenError(`${opName} runs only on a test environment, not on a live one`, {
+          rule: "test_environment_only",
+        });
+      }
+      const runInput: Parameters<ExtensionHost["runTool"]>[0] = {
         id: manifest.id,
         commit: row.commit_oid,
         tool: name,
@@ -217,37 +234,58 @@ export function toolOperation(
                   principal: ctx.principal,
                   ...(ctx.clientAddress ? { clientAddress: ctx.clientAddress } : {}),
                 },
-      });
-      if (!result.ok) {
-        // A read tool in a dry run reached what the dry run does not touch: not run (dry-run.ts).
-        if (result.error.code === "runs_on_approval") {
-          const uses = (result.error.details as { uses?: unknown } | undefined)?.uses;
-          throw new RunsOnApprovalError(
-            typeof uses === "string" ? uses : `the extension tool ${manifest.id}.${name}`,
-          );
-        }
-        throw new OperationError("extension_error", result.error.message, {
-          extension: manifest.id,
-          tool: name,
-          code: result.error.code,
-          runId: result.runId,
-          quarantined: result.quarantined,
-          ...(result.error.details === undefined ? {} : { details: result.error.details }),
-        });
-      }
-      // What a live read watched, held to the objects' declared live fields (ADR 1030).
-      for (const [object, field, value] of result.live?.watched ?? []) {
-        try {
-          ctx.live?.watch(object, field, value);
-        } catch (error) {
-          throw new OperationError("extension_error", (error as Error).message, {
+      };
+      const runOnce = async () => {
+        const result = await requireHost(ctx).runTool(runInput);
+        if (!result.ok) {
+          // A read tool in a dry run reached what the dry run does not touch: not run (dry-run.ts).
+          if (result.error.code === "runs_on_approval") {
+            const uses = (result.error.details as { uses?: unknown } | undefined)?.uses;
+            throw new RunsOnApprovalError(
+              typeof uses === "string" ? uses : `the extension tool ${manifest.id}.${name}`,
+            );
+          }
+          throw new OperationError("extension_error", result.error.message, {
             extension: manifest.id,
             tool: name,
-            code: "live_watch",
+            code: result.error.code,
+            runId: result.runId,
+            quarantined: result.quarantined,
+            ...(result.error.details === undefined ? {} : { details: result.error.details }),
           });
         }
+        // What a live read watched, held to the objects' declared live fields (ADR 1030).
+        for (const [object, field, value] of result.live?.watched ?? []) {
+          try {
+            ctx.live?.watch(object, field, value);
+          } catch (error) {
+            throw new OperationError("extension_error", (error as Error).message, {
+              extension: manifest.id,
+              tool: name,
+              code: "live_watch",
+            });
+          }
+        }
+        return result.value as never;
+      };
+      // A read the host waits on (ADR 1332): run again until the answer has something or the
+      // time is up. The waiting is here, between ordinary short runs, never in the sandbox.
+      const waits = tool.waits && tool.risk === "read" ? tool.waits : undefined;
+      if (!waits) return runOnce();
+      const asked = (input as { waitSeconds?: unknown } | null)?.waitSeconds;
+      const seconds = Math.min(
+        waits.maxSeconds,
+        typeof asked === "number" && Number.isFinite(asked) ? Math.max(0, asked) : waits.maxSeconds,
+      );
+      const until = Date.now() + seconds * 1000;
+      for (;;) {
+        const value = await runOnce();
+        const left = until - Date.now();
+        if (!isEmptyAnswer(value, waits.until) || left <= 0) return value;
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(left, waits.everySeconds * 1000)),
+        );
       }
-      return result.value as never;
     },
   });
   markHostTool(op);
@@ -262,7 +300,7 @@ async function manifests(db: Kysely<CoreDatabase>, id?: string): Promise<Install
   if (id) query = query.where("id", "=", id);
   const rows = await query.execute();
   return rows.map((row) => ({
-    manifest: jsonColumn(row.manifest) as ExtensionManifest,
+    manifest: inProductWords(jsonColumn(row.manifest)) as ExtensionManifest,
     source: row.source,
   }));
 }

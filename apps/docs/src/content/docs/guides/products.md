@@ -12,7 +12,7 @@ is one definition, `products/gym/product.ts`, and every gym client runs it. It h
 - its **packs**, the packs the business runs;
 - its **menu**, the admin as that kind of business sees it (stage 79's preset,
   [ADR 1000](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1000-places-and-presets-how-a-business-sees-the-admin.md));
-- its **words**.
+- its **words**: a `glossary` of its own words for the platform's terms (below).
 
 A change to a product reaches every client of it at the next release. A client may have
 **additions** (a pack the product does not list, a part, its own extensions), which only add. A
@@ -110,10 +110,44 @@ export const studio = defineProduct({
   address for an admin: it changes no permission.
 - **`packs`** (the product's) names the packs it runs; the menu answers for each. **`leaves`**
   names what they offer that is reached only by links and search.
+- **`without`** names the host's own pages this kind of business does not have, by core page id
+  (ADR 1440): the gym's is `["suggestedContacts"]`. The menu puts such a page in no place and the
+  command palette does not offer it. Its operations, permissions and data are unchanged, and no
+  place may hold it.
 - **`recordTabs`** orders and labels the tab keys core and packs name on a record page (U26).
 - **`retired`** names the packs the product once listed and has dropped (stage 81 step 4). Every
   client that has one installed keeps it, updated by each release, until an operator uninstalls
   it; no client is given it anew, and its admin is not offered it.
+
+## Its words
+
+A word that depends on the kind of business is a **term**, named once by the platform with a
+neutral word ([ADR 1400](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1400-a-products-own-words.md); `TERMS` in
+`@composable-os/sdk/messages`): `business`, `customer`, `staffmember`, `class`, `session`, `pass`.
+A pack's label or message refers to the term and never spells the word out:
+
+```ts
+label: "{Term:staffmember}",                  // "Staff member"; "Coach" in a gym
+label: "Listed for {term:customers}",         // "Listed for customers"; "members" in a gym
+```
+
+A product's `glossary` gives its own words for the terms it says differently, each for one and
+for other. A term it leaves out keeps the platform's word:
+
+```ts
+glossary: {
+  business: { one: "gym", other: "gyms" },
+  customer: { one: "member", other: "members" },
+  staffmember: { one: "coach", other: "coaches" },
+},
+```
+
+The host fills each reference when it reads a label, for the product the request runs under, and
+tells the assistant the product's words. Nothing is stored per client, so a change to a glossary
+reaches every business of the product at the next release. `places.mine` answers the words in
+force (`glossary`) for a screen's own messages (`useGlossary()`, `formatMessage`). A product gives
+words and never a new term: the check refuses a key that is not a term. The menu's labels are the
+product's own words already and are written out.
 
 ## Changing a product's packs
 
@@ -187,6 +221,18 @@ A client adds a part its product does not turn on as `<pack>:<part>` in `COS_ADD
 client has. An addition turns a part on, never off. The host passes the client's parts (its
 product's and its additions') to the install with its packs, and installs a pack again when they
 change.
+
+## Build
+
+A business has Build (the builder at `/build`, ADR 1090) unless its product says `build: false`
+([ADR 1420](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1420-a-product-may-turn-build-off.md)); the gym does. The host then draws no
+Build link for that product's businesses, answers `/build` and the builder's chat as not found,
+refuses every `build.*` operation, and the Assistant hands nothing to Build. Saved views and
+dashboards are unaffected: people make them from a list's views and from Dashboards, and the
+Assistant makes them when asked. What a business published through Build stays live, and its draft
+and history are kept in its database. `cos product copy` writes `build: false` into a client's
+`product.ts` when the copied product has it; a bespoke product turns Build on by removing the
+line. No addition turns Build on for one client of a shared product.
 
 ## The demo
 
@@ -308,7 +354,9 @@ pnpm cos product copy gym   # writes the gym's menu into product.ts and lists th
 ```
 
 The copy is the company's own: change its places, tabs, role menus (their order too) and record
-tabs freely. `cos
+tabs freely. The product's `glossary` is copied too, and is the company's own in the same way: a
+business that says "client" where the gym says "member" changes the word there, and `cos deploy`
+holds it to the platform's terms and pins it with the menu. `cos
 product copy` reads the products of the release the repository is on (its client kit's
 `products.json`), never a list built into `cos`; it refuses a product that release does not ship,
 a release too old to carry products' menus, and a `product.ts` that has a menu already. `cos deploy` checks the menu before anything changes (`checkBespokeProduct`: its shape,

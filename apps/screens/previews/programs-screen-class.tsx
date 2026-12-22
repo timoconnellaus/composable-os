@@ -39,7 +39,7 @@ const data: ClassProgramData = {
         roundsNote: null,
         loading: null,
         loadingText: null,
-        text: "Wrists, shoulders and a light forward fold",
+        text: "Hips, ankles and five easy squats",
         drills: [ex("Scap push-ups", "× 10"), ex("Wrist rocks", "30 sec")],
         groups: [],
         notes: [],

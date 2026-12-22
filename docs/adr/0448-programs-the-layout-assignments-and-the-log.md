@@ -266,7 +266,7 @@ the DB - and getting it in there can be done with claude outside of the product 
   its key: what an agent checks a saved program against its document with, and changes one from.
 - **A block's rounds as written and its loading:** `roundsText` (up to 160 characters) and
   `loading` (up to 600), both optional beside `rounds` in the layout schema, came in with the
-  designed screens (stage 96); `PROGRAM_DATA` carries both, so "Approx 4-7 rounds" is
+  designed screens (stage 96); `PROGRAM_DATA` carries both, so "About 3-5 rounds" is
   saved as the coach wrote it. Additive: every stored layout and plan stays valid.
 - **Kept:** the draft from a brief (`x.programs.draft`, its functions now `draft.ts`): a starting
   point the host lays out from the bank, not a text form of a program. A session's and a set's

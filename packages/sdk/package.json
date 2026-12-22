@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./display": "./src/display.ts",
     "./formula": "./src/formula/index.ts",
+    "./messages": "./src/messages.ts",
     "./questions": "./src/questions.ts",
     "./rich-text": "./src/rich-text.ts",
     "./screen-version": "./src/screen-version.ts",
