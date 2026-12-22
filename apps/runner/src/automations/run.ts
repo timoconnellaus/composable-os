@@ -101,6 +101,7 @@ export async function startRun(env: RunEnv, params: AutomationRunParams): Promis
     ...(params.manual ? { manual: params.manual } : {}),
     ...(params.approval ? { approval: params.approval } : {}),
     ...(params.integration ? { integration: params.integration } : {}),
+    ...(params.signal ? { signal: params.signal } : {}),
     test: false,
   };
   await crm.batch([

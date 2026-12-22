@@ -21,7 +21,7 @@
 import type { AgreeInput, AgreementVersion } from "@composable-os/client";
 import { formatDayTime, formatMajor, formatMinor, NetworkError } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { pageWidthClass } from "@composable-os/ui/components/page-layout";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { cn } from "@composable-os/ui/lib/utils";
@@ -411,14 +411,14 @@ function Decline({
     }
   }
   return (
-    <form onSubmit={submit} className="grid gap-4" aria-labelledby="decline-heading">
+    <Form onSubmit={submit} className="grid gap-4" aria-labelledby="decline-heading">
       <p className="text-sm text-muted-foreground">{shown.business}</p>
       <h1 id="decline-heading" className="text-2xl font-semibold">
         Decline {shown.title ?? "this change"}?
       </h1>
       <p>The work is not done. The business is told, and a copy is emailed to the customer.</p>
-      <Field className="grid gap-2">
-        <FieldLabel htmlFor="decline-reason">Why (optional)</FieldLabel>
+      <Field need="optional" className="grid gap-2">
+        <FieldLabel htmlFor="decline-reason">Why</FieldLabel>
         <Textarea
           id="decline-reason"
           value={reason}
@@ -435,6 +435,6 @@ function Decline({
           Back
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }

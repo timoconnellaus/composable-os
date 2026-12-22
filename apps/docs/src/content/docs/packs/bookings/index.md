@@ -31,13 +31,21 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 
 ## Concepts
 
+- **Stream** (`bookings.stream`): a group of classes with a name, a colour and an icon (Mobility,
+  Strength). A class type is in one stream or none, and anyone who reads the timetable reads a
+  class's stream with it, unless its class type is booked by staff only: the public and members
+  do not read that class type, but for a member booked into it.
 - **Class type** (`bookings.classtype`): a kind of class (Strength, Yoga, Kids), with its name,
   order and colour, and its own rules when they differ from the organisation's: how many days
   ahead it opens, when booking closes, when a cancel is late, when the waitlist stops, when the
   reminder goes, whether only staff book it, a drop-in price, and the set-up and pack-down
   minutes counted in its coach's pay.
 - **Series** (`bookings.series`): a class type on chosen weekdays at a local time, with its coach,
-  room and places. The host makes its classes ahead of time.
+  room and places. The host makes its classes ahead of time. "New weekly class" asks the days and
+  times as rows, one per time with its own days, and makes a series for each row: a class at 6 am
+  and 6 pm is two. A member reads a weekly class's identity alone, and the weekly class of a class
+  they booked: never its coach, places, times or room. Programs' session number on it is theirs to
+  read too, so their class's session is answered from it.
 - **Class** (`bookings.class`): one dated class, made by a series or by hand. It has places, a
   coach and a room. Its times, zone, class type, coach's shift and room are the scheduled
   archetype's, as an appointment's and a job's visit are.
@@ -133,7 +141,8 @@ classes and a service's appointments are tabs of their own (`classes`, `appointm
 
 **On Today** the pack's Today's classes screen (`bookings-today`, stage 96) leads the page for
 whoever may read the day: today's classes still to run and done, each with its coach and how many
-are booked, from the day view. It is placed in no menu.
+are booked, from the day view. It is placed in no menu: the screen says it leads Today
+(`onToday`, ADR 1410) and the host puts it there.
 
 ## Main flows
 
@@ -199,6 +208,13 @@ Stage 31a's steps 3 to 9, as the code has them:
 - today's classes on a wall screen (stage 83's step 5): the `bookings.classes` view, read from
   the booking system's timetable as last loaded from its file, with each class's times, name and
   coach's first name.
+- streams (stage 102): the staff timetable's Classes view lists each stream with its classes and
+  their weekly times (`streams`); `classAdd` adds a class in a stream with a weekly class for each
+  of its times, and `classTimes` changes a class's times from a date. Whoever sets classes up has
+  the week on an hour scale: a class is dragged to another day or time or made longer
+  (`classMove`, this week or every week), the gym is closed for a day or more and opened again
+  (`closeGym`, `openGym`), and each asks first with the classes and bookings it moves or cancels.
+  A member's bookings and the timetable say the stream a class is in.
 - live staff screens (stage 74): a booking's class and an appointment's coach are live fields,
   and the day view, a class's lists and the coaches' day are live reads, so the Front desk and a
   class's list show a booking made anywhere else within a couple of seconds, with no reload.

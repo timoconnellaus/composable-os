@@ -1,0 +1,156 @@
+[
+  {
+    "name": "Agree a visit time",
+    "description": "Jo's first text to a tenant: the two times on offer fill the text, changing one changes it, Amy answers in the same window and Jo books the visit.",
+    "steps": [
+      {
+        "wait": 3500
+      },
+      {
+        "click": "css:[data-name='second time to offer']",
+        "pause": 1800
+      },
+      {
+        "click": "css:.c-menu .c-opt:nth-child(4)",
+        "pause": 3500
+      },
+      {
+        "click": "css:[data-name='send']",
+        "pause": 5500
+      },
+      {
+        "click": "css:[data-name='book the visit']",
+        "pause": 4500
+      }
+    ]
+  },
+  {
+    "name": "A tenant replies",
+    "description": "Sofia answered that Wednesday does not suit. Jo sees it under the first text, offers Friday from a saved message, and books it when she says yes.",
+    "before": [
+      {
+        "click": "css:[data-jump='replies']"
+      }
+    ],
+    "steps": [
+      {
+        "wait": 4000
+      },
+      {
+        "click": "css:[data-name='saved messages']",
+        "pause": 2500
+      },
+      {
+        "click": "css:.mw-saved .mw-scroll .c-opt:nth-child(2)",
+        "pause": 3500
+      },
+      {
+        "click": "css:[data-name='send']",
+        "pause": 5500
+      },
+      {
+        "click": "css:[data-name='book the visit']",
+        "pause": 4000
+      }
+    ]
+  },
+  {
+    "name": "Running late",
+    "description": "On the technician's phone the text to the customer is written ready under the texts she has already had; it goes with one press and her answer comes back.",
+    "size": "phone",
+    "before": [
+      {
+        "click": "css:[data-jump='late']"
+      }
+    ],
+    "steps": [
+      {
+        "wait": 5000
+      },
+      {
+        "click": "css:[data-name='send']",
+        "pause": 6500
+      }
+    ]
+  },
+  {
+    "name": "An electrician's customer",
+    "description": "The same window in an electrician's business: a customer asks about a quote under the automatic text that sent it, and Mel answers.",
+    "before": [
+      {
+        "click": "css:[data-jump='electrician']"
+      }
+    ],
+    "steps": [
+      {
+        "wait": 4000
+      },
+      {
+        "type": "Yes, we can do Thu 17 Dec. Accept the quote and I'll book it in",
+        "into": "css:#mw-priya",
+        "pause": 1500
+      },
+      {
+        "click": "css:[data-name='emoji']",
+        "pause": 1500
+      },
+      {
+        "click": "css:.mw-emoji button[aria-label='👍']",
+        "pause": 2000
+      },
+      {
+        "click": "css:[data-name='send']",
+        "pause": 6000
+      }
+    ]
+  },
+  {
+    "name": "Edit a saved message",
+    "description": "From Jobs settings to Saved messages: Jo rewords the Running late starter, saves it, then adds a message of her own about a dog at the house.",
+    "before": [
+      {
+        "click": "css:[data-jump='saved']"
+      }
+    ],
+    "steps": [
+      {
+        "wait": 1500
+      },
+      {
+        "click": "css:[data-name='saved messages']",
+        "pause": 2500
+      },
+      {
+        "click": "css:[data-name='Running late']",
+        "pause": 2000
+      },
+      {
+        "type": "Hi {first name}, we're running late and will be there about {arrival time}. Sorry for the wait.",
+        "into": "css:#saved-text",
+        "pause": 2500
+      },
+      {
+        "click": "css:[data-name='save']",
+        "pause": 1500
+      },
+      {
+        "click": "css:[data-name='new saved message']",
+        "pause": 1200
+      },
+      {
+        "type": "Is there a dog?",
+        "into": "css:#saved-name",
+        "pause": 500
+      },
+      {
+        "type": "Hi {first name}, is there a dog at home?",
+        "into": "css:#saved-text",
+        "pause": 2000
+      },
+      {
+        "click": "css:[data-name='save']",
+        "pause": 3500
+      }
+    ]
+  }
+]

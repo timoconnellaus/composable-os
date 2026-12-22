@@ -7,6 +7,8 @@
 // always has.
 
 export {
+  ADDRESS_PARTS,
+  type AddressPart,
   FIELD_FORMATS,
   type FieldFormat,
   type FieldManifest,

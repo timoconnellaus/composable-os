@@ -9,6 +9,7 @@ import {
   levelsAbout,
   levelWords,
   missingFromDraft,
+  missingWords,
   type NoteDraft,
   type NoteLevel,
   noteInput,
@@ -23,7 +24,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
-import { FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -631,6 +632,9 @@ const OUTCOMES = [
 
 const NONE = "__none__";
 
+/** What one of the composer's fields needs: the Field's own setting. */
+type FieldNeed = { need: "required"; missing: string; empty?: boolean } | { need?: "optional" };
+
 interface Draft {
   subject: string;
   body: string;
@@ -734,6 +738,11 @@ export function ActivityComposer({ onSubmit, isPending, on, alsoOn }: ActivityCo
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!onSubmit) return;
+    // A note of optional sections with none of them written.
+    if (!canSubmit) {
+      toast.error("Write something in the note first");
+      return;
+    }
     let activity = draftToActivity(type, draft);
     if (note && kind && noteDraft) {
       const { links: _links, ...input } = noteInput(kind, noteDraft, []);
@@ -757,25 +766,29 @@ export function ActivityComposer({ onSubmit, isPending, on, alsoOn }: ActivityCo
     }
   }
 
+  // A note with no sections is its words; an activity's notes may be left out.
+  const bodyNeed: FieldNeed = note ? { need: "required", missing: "Write the note" } : {};
   const field = (
     id: string,
     label: string,
     control: ReactNode,
     className?: string,
     key?: string,
+    // What the field needs of the person (screen standard E2); none for a choice with a value.
+    need: FieldNeed = {},
   ) => (
-    <div key={key} className={cn("grid gap-1", className)}>
+    <Field key={key} className={cn("grid gap-1", className)} {...need}>
       <FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
         {label}
       </FieldLabel>
       {control}
-    </div>
+    </Field>
   );
 
   return (
     <Card className="py-3">
       <CardContent className="px-3">
-        <form onSubmit={submit} className="grid gap-2" aria-label="Add activity">
+        <Form onSubmit={submit} className="grid gap-2" aria-label="Add activity">
           {!note &&
             field(
               "composer-subject",
@@ -787,6 +800,14 @@ export function ActivityComposer({ onSubmit, isPending, on, alsoOn }: ActivityCo
                 maxLength={500}
                 disabled={disabled}
               />,
+              undefined,
+              undefined,
+              // An activity is its title, its notes or both.
+              {
+                need: "required",
+                missing: "Add a title or some notes",
+                empty: !draft.subject.trim() && !draft.body.trim(),
+              },
             )}
           {note && kind && noteDraft && kindList.length > 1 && (
             <div className="grid gap-2 sm:grid-cols-2">
@@ -855,7 +876,7 @@ export function ActivityComposer({ onSubmit, isPending, on, alsoOn }: ActivityCo
             kind.sections.map((section) =>
               field(
                 `composer-section-${section.key}`,
-                section.required ? `${section.label} *` : section.label,
+                section.label,
                 <Textarea
                   id={`composer-section-${section.key}`}
                   value={noteDraft.sections[section.key] ?? ""}
@@ -871,28 +892,29 @@ export function ActivityComposer({ onSubmit, isPending, on, alsoOn }: ActivityCo
                 />,
                 undefined,
                 section.key,
+                section.required
+                  ? { need: "required", missing: missingWords(section.label) }
+                  : { need: "optional" },
               ),
             )
           ) : (
-            <Textarea
-              value={draft.body}
-              onChange={(event) => set("body", event.target.value)}
-              placeholder={
-                note
-                  ? "Add a note… (Markdown)"
-                  : type === "email"
-                    ? "Email text"
-                    : "Notes (optional)"
-              }
-              aria-label="Activity text"
-              disabled={disabled}
-              className="min-h-16 resize-y"
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                  event.currentTarget.form?.requestSubmit();
+            <Field {...bodyNeed}>
+              <Textarea
+                value={draft.body}
+                onChange={(event) => set("body", event.target.value)}
+                placeholder={
+                  note ? "Add a note… (Markdown)" : type === "email" ? "Email text" : "Notes"
                 }
-              }}
-            />
+                aria-label="Activity text"
+                disabled={disabled}
+                className="min-h-16 resize-y"
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
+              />
+            </Field>
           )}
           {!note && (
             <div className="grid gap-2 sm:grid-cols-2">
@@ -1030,11 +1052,11 @@ export function ActivityComposer({ onSubmit, isPending, on, alsoOn }: ActivityCo
               </SelectContent>
             </Select>
             <div className="flex-1" />
-            <Button type="submit" size="sm" disabled={disabled || isPending || !canSubmit}>
+            <Button type="submit" size="sm" disabled={disabled || isPending}>
               {note ? "Add note" : `Log ${type}`}
             </Button>
           </div>
-        </form>
+        </Form>
       </CardContent>
     </Card>
   );

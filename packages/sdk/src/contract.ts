@@ -12,12 +12,14 @@ import type { CapacitySpec, ClaimsSpec } from "./capacity.ts";
 import type { ChecklistsSpec } from "./checklists.ts";
 import type { DiscountSpec } from "./discount.ts";
 import type { DocumentObjectNode, DocumentPathSpec, DocumentSchema } from "./document.ts";
+import type { DocumentRuleSpec } from "./document-rules.ts";
 import type { FieldTypeName } from "./field-types.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
 import type { AgreeSpec, LocatedSpec } from "./located.ts";
 import type { FieldFormat } from "./manifest.ts";
 import type { MeasureSpec } from "./measures.ts";
+import type { MessageBlanksObjectSpec } from "./message-blanks.ts";
 import type { MineSpec } from "./mine.ts";
 import type { OccupiesSpec } from "./occupies.ts";
 import type { PartiesSpec } from "./parties.ts";
@@ -115,6 +117,13 @@ interface FieldBase {
    */
   lockedIn?: readonly string[];
   /**
+   * Words only some staff may read (stage 54, ADR 0811): on a `text` or `longText` field of an
+   * object whose customer reads and writes it, one of this extension's restricted permissions
+   * (`"reviews:feedback"`). The host keeps the value apart from the record, in no view, search or
+   * export; staff read it only from a `humanOnly` tool naming that permission.
+   */
+  restricted?: string;
+  /**
    * Its records move through its values, so a board groups by it (ADR 1051): a lead's status, a
    * person's lifecycle stage. A select, or a relation to one record. A state or stage field needs
    * none; a category is not one.
@@ -124,13 +133,25 @@ interface FieldBase {
    * How a value reads to a person (ADR 0023, amended 2026-11-30): `timeOfDay` or `weekday` on a
    * number (`timeOfDay` also on a text holding `HH:MM`, which the host checks), `order` or
    * `record` (with `refersTo`) on a text holding an id, `region` or `postcode` (with
-   * `countryField`). Storage, validation and filters are the type's.
+   * `countryField`), `address` (with `addressFields`). Storage, validation and filters are the
+   * type's.
    */
   format?: FieldFormat;
   /** With `format: "record"`: the objects whose record the id names. */
   refersTo?: readonly string[];
   /** With a `region` or `postcode` format: this object's `country` field. */
   countryField?: string;
+  /**
+   * With `format: "address"` (ADR 1690): this object's fields that hold the address's other
+   * parts. The field itself is the first line, and the staff app draws them all as one address.
+   */
+  addressFields?: {
+    line2?: string;
+    city?: string;
+    region?: string;
+    postalCode?: string;
+    country?: string;
+  };
   /**
    * A datetime field: the `timezone` field of this object its times are entered and shown in
    * (ADR 0460, amended 2026-12-08). Needed only when the object has two or more; with one, its
@@ -141,6 +162,14 @@ interface FieldBase {
   snapshotOf?: string;
   /** The host's own bookkeeping, never shown on the generic pages (ADR 0023). */
   internal?: boolean;
+  /**
+   * A field added to another extension's object (`fields`): customers read it with that object's
+   * own declaration named here, `signedIn` or `customerVia`, of exactly the records it lets them
+   * read (ADR 0402, amended 2026-12-22). The object's owner says which records; this field joins
+   * the fields. Nothing when the object declares no such declaration. Never the public's. Only
+   * shipped extensions and an org's own may declare it.
+   */
+  readWith?: readonly ("signedIn" | "customerVia")[];
 }
 
 export type SelectOption =
@@ -215,6 +244,14 @@ export type FieldSpec =
       schema: DocumentSchema;
       maxBytes?: number;
       paths?: Record<string, DocumentPathSpec>;
+      /**
+       * Rules on its content the host checks itself (ADR 1340): each over every value of one of
+       * the schema's definitions (`at`), one check (`absent` a key, or `notEmpty` a list), on
+       * every write or only at publish, and, with `when`, only for records whose select field
+       * holds one of the values. Refused as `invalid_input`, `details.reason` "document_rule",
+       * naming the rule and the path.
+       */
+      rules?: readonly DocumentRuleSpec[];
     })
   | (Omit<FieldBase, "default" | "defaultSetting" | "track"> & {
       /**
@@ -258,6 +295,26 @@ export type FieldSpec =
        * nothing.
        */
       type: "video";
+    })
+  | (Omit<FieldBase, "default" | "defaultSetting" | "track" | "personApproves"> & {
+      /**
+       * A record file (ADR 0834, amended 2026-12-16): the id (`fil_…`) of a JPEG, PNG, WebP or PDF
+       * a person uploaded to `POST /api/files`. Written into the field, the host attaches the
+       * caller's own waiting upload to the record in the same batch, and refuses one the caller did
+       * not upload, one already attached elsewhere, or one past its day; a new value replaces the
+       * old file, which is deleted. The file is served (`/api/files/<id>`) only to staff who may
+       * read the record, at that moment; it goes with the record (the erase, a dropped object or
+       * field). Fields of this extension's own objects only. No AI reads its bytes, unless
+       * `agentReads` says otherwise.
+       */
+      type: "file";
+      /**
+       * `testEnvironment`: on a test environment only (local development, a staging client: ADR
+       * 1332), the assistant and an MCP client may read this file's bytes (`file.read`), when they
+       * may read the record. Never on a live host. For a picture that is about building the
+       * product (a review comment's screenshot), never about a client.
+       */
+      agentReads?: "testEnvironment";
     })
   | (Omit<FieldBase, "required"> & {
       type: "formula";
@@ -473,7 +530,9 @@ export interface ObjectSpec {
    * every live record without it. Beside a `customer` declaration it shares those records with
    * every signed-in customer while each still reads and writes their own as before (a class's
    * sessions beside a client's own); on its own it opens the records to read only (an exercise
-   * bank). Never read by the public. Only shipped extensions and an org's own may declare it.
+   * bank). An empty `read` opens the records' identity alone, which the fields other extensions
+   * add join with `readWith` (Bookings' weekly class, ADR 0402 amended 2026-12-22). Never read by
+   * the public. Only shipped extensions and an org's own may declare it.
    */
   signedIn?: SignedInSpec;
   /**
@@ -523,6 +582,13 @@ export interface ObjectSpec {
    * and update, when both have a value.
    */
   differ?: readonly (readonly [string, string])[];
+  /**
+   * A relation of this object to itself that names the record taking a deleted one's place (ADR
+   * 1340): set before the delete, it stays on the record in the Trash, and record.restoreVersion
+   * writes it (following its own replacement, if deleted too) where a restored document's ref
+   * names the deleted record.
+   */
+  replacedBy?: string;
   /**
    * Names a record created without a title (ADR 0246): the title of the first of these relation
    * fields that has a value, then `suffix` (a lead is "Ada Lovelace lead"). The title field can
@@ -604,6 +670,14 @@ export interface ByHandSpec {
    * output with `result: "refused"` shows its `message`; `warnings` show as they are.
    */
   tool?: { name: string; input: Readonly<Record<string, string>>; made: string };
+  /**
+   * The fields that say when a weekly record is on, asked together as rows: one row per time, with
+   * the days it is on as buttons, as a repeating event in a calendar app. Each row makes a record
+   * of its own, with the form's other answers, all of them or none: a class at 6 am and 6 pm is
+   * two rows with their own days. `weekdays` is a required multiSelect of the seven days (`mon`
+   * to `sun`), `time` a `timeOfDay` text and `length` a number of minutes. Not with `tool`.
+   */
+  times?: { weekdays: string; time: string; length: string };
 }
 
 /** Stage types every stage object distinguishes. */
@@ -970,7 +1044,33 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
    * it only adds to the audit trail, so any extension may declare it.
    */
   auditReads?: boolean;
+  /**
+   * Only on a test environment (stage 105, ADR 1332): local development or a staging client, never
+   * a live one. Everywhere else the host refuses every call, whoever makes it, before the tool
+   * runs. For what exists to build and review the product (Feedback's review comments). It only
+   * narrows who may call, so any extension may declare it.
+   */
+  testOnly?: boolean;
+  /**
+   * A read the host waits on (stage 105, ADR 1332): while the answer's `until` key is empty (an
+   * empty list, `false`, `null`), the host runs the tool again every `everySeconds` until it is
+   * not, or until `maxSeconds` (at most 60) have passed since the call, and answers the last run.
+   * The caller may shorten the wait with the input key `waitSeconds` (0: answer at once). Each run
+   * is an ordinary short run of the tool: the waiting is the host's, never the sandbox's. Risk
+   * `read` only.
+   */
+  waits?: ToolWaits;
   handler(input: z.output<In>, ctx: ExtensionContext): Promise<z.input<Out>> | z.input<Out>;
+}
+
+/** How the host waits on a read tool (`ToolSpec.waits`, ADR 1332). */
+export interface ToolWaits {
+  /** A key of the answer: the host answers once it is not empty. */
+  until: string;
+  /** The longest wait, in seconds: 1 to 60. */
+  maxSeconds: number;
+  /** How often the host runs the tool again, in seconds: 0.25 to 10. */
+  everySeconds: number;
 }
 
 /**
@@ -1139,7 +1239,18 @@ export interface ScreenViewSpec {
  * ticked at the door. Absent in automations and in a manifest evaluation.
  */
 export type StartedBy =
-  | { readonly kind: "staff"; readonly userId: string; readonly name: string }
+  | {
+      readonly kind: "staff";
+      readonly userId: string;
+      readonly name: string;
+      /**
+       * Who at that account asked (stage 105, ADR 1332): the person (`human`), the assistant or an
+       * MCP client acting for them. For recording who said something (an agent's reply on a
+       * review comment), never for deciding who may: that is `humanOnly` and the declared moves.
+       * Absent from a host older than it.
+       */
+      readonly actor?: "human" | "assistant" | "mcp";
+    }
   | { readonly kind: "customer" }
   | { readonly kind: "public" }
   | { readonly kind: "device"; readonly deviceId: string; readonly name: string };
@@ -1157,7 +1268,8 @@ export type ToolAudience = (typeof TOOL_AUDIENCES)[number];
  * select field) of the record itself, or, with `via`, of the record one of its relations points
  * to; or, `via` alone (in `public` only), that the record it points to is one the public reads
  * (published, if its object is publishable, and meeting its own `when`): a variant while its item
- * is published.
+ * is published; or, with `is`, a tick box of the record itself (stage 102): a class type while it
+ * is not booked by staff only.
  */
 export type PublicCondition =
   | {
@@ -1172,6 +1284,14 @@ export type PublicCondition =
       /** A relation of this object, to another object of this extension that declares `public`. */
       via: string;
       field?: undefined;
+      in?: undefined;
+    }
+  | {
+      /** A boolean field of this record (a tick box). */
+      field: string;
+      /** True: while it is ticked. False: while it is not, an empty one included. */
+      is: boolean;
+      via?: undefined;
       in?: undefined;
     };
 
@@ -1304,6 +1424,22 @@ export interface PublishableSpec {
    * its title field must be plain text.
    */
   staffNames?: readonly (string | { field: string; order: string })[];
+  /**
+   * Which published versions live records still run (ADR 1340, amended 2026-12-22): a version
+   * named by a record of `object` (this extension's) that points to this one through `field` and
+   * names the version in `version` (a number field), while its `live.field` is one of `live.in`.
+   * With the current version of a live record, those versions are in use: a record a
+   * `refuseDelete` ref names in one of them is not put in the Trash. Older versions are history.
+   */
+  pinnedBy?: PinnedBySpec;
+}
+
+/** The records that run a publishable object's versions: see `PublishableSpec.pinnedBy`. */
+export interface PinnedBySpec {
+  object: string;
+  field: string;
+  version: string;
+  live: { field: string; in: readonly string[] };
 }
 
 /** An object's customer: see `ObjectSpec.customer`. */
@@ -1491,6 +1627,14 @@ export interface ExtensionSpec {
    * extensions may declare them.
    */
   journeySignals?: Record<string, JourneySignalSpec>;
+  /**
+   * Message blanks (stage 104 piece S3, ADR 1471): the places in a message a person writes that
+   * the host fills from a record of this extension's objects, each a field and the words a person
+   * picks it by (`visit: { blanks: { day: { label: "Day of the visit", field: "startsAt",
+   * format: "date" } } }`). The host reads the value as the person writing and refuses a message
+   * with a blank it cannot fill. Only shipped extensions may declare them.
+   */
+  messageBlanks?: Record<string, MessageBlanksObjectSpec>;
   /**
    * Measures (stage 82, ADR 1020): figures about a Person a business's rules are built from, each
    * one of six shapes over what the host keeps (`daysSince`, `countIn`, `usualRate`, `state`,
@@ -1714,6 +1858,17 @@ export interface PlaceSuggestion {
 }
 
 /**
+ * Where on Today's page a pack suggests one of its screens goes (ADR 1410). `lead` puts it above
+ * the day's numbers (what is on today: the gym's classes), else it follows what waits for the
+ * person. `order` is its position among the other packs' parts in the same half (lower first,
+ * default 100).
+ */
+export interface TodayPartSuggestion {
+  lead?: boolean;
+  order?: number;
+}
+
+/**
  * The three page widths (docs/screen-standards.md, "Page widths"; ADR 1316). A page's kind decides
  * which: `wide` fills the window (tables and lists, boards, timetables, rosters, builders and
  * editors); `standard` is centred, at most 1280 px (record pages, dashboards, detail pages);
@@ -1747,6 +1902,12 @@ export interface ScreenSpec {
    */
   place?: PlaceSuggestion;
   /**
+   * The screen is a part of Today's page (ADR 1410): the host lists it there, for whoever may open
+   * it, so the app names no pack. A suggestion, as `place` is: a product's menu that names the
+   * screen decides where it goes instead. With `place` too, the screen also has its own page.
+   */
+  onToday?: TodayPartSuggestion;
+  /**
    * The tools that decide who may open the screen: this pack's own, every one of which the viewer
    * must be able to call. Name those that decide (the screen's main read and the write its main
    * action makes), not every tool it calls: the host refuses the rest, and the block shows its own
@@ -1762,6 +1923,13 @@ export interface ScreenSpec {
    * something.
    */
   writes?: readonly string[];
+  /**
+   * Other packs whose hooks the screen is given, each as the prop named for the pack (Jobs'
+   * schedule reads the roster: `uses: ["rostering"]`), over the same client as its own. Nothing
+   * is opened by it: the host decides every call as it does any other, and `opens` and `writes`
+   * stay this pack's. The screen is listed only where every pack named is installed (ADR 1385).
+   */
+  uses?: readonly string[];
   /**
    * A record screen: a tab on this object's record page (one of this pack's objects, `person` or
    * `organisation`), given the record's id as the prop `as`. With `place` too, it is also listed

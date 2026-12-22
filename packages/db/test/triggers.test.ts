@@ -1,6 +1,6 @@
 // The hand-ported triggers and views (stage 67 step 3): every trigger and view of the SQLite
 // schema at the switch is in the Postgres baseline by name, or is REPLACED by what does its work
-// there, which is checked;
+// there, which is checked; the only others are those a migration ADDED since, each listed;
 // every rule code a SQLite trigger raises (RAISE(ABORT, '…')) is raised by a ported one; every write
 // guard stores nothing when what was read still holds and raises its code when it moved; and a
 // sample of each area's rules raise their codes as SQLite did.
@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CrmDb } from "../src/handle.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { freshSchema, testPool } from "../testing/postgres.ts";
-import { baselineStatements } from "../testing/postgres-baseline.ts";
+import { baselineStatements, migrationFiles } from "../testing/postgres-baseline.ts";
 import atSwitch from "./sqlite-at-switch.json";
 
 /**
@@ -37,6 +37,16 @@ const REPLACED: Record<string, string> = {
   core_published_text_au: "core_published_text.words",
 };
 
+/**
+ * What migrations added after the switch, which SQLite never had: each trigger function and each
+ * rule code, listed here so that nothing else slips in. Migration 1960 (stage 105): a stock
+ * level kept by the ledger, and refused to anything else.
+ */
+const ADDED = {
+  functions: ["core_stock_level_guard", "core_stock_level_move"],
+  codes: ["core_stock_level_derived", "core_stock_place_short"],
+};
+
 const pool = testPool(2);
 let db: CrmDb;
 let drop: () => Promise<void>;
@@ -46,6 +56,10 @@ beforeAll(async () => {
   drop = fresh.drop;
   db = createPostgresCrmDb({ connection: pool, schema: fresh.schema });
   await db.batch(baselineStatements().map((statement) => CompiledQuery.raw(statement)));
+  // The migrations after the baseline, whose guards are tested here too (migration 1910).
+  for (const migration of migrationFiles()) {
+    await db.batch(migration.queries.map((statement) => CompiledQuery.raw(statement)));
+  }
 });
 
 afterAll(async () => {
@@ -108,9 +122,11 @@ describe("the port is whole", () => {
       }
     }
     expect(wrong).toEqual([]);
-    expect([...byFunction.keys()]).toEqual([]);
+    expect([...byFunction.keys()].sort()).toEqual(ADDED.functions);
     expect(Object.keys(REPLACED).every((name) => sqlite.triggers.has(name))).toBe(true);
-    expect(found.length).toBe(sqlite.triggers.size - Object.keys(REPLACED).length);
+    expect(found.length).toBe(
+      sqlite.triggers.size - Object.keys(REPLACED).length + ADDED.functions.length,
+    );
   });
 
   it("has every SQLite view by name, and no other", async () => {
@@ -133,7 +149,7 @@ describe("the port is whole", () => {
       }
     }
     expect([...sqliteCodes].filter((code) => !portedCodes.has(code)).sort()).toEqual([]);
-    expect([...portedCodes].filter((code) => !sqliteCodes.has(code)).sort()).toEqual([]);
+    expect([...portedCodes].filter((code) => !sqliteCodes.has(code)).sort()).toEqual(ADDED.codes);
   });
 });
 
@@ -172,6 +188,29 @@ describe("the write guards", () => {
     ] as const) {
       await raises(code, `INSERT INTO core_record_file_guard (rule, ok) VALUES ('${rule}', false)`);
     }
+  });
+
+  it("a record's file stays with it: only its object's and field's names change (migration 1910)", async () => {
+    await run(`INSERT INTO core_record_file (id, uploaded_by, key, name, type, bytes, sha256,
+        created_at, object_type, record_id, field, attached_at)
+      VALUES ('fil_t1', 'user_t', 'files/fil_t1', 'a.jpg', 'image/jpeg', 3, repeat('a', 64), now(),
+        'x.shot', 'r1', 'picture', now())`);
+    await run(
+      "UPDATE core_record_file SET object_type = 'x.snap', field = 'image' WHERE id = 'fil_t1'",
+    );
+    for (const change of ["record_id = 'r2'", "note_id = 'act_1'", "name = 'b.jpg'"]) {
+      await raises(
+        "core_record_file_fixed",
+        `UPDATE core_record_file SET ${change} WHERE id = 'fil_t1'`,
+      );
+    }
+    // A file belongs to a note or a record, never both, and is attached when it belongs to one.
+    await expect(
+      run(`INSERT INTO core_record_file (id, uploaded_by, key, name, type, bytes, sha256,
+          created_at, object_type, record_id, field)
+        VALUES ('fil_t2', 'user_t', 'files/fil_t2', 'a.jpg', 'image/jpeg', 3, repeat('a', 64), now(),
+          'x.shot', 'r3', 'picture')`),
+    ).rejects.toThrow(/core_record_file_owner/);
   });
 
   it("core_recurrence_guard compares an occurrence's version and a series' sum", async () => {

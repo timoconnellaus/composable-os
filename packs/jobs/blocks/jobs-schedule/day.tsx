@@ -1,7 +1,7 @@
-// Day by person (stage 96 step 3): the day's visits in one column per person on them, placed by the
-// clock, with the hours down the side and a line at now; a visit with several people is in each of
-// their columns. On a phone, one person's day at a time, chosen above. (Their van, in the column's
-// head, waits for equipment to say which vehicle is with whom.)
+// The day by crew (stage 96 step 3; by crew since stage 104 step 7, ADR 1381): the day's visits in
+// one column per crew on them (and per person on no crew), placed by the clock, with the hours down
+// the side and a line at now. On a phone, one crew's day at a time, chosen above. A column is
+// headed with the crew's name and who is on its visits that day.
 // The page is generated from the design (day-view.tsx); the day itself is drawn here, by hand from
 // the design's draft, as it places visits by time.
 //
@@ -17,16 +17,21 @@ import {
   formatMinuteOfDay,
 } from "@composable-os/client";
 import {
+  type CrewRun,
+  crewRunsOfDay,
+  crewsOf,
   type DayVisit,
   type JobsHooks,
   type Run,
   runsOfDay,
   type ScheduleShift,
+  type Visit,
   visitAt,
+  visitIsDone,
   visitOf,
 } from "@composable-os/pack-jobs/client";
 import { type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FieldError } from "../ui-field/field.tsx";
 import { HourRow, NowLine, RunHead, VisitBlock } from "../ui-schedule/schedule.tsx";
 import { DayByPersonView } from "./day-view.tsx";
@@ -58,10 +63,11 @@ export function hoursOf(runs: Run[], zone: string): { first: number; last: numbe
 }
 
 /** A visit as its block shows it: when and where, the job, its window and kind of work. */
-function blockOf(visit: DayVisit, zone: string, now: string | null) {
-  // What is done is drawn done. Who is on site now, and how late, is the crew's to say (their
-  // phones, a later stage): the block's own "now" state, with its note, waits for that.
-  const done = now !== null && visit.endsAt !== null && visit.endsAt <= now;
+function blockOf(visit: DayVisit, zone: string, now: string | null, record?: Visit | null) {
+  // What the crew marked done is drawn done; a booking with no visit record goes by the clock.
+  // Who is on site now, and how late, is not drawn yet: the block's own "now" state, with its
+  // note, waits for that.
+  const done = visitIsDone(record, visit.endsAt, now);
   const at = formatClock(visit.startsAt, zone);
   return {
     state: done ? ("done" as const) : ("default" as const),
@@ -89,12 +95,15 @@ export function DayDrawing({
   runs,
   zone,
   now = null,
+  listed = [],
   onOpen,
 }: {
   runs: Run[];
   zone: string;
   /** Now (ISO), when the day is today: the now line, and what is done. */
   now?: string | null;
+  /** The visit records, for what the crew marked done. */
+  listed?: Visit[];
   onOpen?: (visit: DayVisit) => void;
 }) {
   const { first, last } = hoursOf(runs, zone);
@@ -116,7 +125,7 @@ export function DayDrawing({
             {run.visits.map((visit) => {
               const s = minuteOf(visit.startsAt, zone) ?? first * 60;
               const e = minuteOf(visit.endsAt, zone) ?? s + 60;
-              const block = blockOf(visit, zone, now);
+              const block = blockOf(visit, zone, now, visitAt(visit, listed));
               return (
                 <VisitBlock
                   key={visit.key}
@@ -146,11 +155,13 @@ export function RunList({
   run,
   zone,
   now = null,
+  listed = [],
   onOpen,
 }: {
-  run: Run | undefined;
+  run: CrewRun | undefined;
   zone: string;
   now?: string | null;
+  listed?: Visit[];
   onOpen?: (visit: DayVisit) => void;
 }) {
   if (!run) return null;
@@ -158,8 +169,8 @@ export function RunList({
     <>
       <RunHead
         className="self-stretch"
-        crew={crewNames(run)}
-        van=""
+        crew={run.name ?? crewNames(run)}
+        van={run.name ? crewNames(run) : ""}
         licence={kindsOf(run)}
         start={startOf(run, zone)}
       />
@@ -168,7 +179,7 @@ export function RunList({
           <VisitBlock
             key={visit.key}
             className="h-auto self-stretch"
-            {...blockOf(visit, zone, now)}
+            {...blockOf(visit, zone, now, visitAt(visit, listed))}
             {...(onOpen ? { role: "button", tabIndex: 0, onClick: () => onOpen(visit) } : {})}
           />
         ))}
@@ -187,13 +198,17 @@ export function ScheduleDay({
   rostering,
   jobs,
   from,
+  turn,
   onBook,
   onOpen,
   onMoved,
 }: {
   rostering: Hooks;
+  /** Counts what the page did to the day (a booking, an undo): the day is read again on each. */
+  turn?: number;
   /** With the Jobs hooks, a visit pressed opens the Move a visit sheet. */
-  jobs?: Pick<JobsHooks, "useVisits" | "useMoveVisit">;
+  jobs?: Pick<JobsHooks, "useVisits" | "useMoveVisit"> &
+    Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers">>;
   /** A visit moved in the sheet: the page says so, with its undo. */
   onMoved?: (moved: Moved) => void;
   /** The date to open on; today in the business's zone by default. */
@@ -214,11 +229,22 @@ export function ScheduleDay({
     { from: date, to: date ? addDays(date, 1) : date, zone: zoneNow },
     date !== "",
   );
+  const teams = jobs?.useCrews?.();
+  const members = jobs?.useCrewMembers?.();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the page says so, not when the queries change
+  useEffect(() => {
+    if (!turn) return;
+    void week.refetch?.();
+    void visits?.refetch?.();
+  }, [turn]);
   if (me.isPending) return <p aria-busy="true">Loading the day…</p>;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (week.error) return <FieldError>{rosterRefusal(week.error).message}</FieldError>;
   const zone = week.data?.zone ?? me.data.zone;
-  const runs = week.data ? runsOfDay(week.data as { shifts: Shift[]; zone: string }, date) : [];
+  const runs = crewRunsOfDay(
+    week.data ? runsOfDay(week.data as { shifts: Shift[]; zone: string }, date) : [],
+    crewsOf(teams?.data?.items ?? [], members?.data?.items ?? []),
+  );
   const now = date === me.data.today ? new Date().toISOString() : null;
   const shown = runs.find((r) => r.key === chosen) ?? runs[0];
   const book = onBook ? { onClick: onBook } : { disabled: true };
@@ -259,20 +285,20 @@ export function ScheduleDay({
         buttonPress={{ ...book, "aria-label": "Book a visit" }}
         runHeads={runs.map((run) => ({
           id: run.key,
-          // The head leads with the person; their van waits for equipment.
-          crew: crewNames(run),
-          van: "",
+          // The crew's name, and who is on its visits today.
+          crew: run.name ?? crewNames(run),
+          van: run.name ? crewNames(run) : "",
           licence: kindsOf(run),
           start: startOf(run, zone),
         }))}
         toggleGroupItems={runs.map((run) => ({
           id: run.key,
-          person: crewNames(run),
+          person: run.name ?? crewNames(run),
           pressed: run.key === shown?.key,
           toggleGroupItemPress: { onClick: () => setChosen(run.key) },
         }))}
-        day={<DayDrawing runs={runs} zone={zone} now={now} onOpen={open} />}
-        run={<RunList run={shown} zone={zone} now={now} onOpen={open} />}
+        day={<DayDrawing runs={runs} zone={zone} now={now} listed={listed} onOpen={open} />}
+        run={<RunList run={shown} zone={zone} now={now} listed={listed} onOpen={open} />}
       />
     </>
   );

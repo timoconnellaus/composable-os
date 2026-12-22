@@ -80,11 +80,13 @@ beforeAll(async () => {
 describe("the release's roles (U13: one word, one meaning)", () => {
   it("no two different roles share a label, and a key shared by packs has one label", () => {
     expect(packRoleLabelClashes(manifests)).toEqual([]);
-    // The coach is the one key two packs share; the door, stockroom and team are their pack's own.
+    // The coach is a key three packs share, and the stockroom is the shop's and the Stock pack's
+    // (one person counts both); the door and the team are their pack's own.
     const declaring = (key: string) =>
       manifests.filter((m) => Object.hasOwn(m.roles ?? {}, key)).map((m) => m.id);
     expect(declaring("staffmember")).toEqual(["bookings", "programs", "rostering"]);
-    for (const key of ["door", "stockroom", "team"]) expect(declaring(key)).toHaveLength(1);
+    expect(declaring("stockroom")).toEqual(["shop", "stockkeeping"]);
+    for (const key of ["door", "team"]) expect(declaring(key)).toHaveLength(1);
   });
 
   it("finds a label used for two different roles, and one role under two labels", () => {
@@ -331,6 +333,25 @@ describe("a part never widens another part (review of #571, M1)", () => {
     ).toEqual([]);
   });
 
+  it("a today limit on changes alone is passed by a write, not by a read (issue #909)", () => {
+    const changes = { "b.class": { at: "startsAt", only: "changes" } };
+    expect(
+      rolePartProblems([
+        { id: "b", roles: { coach: coach({ today: changes }) } },
+        { id: "p", roles: { coach: coach() }, permissions: { read: ["b.class"] } },
+      ]),
+    ).toEqual([]);
+    expect(
+      rolePartProblems([
+        { id: "b", roles: { coach: coach({ today: changes }) } },
+        { id: "p", roles: { coach: coach() }, permissions: { write: ["b.class"] } },
+      ]).map((p) => [p.pack, p.path]),
+    ).toEqual([
+      ["p", "roles.coach"],
+      ["b", "roles.coach"],
+    ]);
+  });
+
   it("the release's packs pass, permissions included", () => {
     expect(rolePartProblems(manifests)).toEqual([]);
   });
@@ -341,7 +362,8 @@ describe("a part never widens another part (review of #571, M1)", () => {
       ...programs,
       permissions: {
         ...programs.permissions,
-        read: [...programs.permissions.read, "bookings.class"],
+        // Bookings limits a coach's changes to a class to today's: a write passes it.
+        write: [...programs.permissions.write, "bookings.class"],
       },
     };
     const { issues } = await checkManifest(db.query, "programs", widened, NOW, {

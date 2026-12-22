@@ -3,7 +3,8 @@
 // The catalogue is static so Settings → Integrations can list them without reaching the process.
 // The gatekeepers no product used (Slack, Slack posting, MCP, ZoomInfo, web search, accounting and
 // the booking system) were deleted in stage 73 step 9 (ADR 1310 decision 29); one comes back, ported
-// onto the connections process, when a product needs it.
+// onto the connections process, when a product needs it. The accounting contract and its fake books
+// came back that way for the trades product (ADR 1660); no real accounting system ships yet.
 
 export type ConnectKind = "oauth" | "auto";
 export type SyncKind = "mail" | "calendar";
@@ -28,8 +29,9 @@ export interface CatalogueEntry {
   /**
    * A contract the gatekeeper serves, beyond the gatekeeper interface: `accounting`, the
    * accounting session (stage 61, ADR 0880); `booking-system`, the read-only booking-system
-   * session (stage 65, ADR 0920). No gatekeeper that ships implements either since stage 73 step 9:
-   * the host's accounting sync has no books to post to, and the booking-system copy reads files.
+   * session (stage 65, ADR 0920). Only the fake books implement `accounting` (development and
+   * tests, ADR 1660), so a released host's accounting sync has no books to post to until a real
+   * system's gatekeeper ships (stage 61 step 8); the booking-system copy reads files.
    */
   implements?: "accounting" | "booking-system";
 }
@@ -101,6 +103,17 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     scopes: ["personal", "org"],
     sync: { mail: ["fake://mailbox/"], calendar: ["fake://calendar/"] },
     devOnly: true,
+  },
+  {
+    vendor: "accounting-fake",
+    title: "Fake books (development)",
+    description:
+      "Books with invented accounts, tax rates and contacts, for development and tests. Nothing " +
+      "leaves this machine.",
+    connect: "auto",
+    scopes: ["org"],
+    devOnly: true,
+    implements: "accounting",
   },
 ];
 

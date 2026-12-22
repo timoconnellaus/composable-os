@@ -19,6 +19,7 @@ import {
   loadPackRole,
   PACK_ROLE_CORE_READS,
   PACK_ROLE_READS,
+  PACK_ROLE_TEXTS,
   PACK_ROLE_WRITES,
   packRoleReaches,
   personMayCall,
@@ -91,6 +92,7 @@ const ROSTERERS = [
   "rostering/checklists",
   // Team home (stage 96 step 4): what waits on whoever approves.
   "rostering/home",
+  "rostering/hours",
   "rostering/patterns",
   "rostering/qualifications",
   "rostering/timeOff",
@@ -106,6 +108,12 @@ const MEMBER_ELSE = [
   "programs/bank",
   "programs/builder",
   "programs/client",
+  // A coach's clients, and the online programs (stage 101).
+  "programs/clients",
+  // The class plan and the library of blocks and sessions (stage 100).
+  "programs/library",
+  "programs/online",
+  "programs/plan",
 ];
 
 let owner: ActingUser;
@@ -147,6 +155,7 @@ describe("screens.mine (ADR 0660)", () => {
       label: "Sign at the desk",
       place: { key: "people", order: 80 },
       nav: { group: "People", order: 80 },
+      onToday: null,
       route: "/s/core/desk",
       record: null,
       writes: [],
@@ -158,11 +167,18 @@ describe("screens.mine (ADR 0660)", () => {
       label: "Front desk",
       place: { key: "bookings", order: 10 },
       nav: { group: "Bookings", order: 10 },
+      onToday: null,
       route: "/s/bookings/desk",
       record: null,
       writes: [],
       page: null,
     });
+    // Suggested as a part of Today's page (ADR 1410): leading it, and in no menu.
+    expect(screens.find((s) => s.pack === "bookings" && s.key === "today")).toMatchObject({
+      place: null,
+      onToday: { lead: true, order: 10 },
+    });
+    expect(screens.find((s) => s.pack === "bookings" && s.key === "desk")?.onToday).toBeNull();
     expect(screens.find((s) => s.pack === "memberships")).toMatchObject({
       place: null,
       nav: null,
@@ -285,6 +301,21 @@ describe("screens.mine (ADR 0660)", () => {
         invokeByName("screens.mine", {}, { principal, db } as never),
       ).rejects.toMatchObject({ code: "unknown_operation" });
     }
+  });
+
+  it("a screen that reads another pack is listed only where that pack is installed (ADR 1385)", async () => {
+    const admin = await createUser("admin");
+    await install("jobs");
+    // Jobs' schedule reads the roster: Rostering is installed here.
+    expect(await mine(admin)).toContain("jobs/schedule");
+    await install("rostering", "disabled");
+    const without = await mine(admin);
+    expect(without).not.toContain("jobs/schedule");
+    // Its other screens need no other pack.
+    expect(without).toContain("jobs/workOrders");
+    await install("rostering");
+    expect(await mine(admin)).toContain("jobs/schedule");
+    await rawSql.run("DELETE FROM core_extensions WHERE id = 'jobs'");
   });
 
   it("a pack disabled, not installed or not shipped contributes nothing", async () => {
@@ -411,6 +442,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
       label: "What they hold",
       place: null,
       nav: null,
+      onToday: null,
       route: "/s/memberships/holdings",
       record: { object: "person", as: "personId" },
       writes: [],
@@ -506,12 +538,22 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
         // decide what is the caller's.
         "x.knowledge.confirm",
         "x.knowledge.toRead",
+        // Stock's holder tools (stage 105): every staff account's, in person, each answering only
+        // for a stock place the caller holds (a tradie and their van).
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
       ]);
       // And its own Today (stage 60, ADR 0874): each item gated by what the account could
       // already call.
       const todays = ["today.get", "today.rows"];
       // And anyone's basics, for a role a part of which declares it (stage 79 step 12).
       const people = role.people === "basics" ? ["person.basics", "person.find"] : [];
+      // And the texts of the People it looks after, to read only, for a role that reads basics
+      // and is limited to those People (ADR 1320's amendment: the operation holds the limit).
+      const texts =
+        role.people === "basics" && role.looksAfter !== undefined ? PACK_ROLE_TEXTS : [];
       // And the record writes of a role that makes or changes records itself (ADR 1001).
       const writes = Object.keys(role.writes ?? {}).length ? PACK_ROLE_WRITES : [];
       expect(reached.sort()).toEqual(
@@ -523,6 +565,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...staffReads,
           ...todays,
           ...people,
+          ...texts,
           ...writes,
         ].sort(),
       );
@@ -536,6 +579,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...staffReads,
           ...todays,
           ...people,
+          ...texts,
           ...writes,
         ].sort(),
       );

@@ -3,7 +3,7 @@
 // stage. Installing it is the opt-in (Settings → Extensions → Available); without it people are
 // unchanged. Nothing moves a person's stage automatically except converting a lead (Leads sets
 // the person to opportunity); a person can describe an automation for anything else.
-import { defineAutomation, defineExtension, OpsCallError } from "@composable-os/sdk";
+import { businessDay, defineAutomation, defineExtension, OpsCallError } from "@composable-os/sdk";
 
 export const LIFECYCLE_STAGES = [
   { value: "subscriber", label: "Subscriber" },
@@ -39,7 +39,9 @@ const stageChangedOn = defineAutomation({
     const person = event.record;
     if (!person) return { skipped: "no person" };
     return step.do("setDate", async () => {
-      const today = new Date().toISOString().slice(0, 10);
+      // Today is the organisation's day (Settings, General), not UTC's: at 9am in Sydney it is
+      // still yesterday in UTC.
+      const today = await businessDay(ctx);
       try {
         await ctx.ops.call("record.update", {
           object: "person",
@@ -65,7 +67,8 @@ export default defineExtension({
     "A lifecycle stage on every person (subscriber, lead, marketing qualified, sales qualified, " +
     "opportunity, customer, evangelist, other), tracked on the timeline, with a board of people " +
     "by stage.",
-  permissions: { write: ["person"], modules: ["ops"] },
+  // settings.get: the organisation's time zone, for the day a stage changed on.
+  permissions: { write: ["person"], operations: ["settings.get"], modules: ["ops"] },
   fields: {
     person: {
       lifecycleStage: {

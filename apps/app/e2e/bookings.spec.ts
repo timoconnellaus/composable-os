@@ -5,12 +5,8 @@
 // parent's page, and the parent books the child a class with the child's own pass. The members'
 // blocks are the pack's own web blocks, mounted where they sit (`/blocks`, development only),
 // calling the host's HTTP surface from the browser as a client app would; the staff's (the desk,
-// a coach's class list) are its screens in the admin, opened from its navigation (stage 47). In local dev Programs and Bookings are the org's own extensions
-// (scripts/dev-setup.mjs). The Memberships pack (stage 32b) is built beside this step, so the
-// member's pass is a fixture holder (`bkfixture.pass`, a runtime extension installed here, never
-// the real pack's id, so the Memberships spec can share the database in either order); local
-// dev's Bookings is a variant whose `paidBy` also names the fixture (dev-setup.mjs). Step 4
-// replaces it with the real pack.
+// a coach's class list) are its screens in the admin, opened from its navigation (stage 47). What pays
+// for a class is a real pass of the Memberships pack, given by staff.
 import {
   type Response as Answer,
   type APIRequestContext,
@@ -59,41 +55,24 @@ const block = (name: string, component: string, props: Record<string, unknown> =
 
 const HOUR = 3_600_000;
 
-/** The fixture holder: what the Memberships pack's pass will be. */
-const FIXTURE_PASS = `import { defineExtension } from "@composable-os/sdk";
-export default defineExtension({
-  id: "bkfixture",
-  version: "0.0.1",
-  contractVersion: 1,
-  label: "Passes (fixture)",
-  permissions: { modules: [] },
-  objects: {
-    pass: {
-      label: "Pass", plural: "Passes", titleField: "name",
-      fields: {
-        name: { type: "text", label: "Name" },
-        person: { type: "relation", label: "Person", to: "person", required: true },
-        uses: { type: "number", label: "Uses" },
-        per: { type: "select", label: "Per", options: [
-          { value: "total", label: "Total" }, { value: "week", label: "Week" },
-        ] },
-      },
-      allowance: {
-        holds: { person: "person", uses: "uses", per: { field: "per" }, spendsOn: { object: "bookings.booking" } },
-      },
-    },
-  },
-});
-`;
-
 async function setUp(page: Page) {
-  for (const id of ["bookings"]) {
+  for (const id of ["bookings", "memberships"]) {
     await op(page.request, "extension.install", { id, shipped: true }, false);
   }
-  await op(page.request, "extension.install", {
-    id: "bkfixture",
-    files: { "index.ts": FIXTURE_PASS },
+}
+
+/** A pass of three classes in all, given to someone by staff. */
+async function givePass(page: Page, personId: string) {
+  const type = await op<{ id: string }>(page.request, "record.create", {
+    object: "memberships.passtype",
+    values: { title: unique("Pass "), price: 6000, uses: 3, validDays: 90, status: "on_sale" },
   });
+  const given = await op<{ passId: string }>(page.request, "x.memberships.givePass", {
+    personId,
+    passTypeId: type.id,
+    reason: "End-to-end test",
+  });
+  return { id: given.passId };
 }
 
 /** A one-off class `startsIn` ms from now, of a new class type, in `timezone`. */
@@ -181,20 +160,17 @@ test("a member books a class from the timetable and cancels it in time", async (
     givenName: unique("Member"),
     emails: [{ email }],
   });
-  // Their pass: 3 classes in all (in the Memberships pack this is a membership or a pass). Not
+  // Their pass: 3 classes in all. Not
   // "a week": a class three hours ahead late on a Sunday is in next week, and `left` reads this
   // week's, so a weekly pass made the test fail at that hour.
-  const pass = await op<{ id: string }>(page.request, "record.create", {
-    object: "bkfixture.pass",
-    values: { name: unique("Pass "), person: person.id, uses: 3, per: "total" },
-  });
+  const pass = await givePass(page, person.id);
   // In 3 hours: open (7 days before, the organisation's default) and in time to cancel (late
   // from an hour before).
   const klass = await oneOff(page, 3 * HOUR);
   const left = async () =>
     (
       await op<{ values: { left: number } }>(page.request, "record.get", {
-        object: "bkfixture.pass",
+        object: "memberships.pass",
         id: pass.id,
       })
     ).values.left;
@@ -281,7 +257,7 @@ test("staff book a walk-in into a class only staff book, paid at the desk", asyn
   const form = desk.getByRole("form", { name: "Book someone in" });
   await choose(form.getByLabel("Class"), new RegExp(klass.name));
   const given = unique("Walk");
-  await form.getByLabel(/Given name/).fill(given);
+  await form.getByLabel(/First name/).fill(given);
   await expect(form.getByLabel(/Paid at the desk/)).toBeChecked();
   await form.getByRole("button", { name: "Book walk-in" }).click();
   await expect(form.getByRole("status")).toHaveText("Booked in.");
@@ -332,11 +308,7 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
     person("Added"),
   ]);
   // Each holds a pass: a booking spends a use of it, a place that comes free too.
-  for (const who of [booked, first, second, added])
-    await op(page.request, "record.create", {
-      object: "bkfixture.pass",
-      values: { name: unique("Pass "), person: who.id, uses: 3, per: "total" },
-    });
+  for (const who of [booked, first, second, added]) await givePass(page, who.id);
   await op(page.request, "x.bookings.bookFor", { classId: klass.id, personId: booked.id });
   for (const who of [first, second])
     await op(page.request, "x.bookings.bookFor", {
@@ -360,6 +332,11 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
     [second.id]: "waiting",
   });
 
+  const coach = unique("Coach ");
+  await op(page.request, "record.create", {
+    object: "bookings.staffmember",
+    values: { name: coach },
+  });
   await openScreen(page, "bookings", "Timetable");
   const week = page.getByRole("region", { name: "Timetable" });
   const chip = week.getByRole("button", { name: `Open ${klass.name}` }).first();
@@ -368,9 +345,34 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
     // Three hours on may be next week (late on a Sunday).
     if (!(await chip.isVisible())) await week.getByRole("button", { name: "Next week" }).click();
     await chip.click();
+    // Its card beside it first (who coaches it), then the class in the panel beside the week.
+    await card.getByRole("button", { name: "Open class" }).click();
   };
+  const card = page.getByRole("dialog", { name: klass.name, exact: true });
+  const sheet = page.getByRole("complementary", { name: klass.name });
   await openSheet();
-  const sheet = page.getByRole("dialog", { name: klass.name });
+  await expect(sheet.getByText(first.name)).toBeVisible();
+  // Beside the panel the week stays readable at a laptop's width (the owner, 2026-12-18): its title
+  // on one line, and nothing on a class cut off.
+  const title = week.getByRole("heading", { name: /^Week of/ });
+  expect(
+    await title.evaluate((h) => h.clientHeight / Number.parseFloat(getComputedStyle(h).lineHeight)),
+  ).toBeLessThan(1.5);
+  expect(
+    await week
+      .getByRole("button", { name: /^Open / })
+      .locator("span")
+      .evaluateAll((all) =>
+        all.filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent),
+      ),
+  ).toEqual([]);
+  // The week is still in use beside the panel: a class's coach is changed on its card, and the
+  // panel says so.
+  await chip.click();
+  await card.getByRole("combobox", { name: "Coach" }).click();
+  await page.getByRole("option", { name: coach }).click();
+  await expect(sheet).toContainText(coach);
+  await card.getByRole("button", { name: "Close" }).click();
   await sheet.getByRole("button", { name: `${booked.name}: move or cancel` }).click();
   await page.getByRole("menuitem", { name: "Cancel place" }).click();
   const ask = page.getByRole("alertdialog", { name: `Cancel ${booked.name}'s place?` });
@@ -669,16 +671,12 @@ test("staff link a parent to their child, and the parent books the child a class
   // The child has no email and no account; their own pass pays for their classes.
   const childName = unique("Kid");
   const child = await op<{ id: string }>(page.request, "person.create", { givenName: childName });
-  const pass = await op<{ id: string }>(page.request, "record.create", {
-    object: "bkfixture.pass",
-    // In all, not a week: as above, a class booked late on a Sunday counts in next week.
-    values: { name: unique("Kids pass "), person: child.id, uses: 3, per: "total" },
-  });
+  const pass = await givePass(page, child.id);
   const klass = await oneOff(page, 3 * HOUR);
   const left = async () =>
     (
       await op<{ values: { left: number } }>(page.request, "record.get", {
-        object: "bkfixture.pass",
+        object: "memberships.pass",
         id: pass.id,
       })
     ).values.left;
@@ -720,10 +718,7 @@ test("staff link a parent to their child, and the parent books the child a class
     await expect(timetable.getByRole("button", { name: `Book ${klass.name}` })).toBeVisible();
     // A cancel the parent starts for themselves is not carried over to the child's booking of
     // the same class: switching whom they book for asks again.
-    await op(page.request, "record.create", {
-      object: "bkfixture.pass",
-      values: { name: unique("Parent pass "), person: parent.id, uses: 3, per: "total" },
-    });
+    await givePass(page, parent.id);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText(`Booked: ${klass.name}`);
     await timetable.getByRole("button", { name: `Cancel ${klass.name}` }).click();
@@ -822,7 +817,7 @@ test("an admin gives a coach the desk, and the coach books a walk-in", async ({
   await expect(front.getByText(klass.name).first()).toBeVisible();
   const form = front.getByRole("form", { name: "Book someone in" });
   await choose(form.getByLabel("Class"), new RegExp(klass.name));
-  await form.getByLabel(/Given name/).fill(unique("Walk"));
+  await form.getByLabel(/First name/).fill(unique("Walk"));
   await expect(form.getByLabel(/Paid at the desk/)).toBeChecked();
   await form.getByRole("button", { name: "Book walk-in" }).click();
   await expect(form.getByRole("status")).toHaveText("Booked in.");

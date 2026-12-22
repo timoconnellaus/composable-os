@@ -178,9 +178,9 @@ GROUP BY bucket ORDER BY bucket`,
       type: "bar",
       title: "Won by month",
       sql: `SELECT to_char(bucket, 'YYYY-MM') AS month, coalesce(sum(value), 0) AS value, count(*) AS deals,
-  bucket AS month_start, bucket + interval '1 month' AS month_end
+  timezone(:zone, bucket) AS month_start, timezone(:zone, bucket + interval '1 month') AS month_end
 FROM (
-  SELECT date_trunc('month', d.closed_at) AS bucket, d.value AS value
+  SELECT date_trunc('month', timezone(:zone, d.closed_at)) AS bucket, d.value AS value
   FROM rec_x_deals_deal d
   WHERE d.status = 'won' AND d.closed_at >= :date_from AND d.closed_at < :date_to AND (:owner IS NULL OR d.owner = :owner)
 ) AS won

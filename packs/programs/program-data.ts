@@ -91,7 +91,7 @@ const SET = z
         .max(10)
         .optional()
         .describe(
-          "Holds in the set when more than one: 3 reps with a 5 sec hold is seconds 5, holds 3",
+          "Holds in the set when more than one: 4 reps with a 6 sec hold is seconds 6, holds 4",
         ),
       load,
       percent,
@@ -144,7 +144,19 @@ const PRESCRIPTION = z.object({
     .max(300)
     .optional()
     .describe(
-      "The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link",
+      "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link",
+    ),
+  rx: z
+    .string()
+    .trim()
+    .max(160)
+    .optional()
+    .describe(
+      "The target in the coach's own words, shown as written on the gym's TV and to members " +
+        "in place of the sets read out: 20-30 sec, 4 reps with a 6 sec hold each rep, 45 sec " +
+        "easy then 4 x 6 sec hard. Give it whenever the document says more than the sets " +
+        "can (a range of seconds, one rep held longer, parts in a row, 2+1); the sets stay " +
+        "the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up)",
     ),
   eachSide: z.boolean().optional().describe("Done on each side: 8 each side"),
   byRound: z
@@ -181,13 +193,13 @@ const LEVEL = z.object({
   exercises: z
     .array(PRESCRIPTION)
     .min(1)
-    .max(3)
-    .describe("The level's exercise; or two or three, done together or as alternatives (mode)"),
+    .max(5)
+    .describe("The level's exercise; or two to five, done together or as alternatives (mode)"),
   mode: z
     .enum(["together", "alternatives"])
     .optional()
     .describe(
-      "For two or three exercises: together (all of them, one after another; the default) or " +
+      "For two to five exercises: together (all of them, one after another; the default) or " +
         'alternatives (written "or" or "|": the member does one of them)',
     ),
 });
@@ -235,10 +247,10 @@ const ITEM = z
     exercises: z
       .array(PRESCRIPTION)
       .min(1)
-      .max(3)
+      .max(5)
       .optional()
       .describe(
-        "For everyone: one exercise, or two or three done together. Beside levels: what " +
+        "For everyone: one exercise, or two to five done together. Beside levels: what " +
           "everyone does whatever level they take",
       ),
     levels: z
@@ -320,7 +332,7 @@ const BLOCK = z.object({
     .max(160)
     .optional()
     .describe(
-      "The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members",
+      "The rounds as written when they are more than a number (About 3-5 rounds, EMOM 10 min); shown to members",
     ),
   loading: z
     .string()
@@ -329,7 +341,7 @@ const BLOCK = z.object({
     .max(600)
     .optional()
     .describe(
-      "How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps",
+      "How the load or reps change across the rounds, shown to everyone: Wave loading: Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 4 reps",
     ),
   items: z.array(ITEM).min(1).max(12),
   notes: NOTES,
@@ -536,6 +548,8 @@ export function layoutOf(
       exercise: typeof found === "string" ? p.exercise : found.id,
       sets: p.sets.map((s) => clean({ ...s }) as SetTarget),
       ...(p.note ? { note: p.note } : {}),
+      // Empty is kept: it says no target is shown here.
+      ...(p.rx !== undefined ? { rx: p.rx } : {}),
       ...(p.eachSide ? { eachSide: true } : {}),
       ...(p.byRound ? { byRound: true } : {}),
       ...(p.coachNote ? { coachNote: { text: p.coachNote } } : {}),
@@ -705,6 +719,7 @@ export function dataOf(
     exercise: x.exercise,
     sets: x.sets.map((s) => ({ ...s })),
     ...(x.note ? { note: x.note } : {}),
+    ...(x.rx !== undefined ? { rx: x.rx } : {}),
     ...(x.eachSide ? { eachSide: true } : {}),
     ...(x.byRound ? { byRound: true } : {}),
     ...(x.coachNote ? { coachNote: x.coachNote.text } : {}),

@@ -27,7 +27,9 @@ async function choose(
   label: string,
   option: string,
 ) {
-  await scope.getByRole("combobox", { name: new RegExp(`^${label}( \\*)?$`) }).click();
+  await scope
+    .getByRole("combobox", { name: new RegExp(`^${label}( \\*| \\(optional\\))?$`) })
+    .click();
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
@@ -37,7 +39,7 @@ async function createDeal(page: Page, name: string): Promise<string> {
   await page.getByRole("button", { name: "New deal" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/^Name( \*)?$/).fill(name);
-  await dialog.getByLabel(/^Value$/).fill("12000");
+  await dialog.getByLabel(/^Value( \(optional\))?$/).fill("12000");
   await dialog.getByRole("button", { name: "Create deal" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   return page.url().split("/x/deals.deal/")[1]?.split("?")[0] ?? "";
@@ -47,7 +49,7 @@ async function createDeal(page: Page, name: string): Promise<string> {
 async function winDeal(page: Page) {
   const card = page.getByTestId("record-fields");
   await card.getByRole("button", { name: /Edit/ }).click();
-  await card.getByRole("combobox", { name: /^Owner$/ }).click();
+  await card.getByRole("combobox", { name: /^Owner( \(optional\))?$/ }).click();
   await page.getByRole("option").nth(1).click();
   await choose(page, card, "Stage", "Won");
   await card.getByRole("button", { name: "Save" }).click();

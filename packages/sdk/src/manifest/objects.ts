@@ -29,12 +29,14 @@ import { workedOnManifestSchema } from "../worked-on.ts";
 import { fieldManifestSchema } from "./fields.ts";
 
 // One condition of `when` (ADRs 0438 and 0689): a state of the record, or of the one `via` points
-// to; or `via` alone, that the record it points to is public. Which shapes hold is checked below.
+// to; or `via` alone, that the record it points to is public; or a tick box of the record with
+// `is` (false: not ticked, empty included). Which shapes hold is checked below.
 const readConditionSchema = z
   .object({
     via: z.string().max(40).optional(),
     field: z.string().max(40).optional(),
     in: z.array(z.string().max(100)).min(1).max(20).optional(),
+    is: z.boolean().optional(),
   })
   .strict();
 
@@ -210,7 +212,9 @@ export const objectManifestSchema = z.object({
     .strict()
     .optional(),
   public: readDeclarationSchema.optional(),
-  signedIn: readDeclarationSchema.optional(),
+  // Signed-in customers may be given a record's identity alone (no fields of the object's own):
+  // fields other extensions add join it with `readWith` (ADR 0402, amended 2026-12-22).
+  signedIn: readDeclarationSchema.extend({ read: z.array(z.string().max(40)).max(100) }).optional(),
   customerVia: z
     .object({
       from: z.string().max(81),
@@ -287,6 +291,21 @@ export const objectManifestSchema = z.object({
         .strict()
         .optional(),
       staffRead: z.boolean().optional(),
+      // The records that run its versions (ADR 1340, amended 2026-12-22).
+      pinnedBy: z
+        .object({
+          object: z.string().max(40),
+          field: z.string().max(40),
+          version: z.string().max(40),
+          live: z
+            .object({
+              field: z.string().max(40),
+              in: z.array(z.string().max(100)).min(1).max(20),
+            })
+            .strict(),
+        })
+        .strict()
+        .optional(),
       staffNames: z
         .array(
           z.union([
@@ -311,6 +330,8 @@ export const objectManifestSchema = z.object({
     .array(z.tuple([z.string().max(40), z.string().max(40)]))
     .max(8)
     .optional(),
+  // The relation to itself naming what takes a deleted record's place (ADR 1340).
+  replacedBy: z.string().max(40).optional(),
   titleDefault: z
     .object({
       from: z.array(z.string().max(40)).min(1).max(8),
@@ -337,6 +358,14 @@ export const objectManifestSchema = z.object({
           name: z.string().max(60),
           input: z.record(z.string().max(40), z.string().max(60)),
           made: z.string().max(60),
+        })
+        .strict()
+        .optional(),
+      times: z
+        .object({
+          weekdays: z.string().max(40),
+          time: z.string().max(40),
+          length: z.string().max(40),
         })
         .strict()
         .optional(),

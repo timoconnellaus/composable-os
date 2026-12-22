@@ -21,13 +21,17 @@ import {
   type DocumentSchema,
   documentPathNode,
 } from "../document.ts";
+import { checkDocumentRules } from "../document-rules.ts";
 import type { FieldTypeName } from "../field-types.ts";
+import { checkFileFields } from "../file-fields.ts";
 import { checkFormula, type FormulaFieldRef } from "../formula/compile.ts";
 import { checkObjectIntake } from "../intake.ts";
 import { journeySignalIssues } from "../journey-signals.ts";
 import { checkLayouts } from "../layouts.ts";
 import { checkObjectLocated } from "../located.ts";
 import { measureIssues } from "../measures.ts";
+import { messageBlankIssues } from "../message-blanks.ts";
+import { TERM_KEYS, unknownTermsIn } from "../messages.ts";
 import { checkRoleMine } from "../mine.ts";
 import { checkObjectOccupies } from "../occupies.ts";
 import { checkObjectParties } from "../parties.ts";
@@ -85,7 +89,7 @@ function checkDocumentField(
   contract: (path: string, message: string) => void,
 ): void {
   if (field.type === "image" || field.type === "video") {
-    for (const key of ["schema", "maxBytes", "paths"] as const) {
+    for (const key of ["schema", "maxBytes", "paths", "rules"] as const) {
       if (field[key] !== undefined) {
         contract(
           `${path}.${key}`,
@@ -98,7 +102,7 @@ function checkDocumentField(
   }
   if (field.type === "richText") {
     // One fixed schema (ADR 0440): a field declares at most its size.
-    for (const key of ["schema", "paths"] as const) {
+    for (const key of ["schema", "paths", "rules"] as const) {
       if (field[key] !== undefined) {
         contract(`${path}.${key}`, `A richText field has the platform's schema and no ${key}`);
       }
@@ -113,7 +117,7 @@ function checkDocumentField(
     return;
   }
   if (field.type !== "document") {
-    for (const key of ["schema", "maxBytes", "paths"] as const) {
+    for (const key of ["schema", "maxBytes", "paths", "rules"] as const) {
       if (field[key] !== undefined) {
         contract(`${path}.${key}`, `Only document and richText fields take ${key}`);
       }
@@ -153,6 +157,24 @@ function checkDocumentField(
     if (!problems.length) {
       const reached = documentPathNode(field.schema as unknown as DocumentSchema, spec);
       if (typeof reached === "string") contract(`${at}.path`, reached);
+    }
+  }
+  if (field.rules !== undefined && !problems.length) {
+    // A rule's `when` names a select field of the object, by its values (ADR 1340).
+    const selects = new Map(
+      Object.entries(fields)
+        .filter(([, f]) => f.type === "select")
+        .map(([n, f]) => [
+          n,
+          (f.options ?? []).map((o) => (typeof o === "string" ? o : String(o.value))),
+        ]),
+    );
+    for (const [at, message] of checkDocumentRules(
+      field.schema as unknown as DocumentSchema,
+      field.rules,
+      selects,
+    )) {
+      contract(`${path}.rules${at ? `.${at}` : ""}`, message);
     }
   }
 }
@@ -435,6 +457,25 @@ function validateWhole(
           );
         }
       }
+      if ((field.format === "address") !== (field.addressFields !== undefined)) {
+        contract(
+          `${path}.addressFields`,
+          "An address format names the fields that hold its other parts (addressFields), and only it does",
+        );
+      } else if (field.addressFields) {
+        for (const [part, other] of Object.entries(field.addressFields)) {
+          const of = Object.hasOwn(fields, other) ? fields[other] : undefined;
+          const fits =
+            other !== name &&
+            (of?.type === "text" || (part === "country" && of?.type === "country"));
+          if (!fits) {
+            contract(
+              `${path}.addressFields.${part}`,
+              `"${other}" is not a ${part === "country" ? "country or text" : "text"} field of this object`,
+            );
+          }
+        }
+      }
       if (field.zoneField !== undefined) {
         const zone = Object.hasOwn(fields, field.zoneField) ? fields[field.zoneField] : undefined;
         if (field.type !== "datetime") {
@@ -580,6 +621,16 @@ function validateWhole(
       }
       if (pair[0] === pair[1]) contract(`${path}.differ.${i}`, "name two different fields");
     });
+    if (object.replacedBy !== undefined) {
+      const by = object.fields[object.replacedBy];
+      const self = `${m.id}.${name}`;
+      if (by?.type !== "relation" || by.to !== self || by.many) {
+        contract(
+          `${path}.replacedBy`,
+          `"${object.replacedBy}" is not a relation of ${name} to one ${self}`,
+        );
+      }
+    }
     for (const field of object.titleDefault?.from ?? []) {
       if (object.fields[field]?.type !== "relation") {
         contract(`${path}.titleDefault`, `"${field}" is not a relation field of ${name}`);
@@ -711,6 +762,14 @@ function validateWhole(
       const at = list ? `${path}.when.${i}` : `${path}.when`;
       let target = object;
       let targetName = name;
+      if (when.is !== undefined) {
+        // A tick box of the record itself: ticked, or not (empty included).
+        const box = when.field === undefined ? undefined : object.fields[when.field];
+        if (when.via !== undefined || when.in !== undefined || box?.type !== "boolean") {
+          contract(at, `${key}.when.is names a boolean field of ${name}, with no via and no in`);
+        }
+        return;
+      }
       if (when.via !== undefined) {
         const via = object.fields[when.via];
         const local =
@@ -790,6 +849,35 @@ function validateWhole(
           `${path}.content`,
           `"${fieldName}" is ${field.type === "formula" ? "a formula" : "read-only"}: content is what staff edit`,
         );
+      }
+    }
+    // The records that run its versions (ADR 1340, amended 2026-12-22): one of this extension's
+    // objects, its relation here, a number field for the version and a select for when it runs.
+    if (p.pinnedBy) {
+      const pin = p.pinnedBy;
+      const holder = m.objects[pin.object];
+      const at = `${path}.pinnedBy`;
+      if (!holder) {
+        contract(`${at}.object`, `"${pin.object}" is not an object of this extension`);
+      } else {
+        const link = holder.fields[pin.field];
+        if (link?.type !== "relation" || (link.to !== name && link.to !== `${m.id}.${name}`)) {
+          contract(
+            `${at}.field`,
+            `pinnedBy.field must name a relation of ${pin.object} to ${name}`,
+          );
+        }
+        if (holder.fields[pin.version]?.type !== "number") {
+          contract(`${at}.version`, `pinnedBy.version must name a number field of ${pin.object}`);
+        }
+        const live = holder.fields[pin.live.field];
+        const values = new Set((live?.options ?? []).map((o) => o.value));
+        if (live?.type !== "select" || pin.live.in.some((v) => !values.has(v))) {
+          contract(
+            `${at}.live`,
+            `pinnedBy.live must name a select field of ${pin.object} and values it has`,
+          );
+        }
       }
     }
     // The address and the date a reader is shown (stage 28, ADR 0441, ADR 0442).
@@ -1080,6 +1168,7 @@ function validateWhole(
 
   // Restricted fields (ADR 0811): an author's words only a named grant reads.
   checkRestrictedFields(m, contract);
+  checkFileFields(m, contract);
 
   // Fields a customer sets only when they make the record (ADR 0507): each one of its write list.
   for (const [name, object] of Object.entries(m.objects)) {
@@ -1254,6 +1343,19 @@ function validateWhole(
     });
   }
 
+  // A field of one's own object is read with the object's own declarations: readWith is for a
+  // field added to another extension's object.
+  for (const [name, object] of Object.entries(m.objects)) {
+    for (const [fieldName, field] of Object.entries(object.fields)) {
+      if (field.readWith) {
+        contract(
+          `objects.${name}.fields.${fieldName}.readWith`,
+          "Only a field added to another extension's object takes readWith: name your own object's fields in its declarations",
+        );
+      }
+    }
+  }
+
   for (const [target, fields] of Object.entries(m.fields)) {
     const path = `fields.${target}`;
     if (!known.has(target)) {
@@ -1271,6 +1373,9 @@ function validateWhole(
       if (field.type === "slug") {
         // A slug is unique in its object's own table (ADR 0442): an object's address is its own.
         contract(`${path}.${fieldName}`, "Only fields of your own objects can be a slug");
+      }
+      if (field.readWith && new Set(field.readWith).size !== field.readWith.length) {
+        contract(`${path}.${fieldName}.readWith`, "readWith lists a declaration twice");
       }
     }
     const base = options.baseFields?.(target) ?? coreFormulaRefs(target);
@@ -1421,6 +1526,30 @@ function validateWhole(
         `tools.${name}.auditReads`,
         "auditReads is for a read tool: every call of a tool that writes is audited already",
       );
+    }
+    // A read the host waits on (ADR 1332): a read, its `until` a key of its answer, and an input
+    // that takes the caller's `waitSeconds`.
+    if (tool.waits) {
+      const out = (tool.outputSchema.properties ?? {}) as Record<string, unknown>;
+      const inp = (tool.inputSchema.properties ?? {}) as Record<string, unknown>;
+      if (tool.risk !== "read") {
+        contract(`tools.${name}.waits`, "waits is for a read tool: the host runs it again");
+      }
+      if (!Object.hasOwn(out, tool.waits.until)) {
+        contract(
+          `tools.${name}.waits.until`,
+          `"${tool.waits.until}" is not a key of the tool's answer`,
+        );
+      }
+      if (!Object.hasOwn(inp, "waitSeconds")) {
+        contract(
+          `tools.${name}.waits`,
+          "A tool the host waits on takes the input key waitSeconds (an optional number), so a caller may shorten the wait",
+        );
+      }
+      if (tool.waits.everySeconds > tool.waits.maxSeconds) {
+        contract(`tools.${name}.waits.everySeconds`, "everySeconds is longer than maxSeconds");
+      }
     }
     // Answer keys the host never keeps (ADR 0628): each a key of the tool's answer.
     for (const field of tool.redactResult ?? []) {
@@ -1899,6 +2028,7 @@ function validateWhole(
   for (const issue of routineMailIssues(m)) contract(issue.path, issue.message);
   for (const issue of journeySignalIssues(m)) contract(issue.path, issue.message);
   for (const issue of measureIssues(m)) contract(issue.path, issue.message);
+  for (const issue of messageBlankIssues(m)) contract(issue.path, issue.message);
   if (perms.modules.includes("routine-mail") && !Object.keys(m.routineMail ?? {}).length) {
     contract("permissions.modules", 'The "routine-mail" module sends routine mail it declares');
   }
@@ -1906,6 +2036,17 @@ function validateWhole(
   const usesOps = perms.read.length > 0 || perms.write.length > 0 || perms.operations.length > 0;
   if (usesOps && !perms.modules.includes("ops")) {
     contract("permissions.modules", 'Object or operation permissions need the "ops" module');
+  }
+
+  // A word that depends on the kind of business is a term of the product's glossary (stage 78
+  // step 10, ADR 1400): a label may refer to one, and only to one the platform names.
+  for (const { path, names } of unknownTermsIn(m)) {
+    for (const name of names) {
+      contract(
+        path,
+        `"{term:${name}}" names no term of the glossary (the terms are ${TERM_KEYS.join(", ")}, each also in its plural)`,
+      );
+    }
   }
 
   return { manifest: m, issues };

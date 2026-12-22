@@ -338,6 +338,12 @@ function oneConditionSql(condition: Condition): RawBuilder<unknown> {
   if (condition.public) {
     return sql`${sql.ref(condition.column)} IN (SELECT id FROM ${sql.table(condition.public.source)} WHERE ${conditionSql(condition.public.conditions)})`;
   }
+  // A tick box: ticked, or not ticked, which an empty one is too.
+  if (condition.is !== undefined) {
+    return condition.is
+      ? sql`${sql.ref(condition.column)} IS TRUE`
+      : sql`${sql.ref(condition.column)} IS NOT TRUE`;
+  }
   const values = sql.join(condition.values.map((value) => sql`${value}`));
   return condition.via
     ? sql`${sql.ref(condition.column)} IN (SELECT id FROM ${sql.table(condition.via.source)} WHERE ${sql.ref(condition.via.column)} IN (${values}))`

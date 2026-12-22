@@ -37,7 +37,7 @@ Web. A class's list, for its coach and the desk (stage 31a step 7; stage 96 step
 
 Web. The front desk, for staff (stage 31a): one day's classes, and booking someone into one, a member on file or a walk-in. [The block](/reference/blocks/bookings-desk/).
 
-<img class="cos-screen" src="/screens/bookings-desk.png" alt="bookings-desk, drawn with dummy data" width="720" height="790" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-desk.png" alt="bookings-desk, drawn with dummy data" width="720" height="782" loading="lazy" decoding="async" />
 
 ### bookings-drop-in
 
@@ -83,9 +83,9 @@ Web. Today's classes on a wall screen (stage 83 step 5; decision 17): from the b
 
 ### bookings-staff-timetable
 
-Web. The staff timetable (stage 96 step 7): the week's classes, a band each for the morning and the afternoon and evening, drawn by the generated StaffTimetableView (frame 10150; on a phone, one day of it, 16465). [The block](/reference/blocks/bookings-staff-timetable/).
+Web. The small card beside a class pressed on the desk's week (the owner, 2026-12-17): what is changed most, who coaches that date, without leaving the week. [The block](/reference/blocks/bookings-staff-timetable/).
 
-<img class="cos-screen" src="/screens/bookings-staff-timetable.png" alt="bookings-staff-timetable, drawn with dummy data" width="1280" height="487" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-staff-timetable.png" alt="bookings-staff-timetable, drawn with dummy data" width="1280" height="808" loading="lazy" decoding="async" />
 
 ### bookings-timetable
 

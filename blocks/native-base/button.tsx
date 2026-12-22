@@ -1,11 +1,14 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import { useFormSubmit } from "./field.tsx";
 import { theme } from "./theme.ts";
 
 /**
  * A button: primary by default, quiet, or destructive (what removes or cannot be undone); busy
  * while its action runs. `size="large"` (56 high,
  * the web's `size="lg"`) is for a screen's main action, pressed with a glove or a thumb at the
- * bottom of the screen.
+ * bottom of the screen. `submit` makes it its Form's button (field.tsx): pressing it checks the
+ * form's fields and runs the Form's `onSubmit` when nothing is missing, so it is never disabled
+ * for a missing field.
  */
 export function Button({
   label,
@@ -15,9 +18,12 @@ export function Button({
   busy,
   disabled,
   size,
+  submit,
 }: {
   label: string;
-  onPress: () => void;
+  /** What pressing it does; a Form's `submit` button may leave it out. */
+  onPress?: () => void;
+  submit?: boolean;
   quiet?: boolean;
   destructive?: boolean;
   busy?: boolean;
@@ -25,13 +31,15 @@ export function Button({
   size?: "large";
 }) {
   const large = size === "large";
+  const form = useFormSubmit();
+  const press = submit && form ? form : onPress;
   return (
     <Pressable
       accessibilityRole="button"
       aria-disabled={Boolean(disabled || busy)}
       aria-busy={Boolean(busy)}
       disabled={disabled || busy}
-      onPress={onPress}
+      onPress={press}
       style={[
         styles.button,
         large ? styles.large : null,

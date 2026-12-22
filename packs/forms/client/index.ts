@@ -100,6 +100,9 @@ export function ratingLabel(item: { scale: "stars" | "ten" }, value: number): st
   return `${value} out of 10`;
 }
 
+/** A number typed with thousands in groups of three: 1,250 or 12,345,678.50. */
+const THOUSANDS = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/;
+
 /** The value one draft entry sends, or undefined when it is no answer. */
 function answerOf(item: AskedItem, value: DraftValue | undefined): unknown {
   switch (item.kind) {
@@ -117,9 +120,14 @@ function answerOf(item: AskedItem, value: DraftValue | undefined): unknown {
     case "number": {
       const text =
         typeof value === "number" ? String(value) : typeof value === "string" ? value : "";
-      const trimmed = text.trim().replace(",", ".");
+      const trimmed = text.trim();
       if (trimmed === "") return undefined;
-      const n = Number(trimmed);
+      // Commas in groups of three are thousands ("1,250" is 1250, never 1.25); one comma that is
+      // not such a group is a decimal comma ("1,5").
+      const plain = THOUSANDS.test(trimmed)
+        ? trimmed.replaceAll(",", "")
+        : trimmed.replace(",", ".");
+      const n = Number(plain);
       // Not a number: sent as typed, so the check names it.
       return Number.isFinite(n) ? n : trimmed;
     }
@@ -451,6 +459,7 @@ function useFiller(
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [problem, setProblem] = useState<Refusal | null>(null);
   const [status, setStatus] = useState<FillStatus>("filling");
+  const [refused, setRefused] = useState(0);
   const questions = form ? formQuestions(form) : { items: [] };
   return {
     draft,
@@ -461,6 +470,13 @@ function useFiller(
     /** What the host (or the connection) said, for the form as a whole. */
     problem,
     status,
+    /**
+     * How many sends went out and were not taken (a refusal, or no answer from the host). The
+     * host uses up a visitor's Turnstile token when it checks it, so each of these leaves the
+     * screen's token spent: a screen draws its widget afresh when this changes and sends only a
+     * token it got since. A send the check here stopped went nowhere and is not counted.
+     */
+    refused,
     /** The words to show once sent: the form's own thank-you, or a plain one. */
     thanks: form?.thanks ?? "Thank you. Your answers were sent.",
     set(key: string, value: DraftValue) {
@@ -499,6 +515,7 @@ function useFiller(
         return true;
       } catch (error) {
         const refusal = refusalOf(error, questions);
+        setRefused((n) => n + 1);
         if (refusal.kind === "answers") setErrors(refusal.byKey);
         setProblem(refusal);
         setStatus("filling");

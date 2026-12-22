@@ -30,10 +30,13 @@ What a screen is built from, and the hand-written element each replaces:
 | `checkbox`, `radio-group`, `switch` | `<input type="checkbox">`, `<input type="radio">` |
 | `button` (`variant="link"`, `ghost`, `size="icon"`) | `<button>` |
 | `table` (`scroll={false}`, ours, in a scroller of its own) | `<table>` |
-| `field` (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`) | a label, its control and its error line in a `div` |
+| `field` (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`, and `Form`) | a label, its control and its error line in a `div`; a `<form>` that checks its fields; "(optional)", an asterisk or `required` written by hand |
+| `weekly-times` (`WeeklyTimes`, ours: one row per time with its days as buttons; `WeekdayButtons` for the days alone) | a select of days, or a list of days with a time each |
+| `side-dock` (`SideDock` around the page, `DockPanel` in it, ours; an `item-sheet` inside one docks too) | a sheet that hides the list, week or plan it is about: the page narrows instead, and a page under 960px wide gets the sheet |
 | `toggle-group` (`type="single"` or `"multiple"`), `toggle` | a row of buttons whose variant follows what is chosen |
 | `alert` (`variant="destructive"`, or `"warning"`, ours) | a bordered `role="alert"` box: a refusal or a notice with actions |
 | `picker` (ours: several from a list of any length; a search beyond seven, U5) | a wall of toggling buttons |
+| `address-field` (ours, ADR 1690: `AddressField` with `rules` and the host's `lookup`; the place inputs under it) | any box a street address is typed in: an `Input` with `autoComplete="address-line1"`, a row of line, city, state and postcode boxes |
 | `item` (`ItemButton`, ours, for a row that is pressed; `asChild` for a link) | a bordered `<li>` or a `<button>` row |
 | `empty` (`Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`) | a hand-built empty panel |
 | `empty-state` (ours, on `empty`: `title`, `description`, `icon`, `action`) | a "No … yet" line |
@@ -49,6 +52,91 @@ hand-write in a screen an element one of these holds. `pnpm lint` refuses, in a 
 app, a hand-written `<select>`, `<textarea>`, `<table>`, `<input>` or `<button>`, a `<label>`, an
 error line (`role="alert"`, or words in the destructive colour) or an `aria-pressed` button
 (`scripts/check-shared-parts.mjs`), and a block whose `dependsOn` does not match its imports (`scripts/check-blocks.mjs`).
+
+## A form's fields
+
+One rule on every form ([`docs/screen-standards.md`](../../docs/screen-standards.md), E2; ADR
+1317). A `Field` says its own `need`, and the mark, what a screen reader hears and the check all
+come from it:
+
+```tsx
+<Form onSubmit={save}>
+  <Field need="required" missing="Add a first name">
+    <FieldLabel>First name</FieldLabel>
+    <Input name="given" />
+  </Field>
+  <Field need="optional">
+    <FieldLabel>Last name</FieldLabel>
+    <Input name="family" />
+  </Field>
+  <Field need="optional" extra="Add email">
+    <FieldLabel>Email</FieldLabel>
+    <Input name="email" type="email" />
+  </Field>
+  <Button type="submit" disabled={saving}>Add</Button>
+</Form>
+```
+
+- `need="optional"` writes "(optional)" after the label. `need="required"` writes nothing and
+  must carry `missing`, the words shown when the field is missed, as an instruction made from the
+  label ("Add a mobile number", "Choose a class"). No `need` is for what is not a question (a
+  switch).
+- `extra` keeps an optional field behind a link of those words ("+ Add email") until it is opened
+  or holds a value.
+- `Form` is the `<form>`. Its submit is never disabled for a missing field: pressing it with a
+  required Field empty puts the caret in the first one and shows each one's `missing` under it;
+  `onSubmit` runs only when nothing is missing. A button outside the form submits it by id
+  (`<Button type="submit" form={id}>`).
+- The Field reads its control from the page: `Input`, `Textarea`, `Select`, `RadioGroup`,
+  `Checkbox` and `SearchSelect` need nothing more, and take `aria-required`, `aria-invalid` and
+  `aria-describedby` from it. A control of a screen's own spreads `useFieldControl()` and says
+  `data-field-value="empty"` or `"filled"`, or the screen gives the Field `empty`.
+- A form drawn from a schema makes `missing` from the label: `missingWords(label)` or
+  `missingWords(label, "choose")`, from `@composable-os/client`.
+- On a phone, `blocks/native-base` has the same: `Field` takes `need`, `missing` and `extra`,
+  `Form` takes `onSubmit`, and `<Button label="Save" submit />` is its button.
+
+`pnpm lint` refuses `required` on a control and a need written by hand ("(optional)",
+"(required)", an asterisk in a label).
+
+## An address
+
+One field wherever a person types a street address (ADR 1690):
+
+```tsx
+<AddressField
+  need="required"
+  value={address}
+  onValueChange={setAddress}
+  rules={ADDRESS_RULES}
+  lookup={addressLookup}
+  businessCountry={likelyCountry}
+/>
+```
+
+- `value` is the one shape: `line1`, `line2`, `city`, `region`, `postalCode`, `country`, a part
+  not given being `""`. A screen whose store names a part another way maps it there.
+- `lookup` is the host's (`address.suggest`, `address.pick`): `addressLookup` from
+  `#/lib/address-lookup` in the app, `addressLookupOf(api)` from the `ui-address-field` block in a
+  client app. Left out, or when the host has none, the address is typed; nothing else changes.
+- `rules` are the host's countries, states and postcodes: `ADDRESS_RULES` in the app,
+  `openAddressRules(countries)` in a client app, which does not hold the lists.
+- `need="required"` asks for a first line and a country. `without` leaves out parts a record does
+  not keep.
+- A record's address is declared on the pack's field (`format: "address"`, `addressFields`) and
+  the app's forms draw this field for it.
+
+`pnpm lint` refuses a street address typed into any other control.
+
+## Texts
+
+A text is drawn only by `conversation` (`Conversation`, with `MessageBubble`, `ConversationHead`
+and `Chat`) and written only in `message-writer` (`MessageWriter`: emoji, details, saved messages,
+the count, and the line that replaces the box when the person cannot be texted), stage 98,
+ADR 1320. Both draw what they are given: the caller counts with the typed client's `measureText`
+and the host decides every send. A screen places the `web-conversation` block (`PersonTexts`,
+`TextsInbox`, `SavedTexts`, `TextCheck`), which joins them to the host. They were agreed as HTML
+mock-ups and have no part in the design library (`design/parts-checks.json`, `codeOnly`).
 
 ## Page widths
 
@@ -91,11 +179,18 @@ Two shadcn parts gain a place of ours for a slot the library draws: `AlertAction
 can do about an alert, under its words) and `SheetBody` (a sheet's content between its header and
 footer, which scrolls).
 
-A generated part's own element takes the rest of its element's props (an `id`, a `data-testid`, an
+A generated part's own element takes the rest of its element's props (an `id`, a `data-cos`, an
 `aria-label`), and its headings, landmarks, roles and links follow the design's conventions
 ([`design/README.md`](../../design/README.md), What a part's layers mean). A part with a link takes
 the link component in its `link` prop (the app gives its router's; an anchor without), so nothing
 here imports a router.
+
+An element's name (ADR 1331, `data-cos="kind:key"`) is passed through to a part's own element
+untouched, as its other props are: the screens that draw from metadata write it with `named`
+(`src/lib/cos-name.ts`: `named("field", "bookings.series.staffMember")`), and `nameChain` reads
+an element's chain of names, the screen first. A part never writes a name of its own; it writes
+`data-slot` and `data-variant`, which say which part it is. A new `data-testid` is refused
+(`scripts/check-test-ids.mjs`).
 
 `pressable` (`Pressable`, `PressProps`) is the pressed layer of a generated part
 (`design/tools/gen.mjs --press`), and `useEditInPlace` (`src/hooks`) the typing in place; a

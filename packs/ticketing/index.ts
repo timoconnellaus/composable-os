@@ -109,7 +109,18 @@ export default defineExtension({
           countryField: "taxCountry",
         },
         taxCity: { type: "text", label: "City (for tax)" },
-        taxAddress: { type: "text", label: "Street address (for tax)" },
+        // Drawn as the one address field (ADR 1690), with the tax fields above as its parts.
+        taxAddress: {
+          type: "text",
+          label: "Street address (for tax)",
+          format: "address",
+          addressFields: {
+            city: "taxCity",
+            region: "taxRegion",
+            postalCode: "taxPostcode",
+            country: "taxCountry",
+          },
+        },
         description: { type: "longText", label: "Description" },
         image: { type: "url", label: "Image" },
         status: {
@@ -350,6 +361,15 @@ export default defineExtension({
       },
       // The holder reads their ticket's event, type, code and state, and changes nothing.
       customer: { field: "holder", read: ["event", "tickettype", "code", "state"], write: [] },
+      // In the holder's own calendar (stage 62 step 2, ADR 0891): the event's name, venue and
+      // times while the ticket is valid or used. A void ticket drops out on the next fetch.
+      calendarEntry: {
+        starts: "event.startsAt",
+        ends: "event.endsAt",
+        title: "event.name",
+        place: "event.venue",
+        live: ["valid", "used"],
+      },
       timelineLinks: ["holder"],
       indexes: [["code"], ["event", "state"], ["holder"], ["order"]],
     },

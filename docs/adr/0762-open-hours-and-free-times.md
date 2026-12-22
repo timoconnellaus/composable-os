@@ -95,3 +95,11 @@ out of records. "Not open" already has a home: time off (`core_staff_away`).
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-23 (stage 104 step 8, ADR 1389): a day's own hours, and the unpaid break
+
+Open hours are also a person's usual hours ([ADR 1389](1389-usual-hours-are-weekly-series-of-an-hours-duty.md)).
+Migration 1961 adds two things. An entry of kind `day` is hours on one local date that stand in
+place of the weekly hours starting on that date (a late start, an early finish, a Saturday): one
+a person a date, open for every kind of work, and free times read it as they read the rest. An
+entry carries `break_minutes`, the unpaid break inside its hours; free times do not read it.

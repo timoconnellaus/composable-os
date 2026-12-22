@@ -1,0 +1,36 @@
+{
+  "name": "web-conversation",
+  "pack": null,
+  "skin": "web",
+  "operations": [
+    "text.thread",
+    "text.send",
+    "text.blanks",
+    "text.people",
+    "text.saved.list",
+    "text.saved.save",
+    "text.saved.remove",
+    "text.saved.restore",
+    "text.preview"
+  ],
+  "files": ["person-texts.tsx", "texts-inbox.tsx", "saved-texts.tsx", "text-check.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-conversation",
+    "ui-message-writer",
+    "ui-button",
+    "ui-field",
+    "ui-input",
+    "ui-badge",
+    "ui-item",
+    "ui-select",
+    "ui-utils",
+    "ui-avatar",
+    "ui-empty-state",
+    "ui-skeleton",
+    "ui-toggle-group"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "lucide-react": "1.67.0"
+  }
+}

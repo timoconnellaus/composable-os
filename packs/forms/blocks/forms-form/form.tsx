@@ -37,7 +37,7 @@ import {
 import { Alert } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
-import { FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { FieldError, FieldLabel, OPTIONAL } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
@@ -116,8 +116,14 @@ function Notes({ item, error }: { item: { key: string; help?: string }; error?: 
   );
 }
 
+/**
+ * The mark of a question that may be skipped (screen standard E2, ADR 1317): only an optional
+ * question is marked, in the shared rule's words; a required one has no mark, and its control says
+ * aria-required. The filler checks the same `required` (packs/forms/client), so the two cannot
+ * disagree.
+ */
 function Required({ on }: { on: boolean | undefined }) {
-  return on ? <span className="font-normal text-muted-foreground"> (required)</span> : null;
+  return on ? null : <span className="font-normal text-muted-foreground"> {OPTIONAL}</span>;
 }
 
 /** One question (or a heading or paragraph), drawn by its kind. */
@@ -315,7 +321,11 @@ export function FormFields({
   Turnstile?: TurnstileWidget | undefined;
   sendLabel?: string;
 }) {
-  const [token, setToken] = useState<string | null>(null);
+  // The spam check's token, and the send count it was given at: the host uses a token up when it
+  // checks it, so after a send that was not taken the widget is drawn afresh (its `key`) and the
+  // old token is never sent again.
+  const [check, setCheck] = useState<{ at: number; token: string | null } | null>(null);
+  const token = check?.at === filler.refused ? check.token : null;
   const honeypot = useRef<HTMLInputElement>(null);
   const summary = useRef<HTMLDivElement>(null);
   const [tried, setTried] = useState(0);
@@ -389,7 +399,10 @@ export function FormFields({
       ))}
       {needsCheck ? (
         Turnstile ? (
-          <Turnstile onToken={setToken} />
+          <Turnstile
+            key={filler.refused}
+            onToken={(next) => setCheck({ at: filler.refused, token: next })}
+          />
         ) : (
           <p className="text-sm text-muted-foreground" role="note">
             This form cannot be sent from this page just now. Please try again later.

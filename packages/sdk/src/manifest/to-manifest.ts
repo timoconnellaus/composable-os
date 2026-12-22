@@ -91,6 +91,8 @@ export function toManifest(extension: Extension): ExtensionManifest {
           ...(tool.redactResult?.length ? { redactResult: [...tool.redactResult] } : {}),
           ...(tool.live ? { live: true as const } : {}),
           ...(tool.auditReads ? { auditReads: true as const } : {}),
+          ...(tool.testOnly ? { testOnly: true as const } : {}),
+          ...(tool.waits ? { waits: { ...tool.waits } } : {}),
           ...(tool.customerFields
             ? {
                 customerFields: Object.fromEntries(
@@ -158,8 +160,19 @@ export function toManifest(extension: Extension): ExtensionManifest {
                       },
                     }
                   : {}),
+                ...(screen.onToday
+                  ? {
+                      onToday: {
+                        ...(screen.onToday.lead !== undefined ? { lead: screen.onToday.lead } : {}),
+                        ...(screen.onToday.order !== undefined
+                          ? { order: screen.onToday.order }
+                          : {}),
+                      },
+                    }
+                  : {}),
                 opens: [...(screen.opens ?? [])],
                 ...(screen.writes?.length ? { writes: [...screen.writes] } : {}),
+                ...(screen.uses?.length ? { uses: [...screen.uses] } : {}),
                 ...(screen.page ? { page: { object: screen.page.object } } : {}),
                 ...(screen.record
                   ? {
@@ -270,6 +283,9 @@ export function toManifest(extension: Extension): ExtensionManifest {
       : {}),
     ...(extension.measures && Object.keys(extension.measures).length
       ? { measures: extension.measures }
+      : {}),
+    ...(extension.messageBlanks && Object.keys(extension.messageBlanks).length
+      ? { messageBlanks: extension.messageBlanks }
       : {}),
     roles: Object.fromEntries(
       Object.entries(extension.roles ?? {}).map(([name, role]) => [

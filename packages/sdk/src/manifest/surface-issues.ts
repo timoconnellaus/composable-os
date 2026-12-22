@@ -1,6 +1,6 @@
 // Checks of a manifest's screens, device roles, screen views, Today items and portal sections. Part of the extension manifest (`../manifest.ts`).
 import { PAGE_WIDTHS, TODAY_ITEM_FORMATS } from "../contract.ts";
-import { FIELD_NAME_RE } from "./names.ts";
+import { EXTENSION_ID_RE, FIELD_NAME_RE } from "./names.ts";
 import { missingTabMessage } from "./objects.ts";
 import type { ExtensionManifest } from "./schema.ts";
 import {
@@ -66,6 +66,14 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
         add(`${path}.writes.${i}`, `"${object}" must be an object of this pack (${m.id}.<object>)`);
       }
     });
+    const used = new Set<string>();
+    (screen.uses ?? []).forEach((pack, i) => {
+      const at = `${path}.uses.${i}`;
+      if (!EXTENSION_ID_RE.test(pack)) add(at, `"${pack}" is not a pack's id`);
+      else if (pack === m.id) add(at, "A screen is always given its own pack's hooks");
+      else if (used.has(pack)) add(at, `"${pack}" is named twice`);
+      used.add(pack);
+    });
     if (screen.width === undefined) {
       add(
         `${path}.width`,
@@ -99,6 +107,13 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
       }
       if (!FIELD_NAME_RE.test(as)) add(`${path}.record.as`, `"${as}" must be a camelCase prop`);
       if (screen.record.tab === undefined) add(`${path}.record.tab`, missingTabMessage(object));
+    }
+    // A part of Today is about the day, never one record: it is given no record to show.
+    if (screen.onToday && (screen.record || screen.page)) {
+      add(
+        `${path}.onToday`,
+        "A screen on Today is about the day: a record screen or a record's page is never a part of it",
+      );
     }
     if (screen.page) {
       const { object } = screen.page;

@@ -117,8 +117,8 @@ const terms = {
     .array(z.enum(soldValues))
     .max(SOLD_OBJECTS.length)
     .describe("What it covers (drop-ins, tickets, passes, courses, goods). Empty: everything"),
-  from: day.describe("First day it applies (UTC)"),
-  until: day.describe("Last day it applies (UTC)"),
+  from: day.describe("First day it applies, in the business's time zone"),
+  until: day.describe("Last day it applies, in the business's time zone"),
   totalUses: z.number().int().min(1).describe("Most orders in total"),
   perPerson: z.number().int().min(1).describe("Most orders per person"),
   minSpend: z.number().min(0).describe("Least the covered lines must cost"),
@@ -383,11 +383,77 @@ export const changeDiscount = defineTool({
 
 // --- Making live, pausing, ending ----------------------------------------------------------------
 
+/**
+ * What a discount lacks to ever apply, in words for the person making it live, or null. The host
+ * takes nothing off for a discount without the value its kind needs, and nobody qualifies for one
+ * for an organisation or a tag that names none: live, it would refuse every buyer with the one
+ * answer, and nobody would know why. Only what is missing: every rule of pricing stays the host's.
+ */
+function lacks(values: Record<string, unknown>): { field: string; message: string } | null {
+  const kind = text(values.kind);
+  const percent = num(values.percent);
+  const amount = num(values.amount);
+  const then = "Add one, then make it live.";
+  if (kind === "percent" && !(percent !== null && percent > 0)) {
+    return {
+      field: "percent",
+      message: `This discount has no percentage, so it would take nothing off. ${then}`,
+    };
+  }
+  if (kind === "amount" && !(amount !== null && amount > 0)) {
+    return {
+      field: "amount",
+      message: `This discount has no amount, so it would take nothing off. ${then}`,
+    };
+  }
+  if (kind === "price" && amount === null) {
+    return {
+      field: "amount",
+      message: `This discount has no set price, so it would take nothing off. ${then}`,
+    };
+  }
+  const who = text(values.who);
+  if (who === "organisation" && many(values.organisations).length === 0) {
+    return {
+      field: "organisations",
+      message:
+        "This discount is for an organisation's people but names no organisation, so nobody " +
+        `would get it. ${then}`,
+    };
+  }
+  if (who === "tag" && !text(values.tag)?.trim()) {
+    return {
+      field: "tag",
+      message: `This discount is for people with a tag but names no tag, so nobody would get it. ${then}`,
+    };
+  }
+  const first = text(values.from)?.slice(0, 10);
+  const last = text(values.until)?.slice(0, 10);
+  if (first && last && last < first) {
+    return {
+      field: "until",
+      message:
+        "This discount's last day is before its first, so it would never apply. Change its " +
+        "dates, then make it live.",
+    };
+  }
+  return null;
+}
+
 /** Moves a discount from its current state (ADR 0437: of two moves at once, one goes through). */
 async function move(ctx: ExtensionContext, discountId: string, to: string) {
   const row = await getDiscount(ctx, discountId);
   const from = text(row.values.state);
   if (from === to) return discountShape(row);
+  if (to === "active") {
+    const lacking = lacks(row.values);
+    if (lacking) {
+      throw new OpsCallError("invalid_input", lacking.message, {
+        field: lacking.field,
+        reason: "never_applies",
+      });
+    }
+  }
   // The host refuses a move the object does not declare (from ended, say), in its own words.
   await ctx.ops.call("record.update", {
     object: DISCOUNT,
@@ -467,6 +533,39 @@ export const endDiscount = defineTool({
 /** A batch's default name: when it was made. */
 const batchName = (at: Date) => `Batch ${at.toISOString().slice(0, 16).replace("T", " ")}`;
 
+/** The most names tried for a batch made without one. */
+const BATCH_NAMES_TRIED = 50;
+
+/**
+ * A name no batch of this discount has, for a batch made without one. Two batches made in the
+ * same minute would otherwise share a name and be one batch from then on: counted together, and
+ * voided together by voidBatch.
+ */
+async function freeBatchName(ctx: ExtensionContext, discountId: string, at: Date) {
+  const base = batchName(at);
+  for (let n = 1; n <= BATCH_NAMES_TRIED; n++) {
+    const name = n === 1 ? base : `${base} (${n})`;
+    const page = await ctx.ops.call<{ items: HostRecord[] }>("record.list", {
+      object: CODE,
+      filter: {
+        and: [
+          { field: "discount", op: "eq", value: discountId },
+          { field: "batch", op: "eq", value: name },
+        ],
+      },
+      limit: 1,
+      fields: ["batch"],
+    });
+    if (!page.items.length) return name;
+  }
+  throw new OpsCallError(
+    "conflict",
+    "Too many batches were made for this discount in the last minute. Name this one, or try " +
+      "again in a minute.",
+    { discountId, field: "batch" },
+  );
+}
+
 /** The codes among `codes` whose records exist (a write that failed after it committed). */
 async function written(ctx: ExtensionContext, discountId: string, codes: readonly string[]) {
   const hashes = await Promise.all(codes.map((c) => codeHash(c)));
@@ -539,7 +638,7 @@ export const generateCodes = defineTool({
         { field: "discountId", reason: "ended" },
       );
     }
-    const batch = input.batch ?? batchName(new Date());
+    const batch = input.batch ?? (await freeBatchName(ctx, input.discountId, new Date()));
     const madeBy = callerName(ctx);
     const codes = randomCodes(input.count);
     const made: string[] = [];

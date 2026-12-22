@@ -194,3 +194,16 @@ Decision 4 is built as written, with what the build had to settle:
   a part that adds to a role accounts already hold is not asked to be confirmed as a pack install
   is (ADR 0990); no shipped pack declares one yet (stage 78 step 17 will).
 
+## Note, 2026-12-22 (stage 105 step 2: the Stock pack's id)
+
+Decision 6 names the pack `stock`. It cannot have that id: a pack's id is the namespace of its
+permissions, and the namespace of every core permission is reserved (`CORE_PERMISSION_NAMESPACES`,
+the stage 44 review), `stock:adjust` among them, so a pack can never declare a core permission as
+its own. The pack is built as `stockkeeping` (`packs/stockkeeping`, objects `stockkeeping.place`,
+`.holder`, `.part`, `.stocktake` and `.countline`, permission `stockkeeping:count`). Its label, and
+every word a person reads, is still "Stock". The `stockroom` role is the pack's
+(`stockkeeping.stockroom`); Shop keeps its own until its counts move across (stage 78 step 15).
+
+Rejected: letting a shipped pack take a reserved namespace when none of its permissions collides
+(it weakens a rule a security review asked for, to save a name); `inventory` (the glossary keeps
+that word out).

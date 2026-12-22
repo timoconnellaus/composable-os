@@ -419,9 +419,10 @@ menu; each group in Settings → Your business has the name of the menu item who
 each day-to-day screen that has set-up links to it, and, signed in as each role, the link shows
 only to those allowed to change that set-up.
 
-**Example:** set-up is membership and pass types, class types, rooms, the timetable, booking rules,
-products, ticket types and shift patterns; the day's work is who holds what, today's classes,
-orders and this week's roster. Memberships opens on who holds which membership; membership types
+**Example:** set-up is membership and pass types, class types, areas, booking rules, products and
+ticket types; the day's work is who holds what, today's classes, orders and this week's roster. A
+schedule is changed where it stands: the timetable is changed on the timetable, by those allowed
+(ADR 1330, amended 2026-12-16), and the booking rules stay in Settings. Memberships opens on who holds which membership; membership types
 are in Settings → Your business → Memberships, and the Memberships screen links there for those who
 may change membership types. A membership types form as the Memberships landing page breaks it.
 U25 says where U15's business set-up lives, and the set-up link is U3 within a screen. Adding an

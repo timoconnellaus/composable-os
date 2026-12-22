@@ -1,10 +1,12 @@
 // Cards that show and edit extension fields with the field widgets: one card of fields with an
 // Edit mode (saved through record.update), the details cards of extension records, and the
 // "extension fields on a core record" cards, one per extension.
+
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { PencilIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -24,6 +26,7 @@ import {
 import { stateMoves } from "#/lib/states";
 import { useRecordZones } from "#/lib/use-record-zones";
 import { FieldDisplay, FieldEditor } from "./field-widgets.tsx";
+import { addressMembers, addressPartsOf, RecordAddress } from "./record-address.tsx";
 
 export interface FieldsCardProps {
   title: string;
@@ -60,6 +63,8 @@ export function FieldsCard({
   const [draft, setDraft] = useState<Record<string, unknown>>({});
   const update = useOpMutation("record.update", { invalidates: ["record.", "schema."] });
   const editable = fields.filter((f) => !f.readOnly);
+  // The other parts of an address among the editable fields: its first line draws them.
+  const addressLines = addressMembers(editable);
   // The state field offers only where the record may move from here (ADR 1050, ADR 0425): the
   // moves staff make by an edit. Never a free choice of every state; the host refuses the rest.
   const moves = stateMoves(info, values);
@@ -116,31 +121,50 @@ export function FieldsCard({
       </CardHeader>
       <CardContent>
         {editing ? (
-          <form className="grid gap-3" onSubmit={save}>
-            {fields.map((field) => (
-              <Field key={field.name} className="grid gap-1.5">
-                <FieldLabel htmlFor={`f-${field.name}`}>{field.label}</FieldLabel>
-                {moves && field.name === moves.field && moves.to.length < 2 ? (
-                  <FieldDisplay field={field} value={values[field.name]} {...zoneProps(field)} />
-                ) : (
-                  <FieldEditor
-                    id={`f-${field.name}`}
-                    object={object}
+          <form className="grid gap-3" onSubmit={save} {...named("form", object)}>
+            {fields.map((field) =>
+              // An address is edited once, as the one address field, in its first line's place.
+              addressLines.has(field.name) ? null : addressPartsOf(field) && !field.readOnly ? (
+                <div key={field.name} {...named("field", `${object}.${field.name}`)}>
+                  <RecordAddress
                     field={field}
-                    value={field.readOnly ? values[field.name] : draft[field.name]}
                     values={{ ...values, ...draft }}
-                    onChange={(value) => change(field, value)}
-                    only={moves && field.name === moves.field ? moves.to : undefined}
-                    {...zoneProps(field)}
+                    onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
                   />
-                )}
-              </Field>
-            ))}
+                </div>
+              ) : (
+                <Field
+                  key={field.name}
+                  className="grid gap-1.5"
+                  {...named("field", `${object}.${field.name}`)}
+                >
+                  <FieldLabel htmlFor={`f-${field.name}`}>{field.label}</FieldLabel>
+                  {moves && field.name === moves.field && moves.to.length < 2 ? (
+                    <FieldDisplay field={field} value={values[field.name]} {...zoneProps(field)} />
+                  ) : (
+                    <FieldEditor
+                      id={`f-${field.name}`}
+                      object={object}
+                      field={field}
+                      value={field.readOnly ? values[field.name] : draft[field.name]}
+                      values={{ ...values, ...draft }}
+                      onChange={(value) => change(field, value)}
+                      only={moves && field.name === moves.field ? moves.to : undefined}
+                      {...zoneProps(field)}
+                    />
+                  )}
+                </Field>
+              ),
+            )}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={update.isPending}>
+              <Button
+                type="submit"
+                disabled={update.isPending}
+                {...named("action", "record.update")}
+              >
                 Save
               </Button>
             </div>
@@ -151,6 +175,7 @@ export function FieldsCard({
               <div
                 key={field.name}
                 className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2"
+                {...named("field", `${object}.${field.name}`)}
                 {...pointAt({
                   kind: "field",
                   object,

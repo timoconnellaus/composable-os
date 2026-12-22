@@ -5,7 +5,7 @@
 // Stage 6b registers a source for `integration` messages (trigger types `webhook`, `syncEvent`)
 // with `registerTriggerSource`; nothing else in the consumer changes.
 import type { ValueMatch } from "@composable-os/sdk";
-import { sortedJson } from "../ai/sorted-json.ts";
+import { sameJson } from "../ai/sorted-json.ts";
 import { getObject } from "../fields/index.ts";
 import type {
   ApprovalDecidedMessage,
@@ -16,8 +16,6 @@ import type {
   TriggerSource,
 } from "./types.ts";
 
-const same = (a: unknown, b: unknown) => sortedJson(a ?? null) === sortedJson(b ?? null);
-
 /** Does `value` satisfy a fieldChanged `from` / `to`? Stage types compare the stage's type. */
 export function valueMatches(
   match: ValueMatch | undefined,
@@ -26,25 +24,42 @@ export function valueMatches(
 ): boolean {
   if (match === undefined) return true;
   if (match !== null && typeof match === "object") {
-    if ("in" in match) return match.in.some((m) => same(m, value));
+    if ("in" in match) return match.in.some((m) => sameJson(m, value));
     return stageType === match.stageType;
   }
-  return same(match, value);
+  return sameJson(match, value);
 }
 
 function usesStageType(match: ValueMatch | undefined): boolean {
   return match !== null && typeof match === "object" && "stageType" in match;
 }
 
-/** Records changed: `record` and `fieldChanged` triggers. */
+/**
+ * Records changed: `record` and `fieldChanged` triggers, and `signal` triggers for the journey
+ * signals a change was (the trigger record is the signal's Person).
+ */
 export const recordTriggerSource: TriggerSource<RecordEventMessage> = {
   kind: "record",
-  triggerTypes: ["record", "fieldChanged"],
+  triggerTypes: ["record", "fieldChanged", "signal"],
   match(message, automations) {
     const out: RunCandidate[] = [];
     for (const change of message.changes) {
       for (const automation of automations) {
         const trigger = automation.spec.trigger;
+        if (trigger.type === "signal") {
+          if (message.origin.imported) continue;
+          if (message.origin.bulk && !trigger.includeBulk) continue;
+          for (const signal of change.signals ?? []) {
+            if (trigger.signals && !trigger.signals.includes(signal.id)) continue;
+            out.push({
+              automation,
+              idempotencyKey: `${message.id}:${change.id}:${signal.id}`,
+              record: { object: "person", id: signal.person },
+              signal: { id: signal.id, record: { object: change.object, id: change.id } },
+            });
+          }
+          continue;
+        }
         if (trigger.type !== "record" && trigger.type !== "fieldChanged") continue;
         if (trigger.object !== change.object) continue;
         // One import must not start thousands of runs (cost audit U3).
@@ -131,7 +146,12 @@ export function triggerSourceFor(kind: string): TriggerSource | undefined {
 
 /** The objects a message touches (to narrow the automations loaded for it). */
 export function messageObjects(message: AutomationQueueMessage): string[] | undefined {
-  if (message.kind === "record") return [...new Set(message.changes.map((c) => c.object))];
+  if (message.kind === "record") {
+    const objects = new Set(message.changes.map((c) => c.object));
+    // A `signal` trigger is filed under the Person it is about (registry `triggerObject`).
+    if (message.changes.some((c) => c.signals?.length)) objects.add("person");
+    return [...objects];
+  }
   return undefined;
 }
 

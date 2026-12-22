@@ -20,7 +20,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`signedIn`](/reference/behaviours/#signedin) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
 
 ### Fields
 
@@ -28,6 +28,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | --- | --- | --- | --- | --- | --- |
 | `name` | `text` | Name | yes |   |   |
 | `order` | `number` | Order |   |   |   |
+| `stream` | `relation` | Stream |   | to `bookings.stream` |   |
 | `colour` | `text` | Colour |   |   | How its classes show on the timetable, e.g. #2f6fed. |
 | `opensDays` | `number` | Booking opens (days before) |   | min 0; max 365; a person's to change | Members may book this many days before a class, at the same time of day. Empty: the organisation's setting. |
 | `closesMinutes` | `number` | Booking closes (minutes before) |   | min 0; max 10080; a person's to change | Members may book until this many minutes before a class starts (0: until it starts). Empty: the organisation's setting. |
@@ -38,6 +39,10 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | `staffOnly` | `boolean` | Booked by staff only |   | a person's to change | Members cannot book its classes themselves; staff book them in. |
 | `rosterBeforeMinutes` | `number` | Set-up minutes (pay) |   | min 0; max 240; a person's to change | Minutes before each class counted in its coach's pay hours (set-up). Empty: none. They never stop a coach taking the class before. |
 | `rosterAfterMinutes` | `number` | Pack-down minutes (pay) |   | min 0; max 240; a person's to change | Minutes after each class counted in its coach's pay hours (pack-down). Empty: none. They never stop a coach taking the class after. |
+
+### Relations
+
+- `stream` → `bookings.stream`
 
 ### Behaviour declarations
 
@@ -53,10 +58,79 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
       "colour"
     ]
   },
-  "signedIn": {
+  "public": {
     "read": [
       "name",
-      "order"
+      "order",
+      "stream"
+    ],
+    "when": {
+      "field": "staffOnly",
+      "is": false
+    }
+  },
+  "customerVia": {
+    "from": "bookings.booking",
+    "field": "classType",
+    "read": [
+      "name",
+      "order",
+      "stream"
+    ]
+  }
+}
+```
+
+</details>
+
+## Stream (`bookings.stream`)
+
+A group of classes (Strength, Mobility, Gymnastics): its name, and the colour and icon its classes show in on the timetable. A class type is in one stream at most.
+
+|  |  |
+| --- | --- |
+| Plural | Streams |
+| Title field | `name` |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `bookings` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique), [`public`](/reference/behaviours/#public) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `colour` | `select` | Colour |   | one of `purple`, `indigo`, `blue`, `sky`, `teal`, `green`, `lime`, `yellow`, `orange`, `pink`, `brown`, `grey` |   |
+| `icon` | `select` | Icon |   | one of `weight`, `dumbbell`, `arm`, `person`, `flame`, `timer`, `heart`, `bike`, `feet`, `waves`, `flower`, `leaf`, `moon`, `mountain`, … |   |
+| `order` | `number` | Order |   | min 0 |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New stream",
+    "fields": [
+      "name",
+      "colour",
+      "icon"
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "name"
+      ]
+    }
+  ],
+  "public": {
+    "read": [
+      "name",
+      "colour",
+      "icon"
     ]
   }
 }
@@ -175,7 +249,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 31 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`recurring`](/reference/behaviours/#recurring) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`recurring`](/reference/behaviours/#recurring), [`signedIn`](/reference/behaviours/#signedin) |
 | Indexes | `state`; `classType` |
 
 ### Fields
@@ -211,6 +285,11 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
   "byHand": {
     "label": "New weekly class",
     "help": "Makes the class on these days every week, eight weeks ahead.",
+    "times": {
+      "weekdays": "weekdays",
+      "time": "time",
+      "length": "length"
+    },
     "fields": [
       "classType",
       "weekdays",
@@ -276,6 +355,15 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
     "horizonAtLeast": {
       "object": "classtype",
       "field": "opensDays"
+    }
+  },
+  "signedIn": {
+    "read": [],
+    "when": {
+      "field": "state",
+      "in": [
+        "active"
+      ]
     }
   }
 }
@@ -417,7 +505,8 @@ One dated class: made by a series, or a one-off. Members book its places; its re
       "room",
       "staffMember",
       "notes",
-      "state"
+      "state",
+      "series"
     ]
   },
   "states": {
@@ -506,7 +595,7 @@ One person's place in one class.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 32 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agreements`](/reference/behaviours/#agreements), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer) |
+| Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agreements`](/reference/behaviours/#agreements), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer), [`calendarEntry`](/reference/behaviours/#calendarentry) |
 | Indexes | `class, state`; `person, state`; `state` |
 
 ### Fields
@@ -939,6 +1028,16 @@ One person's place in one class.
       "write": true,
       "madeBy": "madeBy"
     }
+  },
+  "calendarEntry": {
+    "starts": "class.startsAt",
+    "ends": "class.endsAt",
+    "title": "classType.name",
+    "place": "class.room.name",
+    "live": [
+      "booked",
+      "attended"
+    ]
   }
 }
 ```

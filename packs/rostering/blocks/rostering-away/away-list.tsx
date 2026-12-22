@@ -20,7 +20,7 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import {
@@ -185,15 +185,15 @@ export function TimeOff({
           </li>
         ))}
       </ul>
-      <form
+      <Form
         className="grid gap-2 rounded-md border p-3"
         onSubmit={add}
         aria-label="Add leave for someone"
       >
         <h3 className="text-sm font-medium">Add leave for someone</h3>
-        <Field className="gap-2">
+        <Field need="required" missing="Choose who is away" className="gap-2">
           <FieldLabel htmlFor={`${id}-who`}>Who</FieldLabel>
-          <Select value={account} onValueChange={setAccount} required>
+          <Select value={account} onValueChange={setAccount}>
             <SelectTrigger id={`${id}-who`}>
               <SelectValue placeholder="Choose…" />
             </SelectTrigger>
@@ -206,28 +206,26 @@ export function TimeOff({
             </SelectContent>
           </Select>
         </Field>
-        <Field className="gap-2">
+        <Field need="required" missing="Add when the leave starts" className="gap-2">
           <FieldLabel htmlFor={`${id}-from`}>From</FieldLabel>
           <Input
             id={`${id}-from`}
             type="datetime-local"
             value={startsAt}
             onChange={(e) => setStartsAt(e.target.value)}
-            required
           />
         </Field>
-        <Field className="gap-2">
+        <Field need="required" missing="Add when the leave ends" className="gap-2">
           <FieldLabel htmlFor={`${id}-until`}>Until</FieldLabel>
           <Input
             id={`${id}-until`}
             type="datetime-local"
             value={endsAt}
             onChange={(e) => setEndsAt(e.target.value)}
-            required
           />
         </Field>
-        <Field className="gap-2">
-          <FieldLabel htmlFor={`${id}-note`}>Note (optional)</FieldLabel>
+        <Field need="optional" className="gap-2">
+          <FieldLabel htmlFor={`${id}-note`}>Note</FieldLabel>
           <Input
             id={`${id}-note`}
             value={note}
@@ -236,10 +234,10 @@ export function TimeOff({
             onChange={(e) => setNote(e.target.value)}
           />
         </Field>
-        <Button type="submit" disabled={awayFor.isPending || !account}>
+        <Button type="submit" disabled={awayFor.isPending}>
           Add leave
         </Button>
-      </form>
+      </Form>
     </section>
   );
 }

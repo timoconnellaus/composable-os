@@ -44,6 +44,8 @@ export const RATE_LIMITS: readonly RateLimitDeclaration[] = Object.freeze([
   { name: "PUBLIC_SHARED_RATE_LIMIT", limit: 6000, period: 60, counted: "web" },
   { name: "PUBLIC_ASSET_RATE_LIMIT", limit: 1200, period: 60, counted: "web" },
   { name: "PUBLIC_CODE_SURGE_RATE_LIMIT", limit: 30, period: 10, counted: "web" },
+  // Address lookups per caller (ADR 1690): each one that passes may cost money.
+  { name: "ADDRESS_LOOKUP_RATE_LIMIT", limit: 30, period: 60, counted: "web" },
   { name: "AUTOMATION_RATE_LIMIT", limit: 60, period: 60, counted: "worker" },
 ]);
 

@@ -115,7 +115,8 @@ describe("tools from the registry (AC2)", () => {
     // The door role of a pack this deployment does not have: it holds nothing of the pack, so no
     // tool is listed and every other call is refused (the role itself is tested in apps/runner).
     // Every staff account, pack roles included, reads published versions of a staff-read object
-    // (ADR 0701), and its own Today (ADR 0874): those reads are all it is described.
+    // (ADR 0701), its own Today (ADR 0874) and the organisation's time zone alone, to count its
+    // day in (ADR 0402, 2026-12-22): those reads are all it is described.
     await rawSql.run("UPDATE core_user SET pack_role = 'ticketing.door' WHERE id = ?", coach.id);
     const client = await mcpClient(fetchApp, tokens.access_token);
     const names = (await client.listTools()).tools.map((t) => t.name);
@@ -125,6 +126,8 @@ describe("tools from the registry (AC2)", () => {
       "content.search",
       "content.staffGet",
       "content.staffList",
+      // The organisation's time zone alone, a pack role's too (ADR 0402, amended 2026-12-22).
+      "settings.timezone",
       "today.get",
       "today.rows",
     ]);

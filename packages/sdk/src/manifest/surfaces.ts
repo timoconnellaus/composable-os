@@ -67,6 +67,16 @@ export const toolManifestSchema = z.object({
   live: z.literal(true).optional(),
   /** Every successful call of this read is audited, a person's included (ADR 0756). */
   auditReads: z.literal(true).optional(),
+  /** Refused by the host outside a test environment (ADR 1332). */
+  testOnly: z.literal(true).optional(),
+  /** A read the host runs again until its answer has something, or the time is up (ADR 1332). */
+  waits: z
+    .object({
+      until: z.string().min(1).max(40),
+      maxSeconds: z.number().min(1).max(60),
+      everySeconds: z.number().min(0.25).max(10),
+    })
+    .optional(),
   inputSchema: jsonSchemaObject,
   outputSchema: jsonSchemaObject,
 });
@@ -273,6 +283,14 @@ export const screenManifestSchema = z
     // Optional here, so a manifest installed before ADR 1316 is still read: the check requires it.
     width: z.enum(PAGE_WIDTHS).optional(),
     place: placeManifestSchema.optional(),
+    // A part of Today's page (ADR 1410): see `TodayPartSuggestion`.
+    onToday: z
+      .object({
+        lead: z.boolean().optional(),
+        order: z.number().int().min(0).max(10_000).optional(),
+      })
+      .strict()
+      .optional(),
     nav: z
       .never({
         error:
@@ -281,6 +299,8 @@ export const screenManifestSchema = z
       .optional(),
     opens: z.array(z.string().max(80)).max(10).default([]),
     writes: z.array(z.string().max(81)).max(10).optional(),
+    // Other packs whose hooks the screen is given (ADR 1385).
+    uses: z.array(z.string().max(30)).max(5).optional(),
     record: z
       .object({
         object: z.string().min(1).max(81),

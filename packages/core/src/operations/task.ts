@@ -20,6 +20,7 @@ import {
   uniqueRefs,
 } from "../records/links.ts";
 import { isoWeekday, localParts } from "../time/local.ts";
+import { rowUserId } from "../users.ts";
 import { type Reader, visibleSource, visibleTable } from "../visibility/index.ts";
 import { TRASH_RETENTION_DAYS } from "./person.ts";
 
@@ -231,7 +232,9 @@ export const taskCreate = defineOperation({
   risk: "write",
   mcp: { curated: true },
   async handler(input, ctx) {
-    const assigneeId = input.assigneeId === undefined ? ctx.user.id : input.assigneeId;
+    // The system has no account (a follow-up's task, ADR 1370): its task is nobody's until
+    // assigned, and has no author.
+    const assigneeId = input.assigneeId === undefined ? rowUserId(ctx.user) : input.assigneeId;
     await assertUserExists(ctx.db, assigneeId);
     const links = uniqueRefs(input.links ?? []);
     await assertLinkTargets(ctx.db, links, ctx.simulation);
@@ -244,7 +247,7 @@ export const taskCreate = defineOperation({
       status: "open" as const,
       assignee_id: assigneeId,
       created_at: ctx.now,
-      created_by: ctx.user.id,
+      created_by: rowUserId(ctx.user),
       updated_at: ctx.now,
     };
     ctx.write(ctx.db.insertInto("core_task").values(row));

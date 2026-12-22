@@ -35,7 +35,7 @@ its input schema with `describe_operations` and call it with `call_operation`:
    title; whether it is a class program (run in a class type's classes), a client's or a course's;
    guidance for coaches; weeks; each session's name, its day of the week (Monday 1 to Sunday 7),
    focus and warm-up (its words, and exercises with numbers); blocks (A, B, …) with their rounds,
-   as a number and as written ("Approx 4-7 rounds"); items with their labels exactly as written
+   as a number and as written ("About 3-5 rounds"); items with their labels exactly as written
    (A1, B3, B4: numbers may skip); for each item the exercises for everyone, its levels (1 to 5,
    which may skip), or both; for each exercise its sets (reps or a range, seconds, holds, load,
    tempo such as `32X1`, rest) and the coach's words beside the numbers; and every note, with who
@@ -71,9 +71,14 @@ its input schema with `describe_operations` and call it with `call_operation`:
 - **Sets:** one entry per set. An exercise in a block of 4 rounds has four sets: 4 rounds of 8
   reps is four `{"kind": "reps", "reps": 8}`. A range is `reps` and `repsMax` (8-12). A timed
   exercise is `time` with `seconds`; a static hold is `hold` (`holds` when a set is several).
-- **Rounds:** `rounds` is a number; when the document says more ("Approx 4-7 rounds", "EMOM 10
+- **A target as written:** when the document says more than the sets can ("20-30 sec", "12, the
+  last one held for 8 sec", "45 sec easy, then 4 x 6 sec hard", "2+1"), give the
+  coach's words as the exercise's `rx` and keep the sets as the nearest numbers. The gym's TV and
+  the app show `rx` in place of the sets. At most 160 characters: a longer sentence is the target
+  in `rx` and the rest in `note`. `programGet` returns it; send it back when you save again.
+- **Rounds:** `rounds` is a number; when the document says more ("About 3-5 rounds", "EMOM 10
   min"), give that as `roundsText` too, as written. Members see it.
-- **Levels:** a level is one exercise, or two or three `together` (all of them) or
+- **Levels:** a level is one exercise, or two to five `together` (all of them) or
   `alternatives` (written "or" or "|": the member does one). An item with an exercise everyone
   does after the level they took has both `exercises` and `levels`.
 - **Notes:** a note is for coaches only unless `members: true`; only words meant for members (on

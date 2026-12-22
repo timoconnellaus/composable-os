@@ -13,12 +13,15 @@
       "../../packs/dailychecks/blocks",
       "../../packs/signage/blocks",
       "../../packs/forms/blocks",
+      "../../packs/invoicing/blocks",
       "../../packs/jobs/blocks",
       "../../packs/knowledge/blocks",
       "../../packs/memberships/blocks",
+      "../../packs/pipelines/blocks",
       "../../packs/programs/blocks",
       "../../packs/rostering/blocks",
       "../../packs/shop/blocks",
+      "../../packs/stockkeeping/blocks",
       "../../packs/ticketing/blocks"
     ],
     "paths": {

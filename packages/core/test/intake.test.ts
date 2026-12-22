@@ -958,6 +958,59 @@ describe("staff entering answers through their tool", () => {
   });
 });
 
+describe("the offers by text question (stage 103)", () => {
+  const WORDS = "Want free trials and offers by text?";
+  const asked = (): Questions => ({
+    items: [
+      ...questions().items,
+      { kind: "yesNo", key: "offers", label: WORDS, required: true, offers: true },
+    ],
+  });
+  const choices = (personId: string) =>
+    rawSql.all<{ value: string; how: string; wording: string | null; by_id: string | null }>(
+      "SELECT value, how, wording, by_id FROM core_contact_choice WHERE person_id = ? AND channel = 'text' AND scope = 'news_and_offers' ORDER BY at",
+      personId,
+    );
+
+  it("a new person's answer is kept on the register with the words shown", async () => {
+    const form = await makeForm({ questions: asked() });
+    const yes = `${unique("yes")}@example.com`;
+    const no = `${unique("no")}@example.com`;
+    // No answer is refused: the question is never left unanswered.
+    const none = await send(PUBLIC, form, { email: `${unique("x")}@example.com` });
+    expect(none.ok).toBe(false);
+    expect((await send(PUBLIC, form, { email: yes, offers: true })).ok).toBe(true);
+    expect((await send(PUBLIC, form, { email: no, offers: false })).ok).toBe(true);
+    const saidYes = await personByEmail(yes);
+    const saidNo = await personByEmail(no);
+    expect(await choices(saidYes?.id as string)).toEqual([
+      { value: "yes", how: "form", wording: WORDS, by_id: null },
+    ]);
+    expect(await choices(saidNo?.id as string)).toMatchObject([{ value: "no", how: "form" }]);
+  });
+
+  it("a stranger with an address on file answers for nobody", async () => {
+    const form = await makeForm({ questions: asked() });
+    const sent = await send(PUBLIC, form, { email: memberEmail, offers: true });
+    expect(sent.ok).toBe(true);
+    expect(await choices(member.personId)).toEqual([]);
+  });
+
+  it("staff entering the answer are named as who asked", async () => {
+    const form = await makeForm({ questions: asked(), answeredBy: "staff" });
+    const email = `${unique("desk")}@example.com`;
+    await invoke(
+      "intake.submit",
+      { object: FORM, id: form, answers: { email, offers: true } },
+      asStaffTool(),
+    );
+    const person = await personByEmail(email);
+    expect(await choices(person?.id as string)).toEqual([
+      { value: "yes", how: "staff_on_request", wording: WORDS, by_id: extAccount.id },
+    ]);
+  });
+});
+
 describe("what one submission costs (1,000 statements a call, 100 bound values a statement)", () => {
   it("is a few dozen statements, each with few bound values, however many came before", async () => {
     const mapped = questions();

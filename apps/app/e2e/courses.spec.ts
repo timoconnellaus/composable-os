@@ -474,6 +474,115 @@ test("an imported subscriber signs in, takes their continuation offer, holds eve
  * Sign-up open (or as given), the org's outbox sending the sign-in mail, and a student signed in
  * with an emailed code (to a new address, or the one given), in a context of their own.
  */
+test("a member who has done a third of a course writes a review, and it is on the page once staff show it", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(300_000);
+  const origin = new URL(baseURL ?? "").origin;
+  const { video } = await setUp(page, baseURL ?? "");
+  const title = unique("Levers ");
+  const course = await op<{ id: string }>(page.request, "record.create", {
+    object: "courses.course",
+    values: {
+      title,
+      price: 49,
+      showReviews: true,
+      outline: {
+        sections: [
+          {
+            key: "start",
+            title: "Start",
+            lessons: [{ kind: "video", key: "hang", title: "Hang", video: { media: video } }],
+          },
+        ],
+      },
+    },
+  });
+  await op(page.request, "record.publish", { object: "courses.course", id: course.id });
+  const slug = (
+    await op<{ values: { slug: string } }>(page.request, "record.get", {
+      object: "courses.course",
+      id: course.id,
+    })
+  ).values.slug;
+  const coursePage = (signedIn: boolean) =>
+    block("courses-course", "CoursePage", { slug, returnUrl: `${origin}/blocks`, signedIn });
+
+  try {
+    const member = await signInStudent(page, browser, baseURL ?? "");
+    const theirs = await member.newPage();
+    await theirs.goto(coursePage(true));
+    await theirs.getByRole("button", { name: /^Buy/ }).click();
+    await expect(theirs.getByRole("heading", { name: /Fake payment page/i })).toBeVisible({
+      timeout: 30_000,
+    });
+    await theirs.getByRole("button", { name: "Pay", exact: true }).click();
+    await expect
+      .poll(
+        async () =>
+          (
+            await op<{ courses: { id: string }[] }>(member.request, "x.courses.myCourses", {})
+          ).courses.map((c) => c.id),
+        { timeout: 30_000 },
+      )
+      .toContain(course.id);
+
+    // Nothing to write until a third of it is done.
+    await theirs.goto(coursePage(true));
+    await expect(theirs.getByRole("button", { name: /Start|Continue/ }).first()).toBeVisible();
+    const write = theirs.locator('[data-cos="part:courses.review.write"]');
+    await expect(write).toHaveCount(0);
+    await theirs.goto(
+      block("courses-player", "LessonPlayer", { courseId: course.id, lessonKey: "hang" }),
+    );
+    await theirs.getByRole("button", { name: "Mark as done" }).click();
+    await expect(theirs.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+
+    // The review: sent with no stars, the stars say what they need; then it is kept.
+    await theirs.goto(coursePage(true));
+    await expect(write).toBeVisible();
+    await write.getByRole("button", { name: "Send review" }).click();
+    await expect(write.getByText("Choose how many stars")).toBeVisible();
+    await write.getByRole("radio", { name: "4 out of 5" }).click();
+    const words = unique("Six weeks and my first full lever ");
+    await write.getByLabel(/Your review/).fill(words);
+    await write.getByRole("button", { name: "Send review" }).click();
+    const mine = theirs.locator('[data-cos="part:courses.review.mine"]');
+    await expect(mine).toContainText(words);
+    await expect(mine).toContainText("Not on the page yet");
+
+    // Nobody else reads it until a person at the business shows it.
+    const visitor = await browser.newContext({
+      baseURL,
+      storageState: { cookies: [], origins: [] },
+    });
+    const visitorPage = await visitor.newPage();
+    await visitorPage.goto(coursePage(false));
+    await expect(visitorPage.getByRole("heading", { name: title })).toBeVisible();
+    await expect(visitorPage.getByText(words)).toHaveCount(0);
+    const made = await op<{ items: { id: string }[] }>(page.request, "record.list", {
+      object: "courses.review",
+      filter: { field: "course", op: "eq", value: course.id },
+    });
+    expect(made.items).toHaveLength(1);
+    await op(page.request, "record.publish", {
+      object: "courses.review",
+      id: made.items[0]?.id,
+    });
+    await visitorPage.reload();
+    await expect(visitorPage.getByText(words)).toBeVisible();
+    await theirs.reload();
+    await expect(mine).toContainText(words);
+    await expect(mine).not.toContainText("Not on the page yet");
+    await visitor.close();
+    await member.close();
+  } finally {
+    await resetSignUp(page);
+  }
+});
+
 async function signInStudent(
   page: Page,
   browser: Browser,

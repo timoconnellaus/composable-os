@@ -6,9 +6,12 @@
 import { redactDocument, validateDocument } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
+import { emptyBlockWords } from "../client/class-builder.ts";
 import programs from "../index.ts";
 import {
   classProblems,
+  type EmptyBlock,
+  emptyBlocks,
   LAYOUT_SCHEMA,
   type Layout,
   SESSION_PLAN_SCHEMA,
@@ -28,7 +31,7 @@ import {
 
 const STAFF = { kind: "staff", userId: "usr_coach", name: "Coach Sam" } as const;
 const TV = { caller: { kind: "device", deviceId: "dev_tv", name: "Floor" } as never };
-const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
+const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series", "bookings.class"] };
 
 const press = "rec_press";
 const hollow = "rec_hollow";
@@ -99,7 +102,12 @@ const series = (
   ...(sessionNumber ? { "programs.sessionNumber": sessionNumber } : {}),
 });
 
-function hostWith(extra: Record<string, ({ id: string } & Record<string, unknown>)[]> = {}) {
+type UsedBy = { id: string; title: string | null; where: string[] }[];
+
+function hostWith(
+  extra: Record<string, ({ id: string } & Record<string, unknown>)[]> = {},
+  usedBy: UsedBy = [],
+) {
   return createTestHost(programs, {
     validate: BOOKINGS,
     records: {
@@ -131,7 +139,11 @@ function hostWith(extra: Record<string, ({ id: string } & Record<string, unknown
       person: [{ id: "per_ada", displayName: "Ada" }],
       ...extra,
     },
-    operations: { "person.get": (input) => ({ id: input.id, displayName: "Ada" }) },
+    operations: {
+      "person.get": (input) => ({ id: input.id, displayName: "Ada" }),
+      // What holds a record, as the host reads it (ADR 1340): here only what a test says.
+      "record.usedBy": () => ({ usedBy }),
+    },
   });
 }
 
@@ -546,6 +558,55 @@ describe("a class type's queue (step 20)", () => {
     expect(read.logged).toHaveLength(1);
   });
 
+  it("takes back a set of one day's class only: another day's set of the session is kept", async () => {
+    const host = hostWith();
+    await queued(host, "rec_bw", "rec_bodyweight", "2027-01-04");
+    const today = await host.runTool<Today>(
+      "classToday",
+      { classTypeId: "rec_bodyweight", date: "2027-01-06" },
+      { caller: STAFF },
+    );
+    const sessionId = today.sessions[0]?.id as string;
+    const set = { sessionId, item: "A1", setNumber: 1, personId: "per_ada" };
+    const log = (date: string, reps: number) =>
+      host.runTool<{ id: string; exercise: string }>(
+        "logAdd",
+        { ...set, actual: { reps }, date },
+        { caller: STAFF },
+      );
+    const monday = await log("2027-01-04", 9);
+    await log("2027-01-06", 10);
+    // Wednesday's set is un-ticked: Monday's, the same set of the same session, stays.
+    expect(
+      await host.runTool(
+        "logRemove",
+        { ...set, exerciseId: monday.exercise, date: "2027-01-06" },
+        { caller: STAFF },
+      ),
+    ).toEqual({ removed: 1, waiting: 0 });
+    const left = [...(host.records.get("programs.log")?.values() ?? [])] as unknown as {
+      date: string;
+    }[];
+    expect(left.map((r) => r.date)).toEqual(["2027-01-04"]);
+    // With no date, the latest day's set is the one taken back: Friday's here, Monday's kept.
+    await log("2027-01-08", 11);
+    expect(
+      await host.runTool("logRemove", { ...set, exerciseId: monday.exercise }, { caller: STAFF }),
+    ).toEqual({ removed: 1, waiting: 0 });
+    const kept = [...(host.records.get("programs.log")?.values() ?? [])] as unknown as {
+      date: string;
+    }[];
+    expect(kept.map((r) => r.date)).toEqual(["2027-01-04"]);
+    // A day with no such set changes nothing.
+    expect(
+      await host.runTool(
+        "logRemove",
+        { ...set, exerciseId: monday.exercise, date: "2027-01-06" },
+        { caller: STAFF },
+      ),
+    ).toEqual({ removed: 0, waiting: 0 });
+  });
+
   it("the TV shows a queued class's session, with no coach's note", async () => {
     const host = hostWith();
     await queued(host, "rec_hs", "rec_handstands", "2027-01-04");
@@ -717,7 +778,7 @@ describe("the gym's phases and saved warm-ups (step 21)", () => {
       { caller: STAFF },
     );
     expect(list.phases.find((p) => p.id === "rec_base")?.programs).toBe(1);
-    const out = await host.runTool<{ programs: { programId: string }[] }>(
+    const out = await host.runTool<{ programs: { programId: string }[]; deletePhaseId: string }>(
       "phaseDelete",
       { phaseId: "rec_base", replacementId: "rec_build" },
       { caller: STAFF },
@@ -727,7 +788,38 @@ describe("the gym's phases and saved warm-ups (step 21)", () => {
       (host.records.get("programs.program")?.get("rec_hs") ?? {}) as unknown as { layout: Layout }
     ).layout;
     expect(layout.phases).toEqual([{ phase: "rec_build", from: 1, to: 2 }]);
-    expect(host.records.get("programs.phase")?.has("rec_base")).toBe(false);
+    // The tool deletes nothing (issue #908): the host would hold its delete for an approval. It
+    // names the phase, and the person's own call deletes it.
+    expect(out.deletePhaseId).toBe("rec_base");
+    expect(host.calls.map((c) => c.operation)).not.toContain("record.delete");
+    expect(host.records.get("programs.phase")?.has("rec_base")).toBe(true);
+  });
+
+  it("deleting a phase a published version in use names is refused before anything is written", async () => {
+    const host = hostWith({}, [
+      { id: "rec_hs", title: "Handstands, term 1", where: ["working", "current"] },
+      { id: "rec_bw", title: "Bodyweight A", where: ["running"] },
+    ]);
+    await expect(
+      host.runTool(
+        "phaseDelete",
+        { phaseId: "rec_base", replacementId: "rec_build" },
+        { caller: STAFF },
+      ),
+    ).rejects.toMatchObject({
+      code: "invalid_input",
+      details: {
+        reason: "published",
+        publishAgain: [{ programId: "rec_hs", title: "Handstands, term 1" }],
+        running: [{ programId: "rec_bw", title: "Bodyweight A" }],
+      },
+    });
+    // Nothing written: the working copy still names the phase, and the phase names no replacement.
+    const layout = (
+      (host.records.get("programs.program")?.get("rec_hs") ?? {}) as unknown as { layout: Layout }
+    ).layout;
+    expect(layout.phases?.map((p) => p.phase)).toContain("rec_base");
+    expect(host.calls.map((c) => c.operation)).not.toContain("record.update");
   });
 
   it("a saved warm-up is reused by reference, and copied into each session assigned", async () => {
@@ -783,6 +875,33 @@ describe("the timetable's words and coverage", () => {
     expect(weekdayOf("2027-01-04")).toBe("mon");
   });
 
+  it("names each block that holds no exercise: what Publish refuses (stage 100)", () => {
+    const layout = handstands();
+    expect(emptyBlocks(layout)).toEqual([]);
+    const session = layout.weeks[0]?.sessions[1];
+    session?.blocks.push({ label: "Z", name: " Core finisher ", items: [] });
+    const at = session?.blocks.length ?? 0;
+    expect(emptyBlocks(layout)).toEqual([
+      {
+        week: 1,
+        session: 2,
+        sessionName: session?.name?.trim() || null,
+        block: at,
+        label: "Z",
+        name: "Core finisher",
+      },
+    ]);
+    expect(emptyBlockWords(emptyBlocks(layout)[0] as EmptyBlock)).toMatch(
+      /^Not published: block Z \(Core finisher\) in week 1, .+ has no exercises$/,
+    );
+    // The schema takes it: a block is empty while it is being written.
+    expect(
+      validateDocument(LAYOUT_SCHEMA, {
+        weeks: [{ sessions: [{ blocks: [{ label: "A", items: [] }] }] }],
+      }).ok,
+    ).toBe(true);
+  });
+
   it("counts the classes that run each session over four weeks (chart F)", () => {
     const shape = (id: string, weekdays: string[], n: number | null): SeriesShape => ({
       id,
@@ -805,6 +924,22 @@ describe("the timetable's words and coverage", () => {
       { week: 1, number: 2, classes: 1 },
       { week: 2, number: 1, classes: 1 },
       { week: 2, number: 2, classes: 1 },
+    ]);
+    // "Same session every day": every class counts at session 1, the Sunday one too, though it
+    // names a session the week lacks.
+    const same = classSessionCounts(
+      {
+        startDate: "2027-01-04",
+        endDate: "2027-01-17",
+        layout: handstands(),
+        sameSession: true,
+      },
+      [shape("tue", ["tue"], null), shape("thu", ["thu"], 2), shape("sun", ["sun"], 4)],
+      "2027-01-04",
+    );
+    expect(same).toEqual([
+      { week: 1, number: 1, classes: 3 },
+      { week: 2, number: 1, classes: 3 },
     ]);
   });
 });

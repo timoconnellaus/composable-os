@@ -43,6 +43,12 @@ import { CreateOrganisationDialog } from "../components/organisations/create-org
 import { CreatePersonDialog } from "../components/people/create-person-dialog.tsx";
 import { usePagePoint } from "../components/places/page-point.ts";
 import { PlaceTabs, usePlaceTabsShown } from "../components/places/place-tabs.tsx";
+import { useProductName } from "../components/product-name.ts";
+import {
+  ReviewButton,
+  ReviewProvider,
+  useReviewAvailable,
+} from "../components/review/review-mode.tsx";
 import { FixedRoleLayout } from "../components/screens/fixed-role-shell.tsx";
 import { readMyScreens } from "../components/screens/screens.tsx";
 import { ShortcutSheet } from "../components/shortcut-sheet.tsx";
@@ -100,6 +106,7 @@ export const Route = createFileRoute("/_app")({
       navPermissions,
       signOutUrl,
       setupOpen,
+      setupScreen,
       identityProvider,
       support,
       build,
@@ -136,6 +143,8 @@ export const Route = createFileRoute("/_app")({
       support,
       isAdmin: user.role === "admin",
       build,
+      // The product has a setup screen of its own, which an admin sees without the menu.
+      setupScreen: setupScreen && user.role === "admin",
     };
   },
   // The shell's reads, started before it renders: the menu, the screens and the objects every
@@ -154,9 +163,44 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
-  const { packRole } = Route.useRouteContext();
+  const { packRole, setupScreen } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   if (packRole) return <FixedRoleLayout />;
+  if (setupScreen && pathname === "/setup") return <SetupLayout />;
   return <FullLayout />;
+}
+
+/**
+ * The frame of a product's own setup screen (the gym's "Your gym"): the top bar with the
+ * business's name and the account menu, and the screen. No menu: there is nowhere to go yet.
+ */
+function SetupLayout() {
+  const { principal, signOutUrl } = Route.useRouteContext();
+  const productName = useProductName();
+  const settings = useOp("settings.get", {}, { staleTime: 60_000 });
+  // Marks the page interactive, as the other shells do (the e2e specs wait for it).
+  useEffect(() => {
+    document.documentElement.dataset.hydrated = "true";
+  }, []);
+  return (
+    <div className="flex h-dvh flex-col overflow-y-auto bg-background text-foreground">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-topbar-border bg-topbar px-4 text-topbar-foreground [&_[data-variant=ghost]]:hover:bg-topbar-muted [&_[data-variant=ghost]]:hover:text-topbar-foreground">
+        <span className="truncate text-base font-semibold tracking-tight">
+          {settings.data?.orgName ?? productName}
+        </span>
+        <span className="flex-1" />
+        <UserMenu
+          principal={principal}
+          signOutUrl={signOutUrl}
+          confirmEmail={false}
+          preferences={false}
+        />
+      </header>
+      <main id="main" className="flex flex-1 justify-center px-4 py-12 max-sm:py-6">
+        <Outlet />
+      </main>
+    </div>
+  );
 }
 
 function FullLayout() {
@@ -167,17 +211,19 @@ function FullLayout() {
       <AssistantProvider>
         <ThreadProvider>
           <VoiceProvider>
-            <a
-              href="#main"
-              className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm shadow focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-            >
-              Skip to content
-            </a>
-            <SidebarProvider className="h-dvh overflow-hidden">
-              <FullFrame />
-              <AssistantPanel canApprove={user.role !== "viewer"} />
-            </SidebarProvider>
-            <AppOverlays />
+            <ReviewProvider role={user.role}>
+              <a
+                href="#main"
+                className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm shadow focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+              >
+                Skip to content
+              </a>
+              <SidebarProvider className="h-dvh overflow-hidden">
+                <FullFrame />
+                <AssistantPanel canApprove={user.role !== "viewer"} />
+              </SidebarProvider>
+              <AppOverlays />
+            </ReviewProvider>
           </VoiceProvider>
         </ThreadProvider>
       </AssistantProvider>
@@ -326,6 +372,8 @@ function FullFrame() {
   // The business's name across the top, else the deployment's label (the frame's).
   const settings = useOp("settings.get", {}, { staleTime: 60_000 });
   const userMenu = <UserMenu principal={principal} signOutUrl={signOutUrl} />;
+  // Only for whoever may review: the bar keeps a slot for what it is given, drawn or not.
+  const review = useReviewAvailable() ? <ReviewButton /> : undefined;
   return (
     <SliceFrame
       businessName={settings.data?.orgName}
@@ -337,6 +385,7 @@ function FullFrame() {
       end={
         isMobile
           ? {
+              review,
               notificationBell: <NotificationBell />,
               drawerFoot: (
                 <div className="flex flex-col gap-2 border-t border-sidebar-border p-2">
@@ -355,6 +404,7 @@ function FullFrame() {
               ),
               build: <BuildLink />,
               askAI: <AssistantButton />,
+              review,
               notificationBell: <NotificationBell />,
               userMenu,
             }

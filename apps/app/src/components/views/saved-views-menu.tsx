@@ -20,7 +20,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -266,16 +266,16 @@ export function SavedViewsMenu({
       </DropdownMenu>
       <Dialog open={saving} onOpenChange={setSaving}>
         <DialogContent className="sm:max-w-sm">
-          <form onSubmit={onSave} className="grid gap-4">
+          <Form onSubmit={onSave} className="grid gap-4">
             <DialogHeader>
               <DialogTitle>Save view</DialogTitle>
               <DialogDescription>
                 Saves the current view type, filter, sort and columns.
               </DialogDescription>
             </DialogHeader>
-            <Field className="grid gap-2">
+            <Field need="required" missing="Add a name" className="grid gap-2">
               <FieldLabel htmlFor="view-name">Name</FieldLabel>
-              <Input id="view-name" name="name" required maxLength={100} autoFocus />
+              <Input id="view-name" name="name" maxLength={100} autoFocus />
             </Field>
             <FieldLabel className="flex items-center gap-2 font-normal">
               <Checkbox checked={share} onCheckedChange={(checked) => setShare(checked === true)} />
@@ -286,7 +286,7 @@ export function SavedViewsMenu({
                 Save
               </Button>
             </DialogFooter>
-          </form>
+          </Form>
         </DialogContent>
       </Dialog>
     </>

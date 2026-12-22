@@ -6,7 +6,7 @@
 //
 // Customer facts never live here: they go on the record as a note (ADR 0342 decision 5).
 import { type PendingLine, pendingTailBlock, type TailBlock } from "@composable-os/agent-core";
-import { type CoreDatabase, flag, jsonColumn, jsonColumnOf } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumnOf, jsonColumnOr } from "@composable-os/db";
 import { searchDocs } from "@composable-os/db/search";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
@@ -114,22 +114,13 @@ const COLUMNS = [
   "updated_at",
 ] as const;
 
-function parseJson<T>(value: unknown, fallback: T): T {
-  if (value === null || value === undefined || value === "") return fallback;
-  try {
-    return jsonColumn<T>(value);
-  } catch {
-    return fallback;
-  }
-}
-
 export function lineFromRow(row: MemoryRow, authorName: string | null = null): MemoryLine {
   return {
     id: row.id,
     kind: row.kind,
     text: row.text,
     status: row.status,
-    condition: parseJson<unknown>(row.condition, null),
+    condition: jsonColumnOr<unknown>(row.condition, null),
     conditionLabel: row.condition_label,
     source:
       row.source_thread_id && row.source_message_seq !== null
@@ -137,7 +128,7 @@ export function lineFromRow(row: MemoryRow, authorName: string | null = null): M
         : null,
     authorId: row.author_id,
     authorName,
-    history: parseJson<unknown[]>(row.history, []),
+    history: jsonColumnOr<unknown[]>(row.history, []),
     activeSince: row.active_since,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -242,7 +233,7 @@ export async function memoryForAssistant(
       kind: r.kind,
       text: r.text,
       condition:
-        r.kind === "conditional" ? parseJson<MemoryCondition | null>(r.condition, null) : null,
+        r.kind === "conditional" ? jsonColumnOr<MemoryCondition | null>(r.condition, null) : null,
       activeSince: r.active_since ?? r.created_at,
     })),
   };

@@ -17,6 +17,7 @@ import {
   loadStaffRights,
   looksAfterWhere,
   newId,
+  recordSentText,
   roleLooksAfterFor,
 } from "@composable-os/core";
 import { toManifest, validateManifest } from "@composable-os/sdk";
@@ -28,6 +29,7 @@ import { createAdmin, db } from "./helpers.ts";
 import {
   ASSIGNMENT,
   CLASSTYPE,
+  classFromBefore,
   create,
   createCustomer,
   EXERCISE,
@@ -113,14 +115,9 @@ beforeAll(async () => {
     kind: "client",
     layout: twoWeeks(bank),
   });
-  classProgram = await create(admin, PROGRAM, {
-    title: "Class",
-    kind: "class",
-    layout: twoWeeks(bank),
-  });
-  for (const id of [clientProgram, classProgram]) {
-    await run("record.publish", { object: PROGRAM, id }, staff(admin));
-  }
+  await run("record.publish", { object: PROGRAM, id: clientProgram }, staff(admin));
+  // Dated by weekday and with kilograms: published before the host refused them (ADR 1340).
+  classProgram = await classFromBefore(admin, { title: "Class", layout: twoWeeks(bank) });
   classType = await create(admin, CLASSTYPE, { name: "Handstands", order: 1 });
   adaAssignment = await assign({ programId: clientProgram, personId: ada.personId });
   benAssignment = await assign({ programId: clientProgram, personId: ben.personId });
@@ -375,6 +372,12 @@ describe("the coach role (ADR 0889)", () => {
         "record.version",
         // Assigning a program to a client it looks after (ADR 1001).
         "x.programs.assign",
+        // The class queue's tools (stage 100) ask for programs:assign, which the role holds, so
+        // they are on its list; each ends at what the role cannot read (programs-coach-class.test.ts).
+        // Whether they should be on it at all is the owner's decision.
+        "x.programs.classNext",
+        "x.programs.classRefresh",
+        "x.programs.classUnqueue",
         // The bank's usage counts, read as the bank is (stage 96 step 11).
         "x.programs.bankUsage",
         // Adding to the bank in bulk (stage 93 step 1, ADR 1270): a change to an exercise already
@@ -393,6 +396,8 @@ describe("the coach role (ADR 0889)", () => {
         "screens.mine",
         // Its menu of them (stage 79, ADR 1000).
         "places.mine",
+        // The organisation's time zone alone, the gym's day (ADR 0402 amended 2026-12-22).
+        "settings.timezone",
         // Its own Today (stage 60, ADR 0874), each item gated by what the account could already
         // call.
         "today.get",
@@ -403,6 +408,12 @@ describe("the coach role (ADR 0889)", () => {
         "x.dailychecks.done",
         "x.dailychecks.tick",
         "x.dailychecks.today",
+        // Stock's tools for a place's holder (anyStaff, stage 105): each answers only for a place
+        // the account is named on, and a coach is named on none.
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
         // Knowledge's own list and confirm (anyStaff, ADR 0706): the host's ack.mine and
         // ack.confirm decide what is the account's.
         "x.knowledge.confirm",
@@ -440,9 +451,13 @@ describe("the coach role (ADR 0889)", () => {
       "x.bookings.roster",
       "x.bookings.undoAttended",
     ]);
+    // The texts of the people it looks after, to read (stage 98, ADR 1320 as amended): reached
+    // only by the two parts together (Bookings' basics and Programs' looks-after limit), so
+    // neither part's list in roles.json holds it. Tested below; nothing else of texts is reached.
+    const BOTH_PARTS = new Set(["text.thread"]);
     const leaked: string[] = [];
     for (const op of all) {
-      if (COACH_MAY.has(op.name) || BOOKINGS_PART.has(op.name)) continue;
+      if (COACH_MAY.has(op.name) || BOOKINGS_PART.has(op.name) || BOTH_PARTS.has(op.name)) continue;
       const outcome = await refusal(run(op.name, {}, staff(kim))).catch(() => ({ code: "ran" }));
       if (outcome.code !== "forbidden" && outcome.code !== "unknown_operation") {
         leaked.push(`${op.name}: ${outcome.code}`);
@@ -703,8 +718,8 @@ describe("the coach role (ADR 0889)", () => {
 
   it("a team and a limit are a shipped pack's, and their mistakes are named", async () => {
     // Programs relates to Bookings' class type, which it requires (stage 78, ADR 0980), and
-    // numbers its series (ADR 1290).
-    const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
+    // numbers its series (ADR 1290), and reads a dated class's weekly class (issue #909).
+    const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series", "bookings.class"] };
     const manifest = toManifest(programsPack);
     expect(validateManifest(manifest, BOOKINGS).issues).toEqual([]);
     const broken = structuredClone(manifest);
@@ -941,6 +956,93 @@ describe("Members for a coach: anyone by name, with the basics (stage 79 step 12
         )
       ).code,
     ).toBe("forbidden");
+  });
+});
+
+// Stage 98 (ADR 1320 as amended on 2026-12-22; the owner's answer: "Yes, let coaches"): a coach
+// reads the texts of the people they look after, and nobody else's. To read only: the role is
+// given no box to write in, and the list of people with texts, sending and saved messages stay
+// closed to it. The reach is the looks-after limit's, so it ends with the assignment.
+describe("Texts for a coach: the people they look after, to read (stage 98)", () => {
+  type Thread = {
+    person: { id: string; number: string | null };
+    items: { body: string }[];
+    writer: unknown;
+  };
+  const thread = (personId: string, as: ReturnType<typeof staff>) =>
+    run<Thread>("text.thread", { personId, limit: 100 }, as);
+
+  beforeAll(async () => {
+    for (const who of [ada, ben]) {
+      await recordSentText(db.query, {
+        personId: who.personId,
+        body: `A text to ${who.personId}`,
+        source: "staff",
+        authorUserId: admin.id,
+        status: "sent",
+        segments: 1,
+        numberHash: `hash-${who.personId}`,
+        externalKey: `staff:coach-test-${who.personId}`,
+        occurredAt: new Date().toISOString(),
+      });
+    }
+  });
+
+  it("reads the texts of a person they look after, with no box to write in", async () => {
+    const out = await thread(ada.personId, staff(kim));
+    expect(out.person.id).toBe(ada.personId);
+    expect(out.items.map((m) => m.body)).toEqual([`A text to ${ada.personId}`]);
+    expect(out.writer).toBeNull();
+    // No phone number comes with the texts: a coach's view of a phone is the basics' alone.
+    await run(
+      "person.update",
+      { id: ada.personId, phones: [{ number: "+61 400 000 333", primary: true }] },
+      staff(admin),
+    );
+    expect((await thread(ada.personId, staff(kim))).person.number).toBeNull();
+    expect((await thread(ada.personId, staff(plain))).person.number).toBe("+61 400 000 333");
+    // A member of staff with no pack role reads the same texts and may write.
+    expect((await thread(ada.personId, staff(plain))).writer).not.toBeNull();
+  });
+
+  it("is refused anyone else's: their texts are not found", async () => {
+    expect((await refusal(thread(ben.personId, staff(kim)))).code).toBe("not_found");
+    // A person who does not exist reads the same as one who is not theirs.
+    expect((await refusal(thread("per_nobody", staff(kim)))).code).toBe("not_found");
+  });
+
+  it("sends nothing, and reaches no list of people and no saved message", async () => {
+    for (const [name, input] of [
+      ["text.send", { personId: ada.personId, words: "Hi", when: "now" }],
+      ["text.people", { needsReply: false, limit: 100 }],
+      ["text.preview", { words: "Hi", personIds: [ada.personId], campaign: false }],
+      ["text.saved.list", {}],
+      ["text.saved.save", { name: "Late", words: "Running late" }],
+      ["text.unmatched", {}],
+    ] as const) {
+      expect([name, (await refusal(run(name, input, staff(kim)))).code]).toEqual([
+        name,
+        "forbidden",
+      ]);
+    }
+  });
+
+  it("is the person's alone: not an AI acting for the coach, nor a viewer with no pack role", async () => {
+    expect((await refusal(thread(ada.personId, staff(kim, { actor: "assistant" })))).code).toBe(
+      "forbidden",
+    );
+    const viewer = await staffAccount("A viewer", "viewer");
+    expect((await refusal(thread(ada.personId, staff(viewer)))).code).toBe("forbidden");
+  });
+
+  it("ends with the assignment: no longer their coach, no longer their texts", async () => {
+    await setCoach(adaAssignment, null);
+    try {
+      expect((await refusal(thread(ada.personId, staff(kim)))).code).toBe("not_found");
+    } finally {
+      await setCoach(adaAssignment, kim.id);
+    }
+    expect((await thread(ada.personId, staff(kim))).items).toHaveLength(1);
   });
 });
 

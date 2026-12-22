@@ -12,9 +12,11 @@
 // - A session is one audience's: a staff user's or a customer account's. A customer's token
 //   resolves to that customer, and so is never accepted where only staff may call.
 // - Ending a session deletes it. Erasing a person, or disabling a customer, ends theirs.
+
 import { type CoreDatabase, type CrmDb, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import type { Compilable, Kysely } from "kysely";
 import { z } from "zod";
+import { sha256Hex } from "../digest.ts";
 import { ForbiddenError } from "../errors.ts";
 import { newId } from "../ids.ts";
 
@@ -73,8 +75,7 @@ function random(bytes = 32): string {
 }
 
 export async function tokenHash(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return sha256Hex(token);
 }
 
 /** A refusal the client can act on: 401, with why. */

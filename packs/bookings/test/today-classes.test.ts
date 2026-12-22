@@ -7,10 +7,12 @@ const klass = (id: string, start: string, end: string, extra: Record<string, unk
   id,
   title: `Class ${id}`,
   classType: null,
+  stream: null,
   startsAt: start,
   endsAt: end,
   timeZone: "Australia/Sydney",
   staffMember: "Tess Walker",
+  staffMemberId: "stf_1",
   room: null,
   places: 12,
   booked: 7,
@@ -18,6 +20,7 @@ const klass = (id: string, start: string, end: string, extra: Record<string, unk
   available: 5,
   state: "scheduled",
   staffOnly: false,
+  weekly: false,
   ...extra,
 });
 

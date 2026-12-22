@@ -161,7 +161,12 @@ const items: Record<QuestionKind, DocumentObjectNode> = {
       description: "stars: 1 to 5; ten: 0 to 10",
     },
   }),
-  yesNo: object(asked(true)),
+  yesNo: object({
+    ...asked(true),
+    offers: flag(
+      "The person's yes or no to offers by text: the host keeps it on the consent register with the question's words. The question is required, and a form has one at most",
+    ),
+  }),
   consent: object({
     ...shown,
     words: prose(1000, {
@@ -312,6 +317,11 @@ export interface RatingQuestion extends AskedBase {
 }
 export interface YesNoQuestion extends AskedBase {
   kind: "yesNo";
+  /**
+   * The person's answer to offers by text (stage 103, ADR 1370): kept on the consent register
+   * (`news_and_offers` by text) with the question's words. Never chosen in advance.
+   */
+  offers?: boolean;
 }
 export interface ConsentQuestion extends ItemBase {
   kind: "consent";
@@ -394,6 +404,7 @@ export function checkQuestions(
   };
   const before = new Map<string, QuestionItem>();
   const mapped = new Map<string, string>();
+  let offersAsked = false;
   questions.items.forEach((item, i) => {
     const at = ["items", i];
     if (!KEY_RE.test(item.key))
@@ -421,6 +432,19 @@ export function checkQuestions(
         if (item.fact && item.multiple) fault([...at, "fact"], "A fact is a choice of one");
         if (item.fact && options.anonymous) {
           fault([...at, "fact"], "An anonymous form keeps no Person, so no fact about one");
+        }
+        break;
+      case "yesNo":
+        if (item.offers) {
+          if (!item.required) {
+            fault([...at, "required"], "The offers question is answered before the form is sent");
+          }
+          if (item.showIf) fault([...at, "showIf"], "The offers question is always shown");
+          if (options.anonymous) {
+            fault([...at, "offers"], "An anonymous form keeps no Person, so no answer about one");
+          }
+          if (offersAsked) fault([...at, "offers"], "A form asks about offers by text once");
+          offersAsked = true;
         }
         break;
       case "consent":

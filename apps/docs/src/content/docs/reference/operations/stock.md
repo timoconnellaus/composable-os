@@ -8,7 +8,7 @@ editUrl: false
 
 ## stock.adjust
 
-Corrects how many of a record there are, by a signed quantity with a reason (found two more, one broken in the stockroom). Written in the ledger as `adjusted` at the default place. Refused when it would leave fewer on hand than unpaid orders hold, with the numbers. Not for deliveries, counts or write-offs, which are records of their own. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.
+Corrects how many of a record there are, by a signed quantity with a reason (found two more, one broken in the stockroom). Written in the ledger as `adjusted`, at the place named for a thing kept in several. Refused when it would leave fewer on hand than unpaid orders hold, or take more from a place than it holds, with the numbers. Not for deliveries, counts or write-offs, which are records of their own. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.
 
 |  |  |
 | --- | --- |
@@ -24,8 +24,10 @@ Corrects how many of a record there are, by a signed quantity with a reason (fou
 | --- | --- | --- | --- | --- |
 | `object` | string | yes | min length 1, max length 80 | An extension object that declares stock |
 | `id` | string | yes | min length 1, max length 64 |   |
+| `place` | string |   | min length 1, max length 63 | For a thing kept in several places: the id of the place's record (the warehouse, a van). Needed there; left out where there is one place |
 | `quantity` | integer | yes | ≥ -1000000, ≤ 1000000 | Signed: positive adds, negative removes |
 | `reason` | string | yes | min length 1, max length 500 | Why: kept in the ledger |
+| `expected` | integer |   | ≥ 0, ≤ 10000000 | How many the caller last saw at that place. Given, the call is refused (stock_changed, with how many there are now) when the number has changed since, so a total typed over an old number never lands on a new one |
 
 ### Output
 
@@ -68,6 +70,9 @@ How many of a thing in stock there are (a variant of an item in a shop). Staff g
 | `atReorderLevel` | boolean |   |   |   |
 | `show` | `"exact"`, `"low"`, `"availability"` |   |   |   |
 | `lowAt` | number or null |   |   |   |
+| `places` | array of object |   |   | Staff only, for a thing kept in several places: how many each place holds, by the place's record id; a place holding none is left out |
+| `places[].place` | string | yes |   |   |
+| `places[].onHand` | number | yes |   |   |
 | `recent` | array of object |   |   | Staff only: the last five movements, newest first; the rest is stock.movements |
 | `recent[].id` | string | yes |   |   |
 | `recent[].kind` | string | yes |   |   |
@@ -76,9 +81,40 @@ How many of a thing in stock there are (a variant of an item in a shop). Staff g
 | `recent[].at` | string | yes |   |   |
 | `recent[].note` | string or null | yes |   |   |
 
+## stock.levels
+
+What one place holds of a thing kept in several places (a van's parts): each record of the object the place holds any of, with how many, by record id. With ids, only those records (one the place holds none of is left out). At most 500 a call; pass nextCursor back as after for the rest. Staff only. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80 | An extension object that declares stock |
+| `place` | string | yes | min length 1, max length 63 | The id of the place's record |
+| `ids` | array of string |   | at least 1, at most 500 |   |
+| `limit` | integer |   | ≥ 1, ≤ 500, default `200` |   |
+| `after` | string |   | max length 63 | nextCursor of the last page |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes |   |   |
+| `place` | string | yes |   |   |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].onHand` | number | yes |   |   |
+| `nextCursor` | string or null | yes |   |   |
+
 ## stock.movements
 
-The stock ledger of one record, newest first: every movement with its kind (opening, received, sold, returned, written_off, counted, adjusted, used), signed quantity, place, what made it (an order line, a record or a person), who and when. Movements are never changed or deleted. Staff only.
+The stock ledger of one record, newest first: every movement with its kind (opening, received, sold, returned, written_off, counted, adjusted, used), signed quantity, place, what made it (an order line, a record or a person), who and when. With place, only that place's movements. Movements are never changed or deleted. Staff only.
 
 |  |  |
 | --- | --- |
@@ -92,6 +128,7 @@ The stock ledger of one record, newest first: every movement with its kind (open
 | --- | --- | --- | --- | --- |
 | `object` | string | yes | min length 1, max length 80 | An extension object that declares stock |
 | `id` | string | yes | min length 1, max length 64 |   |
+| `place` | string |   | min length 1, max length 63 | Only the movements at this place |
 | `limit` | integer |   | ≥ 1, ≤ 100, default `50` |   |
 | `before` | string |   | max length 64 | A movement id from the last page: the movements older than it |
 
@@ -116,7 +153,7 @@ The stock ledger of one record, newest first: every movement with its kind (open
 
 ## stock.opening
 
-Records a record's opening stock: how many there are when it is first counted (also by an import). Once per record; a later change is stock.adjust, a delivery a receipt. Written in the ledger as `opening` at the default place. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.
+Records a record's opening stock: how many there are when it is first counted (also by an import). Once per record, or once at each place for a thing kept in several (name the place); a later change is stock.adjust, a delivery a receipt. Written in the ledger as `opening`. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.
 
 |  |  |
 | --- | --- |
@@ -132,8 +169,10 @@ Records a record's opening stock: how many there are when it is first counted (a
 | --- | --- | --- | --- | --- |
 | `object` | string | yes | min length 1, max length 80 | An extension object that declares stock |
 | `id` | string | yes | min length 1, max length 64 |   |
+| `place` | string |   | min length 1, max length 63 | For a thing kept in several places: the id of the place's record (the warehouse, a van). Needed there; left out where there is one place |
 | `quantity` | integer | yes | ≥ 1, ≤ 1000000 |   |
 | `note` | string |   | max length 500 |   |
+| `expected` | integer |   | ≥ 0, ≤ 10000000 | How many the caller last saw at that place. Given, the call is refused (stock_changed, with how many there are now) when the number has changed since, so a total typed over an old number never lands on a new one |
 
 ### Output
 

@@ -14,6 +14,7 @@ export function PostScreen({
   mediaUrl,
   onRedirect,
   width,
+  zone,
 }: {
   content: Pick<ContentHooks, "usePost">;
   slug: string;
@@ -23,6 +24,11 @@ export function PostScreen({
   onRedirect: (slug: string) => void;
   /** The screen's width in device pixels, for the pictures. */
   width?: number;
+  /**
+   * The business's time zone (IANA, `Australia/Sydney`): the day the post's date is shown as,
+   * wherever the phone is. Left out, the day on the phone.
+   */
+  zone?: string;
 }) {
   const { data, isPending, error } = content.usePost(slug);
   if (isPending) return <Text style={styles.muted}>Loading…</Text>;
@@ -36,13 +42,14 @@ export function PostScreen({
     return <Text style={styles.muted}>This post has moved.</Text>;
   }
   const v = data.values;
+  const date = postDate(data, undefined, zone);
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <View style={styles.header}>
         <Text style={styles.title} accessibilityRole="header">
           {v.title}
         </Text>
-        {postDate(data) ? <Text style={styles.muted}>{postDate(data)}</Text> : null}
+        {date ? <Text style={styles.muted}>{date}</Text> : null}
         {v.byline ? <Text style={styles.muted}>{v.byline}</Text> : null}
       </View>
       {v.cover ? (

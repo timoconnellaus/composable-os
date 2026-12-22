@@ -25,7 +25,15 @@ export const FIELD_FORMATS = [
   // postcode against the country's format where it is known.
   "region",
   "postcode",
+  // The first line of a street address (ADR 1690): a text field drawn as the one address field,
+  // with the fields `addressFields` names as its other parts. Nothing more is checked: each part
+  // keeps its own type and format.
+  "address",
 ] as const;
+
+/** The other parts of an address, by the field of the same object that holds each (ADR 1690). */
+export const ADDRESS_PARTS = ["line2", "city", "region", "postalCode", "country"] as const;
+export type AddressPart = (typeof ADDRESS_PARTS)[number];
 export type FieldFormat = (typeof FIELD_FORMATS)[number];
 export const FORMAT_TYPES: Record<FieldFormat, readonly FieldTypeName[]> = {
   // A text field holds it as `HH:MM` (a recurring rule's start time, COS-61), checked by the host.
@@ -37,6 +45,7 @@ export const FORMAT_TYPES: Record<FieldFormat, readonly FieldTypeName[]> = {
   reason: ["text"],
   region: ["text"],
   postcode: ["text"],
+  address: ["text"],
 };
 
 export const fieldManifestSchema = z.object({
@@ -62,6 +71,8 @@ export const fieldManifestSchema = z.object({
   board: z.boolean().optional(),
   // Stage 54 step 2 (ADR 0811): only those granted this restricted permission of the pack read it.
   restricted: z.string().max(80).optional(),
+  // A file field (ADR 0834, amended 2026-12-16): an agent may read its bytes on a test environment.
+  agentReads: z.literal("testEnvironment").optional(),
   to: z.string().max(80).optional(),
   many: z.boolean().optional(),
   expression: z.string().max(2000).optional(),
@@ -76,6 +87,18 @@ export const fieldManifestSchema = z.object({
   refersTo: z.array(z.string().max(80)).min(1).max(10).optional(),
   // A `region` or `postcode` format: the `country` field of the same object it is of.
   countryField: z.string().max(40).optional(),
+  // An `address` format: the fields of the same object that hold the address's other parts
+  // (ADR 1690). A part it leaves out is not asked for.
+  addressFields: z
+    .object({
+      line2: z.string().max(40).optional(),
+      city: z.string().max(40).optional(),
+      region: z.string().max(40).optional(),
+      postalCode: z.string().max(40).optional(),
+      country: z.string().max(40).optional(),
+    })
+    .strict()
+    .optional(),
   // A datetime field: the `timezone` field of the same object its times are in (ADR 0460, amended
   // 2026-12-08), for an object with two or more. With one, its datetimes are in it.
   zoneField: z.string().max(40).optional(),
@@ -87,6 +110,13 @@ export const fieldManifestSchema = z.object({
   // generic record pages, lists or forms (ADR 0023, amended 2026-11-30). Operations, MCP and a
   // pack's blocks still read it.
   internal: z.boolean().optional(),
+  // A field added to another extension's object: customers read it with that object's own
+  // signedIn or customerVia declaration, of the records it opens (ADR 0402, amended 2026-12-22).
+  readWith: z
+    .array(z.enum(["signedIn", "customerVia"]))
+    .min(1)
+    .max(2)
+    .optional(),
   // Number fields' bounds (stage 41).
   min: z.number().finite().optional(),
   max: z.number().finite().optional(),
@@ -94,6 +124,8 @@ export const fieldManifestSchema = z.object({
   // Document fields (ADR 0445): the schema is checked by checkDocumentSchema, with its paths.
   schema: z.record(z.string(), z.unknown()).optional(),
   maxBytes: z.number().int().optional(),
+  // Rules on its content the host checks on write or at publish (ADR 1340): checkDocumentRules.
+  rules: z.array(z.unknown()).optional(),
   paths: z
     .record(
       z.string().max(40),

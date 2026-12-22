@@ -9,10 +9,12 @@
 //
 // The token is in the URL's fragment (`/accept#<token>`), so it never reaches a server's log or a
 // referrer; the page sends it once, to `handover.open`, and forgets it.
+
 import type { CoreDatabase } from "@composable-os/db";
 import { type Compilable, type Kysely, sql } from "kysely";
 import type { DeskHost, DeskRequest } from "../devices/devices.ts";
 import { randomSecret, secretHash } from "../devices/secret.ts";
+import { sha256Hex } from "../digest.ts";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors.ts";
 import { newId } from "../ids.ts";
 
@@ -29,8 +31,7 @@ function loadHandover(db: Db, id: string) {
 
 /** The SHA-256 of a one-time token, hex: what the row keeps. */
 async function tokenHash(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return sha256Hex(token);
 }
 
 /** The desk origin's address, or `no_handover`: no hand-over on this deployment. */
