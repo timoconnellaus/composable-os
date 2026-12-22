@@ -2287,9 +2287,11 @@ function allProgramsHooks(
           days: readonly number[];
           allowDuplicates?: boolean;
         }): Promise<{ id: string }> => {
-          const onFile = input.people.filter((p) => "id" in p);
+          type OnFile = { id: string; name: string };
+          type Fresh = { givenName: string; familyName?: string | undefined };
+          const onFile = input.people.filter((p): p is OnFile => "id" in p);
           const fresh = input.people
-            .filter((p) => !("id" in p))
+            .filter((p): p is Fresh => !("id" in p))
             .map((p) => {
               const family = p.familyName?.trim();
               return { givenName: p.givenName.trim(), ...(family ? { familyName: family } : {}) };
@@ -2328,9 +2330,7 @@ function allProgramsHooks(
           }
           return { id: made.id };
         },
-        },
-        isPending:
-          create.isPending || withPerson.isPending || person.isPending || update.isPending,
+        isPending: create.isPending || withPerson.isPending || person.isPending || update.isPending,
       };
     },
     /**
