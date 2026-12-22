@@ -18,6 +18,8 @@ import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { base64UrlDecode, base64UrlEncode } from "../list.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { looksAfterPerson } from "../pack-role-looks-after.ts";
+import { loadStaffRights } from "../pack-roles.ts";
 import { holdsPermission } from "../principals.ts";
 import { loadRoutineMailSettings } from "../routine-mail/index.ts";
 import { TEXT_STATUSES } from "../texts/history.ts";
@@ -237,7 +239,8 @@ export const textThread = defineOperation({
     "it: a staff member, a campaign, a follow-up or an automatic message) and the person's " +
     "replies, with where each stands (scheduled, sent, delivered, failed and why). Returns the " +
     "latest page; pass earlierCursor back as cursor for the texts before it. People only. " +
-    "Read-only.",
+    "An account with a pack role (a coach) reads only the people it looks after, and never " +
+    "writes one (writer is null). Read-only.",
   input: z
     .object({
       personId,
@@ -253,7 +256,10 @@ export const textThread = defineOperation({
       number: z
         .string()
         .nullable()
-        .describe("Their first phone number as it was typed, to show and to call; null: none"),
+        .describe(
+          "Their first phone number as it was typed, to show and to call; null: none, or the " +
+            "caller holds a pack role",
+        ),
     }),
     items: z.array(textMessageSchema).describe("Oldest first"),
     earlierCursor: z.string().nullable().describe("Set when there are earlier texts"),
@@ -267,6 +273,16 @@ export const textThread = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const person = await requireTextPerson(ctx, input.personId);
+    // A pack role (a coach): only the People its holder looks after, and to read. Anyone else's
+    // texts are not found, as a record about them is not (ADR 0889).
+    const { packRole } = await loadStaffRights(ctx.db, ctx.user.id);
+    if (packRole) {
+      const limit = packRole.looksAfter;
+      const theirs =
+        limit !== undefined &&
+        (await looksAfterPerson(ctx.db, { ...limit, userId: ctx.user.id }, person.id));
+      if (!theirs) throw new NotFoundError("person", input.personId);
+    }
     let query = messages(ctx).where("t.person_id", "=", person.id);
     if (input.cursor) {
       const cursor = readCursor(input.cursor);
@@ -294,7 +310,8 @@ export const textThread = defineOperation({
         id: person.id,
         name: person.display_name,
         firstName: person.given_name,
-        number: phone?.number ?? null,
+        // A pack role is given no number here: what it sees of a person's phone is `person.basics`'.
+        number: packRole ? null : (phone?.number ?? null),
       },
       items: page.reverse().map(toMessage),
       earlierCursor:
@@ -306,7 +323,8 @@ export const textThread = defineOperation({
               } satisfies Cursor),
             )
           : null,
-      writer: input.cursor ? null : await writerOf(ctx, person.id),
+      // A pack role reads only: it is given no box to write in.
+      writer: input.cursor || packRole ? null : await writerOf(ctx, person.id),
     };
   },
 });

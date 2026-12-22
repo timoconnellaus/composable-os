@@ -10,6 +10,7 @@
 //   - a viewer, a pack-role account, a customer and an AI caller are refused (criterion 7);
 //   - erasing a person deletes their texts; merging two people moves them (criterion 11).
 // No text is sent here: the events are handed to the host as the gatekeeper would deliver them.
+import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { suppressed } from "../src/contact/suppression.ts";
 import {
@@ -18,6 +19,7 @@ import {
   type CustomerPrincipal,
   invoke,
   invokeByName,
+  loadStaffRights,
   numberHash,
   type OutsideInvocationContext,
   type RoutineTextRow,
@@ -27,6 +29,7 @@ import {
 import { db, rawSql } from "./database.ts";
 import { context, createUser, refusal, unique } from "./helpers.ts";
 import { asOtherClient, otherClient, otherDb, otherRawSql } from "./other-client.ts";
+import { releasePackExtensions } from "./release-packs.ts";
 
 let admin: ActingUser;
 let member: ActingUser;
@@ -435,6 +438,7 @@ describe("who may read", () => {
 
     expect((await refusal(thread(p.id, viewer))).code).toBe("forbidden");
 
+    // A pack role with no looks-after limit (no pack that declares one is installed here).
     const coach = await createUser("member");
     await rawSql.run(
       "UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?",
@@ -513,5 +517,75 @@ describe("erase and merge", () => {
       p.id,
     );
     expect(left?.n).toBe(0);
+  });
+});
+
+// The owner's answer of 2026-12-22 (ADR 1320 as amended): a coach reads the texts of the people
+// they look after. The coach's own person, another person and the closed operations are tested in
+// the real host with the Programs pack (apps/runner/test/programs-coach.test.ts). Here: two gyms.
+describe("a coach and two organisations", () => {
+  it("a coach at one gym is never given a person of the other, nor one they do not look after", async () => {
+    const now = new Date().toISOString();
+    for (const id of ["bookings", "programs"]) {
+      const manifest = releasePackExtensions.map((e) => toManifest(e)).find((m) => m.id === id);
+      if (!manifest) throw new Error(`no pack ${id}`);
+      await rawSql.run("DELETE FROM core_extensions WHERE id = ?", id);
+      await db.query
+        .insertInto("core_extensions")
+        .values({
+          id,
+          source: "shipped",
+          status: "active",
+          version: manifest.version,
+          commit_oid: "test",
+          manifest: JSON.stringify(manifest),
+          user_id: admin.id,
+          installed_at: now,
+          updated_at: now,
+          // biome-ignore lint/suspicious/noExplicitAny: a row written whole, as the installer writes it.
+        } as any)
+        .execute();
+    }
+    try {
+      const coach = await createUser("viewer");
+      await rawSql.run(
+        "UPDATE core_user SET pack_role = 'programs.staffmember' WHERE id = ?",
+        coach.id,
+      );
+      // The role reaches the read: it reads people's basics and holds a looks-after limit.
+      const rights = await loadStaffRights(db.query, coach.id);
+      expect(rights.packRole?.people).toBe("basics");
+      expect(rights.packRole?.looksAfter).toBeDefined();
+
+      const number = mobile();
+      const ours = await person(number, "Ours, not the coach's");
+      const otherAdmin = await otherClient();
+      const theirs = await asOtherClient(() =>
+        invoke(
+          "person.create",
+          { displayName: "Theirs", phones: [{ number }] },
+          { actor: "human", user: otherAdmin, origin: { surface: "ui" }, db: otherDb },
+        ),
+      );
+      await applyTextEvent(db.query, reply(number, "At the first gym", at(0)));
+      await asOtherClient(() =>
+        applyTextEvent(otherDb.query, reply(number, "At the second gym", at(0))),
+      );
+      // The other gym's person is not there to find, and a person of its own gym it does not
+      // look after is not found either: the same answer, so neither says who exists.
+      expect((await refusal(thread(theirs.id, coach))).code).toBe("not_found");
+      expect((await refusal(thread(ours.id, coach))).code).toBe("not_found");
+      // The second gym still reads its own.
+      const read = await asOtherClient(() =>
+        invoke(
+          "text.thread",
+          { personId: theirs.id, limit: 100 },
+          { actor: "human", user: otherAdmin, origin: { surface: "ui" }, db: otherDb },
+        ),
+      );
+      expect(read.items.map((m) => m.body)).toEqual(["At the second gym"]);
+    } finally {
+      await rawSql.run("DELETE FROM core_extensions WHERE id IN ('bookings', 'programs')");
+    }
   });
 });

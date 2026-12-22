@@ -1054,7 +1054,9 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   `web-conversation` block: the Inbox's Texts tab lists the people the business has texts with
   (`text.people`), `text.preview` answers one text for many before anything is sent, and saved
   messages are saved replies that fit the `text` channel (`text.saved.*`, migration 1891), a
-  product's starters among them.
+  product's starters among them. A coach (a pack role that reads people's basics under a
+  looks-after limit) reads the texts of the people they look after through `text.thread`, which
+  holds that limit itself, and writes none.
 - **Consent to be contacted** ([ADR 0675](adr/0675-consent-to-be-contacted.md), stage 30 step
   5): one register (`core_contact_choice`, append-only: the latest row per Person, channel and
   scope is in force), one suppression list, and one question every sender asks at the moment of

@@ -102,6 +102,14 @@ export interface HeldPackRole {
 export const PACK_ROLE_PEOPLE: readonly string[] = ["person.find", "person.basics"];
 
 /**
+ * A person's texts, to read (stage 98, ADR 1320 as amended on 2026-12-22): reached by a pack role
+ * that reads anyone's basics and is limited to the People its holder looks after (a coach, ADR
+ * 0889), and by no other. `text.thread` holds the limit itself: a person its holder does not look
+ * after is not found. Never the list of people with texts, a send or a saved message.
+ */
+export const PACK_ROLE_TEXTS: readonly string[] = ["text.thread"];
+
+/**
  * The People a record names, by name and primary phone (`record.contacts`, the owner's decision
  * of 2026-12-10): reached by a pack role only on an object whose "mine" reach (ADR 0755) declares
  * its `contacts` (Jobs' crew: a job's customer and tenant), for a record it reaches.
@@ -636,6 +644,11 @@ export function rolePartProblems(packs: readonly RolePack[]): RolePartProblem[] 
   return problems;
 }
 
+/** Whether the role reads the texts of the People its holder looks after (`PACK_ROLE_TEXTS`). */
+function readsItsPeoplesTexts(role: HeldPackRole): boolean {
+  return role.people === "basics" && role.looksAfter !== undefined;
+}
+
 /**
  * Whether the role could allow `op` for some input: a tool whose permission it holds, or one of
  * the reads its objects open. Checked before the input is parsed, so an account with a pack role
@@ -653,6 +666,7 @@ export function packRoleReaches(role: HeldPackRole, op: AnyOperation): boolean {
   if (PACK_ROLE_CORE_READS.includes(op.name)) return true;
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
   if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
+  if (PACK_ROLE_TEXTS.includes(op.name)) return readsItsPeoplesTexts(role);
   if (op.name === PACK_ROLE_CONTACTS) return Object.values(role.mine ?? {}).some((r) => r.contacts);
   const writes = Object.keys(role.writes ?? {}).length > 0;
   if (writes && PACK_ROLE_WRITES.includes(op.name)) return true;
@@ -862,6 +876,8 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
   // Anyone's basics, for a role a part of which declares it (stage 79).
   if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
+  // The texts of the People its holder looks after (stage 98): the operation holds the limit.
+  if (PACK_ROLE_TEXTS.includes(op.name)) return readsItsPeoplesTexts(role);
   // The People a reached record names (record.contacts): only of an object whose reach declares
   // its contacts; the record itself is held by the reach (holdRoleMine), as record.get is.
   if (op.name === PACK_ROLE_CONTACTS) {

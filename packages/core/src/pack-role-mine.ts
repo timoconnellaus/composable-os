@@ -32,6 +32,7 @@ import {
   PACK_ROLE_OWN,
   PACK_ROLE_PEOPLE,
   PACK_ROLE_STAFF_READS,
+  PACK_ROLE_TEXTS,
   PACK_ROLE_TODAY,
 } from "./pack-roles.ts";
 import { viewColumnOf } from "./records/columns.ts";
@@ -69,6 +70,8 @@ const LIMIT_PASSES: ReadonlySet<string> = new Set([
   // Anyone's basics (stage 79): `person.basics` holds the limit itself, showing notes only for
   // the People the holder looks after; neither reads a limited object's records.
   ...PACK_ROLE_PEOPLE,
+  // Their texts (stage 98): `text.thread` holds the looks-after limit itself.
+  ...PACK_ROLE_TEXTS,
 ]);
 
 const DAY_MS = 86_400_000;

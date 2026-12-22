@@ -109078,7 +109078,7 @@
     },
     {
       "name": "text.thread",
-      "description": "Every text to and from one person, oldest first: the business's texts (each with what sent it: a staff member, a campaign, a follow-up or an automatic message) and the person's replies, with where each stands (scheduled, sent, delivered, failed and why). Returns the latest page; pass earlierCursor back as cursor for the texts before it. People only. Read-only.",
+      "description": "Every text to and from one person, oldest first: the business's texts (each with what sent it: a staff member, a campaign, a follow-up or an automatic message) and the person's replies, with where each stands (scheduled, sent, delivered, failed and why). Returns the latest page; pass earlierCursor back as cursor for the texts before it. People only. An account with a pack role (a coach) reads only the people it looks after, and never writes one (writer is null). Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -109129,7 +109129,7 @@
                 ]
               },
               "number": {
-                "description": "Their first phone number as it was typed, to show and to call; null: none",
+                "description": "Their first phone number as it was typed, to show and to call; null: none, or the caller holds a pack role",
                 "type": [
                   "string",
                   "null"

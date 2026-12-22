@@ -209,13 +209,24 @@ Each is built as recommended; say which to change.
 1. **Who can read a person's texts.** Built: the strictest version, admins and members only
    (`texts:read`), no viewers, no coaches or technicians, no AI caller. The plan's recommendation
    is wider: anyone on staff who can see the person, and a technician for their own visit that
-   day. **Answered on 2026-12-22, not built yet:** a coach may read the texts of the people they
-   look after (the pack role's "looks after" limit, ADR 0889) and nobody else's; viewers and AI
-   callers stay out; the technician's rule waits for Tradies. For the security review when it is
-   built: `text.thread` would be opened to a pack role that reads people's basics and holds a
-   looks-after limit, hold that limit itself (another person's texts are not found), and give
-   such a caller no box to write in (read only: a coach's role sends nothing to a person today).
-   The list of people with texts, sending and saved messages stay closed to it.
+   day. **Answered on 2026-12-22 ("Yes, let coaches") and built:** a coach also
+   reads the texts of the people they look after, and nobody else's. For the security review:
+   - **What opens.** `text.thread`, and only it, to a pack role that reads people's basics
+     (`people: "basics"`) and holds a looks-after limit (ADR 0889): the gym's coach, Bookings'
+     and Programs' parts together (`PACK_ROLE_TEXTS`, `packages/core/src/pack-roles.ts`). No new
+     way to see people: the limit is the one the coach's records and notes already use, read on
+     every call, so it ends when the assignment does.
+   - **Who is refused.** A person the coach does not look after, and a person who does not
+     exist, both read as not found. A pack role with no looks-after limit, a viewer and every AI
+     caller are refused as before. `texts:read` is still not grantable.
+   - **Read only.** A coach's role sends nothing to a person today, so it is given no box
+     (`writer` is null), and `text.send`, `text.people`, `text.preview`, `text.unmatched` and
+     `text.saved.*` stay closed to it.
+   - **Tests.** `apps/runner/test/programs-coach.test.ts` (their own person, another person,
+     the closed operations, an AI and a viewer, the reach ending with the assignment) and
+     `packages/core/test/text-history.test.ts` (two gyms).
+   - **Not built.** No screen shows a coach these texts yet: the coach's page for a person
+     needs a drawn and agreed frame first. The technician's own-visit rule waits for Tradies.
 2. **Many people.** The list with what was last said, any chat one press away.
 3. **The longest text.** Two texts long, everywhere.
 4. **The business's name and the STOP line.** Neither on a staff member's text to one person;

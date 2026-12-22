@@ -140,3 +140,13 @@ at the bottom. Before this ADR the host could not draw that window:
 - **Every pack screen is given the texts hooks** (`texts`), as it is given its links, so a pack
   places the conversation block without calling the gatekeeper. The host decides each call.
 
+## Amendment, 2026-12-22: a coach reads the texts of the people they look after
+
+The owner answered the open question of who may read ("Yes, let coaches"). Decision 7 stands for
+everyone else, and one reach is added: a pack role that reads people's basics and is limited to
+the People its holder looks after (ADR 0889) reaches `text.thread` for those People. The
+operation holds the limit itself, as `person.basics` does for notes: anyone else's texts are not
+found. It is to read only (no box, no send, no list of people with texts, no saved message),
+because that role sends nothing to a person. Viewers, other pack roles and AI callers stay out,
+and `texts:read` stays ungrantable. A technician reading a customer's chat for their own visit
+that day is still the plan's recommendation, for when Tradies is built.
