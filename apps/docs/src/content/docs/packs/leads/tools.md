@@ -99,5 +99,6 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 
 - [`notification.send`](/reference/operations/notification/#notificationsend)
 - [`extensionSettings.list`](/reference/operations/extensionsettings/#extensionsettingslist)
+- [`settings.get`](/reference/operations/settings/#settingsget)
 
 Host modules it asks for: `ops`, `log`.
