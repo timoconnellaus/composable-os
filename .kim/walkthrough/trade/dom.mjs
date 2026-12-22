@@ -917,7 +917,13 @@ export function messageWriter(spec) {
     put("business", "The business", spec.business);
     put("arrival time", "The job", (draft.match(/about (\d+:\d+ [ap]m)/) ?? [])[1]);
     const key = `c${n++}`;
-    App.S.chats[key] = { person: { name, mobile }, msgs: spec.history?.[name] ?? [], draft, details, saved: spec.saved, blocked: "" };
+    const msgs = [...(spec.history?.[name] ?? [])];
+    // A text the press already sent (Start driving sends "on the way") is in the conversation, not the box.
+    if (spec.sent) {
+      msgs.push({ dir: "out", kind: "auto", from: spec.sent.from, day: "Today", time: spec.sent.time, text: MW.fill(draft, details), status: "Delivered" });
+      draft = "";
+    }
+    App.S.chats[key] = { person: { name, mobile }, msgs, draft, details, saved: spec.saved, blocked: "" };
     const box = document.createElement("div");
     box.className = "wt-chat";
     box.style.alignSelf = "stretch";
@@ -944,3 +950,63 @@ export const TEXTS = {
   },
   saved: [{ name: "Offer two times" }, { name: "Offer another time" }, { name: "Confirm the time" }, { name: "Running late" }],
 };
+
+// ---- Directions on the phone ----
+
+// Start driving opens directions in the person's maps app (the owner, 2026-12-22). The same press
+// sends the "on the way" text, so nothing waits behind the maps app.
+
+// The day's first screen, set to the visit the next screens show.
+export function startDriveTo() {
+  H.puts([
+    ["First visit \u00b7 arrive by 6:27 am", "Next visit \u00b7 arrive by 8:00 am"],
+    ["301 King Street, Newtown", "88 Marion Street, Leichhardt"],
+    ["No hot water at the kitchen sink", "Blocked kitchen sink"],
+    ["Window before 7 am \u00b7 12 min drive", "Window 8 to 10 am \u00b7 8 min drive"],
+    ["Customer", "Tenant"],
+    ["Leo Marchetti", "Chloe Davies"],
+    ["0420 555 384", "0405 555 334"],
+    ["Start driving to 301 King Street", "Start driving to 88 Marion Street"],
+  ]);
+}
+
+// The first time only: which maps app, asked over the screen and remembered on this phone.
+export function whichMaps() {
+  const frame = document.getElementById("frame");
+  frame.style.position = "relative";
+  const row = (name) => `<button type="button" style="all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;width:100%;padding:16px;border-top:1px solid var(--border);font-size:17px;font-weight:500;cursor:pointer"><span>${name}</span><span style="color:var(--muted-foreground)">\u203A</span></button>`;
+  const sheet = document.createElement("div");
+  sheet.dataset.name = "which maps app";
+  sheet.style.cssText = "position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.4)";
+  sheet.innerHTML = `<div role="dialog" aria-label="Open directions in" style="background:var(--background);color:var(--foreground);border-radius:20px 20px 0 0;padding:20px 16px 24px;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif"><div style="font-size:20px;font-weight:700">Open directions in</div><div style="font-size:15px;color:var(--muted-foreground);margin:4px 0 14px">88 Marion Street, Leichhardt</div><div style="border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--card)">${["Google Maps", "Apple Maps", "Waze"].map(row).join("").replace("border-top:1px solid var(--border);", "")}</div><div style="font-size:14px;color:var(--muted-foreground);margin-top:14px">Asked once. Change it in Settings.</div></div>`;
+  frame.append(sheet);
+}
+
+// A plain stand-in for the maps app, which is not ours to draw.
+export function mapsStandIn() {
+  const frame = document.getElementById("frame");
+  frame.innerHTML = `<div data-name="the maps app, a stand-in" style="flex:1;display:flex;flex-direction:column;background:#e6e8eb;color:#1f2328;font-family:Inter,system-ui,sans-serif"><button type="button" style="all:unset;box-sizing:border-box;align-self:flex-start;margin:10px 12px;padding:6px 12px;border-radius:999px;background:#1f2328;color:#fff;font-size:13px;font-weight:600;cursor:pointer">\u2039 Back to Marsh Plumbing</button><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-top:1px dashed #b4b9c0;border-bottom:1px dashed #b4b9c0;margin:0 12px;text-align:center"><div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#5c636b">Maps app</div><div style="font-size:15px;color:#5c636b">Directions to</div><div style="font-size:22px;font-weight:700">88 Marion Street, Leichhardt</div><div style="font-size:17px">8 min \u00b7 arrive 8:00 am</div></div><div style="padding:14px 12px;font-size:13px;color:#5c636b;text-align:center">Stand-in for Google Maps, Apple Maps or Waze</div></div>`;
+}
+
+// Back in the app: on the way, the text already sent, Arrived as the next press, and Directions.
+export function onTheWay() {
+  const arrived = H.other("crew-app-my-day/arrived-at-a-visit");
+  const main = H.up(H.el("Start visit", arrived), (x) => x.tagName === "BUTTON").parentElement.cloneNode(true);
+  H.put("Start visit", "Arrived", main);
+  const b = main.querySelector("button");
+  b.removeAttribute("disabled");
+  b.removeAttribute("aria-disabled");
+  const chat = document.querySelector(".wt-chat");
+  chat.after(main);
+  // Directions, small, beside the address.
+  const address = H.el("88 Marion Street, Leichhardt");
+  const line = document.createElement("div");
+  line.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:12px;align-self:stretch";
+  address.before(line);
+  const again = document.createElement("button");
+  again.type = "button";
+  again.dataset.name = "directions";
+  again.style.cssText = "all:unset;box-sizing:border-box;flex-shrink:0;padding:8px 14px;border:1px solid var(--border);border-radius:10px;background:var(--card);font-family:Inter,system-ui,sans-serif;font-size:15px;font-weight:600;cursor:pointer";
+  again.textContent = "Directions";
+  line.append(address, again);
+}

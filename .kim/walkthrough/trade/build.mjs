@@ -69,7 +69,7 @@ async function screenParts(screen) {
   const form = html.includes('data-slot="field-label"') || screen.dom;
   // Any screen that writes or shows a text is redrawn with the shared message writer.
   const texts = screen.texts !== false && TEXT_ON.test(html);
-  let body = form || texts ? await redraw({ ...screen, texts, dom: [...(screen.dom ?? []), ...(texts ? [[messageWriter, TEXTS]] : []), [formMarks, { ...FORMS, src: screen.src }]] }) : bodyOf(html);
+  let body = form || texts ? await redraw({ ...screen, texts, dom: [...(screen.dom ?? []), ...(texts ? [[messageWriter, { ...TEXTS, ...screen.textsWith }]] : []), ...(screen.after ?? []), [formMarks, { ...FORMS, src: screen.src }]] }) : bodyOf(html);
   body = body.replace(BUILD_LINK, "");
   for (const [find, put] of screen.edits ?? []) {
     if (!body.includes(find)) throw new Error(`${screen.src}: edit text not found: ${find}`);

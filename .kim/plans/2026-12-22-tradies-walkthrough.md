@@ -312,7 +312,8 @@ edited, into `.kim/walkthrough/trade/messages/`). Nothing about a text is drawn 
 | 2 | A tenant who agreed a time | The whole exchange, and "Grace agreed Thu 10 Dec, 12 to 2 pm" with Book the visit above the box |
 | 2 | The text did not send | The text outlined in red with the reason, and "Fix the number" where the box was |
 | 3 | Move a visit: the tenant can't make it | The tenant's text that asked for the move, as a conversation |
-| 4 | On the way to a visit; Running late for a window; No signal (phone) | The texts the customer has already had, the new one written ready, one press to send |
+| 4 | On the way to a visit (phone) | The texts the customer has already had, and the "On the way" text that Start driving sent |
+| 4 | Running late for a window; No signal (phone) | The texts the customer has already had, the new one written ready, one press to send |
 | 13 | Jobs settings | A "Saved messages" row under Texts. The page it opens is being drawn in the message writer's own mock-ups |
 
 **Changed with it.** The button in the box says "Send". On the agreed screen "Offer another time"
@@ -644,6 +645,18 @@ For all of this flow:
 - **No tabs are drawn**, so there is no way from My day to Van stock or Transfers. **Fault**. **Set**: My day always; Van stock and Transfers only when Stock is on.
 - **A sheet that slides up is drawn below the screen** in the 10 phone pages that have one, so their pictures in the library show a grey band and no sheet. The click-throughs put the sheet where it belongs. **Fault** (in the pages on `main`)
 - **There is no phone app to install yet,** and the owner reviews on Android. These are phone-sized pictures.
+
+**Start driving opens directions** **Drawn 22 Dec**, asked for by the owner ("when I press start driving, I'd probably want to get directions to open in Google Maps or Apple Maps").
+
+- **The order, and why.** One press of Start driving does two things: the host sends the "on the way" text, and the phone opens directions to the visit's address in the person's maps app. The text is not a second press. It was a draft with a Send button on the next screen, which would have sat unseen behind the maps app until the person came back, often after arriving. Sending it in the same press is the simplest order that cannot lose it. The wording is the saved message "On the way", edited in Saved messages. The text goes only where Jobs settings has "Text them again when the plumber is on the way" switched on.
+- **The first time** the phone asks "Open directions in": Google Maps, Apple Maps (on an iPhone only) or Waze, lists only the ones installed, and remembers the answer on that phone. After that Start driving opens directions straight away. It is changed in the phone app's Settings. That Settings screen is **Missing**.
+- **Coming back**, the visit shows "8 min away", the conversation with the "On the way" text in it as sent, **Arrived** as the next press, and a small **Directions** button beside the address to open the maps app again. The box is still there to text the customer something else.
+- **The maps app** is drawn as a plain grey stand-in with the address, never a copy of a real one's screen.
+- **No signal. Set**: directions still open, because the address is handed to the maps app on the phone and that app handles its own lack of signal. The "on the way" press is kept on the phone and goes to the host when the signal is back; the visit says "Text not sent: no signal. It sends when the signal is back." (the "No signal on the road" screen already says this). If the person presses Arrived before it could go, the text is dropped, not sent late.
+- **An address with no street number** (a lot number, a new estate, a rural property, a building site). **Set**: directions go to the pin on the property when it has one, and the office or the crew can set the pin once ("Set the pin here" on arrival). With no pin, directions open on the street and suburb, the button reads "Directions to Marion Street, Leichhardt", and the property's "Getting in" note shows above it. The pin on a property is **Missing** from New property (flow 13).
+- **Set**: Running late keeps its own text, written ready, because the person chooses to send it; it also gets the Directions button. Not drawn there yet.
+- The first screen now shows the visit the next screens show (88 Marion Street), so the address in the button, the chooser, the maps app and the visit all match.
+- Screens: "My day, before the drive", "The first time: which maps app", "Directions, in the maps app (a stand-in)", "Back in the app: on the way, the tenant texted".
 
 **My day, before the first drive** (`crew-app-my-day/my-day-before-the-first-drive`)
 - One visit is shown, the next one. **Set**: the next visit large, the rest of the day listed under it.
