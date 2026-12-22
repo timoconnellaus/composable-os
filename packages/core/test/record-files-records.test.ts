@@ -4,7 +4,7 @@
 // a new value replaces and deletes the old one; erase, a dropped field and a dropped object delete
 // it with the record; the daily purge leaves it alone; `file.delete` never takes it. On a test
 // environment only, an agent reads a picture of a field that declares `agentReads` (`file.read`),
-// audited; refused on a live host, and not found for any other file. Against the local S3 store.
+// audited; refused on a live host, and not found for any other file. Against the local S3 (bucket.ts).
 import { validateManifest } from "@composable-os/sdk";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { planDropHidden } from "../src/extensions/reconciler.ts";
@@ -231,7 +231,7 @@ describe("attaching", () => {
     ).toMatchObject({ rule: "file_not_found" });
   });
 
-  it("a new value replaces the old file, which is deleted with its R2 object", async () => {
+  it("a new value replaces the old file, which is deleted with its stored object", async () => {
     const first = await upload(author);
     const record = await shot({ picture: first });
     const second = await upload(author);

@@ -253,7 +253,7 @@ export function PaletteBox<T extends PaletteResult>({
         shouldFilter={false}
         value={selected}
         onValueChange={setSelected}
-        className="fixed inset-x-0 top-0 z-50 h-auto rounded-none border-b shadow-xl md:top-4 md:mx-auto md:max-w-xl md:rounded-lg md:border"
+        className="fixed inset-x-0 top-0 z-50 h-auto rounded-none border-b shadow-xl md:top-4 md:right-auto md:left-1/2 md:w-full md:max-w-xl md:-translate-x-1/2 md:rounded-lg md:border"
         onKeyDown={(e) => {
           if (e.key === "Escape") onClose();
           if (e.key === "Enter" && pending && onEarlyEnter) {
