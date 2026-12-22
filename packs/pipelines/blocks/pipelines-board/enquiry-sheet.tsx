@@ -144,7 +144,10 @@ export function EnquirySheet({
         maybe.length ? undefined : (
           <>
             {missing && (
-              <p className="text-[0.8125rem] text-muted-foreground" data-cos="part:pipelines.missing">
+              <p
+                className="text-[0.8125rem] text-muted-foreground"
+                data-cos="part:pipelines.missing"
+              >
                 {missing}
               </p>
             )}

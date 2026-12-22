@@ -549,7 +549,10 @@ function SentCampaign({
         )}
         {data && (
           <>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4" data-cos="part:pipelines.campaign.stats">
+            <div
+              className="grid grid-cols-2 gap-4 sm:grid-cols-4"
+              data-cos="part:pipelines.campaign.stats"
+            >
               <DetailItem label="Sent" value={String(data.sent)} />
               {data.pending > 0 && <DetailItem label="Still going" value={String(data.pending)} />}
               <DetailItem label="Replied" value={String(data.replied)} />

@@ -206,7 +206,10 @@ function FollowUpSheet({
               }))}
             />
           </Field>
-          <p className="text-[0.8125rem] text-muted-foreground" data-cos="part:pipelines.followUp.whoGetsIt">
+          <p
+            className="text-[0.8125rem] text-muted-foreground"
+            data-cos="part:pipelines.followUp.whoGetsIt"
+          >
             {whoGetsIt({ kind, after: minutes }, offers, packWords)}.
           </p>
           {preview.data && (

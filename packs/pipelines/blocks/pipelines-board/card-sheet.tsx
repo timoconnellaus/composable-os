@@ -291,7 +291,10 @@ export function CardSheet({
       {data && person && (
         <>
           {data.card.quietDays !== null && (
-            <p className="flex items-center gap-2 text-[0.8125rem]" data-cos="part:pipelines.card.quiet">
+            <p
+              className="flex items-center gap-2 text-[0.8125rem]"
+              data-cos="part:pipelines.card.quiet"
+            >
               <Badge variant="outline">Quiet {daysWords(data.card.quietDays)}</Badge>
               <span>No contact by staff and no reply in that time.</span>
             </p>
@@ -337,7 +340,10 @@ export function CardSheet({
               </Reach>
             )}
             {!offers.isPending && (
-              <div className="flex items-center gap-3 text-sm" data-cos="part:pipelines.offersByText">
+              <div
+                className="flex items-center gap-3 text-sm"
+                data-cos="part:pipelines.offersByText"
+              >
                 <span className="w-20 shrink-0 text-muted-foreground">Offers by text</span>
                 <span className="grid min-w-0 flex-1 gap-0.5">
                   <span>{answer?.stopped ? "Replied STOP: no texts" : offersWords(answer)}</span>
