@@ -560,6 +560,9 @@ export const JOBS_HOOKS_CALL = {
   useRates: ["record.list"],
   useFixedPrices: ["record.list"],
   useSaveRate: ["record.update"],
+  useSites: ["record.list"],
+  useJobsAtSites: ["record.list"],
+  useOrganisations: ["record.list"],
 } as const;
 
 /**
@@ -705,12 +708,27 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     useSaveRate() {
       return useMutation(api.mutation("record.update"));
     },
+    /** The sites by name (the Properties list). */
+    useSites() {
+      return useQuery(api.query("record.list", sites()));
+    },
+    /** Jobs open and closed, most recently changed first (a property's and an agency's counts). */
+    useJobsAtSites() {
+      return useQuery(api.query("record.list", jobsAtSites()));
+    },
+    /** The organisations by name (an agency's name). */
+    useOrganisations() {
+      return useQuery(api.query("record.list", organisations()));
+    },
   };
 }
 
 /** Every hook the pack has, as a block names the ones it uses (a holding client gives those it may call). */
 export type JobsHooks = ReturnType<typeof allJobsHooks>;
 
+import { jobsAtSites, organisations, sites } from "./properties.ts";
+
 export * from "./crews.ts";
+export * from "./properties.ts";
 export * from "./settings.ts";
 export * from "./texts.ts";
