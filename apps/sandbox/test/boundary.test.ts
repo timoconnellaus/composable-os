@@ -156,13 +156,16 @@ describe("the host role's Lambda permissions", () => {
       ["change a function (UpdateFunctionConfiguration acme-staging-sandbox-gym)", true],
       ["create a function (CreateFunction acme-staging-sandbox-cos-boundary-check)", true],
     ]);
-    // Dry runs only, at the published versions: nothing ran and nothing changed.
-    expect(seen.filter((s) => s.startsWith("POST") && s.includes("/invocations"))).toEqual([
-      "POST /2015-03-31/functions/acme-staging-sandbox-gym/invocations?Qualifier=3 DryRun",
-      "POST /2015-03-31/functions/acme-staging-checks/invocations?Qualifier=2 DryRun",
-      "POST /2015-03-31/functions/acme-live-sandbox-gym/invocations DryRun",
-      "POST /2015-03-31/functions/acme-live-checks/invocations DryRun",
-    ]);
+    // Dry runs only, at the published versions: nothing ran and nothing changed. The probes go
+    // out together (one Promise.all), each signed first, so they reach Lambda in any order.
+    expect(seen.filter((s) => s.startsWith("POST") && s.includes("/invocations")).sort()).toEqual(
+      [
+        "POST /2015-03-31/functions/acme-staging-sandbox-gym/invocations?Qualifier=3 DryRun",
+        "POST /2015-03-31/functions/acme-staging-checks/invocations?Qualifier=2 DryRun",
+        "POST /2015-03-31/functions/acme-live-sandbox-gym/invocations DryRun",
+        "POST /2015-03-31/functions/acme-live-checks/invocations DryRun",
+      ].sort(),
+    );
   });
 
   it("fails what Lambda would have allowed, and a refusal that is only iam:PassRole's", async () => {
