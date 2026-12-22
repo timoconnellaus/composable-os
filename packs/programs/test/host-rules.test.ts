@@ -56,8 +56,8 @@ const classRules = LAYOUT_RULES.filter((r) => r.when?.in.includes("class"));
 
 describe("the layout's host rules (ADR 1340)", () => {
   it("are declared on the program's layout", () => {
-    expect(programs.objects.program?.fields.layout).toMatchObject({ rules: LAYOUT_RULES });
-    expect(programs.objects.phase?.replacedBy).toBe("replacedBy");
+    expect(programs.objects?.program?.fields.layout).toMatchObject({ rules: LAYOUT_RULES });
+    expect(programs.objects?.phase?.replacedBy).toBe("replacedBy");
   });
 
   it("find every weekday and load classProblems finds, and no other", () => {

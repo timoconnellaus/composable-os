@@ -7,6 +7,11 @@
 -- NULL`), so the daily purge and the uploader's waiting count leave a record's files alone.
 -- Nothing here names an x_* table: the paths that hard-delete records delete their files in the
 -- same batch (the erase, the reconciler's dropped objects and fields).
+--
+-- Breaking (docs/stages/70-deploy-to-aws.md, The deploy): it replaces a check on a table that
+-- exists, and the release before reads a file with no note as one still waiting, so after a
+-- rollback its daily purge would delete a record's files. A rollback does not cross it.
+-- cos: breaking
 
 ALTER TABLE core_record_file ADD COLUMN object_type text COLLATE "C";
 ALTER TABLE core_record_file ADD COLUMN record_id text COLLATE "C";

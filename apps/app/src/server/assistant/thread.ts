@@ -121,9 +121,9 @@ import { activeUser } from "../acting-user.ts";
 import { aiContextFor } from "../ai.ts";
 import { approvalExpiryDays } from "../approval-expiry.ts";
 import { blobStoreFor, integrationRuntimeFor } from "../integrations.ts";
-import { mediaStoreFor } from "../media.ts";
 import type { LiveServerSocket } from "../live/upgrade.ts";
 import type { McpCaller } from "../mcp/tools.ts";
+import { mediaStoreFor } from "../media.ts";
 import {
   agentJobsFor,
   automationWiring,
