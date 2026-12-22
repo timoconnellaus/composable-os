@@ -24,7 +24,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
-import { Field, FieldError, FieldLabel, FieldNeed } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { FieldNeed } from "../ui-field-need/field-need.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { DetailItem } from "../ui-record/record.tsx";
 import {
