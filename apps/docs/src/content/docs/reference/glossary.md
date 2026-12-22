@@ -2078,6 +2078,18 @@ The host decides each person's menu: the places their role sees, holding only wh
 _Avoid_: section, group, nav group (a pack names no section of its own), module, the "Extensions"
 list
 
+### Platform page
+
+(ADR 1430)
+
+One page of Settings → Platform, the machinery an admin reaches from Settings (Installed features,
+Automations, AI, Storage, Updates and the rest): written once in `PLATFORM_PAGES` with its title,
+description, address and icon. A product's menu names the ones its admins see, in order
+(`menu.platform`; left out, all of them), and `places.mine` gives them to an admin. A page a
+product leaves out is hidden from Settings and search; it still opens by its address and no
+permission changes.
+_Avoid_: platform card (in code and docs), admin page, system setting
+
 ### Preset
 
 The menu of one kind of business, in code (ADR 1000, stage 79 step 3): its places in order, what
