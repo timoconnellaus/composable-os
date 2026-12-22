@@ -8,24 +8,17 @@ import { type TextsHooks, textWhenWords } from "@composable-os/client";
 import { ArrowLeftIcon, MessageSquareIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Avatar, AvatarFallback } from "../ui-avatar/avatar.tsx";
+import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { Skeleton } from "../ui-skeleton/skeleton.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
-import { PersonTexts } from "./person-texts.tsx";
+import { initialsOf, PersonTexts } from "./person-texts.tsx";
 
 type Hooks = Pick<TextsHooks, "useTextPeople" | "useThread" | "useSendText"> &
   Partial<Pick<TextsHooks, "useSavedTexts" | "useSaveText">>;
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .map((word) => word[0] ?? "")
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 
 export function TextsInbox({
   texts,
@@ -48,6 +41,8 @@ export function TextsInbox({
   const [own, setOwn] = useState<string | null>(null);
   const [only, setOnly] = useState<"all" | "waiting">("all");
   const open = personId === undefined ? own : personId;
+  // How many people wait for a reply: the host counts them.
+  const waiting = texts.useTextPeople(false).data?.waiting ?? 0;
   const show = (id: string | null) => {
     if (personId === undefined) setOwn(id);
     onOpen?.(id);
@@ -73,7 +68,10 @@ export function TextsInbox({
             aria-label="Which people"
           >
             <ToggleGroupItem value="all">All</ToggleGroupItem>
-            <ToggleGroupItem value="waiting">Needs a reply</ToggleGroupItem>
+            <ToggleGroupItem value="waiting">
+              Needs a reply
+              {waiting > 0 && <Badge variant="secondary">{waiting}</Badge>}
+            </ToggleGroupItem>
           </ToggleGroup>
         </div>
         <People texts={texts} only={only} open={open} onOpen={show} />
@@ -150,7 +148,7 @@ function People({
   return (
     <ul className="min-h-0 flex-1 overflow-y-auto" aria-label="People">
       {list.data.items.map(({ person, last, needsReply }) => (
-        <li key={person.id}>
+        <li key={person.id} className="border-b">
           <Button
             variant="ghost"
             className={cn(
@@ -162,7 +160,7 @@ function People({
             onClick={() => onOpen(person.id)}
           >
             <Avatar className="size-8">
-              <AvatarFallback className="text-xs">{initials(person.name)}</AvatarFallback>
+              <AvatarFallback className="text-xs">{initialsOf(person.name)}</AvatarFallback>
             </Avatar>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate font-medium text-sm">{person.name}</span>

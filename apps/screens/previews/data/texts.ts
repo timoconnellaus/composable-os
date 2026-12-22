@@ -28,7 +28,7 @@ const text = (
 const dana = { id: "usr_dana", name: "Dana Example" };
 
 export const thread: TextThread = {
-  person: { id: "per_aroha", name: "Aroha Example", firstName: "Aroha" },
+  person: { id: "per_aroha", name: "Aroha Example", firstName: "Aroha", number: "0491 570 110" },
   items: [
     text(
       "txm_1",

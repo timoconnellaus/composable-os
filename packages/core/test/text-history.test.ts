@@ -100,7 +100,10 @@ describe("a routine text in the person's history", () => {
     const p = await person(number);
     const row = await routineRow(p.id, number);
     await settleRoutineText(db.query, row, { status: "sent" }, at(0));
-    const { items } = await thread(p.id);
+    const { items, person: shown } = await thread(p.id);
+    // The head of the chat: their number as it was typed, to show and to call.
+    expect(shown).toMatchObject({ id: p.id, number });
+    expect((await thread((await person(null)).id)).person.number).toBeNull();
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
       direction: "out",

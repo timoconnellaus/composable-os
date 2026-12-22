@@ -59,7 +59,7 @@ export interface TextWriter {
 }
 
 export interface TextThread {
-  person: { id: string; name: string; firstName: string | null };
+  person: { id: string; name: string; firstName: string | null; number: string | null };
   items: TextMessage[];
   earlierCursor: string | null;
   writer: TextWriter | null;

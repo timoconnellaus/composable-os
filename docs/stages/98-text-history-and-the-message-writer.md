@@ -157,7 +157,7 @@ Working in parallel).
 
 - **Step 5** — built — commit 8496acaef — needs: step 3, step 4 — Tradies: the jobs pack's Texts and Saved messages screens (`jobs-texts`), its moments and starters; every pack screen is given the texts hooks. The fixed drafts inside the generated work order, schedule and my-day views are not replaced (Deviations)
 
-- **Step 6** — not built — needs: step 5 — Docs, e2e and the site
+- **Step 6** — in progress — branch `timoconnellaus/text-messages-build` — needs: step 5 — Docs, e2e and the site. Built: the docs pages and pictures, and the Inbox texts journey at desktop and phone width (`apps/app/e2e/texts.spec.ts`). Not built: the site
 
 ## Deviations
 
@@ -187,7 +187,15 @@ Recorded as built on 2026-12-22, for the owner to accept or change.
 - **The new parts are not in the FigCraft library.** They were agreed as HTML mock-ups; each is
   listed in `design/parts-checks.json` (`codeOnly`) with that reason.
 - **No phone twins.** The native parts and block are out of scope here, so a technician's phone
-  has no chat (and the strictest read gives a technician none in any case).
+  has no chat (and the strictest read gives a technician none in any case). The web chat is built
+  for a phone's width as the agreed mock-up draws it ("A chat on the phone"): the list and the
+  chat take turns behind Back, the tools are larger, a menu opens above the box.
+- **The chat's head shows the person's number and a call button**, as the mock-up draws it:
+  `text.thread` returns the person's first phone number as it was typed (`person.number`).
+- **Local development has the fake text provider** (`apps/app/node/dev.mjs`: `TEXT_PROVIDER=fake`
+  and a sender number from the range kept for fiction), so the end-to-end journey
+  (`apps/app/e2e/texts.spec.ts`) can make the text connection and send. It runs only on localhost
+  and sends nothing.
 - **Not built from the plan:** `text.test` ("Send a test to me"), an AI's draft into the box, the
   lint rule that only the conversation block may call `text.send`, a real campaign (stage 36
   step 7: `TextCheck` and `text.preview` are ready for it), and the product's set-up calling
@@ -201,7 +209,13 @@ Each is built as recommended; say which to change.
 1. **Who can read a person's texts.** Built: the strictest version, admins and members only
    (`texts:read`), no viewers, no coaches or technicians, no AI caller. The plan's recommendation
    is wider: anyone on staff who can see the person, and a technician for their own visit that
-   day.
+   day. **Answered on 2026-12-22, not built yet:** a coach may read the texts of the people they
+   look after (the pack role's "looks after" limit, ADR 0889) and nobody else's; viewers and AI
+   callers stay out; the technician's rule waits for Tradies. For the security review when it is
+   built: `text.thread` would be opened to a pack role that reads people's basics and holds a
+   looks-after limit, hold that limit itself (another person's texts are not found), and give
+   such a caller no box to write in (read only: a coach's role sends nothing to a person today).
+   The list of people with texts, sending and saved messages stay closed to it.
 2. **Many people.** The list with what was last said, any chat one press away.
 3. **The longest text.** Two texts long, everywhere.
 4. **The business's name and the STOP line.** Neither on a staff member's text to one person;

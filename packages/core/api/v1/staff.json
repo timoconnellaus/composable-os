@@ -109127,12 +109127,20 @@
                   "string",
                   "null"
                 ]
+              },
+              "number": {
+                "description": "Their first phone number as it was typed, to show and to call; null: none",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "id",
               "name",
-              "firstName"
+              "firstName",
+              "number"
             ],
             "additionalProperties": false
           },

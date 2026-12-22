@@ -250,6 +250,10 @@ export const textThread = defineOperation({
       id: z.string(),
       name: z.string(),
       firstName: z.string().nullable(),
+      number: z
+        .string()
+        .nullable()
+        .describe("Their first phone number as it was typed, to show and to call; null: none"),
     }),
     items: z.array(textMessageSchema).describe("Oldest first"),
     earlierCursor: z.string().nullable().describe("Set when there are earlier texts"),
@@ -277,8 +281,21 @@ export const textThread = defineOperation({
       .execute()) as Row[];
     const page = rows.slice(0, input.limit);
     const oldest = page.at(-1);
+    const phone = await ctx.db
+      .selectFrom("core_person_phones")
+      .select("number")
+      .where("person_id", "=", person.id)
+      .orderBy("is_primary", "desc")
+      .orderBy("position")
+      .limit(1)
+      .executeTakeFirst();
     return {
-      person: { id: person.id, name: person.display_name, firstName: person.given_name },
+      person: {
+        id: person.id,
+        name: person.display_name,
+        firstName: person.given_name,
+        number: phone?.number ?? null,
+      },
       items: page.reverse().map(toMessage),
       earlierCursor:
         rows.length > input.limit && oldest

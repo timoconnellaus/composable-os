@@ -863,7 +863,6 @@ describe("the person's history (ADR 1320)", { timeout: 60_000 }, () => {
     );
     const text = await textOf(bookingId, await confirm(bookingId));
     await sendReadyTexts({ db: db.query, integrations }, { ids: [text.id] });
-    const waiting = await rowById(text.id);
     expect((await thread(who.personId)).items).toMatchObject([{ status: "scheduled" }]);
     // Gatekeeper actions apply in order: any an earlier test left waiting goes with it.
     const earlier = await rawSql.all<{ id: string }>(

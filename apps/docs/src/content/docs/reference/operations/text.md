@@ -337,6 +337,7 @@ Every text to and from one person, oldest first: the business's texts (each with
 | `person.id` | string | yes |   |   |
 | `person.name` | string | yes |   |   |
 | `person.firstName` | string or null | yes |   |   |
+| `person.number` | string or null | yes |   | Their first phone number as it was typed, to show and to call; null: none |
 | `items` | array of object | yes |   | Oldest first |
 | `items[].id` | string | yes |   |   |
 | `items[].direction` | `"in"`, `"out"` | yes |   | in: from the person; out: from the business |
