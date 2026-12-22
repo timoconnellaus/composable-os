@@ -1397,6 +1397,22 @@ export interface PublishableSpec {
    * its title field must be plain text.
    */
   staffNames?: readonly (string | { field: string; order: string })[];
+  /**
+   * Which published versions live records still run (ADR 1340, amended 2026-12-22): a version
+   * named by a record of `object` (this extension's) that points to this one through `field` and
+   * names the version in `version` (a number field), while its `live.field` is one of `live.in`.
+   * With the current version of a live record, those versions are in use: a record a
+   * `refuseDelete` ref names in one of them is not put in the Trash. Older versions are history.
+   */
+  pinnedBy?: PinnedBySpec;
+}
+
+/** The records that run a publishable object's versions: see `PublishableSpec.pinnedBy`. */
+export interface PinnedBySpec {
+  object: string;
+  field: string;
+  version: string;
+  live: { field: string; in: readonly string[] };
 }
 
 /** An object's customer: see `ObjectSpec.customer`. */

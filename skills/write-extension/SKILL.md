@@ -90,7 +90,9 @@ Read these before writing. They are the source of truth; this skill only gives t
    on: "write" | "publish", message }`. Programs' `LAYOUT_RULES`: a class program's set has no
    `load` (on write, when `kind` is class), and a block's `items` are not empty (at publish). A
    `ref` the record it names must not be deleted while a live working copy names it declares
-   `refuseDelete: true`; the object it names may declare `replacedBy: "<a relation to itself>"`,
+   `refuseDelete: true` (a live record's current published version holds it too, and so does a
+   version the records `publishable.pinnedBy` names still run: Programs' assignments, by
+   `program`, `programVersion` and a live `state`); the object it names may declare `replacedBy: "<a relation to itself>"`,
    which your code sets before the delete, so a restored version that names the deleted record
    names its replacement (Programs' phase).
 

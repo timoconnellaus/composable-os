@@ -181,6 +181,9 @@ export interface ObjectDefinitionJson {
       | undefined;
     staffRead?: boolean | undefined;
     staffNames?: (string | { field: string; order: string })[] | undefined;
+    pinnedBy?:
+      | { object: string; field: string; version: string; live: { field: string; in: string[] } }
+      | undefined;
   };
   requireOneOf?: string[][];
   differ?: [string, string][];
@@ -1729,6 +1732,16 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
                 : {}),
               ...(publishable.staffRead ? { staffRead: true } : {}),
               ...(publishable.staffNames ? { staffNames: [...publishable.staffNames] } : {}),
+              ...(publishable.pinnedBy
+                ? {
+                    pinnedBy: {
+                      ...publishable.pinnedBy,
+                      object: publishable.pinnedBy.object.includes(".")
+                        ? publishable.pinnedBy.object
+                        : `${object.extensionId}.${publishable.pinnedBy.object}`,
+                    },
+                  }
+                : {}),
             },
           }
         : {}),

@@ -180,3 +180,32 @@ the pack's tools. An empty block is saved and refused only at publish, and a cli
 its weekdays and loads. A phase in use is refused on delete, naming its programs. With a
 replacement it is deleted, and a restore of a version naming it writes the replacement.
 `packages/sdk/test/document-rules.test.ts` holds the contract's checks and the walk.
+
+## Amended 2026-12-22: published versions in use hold the delete too (#908, the owner)
+
+The owner: "also refuse it when a published program still uses that phase." "Published versions do
+not hold it" (section 2) no longer holds for the versions still in use:
+
+- **A live record's current published version** holds it, as its working copy does.
+- **A version a live record still runs** holds it. A publishable object says which records run its
+  versions with **`publishable.pinnedBy: { object, field, version, live: { field, in } }`**: a
+  record of `object` (the same extension's) that points to it through the relation `field`, names
+  the version in the number field `version`, and whose select `live.field` is one of `live.in`.
+- **Every other version is history** and holds nothing: one a later version replaced and nothing
+  live runs. `replacedBy` still maps it on restore.
+
+Programs declares `pinnedBy: { object: "assignment", field: "program", version: "programVersion",
+live: { field: "state", in: ["generating", "active"] } }`. That covers a class's running program,
+one queued to start (an active assignment whose start week is ahead) and a person's program. An
+ended or cancelled assignment, and a queue entry taken back (`classUnqueue`), hold nothing.
+
+The refusal is the same: `in_use`, naming the programs by title. A program counts once, whether its
+working copy, its current version or a version an assignment runs names the phase. To delete a
+phase whose programs are published, the person replaces it (`phaseDelete`), publishes each program
+again, and waits for any assignment still running an older version to end, or takes it out of the
+queue.
+
+The cost: one more read per guarded field of a publishable object, the versions whose text holds
+the id, joined to the live record and, through `pinnedBy`, to the live records that run them.
+`apps/runner/test/document-rules.test.ts` holds the proof: a current version, a queued class's
+version and a person's running version each refuse the delete, and history does not.

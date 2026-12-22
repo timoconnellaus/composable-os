@@ -85,7 +85,8 @@ in the Gym product's Programs place.
 6. The tools delete nothing (above). `x.programs.phaseDelete`, older than this stage, does the same
    since 2026-12-22 (issue #908): it puts the replacement in every working copy and on the phase,
    and names the phase (`deletePhaseId`); the person's own call deletes it (the owner agreed,
-   2026-12-22), and the host refuses it while a working copy still names the phase (ADR 1340).
+   2026-12-22), and the host refuses it while a working copy, or a published version still in use,
+   names the phase (ADR 1340).
 7. "Next program" with a program that some class already runs queues a copy of it; a new one is 8
    weeks long.
 8. The word "library" now means two things in Programs: whole programs saved to reuse (the Program
@@ -137,7 +138,11 @@ in the Gym product's Programs place.
 - **#908** (deleting a phase): `phaseDelete` deletes nothing itself (decision 6); the owner
   agreed on 2026-12-22 that the person's own call deletes it. Since then the host refuses
   `record.delete` of a phase while a live program's working copy names it, naming the programs
-  (the layout's ref declares `refuseDelete`, ADR 1340). `phaseDelete` also writes the replacement
+  (the layout's ref declares `refuseDelete`, ADR 1340). Also since 2026-12-22 (the owner: "also
+  refuse it when a published program still uses that phase"), a published version in use holds it:
+  a live program's current version, and a version a live assignment runs (a class's running or
+  queued program, a person's), declared by Programs' `publishable.pinnedBy` (ADR 1340 amended).
+  Older versions are history and hold nothing. `phaseDelete` also writes the replacement
   on the phase (`replacedBy`), which it keeps in the Trash, and `record.restoreVersion` of a
   version naming the deleted phase writes its replacement (following a replacement deleted in
   turn) and lists it in `replaced`. A phase deleted with no replacement still refuses that
@@ -186,6 +191,20 @@ amended 2026-12-22).
   another part read an object Bookings limits only for changes.
 - The member's class screens still ask by class type; the hooks take `classId` for an app that
   opens one class.
+- **Decided (the owner, 2026-12-22):** a signed-in member may list the active weekly classes' ids
+  and session numbers (`my.list` of `bookings.series`), and nothing else of them. Fine as built.
+
+## For the security review before merge
+
+Two changes loosen or leave open a rule, and the review must pass each:
+
+- **The shared coach role's check is loosened** (ADR 0990, amended 2026-12-22, for #909). A part's
+  `today` limit on changes alone (`only: "changes"`) no longer refuses another part's reads of
+  that object, only its writes, so Programs' tools may read `bookings.class` for a coach.
+- **`connection.configure` saves secrets as a read** (issue #921): the payments connection's
+  Stripe keys go through an operation classed `read`, so saving or changing a key is never held
+  for approval. The owner deferred it on 2026-12-15 until a client takes payments; it is not
+  changed on this branch.
 
 ## The Coach role today (pinned by tests, not decided)
 
@@ -234,8 +253,8 @@ at all, are the owner's to decide.
    number; `classToday` answers each class by it.
 9. The host's rules on a program's layout (ADR 1340, #907 and Publish's empty block): every write
    and publish checked, whoever calls.
-10. Deleting a phase (ADR 1340, #908): refused while a working copy names it; a restore names its
-    replacement.
+10. Deleting a phase (ADR 1340, #908): refused while a working copy or a published version in
+    use names it; a restore names its replacement.
 
 ## Acceptance criteria
 
@@ -271,4 +290,4 @@ Built on the owner's instruction of 2026-12-21, on branch
 
 - **Step 9** — built — commit 714999edb; commit 89234ebc8; commit eff7aa81e — The host's rules on a program's layout (ADR 1340, issue #907 and Publish's empty block): every write and publish checked, whoever calls
 
-- **Step 10** — built — commit 714999edb; commit 89234ebc8; commit eff7aa81e; commit 0c75652d2 — Deleting a phase (ADR 1340, issue #908): the host refuses it while a working copy names it, and a restore names its replacement
+- **Step 10** — built — commit 714999edb; commit 89234ebc8; commit eff7aa81e; commit 0c75652d2 — Deleting a phase (ADR 1340, issue #908): the host refuses it while a working copy names it, and a restore names its replacement; since 2026-12-22 a published version in use holds it too (commit fbe4216e3)

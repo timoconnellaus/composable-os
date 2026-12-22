@@ -529,6 +529,21 @@ const objectManifestSchema = z.object({
         .strict()
         .optional(),
       staffRead: z.boolean().optional(),
+      // The records that run its versions (ADR 1340, amended 2026-12-22).
+      pinnedBy: z
+        .object({
+          object: z.string().max(40),
+          field: z.string().max(40),
+          version: z.string().max(40),
+          live: z
+            .object({
+              field: z.string().max(40),
+              in: z.array(z.string().max(100)).min(1).max(20),
+            })
+            .strict(),
+        })
+        .strict()
+        .optional(),
       staffNames: z
         .array(
           z.union([
@@ -2822,6 +2837,35 @@ function validateWhole(
           `${path}.content`,
           `"${fieldName}" is ${field.type === "formula" ? "a formula" : "read-only"}: content is what staff edit`,
         );
+      }
+    }
+    // The records that run its versions (ADR 1340, amended 2026-12-22): one of this extension's
+    // objects, its relation here, a number field for the version and a select for when it runs.
+    if (p.pinnedBy) {
+      const pin = p.pinnedBy;
+      const holder = m.objects[pin.object];
+      const at = `${path}.pinnedBy`;
+      if (!holder) {
+        contract(`${at}.object`, `"${pin.object}" is not an object of this extension`);
+      } else {
+        const link = holder.fields[pin.field];
+        if (link?.type !== "relation" || (link.to !== name && link.to !== `${m.id}.${name}`)) {
+          contract(
+            `${at}.field`,
+            `pinnedBy.field must name a relation of ${pin.object} to ${name}`,
+          );
+        }
+        if (holder.fields[pin.version]?.type !== "number") {
+          contract(`${at}.version`, `pinnedBy.version must name a number field of ${pin.object}`);
+        }
+        const live = holder.fields[pin.live.field];
+        const values = new Set((live?.options ?? []).map((o) => o.value));
+        if (live?.type !== "select" || pin.live.in.some((v) => !values.has(v))) {
+          contract(
+            `${at}.live`,
+            `pinnedBy.live must name a select field of ${pin.object} and values it has`,
+          );
+        }
       }
     }
     // The address and the date a reader is shown (stage 28, ADR 0441, ADR 0442).
