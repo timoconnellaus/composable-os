@@ -13,7 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { FieldNeed } from "@composable-os/ui/components/field-need";
 import {
   type WeeklyTime,
   WeeklyTimes,
@@ -225,8 +226,9 @@ export function NewRecordForm({
             className="grid min-w-0 gap-1.5"
             {...named("field", `${object.name}.${field.name}`)}
           >
-            <legend className="mb-1.5 text-sm font-medium">
-              Days and times<FieldError> *</FieldError>
+            <legend className="mb-1.5 flex items-baseline gap-1.5 text-sm font-medium">
+              Days and times
+              <FieldNeed need="required" />
             </legend>
             <WeeklyTimes
               value={rows}
@@ -239,10 +241,17 @@ export function NewRecordForm({
             className="grid gap-1.5"
             {...named("field", `${object.name}.${field.name}`)}
           >
-            <FieldLabel htmlFor={`new-${field.name}`}>
+            <FieldLabel htmlFor={`new-${field.name}`} className="gap-1.5">
               {field.label}
-              {field.required && !(namedFrom && field.name === object.titleField) && (
-                <FieldError> *</FieldError>
+              {/* Whether it must be filled, the same on every form; a tick box is neither. */}
+              {field.type === "checkbox" ? null : (
+                <FieldNeed
+                  need={
+                    field.required && !(namedFrom && field.name === object.titleField)
+                      ? "required"
+                      : "optional"
+                  }
+                />
               )}
             </FieldLabel>
             <FieldEditor
