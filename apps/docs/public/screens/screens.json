@@ -435,13 +435,13 @@
     "skin": "web",
     "width": 1280,
     "height": 535,
-    "fingerprint": "79c46f99f7bdd511"
+    "fingerprint": "453b6552859c7d03"
   },
   "pipelines-setup": {
     "skin": "web",
     "width": 1024,
     "height": 867,
-    "fingerprint": "f379d1f42dc2e43b"
+    "fingerprint": "6674a4a866f612e0"
   },
   "programs-bank": {
     "skin": "web",
@@ -795,7 +795,7 @@
     "skin": "web",
     "width": 320,
     "height": 308,
-    "fingerprint": "2b70951c4239a9c7"
+    "fingerprint": "2d5ff71d24802f3b"
   },
   "ui-button": {
     "skin": "web",

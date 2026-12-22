@@ -77,11 +77,14 @@ export interface Draft {
   newCardsGoTo: string;
 }
 
-let made = 0;
-const fresh = (more: Partial<Row> = {}): Row => {
-  made += 1;
-  return { key: `new_${made}`, name: "", movesOn: null, quietDays: 0, type: "lost", ...more };
-};
+const fresh = (more: Partial<Row> = {}): Row => ({
+  key: `new_${crypto.randomUUID()}`,
+  name: "",
+  movesOn: null,
+  quietDays: 0,
+  type: "lost",
+  ...more,
+});
 
 export const blankDraft = (): Draft => ({
   name: "",
