@@ -1577,6 +1577,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2463,6 +2465,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2500,6 +2504,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2541,6 +2547,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2649,6 +2657,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2838,6 +2848,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3090,6 +3102,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3097,6 +3111,288 @@
         "my.get",
         "my.list"
       ]
+    },
+    {
+      "name": "me.documents.get",
+      "description": "Read one note the business shared with you (or with a child linked to you), or one you sent: its text and the names of its files. Opening a shared note marks it as seen, so it is no longer listed as new. A note that is not shared with you now is not found.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^act_.*",
+            "description": "The document's id"
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "The kind of note, as the business names it"
+          },
+          "title": {
+            "description": "The note's subject, when it has one",
+            "type": ["string", "null"]
+          },
+          "person": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "self": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "name", "self"],
+            "additionalProperties": false,
+            "description": "Whose it is: you (self), or a child linked to you"
+          },
+          "at": {
+            "type": "string",
+            "description": "When it was shared with you, or when you sent it"
+          },
+          "sent": {
+            "type": "boolean",
+            "description": "True when you sent it yourself"
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "Shared with you and not opened yet"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The name it was uploaded with"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "width": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "height": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "name", "type", "bytes", "width", "height", "createdAt"],
+              "additionalProperties": false
+            }
+          },
+          "text": {
+            "description": "The note's text, as Markdown",
+            "type": ["string", "null"]
+          },
+          "sections": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["label", "text"],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A note written from a template: its sections, as their labels were"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "person",
+          "at",
+          "sent",
+          "isNew",
+          "files",
+          "text",
+          "sections"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.documents.list",
+      "description": "The notes and files the business shared with you, as a signed-in customer, and the files you sent, newest first: yours, and those of a child linked to you. Each says its kind, whose it is, when it was shared, whether you have opened it and the names of its files. Open one with me.documents.get to read it. Something the business stops sharing leaves this list at once. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "The kind of note, as the business names it"
+                },
+                "title": {
+                  "description": "The note's subject, when it has one",
+                  "type": ["string", "null"]
+                },
+                "person": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "self": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["id", "name", "self"],
+                  "additionalProperties": false,
+                  "description": "Whose it is: you (self), or a child linked to you"
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When it was shared with you, or when you sent it"
+                },
+                "sent": {
+                  "type": "boolean",
+                  "description": "True when you sent it yourself"
+                },
+                "isNew": {
+                  "type": "boolean",
+                  "description": "Shared with you and not opened yet"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The name it was uploaded with"
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "width": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "height": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "name", "type", "bytes", "width", "height", "createdAt"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["id", "kind", "title", "person", "at", "sent", "isNew", "files"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["items"],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "me.email.change",
@@ -3141,6 +3437,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3192,6 +3490,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3360,6 +3660,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3417,6 +3719,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3455,6 +3759,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3501,6 +3807,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3699,6 +4007,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3736,6 +4046,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3835,6 +4147,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -7204,6 +7518,7 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.mine",
+        "subscription.payments",
         "subscription.portal"
       ]
     },
@@ -7289,6 +7604,7 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.mine",
+        "subscription.payments",
         "subscription.portal"
       ]
     },
@@ -7349,6 +7665,7 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.mine",
+        "subscription.payments",
         "subscription.portal"
       ]
     },
@@ -8176,6 +8493,111 @@
       "invalidates": []
     },
     {
+      "name": "subscription.payments",
+      "description": "One subscription's payments, newest first: each paid period with when the host recorded it paid, what was paid and what of it was refunded since, in minor units. While a payment is failing (past due), `failing` says since when, the period's price that is owed and when what the subscription gives stops if it stays unpaid; null otherwise. The provider retries on its own schedule: its next try and the card are not the host's. A signed-in customer asks about a subscription they pay for only; another's is not found. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Subscription id (sbs_…)"
+          },
+          "limit": {
+            "default": 12,
+            "description": "How many, newest first",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "orderId": {
+                  "type": "string",
+                  "description": "The order written for the paid period"
+                },
+                "paidAt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "What was paid, in the currency's minor unit"
+                },
+                "refunded": {
+                  "type": "number",
+                  "description": "What of it was refunded since, in minor units"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "periodStart": {
+                  "type": ["string", "null"]
+                },
+                "periodEnd": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": [
+                "orderId",
+                "paidAt",
+                "amount",
+                "refunded",
+                "currency",
+                "periodStart",
+                "periodEnd"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "failing": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "since": {
+                    "type": "string",
+                    "description": "When the payment first failed"
+                  },
+                  "accessUntil": {
+                    "type": "string",
+                    "description": "When what the subscription gives stops if it is still unpaid"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "One period's price, in the currency's minor unit"
+                  },
+                  "currency": {
+                    "type": "string"
+                  }
+                },
+                "required": ["since", "accessUntil", "amount", "currency"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["payments", "failing"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "subscription.portal",
       "description": "Open the payment provider's customer portal for the signed-in customer: the card they pay with, their billing details and past invoices. Cancelling and plan changes are not there (subscription.cancel). The address is short-lived and opens in its own page, never a frame.",
       "risk": "read",
@@ -8243,6 +8665,7 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.mine",
+        "subscription.payments",
         "subscription.portal"
       ]
     },
@@ -8448,6 +8871,7 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.mine",
+        "subscription.payments",
         "subscription.portal"
       ]
     },
@@ -8672,6 +9096,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -8852,6 +9278,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -9000,6 +9428,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -9347,6 +9777,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -9821,6 +10253,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -10604,6 +11038,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -10666,7 +11102,7 @@
     },
     {
       "name": "x.equipment.reportFaultAsMember",
-      "description": "Report a problem with a piece of equipment, as a signed-in member: which item (one the business lists for members), what is wrong and how bad (safety_risk, not_working, worn). Do not describe an injury: tell a member of staff. The staff are told at once and look at it; nothing is taken out of use by a member's report. One open report per member per item: reporting the same item again while staff have not closed the first answers with it (alreadyReported). An item that is not listed, or not there, is not found. Your reports and their state are in My reports (my.list of equipment.fault). (Extension tool from Equipment 0.2.0.)",
+      "description": "Report a problem with a piece of equipment, as a signed-in member: which item (one the business lists for members), what is wrong and how bad (safety_risk, not_working, worn). Do not describe an injury: tell a member of staff. The staff are told at once and look at it; nothing is taken out of use by a member's report. One open report per member per item: reporting the same item again while staff have not closed the first answers with it (alreadyReported). An item that is not listed, or not there, is not found. Your reports and their state are in My reports (my.list of equipment.fault). (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -10731,6 +11167,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -10993,6 +11431,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -11071,6 +11511,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -11203,6 +11645,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -12027,6 +12471,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -12118,6 +12564,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -12444,6 +12892,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -12525,6 +12975,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -12699,6 +13151,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -12949,6 +13403,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -13420,8 +13876,166 @@
       "pack": "programs"
     },
     {
+      "name": "x.reviews.links",
+      "description": "The public review sites the business listed in Settings (up to three, each a label and an https address), shown to everyone after they answer, happy or not. Read-only. Empty when the business listed none. (Extension tool from Reviews 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": ["label", "url"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["links"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.list",
+      "description": "The reviews the business shows: only those whose author agreed to show them and a person approved, as approved. Newest first, at most 50 a page; `about` narrows to one subject (a class type, a service). Each has its rating, words, the name its author chose, what it is about and its date, and nothing else. Read-only. (Extension tool from Reviews 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "about": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": ["number", "null"]
+                },
+                "words": {
+                  "type": ["string", "null"]
+                },
+                "shownName": {
+                  "type": ["string", "null"]
+                },
+                "about": {
+                  "type": ["string", "null"]
+                },
+                "date": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "rating", "words", "shownName", "about", "date"],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["reviews", "nextCursor"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.withdraw",
+      "description": "Withdraws one of your own reviews: it stops being shown at once and cannot be shown again. For the signed-in customer who wrote it. It cannot be undone. (Extension tool from Reviews 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "reviewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["reviewId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "reviewId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": ["reviewId", "state"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.reviews.links",
+        "x.reviews.list"
+      ],
+      "pack": "reviews"
+    },
+    {
       "name": "x.shop.deliveryOptions",
-      "description": "The ways an online order can reach its buyer, for a checkout's choice: each active post option (its price, free over an amount, the countries it posts to) and each collect option (where to collect). Take it now is for buying at the gym, not here. Prices are in the major unit of `currency`, shown as set: order.quote prices the order with the option chosen, and the host refuses an option that is off or does not post to the address. Read-only. (Extension tool from Shop 0.1.0.)",
+      "description": "The ways an online order can reach its buyer, for a checkout's choice: each active post option (its price, free over an amount, the countries it posts to) and each collect option (where to collect). An option with no price yet is not offered. Take it now is for buying at the gym, not here. Prices are in the major unit of `currency`, shown as set: order.quote prices the order with the option chosen, and the host refuses an option that is off or does not post to the address. Read-only. (Extension tool from Shop 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -14141,6 +14755,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",

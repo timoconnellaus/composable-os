@@ -16,6 +16,7 @@
 // The seam (`EmbeddingProducer`): today the pipeline enqueues and cos-app drains after the commit;
 // stage 5's event queue can call `enqueueEmbeddings` / `drainEmbeddingQueue` from its consumer
 // instead, without changing what is embedded or how.
+
 import {
   type CoreDatabase,
   type CrmDb,
@@ -25,6 +26,7 @@ import {
   typed,
 } from "@composable-os/db";
 import { type Compilable, type CompiledQuery, type Kysely, sql } from "kysely";
+import { sha256Hex } from "../digest.ts";
 import { sortedJson } from "./sorted-json.ts";
 
 type Statement = Compilable | CompiledQuery;
@@ -278,11 +280,6 @@ export async function embeddingTexts(
   return out;
 }
 
-async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 export interface EmbeddingDeps {
   db: CrmDb;
   models: ModelRunner;
@@ -453,7 +450,7 @@ async function embedRows(
       toDelete.push({ object: r.object_type, id: r.record_id, vectorId: vid });
       continue;
     }
-    const hash = await sha256(`${model}\n${text}`);
+    const hash = await sha256Hex(`${model}\n${text}`);
     if (state.get(key)?.text_hash === hash) {
       result.unchanged += 1;
       continue;

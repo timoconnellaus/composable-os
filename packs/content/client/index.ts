@@ -233,11 +233,16 @@ export function embedPlayer(kind: { kind: "youtube" | "vimeo"; id: string }): st
     : `https://player.vimeo.com/video/${encodeURIComponent(kind.id)}`;
 }
 
-/** A post's date as a reader sees it (`21 Nov 2026`). Display only. */
-export function postDate(post: PublicPost, locale?: string): string {
+/**
+ * A post's date as a reader sees it (`21 Nov 2026`). Display only. A post's date is a moment, so
+ * which day it is depends on the zone: pass the business's (IANA, `Australia/Sydney`), and the
+ * day is the same on the server that draws the page and in every reader's browser. Without one
+ * it is the day on whatever draws it, which on a server is usually UTC's.
+ */
+export function postDate(post: PublicPost, locale?: string, zone?: string | null): string {
   const iso = post.values.date ?? post.values.publishedAt;
   if (!iso) return "";
-  return formatDay(iso, { locale });
+  return formatDay(iso, { locale, zone });
 }
 
 /** What a post's page puts in its <head>: for search engines and link previews. */

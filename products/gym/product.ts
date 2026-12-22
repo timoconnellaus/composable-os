@@ -39,6 +39,14 @@ export const gym = defineProduct({
   // Its staff app's theme, web and phone (design/README.md, A product's theme): the navy frame,
   // the lime main action, round buttons and the bold capital headings.
   theme: "Gym",
+  // The gym's words for what the packs name generally (stage 78 step 10, ADR 1400): a label or a
+  // message that says `{term:customer}` reads "member" in every gym. The menu's labels below are
+  // the gym's words already.
+  glossary: {
+    business: { one: "gym", other: "gyms" },
+    customer: { one: "member", other: "members" },
+    staffmember: { one: "coach", other: "coaches" },
+  },
   // A gym does not design its own app (ADR 1420): no Build link, page or builder. Saved views and
   // dashboards stay, made on their own screens.
   build: false,
@@ -105,7 +113,12 @@ export const gym = defineProduct({
         key: "equipment",
         label: "Equipment",
         icon: "wrench",
-        holds: [{ list: "equipment.item", label: "Equipment" }, { list: "equipment.fault" }],
+        holds: [
+          { list: "equipment.item", label: "Equipment" },
+          { list: "equipment.fault" },
+          { list: "equipment.maintenance" },
+          { list: "equipment.plan" },
+        ],
       },
       {
         key: "programs",
@@ -226,7 +239,8 @@ export const gym = defineProduct({
         label: "People",
         icon: "users-round",
         holds: [
-          { label: "To review", parts: [{ core: "suggestedContacts" }, { core: "duplicates" }] },
+          // Suggested contacts is left out (`without`): its tab was "To review" with Duplicates.
+          { core: "duplicates" },
           { core: "activity", label: "Recent activity" },
         ],
       },
@@ -282,6 +296,10 @@ export const gym = defineProduct({
     ],
     across: ["people", "payments", "reports", "settings"],
     absorbs: { bookings: "timetable" },
+    // What a gym does not have (ADR 1440): Suggested contacts, the companies a business emails
+    // with, grouped by their domain and read from a connected mailbox. A gym's people are its
+    // members, and no mailbox connection ships (ADR 1310 decision 29).
+    without: ["suggestedContacts"],
     settings: {
       classes: {
         packs: ["bookings"],

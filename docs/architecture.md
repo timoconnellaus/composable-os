@@ -104,7 +104,11 @@ gatekeepers.
   (`src/node/http.ts`, `serve.ts`), serves the built client files, and answers a client's own web
   domain itself (`frontFetch`; `apps/front` is deleted). The caller's address is decided once
   there (`COS_CALLER_ADDRESS_HEADER`, the trusted proxy's header, or the socket's) and stamped on
-  the request; code reads it with `callerAddress` (`@composable-os/core/caller-address`).
+  the request; code reads it with `callerAddress` (`@composable-os/core/caller-address`). Every
+  answer of a staff or desk address gets the headers it lacks in the entry (`withStaffHeaders`,
+  ADR 1520): `nosniff` and a referrer policy on everything, `X-Frame-Options: SAMEORIGIN` and
+  `frame-ancestors 'self'` on a page, and `Strict-Transport-Security` over HTTPS; an answer's own
+  header stands.
 - **The worker process** (`src/node/worker.ts`) fires the schedule list (the runner's minute tick,
   the app's ten-minute steps and its daily maintenance) once per client served and minute, and
   runs each client's due **jobs** (`@composable-os/core/queue`, `core_jobs` in the client's
@@ -598,7 +602,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
 - **Contract**: `defineExtension({ id, version, contractVersion, permissions, objects, fields,
   views, tools, automations })` in `packages/sdk`, with every field type and a typed formula
   language compiled to Postgres (`@composable-os/sdk/formula`). See `packages/sdk/README.md`.
-- **Reconciler** (`packages/core/src/extensions/reconciler.ts`): manifest → ordered DDL over
+- **Reconciler** (`packages/core/src/extensions/reconciler.ts`, its parts by subject in
+  `extensions/reconcile/`): manifest → ordered DDL over
   `x_<ext>_<object>` tables and 1:1 side tables `x_<ext>_<target>`, plus regenerated `rec_*` views,
   dry-run by `extension.check` and applied atomically by `extension.install`.
 - **Registry**: extension objects and fields join the field registry (refreshed per invocation), so
@@ -666,7 +671,7 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   base currency, [ADR 0101](adr/0101-base-currency.md)).
 - **Products** (stage 81, ADR 1002; the menu is stage 79's preset, ADR 1000): what one kind of
   business runs, as a typed value in `products/<id>/product.ts` (`defineProduct`,
-  `@composable-os/products`): its `packs`, its `menu`, its `words` and its staff `theme` (ADR 1041
+  `@composable-os/products`): its `packs`, its `menu`, its `glossary` (its own words for the platform's terms, filled when a label is read: ADR 1400) and its staff `theme` (ADR 1041
   as amended 2026-12-11: one of `PRODUCT_THEMES`, `Gym` or `Tradies`, modes of the library's Brand;
   left out, the default look). The server renders the staff app with the theme of the product the
   request runs under as `data-brand` on `<html>` (`apps/app/src/components/product-theme.tsx`), and
@@ -678,7 +683,10 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   `<pack>.<object>` with an optional saved view, or a core page from `CORE_PAGES`), each role's
   menu by role key, where each pack's settings and set-up lists sit, how a pack's suggested place
   key maps onto its places (`absorbs`), and the order and labels of record-page tab keys
-  (`recordTabs`). A menu may group its places into slices (`slices`, `landing`, `across`; stage 86,
+  (`recordTabs`). It may name the host's own pages its kind of business does not have
+  (`without`, [ADR 1440](adr/1440-a-product-leaves-out-a-host-page.md): the gym's Suggested
+  contacts), which the menu puts in no place and the command palette does not offer;
+  `places.mine` returns their addresses in `leftOut`. A menu may group its places into slices (`slices`, `landing`, `across`; stage 86,
   ADR 1080), which `places.mine` gives each person and the staff app's frame shows as links across
   the top (`apps/app/src/components/frame/slice-frame.tsx`). `gym` (an owner's 19 places in eight
   slices, a coach's 6) and `crm` (no slices) ship; [the products
@@ -1635,7 +1643,8 @@ How stage 4a built it:
   `runReadOnlySql`; results are cached 60 s in the Workers Cache API by a hash of SQL, params,
   visibility scope and time zone; click-through templates resolve to list filters. Date presets
   and `:today` are the business's day, in the organisation's time zone (`localDay` in
-  `time/local.ts`, [ADR 0871](adr/0871-day-windows-in-the-business-zone.md)).
+  `time/local.ts`, [ADR 0871](adr/0871-day-windows-in-the-business-zone.md)). The statement runs
+  in UTC: a widget that groups by month, week or day converts with `:zone` first.
 - **Record tabs and panels, settings** ([ADR 0058](adr/0058-record-tabs-panels-and-extension-settings.md)):
   extensions declare `recordTabs`, `recordPanels` and typed `settings`; `view.recordViews` and
   `extensionSettings.*` serve them to the UI. Each record tab and record screen names a **tab key**
@@ -2562,7 +2571,10 @@ active pack declares a **`calendarEntry`** on (start, end, title, place as paths
 checked by the SDK within a pack and by the host into another pack's objects: every field on the
 way one the customer reads, and past the first field a title's or place's only what the related
 object makes public or signedIn), their own records and a live dependant's (`ownReadSource`), in the
-window, one statement per declaring object.
+window, one statement per declaring object. Since step 2, Bookings declares it on
+`bookings.booking` and Ticketing on `ticketing.ticket`, and the organisation's names setting
+(`calendarNames` on `customer.settings.*`, `customers/settings.ts`, default on) is read on every
+fetch: off, every title is "Booking at" the business.
 
 **Checklists** (stage 45 step 4b, [ADR 0650](adr/0650-checklists-templates-runs-ticks-and-a-done-run-kept-unchanged.md),
 `packages/core/src/checklists/`, `operations/checklist.ts`, migration 0815): a platform piece any
@@ -3926,6 +3938,13 @@ SHA-256 kept; cos-runner is given the desk origin's address, never its secret) o
 with 200, as screens the page shows. A crew account's limit (ADR 0755) holds those operations as
 it holds `record.get`.
 
+**A payer's own payments** ([ADR 1750](adr/1750-a-members-own-payments-and-notice-on-cancel.md),
+proposed): `subscription.payments` (customer, their own as payer, through the seam; staff) reads
+one subscription's paid periods newest first, from the orders `periods.ts` writes, and while it is
+past due or unpaid since when, one period's price and when what it gives stops
+(`subscriptions/payments.ts`: `failing_since` plus `PAST_DUE_GRACE_DAYS`). Nothing is stored for
+it; the provider's next try and the card stay the provider's.
+
 **Cooling off** (stage 44 step 7, [ADR 0647](adr/0647-cooling-off-a-new-member-ends-it-for-a-full-refund-a-person-approves.md)):
 a plan's pack names a number setting of its own as the plan's cooling-off days
 (`sellable.recurring.coolingOff`, a person's to change, 0 to at most 90, off by default; the
@@ -4210,7 +4229,7 @@ search; Installed features: Settings, all in Settings → Platform). Settings �
 product's too ([ADR 1430](adr/1430-settings-platform-pages-from-the-product.md)): its 13 pages are
 written once (`PLATFORM_PAGES` in `products/src/platform-pages.ts`), a menu names the ones it shows
 (`menu.platform`; left out, all of them), `places.mine` gives them to an admin (`platform`) with
-the addresses a product leaves out (`platformLeftOut`, which search does not offer), and the
+the addresses a product leaves out (`leftOut`, which search does not offer; one list with the pages of ADR 1440), and the
 settings page draws that answer. A page left out is hidden, never forbidden. The fixed-role shell draws the
 same places (`PlacesSidebar`, step 12): a coach's are the preset's coach menu, each holding only
 what the role may open and no record list, and the route guard opens only the routes its places

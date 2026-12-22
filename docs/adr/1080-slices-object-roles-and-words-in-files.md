@@ -163,3 +163,10 @@ Agreed with the owner in an interview that day
 - **Act where you are (decision 3) stays declared as `act`** (ADR 1082). The binding declares
   what the row and the screen show around it.
 - **A `work` object that moves through stages may get a board** in place of a queue.
+
+## Note, 2026-12-22 (ADR 1400)
+
+Decision 5's glossary is built ([ADR 1400](1400-a-products-own-words.md)): `Product.glossary`, the
+formatter and the terms. The term keys are stage 78's (`customer`, `staffmember`, with `business`
+added), not the first list here (member, coach). Message files and the inline-text lint are not
+part of it.

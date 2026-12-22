@@ -149,6 +149,7 @@ describe("date windows in the business's zone", () => {
     expect(resolved.values).toMatchObject({
       now: "2031-06-14T21:30:00.000Z",
       today: "2031-06-15",
+      zone: BRISBANE,
       date_from: "2031-06-14T14:00:00.000Z",
       date_to: "2031-06-15T14:00:00.000Z",
     });
@@ -256,5 +257,60 @@ describe("a widget with the today preset, in a zone ten hours ahead of UTC", () 
     expect(await widgetCacheKey({ ...parts, zone: BRISBANE })).not.toBe(
       await widgetCacheKey({ ...parts, zone: "UTC" }),
     );
+  });
+});
+
+// The statement runs in UTC, so a widget that groups by month converts with `:zone` first
+// (ADR 0871's note of 22 December 2026): the window and the buckets are then the same local days.
+describe("a widget that groups by the business's month, with :zone", () => {
+  let owner: ActingUser;
+  let before: string | null;
+
+  beforeAll(async () => {
+    const row = await rawSql.first<{ value: string }>(
+      "SELECT value FROM core_settings WHERE key = 'org_timezone'",
+    );
+    before = row ? (JSON.parse(row.value) as string) : null;
+    owner = await createUser("member");
+    for (const when of [
+      "2031-06-30T13:00:00.000Z", // 23:00 on 30 June local: June
+      "2031-06-30T15:00:00.000Z", // 01:00 on 1 July local: July, though June in UTC
+    ]) {
+      await invoke(
+        "person.create",
+        { displayName: unique("Month"), ownerId: owner.id },
+        context(owner, { clock: () => new Date(when) }),
+      );
+    }
+  });
+  afterAll(() => setZone(before));
+
+  const widget: WidgetSpecInput = {
+    id: "joined-by-month",
+    type: "bar",
+    title: "Joined by month",
+    sql: "SELECT to_char(date_trunc('month', timezone(:zone, created_at)), 'YYYY-MM') AS month, COUNT(*) AS joined FROM rec_person WHERE owner_id = :me GROUP BY month ORDER BY month",
+    mapping: { x: "month", y: ["joined"] },
+  };
+  const months = async () => {
+    const result = await invoke(
+      "widget.preview",
+      { widget },
+      context(owner, { clock: () => MORNING, widgetCache: memoryWidgetCache() }),
+    );
+    return result.rows.map((r) => [r.month, Number(r.joined)]);
+  };
+
+  it("puts 1 July's first hour in July, not in UTC's June", async () => {
+    await setZone(BRISBANE);
+    expect(await months()).toEqual([
+      ["2031-06", 1],
+      ["2031-07", 1],
+    ]);
+  });
+
+  it("is UTC when no zone is set", async () => {
+    await setZone(null);
+    expect(await months()).toEqual([["2031-06", 2]]);
   });
 });

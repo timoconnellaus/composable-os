@@ -196,3 +196,56 @@ Open a note to read its text: a sensitive note is listed on timelines without it
 | `files[].width` | integer or null | yes |   |   |
 | `files[].height` | integer or null | yes |   |   |
 | `files[].createdAt` | string | yes |   |   |
+| `sharedAt` | string |   |   |   |
+
+## note.share
+
+Share one note, and its files, with the client it is about: they (and a parent or guardian linked to a child) can then read it in their account. The note must be about exactly one person. Only a person who may read the note can share it, and a sensitive note only someone allowed to read sensitive notes. Nothing is shared until this is called; note.unshare takes it back at once.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^act_.*` | The note (act_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `personId` | string | yes |   | The person the note is about, who reads it when it is shared |
+| `sharedAt` | string or null | yes |   | Since when it is shared; null when it is not |
+
+## note.unshare
+
+Stop sharing a note with the client it is about: from this moment they can no longer read it or its files in their account. Anyone who may read the note and write records can take it back, its author included.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^act_.*` | The note (act_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `personId` | string | yes |   | The person the note is about, who reads it when it is shared |
+| `sharedAt` | string or null | yes |   | Since when it is shared; null when it is not |
