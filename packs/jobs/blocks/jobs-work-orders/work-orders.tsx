@@ -44,7 +44,13 @@ export function workOrderQueueGroups(
 /** The work orders list, from the host. */
 export function WorkOrders({
   jobs,
+  only = "all",
 }: {
+  /**
+   * "ordered": only the jobs another business ordered (those with a work order), for a business
+   * that also has the Customer jobs list. "all" by default: every open job.
+   */
+  only?: "all" | "ordered";
   jobs: Pick<JobsHooks, "useOpenJobs" | "useJobStages"> &
     Partial<Pick<JobsHooks, "useOrders" | "useCurrency">>;
 }) {
@@ -56,9 +62,12 @@ export function WorkOrders({
   // TODO-words
   if (open.error || stages.error || !open.data || !stages.data)
     return <FieldError>We could not load the work orders.</FieldError>;
+  const byJob = ordersByJob(orders?.data?.items ?? []);
+  const listed =
+    only === "ordered" ? open.data.items.filter((job) => byJob.has(job.id)) : open.data.items;
   const groups = workOrderQueueGroups(
-    workOrderGroups(open.data.items, stages.data.items),
-    ordersByJob(orders?.data?.items ?? []),
+    workOrderGroups(listed, stages.data.items),
+    byJob,
     currency?.data?.baseCurrency,
   );
   const rows = groups.map((g) => ({

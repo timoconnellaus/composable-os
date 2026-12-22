@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [jobs](/packs/jobs/screens/) |
 | Add it | `cos add jobs-work-orders` |
-| Files | `work-orders.tsx`, `view.tsx`, `customer-jobs-view.tsx`, `LICENSE` |
+| Files | `work-orders.tsx`, `view.tsx`, `customer-jobs.tsx`, `customer-jobs-view.tsx`, `LICENSE` |
 | Depends on | [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-messages](/reference/blocks/ui-messages/), [ui-page-header](/reference/blocks/ui-page-header/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-party-card](/reference/blocks/ui-party-card/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-select](/reference/blocks/ui-select/), [ui-spending-limit](/reference/blocks/ui-spending-limit/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-timeline](/reference/blocks/ui-timeline/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-jobs` |
 
@@ -24,5 +24,6 @@ Drawn with dummy data.
 Through its hooks; the host decides what each caller may do.
 
 - [`record.list`](/reference/operations/record/#recordlist)
+- [`settings.get`](/reference/operations/settings/#settingsget)
 
 Source: [packs/jobs/blocks/jobs-work-orders](https://github.com/timoconnellaus/composable-os/tree/main/packs/jobs/blocks/jobs-work-orders).
