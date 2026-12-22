@@ -1223,7 +1223,12 @@ step 5; `mcp/transport.ts`) with an MCP SDK v2 server per request
 
 Build ([ADR 1090](adr/1090-the-builder.md), [spec](stages/87-the-builder.md)): a business's owner
 and admins change its app's design by talking to the builder at `/build`, a full-screen page outside the
-app's frame, reached from a Build link the frame draws for `extensions:manage`.
+app's frame, reached from a Build link the frame draws for `extensions:manage`. A product may turn
+Build off whole (`build: false`, [ADR 1420](adr/1420-a-product-may-turn-build-off.md); the gym
+does): `productHasBuild()` (`packages/core/src/product.ts`) is read by the pipeline (every `build.*`
+operation refused), the builder's chat and `/api/build/*` (404), the session (`build`, from which
+the frame draws the link and `/build` is found or not) and the Assistant's instructions. Saved
+views and dashboards (`view.*`, `dashboard.*`) are not Build's and are unaffected.
 
 - **The chat.** `BuildChat` (`apps/app/src/server/build/chat.ts`), one per client, as rows in its
   schema (`core_build_message`, `core_build_turn`, `core_build_notice`, migration 1782; stage 72
