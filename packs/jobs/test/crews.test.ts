@@ -118,6 +118,47 @@ describe("crews (stage 104 step 7)", () => {
   });
 });
 
+describe("visits to arrange (stage 104 step 7)", () => {
+  it("lists a booked visit nobody is on, and an open job at a site with no visit", async () => {
+    const soon = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+    const host = createTestHost(extension, {
+      records: {
+        [JOB]: [
+          { id: "job_new", title: "Leaking tap", site: "site_1", status: "open" },
+          { id: "job_missed", title: "No one home", site: "site_1", status: "open" },
+          { id: "job_booked", title: "Booked", site: "site_1", status: "open" },
+          { id: "job_done", title: "Done", site: "site_1", status: "open" },
+          { id: "job_project", title: "No site", status: "open" },
+          { id: "job_lost", title: "Lost", site: "site_1", status: "lost" },
+        ],
+        [VISIT]: [
+          { id: "v_missed", job: "job_missed", starts: soon(-2), state: "missed" },
+          { id: "v_booked", job: "job_booked", starts: soon(2), ends: soon(2.1), state: "booked" },
+          { id: "v_empty", job: "job_booked", starts: soon(3), ends: soon(3.1), state: "booked" },
+          { id: "v_done", job: "job_done", starts: soon(-1), state: "done" },
+          { id: "v_far", job: "job_booked", starts: soon(90), state: "booked" },
+        ],
+        [PLACE]: [
+          { id: "p_1", visit: "v_booked", staff: "usr_dale", state: "booked" },
+          { id: "p_2", visit: "v_empty", staff: "usr_dale", state: "cancelled" },
+        ],
+      },
+    });
+    const out = await host.runTool<{
+      toMove: { visitId: string }[];
+      toArrange: { jobId: string; missed: boolean }[];
+      truncated: boolean;
+    }>("visitsToArrange", {});
+    expect(out.toMove.map((v) => v.visitId)).toEqual(["v_empty"]);
+    expect(out.toArrange.map((j) => [j.jobId, j.missed]).sort()).toEqual([
+      ["job_missed", true],
+      ["job_new", false],
+    ]);
+    expect(out.truncated).toBe(false);
+    expect(host.manifest.tools.visitsToArrange?.risk).toBe("read");
+  });
+});
+
 const listed = (object: string) =>
   (records() as Record<string, { id: string }[]>)[object]?.map(({ id, ...values }) => ({
     id,

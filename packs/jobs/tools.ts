@@ -889,6 +889,143 @@ export const removeCrew = defineTool({
   },
 });
 
+// --- Visits to arrange ---------------------------------------------------------------------------
+
+/** How far ahead a booked visit with nobody on it is listed. */
+const TO_MOVE_DAYS = 60;
+
+export const visitsToArrange = defineTool({
+  description:
+    "What the office still has to book. toMove: booked visits in the next 60 days with nobody " +
+    "on them (their crew was taken off, or is away), soonest first. toArrange: open jobs at a " +
+    "site with no visit booked, on the way, on site or done, oldest first; missed says the " +
+    "last visit was missed, accepted that the customer has accepted the work. At most 200 of " +
+    "each (truncated says when there were more). Read-only.",
+  input: z.object({}),
+  output: z.object({
+    toMove: z.array(
+      z.object({
+        visitId: z.string(),
+        jobId: z.string().nullable(),
+        title: z.string().nullable(),
+        starts: z.string().nullable(),
+        ends: z.string().nullable(),
+        arrivalWindow: z.string().nullable(),
+        wholeDay: z.boolean(),
+      }),
+    ),
+    toArrange: z.array(
+      z.object({
+        jobId: z.string(),
+        title: z.string().nullable(),
+        site: z.string().nullable(),
+        customer: z.string().nullable(),
+        organisation: z.string().nullable(),
+        stage: z.string().nullable(),
+        accepted: z.boolean(),
+        missed: z.boolean(),
+        since: z.string().nullable().describe("When the job was made"),
+      }),
+    ),
+    truncated: z.boolean(),
+  }),
+  risk: "read",
+  permission: SCHEDULE,
+  async handler(_input, ctx) {
+    staffOf(ctx);
+    const LIMIT = 200;
+    const now = Date.now();
+    const [jobs, upcoming] = await Promise.all([
+      ctx.ops.call<Page>("record.list", {
+        object: JOB,
+        filter: { field: "status", op: "eq", value: "open" },
+        sort: { field: "createdAt", direction: "asc" },
+        limit: LIMIT + 1,
+      }),
+      ctx.ops.call<Page>("record.list", {
+        object: VISIT,
+        filter: {
+          and: [
+            { field: "state", op: "eq", value: "booked" },
+            { field: "starts", op: "gte", value: new Date(now).toISOString() },
+            {
+              field: "starts",
+              op: "lt",
+              value: new Date(now + TO_MOVE_DAYS * 86_400_000).toISOString(),
+            },
+          ],
+        },
+        sort: { field: "starts", direction: "asc" },
+        limit: LIMIT + 1,
+      }),
+    ]);
+    const atSite = jobs.items.slice(0, LIMIT).filter((job) => text(job.values.site));
+    const [visits, places] = await Promise.all([
+      atSite.length
+        ? ctx.ops.call<Page>("record.list", {
+            object: VISIT,
+            filter: { field: "job", op: "in", value: atSite.map((job) => job.id) },
+            sort: { field: "starts", direction: "asc" },
+            limit: 1000,
+          })
+        : { items: [] },
+      upcoming.items.length
+        ? ctx.ops.call<Page>("record.list", {
+            object: PLACE,
+            filter: {
+              and: [
+                { field: "visit", op: "in", value: upcoming.items.map((v) => v.id) },
+                { field: "state", op: "eq", value: "booked" },
+              ],
+            },
+            limit: 1000,
+          })
+        : { items: [] },
+    ]);
+    const staffed = new Set(places.items.map((p) => text(p.values.visit)));
+    // Each job's visits in time order: any that is live or done means it needs no arranging.
+    const held = new Set<string>();
+    const lastState = new Map<string, string | null>();
+    for (const visit of visits.items) {
+      const job = text(visit.values.job);
+      const state = text(visit.values.state);
+      if (!job) continue;
+      if (state === "done" || (VISIT_OPEN as readonly string[]).includes(state ?? "")) {
+        held.add(job);
+      }
+      if (state !== "cancelled") lastState.set(job, state);
+    }
+    return {
+      toMove: upcoming.items
+        .slice(0, LIMIT)
+        .filter((visit) => !staffed.has(visit.id))
+        .map((visit) => ({
+          visitId: visit.id,
+          jobId: text(visit.values.job),
+          title: text(visit.values.title) ?? visit.title,
+          starts: text(visit.values.starts),
+          ends: text(visit.values.ends),
+          arrivalWindow: text(visit.values.arrivalWindow),
+          wholeDay: visit.values.wholeDay === true,
+        })),
+      toArrange: atSite
+        .filter((job) => !held.has(job.id))
+        .map((job) => ({
+          jobId: job.id,
+          title: text(job.values.title) ?? job.title,
+          site: text(job.values.site),
+          customer: text(job.values.customer),
+          organisation: text(job.values.organisation),
+          stage: text(job.values.stage),
+          accepted: text(job.values.acceptedAt) !== null,
+          missed: lastState.get(job.id) === "missed",
+          since: job.createdAt ?? null,
+        })),
+      truncated: jobs.items.length > LIMIT || upcoming.items.length > LIMIT,
+    };
+  },
+});
+
 // --- The crew's day ------------------------------------------------------------------------------
 
 /** Who the crew deals with at the site: the job's tenant when it has one, else its customer. */

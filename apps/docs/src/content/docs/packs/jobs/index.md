@@ -186,7 +186,7 @@ Organisation; New buttons for sites, visit types, rates, pipelines and stages, w
 crew places, lines and variations are made by the tools; the default pipeline setting and the
 trade settings; the price list's fields on a visit type and the fixed price record; crews and
 their members, and a job booked for whole days (one visit a day, one bar); and the
-tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `moveVisit`,
+tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `visitsToArrange`, `moveVisit`,
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
 `markDone`, `markMissed`, `addMaterial`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `writeWorkDone`,

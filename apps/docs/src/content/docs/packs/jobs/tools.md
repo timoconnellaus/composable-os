@@ -893,6 +893,44 @@ Starts the page on the business's phone where the customer, or whoever is there 
 | `url` | string | yes |   | The page to open on the phone, or show as a QR code; it opens once |
 | `endsAt` | string | yes |   | When the page ends unless answered first (15 minutes) |
 
+### visitsToArrange
+
+What the office still has to book. toMove: booked visits in the next 60 days with nobody on them (their crew was taken off, or is away), soonest first. toArrange: open jobs at a site with no visit booked, on the way, on site or done, oldest first; missed says the last visit was missed, accepted that the customer has accepted the work. At most 200 of each (truncated says when there were more). Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `jobs:schedule` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `toMove` | array of object | yes |   |   |
+| `toMove[].visitId` | string | yes |   |   |
+| `toMove[].jobId` | string or null | yes |   |   |
+| `toMove[].title` | string or null | yes |   |   |
+| `toMove[].starts` | string or null | yes |   |   |
+| `toMove[].ends` | string or null | yes |   |   |
+| `toMove[].arrivalWindow` | string or null | yes |   |   |
+| `toMove[].wholeDay` | boolean | yes |   |   |
+| `toArrange` | array of object | yes |   |   |
+| `toArrange[].jobId` | string | yes |   |   |
+| `toArrange[].title` | string or null | yes |   |   |
+| `toArrange[].site` | string or null | yes |   |   |
+| `toArrange[].customer` | string or null | yes |   |   |
+| `toArrange[].organisation` | string or null | yes |   |   |
+| `toArrange[].stage` | string or null | yes |   |   |
+| `toArrange[].accepted` | boolean | yes |   |   |
+| `toArrange[].missed` | boolean | yes |   |   |
+| `toArrange[].since` | string or null | yes |   | When the job was made |
+| `truncated` | boolean | yes |   |   |
+
 ### unbilled
 
 What is owed and not yet billed, by job: on a fixed-price job its approved estimate and variation lines, on a time and materials job its approved labour and material lines. A billed line is not listed; one on a draft invoice says so. Each line's amount and each job's total are integers in minor units of the base currency (cents), before tax. One job with jobId, else every job, at most 500 lines (truncated says when there were more). Read-only.
