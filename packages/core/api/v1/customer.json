@@ -6212,6 +6212,23 @@
           "lowAt": {
             "type": ["number", "null"]
           },
+          "places": {
+            "description": "Staff only, for a thing kept in several places: how many each place holds, by the place's record id; a place holding none is left out",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "place": {
+                  "type": "string"
+                },
+                "onHand": {
+                  "type": "number"
+                }
+              },
+              "required": ["place", "onHand"],
+              "additionalProperties": false
+            }
+          },
           "recent": {
             "description": "Staff only: the last five movements, newest first; the rest is stock.movements",
             "type": "array",

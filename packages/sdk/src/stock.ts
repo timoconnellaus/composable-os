@@ -51,6 +51,9 @@ export type StockMovementKind = (typeof STOCK_MOVEMENT_KINDS)[number];
  * - `notify` is one of this extension's tool permissions: when a write takes a record's on hand to
  *   or below its reorder level, the staff who hold it are told, once until it rises above again
  *   (ADR 0681). Without it, the admins are told. It needs `reorderAt`.
+ * - `places` is the object of this extension whose records are where it is kept (a warehouse, a
+ *   van; stage 105): every movement then names one, and each place holds its own number. Left
+ *   out, there is one place.
  * - The object is sellable goods (`sellable.goods`, ADR 0682), or the object a `stockMoves` of
  *   this extension moves (a part nobody sells still has stock).
  *
@@ -63,9 +66,13 @@ export interface StockSpec {
   show?: StockShow;
   lowAt?: number;
   notify?: string;
+  places?: string;
 }
 
 const fieldName = z.string().max(40);
+
+/** Whether the object is sold on an order (its stock is then taken by a sale, at the one place). */
+const isSold = (object: ObjectManifest): boolean => object.sellable !== undefined;
 
 export const stockManifestSchema = z
   .object({
@@ -74,6 +81,7 @@ export const stockManifestSchema = z
     show: z.enum(STOCK_SHOW).optional(),
     lowAt: z.number().int().min(1).max(1_000_000).optional(),
     notify: z.string().max(80).optional(),
+    places: z.string().max(81).optional(),
   })
   .strict();
 export type StockManifest = z.infer<typeof stockManifestSchema>;
@@ -96,6 +104,21 @@ export function checkObjectStock(
     const field = fieldOf(local);
     if (field?.type !== "number" || field.many) {
       contract(`${path}.${key}`, `"${local}" must be a number field of ${name}`);
+    }
+  }
+  if (stock.places !== undefined) {
+    const local = stock.places.startsWith(`${m.id}.`) ? stock.places.slice(m.id.length + 1) : null;
+    if (local === null || !Object.hasOwn(m.objects, local) || local === name) {
+      contract(
+        `${path}.places`,
+        `"${stock.places}" must be another object of this extension (${m.id}.<object>): its records are the places`,
+      );
+    }
+    if (isSold(object)) {
+      contract(
+        `${path}.places`,
+        "A thing sold on an order is kept in one place: selling from a named place is not built",
+      );
     }
   }
   for (const reserved of STOCK_VALUES) {
@@ -202,6 +225,12 @@ export interface StockMovesSpec {
   kind?: StockMovementKind;
   unitCost?: string;
   note?: string;
+  /**
+   * For stock kept in several places (stage 105): the relation field to the place, on the record
+   * whose state moves the stock (this object's, or with `through`, the record it points to: a
+   * stocktake's place, for each of its count lines). A `set` then sets that place's number.
+   */
+  place?: string;
 }
 
 export const stockMovesManifestSchema = z
@@ -214,6 +243,7 @@ export const stockMovesManifestSchema = z
     kind: z.enum(STOCK_MOVEMENT_KINDS).optional(),
     unitCost: fieldName.optional(),
     note: fieldName.optional(),
+    place: fieldName.optional(),
   })
   .strict();
 export type StockMovesManifest = z.infer<typeof stockMovesManifestSchema>;
@@ -261,6 +291,27 @@ export function checkObjectStockMoves(
   };
   number("quantity");
   number("unitCost");
+  // The place: needed exactly when the stock object is kept in several, and a relation to one of
+  // them on the record whose state moves the stock.
+  const places = target ? m.objects[target]?.stock?.places : undefined;
+  const holder = moves.through === undefined ? name : relationTarget(m, object, moves.through);
+  if (places && moves.place === undefined) {
+    contract(
+      `${path}.place`,
+      `${m.id}.${target} is kept in several places: name the field that says which (place)`,
+    );
+  } else if (!places && moves.place !== undefined) {
+    contract(`${path}.place`, "Only stock kept in several places is moved at a place");
+  } else if (places && moves.place !== undefined && holder) {
+    const of = m.objects[holder];
+    const field = of && Object.hasOwn(of.fields, moves.place) ? of.fields[moves.place] : undefined;
+    if (field?.type !== "relation" || field.many || field.to !== places) {
+      contract(
+        `${path}.place`,
+        `"${moves.place}" must be a relation field (one record) of ${holder} to ${places}`,
+      );
+    }
+  }
   if (moves.unitCost !== undefined && moves.move !== "add") {
     contract(`${path}.unitCost`, "Only what comes in (add) has a unit cost");
   }

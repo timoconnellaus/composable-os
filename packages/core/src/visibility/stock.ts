@@ -8,7 +8,7 @@ import { sql } from "kysely";
 import { NotFoundError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition, StockDefinition } from "../fields/types.ts";
-import { readStockNumbers } from "../stock/index.ts";
+import { readStockLevels, readStockNumbers, type StockLevel } from "../stock/index.ts";
 import { unknownObject } from "./customer.ts";
 import { type AnyRow, orgReader, type Reader, visibleSource, visibleTable } from "./index.ts";
 
@@ -29,6 +29,8 @@ export interface StockView {
   atReorderLevel?: boolean;
   show?: StockDefinition["show"];
   lowAt?: number | null;
+  /** Staff only, for an object kept in several places: how many each place holds. */
+  places?: StockLevel[];
   /** Staff only: the last movements, newest first (the whole ledger is stock.movements). */
   recent?: RecentMovement[];
 }
@@ -147,6 +149,8 @@ export async function readStock(reader: Reader, name: string, id: string): Promi
     atReorderLevel: level.reorderAt !== null && numbers.onHand <= level.reorderAt,
     show: object.stock.show,
     lowAt: object.stock.lowAt ?? null,
+    // Where it is kept in several places: how many each holds.
+    ...(object.stock.places ? { places: await readStockLevels(reader.db, name, id) } : {}),
     recent,
   };
 }

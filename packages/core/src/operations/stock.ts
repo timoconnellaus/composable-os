@@ -13,7 +13,12 @@ import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
-import { movementStatements, readStockNumbers, STOCK_PLACE } from "../stock/index.ts";
+import {
+  movementStatements,
+  readStockLevels,
+  readStockNumbers,
+  STOCK_PLACE,
+} from "../stock/index.ts";
 import { watchLow } from "../stock/low.ts";
 import "../stock/sold.ts";
 import { unknownObject } from "../visibility/customer.ts";
@@ -41,6 +46,13 @@ export const stockViewSchema = z.object({
   atReorderLevel: z.boolean().optional(),
   show: z.enum(["exact", "low", "availability"]).optional(),
   lowAt: z.number().nullable().optional(),
+  places: z
+    .array(z.object({ place: z.string(), onHand: z.number() }))
+    .optional()
+    .describe(
+      "Staff only, for a thing kept in several places: how many each place holds, by the " +
+        "place's record id; a place holding none is left out",
+    ),
   recent: z
     .array(
       z.object({
@@ -78,6 +90,77 @@ const movementSchema = z.object({
   unitCost: z.number().nullable(),
 });
 
+const placeInput = z
+  .string()
+  .min(1)
+  .max(63)
+  .optional()
+  .describe(
+    "For a thing kept in several places: the id of the place's record (the warehouse, a van). " +
+      "Needed there; left out where there is one place",
+  );
+
+/**
+ * The place a movement of `object` is at: the record named, live, of the object's places; the one
+ * default place for an object that names none. A place where there are none, or none where there
+ * are some, is refused.
+ */
+async function placeOf(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  place: string | undefined,
+): Promise<string> {
+  const places = object.stock?.places;
+  if (!places) {
+    if (place !== undefined) {
+      throw new ValidationError(`${object.label} is kept in one place: name no place`, {
+        rule: "stock",
+        field: "place",
+      });
+    }
+    return STOCK_PLACE;
+  }
+  if (place === undefined) {
+    throw new ValidationError(`Say which place: ${object.label} is kept in several`, {
+      rule: "stock",
+      field: "place",
+    });
+  }
+  const of = getObject(places);
+  if (!of) throw unknownObject(places);
+  const row = await orgReader(ctx.db)
+    .db.selectFrom(visibleTable(orgReader(ctx.db), of, "t"))
+    .select("t.deleted_at")
+    .where("t.id", "=", place)
+    .executeTakeFirst();
+  if (!row || row.deleted_at !== null) throw new NotFoundError(places, place);
+  return place;
+}
+
+/** Refuses taking more from a named place than it holds, with the numbers (the database does too). */
+async function judgePlace(
+  ctx: HandlerContext,
+  object: string,
+  id: string,
+  place: string,
+  quantity: number,
+): Promise<void> {
+  if (place === STOCK_PLACE || quantity >= 0) return;
+  const held = (await readStockLevels(ctx.db, object, id)).find((l) => l.place === place);
+  const there = held?.onHand ?? 0;
+  if (there + quantity < 0) {
+    throw new ValidationError(`That place holds ${there}: ${-quantity} cannot come off it`, {
+      rule: "stock",
+      reason: "place_short",
+      object,
+      record: id,
+      place,
+      onHand: there,
+      quantity,
+    });
+  }
+}
+
 /** The stock object and a live record of it, or not found. */
 async function stockRecord(ctx: HandlerContext, name: string, id: string) {
   const object = getObject(name);
@@ -114,10 +197,11 @@ export const stockMovements = defineOperation({
   description:
     "The stock ledger of one record, newest first: every movement with its kind (opening, " +
     "received, sold, returned, written_off, counted, adjusted, used), signed quantity, place, " +
-    "what made it (an order line, a record or a person), who and when. Movements are never " +
-    "changed or deleted. Staff only.",
+    "what made it (an order line, a record or a person), who and when. With place, only that " +
+    "place's movements. Movements are never changed or deleted. Staff only.",
   input: z.object({
     ...target,
+    place: z.string().min(1).max(63).optional().describe("Only the movements at this place"),
     limit: z.number().int().min(1).max(100).default(50),
     before: z
       .string()
@@ -141,6 +225,7 @@ export const stockMovements = defineOperation({
       .selectAll()
       .where("object_type", "=", input.object)
       .where("record_id", "=", input.id);
+    if (input.place) query = query.where("place", "=", input.place);
     if (input.before) {
       const cursor = await ctx.db
         .selectFrom("core_stock_movement")
@@ -204,11 +289,13 @@ export const stockOpening = defineOperation({
   name: "stock.opening",
   description:
     "Records a record's opening stock: how many there are when it is first counted (also by an " +
-    "import). Once per record; a later change is stock.adjust, a delivery a receipt. Written in " +
-    "the ledger as `opening` at the default place. Needs stock:adjust. An assistant's or MCP " +
-    "client's call always waits for a person who holds it too.",
+    "import). Once per record, or once at each place for a thing kept in several (name the " +
+    "place); a later change is stock.adjust, a delivery a receipt. Written in the ledger as " +
+    "`opening`. Needs stock:adjust. An assistant's or MCP client's call always waits for a " +
+    "person who holds it too.",
   input: z.object({
     ...target,
+    place: placeInput,
     quantity: z.number().int().min(1).max(1_000_000),
     note: z.string().trim().max(500).optional(),
   }),
@@ -218,12 +305,13 @@ export const stockOpening = defineOperation({
   actors: ["human", "assistant", "mcp"],
   alwaysReview: ["assistant", "mcp"],
   async handler(input, ctx) {
-    await stockRecord(ctx, input.object, input.id);
+    const place = await placeOf(ctx, await stockRecord(ctx, input.object, input.id), input.place);
     const opened = await ctx.db
       .selectFrom("core_stock_movement")
       .select("id")
       .where("object_type", "=", input.object)
       .where("record_id", "=", input.id)
+      .where("place", "=", place)
       .where("kind", "=", "opening")
       .executeTakeFirst();
     if (opened) {
@@ -242,6 +330,7 @@ export const stockOpening = defineOperation({
         source: { type: "user", id: ctx.user.id },
         by: ctx.user.id,
         note: input.note || null,
+        place,
       },
       ctx.now,
     );
@@ -254,7 +343,7 @@ export const stockOpening = defineOperation({
       after: {
         object: input.object,
         record: input.id,
-        place: STOCK_PLACE,
+        place,
         kind: "opening",
         quantity: input.quantity,
       },
@@ -272,12 +361,13 @@ export const stockAdjust = defineOperation({
   name: "stock.adjust",
   description:
     "Corrects how many of a record there are, by a signed quantity with a reason (found two " +
-    "more, one broken in the stockroom). Written in the ledger as `adjusted` at the default " +
-    "place. Refused when it would leave fewer on hand than unpaid orders hold, with the " +
-    "numbers. Not for deliveries, counts or write-offs, which are records of their own. Needs " +
+    "more, one broken in the stockroom). Written in the ledger as `adjusted`, at the place " +
+    "named for a thing kept in several. Refused when it would leave fewer on hand than unpaid " +
+    "orders hold, or take more from a place than it holds, with the numbers. Not for deliveries, counts or write-offs, which are records of their own. Needs " +
     "stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.",
   input: z.object({
     ...target,
+    place: placeInput,
     quantity: z
       .number()
       .int()
@@ -293,8 +383,9 @@ export const stockAdjust = defineOperation({
   actors: ["human", "assistant", "mcp"],
   alwaysReview: ["assistant", "mcp"],
   async handler(input, ctx) {
-    await stockRecord(ctx, input.object, input.id);
+    const place = await placeOf(ctx, await stockRecord(ctx, input.object, input.id), input.place);
     const now = await judgeNow(ctx, input.object, input.id, input.quantity);
+    await judgePlace(ctx, input.object, input.id, place, input.quantity);
     const movement = movementStatements(
       {
         object: input.object,
@@ -304,6 +395,7 @@ export const stockAdjust = defineOperation({
         source: { type: "user", id: ctx.user.id },
         by: ctx.user.id,
         note: input.reason,
+        place,
       },
       ctx.now,
     );
@@ -316,7 +408,7 @@ export const stockAdjust = defineOperation({
       after: {
         object: input.object,
         record: input.id,
-        place: STOCK_PLACE,
+        place,
         kind: "adjusted",
         quantity: input.quantity,
         reason: input.reason,

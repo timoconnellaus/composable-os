@@ -561,6 +561,8 @@ export interface StockDefinition {
   lowAt?: number | undefined;
   /** The extension's tool permission whose holders are told of low stock (ADR 0681); else admins. */
   notify?: string | undefined;
+  /** The object whose records are its places (stage 105); undefined: the one default place. */
+  places?: string | undefined;
 }
 
 /** The stockMoves declaration as the host enforces it (the SDK's StockMovesSpec), registry names. */
@@ -577,6 +579,8 @@ export interface StockMovesDefinition {
   kind: "received" | "written_off" | "used" | "counted";
   unitCost?: string | undefined;
   note?: string | undefined;
+  /** The relation field to the place, on the record whose state moves the stock (stage 105). */
+  place?: string | undefined;
 }
 
 /**
