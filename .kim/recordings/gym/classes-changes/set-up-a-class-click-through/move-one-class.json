@@ -1,0 +1,39 @@
+{
+  "name": "Move one class",
+  "description": "Opens Tuesday's Squat and hinge from the calendar and moves just that day's class.",
+  "before": [
+    {
+      "click": "Calendar"
+    }
+  ],
+  "steps": [
+    {
+      "click": "Squat and hinge Strength 6:00 am",
+      "pause": 1400
+    },
+    {
+      "click": "Move",
+      "pause": 1000
+    },
+    {
+      "type": "07:00",
+      "into": "css:input[type=time]",
+      "pause": 1200
+    },
+    {
+      "click": "Just Tuesday 22 Dec",
+      "pause": 1500
+    }
+  ],
+  "video": {
+    "seconds": 11.1,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-17T21:22:31.819Z",
+    "flow": "e8894a639cf009711e991714f073218c2870e9914fbe20ef52b584ed1bf9cb38",
+    "files": {
+      "mockups/gym/classes-changes/set-up-a-class-click-through.html": "381062f668d93a96746e70d776a9c2199174a09e9d6fc98794163b01415a758c",
+      "mockups/gym/classes-changes/set-up-a-class-click-through.js": "2731b4a6837c7bdd21cd14c57f82732973d9490d3828875703e86d7b7b07f4d7"
+    }
+  }
+}

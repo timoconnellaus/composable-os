@@ -23,7 +23,7 @@ import { extensionLabel } from "../extensions/label.ts";
 import { getObject } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
 import { defineOperation } from "../operation.ts";
-import { currentProduct } from "../product.ts";
+import { currentProduct, inProductWords } from "../product.ts";
 import { assertRecordedFrom } from "../staffing/pay.ts";
 import { recordedFromDeclaration } from "../staffing/rosterers.ts";
 import { rowUserId } from "../users.ts";
@@ -53,7 +53,7 @@ async function activeManifests(ctx: {
     .orderBy("id")
     .execute();
   return rows.map((row) => {
-    const manifest = jsonColumn(row.manifest) as ActiveManifest["manifest"];
+    const manifest = inProductWords(jsonColumn(row.manifest)) as ActiveManifest["manifest"];
     return { id: row.id, label: extensionLabel(manifest.label), manifest };
   });
 }

@@ -102,6 +102,9 @@ describe("default closed (criterion 1)", () => {
       // Stage 34 step 4 (ADR 0693): whether a promo code applies to a basket; one answer for
       // every reason it does not.
       "discount.check",
+      // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
+      "invoice.checkout",
+      "invoice.view",
       // Stage 44 step 2 (ADR 0642): a customer's own agreements and their live dependants'.
       "me.agreements.accept",
       "me.agreements.due",
@@ -164,6 +167,10 @@ describe("default closed (criterion 1)", () => {
       // Stage 35 step 6 (ADR 0736): the quote's customer accepts or declines it by its link.
       "quote.accept",
       "quote.decline",
+      // Stage 35 step 8 (ADR 1640): the quote read by its link, without an account.
+      "quote.view",
+      // Stage 100 (ADR 0402, amended 2026-12-22): the organisation's time zone alone, its day.
+      "settings.timezone",
       // Stage 37 step 1 (ADR 0680): whether a thing in stock can be bought, by its `show`.
       "stock.get",
       // Stage 32a (ADR 0485): a payer starts, reads, cancels and resumes their own
@@ -179,6 +186,8 @@ describe("default closed (criterion 1)", () => {
       "subscription.list",
       // Stage 32a step 4 (ADR 0491): a customer's own continuation offers.
       "subscription.offer.mine",
+      // ADR 1750: a payer reads their own paid periods and a failing payment.
+      "subscription.payments",
       "subscription.portal",
       "subscription.resume",
       "subscription.start",
@@ -201,6 +210,9 @@ describe("default closed (criterion 1)", () => {
       // Stage 34 step 4 (ADR 0693): a promo code checked against a basket, and put on or taken
       // off a guest's pending order by its token.
       "discount.check",
+      // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
+      "invoice.checkout",
+      "invoice.view",
       "media.play",
       "media.serve",
       "order.applyCode",
@@ -215,6 +227,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 35 step 6 (ADR 0736): a quote's link, without an account.
       "quote.accept",
       "quote.decline",
+      // Stage 35 step 8 (ADR 1640): the quote read by its link, without an account.
+      "quote.view",
       "stock.get",
       // Stage 32a (ADR 0485): a guest subscribes on the provider's page.
       "subscription.start",
@@ -529,6 +543,9 @@ describe("the closed handler context (ADR 0413)", () => {
       // submission, the Person and a destination as the host's own change.
       "intake.open",
       "intake.submit",
+      // Stage 35 step 8 (ADR 1640): an invoice read and paid by its link (or its quote's).
+      "invoice.checkout",
+      "invoice.view",
       // Stage 44 step 2 (ADR 0642): acceptances are core tables, not records: the host reads and
       // writes them for the caller's own Person and live dependants only.
       "me.agreements.accept",
@@ -592,6 +609,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // invoice written by the host (the bill-to read org-wide).
       "quote.accept",
       "quote.decline",
+      // Stage 35 step 8 (ADR 1640): the quote read by its link, without an account.
+      "quote.view",
       // Stage 83 step 4 (ADR 1032): a pairing and a screen's device row are core tables, read for
       // the request's own pairing cookie or credential only; a view's read is checked against
       // the installed packs' declarations.
@@ -601,6 +620,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // A picture of the library for a slide (issue #851), read org-wide as media.serve reads it.
       "screen.picture",
       "screen.select",
+      // Stage 100 (ADR 0402, amended 2026-12-22): one row of core_settings, the time zone.
+      "settings.timezone",
       // Stage 49 step 4 (ADR 0763): free times read open hours, time off and the time and room
       // claims, core tables, and answer only when someone is free.
       "staffing.free",
@@ -615,6 +636,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "subscription.coolingOff",
       "subscription.coolOff",
       "subscription.offer.mine",
+      // ADR 1750: a payer reads their own paid periods and a failing payment.
+      "subscription.payments",
       "subscription.portal",
       "subscription.resume",
       "subscription.start",

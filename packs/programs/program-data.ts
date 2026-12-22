@@ -91,7 +91,7 @@ const SET = z
         .max(10)
         .optional()
         .describe(
-          "Holds in the set when more than one: 3 reps with a 5 sec hold is seconds 5, holds 3",
+          "Holds in the set when more than one: 4 reps with a 6 sec hold is seconds 6, holds 4",
         ),
       load,
       percent,
@@ -144,7 +144,7 @@ const PRESCRIPTION = z.object({
     .max(300)
     .optional()
     .describe(
-      "The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link",
+      "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link",
     ),
   eachSide: z.boolean().optional().describe("Done on each side: 8 each side"),
   byRound: z
@@ -320,7 +320,7 @@ const BLOCK = z.object({
     .max(160)
     .optional()
     .describe(
-      "The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members",
+      "The rounds as written when they are more than a number (About 3-5 rounds, EMOM 10 min); shown to members",
     ),
   loading: z
     .string()
@@ -329,7 +329,7 @@ const BLOCK = z.object({
     .max(600)
     .optional()
     .describe(
-      "How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps",
+      "How the load or reps change across the rounds, shown to everyone: Wave loading: Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 4 reps",
     ),
   items: z.array(ITEM).min(1).max(12),
   notes: NOTES,

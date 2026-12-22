@@ -234,6 +234,11 @@ export interface Gatekeeper {
   ): Promise<void>;
   reject(context: ResourceContext, action: number): Promise<{ restart?: boolean } | undefined>;
   /**
+   * The books' ref an applied accounting write named (ADR 0882), or null: the host's accounting
+   * call records it at once and needs no second call to the books to find it.
+   */
+  appliedRef?(context: ResourceContext, action: number): Promise<string | null>;
+  /**
    * The `configure` methods that only read (a picker's lookups): the ones connection.configureRead
    * may call. Any other method saves something and goes through connection.configure, a write.
    * Name a method here only if it changes nothing and returns no secret.

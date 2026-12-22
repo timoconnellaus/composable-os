@@ -10,6 +10,7 @@ import { historyOf, listRead, MEMBER, progress, sessionGet } from "./data/progra
 const programs = createProgramsHooks(
   react,
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
+    "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "record.list": listRead,
     "x.programs.sessionGet": sessionGet,
     "x.programs.progress": progress,

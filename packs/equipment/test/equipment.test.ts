@@ -5,7 +5,7 @@
 // the same pack in the real host: the tag refused twice, the moves refused to everyone but their
 // tools, a coach's grant, and what the assistant may and may not do.
 import { createTestHost } from "@composable-os/sdk/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import extension from "../index.ts";
 
 const ITEM = "equipment.item";
@@ -33,6 +33,7 @@ function hostWith(
       "fieldOptions.list": () => ({
         items: [{ object: ITEM, field: "location", options: LOCATIONS }],
       }),
+      "settings.get": () => ({ timezone: "UTC" }),
       ...operations,
     },
   });
@@ -294,6 +295,80 @@ describe("item", () => {
     expect(out.faults.map((f) => f.id)).toEqual(["flt_1"]);
     // The test host keeps no created time: a fault without one is not said to be under warranty.
     expect(out.faults[0]?.underWarranty).toBe(false);
+  });
+});
+
+describe("warranty and dates in the business's own day", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A host whose organisation is in `timezone`, listing `faults` as record.list answers them. */
+  const hostIn = (timezone: string, faults: Record<string, unknown>[] = []) =>
+    hostWith({ [ITEM]: [treadmill({ warrantyUntil: "2026-06-30", notes: null })] }, undefined, {
+      "settings.get": () => ({ timezone }),
+      ...(faults.length ? { "record.list": () => ({ items: faults }) } : {}),
+    });
+  const fault = (id: string, createdAt: string) => ({
+    id,
+    title: null,
+    values: { item: "itm_1", description: "Belt slips", severity: "not_working" },
+    createdAt,
+  });
+  const warranties = async (host: ReturnType<typeof hostWith>["host"]) =>
+    (
+      await host.runTool<{ faults: { id: string; underWarranty: boolean }[] }>(
+        "item",
+        { itemId: "itm_1" },
+        { caller: COACH },
+      )
+    ).faults.map((f) => [f.id, f.underWarranty]);
+
+  it("a fault reported the morning after the warranty ended is not under warranty (east of UTC)", async () => {
+    // 08:00 on 1 July in Sydney is still 30 June in UTC; 23:30 on 30 June in Sydney is the last day.
+    const { host } = hostIn("Australia/Sydney", [
+      fault("flt_after", "2026-06-30T22:00:00.000Z"),
+      fault("flt_last_day", "2026-06-30T13:30:00.000Z"),
+    ]);
+    expect(await warranties(host)).toEqual([
+      ["flt_after", false],
+      ["flt_last_day", true],
+    ]);
+  });
+
+  it("a fault reported on the evening of the warranty's last day is under warranty (west of UTC)", async () => {
+    // 20:00 on 30 June in Los Angeles is already 1 July in UTC.
+    const { host } = hostIn("America/Los_Angeles", [
+      fault("flt_evening", "2026-07-01T03:00:00.000Z"),
+    ]);
+    expect(await warranties(host)).toEqual([["flt_evening", true]]);
+  });
+
+  it("a report says whether the item is under warranty on the business's day", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-06-30T22:00:00.000Z"));
+    const { host } = hostIn("Australia/Sydney");
+    const out = await host.runTool<{ underWarranty: boolean; message: string }>(
+      "reportFaultOnly",
+      { itemId: "itm_1", description: "Belt slips", severity: "not_working" },
+      { caller: COACH },
+    );
+    expect(out.underWarranty).toBe(false);
+    expect(out.message).toBe("Fault reported.");
+  });
+
+  it("retiring writes the business's date in the notes, not the date in UTC", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 09:00 on 23 December in Sydney.
+    vi.setSystemTime(new Date("2026-12-22T22:00:00.000Z"));
+    const { host } = hostIn("Australia/Sydney");
+    await host.runTool("retire", { itemId: "itm_1", reason: "Worn out" });
+    expect(rowOf(host, ITEM, "itm_1").notes).toBe("Retired 2026-12-23: Worn out");
+  });
+
+  it("falls back to UTC when the organisation has no timezone", async () => {
+    const { host } = hostIn("", [fault("flt_1", "2026-06-30T22:00:00.000Z")]);
+    expect(await warranties(host)).toEqual([["flt_1", true]]);
   });
 });
 
@@ -582,6 +657,25 @@ describe("triage", () => {
     expect(updates[1]?.input).toMatchObject({
       values: { state: "fixed", closedWhy: "New belt fitted by the supplier" },
     });
+  });
+});
+
+describe("triage: every close says why", () => {
+  it("refuses a close without why, also after an acknowledgement that left a note", async () => {
+    const { host } = hostWith({
+      [FAULT]: [{ id: "flt_1", item: "itm_1", description: "Belt", state: "reported" }],
+    });
+    await host.runTool("triage", {
+      faultId: "flt_1",
+      action: "acknowledge",
+      why: "Looking at it on Tuesday",
+    });
+    // The note is on the fault, so the host's rule (a close has closedWhy) is already met: the
+    // tool must still ask for this close's own why.
+    await expect(
+      host.runTool("triage", { faultId: "flt_1", action: "fixed" }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    expect(rowOf(host, FAULT, "flt_1").state).toBe("acknowledged");
   });
 });
 

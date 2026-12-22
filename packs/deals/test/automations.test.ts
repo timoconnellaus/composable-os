@@ -2,7 +2,7 @@
 // harness: declarations pass the contract check, and each run takes exactly its declared steps,
 // writes and notifications. apps/runner tests run them through the real Workflow and pipeline.
 import { createTestHost } from "@composable-os/sdk/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   FOLLOW_UP_PREFIX,
   ONBOARDING_TASKS,
@@ -116,6 +116,34 @@ describe("Won deal → onboarding", () => {
 });
 
 describe("Stalled deal follow-up", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("counts the 14 days back from the moment it runs, not from the local hour read as UTC", async () => {
+    // 08:00 in Sydney on 20 November is 21:00 UTC on the 19th. The period carries the local
+    // hour without its zone, so reading it as UTC put the cutoff 11 hours late and a deal
+    // quiet for 13 days and 19 hours got its follow-up early.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-19T21:00:00Z"));
+    const params: unknown[] = [];
+    const host = createTestHost(extension, {
+      ...seed(),
+      operations: {
+        "query.sql": (input) => {
+          params.push(input.params);
+          return { rows: [{ id: "deal_1", name: "Acme renewal 2027", owner: "usr_sarah" }] };
+        },
+      },
+    });
+    const run = await host.runAutomation("stalledDeal", { period: "2026-11-20T08:00" });
+    expect(run.error).toBeNull();
+    expect(params).toEqual([["2026-11-05T21:00:00.000Z"]]);
+    // The task is still due on the business's own day.
+    const tasks = [...(host.records.get("task")?.values() ?? [])];
+    expect(tasks.map((t) => t.dueAt)).toEqual(["2026-11-20"]);
+  });
+
   it("creates one follow-up task per stalled deal, for its owner, from one indexed query", async () => {
     const queries: unknown[] = [];
     const host = createTestHost(extension, {
@@ -132,15 +160,15 @@ describe("Stalled deal follow-up", () => {
         },
       },
     });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-05T08:00:00Z"));
     const run = await host.runAutomation("stalledDeal", { period: "2026-11-05T08:00" });
     expect(run.error).toBeNull();
     expect(run.undeclared).toEqual([]);
     expect(queries).toEqual([
       {
         sql: STALLED_SQL,
-        params: [
-          new Date(Date.parse("2026-11-05T08:00") - STALLED_DAYS * 86_400_000).toISOString(),
-        ],
+        params: [new Date(Date.now() - STALLED_DAYS * 86_400_000).toISOString()],
         maxRows: STALLED_BATCH,
       },
     ]);

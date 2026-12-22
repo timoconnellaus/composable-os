@@ -174,3 +174,9 @@ The owner settled what this ADR left for later, recorded in ADR
   second domain (trades) justifies.
 - Decision 5 ("wording is configuration ... set per client") was superseded on 2026-12-01 by ADR
   1002: words are the product's.
+
+## Note, 2026-12-22 (stage 78 step 10, ADR 1400)
+
+Decision 5's wording, as the product's (ADR 1002), is built as a glossary: the platform names the
+terms, a product gives its words for them, and a label refers to a term
+([ADR 1400](1400-a-products-own-words.md)). The packs' own labels are not moved to terms yet.

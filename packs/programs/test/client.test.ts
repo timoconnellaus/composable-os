@@ -22,6 +22,7 @@ import {
   pastSessionsOf,
   pastSessionTitle,
   pathOf,
+  phasePublishedHolders,
   plannedSets,
   SESSION,
   sessionSets,
@@ -418,5 +419,32 @@ describe("writing past days and logged sets", () => {
       "10 reps @ 20 kg, then 2 × 8 reps @ 20 kg",
     );
     expect(describeDoneSets([amount(12, null, null)])).toBe("12 reps");
+  });
+});
+
+describe("a phase delete refused for published programs (ADR 1340, the builder's review)", () => {
+  it("names the programs to publish again and those still running, at the depth the client keeps", () => {
+    const refusal = Object.assign(new Error("refused"), {
+      code: "extension_error",
+      details: {
+        code: "invalid_input",
+        details: {
+          reason: "published",
+          publishAgain: [{ programId: "rec_a", title: "Strength" }],
+          running: [{ programId: "rec_b", title: null }],
+        },
+      },
+    });
+    expect(phasePublishedHolders(refusal)).toEqual({
+      publishAgain: ["Strength"],
+      running: [null],
+    });
+  });
+
+  it("is null for any other refusal", () => {
+    expect(phasePublishedHolders(new Error("x"))).toBeNull();
+    expect(
+      phasePublishedHolders(Object.assign(new Error("x"), { details: { reason: "in_use" } })),
+    ).toBeNull();
   });
 });

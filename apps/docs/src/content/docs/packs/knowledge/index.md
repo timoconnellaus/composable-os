@@ -108,7 +108,8 @@ as its set-up list). Where they sit is the client's preset's (the gym's Team, an
 4. **See who has read it.** Those who manage open `readStatus`: per procedure, who must read it,
    who confirmed it and when, who has not and since when; or every procedure's counts.
 5. **Review it.** On its next review date the `reviewDue` automation tells its owner, or the
-   admins when it has none, to check it is still right; publishing it again starts a new period.
+   admins when it has none or its owner's account has been deactivated, to check it is still
+   right; publishing it again starts a new period.
 6. **Answer customers.** Staff write a help page in a topic (or the assistant drafts one with
    `draftHelpPage`) and a person publishes it; the site reads it by address, lists a topic's pages,
    and searches as the visitor types. `helpTopics` lists the topics for the help centre's menu.

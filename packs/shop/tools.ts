@@ -518,7 +518,7 @@ export const deliveryOptions = defineTool({
   description:
     "The ways an online order can reach its buyer, for a checkout's choice: each active post " +
     "option (its price, free over an amount, the countries it posts to) and each collect option " +
-    "(where to collect). Take it now is for buying at the gym, not here. Prices are in the major " +
+    "(where to collect). An option with no price yet is not offered. Take it now is for buying at the gym, not here. Prices are in the major " +
     "unit of `currency`, shown as set: order.quote prices the order with the option chosen, and " +
     "the host refuses an option that is off or does not post to the address. Read-only.",
   input: z.object({}),
@@ -540,9 +540,12 @@ export const deliveryOptions = defineTool({
       sort: { field: "price", direction: "asc" },
       limit: 50,
     });
+    // An option turned on before its price was set cannot be chosen: the host refuses a line
+    // with no price (`no_price`). It is left out, not offered as free.
+    const priced = page.items.filter((option) => num(option.values.price) !== null);
     return {
       currency: page.currency ?? null,
-      options: page.items.map((option) => {
+      options: priced.map((option) => {
         const v = option.values;
         const listed = (text(v.countries) ?? "").split(/[\s,]+/).filter(Boolean);
         return {
