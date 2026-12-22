@@ -29,7 +29,7 @@ import {
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldDescription, FieldError, FieldLabel, FieldNeed } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
   Select,
@@ -200,10 +200,8 @@ export function ChangeUsualHours({
                 />
               </Field>
             </div>
-            <Field className="gap-1">
-              <FieldLabel htmlFor={`${id}-break-${row.id}`}>
-                Unpaid break <FieldNeed need="optional" />
-              </FieldLabel>
+            <Field className="gap-1" need="optional">
+              <FieldLabel htmlFor={`${id}-break-${row.id}`}>Unpaid break</FieldLabel>
               <Input
                 id={`${id}-break-${row.id}`}
                 type="number"
@@ -258,10 +256,8 @@ export function ChangeUsualHours({
           <fieldset className="grid gap-2">
             <legend className="text-sm font-medium">Days not worked</legend>
             {idle.map((day) => (
-              <Field key={day} className="gap-1">
-                <FieldLabel htmlFor={`${id}-why-${day}`}>
-                  {weekdayName(day)} <FieldNeed need="optional" />
-                </FieldLabel>
+              <Field key={day} className="gap-1" need="optional">
+                <FieldLabel htmlFor={`${id}-why-${day}`}>{weekdayName(day)}</FieldLabel>
                 <Select
                   value={reasons[day] ?? ""}
                   onValueChange={(value: string) =>
@@ -474,10 +470,8 @@ export function AddException({
           </Field>
         </div>
         {missing.time ? <FieldError>{missing.time}</FieldError> : null}
-        <Field className="gap-1">
-          <FieldLabel htmlFor={`${id}-break`}>
-            Unpaid break <FieldNeed need="optional" />
-          </FieldLabel>
+        <Field className="gap-1" need="optional">
+          <FieldLabel htmlFor={`${id}-break`}>Unpaid break</FieldLabel>
           <Input
             id={`${id}-break`}
             type="number"
