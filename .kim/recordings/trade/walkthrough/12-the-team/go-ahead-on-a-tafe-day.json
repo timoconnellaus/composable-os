@@ -1,6 +1,6 @@
 {
-  "name": "An exception on a TAFE day is refused",
-  "description": "Giving Liam hours on a Thursday is refused because he is at TAFE.",
+  "name": "Go ahead on a TAFE day",
+  "description": "Giving Liam hours on a Thursday warns that he is usually at TAFE; the office goes ahead, for that Thursday only, and Liam is told.",
   "before": [
     {
       "click": "css:[data-jump=\"tafe\"]"
@@ -8,21 +8,25 @@
   ],
   "steps": [
     {
-      "wait": 6500
+      "wait": 7000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 7000
     }
   ],
   "video": {
-    "seconds": 9.7,
+    "seconds": 18.2,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-22T05:30:57.861Z",
-    "flow": "cbe1bb6ae6b0fdad88c6a19c8fb9ad246a8dab5e9785a72e1584ffbd80915360",
+    "recordedAt": "2026-12-22T05:55:39.045Z",
+    "flow": "a73c73959c2b1a0ed1ef9739f0a50fd42aa28ce27b90bd9f95b0660277b043a6",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/12-the-team.html": "36807e34fa36849230e6792c0c0785d148500e6fa0038db977caaf5447baaabc"
+      "mockups/trade/walkthrough/12-the-team.html": "fa8da96830c6ea753fcbfed87fec2b3556331622ae18ea263529b37ff82b88cb"
     }
   }
 }

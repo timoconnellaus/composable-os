@@ -844,7 +844,8 @@ export const flows = [
         ],
         links: [["Close", "hours"]],
       },
-      { id: "tafe", name: "Refused: Liam is at TAFE that day", src: "roster/refused-liam-is-at-tafe-that-day", links: [["Cancel", "hours"], ["Close", "hours"]] },
+      { id: "tafe", name: "A warning: Liam is usually at TAFE that day", src: "roster/refused-liam-is-at-tafe-that-day", dom: [d.tafeWarning], links: [["Add anyway and tell Liam", "tafeadded"], ["Cancel", "hours"], ["Close", "hours"]] },
+      { id: "tafeadded", name: "Liam's Thursday added, for this week only", src: "roster/shift-added-with-undo", dom: [d.tafeDayAdded], links: [["Undo", "tafe"]] },
       { id: "time", name: "Timesheets", src: "time/timesheets", links: [["Priya Shah", "timesheet"], ["Time off", "timeoff"], ["Hours", "hours"]] },
       { id: "timesheet", name: "A timesheet, open", src: "time/a-timesheet-open", links: [["Approve 44 h", "approved"], ["Close", "time"]] },
       { id: "approved", name: "Timesheet approved, with undo", src: "time/timesheet-approved-with-undo", links: [["Undo", "timesheet"], ["Time off", "timeoff"]] },
@@ -879,10 +880,10 @@ export const flows = [
         steps: [{ wait: 4500 }, { go: "Dale Nguyen", pause: 5500 }, { go: "Approve", pause: 4000 }],
       },
       {
-        name: "An exception on a TAFE day is refused",
-        description: "Giving Liam hours on a Thursday is refused because he is at TAFE.",
+        name: "Go ahead on a TAFE day",
+        description: "Giving Liam hours on a Thursday warns that he is usually at TAFE; the office goes ahead, for that Thursday only, and Liam is told.",
         start: "tafe",
-        steps: [{ wait: 6500 }],
+        steps: [{ wait: 7000 }, { go: "Add anyway and tell Liam", pause: 7000 }],
       },
     ],
   },
@@ -975,14 +976,14 @@ export const flows = [
           {
             head: "Customer",
             rows: [
-              { o: "First name", need: "required", t: "Nick", plain: true },
-              { o: "Last name", need: "optional", t: "Papas", plain: true },
-              { o: "Mobile", need: "required", t: "0433 555 190", plain: true },
-              { o: "Address", need: "required", t: "14 Albion Street, Annandale", plain: true },
+              { o: "First name", need: "required", input: true },
+              { o: "Last name", need: "optional", input: true },
+              { o: "Mobile", need: "required", input: true },
+              { o: "Address", need: "required", input: true },
             ],
           },
-          { head: "The work", rows: [{ o: "The work", need: "required", t: "Two power points dead in the kitchen", plain: true }, { o: "Type of work", need: "required", t: "Fault finding", chev: true }] },
-          { head: "Price", rows: [{ t: "Call-out, then by the hour", s: ["$120.00, then $115.00 an hour"], tick: true }, { t: "Fixed price", s: ["One price, agreed before the visit"] }, { t: "Quote first", s: ["The customer accepts it before work starts"] }] },
+          { head: "The work", rows: [{ o: "The work", need: "required", input: true }, { o: "Type of work", need: "required", pick: "Fault finding" }] },
+          { head: "Price", rows: [{ t: "Call-out, then by the hour", s: ["$120.00, then $115.00 an hour"], choose: true }, { t: "Fixed price", s: ["One price, agreed before the visit"], choose: true }, { t: "Quote first", s: ["The customer accepts it before work starts"], choose: true }] },
         ],
         primary: "Add job",
       }),
@@ -1026,36 +1027,102 @@ export const flows = [
         ],
         primary: "Finish and invoice",
       }),
-      ph("quote", "A quote written on site", [["Send quote to Nick", "accepted"], ["\u2039 14 Albion Street", "onsite"]], {
-        back: "14 Albion Street",
-        over: "Quote Q-0092 \u00b7 valid until 8 January 2027",
-        title: "Add a safety switch",
-        sub: "Nick Papas \u00b7 the kitchen circuit has none",
-        sections: [
-          { head: "The work", count: 2, rows: [{ t: "Safety switch, kitchen circuit", s: ["1 at $95.00"], right: "$95.00", plain: true }, { t: "Labour", s: ["30 minutes at $115.00 an hour"], right: "$57.50", plain: true }, { t: "Add a line", chev: true }] },
-          { rows: [{ t: "Subtotal", right: "$152.50", plain: true }, { t: "GST 10%", right: "$15.25", plain: true }, { t: "Total, including GST", right: "$167.75", plain: true, bold: true }] },
-          { head: "Deposit", rows: [{ t: "No deposit", s: ["Your usual is 10%. This work is done today."], chev: true }] },
-        ],
-        primary: "Send quote to Nick",
-      }),
+      ...(() => {
+        const LINES = [
+          ["Safety switch, kitchen circuit", "1 at $95.00", "$95.00"],
+          ["Labour", "30 minutes at $115.00 an hour", "$57.50"],
+          ["Power point cover", "1 at $18.00", "$18.00"],
+        ];
+        const SUMS = [["$0.00", "$0.00", "$0.00"], ["$95.00", "$9.50", "$104.50"], ["$152.50", "$15.25", "$167.75"], ["$170.50", "$17.05", "$187.55"]];
+        const DEPOSIT = ["", "$10.45", "$16.78", "$18.76"];
+        const quote = (id, name, n, links, extra = {}) =>
+          ph(id, name, [...links, ["\u2039 14 Albion Street", "onsite"]], {
+            back: "14 Albion Street",
+            over: "Quote Q-0092 \u00b7 valid until 8 January 2027",
+            title: n ? "Add a safety switch" : "New quote",
+            sub: n ? "Nick Papas \u00b7 the kitchen circuit has none" : "Nick Papas \u00b7 14 Albion Street, Annandale",
+            sections: [
+              ...(n ? [] : [{ rows: [{ o: "What the quote is for", need: "required", input: true }] }]),
+              { head: "The work", count: n, rows: [...LINES.slice(0, n).map(([t, x, right]) => ({ t, s: [x], right, plain: true })), { t: "Add a line", chev: true }] },
+              { rows: [{ t: "Subtotal", right: SUMS[n][0], plain: true }, { t: "GST 10%", right: SUMS[n][1], plain: true }, { t: "Total, including GST", right: SUMS[n][2], plain: true, bold: true }] },
+              { head: "Deposit", rows: [extra.none ? { t: "No deposit", s: ["Your usual is 10%. This work is done today."], chev: true } : { t: "Deposit 10%", s: [n ? `${DEPOSIT[n]} when Nick accepts. Your usual.` : "Your usual"], chev: true }] },
+            ],
+            primary: "Send quote to Nick",
+          });
+        const list = (id, n, to) =>
+          ph(id, "Add a line from the price list", [[LINES[n][0] === "Labour" ? "Labour, 30 minutes" : LINES[n][0], to], ["\u2039 Quote", `quote${n || ""}`]], {
+            back: "Quote",
+            title: "Add a line",
+            sub: "Your price list",
+            sections: [
+              {
+                head: "Often used for fault finding",
+                rows: [
+                  { t: "Safety switch, kitchen circuit", s: ["$95.00 each"], ...(n > 0 ? { tick: true } : { chev: true }) },
+                  { t: "Labour, 30 minutes", s: ["$57.50, at $115.00 an hour"], ...(n > 1 ? { tick: true } : { chev: true }) },
+                  { t: "Power point cover", s: ["$18.00 each"], chev: true },
+                  { t: "Double power point", s: ["$24.00 each"], chev: true },
+                  { t: "Smoke alarm, hard wired", s: ["$85.00 each"], chev: true },
+                ],
+              },
+              { rows: [{ t: "Search the price list", chev: true }, { t: "Something not on the list", s: ["Type it in with its price"], chev: true }] },
+            ],
+          });
+        return [
+          quote("quote", "A new quote, empty", 0, [["Add a line", "list1"]]),
+          list("list1", 0, "quote1"),
+          quote("quote1", "The quote with one line", 1, [["Add a line", "list2"]]),
+          list("list2", 1, "quote2"),
+          quote("quote2", "The quote with two lines", 2, [["Add a line", "list3"]]),
+          list("list3", 2, "quote3"),
+          quote("quote3", "The quote with three lines, and your usual deposit", 3, [["Deposit 10%", "deposit"]]),
+          ph("deposit", "The deposit for this quote", [["No deposit", "quote4"], ["\u2039 Quote", "quote3"]], {
+            back: "Quote",
+            title: "Deposit",
+            sub: "For this quote only",
+            sections: [{ rows: [{ t: "10%", s: ["Your usual \u00b7 $18.76"], tick: true }, { t: "Another per cent", chev: true }, { t: "A fixed amount", chev: true }, { t: "No deposit", s: ["The work is done today"] }] }],
+          }),
+          quote("quote4", "The quote ready to send, with no deposit", 3, [["Send quote to Nick", "sent"]], { none: true }),
+          ph("sent", "The quote sent, waiting for the customer", [["See what Nick sees", "nick"]], {
+            back: "Today",
+            over: "Started 2:10 pm \u00b7 call-out, then by the hour",
+            title: "14 Albion Street, Annandale",
+            sub: "Nick Papas \u00b7 Two power points dead in the kitchen",
+            done: ["Quote sent to Nick, $187.55", "2:38 pm by text. Waiting for him to accept."],
+            sections: [{ rows: [{ t: "See what Nick sees", s: ["The page the link in the text opens"], chev: true }, { t: "Nick said yes in person", s: ["Record it yourself"], chev: true }] }],
+          }),
+          ph("nick", "What the customer sees on their own phone (the page the link opens)", [["Accept quote", "accepted"]], {
+            over: "Brightside Electrical \u00b7 quote Q-0092",
+            title: "Add a safety switch",
+            sub: "For Nick Papas \u00b7 14 Albion Street, Annandale",
+            sections: [
+              { rows: LINES.map(([t, x, right]) => ({ t, s: [x], right, plain: true })) },
+              { rows: [{ t: "Subtotal", right: "$170.50", plain: true }, { t: "GST 10%", right: "$17.05", plain: true }, { t: "Total, including GST", right: "$187.55", plain: true, bold: true }] },
+            ],
+            note: "No deposit. Valid until 8 January 2027.",
+            primary: "Accept quote",
+          }),
+        ];
+      })(),
       ph("accepted", "The quote accepted, and the work added to the job", [["Finish and invoice", "invoice"]], {
         back: "Today",
         over: "Started 2:10 pm \u00b7 call-out, then by the hour",
         title: "14 Albion Street, Annandale",
         sub: "Nick Papas \u00b7 Two power points dead in the kitchen",
-        done: ["Nick accepted the quote, $167.75", "2:41 pm, by the link in the text"],
+        done: ["Nick accepted the quote, $187.55", "2:41 pm, by the link in the text"],
         sections: [
           {
             head: "Done so far",
-            count: 5,
+            count: 6,
             rows: [
               { t: "Call-out and first half hour", right: "$120.00", plain: true },
               { t: "Labour", s: ["1 hour at $115.00 an hour"], right: "$115.00", plain: true },
               { t: "Double power point", s: ["2 at $24.00"], right: "$48.00", plain: true },
               { t: "Safety switch, kitchen circuit", s: ["Quote Q-0092"], right: "$95.00", plain: true },
               { t: "Labour", s: ["30 minutes, quote Q-0092"], right: "$57.50", plain: true },
+              { t: "Power point cover", s: ["Quote Q-0092"], right: "$18.00", plain: true },
             ],
-            foot: "$435.50 before GST",
+            foot: "$453.50 before GST",
           },
           { rows: [{ t: "Add labour or a part", chev: true }, { t: "Photos", s: ["4 taken"], chev: true }] },
         ],
@@ -1064,7 +1131,7 @@ export const flows = [
       ph("invoice", "The invoice, made from the job", [["Send invoice and get paid", "pay"], ["\u2039 14 Albion Street", "accepted"]], {
         back: "14 Albion Street",
         over: "Tax invoice INV-0318 \u00b7 9 December 2026",
-        title: "$479.05",
+        title: "$498.85",
         sub: "Nick Papas \u00b7 14 Albion Street, Annandale",
         sections: [
           {
@@ -1073,9 +1140,10 @@ export const flows = [
               { t: "Labour", s: ["1 hour 30 minutes at $115.00 an hour"], right: "$172.50", plain: true },
               { t: "Double power point", s: ["2 at $24.00"], right: "$48.00", plain: true },
               { t: "Safety switch, kitchen circuit", s: ["1 at $95.00"], right: "$95.00", plain: true },
+              { t: "Power point cover", s: ["1 at $18.00"], right: "$18.00", plain: true },
             ],
           },
-          { rows: [{ t: "Subtotal", right: "$435.50", plain: true }, { t: "GST 10%", right: "$43.55", plain: true }, { t: "Total, including GST", right: "$479.05", plain: true, bold: true }] },
+          { rows: [{ t: "Subtotal", right: "$453.50", plain: true }, { t: "GST 10%", right: "$45.35", plain: true }, { t: "Total, including GST", right: "$498.85", plain: true, bold: true }] },
           { head: "Goes to", rows: [{ t: "Nick Papas", s: ["Text to 0433 555 190, with a link to pay"], plain: true }] },
         ],
         secondary: "Change the invoice",
@@ -1084,7 +1152,7 @@ export const flows = [
       ph("pay", "Get paid: the ways", [["Card on this phone", "tap"], ["\u2039 Invoice", "invoice"]], {
         back: "Invoice",
         over: "INV-0318 \u00b7 sent to Nick 3:02 pm",
-        title: "Get paid $479.05",
+        title: "Get paid $498.85",
         sub: "Nick Papas",
         sections: [
           { rows: [{ t: "Card on this phone", s: ["Nick taps a card or phone on yours"], chev: true }, { t: "Nick pays by the link", s: ["Already in the text. You are told when it is paid."], chev: true }, { t: "Cash", s: ["Record what you were given"], chev: true }, { t: "Bank transfer", s: ["Your account details are on the invoice"], chev: true }] },
@@ -1093,13 +1161,13 @@ export const flows = [
       }),
       ph("tap", "A card held to the phone (a stand-in for the phone's own card screen)", [["Card read (stand-in)", "paid"]], {
         back: "Get paid",
-        title: "$479.05",
+        title: "$498.85",
         sub: "Hold the card near the top of this phone",
         sections: [{ rows: [{ t: "Card read (stand-in)", s: ["The phone's own card screen shows here"], plain: true }] }],
       }),
       ph("paid", "Paid, and what is left to do", [["Back to today", "end"]], {
         over: "INV-0318",
-        title: "Paid $479.05",
+        title: "Paid $498.85",
         sub: "Card, 3:05 pm \u00b7 receipt texted to Nick",
         sections: [
           { head: "Still to do", count: 1, rows: [{ t: "Certificate of compliance", s: ["For the safety switch. Send to Nick and lodge it."], chev: true }] },
@@ -1112,7 +1180,7 @@ export const flows = [
         title: "3 jobs done",
         sub: "Brightside Electrical",
         sections: [
-          { head: "Paid today", count: 1, rows: [{ t: "$479.05", s: ["Nick Papas, by card"], chev: true }] },
+          { head: "Paid today", count: 1, rows: [{ t: "$498.85", s: ["Nick Papas, by card"], chev: true }] },
           { head: "Owed to you", count: 3, rows: [{ t: "$1,541.00", s: ["3 invoices, the oldest due Fri 11 Dec"], chev: true }] },
           { head: "Still to do", count: 1, rows: [{ t: "Certificate of compliance", s: ["Nick Papas \u00b7 safety switch"], chev: true }] },
           { head: "Tomorrow", count: 2, rows: [{ t: "Safety switch test and tag", s: ["Helen Zhao \u00b7 6/12 Cavendish Street, Stanmore", "7 to 9 am"], chev: true }, { t: "Switchboard upgrade", s: ["Priya Nair \u00b7 waiting on the quote"], chev: true }] },
@@ -1123,16 +1191,31 @@ export const flows = [
     recordings: [
       {
         name: "One person: a call becomes a booked job",
-        description: "Mel, an electrician working alone, takes a call, types the job into the phone, picks call-out and hourly, books it into the afternoon and texts the customer.",
+        description: "Mel, an electrician working alone, takes a call, opens an empty New job form and fills it in field by field, picks call-out and hourly, books it into the afternoon and texts the customer.",
         size: "phone",
-        steps: [{ wait: 4000 }, { go: "New job", pause: 5000 }, { press: "PageDown", pause: 4000 }, { go: "Add job", pause: 6000 }, { go: "Book and text Nick", pause: 6000 }],
+        steps: [{ wait: 4000 }, { go: "New job", pause: 3500 }, { type: "Nick", into: 'css:input[aria-label="First name"]', pause: 1300 }, { type: "Papas", into: 'css:input[aria-label="Last name"]', pause: 1300 }, { type: "0433 555 190", into: 'css:input[aria-label="Mobile"]', pause: 1300 }, { type: "14 Albion Street, Annandale", into: 'css:input[aria-label="Address"]', pause: 1300 }, { type: "Two power points dead in the kitchen", into: 'css:input[aria-label="The work"]', pause: 1500 }, { click: 'css:[data-pick="Type of work"]', pause: 2500 }, { click: 'css:[data-choose="Call-out, then by the hour"]', pause: 4000 }, { go: "Add job", pause: 6000 }, { go: "Book and text Nick", pause: 6000 }],
       },
       {
         name: "One person: quote on site",
-        description: "On the job, the customer asks for a safety switch: Mel writes a quote on the phone, sends it, and the accepted work joins the job.",
+        description: "On the job, the customer asks for a safety switch: Mel starts an empty quote, adds three lines from her price list one at a time as the total adds up, takes the deposit off, sends it, the customer accepts on their own phone, and the work joins the job.",
         size: "phone",
         start: "onsite",
-        steps: [{ wait: 5000 }, { go: "Quote for more work", pause: 6000 }, { go: "Send quote to Nick", pause: 7000 }],
+        steps: [
+          { wait: 4000 },
+          { go: "Quote for more work", pause: 3500 },
+          { type: "Add a safety switch", into: 'css:input[aria-label="What the quote is for"]', pause: 2000 },
+          { go: "Add a line", pause: 3000 },
+          { go: "Safety switch, kitchen circuit", pause: 4000 },
+          { go: "Add a line", pause: 2500 },
+          { go: "Labour, 30 minutes", pause: 4000 },
+          { go: "Add a line", pause: 2500 },
+          { go: "Power point cover", pause: 4500 },
+          { go: "Deposit 10%", pause: 3500 },
+          { go: "No deposit", pause: 4000 },
+          { go: "Send quote to Nick", pause: 4500 },
+          { go: "See what Nick sees", pause: 5000 },
+          { go: "Accept quote", pause: 7000 },
+        ],
       },
       {
         name: "One person: invoice and get paid",

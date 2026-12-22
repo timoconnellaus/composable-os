@@ -1056,6 +1056,11 @@ export function phoneScreen(spec) {
       .map((r, i) => {
         const right = r.right ? `<span style="${s.rowTitle};font-size:${r.big ? "17px" : "17px"};white-space:nowrap">${esc(r.right)}</span>` : r.tick ? `<span style="${s.rowTitle}">\u2713</span>` : r.chev ? chevron : "";
         const over = r.o ? `<span style="${s.rowSub}">${esc(r.o)}${r.need ? ` <span style="opacity:.8">\u00b7 ${esc(r.need)}</span>` : ""}</span>` : "";
+        // A form that starts empty, for a recording that fills it in: `input` is a field to type in,
+        // `pick` a row that takes its answer when pressed, `choose` one of a set where the pressed one is ticked.
+        if (r.input) return `<label style="${s.row};${i ? s.line : ""};display:flex;flex-direction:column;gap:2px;cursor:text">${over}<input aria-label="${esc(r.o)}" autocomplete="off" value="" style="all:unset;${s.rowTitle};width:100%;min-height:22px"></label>`;
+        if (r.pick) return `<div role="button" data-pick="${esc(r.o)}" onclick="var v=this.querySelector('[data-value]');v.textContent=this.dataset.answer;v.style.opacity=1;this.parentElement.parentElement.scrollTo({top:99999,behavior:'smooth'})" data-answer="${esc(r.pick)}" style="${s.row};${i ? s.line : ""};display:flex;align-items:center;gap:12px;cursor:pointer"><span style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0">${over}<span data-value style="${s.rowTitle};opacity:.45">Choose</span></span>${chevron}</div>`;
+        if (r.choose) return `<div role="button" data-choose="${esc(r.t)}" onclick="for(const t of this.parentElement.querySelectorAll('[data-tick]'))t.style.visibility='hidden';this.querySelector('[data-tick]').style.visibility='visible'" style="${s.row};${i ? s.line : ""};display:flex;align-items:center;gap:12px;cursor:pointer"><span style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0"><span style="${s.rowTitle}">${esc(r.t)}</span>${(r.s ?? []).map((x) => `<span style="${s.rowSub}">${esc(x)}</span>`).join("")}</span><span data-tick style="${s.rowTitle};visibility:hidden">\u2713</span></div>`;
         return `<div role="${r.plain ? "group" : "button"}" style="${s.row};${i ? s.line : ""};display:flex;align-items:center;gap:12px;${r.plain ? "" : "cursor:pointer"}"><span style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0">${over}<span style="${s.rowTitle};${r.bold ? "font-weight:700" : ""}">${esc(r.t)}</span>${(r.s ?? []).map((x) => `<span style="${s.rowSub}">${esc(x)}</span>`).join("")}${r.red ? `<span style="${s.rowSub};color:var(--destructive);font-weight:600">${esc(r.red)}</span>` : ""}</span>${right}</div>`;
       })
       .join("");
@@ -1272,4 +1277,42 @@ export function accountsByKind() {
     if (badge) badge.textContent = "4";
   }
   for (const c of document.querySelectorAll("[data-slot=page-count]")) c.textContent = "5";
+}
+
+// A training day is a warning the office can go past, for that day only (the owner, 2026-12-22).
+// Drawn from the refusal sheet: the red error becomes a plain warning and the button works.
+export function tafeWarning() {
+  const sheet = document.querySelector("[data-slot=item-sheet]");
+  for (const e of sheet.querySelectorAll("[aria-invalid]")) e.removeAttribute("aria-invalid");
+  const err = sheet.querySelector("[data-slot=field-error]");
+  err.textContent = "Liam is usually at TAFE on Thursdays. Going ahead changes this Thursday only.";
+  err.className = err.className.replace("text-destructive", "text-foreground").replace("font-normal", "font-medium");
+  const button = [...sheet.querySelectorAll("button")].find((b) => H.norm(b.textContent) === "Choose another day");
+  button.removeAttribute("disabled");
+  H.put("Choose another day", "Add anyway and tell Liam", button);
+}
+
+// The week after Liam's Thursday is added: his TAFE cell becomes that day's hours.
+export function tafeDayAdded() {
+  const isCell = (e) => /\brounded-sm\b/.test(e.className) && /\bpx-2\b/.test(e.className) && /\bborder\b/.test(e.className);
+  for (const tafe of [...document.querySelectorAll("div")].filter((e) => isCell(e) && H.norm(e.textContent) === "At TAFEAll day")) {
+    const col = tafe.parentElement.parentElement;
+    const model = col.previousElementSibling && [...col.previousElementSibling.querySelectorAll("div")].find(isCell);
+    if (!model) continue;
+    const cell = model.cloneNode(true);
+    const last = cell.lastElementChild;
+    last.textContent = "8 h · this week only";
+    last.className = last.className.replace("text-muted-foreground", "text-foreground font-medium");
+    tafe.replaceWith(cell);
+  }
+  for (const t of H.texts(document.body)) {
+    const v = H.norm(t.nodeValue);
+    if (v.startsWith("Apprentice · usually") && v.endsWith("32 h this week")) t.nodeValue = v.replace("32 h this week", "40 h this week");
+    if (v === "Exception added for Pat Marsh") t.nodeValue = "Exception added for Liam Kelly";
+    if (v === "Fri 11 Dec, 7:30 to 11:30 am. Pat is told.") t.nodeValue = "Thu 10 Dec, 7 am to 3:30 pm. Liam is told.";
+  }
+  for (const day of H.all("Thu 10 Dec")) {
+    const sum = day.nextElementSibling;
+    if (sum && /^\d people, \d+ h$/.test(H.norm(sum.textContent))) sum.textContent = "6 people, 48 h";
+  }
 }

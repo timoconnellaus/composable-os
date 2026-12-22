@@ -227,7 +227,7 @@ judgement except where the table above gives a source for the choice existing at
 | 9 | Stock in the office | Office | Find a part across the warehouse and vans · Restock a van · Ask for more than a van has · Check a stocktake difference |
 | 10 | Stock in the van | Crew | Receive parts into the van · Send parts to another van · Ask the warehouse for parts |
 | 11 | The storeperson's phone | Storeperson | Load a van from the warehouse · Receive a delivery · Count a van · The warehouse's stock on the phone |
-| 12 | The team: usual hours, timesheets, time off | Office | Usual hours for the week · Add an exception · Approve a timesheet · Approve time off · An exception on a TAFE day is refused |
+| 12 | The team: usual hours, timesheets, time off | Office | Usual hours for the week · Add an exception · Approve a timesheet · Approve time off · Go ahead on a TAFE day |
 | 13 | Properties and the settings pages | Office | A property and its repeat fault · Jobs settings · Agencies and builders in one list · An electrician with no agency work · Stock settings · Team settings |
 | 14 | A one-person business on the phone | Owner, alone | One person: a call becomes a booked job · One person: quote on site · One person: invoice and get paid |
 
@@ -1111,7 +1111,7 @@ person, not to a job title, so the owner or the office can have them beside thei
 
 Click-through: `.kim/mockups/trade/walkthrough/12-the-team.html`
 
-Recordings: **Usual hours for the week** · **Add an exception** · **Approve a timesheet** · **Approve time off** · **An exception on a TAFE day is refused**
+Recordings: **Usual hours for the week** · **Add an exception** · **Approve a timesheet** · **Approve time off** · **Go ahead on a TAFE day**
 
 **Redrawn 22 Dec** (the owner, choice 10): each person has usual hours, and a day that differs is
 an exception. The menu says "Hours" where it said "Roster". These were the Rostering pack's
@@ -1126,8 +1126,9 @@ screens, built for a gym that fills shifts; a trade crew works the same hours ev
 - **A day not worked** is time off, not an exception. Time off already has its own list, sends the
   day's visits back to be arranged, and has kinds (annual leave, sick, TAFE). One place for a day
   off keeps the two from disagreeing. (My decision; it was not put to the owner.)
-- **A training day** (Liam's Thursdays at TAFE) is part of usual hours, and hours cannot be given
-  on it.
+- **A training day** (Liam's Thursdays at TAFE) is part of usual hours. Giving hours on it warns,
+  and the office can go ahead for that day only (the owner, 22 Dec: "if Liam said he's not going
+  to TAFE that day, then they would want to be able to force it through").
 - Nothing is offered, taken or made ahead, so Team settings loses those two sentences.
 - A business that runs on-call or shift work can still turn the roster on. That is a setting, off
   by default, and is not drawn.
@@ -1158,8 +1159,14 @@ screens, built for a gym that fills shifts; a trade crew works the same hours ev
 **One day, open** (`roster/a-shift-open`, redrawn)
 - The hours, "as usual" or not, the break, and the visits booked that day. Buttons: "Add an exception" and the person's usual hours.
 
-**Refused: Liam is at TAFE that day** (`roster/refused-liam-is-at-tafe-that-day`)
-- Refused, not warned. **Set**: refused; the training day is changed in his usual hours if it moved.
+**A warning: Liam is usually at TAFE that day** (`roster/refused-liam-is-at-tafe-that-day`, redrawn)
+- **Drawn 22 Dec** (the owner): a warning, not a refusal. Under the day it says "Liam is usually at TAFE on Thursdays. Going ahead changes this Thursday only." The button is "Add anyway and tell Liam".
+- His usual hours keep the TAFE day. If TAFE moved for good, the day is changed in his usual hours.
+- The reason is not asked for. **Set**: none needed; the exception is on the record with who added it.
+
+**Liam's Thursday added, for this week only** (`roster/shift-added-with-undo`, redrawn)
+- His Thursday reads "7 am to 3:30 pm, Van 2, 8 h · this week only", his week goes from 32 h to 40 h, and Undo puts the TAFE day back.
+- Van 2's Thursday on the schedule then has Liam on it. **Missing** on the schedule's block.
 
 **Timesheets** (`time/timesheets`)
 - Sorted into longer than usual, shorter than usual, as usual, each against the person's usual hours with that week's exceptions. **Drawn 22 Dec** in those words.
@@ -1268,7 +1275,7 @@ places beyond the van.
 - Three groups: today's jobs in time order, jobs waiting on a customer (a quote sent), and what is owed. One button: "New job".
 - This is the crew's "My day" with the office's two lists folded in. **Set**: for a business of one it is the first screen; with more people, a person who also runs the office sees it and the crew sees "My day".
 
-**New job, typed in after a call**
+**New job, typed in after a call** (redrawn 22 Dec: the form opens empty and is filled in)
 - First name, Last name, Mobile, Address, The work, Type of work, each marked required or optional, then the way it is priced: call-out then by the hour, fixed price, or quote first.
 - A customer who has rung before is found by the mobile number as it is typed. **Missing**
 - Dictating the job in place of typing it. **Set**: later.
@@ -1285,9 +1292,14 @@ places beyond the van.
 - What has been done so far, each line priced: the call-out, labour, parts. "Add labour or a part", "Photos", "Quote for more work".
 - Labour is typed in. **Set**: it comes from the time on site (Arrived to Finish), and Mel corrects it.
 
-**A quote written on site**
-- Lines, GST and the total, and the deposit ("No deposit. Your usual is 10%. This work is done today.").
-- Sent by text with a link. The customer accepts on their own phone, standing next to Mel.
+**A quote written on site** (redrawn 22 Dec so every part is seen going in)
+- It starts empty: "What the quote is for" is typed, the work has no lines and the total is $0.00.
+- "Add a line" opens the price list, with what is often used for this type of work first, then search, then "Something not on the list". A line already on the quote is ticked.
+- Three lines go in one at a time and the total adds up after each: $104.50, $167.75, $187.55.
+- The deposit starts at the usual 10% and shows the amount. Pressing it gives 10%, another per cent, a fixed amount or no deposit, for this quote only. Mel picks no deposit, since the work is done today.
+- Quantities are 1 each here. Changing a quantity or a price on a line is **Missing**.
+- Sent by text with a link. The job then says the quote is waiting, with "See what Nick sees" and "Nick said yes in person".
+- **What the customer sees** is the page the link opens, on the customer's own phone: the lines, the total and "Accept quote". It is drawn from the app's parts as a stand-in; the customer's page will wear the business's own brand.
 - A quote for a job not started is written from the job in the same way, and waits under "Waiting on a customer".
 
 **The quote accepted**
@@ -1416,7 +1428,7 @@ From `packs/jobs` and stage 39's status (6 of 10 steps built).
 | 5 | Quotes for a job | Writing a quote from the price list, the deposit (changed on one quote, warned over a state's limit), stages, and acceptance moving the job | Stage 35 step 6, stage 39 step 9 | L |
 | 6 | The customer's link | Accept a quote or a variation, pay a deposit or an invoice, see the visit time, with no account | Stage 39 step 6, stage 35 step 8 | L |
 | 7 | The schedule by crew | Crews (a vehicle and its people), the week and day by crew, "To arrange", Book and Move with "Who is told", a visit that fills whole days as one bar | Jobs' schedule block, stage 96 | L |
-| 8 | Usual hours | Usual hours on a person, exceptions, Hours in place of Roster, crews following them, time off sending visits back | Stages 45 and 58 | M |
+| 8 | Usual hours | Usual hours on a person, exceptions (a training day warns and can be gone past for one day), Hours in place of Roster, crews following them, time off sending visits back | Stages 45 and 58 | M |
 | 9 | The crew's day on the phone | The day in order, Start driving with the on-the-way text and directions, Arrived, photos, parts and labour, running late, the customer's sign-off | Jobs' native my-day block, stage 39 step 7 | L |
 | 10 | Time on a job | Time from Arrived to Finish becomes labour lines and the timesheet | Stage 39 step 8b, stage 58 step 7 | M |
 | 11 | The whole job on the phone, for one person | Today with what is waiting and owed, New job, book into your own day, quote on site, invoice from the job, payment by link, cash or transfer | Steps 2, 5, 6 and 9 | L |
