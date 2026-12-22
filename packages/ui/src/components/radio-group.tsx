@@ -1,22 +1,25 @@
 "use client";
 
-import { WithoutFieldId } from "@composable-os/ui/components/field";
+import { useFieldControl, WithoutFieldId } from "@composable-os/ui/components/field";
 import { cn } from "@composable-os/ui/lib/utils";
 import { CircleIcon } from "lucide-react";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import type * as React from "react";
 
 // Not shadcn's: in a Field, a choice's FieldLabel labels the item it wraps (field.tsx,
-// WithoutFieldId), so clicking a choice's label chooses it.
+// WithoutFieldId), so clicking a choice's label chooses it. The group itself says what its Field
+// says of it: that a choice is required, and its missing words.
 function RadioGroup({
   className,
   ...props
 }: React.ComponentProps<typeof RadioGroupPrimitive.Root>) {
+  const { id: _id, ...field } = useFieldControl();
   return (
     <WithoutFieldId>
       <RadioGroupPrimitive.Root
         data-slot="radio-group"
         className={cn("grid gap-3", className)}
+        {...field}
         {...props}
       />
     </WithoutFieldId>

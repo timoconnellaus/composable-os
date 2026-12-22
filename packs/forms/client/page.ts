@@ -152,6 +152,8 @@ export async function cappedText(request: Request, max: number): Promise<string 
 }
 
 // Each answer is an id in the page, so its label, help and error are tied to it.
+/** The words that mark an optional question, as the shared field writes them (packages/ui). */
+const OPTIONAL_WORDS = "(optional)";
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const KEY = /^[A-Za-z0-9._:-]{16,128}$/;
@@ -383,7 +385,9 @@ function itemHtml(
   const input = esc(id("f", item.key));
   const invalid = error ? ` aria-invalid="true"` : "";
   const required = item.required ? " required" : "";
-  const requiredWords = item.required ? ` <span class="req">(required)</span>` : "";
+  // Only an optional question is marked (screen standard E2, ADR 1317); a required one says so
+  // on its control (the browser's required), with no mark.
+  const requiredWords = item.required ? "" : ` <span class="req">${OPTIONAL_WORDS}</span>`;
   // A question shown only if another holds is never required by the browser: it may be hidden.
   const native = item.showIf ? "" : required;
   if (item.kind === "consent") {

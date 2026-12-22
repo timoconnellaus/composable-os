@@ -168,9 +168,12 @@ export function CourseBuilder({
                   </FieldLabel>
                 </Field>
                 {lesson.kind === "video" || lesson.kind === "session" ? (
-                  <Field className="gap-1 text-sm">
+                  <Field
+                    className="gap-1 text-sm"
+                    need={lesson.kind === "video" ? undefined : "optional"}
+                  >
                     <FieldLabel htmlFor={`lesson-video-${lesson.key}`}>
-                      {lesson.kind === "video" ? "Video" : "Video to follow along to (optional)"}
+                      {lesson.kind === "video" ? "Video" : "Video to follow along to"}
                     </FieldLabel>
                     <Select
                       value={("video" in lesson && lesson.video?.media) || ""}

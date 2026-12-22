@@ -2,7 +2,7 @@
   "about": [
     "What the parts checks need besides each part's code link (stage 95; ADR 1210). The links themselves are FigCraft's Code Connect: in the library, and in design/figcraft.connect.json and design/figcraft.native.connect.json (codeConnect.export's format), which hold the links of parts not built yet until codeConnect.import loads them into the library.",
     "axes: how a variant property reaches the code when it is not a prop of the same name. as=width: the frame's width; as=text: the part's words; as=pseudo: a browser state (hover, focus) or the part at rest; as=data: the part with other data, no prop of its own; as=parent: a prop of the part it sits in; as=inside: the part it sits in; as=method: a method of the export (toast.success).",
-    "props: a variant property's prop when the names differ. parts: by a part's name, its own axes, and values that set several props ({prop: value}) or leave the prop out (null), which a code link's values (design value to code value) cannot say. alone: true for a part that is drawn alone though its name starts with another export of its file (BarCell beside Bar), which the parts page would otherwise draw it inside. viewport: the window's width for a part drawn for one width (ToCheckItem / phone), or [width, height] for a part that fills the window (Sheet). words: \"in order\" for a part whose words sit before its field (a cell's label over the number typed under it): its first words are then the first of the two, where a field's own words otherwise come first. slot: the data-slot (or, in square brackets, the selector) of the element that draws the part's box, when it is not the one named for the part (Sidebar's box is its sidebar-container, inside the element that keeps its place in the page). box: the design layer, by name, that draws the box the code's element is measured against, when it is not the variant itself (a separator's line inside its padding). intended: a difference the styles or pictures check finds that is meant, and why: {\"styles\": {property: why}} or {\"pictures\": why} (every variant) or {\"pictures\": {\"variant=image\": why}}; a link cannot be intended.",
+    "props: a variant property's prop when the names differ. parts: by a part's name, its own axes, and values that set several props ({prop: value}) or leave the prop out (null), which a code link's values (design value to code value) cannot say. alone: true for a part that is drawn alone though its name starts with another export of its file (BarCell beside Bar), which the parts page would otherwise draw it inside. viewport: the window's width for a part drawn for one width (ToCheckItem / phone), or [width, height] for a part that fills the window (Sheet). words: \"in order\" for a part whose words sit before its field (a cell's label over the number typed under it): its first words are then the first of the two, where a field's own words otherwise come first. slot: the data-slot (or, in square brackets, the selector) of the element that draws the part's box, when it is not the one named for the part (Sidebar's box is its sidebar-container, inside the element that keeps its place in the page). box: the design layer, by name, that draws the box the code's element is measured against, when it is not the variant itself (a separator's line inside its padding). intended: a difference the styles or pictures check finds that is meant, and why: {\"styles\": {property: why}} or {\"pictures\": why} (every variant) or {\"pictures\": {\"variant=image\": why}}; a link cannot be intended. undrawn: a prop the code part takes that the library's component has no variant for, and why ({prop: why}): for a prop added since the library stopped drawing new parts (2026-12-15).",
     "designOnly: a part with no code part, and why. codeOnly: a component packages/ui or blocks/native-base exports that has no part of its own in the library, and why."
   ],
   "axes": {
@@ -144,6 +144,9 @@
     },
     "Native / Field": {
       "words": "in order",
+      "undrawn": {
+        "need": "whether the field must be filled (screen standard E2, ADR 1317, the owner, 2026-12-22): optional adds the grey \"(optional)\" after the label and required adds nothing; agreed in words and checked by blocks/test, not drawn in the library, which no longer draws new parts (2026-12-15)"
+      },
       "values": {
         "state": {
           "empty": {
@@ -164,6 +167,9 @@
         "set": {
           "as": "data"
         }
+      },
+      "undrawn": {
+        "need": "whether the date must be given (screen standard E2, ADR 1317, the owner, 2026-12-22): optional adds \"(optional)\" after the label and required adds nothing; agreed in words, not drawn in the library, which no longer draws new parts (2026-12-15)"
       }
     },
     "Native / Stepper": {
@@ -493,7 +499,10 @@
       }
     },
     "Field": {
-      "words": "in order"
+      "words": "in order",
+      "undrawn": {
+        "need": "whether the field must be filled (screen standard E2, ADR 1317, the owner, 2026-12-22): optional adds the grey \"(optional)\" after the label and required adds nothing; agreed in words and checked by blocks/test, not drawn in the library, which no longer draws new parts (2026-12-15)"
+      }
     },
     "DataTableCell": {
       "axes": {
@@ -856,6 +865,7 @@
     "Native / MapBase": "the map's tiles, drawn by the map provider"
   },
   "codeOnly": {
+    "blocks/native-base/field.tsx#Form": "no look of its own: the form its fields are checked in (screen standard E2, ADR 1317)",
     "blocks/native-base/photo.tsx#PhotoFigure": "drawn inside Photo and Camera (the subject's figure)",
     "blocks/native-base/pin-dots.tsx#PinDots": "the gym file's part (design/apps/gym.figcraft), not the library's",
     "blocks/native-base/sheet.tsx#Scrim": "drawn inside Sheet (Native / Sheet's link)",
@@ -905,6 +915,7 @@
     "packages/ui/src/components/empty.tsx#EmptyHeader": "drawn inside Empty",
     "packages/ui/src/components/empty.tsx#EmptyTitle": "drawn inside Empty",
     "packages/ui/src/components/field.tsx#FieldContent": "drawn inside Field",
+    "packages/ui/src/components/field.tsx#Form": "no look of its own: the form its fields are checked in (screen standard E2, ADR 1317)",
     "packages/ui/src/components/field.tsx#FieldGroup": "drawn inside Field",
     "packages/ui/src/components/field.tsx#WithoutFieldId": "no look of its own",
     "packages/ui/src/components/item.tsx#ItemActions": "drawn inside Item",

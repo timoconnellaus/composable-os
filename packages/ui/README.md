@@ -30,7 +30,7 @@ What a screen is built from, and the hand-written element each replaces:
 | `checkbox`, `radio-group`, `switch` | `<input type="checkbox">`, `<input type="radio">` |
 | `button` (`variant="link"`, `ghost`, `size="icon"`) | `<button>` |
 | `table` (`scroll={false}`, ours, in a scroller of its own) | `<table>` |
-| `field` (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`) | a label, its control and its error line in a `div` |
+| `field` (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`, and `Form`) | a label, its control and its error line in a `div`; a `<form>` that checks its fields; "(optional)", an asterisk or `required` written by hand |
 | `toggle-group` (`type="single"` or `"multiple"`), `toggle` | a row of buttons whose variant follows what is chosen |
 | `alert` (`variant="destructive"`, or `"warning"`, ours) | a bordered `role="alert"` box: a refusal or a notice with actions |
 | `picker` (ours: several from a list of any length; a search beyond seven, U5) | a wall of toggling buttons |
@@ -49,6 +49,52 @@ hand-write in a screen an element one of these holds. `pnpm lint` refuses, in a 
 app, a hand-written `<select>`, `<textarea>`, `<table>`, `<input>` or `<button>`, a `<label>`, an
 error line (`role="alert"`, or words in the destructive colour) or an `aria-pressed` button
 (`scripts/check-shared-parts.mjs`), and a block whose `dependsOn` does not match its imports (`scripts/check-blocks.mjs`).
+
+## A form's fields
+
+One rule on every form ([`docs/screen-standards.md`](../../docs/screen-standards.md), E2; ADR
+1317). A `Field` says its own `need`, and the mark, what a screen reader hears and the check all
+come from it:
+
+```tsx
+<Form onSubmit={save}>
+  <Field need="required" missing="Add a first name">
+    <FieldLabel>First name</FieldLabel>
+    <Input name="given" />
+  </Field>
+  <Field need="optional">
+    <FieldLabel>Last name</FieldLabel>
+    <Input name="family" />
+  </Field>
+  <Field need="optional" extra="Add email">
+    <FieldLabel>Email</FieldLabel>
+    <Input name="email" type="email" />
+  </Field>
+  <Button type="submit" disabled={saving}>Add</Button>
+</Form>
+```
+
+- `need="optional"` writes "(optional)" after the label. `need="required"` writes nothing and
+  must carry `missing`, the words shown when the field is missed, as an instruction made from the
+  label ("Add a mobile number", "Choose a class"). No `need` is for what is not a question (a
+  switch).
+- `extra` keeps an optional field behind a link of those words ("+ Add email") until it is opened
+  or holds a value.
+- `Form` is the `<form>`. Its submit is never disabled for a missing field: pressing it with a
+  required Field empty puts the caret in the first one and shows each one's `missing` under it;
+  `onSubmit` runs only when nothing is missing. A button outside the form submits it by id
+  (`<Button type="submit" form={id}>`).
+- The Field reads its control from the page: `Input`, `Textarea`, `Select`, `RadioGroup`,
+  `Checkbox` and `SearchSelect` need nothing more, and take `aria-required`, `aria-invalid` and
+  `aria-describedby` from it. A control of a screen's own spreads `useFieldControl()` and says
+  `data-field-value="empty"` or `"filled"`, or the screen gives the Field `empty`.
+- A form drawn from a schema makes `missing` from the label: `missingWords(label)` or
+  `missingWords(label, "choose")`, from `@composable-os/client`.
+- On a phone, `blocks/native-base` has the same: `Field` takes `need`, `missing` and `extra`,
+  `Form` takes `onSubmit`, and `<Button label="Save" submit />` is its button.
+
+`pnpm lint` refuses `required` on a control and a need written by hand ("(optional)",
+"(required)", an asterisk in a label).
 
 ## Page widths
 

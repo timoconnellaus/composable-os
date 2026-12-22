@@ -1929,7 +1929,9 @@ describe("blocks (criterion 10)", () => {
     const added = await cos("add", "ui-field");
     expect(added.code, added.output).toBe(0);
     expect((await cos("add", "ui-toggle-group")).code).toBe(0);
+    // The field brings the button its link for an extra field is drawn with (ADR 1317).
     expect(Object.keys(JSON.parse(read(dir, "blocks.lock.json"))).sort()).toEqual([
+      "ui-button",
       "ui-field",
       "ui-label",
       "ui-separator",

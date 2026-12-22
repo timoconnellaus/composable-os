@@ -7,9 +7,10 @@ import {
   useA2uiAction,
   useA2uiRunner,
 } from "@composable-os/agent-a2ui/react";
+import { missingWords } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
-import { FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -34,8 +35,6 @@ type Values = Record<string, Value>;
 export interface FormState {
   values: Values;
   set(name: string, value: Value): void;
-  /** Every required field has a value. */
-  complete: boolean;
 }
 
 const filled = (value: Value | undefined): value is NonNullable<Value> =>
@@ -49,9 +48,8 @@ export function useFormValues(fields: readonly FormField[]): FormState {
     () => ({
       values,
       set: (name, value) => setValues((current) => ({ ...current, [name]: value })),
-      complete: fields.every((f) => !f.required || filled(values[f.name])),
     }),
-    [fields, values],
+    [values],
   );
 }
 
@@ -103,7 +101,7 @@ function Control({ field, form, id }: { field: FormField; form: FormState; id: s
   const value = form.values[field.name] ?? null;
   const set = (next: Value) => form.set(field.name, next);
   const text = typeof value === "string" || typeof value === "number" ? String(value) : "";
-  const common = { id, required: field.required, placeholder: field.placeholder };
+  const common = { id, placeholder: field.placeholder };
   switch (field.kind) {
     case "textarea":
       return (
@@ -178,30 +176,60 @@ function Control({ field, form, id }: { field: FormField; form: FormState; id: s
   }
 }
 
-export function Fields({ fields, form }: { fields: readonly FormField[]; form: FormState }) {
+/** The kinds whose value is picked from a set, so a missed one says "Choose …". */
+const CHOSEN = new Set<FormField["kind"]>(["select", "user", "record"]);
+
+/**
+ * A card's fields, as the form its button sends (`<Button type="submit" form={id}>`): each field
+ * says its need from the card's own `required` (screen standard E2), and `onSubmit` runs only
+ * when no required field is empty.
+ */
+export function Fields({
+  fields,
+  form,
+  id: formId,
+  onSubmit,
+}: {
+  fields: readonly FormField[];
+  form: FormState;
+  id: string;
+  onSubmit: () => void;
+}) {
   const base = useId();
   return (
-    <div className="grid min-w-0 gap-3">
+    <Form
+      id={formId}
+      className="grid min-w-0 gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
       {fields.map((field) => {
         const id = `${base}-${field.name}`;
+        const box = field.kind === "checkbox";
         return (
-          <div
+          <Field
             key={field.name}
+            // A tick box is neither required nor optional: it always has a value.
+            need={box ? undefined : field.required ? "required" : "optional"}
+            missing={missingWords(field.label, CHOSEN.has(field.kind) ? "choose" : "add")}
+            empty={!filled(form.values[field.name])}
+            orientation={box ? "horizontal" : "vertical"}
             className={cn(
               "grid min-w-0 gap-1",
-              field.kind === "checkbox" && "flex flex-row-reverse items-center justify-end gap-2",
+              box && "flex flex-row-reverse items-center justify-end gap-2",
             )}
           >
             <FieldLabel htmlFor={id} className="text-xs">
               {field.label}
-              {field.required && <FieldError> *</FieldError>}
             </FieldLabel>
             <Control field={field} form={form} id={id} />
             {field.help && <p className="text-xs text-muted-foreground">{field.help}</p>}
-          </div>
+          </Field>
         );
       })}
-    </div>
+    </Form>
   );
 }
 
@@ -221,18 +249,25 @@ function FormCard({
   const form = useFormValues(fields);
   const action = useA2uiAction(useMemo(() => submitAction(submit), [submit]));
   const done = action.status === "done";
+  const formId = useId();
   return (
     <Frame type={type}>
       <Header title={title} subtitle={text} />
       <Body>
-        <Fields fields={fields} form={form} />
+        <Fields
+          fields={fields}
+          form={form}
+          id={formId}
+          onSubmit={() => void action.run(formValues(fields, form.values))}
+        />
       </Body>
       <Footer>
         <Button
+          type="submit"
+          form={formId}
           size="xs"
           className="max-md:h-8"
-          disabled={action.status === "busy" || done || !form.complete}
-          onClick={() => void action.run(formValues(fields, form.values))}
+          disabled={action.status === "busy" || done}
         >
           {submit.label}
         </Button>

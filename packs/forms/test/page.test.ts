@@ -107,7 +107,9 @@ describe("a form's own page", () => {
     expect(response.status).toBe(200);
     expect(calls).toEqual([{ name: "x.forms.form", input: { slug: "ask-about-a-trial" } }]);
     const html = await response.text();
-    expect(html).toContain('<label for="f-name">Your name <span class="req">(required)</span>');
+    // Only an optional question is marked (screen standard E2): a required one has no mark.
+    expect(html).toContain('<label for="f-name">Your name</label>');
+    expect(html).not.toContain("(required)");
     expect(html).toContain('aria-describedby="h-email"');
     expect(html).toContain('<p class="help" id="h-email">We reply here</p>');
     expect(html).toContain('type="checkbox" id="f-days-0" name="a.days" value="Mon"');

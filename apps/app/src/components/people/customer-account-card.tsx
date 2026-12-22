@@ -13,7 +13,7 @@
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
-import { FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -180,30 +180,32 @@ function AccountActions({
         )}
       </div>
       {asking ? (
-        <form className="grid gap-2" aria-label="Change sign-in address" onSubmit={start}>
-          <FieldLabel htmlFor={`customer-new-email-${id}`}>
-            The member's new sign-in address
-          </FieldLabel>
-          <Input
-            id={`customer-new-email-${id}`}
-            type="email"
-            autoComplete="off"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+        <Form className="grid gap-2" aria-label="Change sign-in address" onSubmit={start}>
+          <Field need="required" missing="Add the new sign-in address" className="grid gap-2">
+            <FieldLabel htmlFor={`customer-new-email-${id}`}>
+              The member's new sign-in address
+            </FieldLabel>
+            <Input
+              id={`customer-new-email-${id}`}
+              type="email"
+              autoComplete="off"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
           <p className="text-muted-foreground text-xs">
             We email a code to it. Nothing changes until the member, signed in, enters the code. You
             never see it.
           </p>
           <div className="flex gap-2">
-            <Button size="sm" type="submit" disabled={busy || !email.trim()}>
+            <Button size="sm" type="submit" disabled={busy}>
               Email the code
             </Button>
             <Button size="sm" type="button" variant="outline" onClick={() => setAsking(false)}>
               Back
             </Button>
           </div>
-        </form>
+        </Form>
       ) : null}
     </div>
   );
