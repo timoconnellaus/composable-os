@@ -4,6 +4,7 @@
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import {
+  awayWords,
   crewChoices,
   crewLoad,
   crewPeople,
@@ -670,5 +671,33 @@ describe("the schedule's rows and bars (stage 104 step 7)", () => {
       ["d", 2, 2, ["d"]],
       ["s1", 4, 4, ["c"]],
     ]);
+  });
+});
+
+describe("who of a crew does not work a day, in the week's box", () => {
+  const crew = [
+    { account: "usr_a", name: "Dale Nguyen" },
+    { account: "usr_b", name: "Liam Kelly" },
+    { account: "usr_c", name: "Sam Lee" },
+  ];
+  it("names them; everyone working says nothing", () => {
+    expect(awayWords({ notWorking: [], nobody: false }, crew)).toBe("");
+    expect(awayWords(undefined, crew)).toBe("");
+    expect(awayWords({ notWorking: ["usr_b"], nobody: false }, crew)).toBe("Liam Kelly");
+    expect(awayWords({ notWorking: ["usr_b", "usr_c"], nobody: false }, crew)).toBe(
+      "Liam Kelly and Sam Lee",
+    );
+  });
+  it("nobody working is the whole crew, and a crew of one is named", () => {
+    expect(awayWords({ notWorking: ["usr_a", "usr_b", "usr_c"], nobody: true }, crew)).toBe(
+      "The whole crew",
+    );
+    expect(awayWords({ notWorking: ["usr_a"], nobody: true }, crew.slice(0, 1))).toBe(
+      "Dale Nguyen",
+    );
+    // A name not read yet: the day still says nobody works.
+    expect(
+      awayWords({ notWorking: ["usr_a"], nobody: true }, [{ account: "usr_a", name: "" }]),
+    ).toBe("The whole crew");
   });
 });

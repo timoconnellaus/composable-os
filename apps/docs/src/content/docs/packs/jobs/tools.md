@@ -273,7 +273,7 @@ Who of each crew does not work each day asked about, by their usual hours, befor
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `crewTeamIds` | array of string | yes | at least 1, at most 20 |   |
+| `crewTeamIds` | array of string | yes | at least 1, at most 200 |   |
 | `starts` | array of string (date-time) | yes | at least 1, at most 31 | When each day's visit would start |
 | `zone` | string |   | max length 64 | An IANA time zone; the deployment's if left out |
 

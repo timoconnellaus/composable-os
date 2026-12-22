@@ -372,6 +372,26 @@ export function notWorkingWords(
 }
 
 /**
+ * Who of a crew does not work one day, as the week says it in that day's box: their names, or
+ * "The whole crew" when nobody on it works. Everyone works: "".
+ */
+export function awayWords(
+  day: Pick<CrewDay, "notWorking" | "nobody"> | undefined,
+  people: readonly { account: string; name: string }[],
+): string {
+  if (!day) return "";
+  if (day.nobody && people.length > 1) return "The whole crew";
+  const names = people
+    .filter((person) => day.nobody || day.notWorking.includes(person.account))
+    .map((person) => person.name)
+    .filter(Boolean);
+  const last = names.pop();
+  // Nobody works and no name is known yet: the day still says so.
+  if (!last) return day.nobody ? "The whole crew" : "";
+  return names.length ? `${names.join(", ")} and ${last}` : last;
+}
+
+/**
  * Who a booking left off, in words, for the note after it: a crew follows its people's usual
  * hours, so someone who does not work a day is not on that day's visit (stage 104 step 8). One
  * visit says "that day"; a booking for several days names each person's days. Nobody: "".
