@@ -274,7 +274,8 @@ export function MyAvailability({
               />
               <TextField
                 id={f("ud")}
-                label="Ending on (optional)"
+                label="Ending on"
+                need="optional"
                 type="date"
                 value={form.untilDate}
                 onChange={(v) => set({ untilDate: v })}
@@ -370,16 +371,19 @@ function TextField({
   onChange,
   type = "text",
   maxLength,
+  need,
 }: {
   id: string;
   label: string;
+  /** Whether it may be left empty (screen standard E2): the Field writes the mark. */
+  need?: "optional";
   value: string;
   onChange: (value: string) => void;
   type?: "text" | "date" | "time";
   maxLength?: number;
 }) {
   return (
-    <Field className="gap-1">
+    <Field className="gap-1" need={need}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input
         id={id}

@@ -74,6 +74,7 @@ function SelectTrigger({
   children,
   id,
   "aria-describedby": describedBy,
+  "aria-invalid": invalid,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
   /** Not shadcn's: `touch` is 44 high, for a field on a phone. */
@@ -93,6 +94,7 @@ function SelectTrigger({
         className,
       )}
       {...props}
+      aria-invalid={invalid ?? field["aria-invalid"]}
       aria-describedby={
         [describedBy, field["aria-describedby"]].filter(Boolean).join(" ") || undefined
       }

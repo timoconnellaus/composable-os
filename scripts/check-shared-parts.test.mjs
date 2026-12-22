@@ -215,6 +215,7 @@ test("a need written by hand, or the browser's required, is found (E2, ADR 1317)
           <ColumnPicker required={["name"]} />
           <Field need="optional"><FieldLabel>Note</FieldLabel><Input name="note" /></Field>
           <p>2 * 3 is six, and * marks nothing here</p>
+          <Picker value={"*"} label={ACTORS["*"]} />
         </Form>
       );
     }`);

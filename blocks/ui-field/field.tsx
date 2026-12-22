@@ -95,7 +95,9 @@ function useFieldControl(): {
 
 /**
  * Ends the Field's naming for what it holds: a group of choices (a RadioGroup) is not the Field's
- * one control, and each choice's FieldLabel labels the item it wraps, not the Field's id.
+ * one control, and each choice's FieldLabel labels the item it wraps, not the Field's id. A
+ * screen wraps a group of tick boxes in it too ("choose at least one"), so no one box says it
+ * must be ticked; the Field is then given `empty`.
  */
 function WithoutFieldId({ children }: { children: React.ReactNode }) {
   return <FieldContext.Provider value={undefined}>{children}</FieldContext.Provider>;
@@ -384,6 +386,8 @@ function Field({
         data-orientation={orientation}
         data-need={need}
         data-invalid={invalid || undefined}
+        // A group of choices has no one control to say its words: the group says them.
+        aria-describedby={invalid ? messageId : undefined}
         hidden={!open}
         className={cn(fieldVariants({ orientation }), className, !open && "hidden")}
         {...props}

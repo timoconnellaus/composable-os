@@ -89,6 +89,16 @@ export const ALLOW = [
     element: "text input",
     why: "the field inside a cell of the sheet's set grid, typed where the number stands (the library's SetCell does the same): the cell draws the ring, and Input would draw a border of its own inside it",
   },
+  {
+    file: "apps/app/src/routes/_app/setup.tsx",
+    element: "need mark",
+    why: 'the titles of two set-up steps that may be skipped ("Bring in your contacts (optional)"): a step of a checklist, not a field of a form, so no Field writes them',
+  },
+  {
+    file: "apps/app/src/routes/_app/settings/updates.tsx",
+    element: "need mark",
+    why: 'a line of a report that lists an update\'s secrets, each "(required)" or not: what the update needs of the deployment, not a field a person fills',
+  },
 ];
 
 /** The controls a Field's need is said for: one of these never takes `required` itself. */
@@ -107,7 +117,10 @@ const CONTROLS = new Set([
 /** A need written by hand: the words, or an asterisk alone or ending a label. */
 const NEED_WORDS = /\((?:optional|required)\)/i;
 const NEED_STAR = /(?:^|\s)\*\s*$/;
-const needMark = (text) => NEED_WORDS.test(text) || NEED_STAR.test(text);
+/** In a string an asterisk alone is a wildcard or a sum, never a mark: it follows a word there. */
+const NEED_STAR_AFTER_WORDS = /\S\s+\*\s*$/;
+const needMark = (text, jsx) =>
+  NEED_WORDS.test(text) || (jsx ? NEED_STAR.test(text) : NEED_STAR_AFTER_WORDS.test(text));
 
 /** Elements that hold words: one of these in the destructive colour is an error line. */
 const WORDS = new Set(["p", "span", "div", "li"]);
@@ -198,7 +211,11 @@ export function handWritten(source, fileName = "screen.tsx") {
         : ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)
           ? node.text
           : null;
-    if (words !== null && needMark(words) && !ts.isImportDeclaration(node.parent)) {
+    if (
+      words !== null &&
+      needMark(words, ts.isJsxText(node)) &&
+      !ts.isImportDeclaration(node.parent)
+    ) {
       const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
       found.push({ line, element: "need mark" });
     }

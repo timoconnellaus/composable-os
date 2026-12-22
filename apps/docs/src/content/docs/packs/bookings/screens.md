@@ -37,7 +37,7 @@ Web. A class's list, for its coach and the desk (stage 31a step 7; stage 96 step
 
 Web. The front desk, for staff (stage 31a): one day's classes, and booking someone into one, a member on file or a walk-in. [The block](/reference/blocks/bookings-desk/).
 
-<img class="cos-screen" src="/screens/bookings-desk.png" alt="bookings-desk, drawn with dummy data" width="720" height="790" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-desk.png" alt="bookings-desk, drawn with dummy data" width="720" height="782" loading="lazy" decoding="async" />
 
 ### bookings-drop-in
 

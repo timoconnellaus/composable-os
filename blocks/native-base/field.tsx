@@ -1,5 +1,4 @@
 import {
-  type ComponentRef,
   createContext,
   type ReactNode,
   useContext,
@@ -140,7 +139,8 @@ export function Field({
     /** The words of the link an optional field sits behind: "Add email", drawn "+ Add email". */
     extra?: string | undefined;
   }) {
-  const ref = useRef<ComponentRef<typeof TextInput>>(null);
+  // Only its focus is used; typed that way so every app's React Native types agree.
+  const ref = useRef<{ focus(): void } | null>(null);
   const empty = !String(input.value ?? "").trim();
   const missed = useFormField({ need, empty, focus: () => ref.current?.focus() });
   const [opened, setOpened] = useState(false);
@@ -160,7 +160,9 @@ export function Field({
         {need === "optional" ? ` ${OPTIONAL}` : ""}
       </Text>
       <TextInput
-        ref={ref}
+        ref={(node: { focus(): void } | null) => {
+          ref.current = node;
+        }}
         accessibilityLabel={fieldLabel(label, need, said)}
         placeholderTextColor={theme.color.muted}
         style={[styles.input, said ? styles.invalid : null]}

@@ -167,6 +167,9 @@
         "set": {
           "as": "data"
         }
+      },
+      "undrawn": {
+        "need": "whether the date must be given (screen standard E2, ADR 1317, the owner, 2026-12-22): optional adds \"(optional)\" after the label and required adds nothing; agreed in words, not drawn in the library, which no longer draws new parts (2026-12-15)"
       }
     },
     "Native / Stepper": {

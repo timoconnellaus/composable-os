@@ -10,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { cn } from "@composable-os/ui/lib/utils";
@@ -402,42 +402,56 @@ export function LoggerComponent({ props }: RendererProps<"logger">) {
         }
       />
       <Body>
-        {props.kind === "call" && (
-          <Field className="grid gap-1">
-            <FieldLabel htmlFor={`${id}-subject`} className="text-xs">
-              Subject
-            </FieldLabel>
-            <Input
-              id={`${id}-subject`}
-              className="h-8"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-            />
-          </Field>
-        )}
-        <Field className="grid gap-1">
-          <FieldLabel htmlFor={`${id}-body`} className="text-xs">
-            Notes
-          </FieldLabel>
-          <Textarea
-            id={`${id}-body`}
-            className="min-h-16 text-[13px]"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-          />
-        </Field>
-      </Body>
-      <Footer>
-        <Button
-          size="xs"
-          className="max-md:h-8"
-          disabled={save.status === "busy" || saved || !(subject.trim() || body.trim())}
-          onClick={() =>
+        <Form
+          id={`${id}-form`}
+          className="grid min-w-0 gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
             void save.run({
               ...(subject.trim() ? { subject: subject.trim() } : {}),
               ...(body.trim() ? { body: body.trim() } : {}),
-            })
-          }
+            });
+          }}
+        >
+          {props.kind === "call" && (
+            <Field need="optional" className="grid gap-1">
+              <FieldLabel htmlFor={`${id}-subject`} className="text-xs">
+                Subject
+              </FieldLabel>
+              <Input
+                id={`${id}-subject`}
+                className="h-8"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+              />
+            </Field>
+          )}
+          {/* A call is logged with a subject, notes or both; anything else with its notes. */}
+          <Field
+            need="required"
+            missing={props.kind === "call" ? "Add a subject or some notes" : "Add some notes"}
+            empty={!(subject.trim() || body.trim())}
+            className="grid gap-1"
+          >
+            <FieldLabel htmlFor={`${id}-body`} className="text-xs">
+              Notes
+            </FieldLabel>
+            <Textarea
+              id={`${id}-body`}
+              className="min-h-16 text-[13px]"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+          </Field>
+        </Form>
+      </Body>
+      <Footer>
+        <Button
+          type="submit"
+          form={`${id}-form`}
+          size="xs"
+          className="max-md:h-8"
+          disabled={save.status === "busy" || saved}
         >
           Save
         </Button>

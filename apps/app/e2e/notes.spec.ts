@@ -32,8 +32,10 @@ test("keep a kind of note and write one from its template", async ({ page }) => 
   await page.getByRole("option", { name: kindName }).click();
   await expect(composer.getByLabel("Who can read it")).toHaveText("Client's coaches");
   const add = composer.getByRole("button", { name: "Add note" });
-  await expect(add).toBeDisabled();
-  await composer.getByLabel("Goals *").fill(`Run 5k ${token}`);
+  // Pressed with the section empty, it says at the section what it needs (screen standard E2).
+  await add.click();
+  await expect(composer.getByText("Add goals")).toBeVisible();
+  await composer.getByLabel("Goals").fill(`Run 5k ${token}`);
   await add.click();
 
   const entry = page.getByRole("listitem").filter({ hasText: `Run 5k ${token}` });

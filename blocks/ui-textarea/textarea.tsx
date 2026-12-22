@@ -8,6 +8,7 @@ function Textarea({
   id,
   defaultValue,
   "aria-describedby": describedBy,
+  "aria-invalid": invalid,
   ...props
 }: React.ComponentProps<"textarea"> & {
   /** Not shadcn's: `touch` starts 44 high, one line, for a field on a phone. */
@@ -28,6 +29,7 @@ function Textarea({
         className,
       )}
       {...props}
+      aria-invalid={invalid ?? field["aria-invalid"]}
       aria-describedby={
         [describedBy, field["aria-describedby"]].filter(Boolean).join(" ") || undefined
       }

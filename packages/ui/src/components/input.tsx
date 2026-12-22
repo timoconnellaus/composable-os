@@ -9,6 +9,7 @@ function Input({
   id,
   defaultValue,
   "aria-describedby": describedBy,
+  "aria-invalid": invalid,
   ...props
 }: Omit<React.ComponentProps<"input">, "size"> & {
   /** Not shadcn's: `touch` is 44 high, for a field on a phone. */
@@ -32,6 +33,7 @@ function Input({
         className,
       )}
       {...props}
+      aria-invalid={invalid ?? field["aria-invalid"]}
       aria-describedby={
         [describedBy, field["aria-describedby"]].filter(Boolean).join(" ") || undefined
       }
