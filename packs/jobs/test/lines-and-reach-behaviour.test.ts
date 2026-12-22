@@ -338,6 +338,9 @@ describe("who may do what", () => {
     expect(crew.sort()).toEqual(
       [
         "addMaterial",
+        // Their own time on a job (stage 104 step 10).
+        "clockIn",
+        "clockOut",
         "markDone",
         "markMissed",
         "markOnSite",
