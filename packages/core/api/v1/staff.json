@@ -2660,6 +2660,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -3123,6 +3126,9 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "sharedAt": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -3461,6 +3467,9 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "sharedAt": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -4266,6 +4275,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -4590,6 +4602,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -4894,6 +4909,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -5202,6 +5220,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -5612,6 +5633,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -66916,6 +66940,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -66936,6 +66963,112 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "note.share",
+      "description": "Share one note, and its files, with the client it is about: they (and a parent or guardian linked to a child) can then read it in their account. The note must be about exactly one person. Only a person who may read the note can share it, and a sensitive note only someone allowed to read sensitive notes. Nothing is shared until this is called; note.unshare takes it back at once.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^act_.*",
+            "description": "The note (act_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "personId": {
+            "type": "string",
+            "description": "The person the note is about, who reads it when it is shared"
+          },
+          "sharedAt": {
+            "description": "Since when it is shared; null when it is not",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "sharedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "note.kinds.list",
+        "note.open"
+      ]
+    },
+    {
+      "name": "note.unshare",
+      "description": "Stop sharing a note with the client it is about: from this moment they can no longer read it or its files in their account. Anyone who may read the note and write records can take it back, its author included.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^act_.*",
+            "description": "The note (act_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "personId": {
+            "type": "string",
+            "description": "The person the note is about, who reads it when it is shared"
+          },
+          "sharedAt": {
+            "description": "Since when it is shared; null when it is not",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "sharedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "note.kinds.list",
+        "note.open"
+      ]
     },
     {
       "name": "notification.deliverySettings",

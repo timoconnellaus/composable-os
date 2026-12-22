@@ -3718,6 +3718,12 @@ export interface CoreRecordCopyTable {
   error: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
+export interface CoreNoteShareSeenTable {
+  activity_id: string;
+  customer_id: string;
+  seen_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreRecordFileTable {
   id: string;
   note_id: ColumnType<string | null, string | null | undefined, string | null>;
@@ -4996,6 +5002,7 @@ export interface PostgresCoreDatabase {
   core_record_accept_guard: CoreRecordAcceptGuardTable;
   core_record_acceptance: CoreRecordAcceptanceTable;
   core_record_copy: CoreRecordCopyTable;
+  core_note_share_seen: CoreNoteShareSeenTable;
   core_record_file: CoreRecordFileTable;
   core_record_file_guard: CoreRecordFileGuardTable;
   core_record_handover: CoreRecordHandoverTable;
