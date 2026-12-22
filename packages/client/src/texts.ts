@@ -5,7 +5,7 @@
 // limits are the host's (`text.thread` says before a word is typed; `text.send` decides again in
 // full). The counting here is the host's own (`textSegments` and `textForm`, `@composable-os/sdk`),
 // so the box never shows a count the host would not agree with.
-import { TEXT_MAX_SEGMENTS, textForm, textSegments } from "@composable-os/sdk";
+import { TEXT_MAX_SEGMENTS, textForm, textSegments } from "@composable-os/sdk/text-count";
 import { addDays, dateIn, formatClock, formatDay, todayIn } from "./display.ts";
 import { type ClientHolding, type PackClient, packHooks } from "./hooks.ts";
 
