@@ -268,7 +268,14 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   // Memberships pack is connected (step 4), local dev's Bookings also lets the e2e spec's fixture
   // holder (`bkfixture.pass`) pay; the shipped pack names only the Memberships pack's holders.
   const bookings = Object.fromEntries(
-    ["index.ts", "tools.ts", "automations.ts", "dashboards.ts", "routine-mail.ts"].map((file) => [
+    [
+      "index.ts",
+      "tools.ts",
+      "automations.ts",
+      "dashboards.ts",
+      "routine-mail.ts",
+      "streams.ts",
+    ].map((file) => [
       file,
       readFileSync(join(root, "packs/bookings", file), "utf8").replace(
         'paidBy: ["memberships.membership", "memberships.pass"]',

@@ -3,7 +3,7 @@ title: Bookings
 summary: A gym's or studio's timetable and the bookings members make on it, with places, waitlists, spending a membership's uses, attendance and drop-ins; and one-to-one appointments staff book.
 stage: 31
 spec: docs/stages/31-bookings.md
-adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980]
+adrs: [0404, 0500, 0501, 0502, 0503, 0504, 0505, 0506, 0507, 0520, 0550, 0551, 0552, 0553, 0560, 0570, 0571, 0572, 0600, 0620, 0621, 0723, 0724, 0760, 0761, 0762, 0763, 0764, 0765, 0980, 1350]
 ---
 
 ## What it is for
@@ -27,6 +27,10 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 
 ## Concepts
 
+- **Stream** (`bookings.stream`): a group of classes with a name, a colour and an icon (Mobility,
+  Strength). A class type is in one stream or none, and anyone who reads the timetable reads a
+  class's stream with it, unless its class type is booked by staff only: the public and members
+  do not read that class type, but for a member booked into it.
 - **Class type** (`bookings.classtype`): a kind of class (Strength, Yoga, Kids), with its name,
   order and colour, and its own rules when they differ from the organisation's: how many days
   ahead it opens, when booking closes, when a cancel is late, when the waitlist stops, when the
@@ -200,6 +204,13 @@ Stage 31a's steps 3 to 9, as the code has them:
 - today's classes on a wall screen (stage 83's step 5): the `bookings.classes` view, read from
   the booking system's timetable as last loaded from its file, with each class's times, name and
   coach's first name.
+- streams (stage 102): the staff timetable's Classes view lists each stream with its classes and
+  their weekly times (`streams`); `classAdd` adds a class in a stream with a weekly class for each
+  of its times, and `classTimes` changes a class's times from a date. Whoever sets classes up has
+  the week on an hour scale: a class is dragged to another day or time or made longer
+  (`classMove`, this week or every week), the gym is closed for a day or more and opened again
+  (`closeGym`, `openGym`), and each asks first with the classes and bookings it moves or cancels.
+  A member's bookings and the timetable say the stream a class is in.
 - live staff screens (stage 74): a booking's class and an appointment's coach are live fields,
   and the day view, a class's lists and the coaches' day are live reads, so the Front desk and a
   class's list show a booking made anywhere else within a couple of seconds, with no reload.

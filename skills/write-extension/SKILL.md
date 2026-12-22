@@ -565,7 +565,9 @@ extension declares it; it never implements it. Each behaviour the platform has i
   condition may be `{ via: "<relation>" }` alone: the record it points to is one the public reads
   (published, if its object is publishable, and meeting its own `when`; one step, no chains). A
   shop's variant: `when: [{ field: "state", in: ["active"] }, { via: "item" }]`, never sold while
-  its item is a draft (ADR 0689; Shop: `objects.variant.public`). Nothing is public by default,
+  its item is a draft (ADR 0689; Shop: `objects.variant.public`). A condition may also be
+  `{ field, is }` on a boolean field of the record itself: `is: false` holds for an unticked or
+  empty box (Bookings: `objects.classtype.public`, public unless booked by staff only). Nothing is public by default,
   and an object declares `customer` or `public`, not both. A customer reads it too. The public reaches it only through your tool, which
   calls `public.list` or `public.get` (add them to `permissions.operations`); never filter by state
   in the tool, the seam does. Anything you sell to customers or guests must declare it: they buy

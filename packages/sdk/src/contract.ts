@@ -1255,7 +1255,8 @@ export type ToolAudience = (typeof TOOL_AUDIENCES)[number];
  * select field) of the record itself, or, with `via`, of the record one of its relations points
  * to; or, `via` alone (in `public` only), that the record it points to is one the public reads
  * (published, if its object is publishable, and meeting its own `when`): a variant while its item
- * is published.
+ * is published; or, with `is`, a tick box of the record itself (stage 102): a class type while it
+ * is not booked by staff only.
  */
 export type PublicCondition =
   | {
@@ -1270,6 +1271,14 @@ export type PublicCondition =
       /** A relation of this object, to another object of this extension that declares `public`. */
       via: string;
       field?: undefined;
+      in?: undefined;
+    }
+  | {
+      /** A boolean field of this record (a tick box). */
+      field: string;
+      /** True: while it is ticked. False: while it is not, an empty one included. */
+      is: boolean;
+      via?: undefined;
       in?: undefined;
     };
 

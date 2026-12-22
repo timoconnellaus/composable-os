@@ -6,7 +6,7 @@ editUrl: false
 
 The small card beside a class pressed on the desk's week (the owner, 2026-12-17): what is changed most, who coaches that date, without leaving the week. "Open class" opens the rest of it, who is booked and cancelling it, in the panel beside the week.
 
-<img class="cos-screen" src="/screens/bookings-staff-timetable.png" alt="bookings-staff-timetable, drawn with dummy data" width="1280" height="487" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-staff-timetable.png" alt="bookings-staff-timetable, drawn with dummy data" width="1280" height="808" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-staff-timetable` |
-| Files | `class-card.tsx`, `timetable.tsx`, `timetable-view.tsx`, `LICENSE` |
-| Depends on | [ui-alert-dialog](/reference/blocks/ui-alert-dialog/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-dropdown-menu](/reference/blocks/ui-dropdown-menu/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-popover](/reference/blocks/ui-popover/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-schedule](/reference/blocks/ui-schedule/), [ui-search-select](/reference/blocks/ui-search-select/), [ui-select](/reference/blocks/ui-select/), [ui-separator](/reference/blocks/ui-separator/), [ui-side-dock](/reference/blocks/ui-side-dock/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-utils](/reference/blocks/ui-utils/), [ui-week](/reference/blocks/ui-week/) |
+| Files | `class-card.tsx`, `classes.tsx`, `close-gym.tsx`, `hour-calendar.tsx`, `timetable.tsx`, `timetable-view.tsx`, `week-calendar.tsx`, `LICENSE` |
+| Depends on | [ui-alert-dialog](/reference/blocks/ui-alert-dialog/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-dropdown-menu](/reference/blocks/ui-dropdown-menu/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-field-need](/reference/blocks/ui-field-need/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-popover](/reference/blocks/ui-popover/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-schedule](/reference/blocks/ui-schedule/), [ui-search-select](/reference/blocks/ui-search-select/), [ui-select](/reference/blocks/ui-select/), [ui-separator](/reference/blocks/ui-separator/), [ui-side-dock](/reference/blocks/ui-side-dock/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-utils](/reference/blocks/ui-utils/), [ui-week](/reference/blocks/ui-week/), [ui-weekly-times](/reference/blocks/ui-weekly-times/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings`, `lucide-react` |
 
 ## Operations it calls
@@ -32,5 +32,13 @@ Through its hooks; the host decides what each caller may do.
 - [`x.bookings.cancelClass`](/packs/bookings/tools/#cancelclass)
 - [`record.list`](/reference/operations/record/#recordlist)
 - [`record.update`](/reference/operations/record/#recordupdate)
+- [`x.bookings.streams`](/packs/bookings/tools/#streams)
+- [`x.bookings.classAdd`](/packs/bookings/tools/#classadd)
+- [`x.bookings.classTimes`](/packs/bookings/tools/#classtimes)
+- [`x.bookings.classMove`](/packs/bookings/tools/#classmove)
+- [`x.bookings.closeGym`](/packs/bookings/tools/#closegym)
+- [`x.bookings.openGym`](/packs/bookings/tools/#opengym)
+- [`record.create`](/reference/operations/record/#recordcreate)
+- [`record.delete`](/reference/operations/record/#recorddelete)
 
 Source: [packs/bookings/blocks/bookings-staff-timetable](https://github.com/timoconnellaus/composable-os/tree/main/packs/bookings/blocks/bookings-staff-timetable).

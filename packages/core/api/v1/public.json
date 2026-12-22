@@ -4263,6 +4263,35 @@
               "classType": {
                 "type": ["string", "null"]
               },
+              "stream": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      },
+                      "colour": {
+                        "description": "The stream's colour, by its key (teal, orange)",
+                        "type": ["string", "null"]
+                      },
+                      "icon": {
+                        "description": "The stream's icon, by its key (dumbbell, flame)",
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["id", "name", "colour", "icon"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The stream the class's class type is in; null when it is in none"
+              },
               "startsAt": {
                 "description": "When it starts (ISO 8601, UTC)",
                 "type": ["string", "null"]
@@ -4390,6 +4419,7 @@
               "id",
               "title",
               "classType",
+              "stream",
               "startsAt",
               "endsAt",
               "timeZone",
@@ -4478,6 +4508,35 @@
                 },
                 "classType": {
                   "type": ["string", "null"]
+                },
+                "stream": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        },
+                        "colour": {
+                          "description": "The stream's colour, by its key (teal, orange)",
+                          "type": ["string", "null"]
+                        },
+                        "icon": {
+                          "description": "The stream's icon, by its key (dumbbell, flame)",
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name", "colour", "icon"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The stream the class's class type is in; null when it is in none"
                 },
                 "startsAt": {
                   "description": "When it starts (ISO 8601, UTC)",
@@ -4606,6 +4665,7 @@
                 "id",
                 "title",
                 "classType",
+                "stream",
                 "startsAt",
                 "endsAt",
                 "timeZone",

@@ -199,7 +199,7 @@ function timetableGroup(
       id: klass.id,
       divider: i > 0,
       title: timeAndTitle(klass),
-      lengthAndCoach: lengthAndCoach(klass, klass.staffMember?.name),
+      lengthAndCoach: lengthAndCoach(klass, klass.staffMember?.name, klass.stream?.name),
       status: booked
         ? "Booked"
         : waiting

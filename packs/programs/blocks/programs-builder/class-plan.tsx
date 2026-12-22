@@ -1,13 +1,15 @@
 // The plan of the classes' programs (stage 100): the weeks across, a row for each class, and on it
 // the programs in its queue, each a bar from the week it starts to the week it ends. Where a
 // class's last program ends, "Next program" opens the box its next one is chosen or named in, with
-// the start already the week after. A bar opens its program in the builder.
+// the start already the week after. A bar opens its program in the builder. The classes are under
+// their streams (Bookings', stage 102), each stream by its colour and name; a class in none is last.
 //
 // It is a Dashboard to read (docs/screen-standards.md) with one thing to do on each row. What a
 // class runs and when is the host's (`x.programs.classQueue`); the plan holds no rules.
 
 import type { ScreenLinks } from "@composable-os/client";
 import { addDays, formatDay, monthName } from "@composable-os/client";
+import { streamHex } from "@composable-os/pack-bookings/client";
 import {
   type ClassNextOut,
   type ClassQueueEntry,
@@ -34,6 +36,7 @@ export type ClassPlanHooks = Pick<
   | "useGymToday"
   | "usePlanned"
   | "usePrograms"
+  | "useStreams"
 >;
 
 const weeksBetween = (a: string, b: string) =>
@@ -82,6 +85,19 @@ function PlanWeeks({
   const from = moved ?? addDays(thisWeek, -14);
   const classes = programs.useClassTypes();
   const items = classes.data?.items ?? [];
+  // The classes under their streams, in the streams' order; then the classes in none.
+  const streams = programs.useStreams().data?.items ?? [];
+  const inStream = (id: string) => items.filter((c) => c.values.stream === id);
+  const loose = items.filter((c) => !streams.some((s) => s.id === c.values.stream));
+  const groups = [
+    ...streams.map((s) => ({
+      id: s.id,
+      name: String(s.values.name ?? ""),
+      colour: typeof s.values.colour === "string" ? s.values.colour : null,
+      classes: inStream(s.id),
+    })),
+    { id: "", name: t("gym.programs.plan.noStream"), colour: null, classes: loose },
+  ].filter((g) => g.classes.length > 0);
   const mondays = Array.from({ length: weeks }, (_, i) => addDays(from, 7 * i));
   const columns: CSSProperties = { gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` };
   const row = "grid grid-cols-[13rem_minmax(0,1fr)] max-md:grid-cols-1";
@@ -145,19 +161,40 @@ function PlanWeeks({
             ))}
           </div>
         </div>
-        {items.map((c) => (
-          <ClassRow
-            key={c.id}
-            programs={programs}
-            classTypeId={c.id}
-            name={String(c.values.name ?? "")}
-            from={from}
-            weeks={weeks}
-            thisWeek={thisWeek}
-            rowClass={row}
-            columns={columns}
-            onOpen={open}
-          />
+        {groups.map((g) => (
+          <section
+            key={g.id}
+            aria-label={streams.length > 0 ? g.name : undefined}
+            data-cos="part:programs.plan.stream"
+            data-stream={g.name}
+          >
+            {streams.length > 0 ? (
+              <h2 className="flex items-center gap-2 pt-3 pb-1 text-sm font-semibold text-foreground">
+                {g.id ? (
+                  <span
+                    aria-hidden
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: streamHex(g.colour) }}
+                  />
+                ) : null}
+                <span className={cn("truncate", !g.id && "text-muted-foreground")}>{g.name}</span>
+              </h2>
+            ) : null}
+            {g.classes.map((c) => (
+              <ClassRow
+                key={c.id}
+                programs={programs}
+                classTypeId={c.id}
+                name={String(c.values.name ?? "")}
+                from={from}
+                weeks={weeks}
+                thisWeek={thisWeek}
+                rowClass={row}
+                columns={columns}
+                onOpen={open}
+              />
+            ))}
+          </section>
         ))}
         {!classes.isPending && items.length === 0 ? (
           <p className="py-6 text-sm text-muted-foreground">{t("gym.programs.plan.noClasses")}</p>
