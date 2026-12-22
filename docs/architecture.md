@@ -104,7 +104,11 @@ gatekeepers.
   (`src/node/http.ts`, `serve.ts`), serves the built client files, and answers a client's own web
   domain itself (`frontFetch`; `apps/front` is deleted). The caller's address is decided once
   there (`COS_CALLER_ADDRESS_HEADER`, the trusted proxy's header, or the socket's) and stamped on
-  the request; code reads it with `callerAddress` (`@composable-os/core/caller-address`).
+  the request; code reads it with `callerAddress` (`@composable-os/core/caller-address`). Every
+  answer of a staff or desk address gets the headers it lacks in the entry (`withStaffHeaders`,
+  ADR 1520): `nosniff` and a referrer policy on everything, `X-Frame-Options: SAMEORIGIN` and
+  `frame-ancestors 'self'` on a page, and `Strict-Transport-Security` over HTTPS; an answer's own
+  header stands.
 - **The worker process** (`src/node/worker.ts`) fires the schedule list (the runner's minute tick,
   the app's ten-minute steps and its daily maintenance) once per client served and minute, and
   runs each client's due **jobs** (`@composable-os/core/queue`, `core_jobs` in the client's
