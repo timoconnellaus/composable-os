@@ -1,0 +1,35 @@
+{
+  "name": "The office adds a visit",
+  "description": "Jo adds a visit to Sam's run mid-morning, and Sam pulls up the whole run.",
+  "size": "phone",
+  "before": [
+    {
+      "click": "css:[data-jump=\"added\"]"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 5500
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 5500
+    }
+  ],
+  "video": {
+    "seconds": 15.1,
+    "w": 500,
+    "h": 1080,
+    "recordedAt": "2026-12-22T05:18:59.045Z",
+    "flow": "621f855a2be3ab1bcce84bb57a5f7041109c4bd213d662e833af82fae2044140",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/768f035f1281b7e8.css": "768f035f1281b7e8125f97d89b49de3329d7947146477a1eb25e1e1dc5f02dff",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/shared/css/f30ac0cd62291337.css": "f30ac0cd62291337ce55403f1dd019e7fe8b2456080b87130bb3aaca93e80780",
+      "mockups/shared/css/fbc6e1fee7d550b5.css": "fbc6e1fee7d550b5bc485f8b329d9a246bf24bb18a4452a9aaf22860465f13e5",
+      "mockups/trade/walkthrough/04-the-crews-day-on-the-phone.html": "fbf0d0a154df57ebfe4a340ea64e09235db661df8849217821f914d6b5d28982"
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "name": "The invoice is over what the agency approved",
+  "description": "The finished job came to $66 more than approved, so the invoice is held and the property manager is asked.",
+  "before": [
+    {
+      "click": "css:[data-jump=\"overapproved\"]"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 5000
+    },
+    {
+      "press": "PageDown",
+      "pause": 4000
+    }
+  ],
+  "video": {
+    "seconds": 12.2,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-22T05:21:44.364Z",
+    "flow": "03523906e0dafa3daf31ec7057890bd787079bceced3518bc945f058a12eb908",
+    "files": {
+      "mockups/shared/assets/1f2221347f717451.jpg": "1f2221347f717451a090a1064253794e1791349bfe61b0bbe42d2e436dc79bf6",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/assets/6a5f5b5f73eef7f4.jpg": "6a5f5b5f73eef7f49dd2f26bc8e7a89ad4ee769afcb3123d16af99849b3ca5e9",
+      "mockups/shared/assets/9de77fec4f941009.jpg": "9de77fec4f941009ae9a4bdee733e54643f3dbbcee9f5604941b91d63f0ae573",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/walkthrough/06-job-report-and-invoice.html": "cc5c76473dd03567fe6d8b0b07ed4c7d649ab6370ab98efe7f939b334737bf7e"
+    }
+  }
+}

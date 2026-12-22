@@ -1,0 +1,28 @@
+{
+  "name": "An electrician with no agency work",
+  "description": "A business that takes no work orders: no Work orders tab, no Properties, one list called Jobs.",
+  "before": [
+    {
+      "click": "css:[data-jump=\"sparky\"]"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 9000
+    }
+  ],
+  "video": {
+    "seconds": 12.2,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-22T05:33:16.173Z",
+    "flow": "a651c40c3caebbb0d0ba4e746bb0b68e71658027189a634abfcd5dcb0c067394",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/walkthrough/13-properties-and-settings.html": "870f6359ee3ed9ee8a5ae106e2441c2626b4d019a4e89658c26f1edaaa2ebe04"
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "Restock a van",
+  "description": "Transfers lists the vans to restock: open Van 2's load list and send it to the storeperson.",
+  "before": [
+    {
+      "click": "css:[data-jump=\"transfers\"]"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 4000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 5500
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 4000
+    }
+  ],
+  "video": {
+    "seconds": 18.3,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-22T05:26:30.164Z",
+    "flow": "246d990e0bd55c732313ecc4f434ee52e70b57de113b12c18699029a3840d197",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/walkthrough/09-stock-in-the-office.html": "321b6e28b113d7bb42925fead349ffd36a4807e72399835be08e9471ee89fec6"
+    }
+  }
+}
