@@ -157,6 +157,12 @@ const WHY = {
    * seam's customer fields read, for `me.birthday.get` and `me.birthday.set` only.
    */
   birthday: "a birthday: the caller's own Person's day and month, in no view the seam reads",
+  /**
+   * The accounting outbox's runner (stage 61 step 6, ADR 1660), org-wide with no caller: an issued
+   * invoice or credit note it sends to the books, its lines and its bill-to as printed, which the
+   * `rec_*` views do not carry (the bill-to's own columns; lines are no object).
+   */
+  accounting: "accounting: the runner's read of an issued document it sends to the books",
 } as const;
 type Why = (typeof WHY)[keyof typeof WHY];
 
@@ -173,6 +179,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // activities, found by the conversation in one statement.
   "ai/summaries.ts": [17, WHY.later],
   "finance/book.ts": [8, WHY.finance],
+  "accounting/documents.ts": [5, WHY.accounting],
+  "accounting/readback.ts": [1, WHY.accounting],
   // Stage 32b (ADR 0493): a spend checks its Person is not in the Trash, in the write's own path.
   "agreements/due.ts": [2, WHY.agreements],
   // Stage 44 step 4 (ADR 0645): the signed PDF names whom it is for, and a paper copy goes to
