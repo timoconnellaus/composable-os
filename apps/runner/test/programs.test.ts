@@ -416,13 +416,14 @@ describe("versions and assign (criteria 3 and 4)", () => {
       sessionCount: 4,
       assignedBy: coach.id,
     });
-    // Called again, it makes nothing twice: a new assignment, or this one if it had stopped part-way.
+    // Called again with the same program, person and start, it gives nothing twice: the answer is
+    // the one already given (stage 101's review: two calls at one moment give it once).
     const again = await run<{ assignmentId: string }>(
       "x.programs.assign",
       { programId: id, personId: a.personId, startDate: "2026-12-07" },
       staff(coach),
     );
-    expect(again.assignmentId).not.toBe(out.assignmentId);
+    expect(again.assignmentId).toBe(out.assignmentId);
   });
 
   it("editing a published program changes nothing for people assigned until a new version is published and assigned", async () => {
