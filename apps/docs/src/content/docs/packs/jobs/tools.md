@@ -12,7 +12,7 @@ Each tool is called as `x.jobs.<tool>`. Its description is the one a model reads
 
 ### enquire
 
-Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is named), for a customer (a Person id) and at a site (an existing site's id, or a new site's address, made for the same customer). A plain project names no site and the Projects pipeline. Pass requestId to make it safe to send again. Opens the new job.
+Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is named), for a customer (a Person id) and at a site (an existing site's id, or a new site's address, made for the same customer). A plain project names no site and the Projects pipeline. When another business ordered the work, name it (organisationId) and give its order: its own number and its spending limit. Pass requestId to make it safe to send again. Opens the new job.
 
 |  |  |
 | --- | --- |
@@ -40,6 +40,10 @@ Takes an enquiry: a new job at the first stage of its pipeline (Trades unless an
 | `pipelineId` | string |   | min length 1, max length 64 |   |
 | `billing` | `"fixed"`, `"time_and_materials"` |   |   |   |
 | `description` | string |   | max length 5000 |   |
+| `order` | object |   |   | The ordering business's work order; needs organisationId |
+| `order.number` | string |   | max length 100 |   |
+| `order.spendingLimit` | number |   | ≥ 0, ≤ 10000000 | In the base currency, before tax |
+| `order.received` | `"typed"`, `"phone"`, `"email"` |   |   |   |
 | `requestId` | string |   | min length 8, max length 64 | A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice |
 
 #### Output
@@ -47,6 +51,7 @@ Takes an enquiry: a new job at the first stage of its pipeline (Trades unless an
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `jobId` | string | yes |   |   |
+| `orderId` | string or null | yes |   |   |
 | `siteId` | string or null | yes |   |   |
 | `stageId` | string or null | yes |   |   |
 | `existing` | boolean | yes |   | True when this request had already made the job |

@@ -209,6 +209,36 @@ export interface WorkOrder {
   site: string | null;
 }
 
+/** What the ordering business sent for a job (jobs.order): its number and its spending limit. */
+export const ORDER_OBJECT = "jobs.order";
+export interface OrderDetails {
+  id: string;
+  job: string | null;
+  number: string | null;
+  /** In the base currency's major units, before tax; null when the business gave none. */
+  spendingLimit: number | null;
+  received: string | null;
+}
+
+/** A work order's details as record.list answers them. */
+export function orderDetailsOf(record: ListedRecord): OrderDetails {
+  const v = record.values;
+  return {
+    id: record.id,
+    job: refOf(v.job),
+    number: typeof v.number === "string" && v.number.length ? v.number : null,
+    spendingLimit: typeof v.spendingLimit === "number" ? v.spendingLimit : null,
+    received: typeof v.received === "string" ? v.received : null,
+  };
+}
+
+/** Each job's work order details, by the job's id. */
+export function ordersByJob(records: ListedRecord[]): Map<string, OrderDetails> {
+  const out = new Map<string, OrderDetails>();
+  for (const order of records.map(orderDetailsOf)) if (order.job) out.set(order.job, order);
+  return out;
+}
+
 /** One stage's open jobs on the work orders list. */
 export interface WorkOrderGroup {
   id: string;
@@ -511,6 +541,7 @@ export const JOBS_HOOKS_CALL = {
   useBookVisit: ["x.jobs.bookVisit"],
   useBookDays: ["x.jobs.bookDays"],
   useVisitsToArrange: ["x.jobs.visitsToArrange"],
+  useOrders: ["record.list"],
   useCrews: ["record.list"],
   useCrewMembers: ["record.list"],
   useMoveVisit: ["x.jobs.moveVisit"],
@@ -582,6 +613,16 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     /** What is still to book: visits with nobody on them, and jobs with no visit. */
     useVisitsToArrange() {
       return useQuery(api.query("x.jobs.visitsToArrange", {}));
+    },
+    /** The work orders' details (their number and spending limit), newest first. */
+    useOrders() {
+      return useQuery(
+        api.query("record.list", {
+          object: ORDER_OBJECT,
+          sort: { field: "createdAt", direction: "desc" },
+          limit: 200,
+        }),
+      );
     },
     /** The crews: the rows of the schedule. */
     useCrews() {

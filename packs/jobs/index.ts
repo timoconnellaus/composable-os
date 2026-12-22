@@ -65,6 +65,7 @@ import {
   moveVisit,
   myJob,
   myVisits,
+  ORDER,
   PLACE,
   PRICE,
   PRICES,
@@ -1048,6 +1049,48 @@ export default defineExtension({
       },
       unique: [{ fields: ["visitType"] }],
     },
+    order: {
+      label: "Work order",
+      plural: "Work orders",
+      icon: "clipboard-list",
+      titleField: "title",
+      titleDefault: { from: ["job"], suffix: "work order" },
+      description:
+        "What another business sent when it ordered a job (an agency, a strata manager, a " +
+        "builder): its own number for the work and the most it lets be spent without asking. " +
+        "One for a job. The business itself is the job's organisation, and its people are the " +
+        "job's parties. The crew does not read it.",
+      place: { key: "jobs" },
+      fields: {
+        title: { type: "text", label: "Title" },
+        job: { type: "relation", label: "Job", to: "jobs.job", required: true },
+        number: {
+          type: "text",
+          label: "Their number",
+          description: "The ordering business's own reference, quoted on the invoice.",
+        },
+        spendingLimit: {
+          type: "currency",
+          label: "Spending limit",
+          min: 0,
+          max: 10_000_000,
+          description:
+            "The most the work may cost before the ordering business is asked, in the base " +
+            "currency, before tax. Empty: it gave none.",
+        },
+        received: {
+          type: "select",
+          label: "How it came",
+          options: [
+            { value: "typed", label: "Typed in" },
+            { value: "phone", label: "By phone" },
+            { value: "email", label: "By email" },
+          ],
+          default: "typed",
+        },
+      },
+      unique: [{ fields: ["job"] }],
+    },
     crewteam: {
       label: "Crew",
       plural: "Crews",
@@ -1179,6 +1222,19 @@ export default defineExtension({
         sort: { field: "starts", direction: "asc" },
       },
       order: 10,
+    },
+    jobOrder: {
+      label: "Work order",
+      on: JOB,
+      tab: "order",
+      view: {
+        type: "table",
+        object: ORDER,
+        relation: "job",
+        columns: ["number", "spendingLimit", "received"],
+        sort: { field: "createdAt", direction: "asc" },
+      },
+      order: 15,
     },
     jobLines: {
       label: "Lines",

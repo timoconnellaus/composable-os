@@ -33,6 +33,7 @@ export const PLACE = "jobs.assignment";
 export const LINE = "jobs.line";
 export const VARIATION = "jobs.variation";
 export const PRICE = "jobs.price";
+export const ORDER = "jobs.order";
 export const CREW_TEAM = "jobs.crewteam";
 export const CREW_MEMBER = "jobs.crewmember";
 export const MANAGE = "jobs:manage";
@@ -165,7 +166,9 @@ export const enquire = defineTool({
     "Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is " +
     "named), for a customer (a Person id) and at a site (an existing site's id, or a new " +
     "site's address, made for the same customer). A plain project names no site and the " +
-    "Projects pipeline. Pass requestId to make it safe to send again. Opens the new job.",
+    "Projects pipeline. When another business ordered the work, name it (organisationId) and " +
+    "give its order: its own number and its spending limit. Pass requestId to make it safe to " +
+    "send again. Opens the new job.",
   input: z.object({
     title: words(200),
     customerId: id.optional().describe("The Person the work is for"),
@@ -175,10 +178,24 @@ export const enquire = defineTool({
     pipelineId: id.optional(),
     billing: z.enum(["fixed", "time_and_materials"]).optional(),
     description: z.string().trim().max(5000).optional(),
+    order: z
+      .object({
+        number: z.string().trim().max(100).optional(),
+        spendingLimit: z
+          .number()
+          .min(0)
+          .max(10_000_000)
+          .optional()
+          .describe("In the base currency, before tax"),
+        received: z.enum(["typed", "phone", "email"]).optional(),
+      })
+      .optional()
+      .describe("The ordering business's work order; needs organisationId"),
     requestId,
   }),
   output: z.object({
     jobId: z.string(),
+    orderId: z.string().nullable(),
     siteId: z.string().nullable(),
     stageId: z.string().nullable(),
     existing: z.boolean().describe("True when this request had already made the job"),
@@ -191,10 +208,45 @@ export const enquire = defineTool({
     if (input.siteId && input.site) {
       throw new OpsCallError("invalid_input", "Give siteId or a new site, not both");
     }
+    if (input.order && !input.organisationId) {
+      throw new OpsCallError("invalid_input", "A work order names the business that sent it");
+    }
     // The key names who asked and the request: another person's retry never finds this job.
     const key = input.requestId ? `enquire:${caller.userId}:${input.requestId}` : null;
-    const done = (job: HostRecord, existing: boolean) => ({
+    // The job's work order, made once: a retry after the job was made still gives it one.
+    const orderOf = async (jobId: string): Promise<string | null> => {
+      if (!input.order) return null;
+      const find = () =>
+        ctx.ops.call<Page>("record.list", {
+          object: ORDER,
+          filter: { field: "job", op: "eq", value: jobId },
+          limit: 1,
+        });
+      const found = (await find()).items[0];
+      if (found) return found.id;
+      try {
+        const made = await ctx.ops.call<HostRecord>("record.create", {
+          object: ORDER,
+          values: {
+            job: jobId,
+            ...(input.order.number ? { number: input.order.number } : {}),
+            ...(input.order.spendingLimit !== undefined
+              ? { spendingLimit: input.order.spendingLimit }
+              : {}),
+            ...(input.order.received ? { received: input.order.received } : {}),
+          },
+        });
+        return made.id;
+      } catch (error) {
+        // One for a job: the same request at once made it.
+        const other = isConflict(error) ? (await find()).items[0] : undefined;
+        if (other) return other.id;
+        throw error;
+      }
+    };
+    const done = async (job: HostRecord, existing: boolean) => ({
       jobId: job.id,
+      orderId: await orderOf(job.id),
       siteId: text(job.values.site),
       stageId: text(job.values.stage),
       existing,

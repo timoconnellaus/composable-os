@@ -839,6 +839,32 @@ describe("the crew's reach (AC 6)", () => {
     }
   });
 
+  it("a work order is made with its job, once, and a crew account cannot read it", async () => {
+    const org = await run<{ id: string }>(
+      "organisation.create",
+      { name: unique("River Realty ") },
+      staff(admin),
+    );
+    const input = {
+      organisationId: org.id,
+      order: { number: "WO-20418", spendingLimit: 500 },
+      requestId: unique("req-order-"),
+    };
+    const job = await newJob("Leaking tap, unit 3", input);
+    const again = await newJob("Leaking tap, unit 3", input);
+    const orders = await rawSql.all<{ id: string; number: string }>(
+      "SELECT id, number FROM rec_x_jobs_order WHERE job = ?",
+      job.jobId,
+    );
+    expect(orders).toHaveLength(1);
+    expect(orders[0]?.number).toBe("WO-20418");
+    expect(again).toMatchObject({ jobId: job.jobId, orderId: orders[0]?.id, existing: true });
+    const refused = await refusal(
+      run("record.list", { object: "jobs.order", limit: 5 }, staff(crewD)),
+    );
+    expect(["forbidden", "not_found"]).toContain(refused.inner ?? refused.code);
+  });
+
   it("marks its own visit on the way, on site and done; another's is not found; the assistant cannot", async () => {
     expect(
       (await refusal(run("x.jobs.markOnTheWay", { visitId: reachedVisit }, assistant(admin)))).code,

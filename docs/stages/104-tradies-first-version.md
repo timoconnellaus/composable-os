@@ -256,8 +256,8 @@ step 14's invoice (S6), step 15 (S8), step 17 (S4), step 18 (Pipelines for any p
 boards agreed).
 
 A builder who adds a migration or an ADR takes the next free numbers at the time, counting the
-gym branches as well as `main` (the gym line already holds migration 1910; ADRs run to 1381
-across branches). The `packs/jobs/` builders have ADRs 1382 to 1389 between them and expect no
+gym branches as well as `main` (the gym line already holds migration 1910; ADRs run to 1382
+across branches). The `packs/jobs/` builders have ADRs 1383 to 1389 between them and expect no
 migration.
 
 ## For the product definition
@@ -318,6 +318,8 @@ Reversible choices, made by the builder. A product choice that is the owner's is
 - **A job booked for whole days is one visit a day**, sharing a span, so a wet day moves alone
   and nobody's shift runs through the night. The working day's start and end come from whoever
   books, until usual hours exist.
+- **A work order's number and limit are a record beside the job** (ADR 1382), not fields on it,
+  because a crew account reads jobs and sees no money.
 - **Hourly rates stay the Rates list** (Standard, After hours, Apprentice), a rate for each kind
   of person. The drawn page prices "a plumber with an apprentice" as one figure; time on a job is
   recorded for each person (step 10), so a pair's rate would count the apprentice twice.
@@ -340,7 +342,7 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 2** — not built — needs: step 1 — Ways to price, and urgent
 
-- **Step 3** — not built — needs: step 2, the side panel and the name part on main — Work orders
+- **Step 3** — in progress — branch `timoconnellaus/tradies-build` — Work orders. Built, the rules (ADR 1382): the work order beside its job (`jobs.order`: the ordering business's number, its spending limit, how it came), `enquire` taking one, the client's reads (`ordersByJob`, `useOrders`), and the limit and number on each row of the work orders list. Tests: `packs/jobs/test/orders.test.ts`. Not built: typing one in (its form waits for the shared name part and the side panel), the six groups by what a job is waiting on (they need quotes, step 5, and what was texted, step 4; the list groups by stage until then), search and one business's orders only
 
 - **Step 4** — not built — needs: stage 98 step 6, blanks a pack declares — Texting inside the Tradies screens
 
