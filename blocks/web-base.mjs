@@ -94,6 +94,8 @@ export const COMPONENTS = [
   "option-card",
   "popover",
   "search-select",
+  "place-inputs",
+  "address-field",
   "conversation",
   "message-writer",
 ];
@@ -130,6 +132,11 @@ export function asBlock(source, { components = COMPONENTS, versions = uiPackage.
     if (specifier === "@composable-os/ui/lib/utils") {
       dependsOn.add("ui-utils");
       return `${keyword}"../ui-utils/utils.ts"`;
+    }
+    // What the place inputs know of countries and time zones: the ui-places block.
+    if (specifier === "@composable-os/ui/lib/places") {
+      dependsOn.add("ui-places");
+      return `${keyword}"../ui-places/places.ts"`;
     }
     const component = /^@composable-os\/ui\/components\/([a-z-]+)$/.exec(specifier)?.[1];
     if (component) {
@@ -179,6 +186,12 @@ export function webBase() {
   const utils = asBlock(readFileSync(join(ui, "lib", "utils.ts"), "utf8"), {});
   out.set("ui-utils/utils.ts", utils.text);
   out.set("ui-utils/block.json", block("ui-utils", ["utils.ts"], utils.packages, utils.dependsOn));
+  const places = asBlock(readFileSync(join(ui, "lib", "places.ts"), "utf8"), {});
+  out.set("ui-places/places.ts", places.text);
+  out.set(
+    "ui-places/block.json",
+    block("ui-places", ["places.ts"], places.packages, places.dependsOn),
+  );
   const hooks = HOOKS.map((name) => {
     const made = asBlock(readFileSync(join(ui, "hooks", `${name}.ts`), "utf8"), {});
     out.set(`ui-hooks/${name}.ts`, made.text);

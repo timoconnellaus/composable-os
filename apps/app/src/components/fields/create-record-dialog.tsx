@@ -31,6 +31,7 @@ import { type ObjectInfo, recordErrorMessage } from "#/lib/schema";
 import { useRecordZones } from "#/lib/use-record-zones";
 import { callOperation } from "#/server/call-operation";
 import { FieldEditor } from "./field-widgets.tsx";
+import { addressMembers, addressPartsOf, RecordAddress } from "./record-address.tsx";
 
 /** The submit button's words: the job ("Give a ticket"), or "Create" for a "New …" label. */
 function submitWords(label: string): string {
@@ -141,6 +142,7 @@ export function NewRecordForm({
     (f) => !times || (f.name !== times.time && f.name !== times.length),
   );
   const narrow = form?.narrow ?? {};
+  const addressLines = addressMembers(fields);
   const initial = () => initialValues(object);
   // An object that names untitled records (a lead) lets the title be left blank.
   const namedFrom = object.titleDefaultFrom
@@ -242,7 +244,17 @@ export function NewRecordForm({
         {form?.help && <DialogDescription>{form.help}</DialogDescription>}
       </DialogHeader>
       {fields.map((field) =>
-        field.name === times?.weekdays ? (
+        // An address is drawn once, as the one address field, in its first line's place.
+        addressLines.has(field.name) ? null : addressPartsOf(field) ? (
+          <div key={field.name} {...named("field", `${object.name}.${field.name}`)}>
+            <RecordAddress
+              field={field}
+              values={values}
+              required={field.required}
+              onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
+            />
+          </div>
+        ) : field.name === times?.weekdays ? (
           <fieldset
             key={field.name}
             className="grid min-w-0 gap-1.5"

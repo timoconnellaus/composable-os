@@ -7728,6 +7728,14 @@
         "type": "relation"
       },
       "line1": {
+        "addressFields": {
+          "city": "suburb",
+          "country": "country",
+          "line2": "line2",
+          "postalCode": "postcode",
+          "region": "region"
+        },
+        "format": "address",
         "label": "Address",
         "type": "text"
       },
@@ -18301,6 +18309,13 @@
         "type": "text"
       },
       "taxAddress": {
+        "addressFields": {
+          "city": "taxCity",
+          "country": "taxCountry",
+          "postalCode": "taxPostcode",
+          "region": "taxRegion"
+        },
+        "format": "address",
         "label": "Street address (for tax)",
         "type": "text"
       },

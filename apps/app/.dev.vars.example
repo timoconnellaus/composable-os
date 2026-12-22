@@ -46,6 +46,13 @@ COS_PREVIEW_ORIGIN=http://preview.localhost
 # Local only, never in production: "true" sends videos to the fake Stream (stage 42, ADR 0475).
 # `pnpm dev` adds it. A deployment sets STREAM_* vars and secrets instead (docs/stream-runbook.md).
 # STREAM_FAKE=
+# The address field's suggestions (ADR 1690). Local only, never in production: "true" answers
+# from the fake provider; `pnpm dev` adds it. A deployment sets the secret GOOGLE_MAPS_API_KEY
+# instead (a server key restricted to Places API (New); docs/address-lookup-runbook.md), and may
+# set ADDRESS_LOOKUP_DAILY_LIMIT (lookups a business may make in a day; 300 when unset).
+# ADDRESS_LOOKUP_FAKE=
+# GOOGLE_MAPS_API_KEY=
+# ADDRESS_LOOKUP_DAILY_LIMIT=
 # Stage 29 (ADR 0728): the Turnstile site key the form page draws on a public form. `pnpm dev`
 # adds Cloudflare's always-passing test key, beside the runner's test secret.
 # TURNSTILE_SITE_KEY=

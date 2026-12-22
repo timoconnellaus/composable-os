@@ -265,6 +265,9 @@ const ZONE_COUNTRIES: ReadonlyMap<string, string> = new Map(
   ),
 );
 
+/** Every country with a time zone, by its ISO code: the countries a client app can offer. */
+export const COUNTRIES_WITH_ZONES: readonly string[] = Object.freeze(Object.keys(ZONES_BY_COUNTRY));
+
 /** The country (ISO 3166-1 alpha-2) a time zone is in, or null (`UTC`, `Etc/GMT+10`). */
 export function countryOfZone(zone: string | null | undefined): string | null {
   if (!zone) return null;

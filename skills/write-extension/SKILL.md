@@ -214,7 +214,10 @@ Read these before writing. They are the source of truth; this skill only gives t
    `min: 1`), an order's id `format: "order"`, another record's id `format: "record"` with
    `refersTo`, a reason code the host writes `format: "reason"`; a value with a known set is never
   plain text: a country is a `country` field, a state or postcode of it a text field with
-  `format: "region"` or `"postcode"` and `countryField` (ADR 0023, note of 2026-12-01); a datetime of an object with two
+  `format: "region"` or `"postcode"` and `countryField` (ADR 0023, note of 2026-12-01); a street address is
+  typed once: the text field for its first line takes `format: "address"` and `addressFields`
+  naming the fields that hold its second line, city, region, postcode and country (ADR 1690), and
+  the app draws them as the one address field with suggestions; a datetime of an object with two
    or more `timezone` fields names its zone with `zoneField` (ADR 0460, note of 2026-12-08); a name kept beside a user or
    relation field is `snapshotOf: "<that field>"`; a key, hash or id the host keeps for itself is
    `internal: true` (the generic pages never show it). Give every record a

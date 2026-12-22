@@ -242,3 +242,23 @@ test("a phone block is held to the need mark alone", () => {
   });
   assert.deepEqual(survey(dir, []), { "blocks/native-thing/thing.tsx": { "need mark": [1] } });
 });
+
+test("an address typed into a box of the screen's own is refused (ADR 1690)", () => {
+  const found = handWritten(`
+    export function Screen({ value, row }) {
+      return (
+        <Form>
+          <Input autoComplete="address-line1" value={value} />
+          <Input aria-label="Street address" value={value} />
+          <Textarea placeholder={"Address line 2"} />
+          <Input autoComplete="postal-code" value={value} />
+          <Input aria-label="Email address" value={value} />
+          <AddressField value={row} onValueChange={() => {}} rules={RULES} />
+        </Form>
+      );
+    }`);
+  assert.deepEqual(
+    found.map((f) => f.element),
+    ["address box", "address box", "address box"],
+  );
+});

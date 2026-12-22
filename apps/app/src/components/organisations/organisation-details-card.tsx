@@ -2,12 +2,7 @@
 // primary), website, industry, addresses, parent organisation, owner, tags and the Markdown
 // description. Saves the changed fields with organisation.update.
 import type { Organisation } from "@composable-os/core";
-import {
-  COUNTRY_CODES,
-  postcodeProblem,
-  postcodeRuleOf,
-  regionNamesOf,
-} from "@composable-os/core/client";
+import { AddressField } from "@composable-os/ui/components/address-field";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -19,16 +14,12 @@ import {
 } from "@composable-os/ui/components/card";
 import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import {
-  CountryPicker,
-  PostcodeInput,
-  RegionInput,
-} from "@composable-os/ui/components/place-inputs";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { PencilIcon } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ADDRESS_RULES, addressLookup } from "#/lib/address-lookup";
 import { useBusinessPlace } from "#/lib/business-place";
 import { useHotkey } from "#/lib/hotkeys";
 import { patchRecord, plainPatch } from "#/lib/optimistic";
@@ -342,49 +333,16 @@ function DetailsForm({
               value={row.label}
               onChange={(e) => patch({ label: e.target.value })}
             />
-            <Input
-              aria-label={`Address ${i + 1} line 1`}
-              placeholder="Street"
-              value={row.line1}
-              onChange={(e) => patch({ line1: e.target.value })}
-            />
-            <Input
-              aria-label={`Address ${i + 1} line 2`}
-              placeholder="Suite, floor"
-              value={row.line2}
-              onChange={(e) => patch({ line2: e.target.value })}
-            />
-            <Input
-              aria-label={`Address ${i + 1} city`}
-              placeholder="City"
-              value={row.city}
-              onChange={(e) => patch({ city: e.target.value })}
-            />
-            {/* Picked, never typed (ADR 0023, amended 2026-12-01): the country by its name, the
-                state from its list where the host has one, the postcode checked as the host
-                checks it. */}
-            <RegionInput
-              label={`Address ${i + 1} region`}
-              country={row.country || null}
-              regions={regionNamesOf(row.country)}
-              value={row.region || null}
-              onValueChange={(region) => patch({ region: region ?? "" })}
-            />
-            <PostcodeInput
-              label={`Address ${i + 1} postcode`}
-              value={row.postalCode || null}
-              onValueChange={(postcode) => patch({ postalCode: postcode ?? "" })}
-              digits={postcodeRuleOf(row.country)?.digits ?? false}
-              example={postcodeRuleOf(row.country)?.example ?? "Postcode"}
-              problem={row.postalCode ? postcodeProblem(row.country, row.postalCode) : null}
-            />
-            <CountryPicker
-              label={`Address ${i + 1} country`}
-              countries={COUNTRY_CODES}
-              value={row.country || null}
-              onValueChange={(country) => patch({ country: country ?? "" })}
+            {/* The one address field (ADR 1690): the first line suggests addresses, and every
+                part can be typed. Picked, never typed (ADR 0023): the country, and the state
+                where the host has the country's list. */}
+            <AddressField
+              className="sm:col-span-2"
+              value={row}
+              onValueChange={(address) => patch(address)}
+              rules={ADDRESS_RULES}
+              lookup={addressLookup}
               businessCountry={likelyCountry}
-              allowEmpty
             />
             <PrimaryToggle
               checked={row.primary}

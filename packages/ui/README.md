@@ -31,11 +31,13 @@ What a screen is built from, and the hand-written element each replaces:
 | `button` (`variant="link"`, `ghost`, `size="icon"`) | `<button>` |
 | `table` (`scroll={false}`, ours, in a scroller of its own) | `<table>` |
 | `field` (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`, and `Form`) | a label, its control and its error line in a `div`; a `<form>` that checks its fields; "(optional)", an asterisk or `required` written by hand |
+| `field-need` (`FieldNeed`, ours: the grey word "required" or "optional" inside a `FieldLabel`, after its words) | "(optional)" typed into a label, or an asterisk |
 | `weekly-times` (`WeeklyTimes`, ours: one row per time with its days as buttons; `WeekdayButtons` for the days alone) | a select of days, or a list of days with a time each |
 | `side-dock` (`SideDock` around the page, `DockPanel` in it, ours; an `item-sheet` inside one docks too) | a sheet that hides the list, week or plan it is about: the page narrows instead, and a page under 960px wide gets the sheet |
 | `toggle-group` (`type="single"` or `"multiple"`), `toggle` | a row of buttons whose variant follows what is chosen |
 | `alert` (`variant="destructive"`, or `"warning"`, ours) | a bordered `role="alert"` box: a refusal or a notice with actions |
 | `picker` (ours: several from a list of any length; a search beyond seven, U5) | a wall of toggling buttons |
+| `address-field` (ours, ADR 1690: `AddressField` with `rules` and the host's `lookup`; the place inputs under it) | any box a street address is typed in: an `Input` with `autoComplete="address-line1"`, a row of line, city, state and postcode boxes |
 | `item` (`ItemButton`, ours, for a row that is pressed; `asChild` for a link) | a bordered `<li>` or a `<button>` row |
 | `empty` (`Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`) | a hand-built empty panel |
 | `empty-state` (ours, on `empty`: `title`, `description`, `icon`, `action`) | a "No … yet" line |
@@ -97,6 +99,35 @@ come from it:
 
 `pnpm lint` refuses `required` on a control and a need written by hand ("(optional)",
 "(required)", an asterisk in a label).
+
+## An address
+
+One field wherever a person types a street address (ADR 1690):
+
+```tsx
+<AddressField
+  need="required"
+  value={address}
+  onValueChange={setAddress}
+  rules={ADDRESS_RULES}
+  lookup={addressLookup}
+  businessCountry={likelyCountry}
+/>
+```
+
+- `value` is the one shape: `line1`, `line2`, `city`, `region`, `postalCode`, `country`, a part
+  not given being `""`. A screen whose store names a part another way maps it there.
+- `lookup` is the host's (`address.suggest`, `address.pick`): `addressLookup` from
+  `#/lib/address-lookup` in the app, `addressLookupOf(api)` from the `ui-address-field` block in a
+  client app. Left out, or when the host has none, the address is typed; nothing else changes.
+- `rules` are the host's countries, states and postcodes: `ADDRESS_RULES` in the app,
+  `openAddressRules(countries)` in a client app, which does not hold the lists.
+- `need="required"` asks for a first line and a country. `without` leaves out parts a record does
+  not keep.
+- A record's address is declared on the pack's field (`format: "address"`, `addressFields`) and
+  the app's forms draw this field for it.
+
+`pnpm lint` refuses a street address typed into any other control.
 
 ## Texts
 
