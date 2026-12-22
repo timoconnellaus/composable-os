@@ -71,6 +71,8 @@ jobs:
       head: ${{ steps.diff.outputs.head }}
       fast: ${{ steps.runner.outputs.fast }}
       standard: ${{ steps.runner.outputs.standard }}
+      runner_shards: ${{ steps.runner.outputs.runner_shards }}
+      runner_workers: ${{ steps.runner.outputs.runner_workers }}
     steps:
       # The one place the runners are chosen.
       # - A pull request from a fork runs on GitHub's runners, always, whatever the variables say:
@@ -95,6 +97,17 @@ jobs:
           echo "fast=$fast" >> "$GITHUB_OUTPUT"
           echo "standard=$standard" >> "$GITHUB_OUTPUT"
           echo "fork: $FORK; fast lane: $fast; standard lane: $standard"
+          # The runner's unit tests (the `runner i/n` shards, on the fast lane): three shards of
+          # three files at once on Namespace. On GitHub's runners the same tests took about three
+          # times as long (22 Dec 2026: 4.6 s became 20 s, 11 s became 20 s and more), past the
+          # 20 second limit, so there each shard runs two files at once and there are five.
+          case "$fast" in
+            namespace-*) runner_shards=3 runner_workers=3 ;;
+            *) runner_shards=5 runner_workers=2 ;;
+          esac
+          echo "runner_shards=$runner_shards" >> "$GITHUB_OUTPUT"
+          echo "runner_workers=$runner_workers" >> "$GITHUB_OUTPUT"
+          echo "the runner's tests: $runner_shards shards, $runner_workers files at once"
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
@@ -145,6 +158,7 @@ jobs:
           TURBO_SCM_BASE: ${{ steps.diff.outputs.base }}
           TURBO_SCM_HEAD: ${{ steps.diff.outputs.head }}
           TURBO_TELEMETRY_DISABLED: "1"
+          COS_RUNNER_SHARDS: ${{ steps.runner.outputs.runner_shards }}
         run: |
           if [ "$FULL" = true ] || [ -z "$TURBO_SCM_BASE" ]; then
             matrix=$(node scripts/ci-unit-shards.mjs --matrix)
@@ -289,7 +303,10 @@ jobs:
           # Core's files at once (packages/core/vitest.config.ts): each runs in its own copy of
           # the run's template database (ADR 1190) in the one Postgres beside the workers on the
           # runner's 4 vCPU (the standard lane), so fewer than the 4 a 10-core machine runs.
-          COS_POSTGRES_WORKERS: "3"
+          # The runner's shards read it too (apps/runner/vitest.node.config.ts): how many, and
+          # how many shards there are, is decided with the lanes ("What changed", above).
+          COS_POSTGRES_WORKERS: ${{ startsWith(matrix.shard, 'runner ') && needs.changes.outputs.runner_workers || '3' }}
+          COS_RUNNER_SHARDS: ${{ needs.changes.outputs.runner_shards }}
       # When a shard on Postgres fails, what the server said: a backend killed, a restart, refused
       # connections (stage 67: "Connection terminated unexpectedly" reaches the tests with none of it).
       - if: failure() && matrix.shard != 'gatekeepers'
