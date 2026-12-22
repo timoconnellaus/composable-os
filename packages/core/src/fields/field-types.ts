@@ -435,6 +435,24 @@ export const FIELD_TYPE_REGISTRY: Record<FieldTypeName, FieldTypeSpec> = {
     csv: csvText,
     widget: { display: "checklist", edit: "checklist" },
   },
+  // A record file (ADR 0834, amended 2026-12-16): an uploaded file's id, attached to the record
+  // when written (records/record-files.ts). Not edited on the generic pages: a file is uploaded.
+  file: {
+    storage: "TEXT",
+    filterType: () => "id",
+    multi: () => false,
+    sortable: () => false,
+    schema: () =>
+      nullable(
+        z
+          .string()
+          .regex(/^fil_[A-Za-z0-9]{1,60}$/, "A record file's id (fil_…), from POST /api/files"),
+      ),
+    toStorage: identity,
+    fromStorage: identity,
+    csv: csvText,
+    widget: { display: "text", edit: null },
+  },
   formula: {
     storage: null,
     // Replaced by the formula's result type when the registry is built.

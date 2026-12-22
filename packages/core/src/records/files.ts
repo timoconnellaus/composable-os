@@ -444,8 +444,8 @@ export function deleteFilesOfNotes(db: Kysely<CoreDatabase>, noteIds: readonly s
 }
 
 /**
- * The daily purge of record files (stage 56 step 3): uploads never attached to a note within
- * STAGED_FILE_HOURS. A bounded number per round, FILE_PURGE_ROUNDS rounds; what is left waits for
+ * The daily purge of record files (stage 56 step 3): uploads never attached to a note or a record
+ * (ADR 0834, amended 2026-12-16) within STAGED_FILE_HOURS; an attached one is never touched. A bounded number per round, FILE_PURGE_ROUNDS rounds; what is left waits for
  * the next day. Their R2 objects are queued by trigger and drained by the 10-minute cron.
  */
 export async function purgeRecordFiles(
@@ -458,7 +458,7 @@ export async function purgeRecordFiles(
     const due = await db
       .selectFrom("core_record_file")
       .select("id")
-      .where("note_id", "is", null)
+      .where("attached_at", "is", null)
       .where("created_at", "<", before)
       .orderBy("created_at")
       .limit(FILE_PURGE_BATCH)
@@ -466,7 +466,7 @@ export async function purgeRecordFiles(
     if (!due.length) return { deleted, more: false };
     await db
       .deleteFrom("core_record_file")
-      .where("note_id", "is", null)
+      .where("attached_at", "is", null)
       .where("id", "in", jsonList(due.map((r) => r.id)))
       .execute();
     deleted += due.length;

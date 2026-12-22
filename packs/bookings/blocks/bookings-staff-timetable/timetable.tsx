@@ -1,7 +1,8 @@
 // The staff timetable (stage 96 step 7): the week's classes, a band each for the morning and the
 // afternoon and evening, drawn by the generated StaffTimetableView (frame 10150; on a phone, one
 // day of it, 16465). Read from the host's day view, a day at a time. On the desk a class's chip
-// opens its sheet (10589): who is booked and who waits, from the host's class list; a booked name
+// opens a small card beside it (class-card.tsx: who coaches it), and its Open class the class's
+// sheet (10589) in a panel beside the week, which narrows (the owner, 2026-12-17): who is booked and who waits, from the host's class list; a booked name
 // pressed offers to move them (15580) or cancel their place (12948, the host decides whether it is
 // late); the sheet books someone onto a full class's waitlist (14695) and cancels the class
 // (13816). On a phone a chip opens the class list. How full a class is, whether a cancel is late
@@ -27,6 +28,8 @@ import {
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
+import { SideDock } from "../ui-side-dock/side-dock.tsx";
+import { type CardHooks, ClassCard } from "./class-card.tsx";
 import { StaffTimetableView, type StaffTimetableViewProps } from "./timetable-view.tsx";
 
 type Day = NonNullable<ReturnType<BookingsHooks["useDay"]>["data"]>;
@@ -43,8 +46,19 @@ function hourIn(klass: Klass): number {
   return clockIn(klass.startsAt, klass.timeZone)?.hour ?? 0;
 }
 
+/**
+ * A chip is as narrow as its day, narrower still beside a class's panel: how full the class is goes
+ * under its time where the two do not fit on a line, and is never cut off.
+ */
+const CHIP =
+  "self-stretch cursor-pointer break-words [&>div]:flex-wrap [&>div]:gap-y-0 [&>div>span:last-child]:h-auto [&>div>span:last-child]:flex-auto [&>div>span:last-child]:whitespace-normal";
+
 /** A class's chip: its time, its name and how full it is; done once it has ended. */
-function chipOf(klass: Klass, open: ((classId: string) => void) | undefined, now: number): Chip {
+function chipOf(
+  klass: Klass,
+  open: ((classId: string, chip: HTMLElement) => void) | undefined,
+  now: number,
+): Chip {
   const ended = klass.endsAt ? Date.parse(klass.endsAt) < now : false;
   const name = klass.title ?? klass.classType?.name ?? "Class";
   return {
@@ -59,12 +73,12 @@ function chipOf(klass: Klass, open: ((classId: string) => void) | undefined, now
             role: "button",
             tabIndex: 0,
             "aria-label": `Open ${name}`,
-            className: "self-stretch cursor-pointer",
-            onClick: () => open(klass.id),
+            className: CHIP,
+            onClick: (event) => open(klass.id, event.currentTarget),
             onKeyDown: (event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
-                open(klass.id);
+                open(klass.id, event.currentTarget);
               }
             },
           },
@@ -79,7 +93,7 @@ export function timetableProps(
   chosen: string,
   today: string,
   on: {
-    open?: (classId: string) => void;
+    open?: (classId: string, chip: HTMLElement) => void;
     choose?: (date: string) => void;
     previous?: () => void;
     next?: () => void;
@@ -416,6 +430,7 @@ function WeekWithSheet({
   onDesk,
   onRefused,
   classesThisWeek,
+  changes,
 }: {
   bookings: SheetHooks;
   week: StaffTimetableViewProps;
@@ -425,8 +440,15 @@ function WeekWithSheet({
   /** Where a class goes when its sheet is not this person's to read (a coach: its class list). */
   onRefused?: () => void;
   classesThisWeek: Klass[];
+  /** Goes up when a class was changed outside the panel: its list is read again. */
+  changes: number;
 }) {
   const list = bookings.useClassList({ classId });
+  const { refetch } = list;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a change reads it again
+  useEffect(() => {
+    if (changes) void refetch?.();
+  }, [changes]);
   const cancelFor = bookings.useCancelFor();
   const move = bookings.useMove();
   const bookFor = bookings.useBookFor();
@@ -554,7 +576,7 @@ export function StaffTimetable({
   links,
   viewer,
 }: {
-  bookings: Pick<BookingsHooks, "useDay"> & Partial<SheetHooks>;
+  bookings: Pick<BookingsHooks, "useDay"> & Partial<SheetHooks & CardHooks>;
   links?: ScreenLinks;
   /** Who reads it: a coach's chip opens its class list, the check-in, as on a phone. */
   viewer?: "owner" | "coach" | "staff";
@@ -565,6 +587,9 @@ export function StaffTimetable({
   const [monday, setMonday] = useState(() => weekOf(today));
   const [chosen, setChosen] = useState(today);
   const [opened, setOpened] = useState<string | null>(null);
+  const [pressed, setPressed] = useState<{ classId: string; chip: HTMLElement } | null>(null);
+  // The panel reads its class again when the card has changed it.
+  const [changes, setChanges] = useState(0);
   // A day each, Monday to Sunday: seven reads, always in this order.
   const d0 = bookings.useDay({ date: monday, timeZone });
   const d1 = bookings.useDay({ date: addDays(monday, 1), timeZone });
@@ -580,6 +605,7 @@ export function StaffTimetable({
     const next = addDays(monday, days);
     setMonday(next);
     setOpened(null);
+    setPressed(null);
     setChosen(next <= today && today < addDays(next, 7) ? today : next);
   };
   const sheets = Boolean(
@@ -591,6 +617,8 @@ export function StaffTimetable({
       bookings.useFindPeople &&
       bookings.useCancelClass,
   );
+  const cards = Boolean(sheets && bookings.useCoaches && bookings.useChangeClass);
+  const klass = reads.flatMap((r) => r.data?.classes ?? []).find((k) => k.id === pressed?.classId);
   const desk = links ? () => links.go(links.screen("desk")) : undefined;
   const week = {
     ...NO_SHEET,
@@ -602,9 +630,12 @@ export function StaffTimetable({
         choose: setChosen,
         previous: () => move(-7),
         next: () => move(7),
-        // On the desk a class opens its sheet over the week; on a phone, its class list.
+        // On the desk a class opens its card beside it; on a phone, its class list.
         ...(sheets && !phone
-          ? { open: setOpened }
+          ? {
+              open: (classId: string, chip: HTMLElement) =>
+                cards ? setPressed({ classId, chip }) : setOpened(classId),
+            }
           : links
             ? { open: (classId: string) => links.go(links.screen("classList", classId)) }
             : {}),
@@ -615,19 +646,40 @@ export function StaffTimetable({
   } as StaffTimetableViewProps;
   return (
     <section aria-label="Timetable">
-      {opened && sheets && !phone ? (
-        <WeekWithSheet
-          bookings={bookings as SheetHooks}
-          week={week}
-          classId={opened}
-          onClose={() => setOpened(null)}
-          {...(desk ? { onDesk: desk } : {})}
-          {...(links ? { onRefused: () => links.go(links.screen("classList", opened)) } : {})}
-          classesThisWeek={reads.flatMap((r) => r.data?.classes ?? [])}
+      <SideDock scrolls>
+        {opened && sheets && !phone ? (
+          <WeekWithSheet
+            key={opened}
+            changes={changes}
+            bookings={bookings as SheetHooks}
+            week={week}
+            classId={opened}
+            onClose={() => setOpened(null)}
+            {...(desk ? { onDesk: desk } : {})}
+            {...(links ? { onRefused: () => links.go(links.screen("classList", opened)) } : {})}
+            classesThisWeek={reads.flatMap((r) => r.data?.classes ?? [])}
+          />
+        ) : (
+          <StaffTimetableView {...week} />
+        )}
+      </SideDock>
+      {pressed && klass && cards && !phone ? (
+        <ClassCard
+          key={klass.id}
+          bookings={bookings as CardHooks}
+          klass={klass}
+          at={pressed.chip}
+          onOpen={() => {
+            setPressed(null);
+            setOpened(klass.id);
+          }}
+          onChanged={() => {
+            for (const r of reads) void r.refetch?.();
+            setChanges((n) => n + 1);
+          }}
+          onClose={() => setPressed(null)}
         />
-      ) : (
-        <StaffTimetableView {...week} />
-      )}
+      ) : null}
     </section>
   );
 }

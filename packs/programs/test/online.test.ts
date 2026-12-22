@@ -63,6 +63,45 @@ describe("programCopy and levelPick on the test host", () => {
       },
     });
 
+  it("programCopy refuses a class program with a weekday or a load (issue #907)", async () => {
+    const h = host();
+    const sets = (more: Record<string, unknown>) => [{ kind: "reps", reps: 5, ...more }];
+    const session = (day: number | undefined, load?: number) => ({
+      ...(day ? { day } : {}),
+      blocks: [
+        {
+          label: "A",
+          items: [
+            {
+              kind: "all",
+              label: "A1",
+              exercises: [{ exercise: "ex_tuck", sets: sets(load ? { load } : {}) }],
+            },
+          ],
+        },
+      ],
+    });
+    const programs = h.records.get("programs.program");
+    programs?.set("prg_days", {
+      id: "prg_days",
+      title: "Old class",
+      kind: "class",
+      layout: { weeks: [{ sessions: [session(2)] }] },
+    } as never);
+    programs?.set("prg_load", {
+      id: "prg_load",
+      title: "Heavy class",
+      kind: "class",
+      layout: { weeks: [{ sessions: [session(undefined, 60)] }] },
+    } as never);
+    for (const programId of ["prg_days", "prg_load"]) {
+      await expect(
+        h.runTool("programCopy", { programId }, { caller: STAFF }),
+      ).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    expect(programs?.size).toBe(3);
+  });
+
   it("programCopy makes a linked copy, in the library when asked", async () => {
     const h = host();
     const out = await h.runTool<{ programId: string; copiedFrom: string }>(

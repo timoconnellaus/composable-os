@@ -8,6 +8,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import type { Layout } from "../../../packs/programs/layout.ts";
+import { rawSql } from "./database.ts";
 import { db, host, newCustomer, run } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -170,4 +171,24 @@ export function twoWeeks(bank: { pike: string; row: string }): Layout {
       ],
     })),
   };
+}
+
+/**
+ * A class program published before the host refused a weekday and kilograms in one (ADR 1340):
+ * its sessions dated by weekday and its loads, as a version from before ADR 1290 reads. Made as a
+ * client program and turned into a class one in the database, in its working copy and version.
+ */
+export async function classFromBefore(
+  admin: ActingUser,
+  values: Record<string, unknown>,
+): Promise<string> {
+  const id = await create(admin, PROGRAM, { ...values, kind: "client" });
+  await run("record.publish", { object: PROGRAM, id }, staff(admin));
+  await rawSql.run("UPDATE x_programs_program SET kind = 'class' WHERE id = ?", id);
+  await rawSql.run(
+    `UPDATE core_publish_version SET content = jsonb_set(content, '{kind}', '"class"') WHERE object_type = ? AND record_id = ?`,
+    PROGRAM,
+    id,
+  );
+  return id;
 }
