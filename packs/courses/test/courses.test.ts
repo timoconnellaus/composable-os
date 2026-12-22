@@ -69,6 +69,10 @@ const outline: Outline = {
   ],
 };
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("the manifest and the outline", () => {
   it("passes the contract and requires Programs and Content", () => {
     const host = createTestHost(courses, {
@@ -678,6 +682,5 @@ describe("the tools", () => {
         startDate: "2026-12-23",
       }),
     ]);
-    vi.useRealTimers();
   });
 });
