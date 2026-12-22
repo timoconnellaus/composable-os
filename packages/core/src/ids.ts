@@ -119,6 +119,8 @@ export const ID_PREFIXES = {
   intakeLink: "ilk",
   /** A code sent to a Person's number to check it (stage 30, ADR 0673). */
   phoneCheck: "phk",
+  /** One text to or from a person (stage 98, ADR 1320). */
+  textMessage: "txm",
   /** One contact choice on the consent register (stage 30, ADR 0675). */
   contactChoice: "cch",
   /** An agreement document (stage 44, ADR 0640). */

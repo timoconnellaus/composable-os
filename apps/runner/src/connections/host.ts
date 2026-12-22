@@ -805,7 +805,7 @@ export class ConnectionHost {
     resource: string;
     method: string;
     args: unknown[];
-    purpose: "orders" | "sign-in" | "agreements" | "accounting" | "phone-check";
+    purpose: "orders" | "sign-in" | "agreements" | "accounting" | "phone-check" | "person-text";
     origin?: string;
   }): Promise<IntegrationCallResult> {
     const meta = await this.#meta();
@@ -830,6 +830,13 @@ export class ConnectionHost {
       }
       if (meta.vendor !== "text") throw new Error("A phone check goes through the text connection");
       caller = { kind: "system", purpose: "phone-check", user: SYSTEM_USER };
+    } else if (input.purpose === "person-text") {
+      // A staff member's text to one person (ADR 1320): `text.send` decided it, one send.
+      if (input.method !== "sendPerson") throw new Error("A staff member's text is one send");
+      if (meta.vendor !== "text") {
+        throw new Error("A staff member's text goes through the text connection");
+      }
+      caller = { kind: "system", purpose: "person-text", user: SYSTEM_USER };
     } else if (input.purpose === "orders") {
       caller = {
         kind: "system",

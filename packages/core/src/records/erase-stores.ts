@@ -1110,6 +1110,8 @@ export async function queueEraseOrders(ctx: HandlerContext, s: StoreSubject): Pr
   // nobody, so it is not texted if entered again. Their contact choices and stop links go with
   // the Person (the cascade: the register refuses any other delete).
   ctx.write(ctx.db.deleteFrom("core_phone_check").where("person_id", "in", ids));
+  // Their texts, in and out (ADR 1320 decision 13).
+  ctx.write(ctx.db.deleteFrom("core_text_message").where("person_id", "in", ids));
   // Their continuation offers (stage 32a, ADR 0491): an address and a date, nothing the books
   // need. Deleted, by Person or by address.
   ctx.write(

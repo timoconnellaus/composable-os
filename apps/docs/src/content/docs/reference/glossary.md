@@ -2564,6 +2564,15 @@ business's own, which a human admin sets beside its site (stage 66 step 9). Not 
 **Routine mail**, stays in the code (`routineMail`, `core_routine_mail`).
 _Avoid_: transactional email, notification, automated email
 
+### Text history
+
+Every text to and from one person, in the order it happened: `core_text_message`, a core table
+that is not an Activity, so no list, search or export reads it by accident. Each text carries what
+sent it (the person, a staff member, a campaign, a follow-up, a program). Read with `texts:read`
+and written to with `texts:send`, which admins and members hold and no other role can be given
+(ADR 1320). A reply that matches no one is **unmatched** until an admin assigns it.
+_Avoid_: SMS log, text thread (a thread is the assistant's chat)
+
 ### Host kind
 
 A routine message kind the host declares itself in core code (`core.<name>`, such as a membership

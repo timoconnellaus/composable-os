@@ -5,7 +5,9 @@
 // - its routine messages (`routine-mail`): one row's text, the `text.routine` kind when the host
 //   decided it routine and it has routine shape (applied by the host's decision, as routine
 //   email), else `text.send`, which a person reviews with the number partly masked;
-// - its phone check (`phone-check`): a code sent to a member's own number, and checked.
+// - its phone check (`phone-check`): a code sent to a member's own number, and checked;
+// - a staff member's text to one person (`person-text`, ADR 1320): the host's `text.send` decided
+//   it (consent, quiet hours, limits) before it came here, so it is sent at once and recorded.
 //
 // Every other caller is refused, not reviewed: a text has no free path. Sends waiting for a
 // decision are held to one pool of 500; a full pool refuses the send and the host's row stays
@@ -17,6 +19,8 @@
 // host key by the provider's reference (`ref:`), the numbers that replied STOP and when HELP was
 // last answered (`stop:` and `help:`, a SHA-256 under the connection's own salt, never the number),
 // the codes a number had today (`codes:`), the idempotency keys (`idem:`) and the business's name.
+// A reply's words are not kept here: they go to the host with the event, which keeps them on the
+// person's history (ADR 1320).
 // A verified receipt or reply is stored once under its id with the `connection-event` job that
 // applies it to its row and number (deliver.ts); sends are journalled in core_connection_action.
 
@@ -84,6 +88,8 @@ const REF_KEEP_MS = 14 * DAY_MS;
 const IDEMPOTENCY_KEEP_MS = 30 * DAY_MS;
 /** Codes sent to one number in a day (ADR 0673). */
 const CODES_PER_NUMBER_DAY = 3;
+/** The most of a reply's words passed to the host. */
+const REPLY_MAX = 2000;
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_.:-]{1,200}$/;
 
 const TOO_MANY_PENDING =
@@ -226,8 +232,8 @@ async function answerHelp(
 
 /**
  * Records one verified delivery: dedupes on the provider's id, applies STOP and START here too,
- * answers HELP, and stores what the host must know, each with the job that delivers it. Any other
- * reply is not read or stored.
+ * answers HELP, and stores what the host must know, each with the job that delivers it. Every
+ * reply is passed on with its words, for the person's history (ADR 1320).
  */
 export async function receiveText(
   resource: ResourceContext,
@@ -258,8 +264,11 @@ export async function receiveText(
       continue;
     }
     const keyword = keywordOf(e.body);
-    // Not a keyword: not read further, not stored, not passed on.
-    if (!keyword || !/^\+[1-9]\d{7,14}$/.test(e.from)) continue;
+    // Not from a number: nothing the host could match to a person.
+    if (!/^\+[1-9]\d{7,14}$/.test(e.from)) continue;
+    const words = typeof e.body === "string" ? e.body.slice(0, REPLY_MAX) : "";
+    // Every reply goes to the host with its words (ADR 1320); one with none is nothing to keep.
+    if (!keyword && !words.trim()) continue;
     const hash = await hashOf(resource, e.from);
     if (keyword === "stop") await resource.state.put(`stop:${hash}`, Date.now());
     else if (keyword === "start") await resource.state.delete(`stop:${hash}`);
@@ -271,6 +280,7 @@ export async function receiveText(
       provider,
       from: e.from,
       keyword,
+      body: words,
       at: e.at,
       ...(answeredSegments ? { answeredSegments } : {}),
     });
@@ -451,6 +461,68 @@ function textSession(context: SessionContext): Session {
         id,
         segments: parsed.segments,
       };
+    },
+
+    /**
+     * Sends one text a staff member wrote to one person (ADR 1320 decision 12): the host's
+     * `person-text` queue only. Checked here again (the number, plain words, two texts at most,
+     * this gatekeeper's own STOP list), recorded, and given to the provider once per key.
+     */
+    async sendPerson(message: {
+      to: string;
+      text: string;
+      idempotencyKey: string;
+    }): Promise<{ status: "sent"; segments: number }> {
+      await requireClass(queue, "person");
+      const { key, rest } = idempotencyKeyOf(message);
+      if (!key) throw new TypeError("Invalid text: idempotencyKey is required.");
+      const parsed = parseText(rest);
+      if (parsed.business) throw new TypeError("Invalid text: unknown field business.");
+      const slot = `idem:person:${key}`;
+      const known = await stamped<"busy" | "sent">(context, slot, IDEMPOTENCY_KEEP_MS);
+      if (known === "sent") return { status: "sent", segments: parsed.segments };
+      if (known === "busy") {
+        // Given to the provider and not recorded since: it may have gone, so it is not sent again.
+        throw new Error(UNKNOWN_OUTCOME);
+      }
+      const env = textEnv(context);
+      const provider = providerFor(env);
+      if (await isStopped(context, parsed.to)) throw new Error(STOPPED);
+      await queue.authorizeObservation({
+        title: "Send a text",
+        description: `A staff member sent a text of ${parsed.segments} ${
+          parsed.segments === 1 ? "segment" : "segments"
+        } to ${maskNumber(parsed.to)} from the business's number.`,
+      } as never);
+      await context.state.put(slot, { at: Date.now(), value: "busy" });
+      let providerRef: string;
+      try {
+        ({ providerRef } = await provider.send({
+          from: senderNumber(env),
+          to: parsed.to,
+          text: parsed.text,
+        }));
+      } catch (error) {
+        if (error instanceof ActionApplyError) {
+          // Refused before anything was sent: it may be asked again.
+          await context.state.delete(slot);
+          throw new Error(`Refused: ${error.message}`);
+        }
+        throw new Error(UNKNOWN_OUTCOME);
+      }
+      await context.state.put(slot, { at: Date.now(), value: "sent" });
+      try {
+        await context.state.put(`ref:${providerRef}`, { at: Date.now(), value: key });
+        await sweep(context, "ref:", REF_KEEP_MS);
+        await sweep(context, "idem:", IDEMPOTENCY_KEEP_MS);
+      } catch (error) {
+        // Sent: only its receipt will not name its row.
+        console.warn(
+          "text: sent, its reference not kept",
+          error instanceof Error ? error.message : error,
+        );
+      }
+      return { status: "sent", segments: parsed.segments };
     },
 
     /** Sends a checking code: the host's phone check only, three a day per number. */

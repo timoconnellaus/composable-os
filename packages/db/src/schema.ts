@@ -2221,6 +2221,35 @@ export interface CoreRoutineMailTable {
 }
 
 /** Migration 0911 (ADR 0672): the month's spend on texts, against the text limit. */
+/** Migration 1890 (stage 98 step 1, ADR 1320): one text to or from a person, whatever sent it. */
+export interface CoreTextMessageTable {
+  seq: Generated<number>;
+  id: string;
+  person_id: Defaulted<string | null>;
+  direction: "in" | "out";
+  body: string;
+  source: "person" | "staff" | "campaign" | "follow_up" | "program";
+  source_ref: Defaulted<string | null>;
+  source_label: Defaulted<string | null>;
+  author_user_id: Defaulted<string | null>;
+  status: "scheduled" | "sending" | "sent" | "delivered" | "failed" | "received";
+  error: Defaulted<string | null>;
+  keyword: Defaulted<"stop" | "start" | "help" | null>;
+  segments: Defaulted<number>;
+  cost_minor: Defaulted<number | null>;
+  /** The salted hash the consent register keeps a number as. */
+  number_hash: string;
+  /** Only on a reply matched to nobody. */
+  from_number: Defaulted<string | null>;
+  external_key: string;
+  provider_ref: Defaulted<string | null>;
+  send_after: Defaulted<string | null>;
+  occurred_at: string;
+  delivered_at: Defaulted<string | null>;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface CoreTextSpendTable {
   /** `YYYY-MM` in the business's zone. */
   month: string;
@@ -5515,6 +5544,7 @@ export interface CoreDatabase {
   core_person_link_guard: CorePersonLinkGuardTable;
   core_sellable_refund_due: CoreSellableRefundDueTable;
   core_routine_mail: CoreRoutineMailTable;
+  core_text_message: CoreTextMessageTable;
   core_text_spend: CoreTextSpendTable;
   core_phone_check: CorePhoneCheckTable;
   core_contact_choice: CoreContactChoiceTable;

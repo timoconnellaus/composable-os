@@ -174,9 +174,11 @@ export interface IntegrationRuntime {
      * (stage 61, ADR 0881), the only way into a connection whose gatekeeper implements accounting;
      * a void it asks for still waits for a person. `phone-check`: a checking code sent to, or
      * checked for, a member's own number (ADR 0673); the text gatekeeper takes `startCheck` and
-     * `check` from this queue only.
+     * `check` from this queue only. `person-text`: a staff member's text to one person (ADR
+     * 1320), which `text.send` decided first; the text gatekeeper takes `sendPerson` from this
+     * queue only.
      */
-    purpose: "orders" | "sign-in" | "agreements" | "accounting" | "phone-check";
+    purpose: "orders" | "sign-in" | "agreements" | "accounting" | "phone-check" | "person-text";
     origin?: "system.customer-mail" | "system.staff-mail";
   }): Promise<IntegrationCallResult>;
   /**

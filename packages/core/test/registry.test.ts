@@ -89,6 +89,7 @@ describe("core registry", () => {
             "agreements:manage",
             "agreements:paper",
             "inbox:read",
+            "texts:read",
             "finance:read",
             "records:read",
             "audit:read",

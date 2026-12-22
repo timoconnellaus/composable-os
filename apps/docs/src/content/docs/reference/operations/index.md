@@ -111,6 +111,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`sync`](/reference/operations/sync/)
 - [`task`](/reference/operations/task/)
 - [`teamMemory`](/reference/operations/teammemory/)
+- [`text`](/reference/operations/text/)
 - [`thread`](/reference/operations/thread/)
 - [`today`](/reference/operations/today/)
 - [`trash`](/reference/operations/trash/)

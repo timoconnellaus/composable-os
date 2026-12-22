@@ -559,6 +559,7 @@
 - [sync.* operations](https://docs.composableos.dev/reference/operations/sync/): The core operations named sync.*
 - [task.* operations](https://docs.composableos.dev/reference/operations/task/): The core operations named task.*
 - [teamMemory.* operations](https://docs.composableos.dev/reference/operations/teammemory/): The core operations named teamMemory.*
+- [text.* operations](https://docs.composableos.dev/reference/operations/text/): The core operations named text.*
 - [thread.* operations](https://docs.composableos.dev/reference/operations/thread/): The core operations named thread.*
 - [today.* operations](https://docs.composableos.dev/reference/operations/today/): The core operations named today.*
 - [trash.* operations](https://docs.composableos.dev/reference/operations/trash/): The core operations named trash.*

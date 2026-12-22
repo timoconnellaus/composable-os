@@ -46,6 +46,7 @@ import {
   type StartRunInput,
   sendAgreementCopies,
   sendReadyTexts,
+  sendScheduledTexts,
   setDeployedProduct,
   setDeployedTestEnvironment,
   type WorkingCopy,
@@ -703,7 +704,13 @@ export async function minuteTick(env: Env, at: Date) {
       { db, integrations: integrationRuntime(env) },
       { now: at.toISOString() },
     );
-    return { ready: released.ready.length, expired: released.expired, texts };
+    // A staff member's texts scheduled for the end of quiet hours (ADR 1320 decision 11), each
+    // check asked again. A quiet minute is one indexed read.
+    const scheduled = await sendScheduledTexts(
+      { db, integrations: integrationRuntime(env) },
+      at.toISOString(),
+    );
+    return { ready: released.ready.length, expired: released.expired, texts, scheduled };
   });
   // Accounting (stage 61 step 4, ADR 0882): the outbox's entries go to the books as the host, a
   // bounded number a minute, each once; from 02:00 in the business's zone the daily pass builds
