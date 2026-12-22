@@ -14020,6 +14020,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
