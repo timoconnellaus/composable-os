@@ -13,6 +13,7 @@ import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
 import { useProductName } from "../components/product-name.ts";
 import { authClient } from "../lib/auth-client.ts";
 import { FIRST_ADMIN_HEADER, firstAdminTokenOf } from "../lib/first-admin.ts";
+import { ownPath } from "../lib/own-path.ts";
 import { authPost, OFFLINE_WORDS } from "../lib/staff-auth.ts";
 import { getSession, getSignInMethods } from "../server/session.public.ts";
 
@@ -27,10 +28,8 @@ interface SignInSearch {
   redirect?: string;
 }
 
-function safeRedirect(target: string | undefined): string {
-  // Only same-origin paths: never an open redirect.
-  return target?.startsWith("/") && !target.startsWith("//") ? target : "/";
-}
+/** Only this site's own paths: never an open redirect (lib/own-path.ts). */
+const safeRedirect = (target: string | undefined): string => ownPath(target);
 
 export const Route = createFileRoute("/sign-in")({
   validateSearch: (search: Record<string, unknown>): SignInSearch =>
