@@ -79,6 +79,18 @@ describe("a pack's screens (ADR 0660)", () => {
     expect("screens" in toManifest(pack({}))).toBe(false);
   });
 
+  it("may name other packs whose hooks it is given, never itself or one twice (ADR 1385)", () => {
+    expect(issues({ front: { ...ok, uses: ["rostering"] } })).toEqual([]);
+    expect(
+      toManifest(pack({ front: { ...ok, uses: ["rostering"] } })).screens?.front?.uses,
+    ).toEqual(["rostering"]);
+    expect(issues({ front: { ...ok, uses: ["desk", "Roster", "shop", "shop"] } })).toEqual([
+      "screens.front.uses.0: A screen is always given its own pack's hooks",
+      'screens.front.uses.1: "Roster" is not a pack\'s id',
+      'screens.front.uses.3: "shop" is named twice',
+    ]);
+  });
+
   it("refuses an empty gate, another pack's tool, and an unknown one", () => {
     expect(issues({ front: { ...ok, opens: [] } })).toEqual([
       "screens.front.opens: A screen names at least one tool (opens) or object (writes) that gates it",
@@ -254,6 +266,37 @@ describe("a pack's screens (ADR 0660)", () => {
     expect(validateManifest(raw).issues.map((i) => `${i.path}: ${i.message}`)).toEqual([
       'screens.front.place: Unrecognized key: "group"',
     ]);
+  });
+
+  it("a screen suggests itself as a part of Today, and a record screen never does (ADR 1410)", () => {
+    const { place: _place, ...unplaced } = ok;
+    const today = { ...unplaced, onToday: { lead: true, order: 10 } };
+    expect(issues({ front: today })).toEqual([]);
+    // With a place too: a part of Today and a page of its own.
+    expect(issues({ front: { ...ok, onToday: {} } })).toEqual([]);
+    expect(toManifest(pack({ front: today })).screens?.front?.onToday).toEqual({
+      lead: true,
+      order: 10,
+    });
+    expect(toManifest(pack({ front: ok })).screens?.front).not.toHaveProperty("onToday");
+    expect(
+      issues({
+        front: { ...today, record: { object: "desk.visit", as: "visitId", tab: "bookings" } },
+      }),
+    ).toEqual([
+      "screens.front.onToday: A screen on Today is about the day: a record screen or a record's page is never a part of it",
+    ]);
+    const raw = {
+      ...toManifest(pack({})),
+      screens: { front: { ...ok, onToday: { above: true } } },
+    };
+    expect(validateManifest(raw).issues.map((i) => `${i.path}: ${i.message}`)).toEqual([
+      'screens.front.onToday: Unrecognized key: "above"',
+    ]);
+    // Where a screen sits gates nothing: the fingerprint is the same with or without it.
+    expect(screenGateFingerprint(toManifest(pack({ front: { ...ok, onToday: {} } })))).toBe(
+      screenGateFingerprint(toManifest(pack({ front: ok }))),
+    );
   });
 
   it("a place with no name of its own reads as its key's words", () => {

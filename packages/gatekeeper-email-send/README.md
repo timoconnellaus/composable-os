@@ -11,7 +11,7 @@ Since stage 73 step 6 it is a module of the connections process
 `cos-gatekeeper-email-send` Worker, its `EmailSendGatekeeper` Durable Object and its Workers tests
 are deleted (the tests are ported to `apps/runner/test/email-send-module-*.test.ts`). This package
 keeps the message's shape, the sender's domain, consent and stop links, the calendar file, the
-agreement's copy, the SES transport, the configurator and the types, with no Worker imports.
+agreement's copy, the quote and invoice attachment, the SES transport, the configurator and the types, with no Worker imports.
 
 ## Shape
 
@@ -59,6 +59,12 @@ a gatekeeper method beside `apply`), they are held only while it is sent, and a 
 applied without them is refused. They are never in the approval's words, `listSent()` or the
 receipt. A queue that cannot answer (an older host) still has the host's own check at submit,
 but a send with a purpose is refused there, as its stop links cannot be made.
+
+A message may carry `invoice` (ADR 1630): the values of a quote, an invoice or a credit note, which
+the gatekeeper checks and draws as a PDF when the send is applied (`quote.pdf`, `invoice.pdf`,
+`credit-note.pdf`). Only a session whose queue is the host's invoices mail (`hostPurpose()` answers
+`invoices`) may send one, as one recipient and plain text; every other queue is refused, as for
+`agreement`. The rule is in `src/invoice.ts`, the values' checks in `src/validate.ts`.
 
 One more session method is the host's alone and is not in the agent-facing types:
 `scrubAgreementCopy({ key })` (ADR 0646). Only a session whose queue is the host's agreements mail

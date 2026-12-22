@@ -729,6 +729,53 @@ describe("those who manage checklists", () => {
   });
 });
 
+describe("an account opened for support", () => {
+  /** An admin account a business opened for support (its grant's id on the account). */
+  async function supportAdmin(): Promise<ActingUser> {
+    const user = await account(unique("Support Su"));
+    await rawSql.run(
+      "UPDATE core_user SET role = 'admin', support_grant_id = ? WHERE id = ?",
+      newId("user"),
+      user.id,
+    );
+    return { ...user, role: "admin" };
+  }
+
+  it("reads today's checklists and how each day went, and ticks or finishes nothing, for itself or for anyone", async () => {
+    const id = await scheduled([{ text: "Unlock the doors" }, { text: "Mop", required: false }]);
+    const person = await account(unique("Opener Op"));
+    const support = await supportAdmin();
+    // It reads: today's list (every checklist, as someone who manages them) and the day.
+    const item = await itemOf(support, id);
+    expect(item).toMatchObject({ mayDo: false, canTick: false });
+    expect((await todayOf(support)).youManage).toBe(true);
+    expect((await dayOf(support, id)).item.canTick).toBe(false);
+    // It ticks nothing: not as itself, and not for someone who may do it.
+    expect(await rule(tick(support, id, 0))).toBe("checklist_support_reads");
+    expect(await rule(tick(support, id, 0, { for: person.id, forWhy: "They asked us to" }))).toBe(
+      "checklist_support_reads",
+    );
+    expect(await runRow(id)).toBeFalsy();
+    // Nor finishes one whose required steps the staff ticked.
+    await tick(person, id, 0);
+    expect(
+      await rule(
+        run(
+          "x.dailychecks.done",
+          { template: id, date: today(), for: person.id, forWhy: "They asked us to" },
+          asUser(support),
+        ),
+      ),
+    ).toBe("checklist_support_reads");
+    expect(await runRow(id)).toMatchObject({ state: "open" });
+    // The history is still its to read, and every tick in it is the staff's own.
+    const days = await run<{
+      days: { template: { id: string }; ticked: number; onBehalf: number }[];
+    }>("x.dailychecks.history", { from: today(), to: today(), template: id }, asUser(support));
+    expect(days.days[0]).toMatchObject({ ticked: 1, onBehalf: 0 });
+  });
+});
+
 describe("after the business's time zone is moved", () => {
   it("today's checklist is the run its day already has, so the screen never invites a tick the host refuses", async () => {
     const id = await scheduled([{ text: "Sweep the porch" }]);

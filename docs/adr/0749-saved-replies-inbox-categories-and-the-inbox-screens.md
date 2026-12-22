@@ -98,3 +98,10 @@ runtime extension may not declare any of them (`savedReply.*` joins the inbox's 
   spec expected to hold them: step 6 takes its own number in block BI.
 - The audit log records a saved reply's title, channels, whether it is shared and archived, and
   that its words changed, never its words.
+
+**Amended 2026-12-22 (stage 98, ADR 1320 decision 15):** `core_saved_reply` also holds saved
+messages for texts: rows whose channels are `["text"]`, written `{first name}`, with a starter's
+key and original and the moment a screen starts with it (migration 1891). They are the message
+writer's (`text.saved.*`); `savedReply.*` leaves them out and they are never offered in the
+inbox's reply box.
+

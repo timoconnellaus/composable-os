@@ -346,4 +346,51 @@ describe("the Knowledge pack (test host)", () => {
     expect(orphan.undeclared).toEqual([]);
     expect(JSON.stringify(orphan.notifications[0])).toContain("admin");
   });
+
+  it("reviewDue tells the admins when the owner's account is not one the host can tell", async () => {
+    // The owner has left (a deactivated or removed account): the host answers that it told
+    // nobody. The review is still due, so the admins hear of it.
+    const sends: unknown[] = [];
+    const { host } = hostWith(
+      { [PROCEDURE]: [{ id: "prc_1", title: "Injuries", owner: "usr_left", reviewEvery: 12 }] },
+      {
+        "notification.send": (input: { to: unknown[] }) => {
+          sends.push(input.to);
+          const admins = JSON.stringify(input.to).includes("admin");
+          return {
+            sent: admins ? 1 : 0,
+            userIds: admins ? ["usr_admin"] : [],
+            notes: admins ? [] : ["User usr_left is deactivated: skipped"],
+          };
+        },
+      },
+    );
+    const run = await host.runAutomation("reviewDue", {
+      record: { object: PROCEDURE, id: "prc_1" },
+      period: "2027-11-25",
+    });
+    expect(sends).toHaveLength(2);
+    expect(JSON.stringify(sends[0])).toContain("owner");
+    expect(JSON.stringify(sends[1])).toContain("admin");
+    expect(run.steps.at(-1)?.value).toEqual({ told: "admins" });
+  });
+
+  it("a list straight after a line of words is a list, not more of the paragraph", () => {
+    expect(notesToRichText("Before you leave:\n- Lock the door\n- Set the alarm")).toEqual({
+      blocks: [
+        { type: "paragraph", content: [{ type: "text", text: "Before you leave:" }] },
+        {
+          type: "list",
+          style: "bullet",
+          items: [
+            { content: [{ type: "text", text: "Lock the door" }] },
+            { content: [{ type: "text", text: "Set the alarm" }] },
+          ],
+        },
+      ],
+    });
+    expect(
+      notesToRichText("To cancel:\n1. Find the class\n2. Tap Cancel").blocks.map((b) => b.type),
+    ).toEqual(["paragraph", "list"]);
+  });
 });

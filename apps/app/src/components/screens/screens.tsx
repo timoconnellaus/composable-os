@@ -10,10 +10,11 @@
 // id and its links (where its pack's screens and a record's page are, stage 96 step 7). Each screen is wrapped in an error boundary, so one that throws leaves the shell standing.
 // When a screen closes, everything its client read or sent is forgotten (`forgetScreen`).
 
-import { OWN_HEADER, SCREEN_WIDTHS, SCREENS } from "virtual:cos-screens";
+import { OWN_HEADER, SCREEN_BLOCKS, SCREEN_WIDTHS, SCREENS } from "virtual:cos-screens";
 import type { HookCalls, ScreenLinks } from "@composable-os/client";
 import type { PageWidth } from "@composable-os/ui/components/page-layout";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { named } from "@composable-os/ui/lib/cos-name";
 import {
   type QueryClient,
   queryOptions,
@@ -43,6 +44,7 @@ import { pointAt } from "#/lib/point";
 import { readCached } from "#/lib/query";
 import { recordHref } from "#/lib/schema";
 import { forgetScreen, staffClient } from "#/lib/staff-client";
+import { textsHooks } from "#/lib/texts";
 
 type MyScreens = CoreOutput<"screens.mine">["screens"];
 export type MyScreen = MyScreens[number];
@@ -119,6 +121,8 @@ type Loaded = {
   Component: ComponentType<Record<string, unknown>>;
   createHooks: (react: unknown, client: unknown) => unknown;
   calls: Readonly<Record<string, readonly string[]>>;
+  /** The other packs the screen reads (`uses`, ADR 1385): each one's hooks, by pack id. */
+  uses?: Readonly<Record<string, Pick<Loaded, "createHooks" | "calls">>>;
 };
 
 /**
@@ -145,6 +149,7 @@ function loadScreenCode(pack: string, key: string): Promise<Loaded | ComponentTy
                 Component: module.Component as Loaded["Component"],
                 createHooks: module.createHooks as Loaded["createHooks"],
                 calls: module.calls,
+                ...(module.uses ? { uses: module.uses as NonNullable<Loaded["uses"]> } : {}),
               }
             : null,
         )
@@ -316,6 +321,15 @@ function PackScreenView({
   const [failed, setFailed] = useState(false);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  // The product's own words for this pack's screens (`<pack>.<key>`), which the pack's screen
+  // lays over its own (ADR 0980 decision 5).
+  const mine = useMyScreens();
+  const words = useMemo(() => {
+    const prefix = `${screen.pack}.`;
+    return Object.fromEntries(
+      Object.entries(mine.data?.words ?? {}).filter(([key]) => key.startsWith(prefix)),
+    );
+  }, [mine.data?.words, screen.pack]);
   const links = useMemo<ScreenLinks>(
     () => ({
       screen: (key, record) =>
@@ -355,24 +369,28 @@ function PackScreenView({
   }, [scope, screen.pack, screen.key]);
   // What the screen read and sent is held no longer than it is open.
   useEffect(() => () => forgetScreen(queryClient, scope), [queryClient, scope]);
-  const hooks = useMemo(
-    () =>
-      loaded
-        ? loaded.createHooks(
-            { useQuery: useScreenQuery, useMutation, useState, useEffect },
-            staffClient(loaded.calls as Record<string, HookCalls>, scope, () => {
-              // A refusal can mean a right was taken away: ask the host again at once, so a
-              // screen that is no longer theirs goes now, not when the cached list goes stale.
-              // Refusals that keep coming (retries, polling) ask at most once in a while.
-              const now = Date.now();
-              if (now - lastRefusalAsk < REFUSAL_ASK_MS) return;
-              lastRefusalAsk = now;
-              void queryClient.invalidateQueries({ queryKey: MY_SCREENS_KEY });
-            }),
-          )
-        : null,
-    [loaded, scope, queryClient],
-  );
+  const hooks = useMemo(() => {
+    if (!loaded) return null;
+    const react = { useQuery: useScreenQuery, useMutation, useState, useEffect };
+    const refused = () => {
+      // A refusal can mean a right was taken away: ask the host again at once, so a
+      // screen that is no longer theirs goes now, not when the cached list goes stale.
+      // Refusals that keep coming (retries, polling) ask at most once in a while.
+      const now = Date.now();
+      if (now - lastRefusalAsk < REFUSAL_ASK_MS) return;
+      lastRefusalAsk = now;
+      void queryClient.invalidateQueries({ queryKey: MY_SCREENS_KEY });
+    };
+    const make = (of: Pick<Loaded, "createHooks" | "calls">) =>
+      of.createHooks(react, staffClient(of.calls as Record<string, HookCalls>, scope, refused));
+    return {
+      own: make(loaded),
+      // The other packs the screen reads (`uses`, ADR 1385), over the same client and scope.
+      used: Object.fromEntries(
+        Object.entries(loaded.uses ?? {}).map(([pack, theirs]) => [pack, make(theirs)]),
+      ),
+    };
+  }, [loaded, scope, queryClient]);
   if (failed) {
     return (
       <EmptyState
@@ -385,15 +403,23 @@ function PackScreenView({
   }
   if (!loaded || !hooks) return <Skeleton className="h-48" aria-busy="true" />;
   const Screen = loaded.Component;
-  const props: Record<string, unknown> = { [screen.pack]: hooks };
+  const props: Record<string, unknown> = { ...hooks.used, [screen.pack]: hooks.own };
   // A record screen takes its record as the prop it declares; another screen, the one of its own
   // records it has open (`?record=`, the builder's program), as `recordId`.
   if (recordId) props[screen.record?.as ?? "recordId"] = recordId;
   props.viewer = reader;
   props.links = links;
+  // Every screen is given the texts hooks (stage 98, ADR 1320), for the conversation block a
+  // pack places: the host decides each call, whatever the screen.
+  props.texts = textsHooks;
+  props.words = words;
   return (
     <ScreenBoundary label={screen.label}>
-      <div data-screen={scope} {...pointAt({ kind: "block", block: scope, label: screen.label })}>
+      <div
+        data-screen={scope}
+        {...named("block", SCREEN_BLOCKS[scope] ?? scope)}
+        {...pointAt({ kind: "block", block: scope, label: screen.label })}
+      >
         <Screen {...props} />
       </div>
     </ScreenBoundary>

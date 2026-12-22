@@ -117,8 +117,15 @@ async function readEnvelope(response: {
     live?: unknown;
     error?: { code?: string; message?: string; details?: unknown };
   } | null;
+  let text: string;
   try {
-    const parsed: unknown = JSON.parse(await response.text());
+    text = await response.text();
+  } catch (cause) {
+    // The connection dropped while the answer was read: no answer came back.
+    throw new NetworkError("The answer did not arrive", cause);
+  }
+  try {
+    const parsed: unknown = JSON.parse(text);
     // A JSON value that is not an object (a string a proxy sent, say) is no envelope.
     body = parsed !== null && typeof parsed === "object" ? (parsed as typeof body) : null;
   } catch {

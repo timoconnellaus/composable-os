@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-today` |
-| Files | `today.tsx`, `LICENSE` |
+| Files | `today.tsx`, `starts.tsx`, `LICENSE` |
 | Depends on | [programs-session](/reference/blocks/programs-session/), [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
 | Packages | `@composable-os/pack-programs` |
 
@@ -24,5 +24,7 @@ Drawn with dummy data.
 Through its hooks; the host decides what each caller may do.
 
 - [`x.programs.today`](/packs/programs/tools/#today)
+- [`x.programs.startsMine`](/packs/programs/tools/#startsmine)
+- [`x.programs.keyDateSet`](/packs/programs/tools/#keydateset)
 
 Source: [packs/programs/blocks/programs-today](https://github.com/timoconnellaus/composable-os/tree/main/packs/programs/blocks/programs-today).

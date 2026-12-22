@@ -8,16 +8,21 @@ import {
   addWeek,
   blockFacts,
   cardSummary,
+  columnsToOffer,
   copyOfProgression,
   fillDown,
   ladderOf,
   lastUsedSets,
+  levelRx,
   levelSets,
   makeWeekDifferent,
   moveBlock,
   moveCard,
   moveSession,
   newClassLayout,
+  nextRuns,
+  pickerKey,
+  pickerTick,
   publishChanges,
   pushEdit,
   readAmount,
@@ -26,6 +31,7 @@ import {
   removeWeek,
   reorderInPhase,
   repeatWeekAgain,
+  rxAfter,
   savedToLibrary,
   setPhaseLength,
   undo,
@@ -34,6 +40,7 @@ import {
   weekTiles,
   withItemRest,
   withLevelExercise,
+  withLevelRx,
   withLevelSets,
 } from "../client/class-builder.ts";
 import {
@@ -260,12 +267,31 @@ describe("blocks and cards", () => {
     ).toBe("5 · 4 · 3");
   });
 
-  it("never shows a load: a class program carries no weights (ADR 1300)", () => {
+  it("shows a person's kilograms: the same for every set after the count, else set by set (stage 101)", () => {
     const set = (load: number) => ({ kind: "reps", reps: 5, load }) as SetTarget;
-    const loaded = { exercise: "e", sets: [set(40), set(42.5), set(45)] };
-    expect(cardSummary(loaded).text).toBe("3 × 5");
-    expect(cardSummary(loaded, true).text).toBe("5");
-    expect(cardSummary(loaded).text).not.toMatch(/kg/);
+    const same = { exercise: "e", sets: [set(67.5), set(67.5), set(67.5), set(67.5)] };
+    expect(cardSummary(same).text).toBe("4 × 5 @ 67.5 kg");
+    expect(cardSummary(same, true).text).toBe("5 @ 67.5 kg");
+    const climbing = { exercise: "e", sets: [set(40), set(42.5), set(45)] };
+    expect(cardSummary(climbing).text).toBe("5 @ 40 kg · 5 @ 42.5 kg · 5 @ 45 kg");
+    // A class program has no load to show (ADR 1300).
+    const plain = { kind: "reps", reps: 5 } as SetTarget;
+    expect(cardSummary({ exercise: "e", sets: [plain, plain] }).text).not.toMatch(/kg/);
+  });
+
+  it("offers the weight column only where sets carry kilograms (stage 101)", () => {
+    const sets = [
+      { kind: "reps", reps: 5 },
+      { kind: "reps", reps: 5 },
+    ] as SetTarget[];
+    expect(columnsToOffer(sets, []).map((c) => c.key)).toEqual(["percent", "rpe", "tempo"]);
+    expect(columnsToOffer(sets, [], true).map((c) => c.key)).toEqual([
+      "load",
+      "percent",
+      "rpe",
+      "tempo",
+    ]);
+    expect(columnsToOffer(sets, ["load"], true).map((c) => c.key)).not.toContain("load");
   });
 });
 
@@ -417,5 +443,105 @@ describe("a progression's levels (decision 51)", () => {
     expect(plain.kind === "all" && plain.exercises[0]?.sets).toEqual([
       { kind: "reps", reps: 8, rest: 90 },
     ]);
+  });
+});
+
+describe("the exercise picker (issue #910)", () => {
+  it("an exercise under both Recent and All is one choice, added once", () => {
+    type Row = { kind: "exercise" | "progression"; id: string; list: string };
+    const fromRecent: Row = { kind: "exercise", id: "ex_hollow", list: "recent" };
+    const fromAll: Row = { kind: "exercise", id: "ex_hollow", list: "all" };
+    const ladder: Row = { kind: "progression", id: "ex_hollow", list: "all" };
+    expect(pickerKey(fromRecent)).toBe(pickerKey(fromAll));
+    const once = pickerTick([], fromRecent);
+    // Ticked under Recent, it shows ticked under All, and pressing it there unticks it.
+    expect(once.some((r) => pickerKey(r) === pickerKey(fromAll))).toBe(true);
+    expect(pickerTick(once, fromAll)).toEqual([]);
+    // A progression of the same id is another choice.
+    expect(pickerTick(once, ladder)).toEqual([fromRecent, ladder]);
+  });
+});
+
+describe("the Next program box's dates (review 2, finding 8)", () => {
+  it("are each program's next run, not its earliest, in whatever order the runs come", () => {
+    const runs = [
+      // Still active in the queue, though it ended in October.
+      { program: "rec_a", startDate: "2026-09-07", endDate: "2026-10-25" },
+      { program: "rec_a", startDate: "2027-02-01", endDate: "2027-03-28" },
+      { program: "rec_a", startDate: "2027-01-04", endDate: "2027-01-31" },
+      { program: "rec_b", startDate: "2026-12-14", endDate: null },
+      { program: "rec_c", startDate: "2026-06-01", endDate: "2026-07-26" },
+    ];
+    const next = nextRuns(runs, "2026-12-21");
+    expect(next.get("rec_a")).toEqual({ startDate: "2027-01-04", endDate: "2027-01-31" });
+    // Running this week, with no end: still its run.
+    expect(next.get("rec_b")).toEqual({ startDate: "2026-12-14", endDate: null });
+    // All over: no dates, never an old one.
+    expect(next.has("rec_c")).toBe(false);
+  });
+});
+
+describe("a target as the coach wrote it (ADR 1680)", () => {
+  const sets = [{ kind: "time" as const, seconds: 60 }];
+  it("stands in for the sets on a card, tidied as on the gym's TV", () => {
+    expect(cardSummary({ exercise: "e", sets, rx: "20-30 sec (knees bent)" }).text).toBe(
+      "20–30 sec · knees bent",
+    );
+    expect(cardSummary({ exercise: "e", sets }).text).not.toContain("knees");
+  });
+
+  it("is set on a level's first exercise and taken away when emptied", () => {
+    const item: Item = {
+      kind: "levels",
+      label: "A1",
+      levels: [
+        { mode: "one", level: 1, exercise: { exercise: "a", sets } },
+        {
+          mode: "alternatives",
+          level: 2,
+          exercises: [
+            { exercise: "b", sets },
+            { exercise: "c", sets, rx: "2+1" },
+          ],
+        },
+      ],
+    };
+    const one = withLevelRx(item, 1, " 45 sec easy, then 4 x 6 sec hard ");
+    expect(levelRx(one, 1)).toBe("45 sec easy, then 4 x 6 sec hard");
+    const two = withLevelRx(one, 2, "4 reps with a 6 sec hold each rep");
+    expect(levelRx(two, 2)).toBe("4 reps with a 6 sec hold each rep");
+    // The level's other exercises keep theirs.
+    const l2 = two.kind === "levels" ? two.levels[1] : undefined;
+    expect(l2?.mode === "alternatives" ? l2.exercises[1]?.rx : null).toBe("2+1");
+    const none = withLevelRx(two, 1, "  ");
+    expect(levelRx(none, 1)).toBe("");
+    const l1 = none.kind === "levels" ? none.levels[0] : undefined;
+    expect(l1?.mode === "one" ? "rx" in l1.exercise : null).toBe(false);
+  });
+
+  it("an empty target saved as empty stays empty when the line is committed with no words", () => {
+    // Saved through x.programs.programSave with rx "": no target is shown for that level.
+    const item: Item = {
+      kind: "levels",
+      label: "A1",
+      levels: [
+        { level: 1, mode: "one", exercise: { exercise: "ex_a", sets: [], rx: "" } },
+        { level: 2, mode: "one", exercise: { exercise: "ex_b", sets: [], rx: "20-30 sec" } },
+      ],
+    };
+    const same = withLevelRx(item, 1, "  ");
+    const l1 = same.kind === "levels" ? same.levels[0] : undefined;
+    expect(l1?.mode === "one" ? l1.exercise.rx : null).toBe("");
+    // Words cleared from a target that had some: the sets are read out again.
+    const cleared = withLevelRx(item, 2, "");
+    const l2 = cleared.kind === "levels" ? cleared.levels[1] : undefined;
+    expect(l2?.mode === "one" ? "rx" in l2.exercise : null).toBe(false);
+    // The open card's line follows the same rule.
+    expect([
+      rxAfter("", " "),
+      rxAfter("20-30 sec", ""),
+      rxAfter(undefined, ""),
+      rxAfter("", " 2+1 "),
+    ]).toEqual(["", undefined, undefined, "2+1"]);
   });
 });

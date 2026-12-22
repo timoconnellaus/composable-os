@@ -119,7 +119,9 @@ async function businessZone(db: Kysely<CoreDatabase>): Promise<string> {
  * whatever their number; none when no counted signal moved. Each goes on the business's day of
  * the date it is about; else an add goes on the day of `now` (the invocation's clock, which a
  * carried clock sets) and a take-off on the Person's latest day with a count. A take-off from a
- * day with nothing counted is nothing.
+ * day with nothing counted is nothing. Changes that land on one day (two sessions at different
+ * times of it, or a take-off whose latest day is another change's) are summed first: the upsert
+ * may touch a Person's day once, and Postgres refuses the whole write otherwise.
  */
 export async function tallyStatements(
   db: Kysely<CoreDatabase>,
@@ -142,13 +144,16 @@ export async function tallyStatements(
     sql`WITH r (p, s, day, d) AS (
         SELECT j.value ->> 0, j.value ->> 1, ${sql`CAST(j.value ->> 2 AS date)`}, CAST(j.value ->> 3 AS bigint)
         FROM ${jsonRows(db, json)}),
-      x (p, s, d, day) AS (
+      y (p, s, d, day) AS (
         SELECT p, s, d, coalesce(day, (SELECT max(t.day) FROM core_person_tally t
-          WHERE t.person_id = r.p AND t.signal = r.s AND t.n > 0)) FROM r)
+          WHERE t.person_id = r.p AND t.signal = r.s AND t.n > 0)) FROM r),
+      x (p, s, day, d) AS (
+        SELECT p, s, day, CAST(sum(d) AS bigint) FROM y WHERE day IS NOT NULL
+        GROUP BY p, s, day HAVING sum(d) <> 0)
       INSERT INTO core_person_tally (person_id, signal, day, n, bulk)
       SELECT p, s, day, d, CASE WHEN d > 0 THEN d * ${sql.raw(info.bulk ? "1" : "0")} ELSE 0 END
-      FROM x WHERE day IS NOT NULL AND (d > 0 OR EXISTS (SELECT 1 FROM core_person_tally t
-        WHERE t.person_id = x.p AND t.signal = x.s AND t.day = x.day AND t.n > 0))
+      FROM x WHERE d > 0 OR EXISTS (SELECT 1 FROM core_person_tally t
+        WHERE t.person_id = x.p AND t.signal = x.s AND t.day = x.day AND t.n > 0)
       ON CONFLICT (person_id, signal, day) DO UPDATE SET
         n = CASE WHEN core_person_tally.n + excluded.n > 0 THEN core_person_tally.n + excluded.n
           ELSE 0 END,

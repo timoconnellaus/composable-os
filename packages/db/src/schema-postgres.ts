@@ -192,6 +192,26 @@ export interface CoreAccountingPostTable {
   pending_action_id: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
+export interface CoreAccountingReadbackTable {
+  id: string;
+  connection_id: string;
+  post_id: string;
+  invoice_id: string;
+  books_ref: string;
+  paid_on: CalendarDate;
+  amount: number;
+  state: ColumnType<
+    "open" | "recorded" | "dismissed",
+    "open" | "recorded" | "dismissed" | undefined,
+    "open" | "recorded" | "dismissed"
+  >;
+  payment_id: ColumnType<string | null, string | null | undefined, string | null>;
+  reason: ColumnType<string | null, string | null | undefined, string | null>;
+  decided_by: ColumnType<string | null, string | null | undefined, string | null>;
+  decided_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreAccountingSettingsTable {
   id: Generated<number>;
   connection_id: ColumnType<string | null, string | null | undefined, string | null>;
@@ -215,6 +235,7 @@ export interface CoreAccountingSettingsTable {
     "connection" | "currency" | "lock" | null
   >;
   blocked_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  readback_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
 export interface CoreActivityTable {
@@ -917,6 +938,16 @@ export interface CoreConnectionSecretTable {
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
+export interface CoreRecordLinkTable {
+  id: string;
+  object: string;
+  record_id: string;
+  token_hash: string;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  created_by: string;
+  revoked_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
 export interface CoreConnectionActionTable {
   connection_id: string;
   resource_key: string;
@@ -925,6 +956,12 @@ export interface CoreConnectionActionTable {
   body: ColumnType<JsonValue, JsonInput, JsonInput>;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreAddressLookupDayTable {
+  day: string;
+  who: string;
+  lookups: ColumnType<number, number | undefined, number>;
 }
 
 export interface CoreConnectionEventTable {
@@ -3687,6 +3724,12 @@ export interface CoreRecordCopyTable {
   error: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
+export interface CoreNoteShareSeenTable {
+  activity_id: string;
+  customer_id: string;
+  seen_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreRecordFileTable {
   id: string;
   note_id: ColumnType<string | null, string | null | undefined, string | null>;
@@ -3700,6 +3743,9 @@ export interface CoreRecordFileTable {
   uploaded_by: string;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   attached_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  object_type: ColumnType<string | null, string | null | undefined, string | null>;
+  record_id: ColumnType<string | null, string | null | undefined, string | null>;
+  field: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreRecordFileGuardTable {
@@ -3897,6 +3943,10 @@ export interface CoreSavedReplyTable {
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   version: ColumnType<number, number | undefined, number>;
+  starter_key: ColumnType<string | null, string | null | undefined, string | null>;
+  starter_title: ColumnType<string | null, string | null | undefined, string | null>;
+  starter_body: ColumnType<string | null, string | null | undefined, string | null>;
+  ready_when: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreScreenBlobTable {
@@ -4104,7 +4154,7 @@ export interface CoreStaffGuardTable {
 export interface CoreStaffHoursTable {
   id: string;
   account_id: string;
-  kind: "weekly" | "extra";
+  kind: "weekly" | "extra" | "day";
   weekdays: ColumnType<string | null, string | null | undefined, string | null>;
   start_time: ColumnType<TimeOfDay | null, TimeOfDay | null | undefined, TimeOfDay | null>;
   end_time: ColumnType<TimeOfDay | null, TimeOfDay | null | undefined, TimeOfDay | null>;
@@ -4116,6 +4166,7 @@ export interface CoreStaffHoursTable {
   only_for: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   set_by: string;
   set_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  break_minutes: Generated<number>;
 }
 
 export interface CoreStaffNotWorkedTable {
@@ -4183,6 +4234,14 @@ export interface CoreStockLowTable {
   crossing: string;
   since: ColumnType<Instant, Instant | Date, Instant | Date>;
   told_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreStockLevelTable {
+  object_type: string;
+  record_id: string;
+  place: string;
+  on_hand: number;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
 export interface CoreStockMovementTable {
@@ -4506,6 +4565,99 @@ export interface CoreTaskLinksTable {
   record_id: string;
 }
 
+export interface CoreCampaignTable {
+  seq: ColumnType<number, number | undefined, number>;
+  id: string;
+  name: string;
+  words: string;
+  sent_by: string;
+  sent_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreCampaignRecipientTable {
+  campaign_id: string;
+  person_id: string;
+  outcome: "pending" | "sending" | "sent" | "left_out" | "failed";
+  reason: ColumnType<string | null, string | null | undefined, string | null>;
+  detail: ColumnType<string | null, string | null | undefined, string | null>;
+  text_id: ColumnType<string | null, string | null | undefined, string | null>;
+  settled_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreFollowUpPlanTable {
+  key: string;
+  items: ColumnType<JsonValue, JsonInput, JsonInput>;
+  stop_on_reply: ColumnType<number, number | undefined, number>;
+  marketing: ColumnType<number, number | undefined, number>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+export interface CoreFollowUpTable {
+  seq: ColumnType<number, number | undefined, number>;
+  id: string;
+  plan_key: string;
+  item_id: string;
+  group_key: string;
+  person_id: string;
+  kind: "text" | "task";
+  words: string;
+  assignee_id: ColumnType<string | null, string | null | undefined, string | null>;
+  owner_id: ColumnType<string | null, string | null | undefined, string | null>;
+  label: ColumnType<string | null, string | null | undefined, string | null>;
+  about: ColumnType<string | null, string | null | undefined, string | null>;
+  record_object: ColumnType<string | null, string | null | undefined, string | null>;
+  record_id: ColumnType<string | null, string | null | undefined, string | null>;
+  answers: ColumnType<number, number | undefined, number>;
+  stop_on_reply: ColumnType<number, number | undefined, number>;
+  due_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  wait_until: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  status: "due" | "held" | "sending" | "sent" | "done" | "not_sent";
+  reason: ColumnType<string | null, string | null | undefined, string | null>;
+  detail: ColumnType<string | null, string | null | undefined, string | null>;
+  text_id: ColumnType<string | null, string | null | undefined, string | null>;
+  task_id: ColumnType<string | null, string | null | undefined, string | null>;
+  settled_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  settled_by: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreTextMessageTable {
+  seq: ColumnType<number, number | undefined, number>;
+  id: string;
+  person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  direction: "in" | "out";
+  body: string;
+  source: "person" | "staff" | "campaign" | "follow_up" | "program";
+  source_ref: ColumnType<string | null, string | null | undefined, string | null>;
+  source_label: ColumnType<string | null, string | null | undefined, string | null>;
+  author_user_id: ColumnType<string | null, string | null | undefined, string | null>;
+  status: "scheduled" | "sending" | "sent" | "delivered" | "failed" | "received";
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  keyword: ColumnType<
+    "stop" | "start" | "help" | null,
+    "stop" | "start" | "help" | null | undefined,
+    "stop" | "start" | "help" | null
+  >;
+  segments: ColumnType<number, number | undefined, number>;
+  cost_minor: ColumnType<number | null, number | null | undefined, number | null>;
+  number_hash: string;
+  from_number: ColumnType<string | null, string | null | undefined, string | null>;
+  external_key: string;
+  provider_ref: ColumnType<string | null, string | null | undefined, string | null>;
+  send_after: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  occurred_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  delivered_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreTextSpendTable {
   month: string;
   segments: ColumnType<number, number | undefined, number>;
@@ -4725,6 +4877,7 @@ export interface PostgresCoreDatabase {
   core_accounting_map: CoreAccountingMapTable;
   core_accounting_match: CoreAccountingMatchTable;
   core_accounting_post: CoreAccountingPostTable;
+  core_accounting_readback: CoreAccountingReadbackTable;
   core_accounting_settings: CoreAccountingSettingsTable;
   core_activity: CoreActivityTable;
   core_activity_links: CoreActivityLinksTable;
@@ -4774,7 +4927,9 @@ export interface PostgresCoreDatabase {
   core_workflow_events: CoreWorkflowEventsTable;
   core_connection_state: CoreConnectionStateTable;
   core_connection_secret: CoreConnectionSecretTable;
+  core_record_link: CoreRecordLinkTable;
   core_connection_action: CoreConnectionActionTable;
+  core_address_lookup_day: CoreAddressLookupDayTable;
   core_connection_event: CoreConnectionEventTable;
   core_automation_run_records: CoreAutomationRunRecordsTable;
   core_automation_runs: CoreAutomationRunsTable;
@@ -4960,6 +5115,7 @@ export interface PostgresCoreDatabase {
   core_record_accept_guard: CoreRecordAcceptGuardTable;
   core_record_acceptance: CoreRecordAcceptanceTable;
   core_record_copy: CoreRecordCopyTable;
+  core_note_share_seen: CoreNoteShareSeenTable;
   core_record_file: CoreRecordFileTable;
   core_record_file_guard: CoreRecordFileGuardTable;
   core_record_handover: CoreRecordHandoverTable;
@@ -5001,6 +5157,7 @@ export interface PostgresCoreDatabase {
   core_staff_run: CoreStaffRunTable;
   core_staff_time: CoreStaffTimeTable;
   core_stock_low: CoreStockLowTable;
+  core_stock_level: CoreStockLevelTable;
   core_stock_movement: CoreStockMovementTable;
   core_storage_stats: CoreStorageStatsTable;
   core_subscription: CoreSubscriptionTable;
@@ -5017,6 +5174,11 @@ export interface PostgresCoreDatabase {
   core_tags: CoreTagsTable;
   core_task: CoreTaskTable;
   core_task_links: CoreTaskLinksTable;
+  core_campaign: CoreCampaignTable;
+  core_campaign_recipient: CoreCampaignRecipientTable;
+  core_follow_up: CoreFollowUpTable;
+  core_follow_up_plan: CoreFollowUpPlanTable;
+  core_text_message: CoreTextMessageTable;
   core_text_spend: CoreTextSpendTable;
   core_thing_time: CoreThingTimeTable;
   core_time_entry: CoreTimeEntryTable;

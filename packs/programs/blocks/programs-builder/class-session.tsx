@@ -1,9 +1,9 @@
 // The class program builder's session (stage 93 step 21, ADR 1300; gym.figcraft, Programs page,
 // "Class builder": the-session, a-card-open-its-column-menu, a-card-s-menu, block-its-kinds,
 // adding-in-place, nothing-matches-create, the-picker, the-warm-up-folded and -open,
-// an-empty-session). One session's warm-up, blocks and cards: a card is its summary
-// (`cardSummary`) and opens to its set table; a library progression is tinted, linked and folded
-// at first, a program's own is outlined; "+ Add exercise" searches where the card will go, with
+// an-empty-session). One session's warm-up, blocks and cards: a card shows its whole set table,
+// never a summary to open (the owner, 2026-12-16); a library progression is tinted, linked and
+// shows its levels, a program's own is outlined; "+ Add exercise" searches where the card will go, with
 // the full picker a tap away; "+ Block" offers each kind. It holds no rules: every change is one
 // of the pack client's pure functions over the session, handed up with the words that name it for
 // undo, and the host's schema says what a layout may hold.
@@ -12,6 +12,7 @@ import {
   addBlock,
   addSet,
   areaLabel,
+  BLOCK_STARTS,
   type Block,
   type BlockFormat,
   type BlockKind,
@@ -34,22 +35,29 @@ import {
   ladderOf,
   lastUsedSets,
   levelExercises,
+  levelRx,
   levelSets,
+  libraryState,
   newPrescription,
   type Prescription,
   type ProgramsHooks,
+  pickerKey,
+  pickerTick,
   readAmount,
   relettered,
   restText,
   roundsOf,
+  rxAfter,
   type Session,
   type SetTarget,
   savedToLibrary,
+  type TableColumn,
   typeLabel,
   type Warmup,
   type WarmupContent,
   withItemRest,
   withLevelExercise,
+  withLevelRx,
   withLevelSets,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
@@ -57,20 +65,24 @@ import {
   ActivityIcon,
   ArrowUpIcon,
   BarChart2Icon,
+  BookmarkIcon,
   ChevronDownIcon,
   EllipsisIcon,
   EyeIcon,
   FlagIcon,
   FlameIcon,
   InfinityIcon,
+  LibraryIcon,
   LinkIcon,
   LockIcon,
   MinusIcon,
   PlayIcon,
   PlusIcon,
+  QuoteIcon,
   RotateCwIcon,
   TimerIcon,
   TrendingUpIcon,
+  Undo2Icon,
   XIcon,
 } from "lucide-react";
 import {
@@ -84,6 +96,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import {
@@ -101,10 +114,14 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { Kbd } from "../ui-kbd/kbd.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui-popover/popover.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "../ui-sheet/sheet.tsx";
@@ -161,7 +178,15 @@ interface Services {
   library: LibraryActions;
   /** A new card's item for an exercise: its last-used sets, here or in the gym's programs. */
   cardOf: (exercise: ExerciseInfo) => Item;
+  /** Sets carry kilograms: a person's program. A class's never do (ADR 1300). */
+  loads: boolean;
+  /** What a person did at an exercise, beside what is planned (a client's program). */
+  did?: DidBeside | undefined;
 }
+type DidBeside = (
+  exercise: string,
+  planned: Prescription | null,
+) => { words: string; off: boolean } | null;
 const ServicesContext = createContext<Services | null>(null);
 function useServices(): Services {
   const found = useContext(ServicesContext);
@@ -201,18 +226,19 @@ export interface ClassBuilderShown {
     point: { x: number; y: number };
     springing?: DropTarget;
   };
-  /** Cards open (`block-item`), and the one whose ⋯ menu or counted column's menu is open. */
-  open?: string[];
+  /** The card (`block-item`) whose ⋯ menu or counted column's menu is open. */
   cardMenu?: string;
   columnMenu?: string;
   /** "+ Add exercise" searching where the card goes, with what is typed. */
   adding?: AddTo;
   query?: string;
-  /** The full picker open, with these rows ticked (their keys: `r:<id>` for Recent). */
+  /** The full picker open, with these rows ticked (their keys: an exercise's id, `p:<id>`). */
   picker?: AddTo;
   chosen?: string[];
   /** "+ Block" open, with this kind's tooltip shown. */
   kinds?: boolean;
+  /** The Add box open, with this typed in it (stage 100). */
+  palette?: string;
   kindTip?: BlockKind;
   warmupOpen?: boolean;
   /** The whole program open at one session across the weeks (its number, from 1). */
@@ -403,6 +429,11 @@ export function SessionBody({
   onSession,
   onLongPress,
   empty,
+  gaps,
+  blockTools,
+  single = false,
+  loads = false,
+  did,
 }: {
   session: Session;
   layout: Layout;
@@ -420,20 +451,25 @@ export function SessionBody({
   onLongPress: () => void;
   /** What an empty session offers beside "+ Block" (Copy a session, or a new program's). */
   empty: ReactNode;
+  /**
+   * The places to add, before, between and after the blocks (stage 100): each opens its owner's
+   * Add box, which takes the place of "+ Block". Without them the session ends in "+ Block".
+   */
+  gaps?: SessionGaps | undefined;
+  /** What a block's row offers beside its name: Undo on one just added, Save to library, Remove. */
+  blockTools?: BlockTools | undefined;
+  /** It is one block (the library's): once there is one, no other is offered. */
+  single?: boolean;
+  /** Sets carry kilograms (a client's and an online program's, stage 101). */
+  loads?: boolean | undefined;
+  /** What a person did at an exercise (a client's program, stage 101). */
+  did?: DidBeside | undefined;
 }) {
   const start = useShown();
-  const [open, setOpen] = useState<Set<string>>(() => new Set(start.open));
   const [coachNotes, setCoachNotes] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<AddTo | null>(start.adding ?? null);
   const [picker, setPicker] = useState<AddTo | null>(start.picker ?? null);
   const [kinds, setKinds] = useState(start.kinds ?? false);
-  const toggle = (key: string) =>
-    setOpen((was) => {
-      const next = new Set(was);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
   const pick = (to: AddTo, item: Item, name: string) => {
     onSession(withCard(session, to, item), changeWords.added(name));
     setAdding(null);
@@ -474,6 +510,8 @@ export function SessionBody({
     lookup,
     library,
     cardOf: (e) => cardFor(layout, e, others),
+    loads,
+    did,
   };
 
   return (
@@ -490,96 +528,115 @@ export function SessionBody({
             }}
           />
         ) : null}
+        {gaps ? <GapRow gaps={gaps} at={0} session={session} /> : null}
         {session.blocks.map((block, b) => {
           const rounds = roundsOf(block);
           const together = block.items.length > 1;
           return (
-            <section
+            <Fragment
               // biome-ignore lint/suspicious/noArrayIndexKey: a block is its place, its letter
               key={b}
-              className="flex flex-col gap-3 self-stretch"
-              data-testid="class-block"
-              data-letter={block.label}
             >
-              <BlockHeader
-                block={block}
-                onChange={(next, label) => onSession(withBlock(session, b, next), label)}
-              />
-              <div
-                className={cn(
-                  "flex flex-col gap-3 self-stretch",
-                  together && "border-l-4 border-primary pl-4 phone:pl-3",
-                )}
-                data-together={together || undefined}
+              <section
+                data-block={b}
+                className="flex scroll-mt-88 flex-col gap-3 self-stretch rounded-lg data-lit:ring-2 data-lit:ring-primary data-lit:ring-offset-8 data-lit:ring-offset-background"
+                data-cos="part:programs.block"
+                data-letter={block.label}
+                data-lit={blockTools?.lit?.includes(b) || undefined}
               >
-                {block.items.map((item, i) => {
-                  const key = `${b}-${i}`;
-                  const at = { block: b, item: i };
-                  return (
-                    <CardView
-                      key={key}
-                      at={key}
-                      item={item}
-                      rounds={rounds}
-                      open={open.has(key)}
-                      onToggle={() => toggle(key)}
-                      coachNote={coachNotes.has(key)}
-                      onCoachNote={() => setCoachNotes((was) => new Set(was).add(key))}
-                      longPress={longPress}
-                      onChange={(next, label) => onSession(withItem(session, at, next), label)}
-                      onRemove={() =>
-                        onSession(
-                          withoutItem(session, at),
-                          changeWords.removed(itemName(item, lookup)),
-                        )
-                      }
-                      onDuplicate={() =>
-                        onSession(withCopy(session, at), changeWords.added(itemName(item, lookup)))
-                      }
-                      onReplace={() => searchFor({ replace: at })}
-                      replacing={isAdding({ replace: at }) ? search({ replace: at }) : null}
-                      onAddLevel={(exercise) => {
-                        if (item.kind !== "levels") return;
-                        const card = cardFor(layout, exercise, others);
-                        const first = card.kind === "all" ? card.exercises[0] : undefined;
-                        if (!first) return;
-                        onSession(
-                          withItem(session, at, {
-                            ...item,
-                            levels: [
-                              ...item.levels,
-                              {
-                                mode: "one",
-                                level: item.levels.length + 1,
-                                exercise: first,
-                              },
-                            ],
-                          }),
-                          changeWords.added(exercise.name),
-                        );
-                      }}
-                    />
-                  );
-                })}
-              </div>
-              {isAdding({ block: b }) ? (
-                search({ block: b })
-              ) : (
-                <Button
-                  variant="ghost"
-                  className="self-start text-muted-foreground"
-                  onClick={() => searchFor({ block: b })}
+                <BlockHeader
+                  block={block}
+                  onChange={(next, label) => onSession(withBlock(session, b, next), label)}
+                  tools={blockTools}
+                  index={b}
+                  name={
+                    block.name ||
+                    (block.items[0] ? itemName(block.items[0], lookup) : "") ||
+                    t("gym.programs.palette.blockLetter", { letter: block.label })
+                  }
+                />
+                <div
+                  className={cn(
+                    "flex flex-col gap-3 self-stretch",
+                    together && "border-l-4 border-primary pl-4 phone:pl-3",
+                  )}
+                  data-together={together || undefined}
                 >
-                  <PlusIcon aria-hidden />
-                  {t("gym.programs.builder.addExercise")}
-                </Button>
-              )}
-            </section>
+                  {block.items.map((item, i) => {
+                    const key = `${b}-${i}`;
+                    const at = { block: b, item: i };
+                    return (
+                      <CardView
+                        key={key}
+                        at={key}
+                        item={item}
+                        rounds={rounds}
+                        coachNote={coachNotes.has(key)}
+                        onCoachNote={() => setCoachNotes((was) => new Set(was).add(key))}
+                        longPress={longPress}
+                        onChange={(next, label) => onSession(withItem(session, at, next), label)}
+                        onRemove={() =>
+                          onSession(
+                            withoutItem(session, at),
+                            changeWords.removed(itemName(item, lookup)),
+                          )
+                        }
+                        onDuplicate={() =>
+                          onSession(
+                            withCopy(session, at),
+                            changeWords.added(itemName(item, lookup)),
+                          )
+                        }
+                        onReplace={() => searchFor({ replace: at })}
+                        replacing={isAdding({ replace: at }) ? search({ replace: at }) : null}
+                        onAddLevel={(exercise) => {
+                          if (item.kind !== "levels") return;
+                          const card = cardFor(layout, exercise, others);
+                          const first = card.kind === "all" ? card.exercises[0] : undefined;
+                          if (!first) return;
+                          onSession(
+                            withItem(session, at, {
+                              ...item,
+                              levels: [
+                                ...item.levels,
+                                {
+                                  mode: "one",
+                                  level: item.levels.length + 1,
+                                  exercise: first,
+                                },
+                              ],
+                            }),
+                            changeWords.added(exercise.name),
+                          );
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+                {isAdding({ block: b }) ? (
+                  search({ block: b })
+                ) : (
+                  <Button
+                    variant="ghost"
+                    className="self-start text-muted-foreground"
+                    onClick={() => searchFor({ block: b })}
+                  >
+                    <PlusIcon aria-hidden />
+                    {t("gym.programs.builder.addExercise")}
+                  </Button>
+                )}
+              </section>
+              {gaps ? <GapRow gaps={gaps} at={b + 1} session={session} /> : null}
+            </Fragment>
           );
         })}
         {adding && "block" in adding && adding.block === "new" ? (
           search(adding)
-        ) : (
+        ) : gaps ? (
+          session.blocks.length === 0 ? (
+            <div className="flex flex-wrap items-center gap-2 self-stretch">{empty}</div>
+          ) : null
+        ) : single && session.blocks.length > 0 ? null : (
           <div className="flex flex-wrap items-center gap-2 self-stretch">
             {blockMenu}
             {session.blocks.length === 0 ? empty : null}
@@ -660,23 +717,97 @@ const FORMAT_FIELDS: Record<BlockKind, string[]> = {
   deathBy: ["from"],
 };
 
+/** The places to add in a session, and which of them the next add goes to. */
+export interface SessionGaps {
+  /** Where the next add goes: before the block at this place. Null: nowhere yet. */
+  at: number | null;
+  /** Whether the Add box is open. */
+  adding: boolean;
+  /** The keys that open the Add box, shown on the place the next add goes to. */
+  keys: string;
+  onOpen: (at: number) => void;
+}
+
+/** What a block's row offers beside its name. */
+export interface BlockTools {
+  /** The blocks just added, shown lit for a moment. */
+  lit?: readonly number[];
+  /** Takes out what one add put in, when this block is the first of it. */
+  undo?: (block: number) => (() => void) | null;
+  /** Saves the block to the library. */
+  onSave?: (block: number) => void;
+  /**
+   * What a block that came from the library says beside its name: "Library", or once it is
+   * written over "Changed for Nina". Left out, no block says where it came from.
+   */
+  libraryWords?: (state: "library" | "changed") => string;
+  onRemove?: (block: number) => void;
+}
+
+/** One place to add: a line across the session with Add in its middle. */
+function GapRow({ gaps, at, session }: { gaps: SessionGaps; at: number; session: Session }) {
+  const here = gaps.at === at;
+  const before = session.blocks[at - 1]?.label;
+  return (
+    <div
+      data-gap={at}
+      data-here={here || undefined}
+      className={cn(
+        "flex scroll-mt-88 items-center gap-3 self-stretch before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border",
+        here && "before:h-0.5 before:bg-foreground after:h-0.5 after:bg-foreground",
+      )}
+    >
+      <Button
+        variant="outline"
+        size="sm"
+        className={cn("max-md:h-11", here && "border-foreground")}
+        aria-label={
+          session.blocks.length === 0
+            ? t("gym.programs.palette.add")
+            : at === 0
+              ? t("gym.programs.palette.addBefore", { letter: session.blocks[0]?.label ?? "A" })
+              : t("gym.programs.palette.addAfter", { letter: before ?? "" })
+        }
+        onClick={() => gaps.onOpen(at)}
+      >
+        <PlusIcon aria-hidden />
+        {t("gym.programs.palette.add")}
+        {here && !gaps.adding ? <Kbd className="max-md:hidden">{gaps.keys}</Kbd> : null}
+      </Button>
+    </div>
+  );
+}
+
 function BlockHeader({
   block,
   onChange,
+  tools,
+  index = 0,
+  name = "",
 }: {
   block: Block;
   onChange: (next: Block, label: string) => void;
+  tools?: BlockTools | undefined;
+  /** The block's place in its session. */
+  index?: number;
+  /** What the block is called where its buttons name it. */
+  name?: string;
 }) {
   const [naming, setNaming] = useState(false);
   const facts = blockFacts(block);
   const format = block.format;
+  const origin = libraryState(block);
+  const undo = tools?.undo?.(index) ?? null;
+  const empty = block.items.length === 0;
   return (
-    <div className="flex items-center gap-3 self-stretch">
-      <span className="text-lg leading-6 font-bold text-foreground">{block.label}</span>
+    // One line at any width: the name and the block's facts give way (each opens in full on a
+    // press), the letter and the tools never do.
+    <div className="flex items-center gap-x-3 self-stretch max-md:gap-x-2">
+      <span className="shrink-0 text-lg leading-6 font-bold text-foreground">{block.label}</span>
       {naming ? (
         <Input
           autoFocus
-          className="h-8 w-60"
+          className="h-8 w-60 min-w-0 shrink"
           aria-label={t("gym.programs.builder.blockName", { letter: block.label })}
           defaultValue={block.name ?? ""}
           onBlur={(e) => {
@@ -696,7 +827,7 @@ function BlockHeader({
         />
       ) : (
         <Pressable
-          className="text-base leading-6 font-semibold text-foreground"
+          className="min-w-0 truncate text-base leading-6 font-semibold text-foreground"
           press={{
             onClick: () => setNaming(true),
             "aria-label": t("gym.programs.builder.blockName", { letter: block.label }),
@@ -709,11 +840,26 @@ function BlockHeader({
           )}
         </Pressable>
       )}
+      {origin && tools?.libraryWords ? (
+        <Badge
+          variant="outline"
+          className="shrink-0 gap-1 font-normal text-muted-foreground max-md:hidden"
+          data-cos="part:programs.block.library"
+          data-state={origin}
+        >
+          <LibraryIcon aria-hidden className="size-3" />
+          {tools.libraryWords(origin)}
+        </Badge>
+      ) : null}
       {format ? (
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground">
-              {facts}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto min-w-0 shrink text-muted-foreground max-md:px-1"
+            >
+              <span className="truncate">{facts}</span>
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="flex w-64 flex-col gap-2">
@@ -733,7 +879,90 @@ function BlockHeader({
           </PopoverContent>
         </Popover>
       ) : facts ? (
-        <span className="ml-auto text-sm text-muted-foreground">{facts}</span>
+        <span className="ml-auto min-w-0 truncate text-sm text-muted-foreground">{facts}</span>
+      ) : null}
+      {tools ? (
+        <div className={cn("flex shrink-0 items-center gap-1", !format && !facts && "ml-auto")}>
+          {undo ? (
+            <Button
+              data-undo
+              variant="outline"
+              size="sm"
+              className="max-md:size-11"
+              aria-label={t("gym.programs.palette.undoAdding", { name })}
+              onClick={undo}
+            >
+              <Undo2Icon aria-hidden />
+              <span className="max-md:sr-only">{t("gym.programs.builder.undo")}</span>
+            </Button>
+          ) : tools.onSave ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground max-md:hidden"
+              aria-label={t("gym.programs.library.saveNamed", { name })}
+              disabled={empty}
+              onClick={() => tools.onSave?.(index)}
+            >
+              <BookmarkIcon aria-hidden />
+              {t("gym.programs.library.save")}
+            </Button>
+          ) : null}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground max-md:size-11"
+                aria-label={t("gym.programs.palette.moreFor", { name })}
+              >
+                <EllipsisIcon aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" data-cos="part:programs.block.menu">
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>{t("gym.programs.palette.kind")}</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent data-cos="part:programs.block.kinds">
+                  {blockKinds().map((k) => {
+                    const Icon = KIND_ICONS[k.kind];
+                    return (
+                      <DropdownMenuItem
+                        key={k.kind}
+                        onSelect={() => {
+                          const next = {
+                            ...block,
+                            format: JSON.parse(JSON.stringify(BLOCK_STARTS[k.kind])) as BlockFormat,
+                          };
+                          onChange(
+                            next,
+                            changeWords.value(block.label, facts || "", blockFacts(next)),
+                          );
+                        }}
+                      >
+                        <Icon aria-hidden />
+                        {k.name}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              {tools.onSave ? (
+                <DropdownMenuItem
+                  className="md:hidden"
+                  disabled={empty}
+                  onSelect={() => tools.onSave?.(index)}
+                >
+                  {t("gym.programs.library.save")}
+                </DropdownMenuItem>
+              ) : null}
+              {tools.onRemove ? (
+                <DropdownMenuItem variant="destructive" onSelect={() => tools.onRemove?.(index)}>
+                  {t("gym.programs.palette.remove")}
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       ) : null}
     </div>
   );
@@ -1064,8 +1293,6 @@ function CardView({
   at,
   item,
   rounds,
-  open,
-  onToggle,
   coachNote,
   onCoachNote,
   longPress,
@@ -1080,8 +1307,6 @@ function CardView({
   at?: string;
   item: Item;
   rounds: number | null;
-  open: boolean;
-  onToggle: () => void;
   coachNote: boolean;
   onCoachNote: () => void;
   longPress: ReturnType<typeof useLongPress>;
@@ -1092,7 +1317,7 @@ function CardView({
   replacing: ReactNode;
   onAddLevel: (exercise: ExerciseInfo) => void;
 }) {
-  const { lookup, programs, progressions, library: libraryActions } = useServices();
+  const { lookup, programs, progressions, library: libraryActions, did } = useServices();
   const start = useShown();
   const [addingLevel, setAddingLevel] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -1102,8 +1327,7 @@ function CardView({
   const p = prescriptionOf(item);
   const summary = p ? cardSummary(p, rounds !== null) : null;
   const rest = restOfItem(item);
-  // A program's own progression shows its levels; a library one opens to them.
-  const shown = own || open;
+  const beside = p && did ? did(p.exercise, p) : null;
   if (replacing) return <>{replacing}</>;
   return (
     <div
@@ -1113,7 +1337,6 @@ function CardView({
       )}
       data-testid="class-card"
       data-label={item.label}
-      data-open={shown || undefined}
       {...longPress}
     >
       <div className="flex items-start gap-3 self-stretch">
@@ -1121,14 +1344,7 @@ function CardView({
           {item.label}
         </span>
         <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-          <Pressable
-            className="flex items-center gap-1.5 text-left text-base leading-6 font-semibold text-foreground"
-            press={{
-              onClick: onToggle,
-              "aria-expanded": shown,
-              "aria-label": t("gym.programs.builder.openCard", { label: item.label, name }),
-            }}
-          >
+          <span className="flex items-center gap-1.5 text-base leading-6 font-semibold text-foreground">
             {name}
             {library ? (
               <LinkIcon
@@ -1136,20 +1352,27 @@ function CardView({
                 aria-label={t("gym.programs.builder.fromTheLibrary")}
               />
             ) : null}
-          </Pressable>
-          {rest !== undefined || open ? (
-            <RestClock
-              rest={rest}
-              onRest={(seconds) =>
-                onChange(
-                  withItemRest(item, seconds),
-                  t("gym.programs.builder.restChanged", { name, rest: restText(seconds ?? 0) }),
-                )
-              }
-            />
-          ) : null}
-          {library || own ? (
-            <LevelBars count={item.levels.length} solid={library} wide={shown} />
+          </span>
+          <RestClock
+            rest={rest}
+            onRest={(seconds) =>
+              onChange(
+                withItemRest(item, seconds),
+                t("gym.programs.builder.restChanged", { name, rest: restText(seconds ?? 0) }),
+              )
+            }
+          />
+          {library || own ? <LevelBars count={item.levels.length} solid={library} wide /> : null}
+          {beside ? (
+            <span
+              className={cn(
+                "text-sm tabular-nums",
+                beside.off ? "font-medium text-foreground" : "text-muted-foreground",
+              )}
+              data-cos="part:programs.card.did"
+            >
+              {beside.words}
+            </span>
           ) : null}
         </div>
         <CardMenu
@@ -1158,17 +1381,14 @@ function CardView({
           rounds={rounds}
           name={name}
           onChange={onChange}
-          onCoachNote={() => {
-            onCoachNote();
-            if (!open) onToggle();
-          }}
+          onCoachNote={onCoachNote}
           onRemove={onRemove}
           onDuplicate={onDuplicate}
           onReplace={onReplace}
           onSaveToLibrary={() => setSaving(true)}
         />
       </div>
-      {p && open && item.kind === "all" ? (
+      {p && item.kind === "all" ? (
         <OpenCard
           columnMenu={at !== undefined && start.columnMenu === at}
           p={p}
@@ -1184,10 +1404,10 @@ function CardView({
           {summary.text}
         </span>
       ) : null}
-      {(library || own) && shown ? (
+      {library || own ? (
         <LevelTable item={item} name={name} inRounds={rounds !== null} onChange={onChange} />
       ) : null}
-      {own && shown ? (
+      {own ? (
         addingLevel ? (
           <ExerciseSearch
             programs={programs}
@@ -1355,6 +1575,7 @@ function LevelTable({
       exercise: ids[0] ?? "",
       name: ids.map((id) => lookup.exercise(id)?.name ?? "").join(joiner),
       sets: levelSets(item, l.level),
+      rx: levelRx(item, l.level),
     };
   });
   const pick = (level: number, exercise: ExerciseInfo) => {
@@ -1420,7 +1641,7 @@ function LevelTable({
                   {r.level}
                 </span>
               </TableCell>
-              <TableCell>
+              <TableCell className="whitespace-normal">
                 <Pressable
                   className="text-left text-base hover:underline"
                   press={{
@@ -1443,7 +1664,12 @@ function LevelTable({
                     "aria-label": t("gym.programs.builder.levelSets", { n: r.level }),
                   }}
                 >
-                  {cardSummary({ exercise: "", sets: r.sets }, inRounds).text}
+                  {
+                    cardSummary(
+                      { exercise: "", sets: r.sets, ...(r.rx ? { rx: r.rx } : {}) },
+                      inRounds,
+                    ).text
+                  }
                 </Pressable>
               </TableCell>
             </TableRow>
@@ -1483,6 +1709,18 @@ function LevelTable({
             {openLevel === r.level ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={3}>
+                  <NoteLine
+                    icon={<QuoteIcon className="size-4" aria-hidden />}
+                    label={t("gym.programs.builder.rx")}
+                    value={r.rx}
+                    maxLength={160}
+                    onCommit={(text) =>
+                      onChange(
+                        withLevelRx(item, r.level, text),
+                        t("gym.programs.builder.levelRxChanged", { name, n: r.level }),
+                      )
+                    }
+                  />
                   <SetTable
                     sets={r.sets}
                     byRound={false}
@@ -1505,11 +1743,12 @@ function LevelTable({
 
 // --- An open card ----------------------------------------------------------------------------------
 
-/** A column's name in the set table: Load, % of best, RPE, Tempo. */
+/** A column's name in the set table: Weight (kg), % of best, RPE, Tempo. */
 const columnWord = (k: Extra) => t(`gym.programs.column.${k}`);
 
-/** A set's columns beside what is counted: a class program carries no load (ADR 1300). */
-type Extra = "percent" | "rpe" | "tempo";
+/** A set's columns beside what is counted; a class program has no weight column (ADR 1300). */
+type Extra = TableColumn;
+const EXTRAS = ["load", "percent", "rpe", "tempo"] as const;
 
 function OpenCard({
   columnMenu,
@@ -1527,14 +1766,16 @@ function OpenCard({
   coachNote: boolean;
   onChange: (next: Prescription, label: string) => void;
 }) {
-  const setNote = (key: "note" | "coachNote", text: string) => {
+  const setNote = (key: "note" | "coachNote" | "rx", text: string) => {
     const { [key]: _was, ...rest } = p;
-    const words = text.trim();
-    const next: Prescription = words
-      ? key === "note"
-        ? { ...rest, note: words }
-        : { ...rest, coachNote: { text: words } }
-      : rest;
+    // An empty target saved as empty stays (no target shown); see rxAfter.
+    const words = key === "rx" ? rxAfter(p.rx, text) : text.trim() || undefined;
+    const next: Prescription =
+      words === undefined
+        ? rest
+        : key === "coachNote"
+          ? { ...rest, coachNote: { text: words } }
+          : { ...rest, [key]: words };
     onChange(next, t(`gym.programs.builder.${key}Changed`, { name }));
   };
   return (
@@ -1544,6 +1785,14 @@ function OpenCard({
         label={t("gym.programs.builder.note")}
         value={p.note ?? ""}
         onCommit={(text) => setNote("note", text)}
+      />
+      {/* The target in the coach's own words, shown on the gym's TV in place of the sets. */}
+      <NoteLine
+        icon={<QuoteIcon className="size-4" aria-hidden />}
+        label={t("gym.programs.builder.rx")}
+        value={p.rx ?? ""}
+        onCommit={(text) => setNote("rx", text)}
+        maxLength={160}
       />
       {coachNote || p.coachNote ? (
         <NoteLine
@@ -1571,8 +1820,8 @@ function OpenCard({
 
 /**
  * A set table (a card's, a level's): the counted column picked by its name (reps, time or
- * distance), "+" for % of best, RPE or tempo, each typed value filled down, and "+ Set". A class
- * program carries no load (ADR 1300), so there is no load column.
+ * distance), "+" for weight, % of best, RPE or tempo, each typed value filled down, and "+ Set".
+ * A class program carries no load (ADR 1300), so its table offers no weight column.
  */
 function SetTable({
   columnMenu,
@@ -1585,12 +1834,13 @@ function SetTable({
   byRound: boolean;
   onSets: (next: SetTarget[]) => void;
 }) {
+  const { loads } = useServices();
   const [added, setAdded] = useState<Extra[]>([]);
   const counted = countedOf(list[0]);
   const has = (k: Extra) =>
     list.some((s) => (s as unknown as Record<string, unknown>)[k] !== undefined);
-  const extras = (["percent", "rpe", "tempo"] as const).filter((k) => has(k) || added.includes(k));
-  const offer = columnsToOffer(list, extras);
+  const extras = EXTRAS.filter((k) => has(k) || added.includes(k));
+  const offer = columnsToOffer(list, extras, loads);
   return (
     <div className="flex flex-col gap-1 self-stretch">
       <Table data-testid="set-table">
@@ -1771,12 +2021,14 @@ function NoteLine({
   value,
   onCommit,
   autoFocus,
+  maxLength,
 }: {
   icon: ReactNode;
   label: string;
   value: string;
   onCommit: (text: string) => void;
   autoFocus?: boolean;
+  maxLength?: number;
 }) {
   return (
     <div className="flex items-center gap-2 self-stretch text-muted-foreground">
@@ -1784,6 +2036,7 @@ function NoteLine({
       <Input
         key={value}
         autoFocus={autoFocus}
+        maxLength={maxLength}
         className="h-9 flex-1 border-transparent bg-transparent shadow-none"
         placeholder={label}
         aria-label={label}
@@ -2136,7 +2389,19 @@ function ResultRow({
   );
 }
 
-type Chosen = { key: string; name: string; item: Item };
+type Chosen = { kind: "exercise" | "progression"; id: string; name: string; item: Item };
+const exerciseRow = (e: ExerciseInfo, cardOf: (e: ExerciseInfo) => Item): Chosen => ({
+  kind: "exercise",
+  id: e.id,
+  name: e.name,
+  item: cardOf(e),
+});
+const progressionRow = (p: ProgressionInfo): Chosen => ({
+  kind: "progression",
+  id: p.id,
+  name: p.name,
+  item: progressionCard(p),
+});
 
 /** The full picker: search, filter by kind, tick several, add them all. */
 function ExercisePicker({
@@ -2165,14 +2430,15 @@ function ExercisePicker({
   const [chosen, setChosen] = useState<Chosen[]>(() =>
     ticked
       ? [
-          ...recent.map((e) => ({ key: `r:${e.id}`, name: e.name, item: cardOf(e) })),
-          ...progressions.map((p) => ({
-            key: `p:${p.id}`,
-            name: p.name,
-            item: progressionCard(p),
-          })),
-          ...exercises.map((e) => ({ key: e.id, name: e.name, item: cardOf(e) })),
-        ].filter((c) => ticked.includes(c.key))
+          ...recent.map((e) => exerciseRow(e, cardOf)),
+          ...progressions.map(progressionRow),
+          ...exercises.map((e) => exerciseRow(e, cardOf)),
+        ]
+          .filter((c) => ticked.includes(pickerKey(c)))
+          .reduce<Chosen[]>(
+            (was, c) => (was.some((x) => x.id === c.id && x.kind === c.kind) ? was : [...was, c]),
+            [],
+          )
       : [],
   );
   const q = query.trim().toLowerCase();
@@ -2190,12 +2456,9 @@ function ExercisePicker({
     filter === "all" || filter === "progressions"
       ? progressions.filter((p) => !q || p.name.toLowerCase().includes(q))
       : [];
-  const toggle = (c: Chosen) =>
-    setChosen((was) =>
-      was.some((x) => x.key === c.key) ? was.filter((x) => x.key !== c.key) : [...was, c],
-    );
-  const row = (c: Chosen, facts: string, bars?: number) => (
-    <div key={c.key} className="flex min-h-14 items-center gap-3">
+  const toggle = (c: Chosen) => setChosen((was) => pickerTick(was, c));
+  const row = (c: Chosen, facts: string, bars?: number, list = "") => (
+    <div key={`${list}${pickerKey(c)}`} className="flex min-h-14 items-center gap-3">
       <span className="grid size-9 shrink-0 place-items-center rounded-full border border-border">
         <PlayIcon className="size-3.5" aria-hidden />
       </span>
@@ -2209,7 +2472,7 @@ function ExercisePicker({
       </span>
       <Checkbox
         aria-label={c.name}
-        checked={chosen.some((x) => x.key === c.key)}
+        checked={chosen.some((x) => pickerKey(x) === pickerKey(c))}
         onCheckedChange={() => toggle(c)}
       />
     </div>
@@ -2263,19 +2526,15 @@ function ExercisePicker({
               <span className="px-1 pt-1 text-sm font-medium text-foreground">
                 {t("gym.programs.builder.recent")}
               </span>
-              {recentShown.map((e) =>
-                row({ key: `r:${e.id}`, name: e.name, item: cardOf(e) }, e.facts),
-              )}
+              {recentShown.map((e) => row(exerciseRow(e, cardOf), e.facts, undefined, "recent:"))}
               <span className="px-1 pt-3 text-sm font-medium text-foreground">
                 {t("gym.programs.builder.all")}
               </span>
             </>
           ) : null}
-          {ladders.map((p) =>
-            row({ key: `p:${p.id}`, name: p.name, item: progressionCard(p) }, "", p.levels.length),
-          )}
+          {ladders.map((p) => row(progressionRow(p), "", p.levels.length))}
           {filter !== "progressions"
-            ? shown.map((e) => row({ key: e.id, name: e.name, item: cardOf(e) }, e.facts))
+            ? shown.map((e) => row(exerciseRow(e, cardOf), e.facts))
             : null}
         </div>
         <DialogFooter>
@@ -2285,7 +2544,7 @@ function ExercisePicker({
             onClick={async () => {
               const made = await add.mutateAsync(query);
               const e = { id: made.id, name: made.name, facts: "", type: null, measure: null };
-              toggle({ key: e.id, name: e.name, item: cardOf(e) });
+              toggle(exerciseRow(e, cardOf));
             }}
           >
             {t("gym.programs.builder.newExercise")}

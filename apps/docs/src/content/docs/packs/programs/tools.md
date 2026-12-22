@@ -43,10 +43,11 @@ Give a published program to a person or to a class type from a start date: pins 
 | `shortened` | object or null | yes |   | The queued program cutShort ended early, and its new last day |
 | `shortened.assignmentId` | string | yes |   |   |
 | `shortened.endDate` | string | yes |   |   |
+| `waiting` | `"finish"`, `"own"`, `"gym"` or null |   |   | An online program that starts from a date this person does not have yet (the other program not finished, no date of that name kept for them): no sessions are made until x.programs.onlineStartWaiting finds the date |
 
 ### today
 
-A person's own sessions on a date (default today, UTC: pass the person's local date); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only.
+A person's own sessions on a date (default today, the gym's day); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -174,7 +175,7 @@ One session: its plan, the bank exercises it uses with the person's last numbers
 
 ### classToday
 
-A class type's sessions on a date (default today, UTC), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId: that one class's), with the classes whose number the week lacks in `missing`; a member, who does not read the timetable, gets every session of the week. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only.
+A class type's sessions on a date (default today, the gym's day), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId or classId: that one class's), with the classes whose number the week lacks in `missing`. A member gets the session of each class they booked that day (or of the class or weekly class named), read from its weekly class's session number, and none for a class they did not book. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only.
 
 |  |  |
 | --- | --- |
@@ -188,6 +189,7 @@ A class type's sessions on a date (default today, UTC), with their plans: every 
 | `classTypeId` | string | yes | min length 1, max length 64 |   |
 | `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
 | `seriesId` | string |   | min length 1, max length 64 | One weekly class (bookings.series): the session it runs |
+| `classId` | string |   | min length 1, max length 64 | One dated class (bookings.class): the session its weekly class runs that day |
 
 #### Output
 
@@ -287,7 +289,7 @@ Log one set done on a session: the item (A1), the exercise when the item has mor
 
 ### logRemove
 
-Take back a set logged by mistake (un-tick it): the set with this number of a session's item and exercise. A member takes back their own; a coach a client's (on a class session, naming them). A set that is not logged changes nothing, so a retried call is safe. The row goes to the Trash, where staff can restore it. For staff the Trash is an extension's delete, so the org's approval policy may hold it for a person: `waiting` counts those. Returns how many rows were taken back.
+Take back a set logged by mistake (un-tick it): the set with this number of a session's item and exercise. A member takes back their own; a coach a client's (on a class session, naming them). A set that is not logged changes nothing, so a retried call is safe. The row goes to the Trash, where staff can restore it. A queued class session runs on several days of its week, each day's class its own set: only one day's is taken back (the date given, else the latest day the set was logged), and another day's is kept. For staff the Trash is an extension's delete, so the org's approval policy may hold it for a person: `waiting` counts those. Returns how many rows were taken back.
 
 |  |  |
 | --- | --- |
@@ -304,6 +306,7 @@ Take back a set logged by mistake (un-tick it): the set with this number of a se
 | `exerciseId` | string | yes | min length 1, max length 64 |   |
 | `setNumber` | integer | yes | ≥ 1, ≤ 30 |   |
 | `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | A queued class session (weekly): the class's date; left out, the latest day it was logged |
 
 #### Output
 
@@ -645,7 +648,7 @@ Add exercises to the bank, or change ones already in it, many at once: what load
 
 ### programSave
 
-Make or change a program from structured data: how an agent loads a coach's program from their document (programs are data; there is no text form). Give the whole program: title, kind (class, client or course), guidance, its phases (the gym's, by name, over runs of weeks; a later week of a phase may repeat its first) and weeks of sessions, numbered by their order (an optional name, a focus, a warm-up or a saved one; a client program may give a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or rounds as a number and as words such as 'Approx 4-7 rounds') and items (labels as written, A1, B3). An item has exercises for everyone, up to five levels (a level is one exercise, or two or three done together or as alternatives), both, or a progression. Each exercise is a bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class program), each side, its note (members see it) and a coach's note (they never do). Notes are for coaches only unless marked members: true. A name the bank lacks is a problem, never guessed. With programId it replaces that program; with key it makes one program per key, changed while it holds what was last saved under it, unchanged when the same, and a conflict when edited since. dryRun checks and writes nothing. Always a working copy, which a person publishes. Read it back with x.programs.programGet.
+Make or change a program from structured data: how an agent loads a coach's program from their document (programs are data; there is no text form). Give the whole program: title, kind (class, client or course), guidance, its phases (the gym's, by name, over runs of weeks; a later week of a phase may repeat its first) and weeks of sessions, numbered by their order (an optional name, a focus, a warm-up or a saved one; a client program may give a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or rounds as a number and as words such as 'About 3-5 rounds') and items (labels as written, A1, B3). An item has exercises for everyone, up to five levels (a level is one exercise, or two to five done together or as alternatives), both, or a progression. Each exercise is a bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class program), each side, its target in the coach's own words when the sets cannot say it (rx: 20-30 sec, 4 reps with a 6 sec hold each rep; shown as written), its note (members see it) and a coach's note (they never do). Notes are for coaches only unless marked members: true. A name the bank lacks is a problem, never guessed. With programId it replaces that program; with key it makes one program per key, changed while it holds what was last saved under it, unchanged when the same, and a conflict when edited since. dryRun checks and writes nothing. Always a working copy, which a person publishes. Read it back with x.programs.programGet.
 
 |  |  |
 | --- | --- |
@@ -677,7 +680,8 @@ Make or change a program from structured data: how an agent loads a coach's prog
 | `program.weeks[].sessions[].warmup.exercises` | array of object |   | at most 15 | Bank exercises of the warm-up, with their sets |
 | `program.weeks[].sessions[].warmup.exercises[].exercise` | string | yes | min length 1, max length 200 | The bank exercise: its id, or its exact name in the bank (case and punctuation aside). A name the bank does not have is a problem, never guessed: add the exercise to the bank first (record.create on programs.exercise) or use the bank's name for it |
 | `program.weeks[].sessions[].warmup.exercises[].sets` | array of object | yes | at least 1, at most 12 | One entry per set. An exercise in a block of 4 rounds has four sets: 4 rounds of 8 reps is four of {"kind":"reps","reps":8} |
-| `program.weeks[].sessions[].warmup.exercises[].note` | string |   | min length 1, max length 300 | The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link |
+| `program.weeks[].sessions[].warmup.exercises[].note` | string |   | min length 1, max length 300 | The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link |
+| `program.weeks[].sessions[].warmup.exercises[].rx` | string |   | max length 160 | The target in the coach's own words, shown as written on the gym's TV and to members in place of the sets read out: 20-30 sec, 4 reps with a 6 sec hold each rep, 45 sec easy then 4 x 6 sec hard. Give it whenever the document says more than the sets can (a range of seconds, one rep held longer, parts in a row, 2+1); the sets stay the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up) |
 | `program.weeks[].sessions[].warmup.exercises[].eachSide` | boolean |   |   | Done on each side: 8 each side |
 | `program.weeks[].sessions[].warmup.exercises[].byRound` | boolean |   |   | In a rounds block: one set a round (R1, R2, R3); left out, one set done each round |
 | `program.weeks[].sessions[].warmup.exercises[].coachNote` | string |   | min length 1, max length 600 | For coaches only: never shown to a member or on the TV |
@@ -686,11 +690,11 @@ Make or change a program from structured data: how an agent loads a coach's prog
 | `program.weeks[].sessions[].blocks[].format` | object |   |   | The kind of block and its settings: rounds, everyMinute (EMOM), amrap, intervals (work and rest, Tabata), forTime (optional cap), practice, ladder or deathBy |
 | `program.weeks[].sessions[].blocks[].rounds` | integer |   | ≥ 1, ≤ 50 | The number of rounds when the coach gives one number |
 | `program.weeks[].sessions[].blocks[].name` | string |   | max length 60 | What the block is, beside its letter: Strength, Skill, Core circuit |
-| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members |
-| `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps |
+| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (About 3-5 rounds, EMOM 10 min); shown to members |
+| `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Wave loading: Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 4 reps |
 | `program.weeks[].sessions[].blocks[].items` | array of object | yes | at least 1, at most 12 |   |
 | `program.weeks[].sessions[].blocks[].items[].label` | string | yes | min length 1, max length 6 | Its label as written (A1, B3, B4: numbers may skip); unique in its block |
-| `program.weeks[].sessions[].blocks[].items[].exercises` | array of object |   | at least 1, at most 3 | For everyone: one exercise, or two or three done together. Beside levels: what everyone does whatever level they take |
+| `program.weeks[].sessions[].blocks[].items[].exercises` | array of object |   | at least 1, at most 5 | For everyone: one exercise, or two to five done together. Beside levels: what everyone does whatever level they take |
 | `program.weeks[].sessions[].blocks[].items[].levels` | array of object |   | at least 1, at most 5 | Up to five levels, each its own number; a member takes one |
 | `program.weeks[].sessions[].blocks[].items[].progression` | object |   |   | A progression's levels instead of exercises: each person does their own level's exercise |
 | `program.weeks[].sessions[].blocks[].items[].name` | string |   | min length 1, max length 80 | The movement's name, shown above it |
@@ -768,7 +772,8 @@ Read a program as data, in the shape x.programs.programSave takes: its title, ki
 | `program.weeks[].sessions[].warmup.exercises` | array of object |   | at most 15 | Bank exercises of the warm-up, with their sets |
 | `program.weeks[].sessions[].warmup.exercises[].exercise` | string | yes | min length 1, max length 200 | The bank exercise: its id, or its exact name in the bank (case and punctuation aside). A name the bank does not have is a problem, never guessed: add the exercise to the bank first (record.create on programs.exercise) or use the bank's name for it |
 | `program.weeks[].sessions[].warmup.exercises[].sets` | array of object | yes | at least 1, at most 12 | One entry per set. An exercise in a block of 4 rounds has four sets: 4 rounds of 8 reps is four of {"kind":"reps","reps":8} |
-| `program.weeks[].sessions[].warmup.exercises[].note` | string |   | min length 1, max length 300 | The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link |
+| `program.weeks[].sessions[].warmup.exercises[].note` | string |   | min length 1, max length 300 | The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link |
+| `program.weeks[].sessions[].warmup.exercises[].rx` | string |   | max length 160 | The target in the coach's own words, shown as written on the gym's TV and to members in place of the sets read out: 20-30 sec, 4 reps with a 6 sec hold each rep, 45 sec easy then 4 x 6 sec hard. Give it whenever the document says more than the sets can (a range of seconds, one rep held longer, parts in a row, 2+1); the sets stay the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up) |
 | `program.weeks[].sessions[].warmup.exercises[].eachSide` | boolean |   |   | Done on each side: 8 each side |
 | `program.weeks[].sessions[].warmup.exercises[].byRound` | boolean |   |   | In a rounds block: one set a round (R1, R2, R3); left out, one set done each round |
 | `program.weeks[].sessions[].warmup.exercises[].coachNote` | string |   | min length 1, max length 600 | For coaches only: never shown to a member or on the TV |
@@ -777,11 +782,11 @@ Read a program as data, in the shape x.programs.programSave takes: its title, ki
 | `program.weeks[].sessions[].blocks[].format` | object |   |   | The kind of block and its settings: rounds, everyMinute (EMOM), amrap, intervals (work and rest, Tabata), forTime (optional cap), practice, ladder or deathBy |
 | `program.weeks[].sessions[].blocks[].rounds` | integer |   | ≥ 1, ≤ 50 | The number of rounds when the coach gives one number |
 | `program.weeks[].sessions[].blocks[].name` | string |   | max length 60 | What the block is, beside its letter: Strength, Skill, Core circuit |
-| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members |
-| `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps |
+| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (About 3-5 rounds, EMOM 10 min); shown to members |
+| `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Wave loading: Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 4 reps |
 | `program.weeks[].sessions[].blocks[].items` | array of object | yes | at least 1, at most 12 |   |
 | `program.weeks[].sessions[].blocks[].items[].label` | string | yes | min length 1, max length 6 | Its label as written (A1, B3, B4: numbers may skip); unique in its block |
-| `program.weeks[].sessions[].blocks[].items[].exercises` | array of object |   | at least 1, at most 3 | For everyone: one exercise, or two or three done together. Beside levels: what everyone does whatever level they take |
+| `program.weeks[].sessions[].blocks[].items[].exercises` | array of object |   | at least 1, at most 5 | For everyone: one exercise, or two to five done together. Beside levels: what everyone does whatever level they take |
 | `program.weeks[].sessions[].blocks[].items[].levels` | array of object |   | at least 1, at most 5 | Up to five levels, each its own number; a member takes one |
 | `program.weeks[].sessions[].blocks[].items[].progression` | object |   |   | A progression's levels instead of exercises: each person does their own level's exercise |
 | `program.weeks[].sessions[].blocks[].items[].name` | string |   | min length 1, max length 80 | The movement's name, shown above it |
@@ -819,7 +824,7 @@ A class's program on a screen on the wall: with no class type, the class types w
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The business's date (the screen's today); left out, today in UTC until it sets it |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The business's date (the screen's today); left out, the gym's day |
 | `classTypeId` | string |   | min length 1, max length 64 | The class type; left out, the screen's list of them |
 | `seriesId` | string |   | min length 1, max length 64 | The weekly class (bookings.series) on now: its session |
 | `page` | integer |   | ≥ 0, ≤ 40, default `0` | The page showing: 0 is the first |
@@ -843,9 +848,9 @@ A class's program on a screen on the wall: with no class type, the class types w
 | `session.pages` | array of object | yes |   |   |
 | `session.pages[].label` | string | yes |   | Warm-up, or the block's label |
 | `session.pages[].warmup` | boolean | yes |   |   |
-| `session.pages[].rounds` | string or null | yes |   | The rounds as the coach wrote them: Approx 4-7 rounds |
-| `session.pages[].roundsNote` | string or null | yes |   | What follows the rounds: depending on time |
-| `session.pages[].loading` | object or null | yes |   | Loading across rounds, when written as Round 1 = 8 reps, … |
+| `session.pages[].rounds` | string or null | yes |   | The rounds as the coach wrote them: About 3-5 rounds |
+| `session.pages[].roundsNote` | string or null | yes |   | What follows the rounds: if time allows |
+| `session.pages[].loading` | object or null | yes |   | Loading across rounds, when written as Round 1 = 10 reps, … |
 | `session.pages[].loading.title` | string | yes |   |   |
 | `session.pages[].loading.rounds` | array of object | yes |   |   |
 | `session.pages[].loading.rounds[].round` | number | yes |   |   |
@@ -856,7 +861,7 @@ A class's program on a screen on the wall: with no class type, the class types w
 | `session.pages[].text` | string or null | yes |   | A warm-up's words |
 | `session.pages[].drills` | array of object | yes |   | A warm-up's exercises |
 | `session.pages[].drills[].name` | string | yes |   |   |
-| `session.pages[].drills[].rx` | string | yes |   | The target, tidied for the wall: 8–12 sec · legs as straight as possible |
+| `session.pages[].drills[].rx` | string | yes |   | The target, tidied for the wall: 20–30 sec · knees soft |
 | `session.pages[].drills[].tempo` | string | yes |   |   |
 | `session.pages[].drills[].note` | string | yes |   |   |
 | `session.pages[].groups` | array of object | yes |   |   |
@@ -867,7 +872,7 @@ A class's program on a screen on the wall: with no class type, the class types w
 | `session.pages[].groups[].movements[].kind` | `"all"`, `"levels"`, `"setup"` | yes |   | setup: for everyone, its levels only a choice of set-up, drawn inside its ALL lane |
 | `session.pages[].groups[].movements[].everyone` | array of object | yes |   | Done by everyone (an ALL movement, or beside the levels) |
 | `session.pages[].groups[].movements[].everyone[].name` | string | yes |   |   |
-| `session.pages[].groups[].movements[].everyone[].rx` | string | yes |   | The target, tidied for the wall: 8–12 sec · legs as straight as possible |
+| `session.pages[].groups[].movements[].everyone[].rx` | string | yes |   | The target, tidied for the wall: 20–30 sec · knees soft |
 | `session.pages[].groups[].movements[].everyone[].tempo` | string | yes |   |   |
 | `session.pages[].groups[].movements[].everyone[].note` | string | yes |   |   |
 | `session.pages[].groups[].movements[].levels` | array of object | yes |   |   |
@@ -1082,7 +1087,7 @@ Pick a starting level on a progression, from its levels' videos and standards (r
 
 ### programCopy
 
-Start a program from another (decision 39): a working copy of it, with its layout and set-up, that names the program it was copied from. With library, the copy is put in the program library under its title. Returns the copy, never published: a person publishes it.
+Start a program from another (decision 39): a working copy of it, with its layout and set-up, that names the program it was copied from. With library, the copy is put in the program library under its title. A class program with a weekday or a load is refused. Returns the copy, never published: a person publishes it.
 
 |  |  |
 | --- | --- |
@@ -1119,7 +1124,7 @@ A class type's programs (stage 93 step 20): its queue of class programs, each fr
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `classTypeId` | string | yes | min length 1, max length 64 |   |
-| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day the current program is read for; default today |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The day the current program is read for; default today, the gym's day |
 
 #### Output
 
@@ -1227,7 +1232,7 @@ No fields.
 
 ### phaseDelete
 
-Delete one of the gym's phases (decision 47). One that programs use needs the phase that replaces it (replacementId): every working copy using it then names the replacement, and the phase goes to the Trash. Published versions keep what they were published with. Refused, naming the programs, when it is in use and no replacement is given.
+Make ready to delete one of the gym's phases (decision 47). One that programs use needs the phase that replaces it (replacementId): every working copy using it then names the replacement. It deletes nothing itself: delete the phase it names (deletePhaseId) with record.delete on programs.phase, which puts it in the Trash; the host refuses that delete while a program's working copy, or a published version still in use, names it. Refused before it writes anything, naming the programs, when a published version in use names it (reason `published`: programs to change and publish again, `publishAgain`, and programs whose classes or people still run an older version, `running`), and when it is in use and no replacement is given. The phase keeps its replacement: restoring an old version that names it names the replacement.
 
 |  |  |
 | --- | --- |
@@ -1245,15 +1250,541 @@ Delete one of the gym's phases (decision 47). One that programs use needs the ph
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `deleted` | boolean | yes |   |   |
+| `deletePhaseId` | string | yes |   | The phase to delete now, with record.delete: no working copy names it |
 | `programs` | array of object | yes |   |   |
 | `programs[].programId` | string | yes |   |   |
 | `programs[].title` | string or null | yes |   |   |
 | `replacementId` | string or null | yes |   |   |
 
+### librarySave
+
+Save a block or a whole session of a program to the gym's library, to add to any program later. With no answer, when the library already has one of that kind with the same name (or, failing that, the same exercises), nothing is saved and it is returned as `same` with `identical` saying whether it is written the same: the caller then uses that one (adds its blocks to the program; no call needed), updates it (answer "update" with its itemId: its blocks are replaced, its name kept), or saves beside it (answer "new", under a name the library does not have; a taken name is returned as `nameTaken`). Changing the library changes no program: what was added from it is that program's own. Kilograms are kept as written. Example: { kind: "block", name: "Core finisher", blocks: [{ label: "A", items: [...] }] }
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `kind` | `"block"`, `"session"` | yes |   |   |
+| `name` | string | yes | min length 1, max length 120 |   |
+| `blocks` | array of map of any | yes | at least 1, at most 10 | One block for a block; a session's blocks for a session |
+| `answer` | `"update"`, `"new"` |   |   | What to do when the library already has it; left out, it is asked |
+| `itemId` | string |   | min length 1, max length 64 | The library item to update (answer "update") |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `outcome` | `"saved"`, `"updated"`, `"same"`, `"nameTaken"` | yes |   |   |
+| `item` | object or null | yes |   | The item saved or updated |
+| `item.id` | string | yes |   |   |
+| `item.kind` | `"block"`, `"session"` | yes |   |   |
+| `item.name` | string | yes |   |   |
+| `item.blocks` | array of map of any | yes |   | Its blocks, written as a program's |
+| `item.savedByName` | string or null | yes |   |   |
+| `same` | object or null | yes |   | The library's item it already is |
+| `same.id` | string | yes |   |   |
+| `same.kind` | `"block"`, `"session"` | yes |   |   |
+| `same.name` | string | yes |   |   |
+| `same.blocks` | array of map of any | yes |   | Its blocks, written as a program's |
+| `same.savedByName` | string or null | yes |   |   |
+| `identical` | boolean | yes |   | `same` is written the same, set for set |
+
+### libraryFind
+
+What can be added to a session of a program, found by what is typed: the library's blocks and sessions, the sessions written in programs (those of the program asked about first among what matches as well, its open session left out), and the bank's exercises. Matches a name that starts with the words, then a name (or, for a session, whose program it is) that has them, then one with such a block or exercise inside. With nothing typed: everything but the exercises. Each comes with the blocks adding it would put in; the caller adds them to its working copy, where they are that program's own. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `query` | string |   | max length 80, default `""` |   |
+| `programId` | string |   | min length 1, max length 64 | The program being written: its other sessions come first |
+| `week` | integer |   | ≥ 1, ≤ 52 | The open session's written week |
+| `session` | integer |   | ≥ 1, ≤ 14 | The open session's number |
+| `limit` | integer |   | ≥ 1, ≤ 100, default `40` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `results` | array of object | yes |   |   |
+| `results[].id` | string | yes |   | Unique in the answer |
+| `results[].type` | `"block"`, `"session"`, `"exercise"` | yes |   |   |
+| `results[].from` | `"library"`, `"program"`, `"bank"` | yes |   | The library, a session written in a program, or the exercise bank |
+| `results[].own` | boolean | yes |   | A session of the program asked about |
+| `results[].name` | string | yes |   |   |
+| `results[].about` | string or null | yes |   | A library item's exercises; whose program a session is from; null otherwise |
+| `results[].blocks` | array of map of any | yes |   | What adding it puts in the session; none for an exercise |
+| `results[].exercise` | object or null | yes |   | The bank exercise, for an exercise |
+| `results[].exercise.id` | string | yes |   |   |
+| `results[].exercise.name` | string | yes |   |   |
+| `results[].exercise.measure` | string or null | yes |   |   |
+
+### classNext
+
+Add a class's next program to its queue from a start week (a Monday): a new program with the name given (title; 8 weeks unless weeks says otherwise, in the gym's first phase, with as many sessions a week as the class's last program), or one already written (programId: used as it is when it is this class's own and in no queue, otherwise a copy made for this class of its published version (of its working copy when it was never published), which does not follow its original; refused when it has a weekday or a load). A class has one program at a time: one that starts the same week is refused, and so is one that starts before this week; one still running that week is ended the week before only with cutShort; and the new one ends the day before a later one starts. A program not yet published waits in the queue with no sessions, and its classes run none, until it is published and x.programs.classRefresh is called. Returns what x.programs.classUnqueue needs to take it back.
+
+|  |  |
+| --- | --- |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Permission | `programs:assign` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `classTypeId` | string | yes | min length 1, max length 64 |   |
+| `startDate` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `programId` | string |   | min length 1, max length 64 | A class program already written |
+| `title` | string |   | min length 1, max length 200 | A new program's name |
+| `weeks` | integer |   | ≥ 1, ≤ 52, default `8` | A new program's length |
+| `cutShort` | boolean |   |   | End the program running then the week before this one starts |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `assignmentId` | string | yes |   |   |
+| `programId` | string | yes |   |   |
+| `title` | string | yes |   |   |
+| `startDate` | string | yes |   |   |
+| `endDate` | string | yes |   |   |
+| `weeks` | number | yes |   |   |
+| `published` | boolean | yes |   | It has a published version, and its sessions are made |
+| `sessions` | number | yes |   |   |
+| `madeProgram` | boolean | yes |   | The program was made by this call: new, or a copy |
+| `shortened` | object or null | yes |   | The program cutShort ended early |
+| `shortened.assignmentId` | string | yes |   |   |
+| `shortened.title` | string or null | yes |   |   |
+| `shortened.endDate` | string | yes |   |   |
+| `shortened.was` | string or null | yes |   | Its last day before |
+
+### classRefresh
+
+Bring a class program's place in its class's queue up to its published version: called after publishing it. For each queue entry of the program that is running or to come, the sessions of this week and the weeks after are rewritten from the published version (made where there were none), the weeks already run are left as they were, and its last day follows the program's length, never past the day before the next program starts. An entry already on that version is not rewritten. Returns each entry it brought up to date, and the sessions of weeks to come that the new version no longer has (staleSessionIds), also for an entry already on it, so a call again finishes deletes that failed: it deletes nothing itself, so delete each with record.delete.
+
+|  |  |
+| --- | --- |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Permission | `programs:assign` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programVersion` | number or null | yes |   | The published version; null when none |
+| `refreshed` | array of object | yes |   |   |
+| `refreshed[].assignmentId` | string | yes |   |   |
+| `refreshed[].classTypeId` | string or null | yes |   |   |
+| `refreshed[].fromWeek` | number | yes |   | The first week rewritten |
+| `refreshed[].sessions` | number | yes |   |   |
+| `refreshed[].endDate` | string | yes |   |   |
+| `staleSessionIds` | array of string | yes |   | Sessions of weeks to come the new version no longer has: delete each |
+
+### classUnqueue
+
+Take a program that has not started out of its class's queue: the way back from x.programs.classNext. Its queue entry is cancelled, so no class runs its sessions. With restore, the program that was cut short for it gets its last day back. It deletes nothing itself: it answers with the sessions to delete (staleSessionIds) and, with removeProgram, the program when it has never been published and is in no other queue (removableProgramId); delete each with record.delete. Refused once its first week has begun, unless it was never published (it has made no sessions): a program that has started is ended, not taken back.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:assign` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `assignmentId` | string | yes | min length 1, max length 64 |   |
+| `restore` | object |   |   | The program cut short for it, and the last day it had |
+| `restore.assignmentId` | string | yes | min length 1, max length 64 |   |
+| `restore.endDate` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `removeProgram` | boolean |   | default `false` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `removed` | boolean | yes |   |   |
+| `staleSessionIds` | array of string | yes |   | Its sessions, which no class runs any more: delete each |
+| `removableProgramId` | string or null | yes |   | The program, when removeProgram was asked and nothing else uses it: delete it |
+| `restored` | boolean | yes |   |   |
+
+### clients
+
+The gym's clients as a coach reads them: each one's people, training days, the program they are on today with the week it is in, the programs lined up after it, and the first session nobody has done yet. With clientId, that client alone, with every session of the program they are on (sessions): each person's state, and the day it was marked. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:clients` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `clientId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `today` | string | yes |   |   |
+| `clients` | array of object | yes |   |   |
+| `clients[].id` | string | yes |   |   |
+| `clients[].name` | string | yes |   |   |
+| `clients[].people` | array of object | yes |   |   |
+| `clients[].people[].id` | string | yes |   |   |
+| `clients[].people[].name` | string or null | yes |   |   |
+| `clients[].days` | array of number | yes |   | Training days, 1 Monday to 7 Sunday |
+| `clients[].sessionsPerWeek` | number or null | yes |   |   |
+| `clients[].now` | object or null | yes |   | The program they are on today |
+| `clients[].now.programId` | string | yes |   |   |
+| `clients[].now.title` | string | yes |   |   |
+| `clients[].now.startDate` | string | yes |   |   |
+| `clients[].now.endDate` | string or null | yes |   |   |
+| `clients[].now.weeks` | number | yes |   |   |
+| `clients[].now.week` | number or null | yes |   | The week of it today is in; null before it starts |
+| `clients[].next` | array of object | yes |   | Programs lined up after it, the earliest first |
+| `clients[].next[].programId` | string | yes |   |   |
+| `clients[].next[].title` | string | yes |   |   |
+| `clients[].next[].startDate` | string | yes |   |   |
+| `clients[].next[].endDate` | string or null | yes |   |   |
+| `clients[].next[].weeks` | number | yes |   |   |
+| `clients[].next[].week` | number or null | yes |   | The week of it today is in; null before it starts |
+| `clients[].upNext` | object or null | yes |   | The first session nobody has done yet |
+| `clients[].upNext.week` | number | yes |   |   |
+| `clients[].upNext.position` | number | yes |   | Its place in its week, from 0 |
+| `clients[].upNext.number` | number or null | yes |   |   |
+| `clients[].upNext.name` | string or null | yes |   | The session's own name, when it has one |
+| `clients[].upNext.date` | string or null | yes |   | The day it falls on; null when done in order |
+| `clients[].upNext.people` | array of object | yes |   | Each person's, in the client's order |
+| `clients[].upNext.people[].personId` | string | yes |   |   |
+| `clients[].upNext.people[].state` | string | yes |   | planned, done or skipped |
+| `clients[].upNext.people[].on` | string or null | yes |   | The day it was marked |
+| `clients[].sessions` | array of object |   |   |   |
+| `clients[].sessions[].week` | number | yes |   |   |
+| `clients[].sessions[].position` | number | yes |   | Its place in its week, from 0 |
+| `clients[].sessions[].number` | number or null | yes |   |   |
+| `clients[].sessions[].name` | string or null | yes |   | The session's own name, when it has one |
+| `clients[].sessions[].date` | string or null | yes |   | The day it falls on; null when done in order |
+| `clients[].sessions[].people` | array of object | yes |   | Each person's, in the client's order |
+| `clients[].sessions[].people[].personId` | string | yes |   |   |
+| `clients[].sessions[].people[].state` | string | yes |   | planned, done or skipped |
+| `clients[].sessions[].people[].on` | string or null | yes |   | The day it was marked |
+
+### clientProgram
+
+Start a client's program, or line up their next one, from the week of a start date: a new program with the name given (title; 6 weeks unless weeks says otherwise, with as many sessions a week as the client's days, or sessionsPerWeek), or one already written (programId: used as it is when it is this client's own and nobody is on it, otherwise a copy made for this client, which does not follow its original). Each person of the client gets its sessions, on the client's training days or, with none, numbered and done in order. It needs no publishing: the sessions follow the program as it is changed (x.programs.clientRefresh). Left out, the start is the Monday after the client's last program ends. A program of theirs still running that week ends the day before, and its sessions from then on that are not done are named (staleSessionIds): delete each with record.delete. One that starts the same week is refused. Returns what x.programs.clientUndo needs to take it back.
+
+|  |  |
+| --- | --- |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Permission | `programs:clients` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `clientId` | string | yes | min length 1, max length 64 |   |
+| `startDate` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Any day of its first week; left out, after the last |
+| `programId` | string |   | min length 1, max length 64 | A program already written, to use or start from |
+| `title` | string |   | min length 1, max length 200 | A new program's name |
+| `weeks` | integer |   | ≥ 1, ≤ 52, default `6` | A new program's length |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes |   |   |
+| `title` | string | yes |   |   |
+| `startDate` | string | yes |   |   |
+| `endDate` | string | yes |   |   |
+| `weeks` | number | yes |   |   |
+| `madeProgram` | boolean | yes |   | The program was made by this call: new, or a copy |
+| `assignmentIds` | array of string | yes |   | One for each person of the client |
+| `sessions` | number | yes |   | Sessions made, for all its people |
+| `shortened` | array of object | yes |   | The program each person was on, ended the day before this one starts |
+| `shortened[].assignmentId` | string | yes |   |   |
+| `shortened[].endDate` | string | yes |   |   |
+| `shortened[].was` | string or null | yes |   |   |
+| `staleSessionIds` | array of string | yes |   | Sessions of the program cut short that will not be done: delete each |
+
+### clientRefresh
+
+Bring a client's sessions up to their program as it is written now, and to their training days: called after the program is saved (programId) or the client's days are changed (clientId). For each person on it, the sessions not yet done take the program's plan, name and the client's day (numbered and done in order when the client has no set days); sessions the program gained are made; a session done or skipped is left as it was. The program's last day follows its length. Sessions the program no longer has are named (staleSessionIds): it deletes nothing itself, so delete each with record.delete. A program that is not a client's own is left alone.
+
+|  |  |
+| --- | --- |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Permission | `programs:clients` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string |   | min length 1, max length 64 |   |
+| `clientId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `refreshed` | array of object | yes |   |   |
+| `refreshed[].assignmentId` | string | yes |   |   |
+| `refreshed[].sessions` | number | yes |   |   |
+| `refreshed[].endDate` | string | yes |   |   |
+| `staleSessionIds` | array of string | yes |   |   |
+
+### clientUndo
+
+Take back a client's program that has not started: the way back from x.programs.clientProgram. Each person's assignment of it is cancelled, and the program each was on gets its last day back (restore). It deletes nothing itself: it answers with the sessions to delete (staleSessionIds) and, with removeProgram, the program when nobody else is on it (removableProgramId); delete each with record.delete, then call x.programs.clientRefresh for the client so the sessions of the program given back are made again. Refused once any of its sessions is done or skipped.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:clients` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `clientId` | string | yes | min length 1, max length 64 |   |
+| `programId` | string | yes | min length 1, max length 64 |   |
+| `restore` | array of object |   | at most 20, default `[]` | The programs cut short for it, and the last day each had |
+| `restore[].assignmentId` | string | yes | min length 1, max length 64 |   |
+| `restore[].endDate` | string or null | yes |   |   |
+| `removeProgram` | boolean |   | default `false` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `cancelled` | number | yes |   |   |
+| `staleSessionIds` | array of string | yes |   |   |
+| `removableProgramId` | string or null | yes |   |   |
+
+### clientDid
+
+What each person of a client did in one session of their program (its week and its place in the week), to read beside what was planned: for each person, whether it is done or skipped and when, and the sets they logged at each exercise. For a session not yet done, the sets of the last time they did that place in an earlier week of the same program (last). Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:clients` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes | min length 1, max length 64 |   |
+| `clientId` | string | yes | min length 1, max length 64 |   |
+| `week` | integer | yes | ≥ 1, ≤ 52 |   |
+| `position` | integer | yes | ≥ 0, ≤ 14 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `people` | array of object | yes |   |   |
+| `people[].personId` | string | yes |   |   |
+| `people[].name` | string or null | yes |   |   |
+| `people[].state` | string or null | yes |   | planned, done or skipped; null: no such session |
+| `people[].on` | string or null | yes |   |   |
+| `people[].did` | array of object | yes |   |   |
+| `people[].did[].exerciseId` | string | yes |   |   |
+| `people[].did[].sets` | array of object | yes |   |   |
+| `people[].did[].sets[].setNumber` | number or null | yes |   |   |
+| `people[].did[].sets[].reps` | number or null | yes |   |   |
+| `people[].did[].sets[].seconds` | number or null | yes |   |   |
+| `people[].did[].sets[].load` | number or null | yes |   |   |
+| `people[].did[].sets[].rpe` | number or null | yes |   |   |
+| `people[].last` | object or null | yes |   |   |
+| `people[].last.week` | number | yes |   |   |
+| `people[].last.on` | string or null | yes |   |   |
+| `people[].last.did` | array of object | yes |   |   |
+| `people[].last.did[].exerciseId` | string | yes |   |   |
+| `people[].last.did[].sets` | array of object | yes |   |   |
+| `people[].last.did[].sets[].setNumber` | number or null | yes |   |   |
+| `people[].last.did[].sets[].reps` | number or null | yes |   |   |
+| `people[].last.did[].sets[].seconds` | number or null | yes |   |   |
+| `people[].last.did[].sets[].load` | number or null | yes |   |   |
+| `people[].last.did[].sets[].rpe` | number or null | yes |   |   |
+
+### onlineList
+
+The gym's online programs as a coach reads them: each one's length and sessions a week, whether it is published, when each person starts (their first day, one date, or so long before or after a date of theirs), the program people go on to, and its people: how many are in each week of it today, how many start later, and how many wait for a date. With programId, that program alone, with the people who wait, by name. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:online` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `today` | string | yes |   |   |
+| `programs` | array of object | yes |   |   |
+| `programs[].id` | string | yes |   |   |
+| `programs[].title` | string | yes |   |   |
+| `programs[].weeks` | number | yes |   |   |
+| `programs[].sessionsPerWeek` | number or null | yes |   |   |
+| `programs[].published` | boolean | yes |   |   |
+| `programs[].starts` | `"join"`, `"date"`, `"rule"` | yes |   |   |
+| `programs[].startsOn` | string or null | yes |   |   |
+| `programs[].rule` | object or null | yes |   |   |
+| `programs[].rule.n` | number | yes |   |   |
+| `programs[].rule.unit` | `"days"`, `"weeks"` | yes |   |   |
+| `programs[].rule.side` | `"before"`, `"after"` | yes |   |   |
+| `programs[].rule.from` | `"gym"`, `"got"`, `"finish"`, `"own"` | yes |   |   |
+| `programs[].rule.program` | string |   |   |   |
+| `programs[].rule.own` | string |   |   |   |
+| `programs[].rule.late` | `"fit"`, `"first"` |   |   |   |
+| `programs[].after` | string or null | yes |   | The program people go on to |
+| `programs[].people` | number | yes |   | Everyone on it or about to be |
+| `programs[].byWeek` | array of number | yes |   | People in each week today, week 1 first |
+| `programs[].later` | number | yes |   | People whose first day is still to come |
+| `programs[].waiting` | number | yes |   | People who wait for the date their start counts from |
+| `programs[].waitingPeople` | array of object |   |   |   |
+| `programs[].waitingPeople[].personId` | string | yes |   |   |
+| `programs[].waitingPeople[].name` | string or null | yes |   |   |
+| `programs[].ownDates` | array of string | yes |   | The names of the dates the gym keeps for people |
+
+### onlineStartWaiting
+
+Start the people who were waiting for a date to start an online program, where the date is now known: a person named (personId), the people of one program (programId), or everyone waiting. Each is given the program again from today's rules (x.programs.assign), and the entry that waited is cancelled. Someone whose date is still not known goes on waiting, and so does someone the program could not be given to (notStarted says why). Safe to run twice at once: a person is started by one run only. Called after a date is kept for a person (x.programs.keyDateSet) and when the Online screen is opened.
+
+|  |  |
+| --- | --- |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Permission | `programs:online` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 |   |
+| `programId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `started` | array of object | yes |   |   |
+| `started[].assignmentId` | string | yes |   |   |
+| `started[].personId` | string | yes |   |   |
+| `started[].startDate` | string | yes |   |   |
+| `waiting` | number | yes |   | Still waiting |
+| `notStarted` | array of object | yes |   | People whose date is known but who could not be given the program: they wait on |
+| `notStarted[].personId` | string | yes |   |   |
+| `notStarted[].programId` | string | yes |   |   |
+| `notStarted[].reason` | string | yes |   |   |
+
+### keyDateSet
+
+Keep a date for a person by name (Competition, Holiday), or change the one kept: an online program may start so long before or after it. Staff name the person, and anyone who was waiting for this date to start a program is started at once. A member keeps their own (never naming a person), and only a date one of their programs waits for; the programs that waited start a few seconds later.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:online` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+| `name` | string | yes | min length 1, max length 60 |   |
+| `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `started` | number | yes |   | Programs this person was waiting to start, now started |
+
+### startsMine
+
+For the signed-in member: the online programs they have that have not started, each with what it waits for (a date of their own by its name, with the date kept if there is one; another program to be finished) or the day it starts. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `today` | string | yes |   |   |
+| `waiting` | array of object | yes |   |   |
+| `waiting[].assignmentId` | string | yes |   |   |
+| `waiting[].title` | string | yes |   |   |
+| `waiting[].on` | `"own"`, `"finish"`, `"gym"` or null | yes |   |   |
+| `waiting[].name` | string or null | yes |   | The date's name, or the other program's title |
+| `waiting[].kept` | string or null | yes |   | own: the date kept now, when there is one |
+| `later` | array of object | yes |   |   |
+| `later[].assignmentId` | string | yes |   |   |
+| `later[].title` | string | yes |   |   |
+| `later[].startDate` | string | yes |   |   |
+
 ## Automations
 
-None.
+### startOnDate
+
+**Start a program when its date is known.** When a date is kept for a person (a competition), starts the online programs they were waiting to start from it, on the day each program's start rule gives.
+
+|  |  |
+| --- | --- |
+| Trigger | record on programs.keydate (created, updated) |
+| Steps | `start` Start the programs that waited for the date |
+
+### afterTheLast
+
+**After a program's last session.** When a person finishes the last session of a program, starts the online programs they were waiting to start once it was finished, and gives them the program it names to go on to, from the day that program's start rule gives.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on programs.session, field state |
+| Steps | `finished` See whether that was the program's last session; `start` Start what waited for it; `next` Give them the next program |
 
 ## Dashboards
 
@@ -1265,6 +1796,7 @@ None.
 
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
-None.
+- [`settings.timezone`](/reference/operations/settings/#settingstimezone)
+- [`record.usedBy`](/reference/operations/record/#recordusedby)
 
 Host modules it asks for: `ops`, `ai`.

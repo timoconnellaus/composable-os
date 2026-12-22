@@ -24,7 +24,7 @@ import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
@@ -172,7 +172,7 @@ export function Passes({
                 ) : null}
               </p>
             ) : null}
-            <form
+            <Form
               className="grid max-w-sm gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -181,14 +181,15 @@ export function Passes({
             >
               {signedIn ? null : (
                 <>
-                  <FieldLabel htmlFor={`pass-email-${type.id}`}>Your email</FieldLabel>
-                  <Input
-                    id={`pass-email-${type.id}`}
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
+                  <Field need="required" missing="Add your email" className="gap-2">
+                    <FieldLabel htmlFor={`pass-email-${type.id}`}>Your email</FieldLabel>
+                    <Input
+                      id={`pass-email-${type.id}`}
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </Field>
                 </>
               )}
               <Button type="submit" disabled={busy}>
@@ -201,7 +202,7 @@ export function Passes({
                 </p>
               ) : null}
               {problem?.id === type.id ? <FieldError>{problem.words}</FieldError> : null}
-            </form>
+            </Form>
           </CardContent>
         </Card>
       ))}

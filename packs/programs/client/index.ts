@@ -9,7 +9,13 @@
 // where the builder shows it); who may publish is the host's (`usePublish` is offered from what
 // `user.me` says the account holds, and the host still decides); the dates, targets and last
 // numbers are the tools'. The editing functions below only move parts of a layout around.
-import { type ClientHolding, formatDay, type PackClient, packHooks } from "@composable-os/client";
+import {
+  type ClientHolding,
+  formatDay,
+  type PackClient,
+  packHooks,
+  todayIn,
+} from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type {
   Block,
@@ -37,6 +43,8 @@ export {
   BLOCK_KINDS,
   classProblems,
   datedByDay,
+  type EmptyBlock,
+  emptyBlocks,
   phaseRunOf,
   sourceWeek,
   weekProblems,
@@ -45,6 +53,7 @@ export {
 export {
   classSessionCounts,
   mondayOf,
+  offeredStart,
   PHASE_COLOURS,
   type PhaseColour,
   runsOn,
@@ -55,16 +64,33 @@ export {
   weekOfProgram,
 } from "../timetable.ts";
 
-import { MAX_PROGRESSION_LEVELS, progressionEntry } from "../layout.ts";
+import type {
+  clientDid,
+  clientProgram,
+  clientRefresh,
+  clients,
+  clientUndo,
+} from "../client-tools.ts";
+import { dayKeys, groupName } from "../clients.ts";
+import { MAX_PROGRESSION_LEVELS, progressionEntry, weeksAsRun } from "../layout.ts";
+import { t } from "../messages/en.ts";
+import type { SalesOutline, StartRule } from "../online.ts";
+import { exerciseIdsOf, previewOf, programsNamedIn, salesOutline } from "../online.ts";
+import type { keyDateSet, onlineList, onlineStartWaiting, startsMine } from "../online-tools.ts";
 import type {
   assign,
   bankUsage,
+  classNext,
   classQueue,
+  classRefresh,
   classToday,
+  classUnqueue,
   draft,
   exercisesUpsert,
   history,
   levelCounts,
+  libraryFind,
+  librarySave,
   logAdd,
   logRemove,
   logUpdate,
@@ -88,11 +114,30 @@ import {
 
 /** A date as every screen words it: `3 Dec 2026` (issue #577). */
 export { formatDay } from "@composable-os/client";
+export {
+  type ClientSlot,
+  clientEnd,
+  clientSlots,
+  clientWeek,
+  dayKeys,
+  groupName,
+  nextStart,
+  trainingDays,
+} from "../clients.ts";
 export { EXERCISE_OPTIONS } from "../exercise-options.ts";
+export {
+  type OnlineStarts,
+  programsNamedIn,
+  type SalesOutline,
+  type StartRule,
+  startRuleOf,
+} from "../online.ts";
 export * from "../training.ts";
 export * from "./builder.ts";
 export * from "./class-builder.ts";
+export * from "./library.ts";
 export * from "./logging.ts";
+export * from "./online.ts";
 export * from "./sheet.ts";
 export type {
   Block,
@@ -160,6 +205,42 @@ export type ProgramsOperations = {
   "x.programs.phaseDelete": { kind: "mutation" } & Io<typeof phaseDelete>;
   "x.programs.exercisesUpsert": { kind: "mutation" } & Io<typeof exercisesUpsert>;
   "x.programs.progressionWrite": { kind: "mutation" } & Io<typeof progressionWrite>;
+  "x.programs.librarySave": { kind: "mutation" } & Io<typeof librarySave>;
+  "x.programs.libraryFind": { kind: "query" } & Io<typeof libraryFind>;
+  "x.programs.classNext": { kind: "mutation" } & Io<typeof classNext>;
+  "x.programs.classRefresh": { kind: "mutation" } & Io<typeof classRefresh>;
+  "x.programs.classUnqueue": { kind: "mutation" } & Io<typeof classUnqueue>;
+  "x.programs.clients": { kind: "query" } & Io<typeof clients>;
+  "x.programs.clientDid": { kind: "query" } & Io<typeof clientDid>;
+  "x.programs.clientProgram": { kind: "mutation" } & Io<typeof clientProgram>;
+  "x.programs.clientRefresh": { kind: "mutation" } & Io<typeof clientRefresh>;
+  "x.programs.clientUndo": { kind: "mutation" } & Io<typeof clientUndo>;
+  "x.programs.onlineList": { kind: "query" } & Io<typeof onlineList>;
+  "x.programs.onlineStartWaiting": { kind: "mutation" } & Io<typeof onlineStartWaiting>;
+  "x.programs.keyDateSet": { kind: "mutation" } & Io<typeof keyDateSet>;
+  "x.programs.startsMine": { kind: "query" } & Io<typeof startsMine>;
+  /** A person put on file: a new client who is not on file yet. */
+  "person.create": {
+    kind: "mutation";
+    input: { givenName: string; familyName?: string | null };
+    output: { id: string; displayName: string | null };
+  };
+  /**
+   * A new person and the client record that names them, made together (ADR 0507). Refused with a
+   * conflict when they may be on file already (`details.rule`: `person_exists`,
+   * `possible_duplicates`, with `details.people`), unless `allowDuplicates`.
+   */
+  "person.createWith": {
+    kind: "mutation";
+    input: {
+      person: { givenName: string; familyName?: string };
+      object: string;
+      field: string;
+      values: Record<string, unknown>;
+      allowDuplicates?: boolean;
+    };
+    output: { personId: string; id: string };
+  };
   "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
   "record.list": { kind: "query"; input: ListInput; output: Page };
   /** A customer's read of what they may see (the class types, ADR 0447). */
@@ -180,6 +261,12 @@ export type ProgramsOperations = {
     input: { object: string; id: string };
     output: { id: string; restorableUntil: string };
   };
+  /** Brings a record back from Trash. */
+  "record.restore": {
+    kind: "mutation";
+    input: { object: string; id: string };
+    output: RecordOut;
+  };
   "record.versions": {
     kind: "query";
     input: { object: string; id: string; limit?: number };
@@ -195,6 +282,18 @@ export type ProgramsOperations = {
     kind: "mutation";
     input: { object: string; id: string; note?: string };
     output: VersionSummary;
+  };
+  /** A published record taken down: a course no longer sold (stage 101). */
+  "record.unpublish": {
+    kind: "mutation";
+    input: { object: string; id: string };
+    output: unknown;
+  };
+  /** The media library's pictures, to choose a sales page's banner from. */
+  "media.list": {
+    kind: "query";
+    input: { filter?: unknown; limit?: number };
+    output: { items: { id: string; values: Record<string, unknown> }[]; nextCursor: string | null };
   };
   "record.restoreVersion": {
     kind: "mutation";
@@ -212,6 +311,12 @@ export type ProgramsOperations = {
     kind: "query";
     input: { operations?: string[]; records?: { object: string; ids?: string[] }[] };
     output: { operations: string[]; records: RecordAccess[] };
+  };
+  /** The organisation's time zone alone: the zone the gym's day is read in, for every caller. */
+  "settings.timezone": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { timezone: string; chosen: boolean };
   };
 };
 
@@ -235,6 +340,46 @@ export type PlannedSession = TodayOut["sessions"][number];
 export type SessionDetail = Out<"x.programs.sessionGet">;
 export type LoggedSet = SessionDetail["logged"][number];
 export type SessionExercise = SessionDetail["exercises"][number];
+/** A sales page's words as the coach writes them (stage 101). Every one may be empty. */
+export interface SalesWords {
+  /** The banner picture: a picture of the media library. */
+  cover: string | null;
+  summary: string;
+  whoFor: string;
+  /** What they can do by the end, one to a line. */
+  byTheEnd: string;
+  equipment: string;
+  minutes: number | null;
+  coachName: string;
+  coachAbout: string;
+  /** The session to try before buying: its lesson's key. */
+  preview: string | null;
+  showReviews: boolean;
+}
+export interface SalesPageData {
+  program: {
+    id: string;
+    title: string;
+    published: boolean;
+    weeks: number;
+    sessionsPerWeek: number;
+  };
+  /** The course that sells it; null until the page is first saved. */
+  course: {
+    id: string;
+    slug: string | null;
+    /** Published: on the gym's online list, and given by a membership that includes it. */
+    offered: boolean;
+    /** Bought on its own at its price as well. */
+    sold: boolean;
+    price: number | null;
+  } | null;
+  words: SalesWords;
+  /** The course's outline as the program is now, with one session marked to try. */
+  outline: (preview: string | null) => SalesOutline;
+  reviews: { id: string; by: string; stars: number; words: string | null; hidden: boolean }[];
+}
+export type StartsMine = Out<"x.programs.startsMine">;
 export type HistoryOut = Out<"x.programs.history">;
 export type ProgressOut = Out<"x.programs.progress">;
 
@@ -251,6 +396,35 @@ export const SESSION = "programs.session";
 export const LOG = "programs.log";
 export const PHASE = "programs.phase";
 export const WARMUP = "programs.warmup";
+export const LIBRARY_ITEM = "programs.libraryitem";
+export const CLIENT = "programs.client";
+/** Courses' records, where the host has Courses: what sells an online program, and its reviews. */
+export const COURSE = "courses.course";
+export const REVIEW = "courses.review";
+
+/** Something the Add box found (`x.programs.libraryFind`), with the blocks adding it puts in. */
+export type FoundToAdd = Omit<Out<"x.programs.libraryFind">["results"][number], "blocks"> & {
+  blocks: Block[];
+};
+/** A library item as the library's operations return it. */
+export interface LibraryItem {
+  id: string;
+  kind: "block" | "session";
+  name: string;
+  blocks: Block[];
+  savedByName: string | null;
+}
+/** What saving to the library answers (`x.programs.librarySave`). */
+export interface LibrarySaved {
+  outcome: "saved" | "updated" | "same" | "nameTaken";
+  item: LibraryItem | null;
+  same: LibraryItem | null;
+  identical: boolean;
+}
+/** A class's queue of programs (`x.programs.classQueue`). */
+export type ClassQueue = Out<"x.programs.classQueue">;
+export type ClassQueueEntry = ClassQueue["queue"][number];
+export type ClassNextOut = Out<"x.programs.classNext">;
 
 /** The library's progressions, as the builder reads them (one read, shared by its hooks). */
 const PROGRESSION_LIST = {
@@ -262,6 +436,34 @@ const PROGRESSION_LIST = {
 // --- Reading a session ---------------------------------------------------------------------------
 
 /** "3 × 8–12 @ 20 kg, 32X1, rest 90 s": a set target as a person reads it. */
+/**
+ * The programs a phaseDelete refusal names when published versions still use the phase (ADR
+ * 1340; reason `published`): those to change and publish again, and those whose classes or people
+ * run an earlier version, by title (null when the caller may not read it). Null for any other
+ * error. The staff client keeps a tool's inner details at some depth: they are looked for.
+ */
+export function phasePublishedHolders(
+  error: unknown,
+): { publishAgain: (string | null)[]; running: (string | null)[] } | null {
+  type Held = { reason?: unknown; publishAgain?: unknown; running?: unknown };
+  let found: Held | null = null;
+  const walk = (value: unknown, depth: number) => {
+    if (found || depth > 4 || typeof value !== "object" || value === null) return;
+    const v = value as Held & Record<string, unknown>;
+    if (v.reason === "published") found = v;
+    else for (const inner of Object.values(v)) walk(inner, depth + 1);
+  };
+  walk((error as { details?: unknown } | null)?.details, 0);
+  if (!found) return null;
+  const held: Held = found;
+  const titles = (list: unknown) =>
+    (Array.isArray(list) ? list : []).map((p) => {
+      const title = (p as { title?: unknown } | null)?.title;
+      return typeof title === "string" ? title : null;
+    });
+  return { publishAgain: titles(held.publishAgain), running: titles(held.running) };
+}
+
 export function describeSet(set: SetTarget): string {
   const parts: string[] = [];
   if (set.kind === "reps")
@@ -1485,11 +1687,12 @@ export const PROGRAMS_HOOKS_CALL = {
   useStanding: ["x.programs.standing"],
   useLevelCounts: ["x.programs.levelCounts"],
   useClientSessions: ["record.list"],
-  usePastSessions: ["my.list"],
-  useClientPastSessions: ["record.list"],
+  usePastSessions: ["my.list", "settings.timezone"],
+  useClientPastSessions: ["record.list", "settings.timezone"],
   usePeople: ["person.find"],
   // Staff read them with record.list, a member with my.list (every signed-in member reads them).
   useClassTypes: { anyOf: [["record.list"], ["my.list"]] },
+  useStreams: ["record.list"],
   useBank: ["record.list"],
   useBankUsage: ["x.programs.bankUsage"],
   useProgressions: ["record.list"],
@@ -1497,6 +1700,8 @@ export const PROGRAMS_HOOKS_CALL = {
   useWriteProgression: ["x.programs.progressionWrite"],
   useSaveWarmup: ["record.create"],
   useProgramAssignments: ["record.list"],
+  usePlanned: ["record.list"],
+  useGymToday: ["settings.timezone"],
   useExercises: ["record.list"],
   useCreateExercise: ["record.create"],
   useUpdateExercise: ["record.update"],
@@ -1517,10 +1722,42 @@ export const PROGRAMS_HOOKS_CALL = {
   useClassQueue: ["x.programs.classQueue"],
   usePhases: ["x.programs.phaseList"],
   useSavePhase: { anyOf: [["record.create"], ["record.update"]] },
-  useDeletePhase: ["x.programs.phaseDelete"],
+  useDeletePhase: ["x.programs.phaseDelete", "record.delete"],
   useWarmups: ["record.list"],
   useAddToBank: ["x.programs.exercisesUpsert"],
   useSetSeriesSession: ["record.update"],
+  // The library and a class's next program (stage 100).
+  useLibrary: ["record.list"],
+  useLibraryFind: ["x.programs.libraryFind"],
+  useLibrarySave: ["x.programs.librarySave"],
+  useWriteLibraryItem: { anyOf: [["record.create"], ["record.update"]] },
+  useRemoveLibraryItem: ["record.delete"],
+  useRestoreLibraryItem: ["record.restore"],
+  useClassNext: ["x.programs.classNext"],
+  useClassRefresh: ["x.programs.classRefresh", "record.delete"],
+  useClassUnqueue: ["x.programs.classUnqueue", "record.delete"],
+  // A coach's clients and their programs (stage 101).
+  useClients: ["x.programs.clients"],
+  useClient: ["x.programs.clients"],
+  useClientDid: ["x.programs.clientDid"],
+  useAddClient: ["record.create", "person.createWith", "person.create", "record.update"],
+  useUpdateClient: ["record.update", "x.programs.clientRefresh", "record.delete"],
+  useClientProgram: ["x.programs.clientProgram", "record.delete"],
+  useClientRefresh: ["x.programs.clientRefresh", "record.delete"],
+  useClientUndo: ["x.programs.clientUndo", "x.programs.clientRefresh", "record.delete"],
+  // The gym's online programs (stage 101).
+  useOnlinePrograms: ["x.programs.onlineList"],
+  useOnlineProgram: ["x.programs.onlineList"],
+  useOnlineSettings: ["record.update"],
+  useOnlineStartWaiting: ["x.programs.onlineStartWaiting"],
+  useKeyDateSet: ["x.programs.keyDateSet"],
+  useStartsMine: ["x.programs.startsMine"],
+  useCoursesOffering: ["record.list"],
+  // An online program's sales page (stage 101): the course that sells it, written from the program.
+  useSalesPage: ["record.get", "record.list"],
+  useSaveSalesPage: ["record.create", "record.update", "record.publish", "record.unpublish"],
+  useLibraryPictures: ["media.list"],
+  useReviewShown: ["record.publish", "record.unpublish"],
 } as const;
 
 type ProgramsReact = {
@@ -1540,6 +1777,12 @@ export function createProgramsHooks<C extends ClientHolding>(react: ProgramsReac
   return packHooks(client, PROGRAMS_HOOKS_CALL, (api: ProgramsClient, holds) =>
     allProgramsHooks(react, api, holds),
   );
+}
+
+/** Today in the gym's time zone (`settings.timezone`); null until the zone is read. */
+function useGymDay(useQuery: UseQuery, api: ProgramsClient): string | null {
+  const zone = useQuery(api.query("settings.timezone", {}));
+  return zone.data ? todayIn(zone.data.timezone) : null;
 }
 
 function allProgramsHooks(
@@ -1651,12 +1894,15 @@ function allProgramsHooks(
       );
     },
     /**
-     * A member's own past sessions, newest first (`loadPastSessions`): dated `until` (the
-     * person's local date; default today, UTC) or before. Pass a page's `nextCursor` for older.
+     * A member's own past sessions, newest first (`loadPastSessions`): dated `until` (default
+     * today, the gym's day; not asked until it is read) or before. Pass a page's `nextCursor` for
+     * older.
      */
     usePastSessions(options: { until?: string; cursor?: string } = {}) {
-      const until = options.until ?? new Date().toISOString().slice(0, 10);
+      const gymDay = useGymDay(useQuery, api);
+      const until = options.until ?? gymDay ?? "";
       return useQuery({
+        enabled: Boolean(until),
         // The client's own key for the page of sessions (under my.list, and under a screen's
         // scope where the app gives one), so what makes those stale or forgets them does here too.
         queryKey: [
@@ -1672,8 +1918,10 @@ function allProgramsHooks(
     },
     /** A client's past sessions, newest first (staff): as `usePastSessions`, naming the client. */
     useClientPastSessions(personId: string, options: { until?: string; cursor?: string } = {}) {
-      const until = options.until ?? new Date().toISOString().slice(0, 10);
+      const gymDay = useGymDay(useQuery, api);
+      const until = options.until ?? gymDay ?? "";
       return useQuery({
+        enabled: Boolean(until),
         queryKey: [
           ...api.query("record.list", { object: SESSION }).queryKey,
           { past: true, personId, until, cursor: options.cursor ?? null },
@@ -1709,6 +1957,18 @@ function allProgramsHooks(
       return useQuery({
         ...api.query(holds("record.list") ? "record.list" : "my.list", input),
         enabled,
+      });
+    },
+
+    /** The streams the classes are grouped in (Bookings', stage 102), in their order. */
+    useStreams() {
+      return useQuery({
+        ...api.query("record.list", {
+          object: "bookings.stream",
+          sort: { field: "order", direction: "asc" },
+          limit: 200,
+        }),
+        enabled: holds("record.list"),
       });
     },
 
@@ -1778,6 +2038,40 @@ function allProgramsHooks(
           filter: { field: "program", op: "eq", value: programId },
           sort: { field: "startDate", direction: "desc" },
           limit: 5,
+        }),
+      );
+    },
+    /**
+     * When each class program runs: the assignments to classes that are not ended, the earliest
+     * first. What tells two programs of one name apart where a program is chosen.
+     */
+    /**
+     * Class programs' runs not over before `from` (this week's Monday), the earliest first: a
+     * program's first one here is its next run (`nextRuns`). Past 200, the rest are not read,
+     * and a program with no run read shows no dates, never a wrong one.
+     */
+    usePlanned(from?: string) {
+      return useQuery(
+        api.query("record.list", {
+          object: "programs.assignment",
+          filter: {
+            and: [
+              { field: "classType", op: "is_not_null" },
+              { field: "state", op: "in", value: ["generating", "active"] },
+              ...(from
+                ? [
+                    {
+                      or: [
+                        { field: "endDate", op: "is_null" },
+                        { field: "endDate", op: "gte", value: from },
+                      ],
+                    },
+                  ]
+                : []),
+            ],
+          },
+          sort: { field: "startDate", direction: "asc" },
+          limit: 200,
         }),
       );
     },
@@ -1882,7 +2176,18 @@ function allProgramsHooks(
     },
     /** A phase deleted; one in use names the phase that replaces it. */
     useDeletePhase() {
-      return useMutation(api.mutation("x.programs.phaseDelete"));
+      const ready = useMutation(api.mutation("x.programs.phaseDelete"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        // The tool puts the replacement in every working copy and names the phase; the person's
+        // own call deletes it (a tool's delete would wait for an approval, issue #908).
+        mutateAsync: async (input: In<"x.programs.phaseDelete">) => {
+          const out = await ready.mutateAsync(input);
+          await remove.mutateAsync({ object: PHASE, id: out.deletePhaseId });
+          return out;
+        },
+        isPending: ready.isPending || remove.isPending,
+      };
     },
     /** The saved warm-ups, by name. */
     useWarmups() {
@@ -1908,6 +2213,591 @@ function allProgramsHooks(
           return { id: made.id, name: made.name, outcome: made.outcome };
         },
         isPending: upsert.isPending,
+      };
+    },
+    // The library and a class's next program (stage 100).
+    /** The library's blocks and sessions, by name. */
+    useLibrary() {
+      const page = useQuery(
+        api.query("record.list", {
+          object: LIBRARY_ITEM,
+          sort: { field: "name", direction: "asc" },
+          limit: 200,
+        }),
+      );
+      const items: LibraryItem[] = (page.data?.items ?? []).map((r) => ({
+        id: r.id,
+        kind: r.values.kind === "session" ? "session" : "block",
+        name: String(r.values.name ?? ""),
+        blocks: ((r.values.content as { blocks?: Block[] } | null)?.blocks ?? []) as Block[],
+        savedByName: typeof r.values.savedByName === "string" ? r.values.savedByName : null,
+      }));
+      return { items, isPending: page.isPending, error: page.error, refetch: page.refetch };
+    },
+    /** What the Add box finds for what is typed: the library, sessions and exercises. */
+    useLibraryFind(input: In<"x.programs.libraryFind">, enabled = true) {
+      const found = useQuery({ ...api.query("x.programs.libraryFind", input), enabled });
+      return {
+        results: found.data ? (found.data.results as unknown as FoundToAdd[]) : null,
+        isPending: found.isPending,
+        error: found.error,
+      };
+    },
+    /** A block or a session saved to the library, with the three answers when it is there. */
+    useLibrarySave() {
+      const save = useMutation(api.mutation("x.programs.librarySave"));
+      return {
+        mutateAsync: async (input: {
+          kind: "block" | "session";
+          name: string;
+          blocks: readonly Block[];
+          answer?: "update" | "new";
+          itemId?: string;
+        }) =>
+          (await save.mutateAsync({
+            ...input,
+            blocks: input.blocks as unknown as Record<string, unknown>[],
+          })) as unknown as LibrarySaved,
+        isPending: save.isPending,
+      };
+    },
+    /** A library item made (no id) or changed on the library's own screen: its name, its blocks. */
+    useWriteLibraryItem() {
+      const create = useMutation(api.mutation("record.create"));
+      const update = useMutation(api.mutation("record.update"));
+      return {
+        mutateAsync: async (input: {
+          id?: string;
+          kind?: "block" | "session";
+          name?: string;
+          blocks?: readonly Block[];
+        }) => {
+          const values = {
+            ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+            ...(input.blocks ? { content: { blocks: input.blocks } } : {}),
+          };
+          return input.id
+            ? update.mutateAsync({ object: LIBRARY_ITEM, id: input.id, values })
+            : create.mutateAsync({
+                object: LIBRARY_ITEM,
+                values: { kind: input.kind ?? "block", content: { blocks: [] }, ...values },
+              });
+        },
+        isPending: create.isPending || update.isPending,
+      };
+    },
+    /** A library item moved to the Trash. No program that used it changes. */
+    useRemoveLibraryItem() {
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        mutateAsync: (id: string) => remove.mutateAsync({ object: LIBRARY_ITEM, id }),
+        isPending: remove.isPending,
+      };
+    },
+    /** A library item deleted by mistake, brought back (Undo). */
+    useRestoreLibraryItem() {
+      const restore = useMutation(api.mutation("record.restore"));
+      return {
+        mutateAsync: (id: string) => restore.mutateAsync({ object: LIBRARY_ITEM, id }),
+        isPending: restore.isPending,
+      };
+    },
+    /**
+     * Today's date in the gym's time zone (the organisation's, `settings.timezone`), as the
+     * host's tools count it: null until the zone is read, so a screen offers no week or day
+     * before it knows which is today.
+     */
+    useGymToday(): string | null {
+      return useGymDay(useQuery, api);
+    },
+    /** A class's next program put in its queue from a start week. */
+    useClassNext() {
+      return useMutation(api.mutation("x.programs.classNext"));
+    },
+    /** A queued class program brought up to its published version (after Publish). */
+    useClassRefresh() {
+      const refresh = useMutation(api.mutation("x.programs.classRefresh"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        // The tool names the sessions the new version no longer has; the person's own call
+        // deletes them (a tool's delete would wait for an approval).
+        mutateAsync: async (input: In<"x.programs.classRefresh">) => {
+          const out = await refresh.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          return out;
+        },
+        isPending: refresh.isPending || remove.isPending,
+      };
+    },
+    /** A program that has not started taken out of its class's queue: the way back. */
+    useClassUnqueue() {
+      const unqueue = useMutation(api.mutation("x.programs.classUnqueue"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        // The tool takes it out of the queue and names what is left to delete; the person's own
+        // call deletes it (a tool's delete would wait for an approval).
+        mutateAsync: async (input: In<"x.programs.classUnqueue">) => {
+          const out = await unqueue.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          if (out.removableProgramId)
+            await remove.mutateAsync({ object: PROGRAM, id: out.removableProgramId });
+          return out;
+        },
+        isPending: unqueue.isPending || remove.isPending,
+      };
+    },
+    // A coach's clients (stage 101, ADR 1360).
+    /** Every client: their people, days, the program they are on and what is up next. */
+    useClients() {
+      return useQuery(api.query("x.programs.clients", {}));
+    },
+    /** One client, with every session of the program they are on. */
+    useClient(clientId: string | null) {
+      return useQuery({
+        ...api.query("x.programs.clients", { clientId: clientId ?? "" }),
+        enabled: Boolean(clientId),
+      });
+    },
+    /** What each person of a client did in one session, beside what was planned. */
+    useClientDid(input: In<"x.programs.clientDid"> | null) {
+      return useQuery({
+        ...api.query(
+          "x.programs.clientDid",
+          input ?? { programId: "", clientId: "", week: 1, position: 0 },
+        ),
+        enabled: Boolean(input),
+      });
+    },
+    /**
+     * A client added: people already on file by id, and people who are not by their name (a
+     * first name, and a last name when there is one), put on file first. One person is a client
+     * by their own name; more are a small group, named by `name` or by their first names.
+     */
+    useAddClient() {
+      const create = useMutation(api.mutation("record.create"));
+      const withPerson = useMutation(api.mutation("person.createWith"));
+      const person = useMutation(api.mutation("person.create"));
+      const update = useMutation(api.mutation("record.update"));
+      return {
+        /**
+         * `allowDuplicates` after the host answered that a new person may be on file already
+         * (a conflict, rule `possible_duplicates`) and the coach said they are someone else.
+         */
+        mutateAsync: async (input: {
+          people: readonly (
+            | { id: string; name: string }
+            | { givenName: string; familyName?: string | undefined }
+          )[];
+          name?: string | undefined;
+          days: readonly number[];
+          allowDuplicates?: boolean;
+        }): Promise<{ id: string }> => {
+          type OnFile = { id: string; name: string };
+          type Fresh = { givenName: string; familyName?: string | undefined };
+          const onFile = input.people.filter((p): p is OnFile => "id" in p);
+          const fresh = input.people
+            .filter((p): p is Fresh => !("id" in p))
+            .map((p) => {
+              const family = p.familyName?.trim();
+              return { givenName: p.givenName.trim(), ...(family ? { familyName: family } : {}) };
+            });
+          const names = [
+            ...onFile.map((p) => p.name),
+            ...fresh.map((p) => [p.givenName, p.familyName].filter(Boolean).join(" ")),
+          ];
+          const values = {
+            name: input.name?.trim() || (names.length === 1 ? names[0] : groupName(names)),
+            days: dayKeys(input.days),
+          };
+          const ids = onFile.map((p) => p.id);
+          const [first, ...rest] = fresh;
+          if (!first) {
+            return create.mutateAsync({ object: CLIENT, values: { ...values, people: ids } });
+          }
+          // The new person and the client are made together (person.createWith, ADR 0507): the
+          // host checks for someone already on file first, and a refusal leaves no one behind.
+          const made = await withPerson.mutateAsync({
+            person: first,
+            object: CLIENT,
+            field: "people",
+            values: { ...values, people: ids },
+            ...(input.allowDuplicates ? { allowDuplicates: true } : {}),
+          });
+          // A small group's other new people follow, onto the client that now exists.
+          if (rest.length) {
+            const more: string[] = [];
+            for (const who of rest) more.push((await person.mutateAsync(who)).id);
+            await update.mutateAsync({
+              object: CLIENT,
+              id: made.id,
+              values: { people: [...ids, made.personId, ...more] },
+            });
+          }
+          return { id: made.id };
+        },
+        isPending: create.isPending || withPerson.isPending || person.isPending || update.isPending,
+      };
+    },
+    /**
+     * A client's training days, people or name changed. Their sessions that are not done move
+     * to the new days at once, and the ones their program no longer has are deleted.
+     */
+    useUpdateClient() {
+      const update = useMutation(api.mutation("record.update"));
+      const refresh = useMutation(api.mutation("x.programs.clientRefresh"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        mutateAsync: async (input: {
+          clientId: string;
+          days?: readonly number[] | undefined;
+          name?: string | undefined;
+          people?: readonly string[] | undefined;
+        }) => {
+          await update.mutateAsync({
+            object: CLIENT,
+            id: input.clientId,
+            values: {
+              ...(input.days ? { days: dayKeys(input.days) } : {}),
+              ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+              ...(input.people ? { people: [...input.people] } : {}),
+            },
+          });
+          if (!input.days) return;
+          const out = await refresh.mutateAsync({ clientId: input.clientId });
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+        },
+        isPending: update.isPending || refresh.isPending || remove.isPending,
+      };
+    },
+    /** A client's program started, or their next one lined up. */
+    useClientProgram() {
+      const start = useMutation(api.mutation("x.programs.clientProgram"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        // The tool names the sessions of the program it cut short that will not be done; the
+        // person's own call deletes them (a tool's delete would wait for an approval).
+        mutateAsync: async (input: In<"x.programs.clientProgram">) => {
+          const out = await start.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          return out;
+        },
+        isPending: start.isPending || remove.isPending,
+      };
+    },
+    /** A client's sessions brought up to their program as it was just saved. */
+    useClientRefresh() {
+      const refresh = useMutation(api.mutation("x.programs.clientRefresh"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        mutateAsync: async (input: In<"x.programs.clientRefresh">) => {
+          const out = await refresh.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          return out;
+        },
+        isPending: refresh.isPending || remove.isPending,
+      };
+    },
+    /** A client's program that has not started taken back: the way back from lining it up. */
+    useClientUndo() {
+      const undo = useMutation(api.mutation("x.programs.clientUndo"));
+      const refresh = useMutation(api.mutation("x.programs.clientRefresh"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        mutateAsync: async (input: In<"x.programs.clientUndo">) => {
+          const out = await undo.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          if (out.removableProgramId)
+            await remove.mutateAsync({ object: PROGRAM, id: out.removableProgramId });
+          // The program given its last day back gets the sessions it lost made again.
+          if (input.restore?.length) await refresh.mutateAsync({ clientId: input.clientId });
+          return out;
+        },
+        isPending: undo.isPending || refresh.isPending || remove.isPending,
+      };
+    },
+    // The gym's online programs (stage 101, ADR 1360).
+    /** Every online program: its length, when people start, and its people by week. */
+    useOnlinePrograms() {
+      return useQuery(api.query("x.programs.onlineList", {}));
+    },
+    /** One online program, with the people who wait for a date, by name. */
+    useOnlineProgram(programId: string | null) {
+      return useQuery({
+        ...api.query("x.programs.onlineList", { programId: programId ?? "" }),
+        enabled: Boolean(programId),
+      });
+    },
+    /**
+     * When people start an online program, and the program they go on to. A setting of how it is
+     * run, not part of what is published: it holds for whoever gets the program from then on.
+     */
+    useOnlineSettings() {
+      const update = useMutation(api.mutation("record.update"));
+      return {
+        mutateAsync: (input: {
+          programId: string;
+          starts?: "join" | "date" | "rule" | undefined;
+          startsOn?: string | null | undefined;
+          rule?: StartRule | undefined;
+          after?: string | null | undefined;
+        }) =>
+          update.mutateAsync({
+            object: PROGRAM,
+            id: input.programId,
+            values: {
+              ...(input.starts ? { starts: input.starts } : {}),
+              ...(input.startsOn !== undefined ? { startsOn: input.startsOn } : {}),
+              ...(input.rule ? { startRule: input.rule } : {}),
+              ...(input.after !== undefined ? { after: input.after } : {}),
+            },
+          }),
+        isPending: update.isPending,
+      };
+    },
+    /** Starts whoever was waiting for a date and now has it. */
+    useOnlineStartWaiting() {
+      return useMutation(api.mutation("x.programs.onlineStartWaiting"));
+    },
+    /** A date kept for a person by name (Competition); whoever waited for it is started. */
+    useKeyDateSet() {
+      return useMutation(api.mutation("x.programs.keyDateSet"));
+    },
+    /** A member's online programs that have not started: what each waits for, or its day. */
+    useStartsMine() {
+      return useQuery(api.query("x.programs.startsMine", {}));
+    },
+    /**
+     * The courses that sell each online program (Courses, ADR 1280): a program is sold as the
+     * course whose outline names it. Empty where the host has no Courses.
+     */
+    useCoursesOffering() {
+      const found = useQuery(
+        api.query("record.list", {
+          object: COURSE,
+          sort: { field: "title", direction: "asc" },
+          limit: 200,
+        }),
+      );
+      const by = new Map<
+        string,
+        { id: string; title: string; price: number | null; offered: boolean }[]
+      >();
+      for (const course of found.data?.items ?? []) {
+        for (const programId of programsNamedIn(course.values.outline)) {
+          const list = by.get(programId) ?? [];
+          const price = course.values.price as { amount?: number } | number | null | undefined;
+          list.push({
+            id: course.id,
+            title: String(course.values.title ?? course.title ?? ""),
+            price: typeof price === "number" ? price : (price?.amount ?? null),
+            offered: course.values.publishState === "published",
+          });
+          by.set(programId, list);
+        }
+      }
+      return { isPending: found.isPending, data: by, refetch: found.refetch };
+    },
+    /**
+     * An online program's sales page as the coach writes it: the course that sells it (none
+     * until the page is first saved), its words, the sessions one can be chosen from to try
+     * before buying, and the reviews members wrote of it, hidden ones too.
+     */
+    useSalesPage(programId: string | null): {
+      isPending: boolean;
+      data: SalesPageData | null;
+      refetch: () => Promise<unknown>;
+    } {
+      const program = useQuery({
+        ...api.query("record.get", { object: PROGRAM, id: programId ?? "" }),
+        enabled: Boolean(programId),
+      });
+      const courses = useQuery({
+        ...api.query("record.list", {
+          object: COURSE,
+          sort: { field: "title", direction: "asc" },
+          limit: 200,
+        }),
+        enabled: Boolean(programId),
+      });
+      const course =
+        (courses.data?.items ?? []).find((c) =>
+          programsNamedIn(c.values.outline).includes(programId ?? ""),
+        ) ?? null;
+      const reviews = useQuery({
+        ...api.query("record.list", {
+          object: REVIEW,
+          filter: { field: "course", op: "eq", value: course?.id ?? "" },
+          sort: { field: "createdAt", direction: "desc" },
+          limit: 100,
+        }),
+        enabled: Boolean(course),
+      });
+      const layout = (program.data?.values.layout as Layout | undefined) ?? { weeks: [] };
+      const ids = exerciseIdsOf(layout);
+      const exercises = useQuery({
+        ...api.query("record.list", {
+          object: EXERCISE,
+          filter: { field: "id", op: "in", value: ids },
+          limit: 200,
+        }),
+        enabled: ids.length > 0,
+      });
+      const refetch = () =>
+        Promise.all([program.refetch?.(), courses.refetch?.(), reviews.refetch?.()]);
+      if (!programId || !program.data || courses.isPending) {
+        return { isPending: Boolean(programId), data: null, refetch };
+      }
+      const names = new Map(
+        (exercises.data?.items ?? []).map((e) => [e.id, String(e.values.name ?? "")]),
+      );
+      const v = course?.values ?? {};
+      const str = (value: unknown) => (typeof value === "string" ? value : "");
+      const price = v.price as { amount?: number } | number | null | undefined;
+      const words: SalesWords = {
+        cover: (v.cover as { media?: string } | null | undefined)?.media ?? null,
+        summary: str(v.summary),
+        whoFor: str(v.whoFor),
+        byTheEnd: str(v.byTheEnd),
+        equipment: str(v.equipment),
+        minutes: typeof v.minutes === "number" ? v.minutes : null,
+        coachName: str(v.coachName),
+        coachAbout: str(v.coachAbout),
+        preview: previewOf(v.outline),
+        showReviews: v.showReviews === true,
+      };
+      const title = String(program.data.values.title ?? program.data.title ?? "");
+      const outline = (preview: string | null) =>
+        salesOutline(programId, layout, {
+          exerciseName: (id) => names.get(id),
+          weekWord: (n) => t("gym.programs.sales.week", { n }),
+          sessionWord: (n) => t("gym.programs.sessionNumber", { n }),
+          preview,
+        });
+      return {
+        isPending: false,
+        refetch,
+        data: {
+          program: {
+            id: programId,
+            title,
+            published: program.data.values.publishState === "published",
+            weeks: weeksAsRun(layout).length,
+            sessionsPerWeek: weeksAsRun(layout)[0]?.sessions.length ?? 0,
+          },
+          course: course
+            ? {
+                id: course.id,
+                slug: str(course.values.slug) || null,
+                offered: course.values.publishState === "published",
+                sold:
+                  course.values.publishState === "published" &&
+                  (typeof price === "number" ? price : (price?.amount ?? 0)) > 0 &&
+                  !(
+                    typeof course.values.onSaleUntil === "string" &&
+                    course.values.onSaleUntil < new Date().toISOString()
+                  ),
+                price: typeof price === "number" ? price : (price?.amount ?? null),
+              }
+            : null,
+          words,
+          outline,
+          reviews: (reviews.data?.items ?? []).map((r) => ({
+            id: r.id,
+            by: str(r.values.by),
+            stars: Number(r.values.stars) || 0,
+            words: str(r.values.words) || null,
+            hidden: r.values.publishState !== "published",
+          })),
+        },
+      };
+    },
+    /**
+     * The sales page saved: the course that sells the program is made the first time, and its
+     * outline is written again from the program as it is now. It is published whenever its
+     * program is, so its new words show. `sold` opens or closes its sale on its own.
+     */
+    useSaveSalesPage() {
+      const create = useMutation(api.mutation("record.create"));
+      const update = useMutation(api.mutation("record.update"));
+      const publish = useMutation(api.mutation("record.publish"));
+      const unpublish = useMutation(api.mutation("record.unpublish"));
+      return {
+        mutateAsync: async (input: {
+          page: SalesPageData;
+          words: SalesWords;
+          price?: number | undefined;
+          sold?: boolean | undefined;
+          /** Only the working copy: nothing shown to buyers changes until the page is done. */
+          draft?: boolean | undefined;
+        }): Promise<{ courseId: string }> => {
+          const { page, words } = input;
+          const values = {
+            title: page.program.title,
+            summary: words.summary.trim() || null,
+            cover: words.cover ? { media: words.cover } : null,
+            whoFor: words.whoFor.trim() || null,
+            byTheEnd: words.byTheEnd.trim() || null,
+            equipment: words.equipment.trim() || null,
+            minutes: words.minutes,
+            coachName: words.coachName.trim() || null,
+            coachAbout: words.coachName.trim() ? words.coachAbout.trim() || null : null,
+            showReviews: words.showReviews,
+            outline: page.outline(words.preview),
+            ...(input.price !== undefined ? { price: input.price } : {}),
+            // Taken off sale: its window closed a day ago, which the host refuses an order by.
+            ...(input.sold === undefined
+              ? {}
+              : {
+                  onSaleUntil: input.sold
+                    ? null
+                    : new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+                }),
+          };
+          const courseId = page.course
+            ? (await update.mutateAsync({ object: COURSE, id: page.course.id, values })).id
+            : (
+                await create.mutateAsync({
+                  object: COURSE,
+                  values: {
+                    ...values,
+                    price: input.price ?? 0,
+                    // Not bought on its own until the gym says so.
+                    ...(input.sold ? {} : { onSaleUntil: new Date(0).toISOString() }),
+                  },
+                })
+              ).id;
+          if (input.draft) return { courseId };
+          // Offered once its program is published: on the gym's online list, and given by a
+          // membership that includes online programs. Bought on its own only while `sold`.
+          if (page.program.published) await publish.mutateAsync({ object: COURSE, id: courseId });
+          else if (page.course?.offered) {
+            await unpublish.mutateAsync({ object: COURSE, id: courseId });
+          }
+          return { courseId };
+        },
+        isPending: create.isPending || update.isPending || publish.isPending || unpublish.isPending,
+      };
+    },
+    /** The media library's pictures, to choose a banner from. */
+    useLibraryPictures() {
+      return useQuery(
+        api.query("media.list", {
+          filter: { field: "kind", op: "eq", value: "image" },
+          limit: 100,
+        }),
+      );
+    },
+    /**
+     * A member's review shown on the page (published as they wrote it, which the host lets only
+     * a person do) or hidden again.
+     */
+    useReviewShown() {
+      const publish = useMutation(api.mutation("record.publish"));
+      const unpublish = useMutation(api.mutation("record.unpublish"));
+      return {
+        mutateAsync: (input: { reviewId: string; shown: boolean }) =>
+          (input.shown ? publish : unpublish).mutateAsync({ object: REVIEW, id: input.reviewId }),
+        isPending: publish.isPending || unpublish.isPending,
       };
     },
     /** The session number a weekly class runs (Programs' field on it); null runs 1. */
@@ -2098,6 +2988,10 @@ export interface ProgramSetup {
   startLevel: "pick" | "test" | "first" | null;
   library: boolean;
   copiedFrom: string | null;
+  /** A class program: every class of the week runs session 1 (stage 100). */
+  sameSession: boolean;
+  /** A class program: its sessions are one list, each class taking the next (ADR 1680). */
+  inTurn: boolean;
 }
 
 export function programSetupOf(values: Record<string, unknown>): ProgramSetup {
@@ -2110,6 +3004,8 @@ export function programSetupOf(values: Record<string, unknown>): ProgramSetup {
     startLevel: start === "pick" || start === "test" || start === "first" ? start : null,
     library: values.library === true,
     copiedFrom: typeof values.copiedFrom === "string" ? values.copiedFrom : null,
+    sameSession: values.sameSession === true,
+    inTurn: values.inTurn === true,
   };
 }
 

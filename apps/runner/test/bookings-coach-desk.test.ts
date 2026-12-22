@@ -26,6 +26,7 @@ import { jsonColumn } from "@composable-os/db";
 import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { atLocal } from "./at-local.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
@@ -362,6 +363,90 @@ beforeAll(async () => {
 
 afterAll(() => setPreset("balanced"));
 
+describe("who reads a class type (stage 102, the owner 2026-12-22)", () => {
+  const TYPE = "bookings.classtype";
+  const guest: OutsideInvocationContext = {
+    principal: { kind: "public" },
+    db,
+    integrations,
+    extensionHost: shippedHost,
+    // The public's read runs only inside a tool (ADR 0414): the timetable's.
+    tool: { extension: "bookings", tool: "timetable" },
+  } as OutsideInvocationContext;
+  // The read each has: the public's, a signed-in customer's, staff's.
+  const door = (ctx: InvocationContext | OutsideInvocationContext) =>
+    "principal" in ctx && ctx.principal
+      ? ctx.principal.kind === "public"
+        ? "public"
+        : "my"
+      : "record";
+  const read = (id: string, ctx: InvocationContext | OutsideInvocationContext) =>
+    run<{ values: Record<string, unknown> }>(`${door(ctx)}.get`, { object: TYPE, id }, ctx);
+  const list = (ctx: InvocationContext | OutsideInvocationContext, filter?: unknown) =>
+    run<{ items: { id: string }[] }>(
+      `${door(ctx)}.list`,
+      { object: TYPE, limit: 100, ...(filter ? { filter } : {}) },
+      ctx,
+    );
+  const listed = async (ctx: InvocationContext | OutsideInvocationContext) =>
+    (await list(ctx)).items.map((r) => r.id);
+
+  it("a visitor and a member read the ones they can book, a member one they are booked into, a coach every one", async () => {
+    const name = unique("Rehab");
+    const closed = await create(TYPE, { name, staffOnly: true });
+    const who = await member("Reader");
+    const other = await member("Other");
+    // One they can book: its name, order and stream, and no more.
+    for (const ctx of [guest, as(who)]) {
+      const open = await read(type, ctx);
+      expect(open.values.name).toEqual(expect.any(String));
+      expect(Object.keys(open.values).sort()).toEqual(["name", "order", "stream"]);
+      // Booked by staff only: not found by its id, in a list or by its name.
+      expect(await refusal(read(closed, ctx))).toMatchObject({ code: "not_found" });
+      const ids = await listed(ctx);
+      expect(ids).toContain(type);
+      expect(ids).not.toContain(closed);
+      const named = await list(ctx, { field: "name", op: "eq", value: name });
+      expect(named.items).toEqual([]);
+    }
+    // Staff book the member in: that member reads it now, and nobody else does.
+    const startsAt = new Date(atLocal(3, 10, ZONE)).toISOString();
+    const session = await create(CLASS, {
+      classType: closed,
+      startsAt,
+      endsAt: new Date(Date.parse(startsAt) + HOUR).toISOString(),
+      timezone: ZONE,
+      places: 4,
+    });
+    await givePass(who);
+    const put = await run<Out>(
+      "x.bookings.bookFor",
+      { classId: session, personId: who.personId },
+      staff(),
+    );
+    expect(put.result).toBe("booked");
+    expect((await read(closed, as(who))).values).toMatchObject({ name });
+    expect(await listed(as(who))).toContain(closed);
+    expect(await refusal(read(closed, as(other)))).toMatchObject({ code: "not_found" });
+    expect(await refusal(read(closed, guest))).toMatchObject({ code: "not_found" });
+    // A coach reads classes, not class types (the role's reads): the staff-only class is on their
+    // day, under its name.
+    const trainer = asUser(await coach("Type reader"));
+    const day = await run<{ classes: { id: string; classType: { name: string } | null }[] }>(
+      "x.bookings.day",
+      {
+        date: new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date(startsAt)),
+        timeZone: ZONE,
+      },
+      trainer,
+    );
+    expect(day.classes.find((k) => k.id === session)?.classType).toMatchObject({ name });
+    // Other staff read every class type, its rules too.
+    expect((await read(closed, staff())).values).toMatchObject({ name, staffOnly: true });
+    expect(await listed(staff())).toContain(closed);
+  });
+});
+
 describe("one person, the coach's work and the desk's (issue #258)", () => {
   it("an ordinary member of staff does both in one sign-in, today and any day", async () => {
     const both = asUser(await account("Coach and desk", "member"));
@@ -473,6 +558,25 @@ describe("one person, the coach's work and the desk's (issue #258)", () => {
       ["thread.open", {}],
       ["thread.search", { query: "Given" }],
       ["x.bookings.cancelClass", { classId: today, reason: "No coach" }],
+      // Setting classes up (stage 102): not a coach's, with the desk granted or not.
+      ["x.bookings.streams", {}],
+      [
+        "x.bookings.classAdd",
+        {
+          name: "Coach's own",
+          times: [{ weekdays: ["mon"], time: "06:00", length: 60 }],
+          places: 10,
+          firstDate: "2027-01-04",
+        },
+      ],
+      ["x.bookings.classTimes", { classTypeId: "x", from: "2027-01-04", times: [] }],
+      [
+        "x.bookings.classMove",
+        { classId: today, date: "2027-01-04", time: "06:00", length: 60, every: false },
+      ],
+      ["x.bookings.closeGym", { from: "2027-01-04", until: "2027-01-04", today: "2027-01-01" }],
+      ["x.bookings.openGym", { closureId: "x" }],
+      ["record.create", { object: "bookings.stream", values: { name: "Coach's stream" } }],
       ["x.memberships.givePass", { personId: who.personId, passTypeId: "x", reason: "Free" }],
       ["x.deskrelay.relay", { classId: today }],
     ] as const) {

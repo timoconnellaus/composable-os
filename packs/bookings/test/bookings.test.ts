@@ -109,6 +109,8 @@ describe("bookings pack (test host)", () => {
     expect(h.manifest.fields).toEqual({});
     expect(Object.keys(h.manifest.objects)).toEqual([
       "classtype",
+      // Stage 102 (ADR 1350): a group of classes, with their colour and icon.
+      "stream",
       "room",
       "staffmember",
       "series",
@@ -123,6 +125,7 @@ describe("bookings pack (test host)", () => {
     expect(Object.keys(h.manifest.objects.classtype?.fields ?? {})).toEqual([
       "name",
       "order",
+      "stream",
       "colour",
       "opensDays",
       "closesMinutes",
@@ -539,6 +542,7 @@ describe("bookings pack (test host)", () => {
         id: "cls_1",
         title: "Strength",
         classType: "ct_1",
+        stream: null,
         startsAt: CLASS.startsAt,
         endsAt: CLASS.endsAt,
         timeZone: "Australia/Sydney",
@@ -779,9 +783,13 @@ describe("bookings pack (test host)", () => {
                 },
               ],
             }
-          : {
-              items: [{ id: "cls_1", values: { ...CLASS, startsAt: "2099-01-01T00:00:00.000Z" } }],
-            },
+          : input.object === "bookings.class"
+            ? {
+                items: [
+                  { id: "cls_1", values: { ...CLASS, startsAt: "2099-01-01T00:00:00.000Z" } },
+                ],
+              }
+            : { items: [] },
       // The host's answer of until when a cancel is in time: the first in time, the second late.
       "state.resolve": (input) =>
         input.id === "bkg_1"
@@ -820,10 +828,65 @@ describe("bookings pack (test host)", () => {
     };
     expect(asked.filter.and).toEqual([{ field: "person", op: "eq", value: "per_me" }]);
     await h.runTool("mine", { personId: "per_kid" }, { caller: MEMBER });
-    const forKid = h.calls.filter((c) => c.operation === "my.list").at(-2)?.input as {
+    const forKid = h.calls
+      .filter(
+        (c) =>
+          c.operation === "my.list" &&
+          (c.input as { object?: string }).object === "bookings.booking",
+      )
+      .at(-1)?.input as {
       filter: { and: unknown[] };
     };
     expect(forKid.filter.and).toEqual([{ field: "person", op: "eq", value: "per_kid" }]);
+  });
+
+  it("mine finds a long-standing member's coming classes behind their past bookings", async () => {
+    // 120 bookings of classes long over, then one for a class to come. The host lists a member's
+    // bookings oldest first unless asked otherwise, a page at a time: reading the first page only
+    // found the old ones, and their coming class was missing from My bookings and the timetable.
+    const past = Array.from({ length: 120 }, (_, i) => ({
+      id: `bkg_${String(i).padStart(3, "0")}`,
+      values: { class: "cls_old", person: "per_me", state: "attended" },
+      createdAt: new Date(Date.UTC(2024, 0, 1 + i)).toISOString(),
+    }));
+    const coming = {
+      id: "bkg_999",
+      values: { class: "cls_new", person: "per_me", state: "booked" },
+      createdAt: new Date().toISOString(),
+    };
+    const classes = [
+      { id: "cls_old", values: { ...CLASS, startsAt: "2024-06-01T00:00:00.000Z" } },
+      { id: "cls_new", values: { ...CLASS, startsAt: "2099-01-01T00:00:00.000Z" } },
+    ];
+    // As the host pages a list: by id, oldest first unless the sort says otherwise.
+    const page = (input: Record<string, unknown>) => {
+      const sort = input.sort as { field: string; direction: string } | undefined;
+      const rows = [...past, coming].sort((a, b) => a.id.localeCompare(b.id));
+      if (sort?.field === "id" && sort.direction === "desc") rows.reverse();
+      const from = input.cursor ? Number(input.cursor) : 0;
+      const to = from + Number(input.limit ?? 50);
+      return { items: rows.slice(from, to), nextCursor: to < rows.length ? String(to) : null };
+    };
+    const h = host({
+      "my.list": (input) =>
+        input.object === "bookings.booking" ? page(input) : { items: classes, nextCursor: null },
+      "state.resolve": () => ({ state: "cancelled", from: "booked", until: null }),
+    });
+    const out = await h.runTool<{ bookings: { id: string }[] }>("mine", {}, { caller: MEMBER });
+    expect(out.bookings.map((b) => b.id)).toEqual(["bkg_999"]);
+    // Their history, when asked for, is the newest first too, not their first bookings ever.
+    const all = await h.runTool<{ bookings: { id: string }[] }>(
+      "mine",
+      { upcoming: false, limit: 3 },
+      { caller: MEMBER },
+    );
+    expect(all.bookings.map((b) => b.id).sort()).toEqual(["bkg_118", "bkg_119", "bkg_999"]);
+    // It stops reading once the bookings are older than any class still to come could be.
+    const reads = h.calls.filter(
+      (c) =>
+        c.operation === "my.list" && (c.input as { object: string }).object === "bookings.booking",
+    );
+    expect(reads.length).toBeLessThanOrEqual(3);
   });
 
   it("bookFor books a walk-in and their booking in one call, after the duplicate check", async () => {
@@ -954,6 +1017,7 @@ describe("bookings pack (test host)", () => {
         booked: 3,
         available: 9,
         staffOnly: true,
+        weekly: false,
       }),
     ]);
     // Sydney's 2 December starts at 13:00 UTC on 1 December (summer time, +11).

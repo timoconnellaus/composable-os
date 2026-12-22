@@ -3,7 +3,7 @@
 // scroll and virtualised when long. Dragging a card to another column (or "Move to" on a card,
 // for keyboards and touch) calls the object's update operation, so validation and stage rules
 // apply; when a rule names a missing field, a dialog asks for it and retries the move.
-import { formatMajor } from "@composable-os/client";
+import { formatMajor, missingWords } from "@composable-os/client";
 import type { Filter, Sort } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -22,8 +22,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { cn } from "@composable-os/ui/lib/utils";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -163,6 +164,7 @@ export function BoardView({ info, spec }: { info: ObjectInfo; spec: BoardSpec })
     <div
       className="flex h-full min-h-0 gap-3 overflow-x-auto overscroll-x-contain p-4 sm:px-6"
       data-testid="board"
+      {...named("list", info.name)}
       {...pointAt({ kind: "list", object: info.name, label: `${info.plural ?? info.label} board` })}
     >
       {columns.map((value) => (
@@ -453,14 +455,19 @@ export function MissingFieldDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="sm:max-w-md" data-testid="missing-field-dialog">
-        <form onSubmit={submit} className="grid gap-4">
+        <Form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>
               Move “{title}” to {targetLabel}
             </DialogTitle>
             <DialogDescription>{missing.message}</DialogDescription>
           </DialogHeader>
-          <Field className="grid gap-1.5">
+          <Field
+            need="required"
+            missing={missingWords(missing.field.label)}
+            empty={value === null || value === ""}
+            className="grid gap-1.5"
+          >
             <FieldLabel htmlFor="missing-field">{missing.field.label}</FieldLabel>
             <FieldEditor
               id="missing-field"
@@ -474,11 +481,11 @@ export function MissingFieldDialog({
             <Button type="button" variant="outline" onClick={onCancel}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving || value === null || value === ""}>
+            <Button type="submit" disabled={saving}>
               Move
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

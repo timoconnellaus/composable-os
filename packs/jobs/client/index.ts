@@ -20,11 +20,15 @@ import {
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import { type Pricing, pricingOf, urgentFirst } from "../pricing.ts";
 import type {
   addMaterial,
   assignCrew,
+  assignCrewTeam,
+  bookDays,
   bookVisit,
   cancelVisit,
+  crewDays,
   jobSummary,
   markDone,
   markOnSite,
@@ -33,7 +37,10 @@ import type {
   myJob,
   myVisits,
   removeCrew,
+  visitsToArrange,
 } from "../tools.ts";
+import { CREW_MEMBER_OBJECT, CREW_TEAM_OBJECT } from "./crews.ts";
+import type { JobsSettings, SettingValue } from "./settings.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -61,11 +68,31 @@ export type JobsOperations = {
     };
     output: { items: ListedRecord[]; nextCursor: string | null };
   };
+  "record.update": {
+    kind: "mutation";
+    input: { object: string; id: string; values: Record<string, unknown> };
+    output: { id: string; values: Record<string, unknown> };
+  };
+  "extensionSettings.list": {
+    kind: "query";
+    input: { extension?: string };
+    output: { items: JobsSettings[] };
+  };
+  "extensionSettings.update": {
+    kind: "mutation";
+    input: { extension: string; values: Record<string, SettingValue> };
+    output: JobsSettings;
+  };
+  "settings.get": { kind: "query"; input: Record<string, never>; output: { baseCurrency: string } };
   "x.jobs.jobSummary": { kind: "query" } & Io<typeof jobSummary>;
   "x.jobs.bookVisit": { kind: "mutation" } & Io<typeof bookVisit>;
+  "x.jobs.bookDays": { kind: "mutation" } & Io<typeof bookDays>;
+  "x.jobs.crewDays": { kind: "query" } & Io<typeof crewDays>;
+  "x.jobs.visitsToArrange": { kind: "query" } & Io<typeof visitsToArrange>;
   "x.jobs.moveVisit": { kind: "mutation" } & Io<typeof moveVisit>;
   "x.jobs.cancelVisit": { kind: "mutation" } & Io<typeof cancelVisit>;
   "x.jobs.assignCrew": { kind: "mutation" } & Io<typeof assignCrew>;
+  "x.jobs.assignCrewTeam": { kind: "mutation" } & Io<typeof assignCrewTeam>;
   "x.jobs.removeCrew": { kind: "mutation" } & Io<typeof removeCrew>;
   "x.jobs.myVisits": { kind: "query" } & Io<typeof myVisits>;
   "x.jobs.myJob": { kind: "query" } & Io<typeof myJob>;
@@ -82,6 +109,10 @@ type Out<N extends Name> = JobsOperations[N]["output"];
 export type JobsClient = PackClient<JobsOperations>;
 export type BookVisitInput = In<"x.jobs.bookVisit">;
 export type BookVisitAnswer = Out<"x.jobs.bookVisit">;
+export type BookDaysInput = In<"x.jobs.bookDays">;
+export type BookDaysAnswer = Out<"x.jobs.bookDays">;
+export type CrewDaysAnswer = Out<"x.jobs.crewDays">;
+export type VisitsToArrange = Out<"x.jobs.visitsToArrange">;
 export type MoveVisitInput = In<"x.jobs.moveVisit">;
 export type MoveVisitAnswer = Out<"x.jobs.moveVisit">;
 export type JobSummary = Out<"x.jobs.jobSummary">;
@@ -91,6 +122,9 @@ export const VISIT_OBJECT = "jobs.visit";
 
 /** The visit type object's name on the host (a kind of visit, with its usual length). */
 export const VISIT_TYPE_OBJECT = "jobs.visittype";
+/** The charge-out rates and the fixed prices (stage 104 step 1). */
+export const RATE_OBJECT = "jobs.rate";
+export const PRICE_OBJECT = "jobs.price";
 
 /** A visit's states that still happen (booked, on the way, on site). */
 export const VISIT_OPEN_STATES = ["booked", "on_the_way", "on_site"] as const;
@@ -107,6 +141,10 @@ export interface Visit {
   arrivalWindow: string | null;
   state: string | null;
   job: string | null;
+  /** Booked for the working day, not a window. */
+  wholeDay: boolean;
+  /** Shared by the days of one booking (bookDays). */
+  span: string | null;
 }
 
 /** A visit as record.list answers it, read into its fields. */
@@ -124,6 +162,8 @@ export function visitOf(record: ListedRecord): Visit {
     arrivalWindow: str(v.arrivalWindow),
     state: str(v.state),
     job: ref(v.job),
+    wholeDay: v.wholeDay === true,
+    span: str(v.span),
   };
 }
 
@@ -173,6 +213,40 @@ export interface WorkOrder {
   customer: string | null;
   organisation: string | null;
   site: string | null;
+  /** First in its group, and marked "Urgent" on its row (stage 104 step 2). */
+  urgent: boolean;
+  /** The way it is priced, where one is set: what its row says in place of a price. */
+  pricing: Pricing | null;
+}
+
+/** What the ordering business sent for a job (jobs.order): its number and its spending limit. */
+export const ORDER_OBJECT = "jobs.order";
+export interface OrderDetails {
+  id: string;
+  job: string | null;
+  number: string | null;
+  /** In the base currency's major units, before tax; null when the business gave none. */
+  spendingLimit: number | null;
+  received: string | null;
+}
+
+/** A work order's details as record.list answers them. */
+export function orderDetailsOf(record: ListedRecord): OrderDetails {
+  const v = record.values;
+  return {
+    id: record.id,
+    job: refOf(v.job),
+    number: typeof v.number === "string" && v.number.length ? v.number : null,
+    spendingLimit: typeof v.spendingLimit === "number" ? v.spendingLimit : null,
+    received: typeof v.received === "string" ? v.received : null,
+  };
+}
+
+/** Each job's work order details, by the job's id. */
+export function ordersByJob(records: ListedRecord[]): Map<string, OrderDetails> {
+  const out = new Map<string, OrderDetails>();
+  for (const order of records.map(orderDetailsOf)) if (order.job) out.set(order.job, order);
+  return out;
 }
 
 /** One stage's open jobs on the work orders list. */
@@ -200,12 +274,15 @@ export function workOrderOf(record: ListedRecord): WorkOrder {
     customer: refOf(v.customer),
     organisation: refOf(v.organisation),
     site: refOf(v.site),
+    urgent: v.urgent === true,
+    pricing: pricingOf(v.pricing),
   };
 }
 
 /**
  * The open jobs by stage, in the stages' order: a stage with none is left out, and jobs whose
- * stage the host did not list come last, under the stage's id. The host decides the stages and
+ * stage the host did not list come last, under the stage's id. In each group the urgent jobs are
+ * first, and the rest keep the order the host gave. The host decides the stages and
  * which jobs are open; this only arranges its answer.
  */
 export function workOrderGroups(jobs: ListedRecord[], stages: ListedRecord[]): WorkOrderGroup[] {
@@ -222,11 +299,13 @@ export function workOrderGroups(jobs: ListedRecord[], stages: ListedRecord[]): W
     out.push({
       id: stage.id,
       label: typeof name === "string" ? name : (stage.title ?? ""),
-      jobs: listed,
+      jobs: urgentFirst(listed),
     });
     byStage.delete(stage.id);
   }
-  for (const [id, listed] of byStage) out.push({ id: id || "none", label: "", jobs: listed });
+  for (const [id, listed] of byStage) {
+    out.push({ id: id || "none", label: "", jobs: urgentFirst(listed) });
+  }
   return out;
 }
 
@@ -406,7 +485,7 @@ export function visitTypes() {
   return {
     object: VISIT_TYPE_OBJECT,
     sort: { field: "name", direction: "asc" as const },
-    limit: 100,
+    limit: 200,
   };
 }
 
@@ -447,11 +526,37 @@ export function bookingWindows(
   return out;
 }
 
+/**
+ * The request id the Book sheet sends with a booking: the same job, time and crew sent again find
+ * the visit the first made. bookVisit and bookDays key it by the job already, so this names the
+ * time, how many days when it is whole days, and who (a crew or a person, as the sheet's choice is
+ * valued), within the 64 characters a request id has.
+ */
+export function bookingRequestId(startsAt: string, lead: string | null, days?: number): string {
+  const at = Date.parse(startsAt);
+  const when = Number.isFinite(at) ? at.toString(36) : startsAt.slice(0, 10);
+  // An id's end is what tells it from another (a ULID's random part).
+  return `book:${when}:${days ? `${days}d:` : ""}${(lead ?? "").slice(-40)}`;
+}
+
 /** The lengths a visit can be booked for, in minutes, with the visit type's own among them. */
 export function visitLengths(usual: number | null): number[] {
   const set = new Set([30, 45, 60, 90, 120, 180, 240]);
   if (usual) set.add(usual);
   return [...set].sort((a, b) => a - b);
+}
+
+/**
+ * Whether a visit is drawn done. A visit the crew marked done is; one still booked, on the way or
+ * on site is not, however late it is. A booking with no visit record to say goes by the clock.
+ */
+export function visitIsDone(
+  visit: Pick<Visit, "state"> | null | undefined,
+  endsAt: string | null,
+  now: string | null,
+): boolean {
+  if (visit?.state) return visit.state === "done";
+  return now !== null && endsAt !== null && endsAt <= now;
 }
 
 /**
@@ -475,9 +580,16 @@ export const JOBS_HOOKS_CALL = {
   useVisitTypes: ["record.list"],
   useJobSummary: ["x.jobs.jobSummary"],
   useBookVisit: ["x.jobs.bookVisit"],
+  useBookDays: ["x.jobs.bookDays"],
+  useCrewDays: ["x.jobs.crewDays"],
+  useVisitsToArrange: ["x.jobs.visitsToArrange"],
+  useOrders: ["record.list"],
+  useCrews: ["record.list"],
+  useCrewMembers: ["record.list"],
   useMoveVisit: ["x.jobs.moveVisit"],
   useCancelVisit: ["x.jobs.cancelVisit"],
   useAssignCrew: ["x.jobs.assignCrew"],
+  useAssignCrewTeam: ["x.jobs.assignCrewTeam"],
   useRemoveCrew: ["x.jobs.removeCrew"],
   useMyVisits: ["x.jobs.myVisits"],
   useMyJob: ["x.jobs.myJob"],
@@ -485,6 +597,12 @@ export const JOBS_HOOKS_CALL = {
   useMarkOnSite: ["x.jobs.markOnSite"],
   useMarkDone: ["x.jobs.markDone"],
   useAddMaterial: ["x.jobs.addMaterial"],
+  useSettings: ["extensionSettings.list"],
+  useSaveSettings: ["extensionSettings.update"],
+  useCurrency: ["settings.get"],
+  useRates: ["record.list"],
+  useFixedPrices: ["record.list"],
+  useSaveRate: ["record.update"],
 } as const;
 
 /**
@@ -531,6 +649,42 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     useBookVisit() {
       return useMutation(api.mutation("x.jobs.bookVisit"));
     },
+    /** Book a job for whole days, one visit a day; refused whole when any day clashes. */
+    useBookDays() {
+      return useMutation(api.mutation("x.jobs.bookDays"));
+    },
+    /** What is still to book: visits with nobody on them, and jobs with no visit. */
+    useVisitsToArrange() {
+      return useQuery(api.query("x.jobs.visitsToArrange", {}));
+    },
+    /** The work orders' details (their number and spending limit), newest first. */
+    useOrders() {
+      return useQuery(
+        api.query("record.list", {
+          object: ORDER_OBJECT,
+          sort: { field: "createdAt", direction: "desc" },
+          limit: 200,
+        }),
+      );
+    },
+    /** The crews: the rows of the schedule. */
+    useCrews() {
+      return useQuery(api.query("record.list", { object: CREW_TEAM_OBJECT, limit: 200 }));
+    },
+    /** Who is usually on each crew. */
+    useCrewMembers() {
+      return useQuery(api.query("record.list", { object: CREW_MEMBER_OBJECT, limit: 200 }));
+    },
+    /**
+     * Who of each crew does not work each day a visit would start, by their usual hours, before
+     * it is booked. Asked only with crews and days to ask about.
+     */
+    useCrewDays(crewTeamIds: string[], starts: string[], zone: string, enabled = true) {
+      return useQuery({
+        ...api.query("x.jobs.crewDays", { crewTeamIds, starts, zone }),
+        enabled: enabled && crewTeamIds.length > 0 && starts.length > 0,
+      });
+    },
     /** Move a visit and its crew to another time. */
     useMoveVisit() {
       return useMutation(api.mutation("x.jobs.moveVisit"));
@@ -542,6 +696,10 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     /** Put someone on a visit. */
     useAssignCrew() {
       return useMutation(api.mutation("x.jobs.assignCrew"));
+    },
+    /** Put a crew on a visit: its people who work that day, all of them or none. */
+    useAssignCrewTeam() {
+      return useMutation(api.mutation("x.jobs.assignCrewTeam"));
     },
     /** Take someone off a visit. */
     useRemoveCrew() {
@@ -574,8 +732,43 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     useAddMaterial() {
       return useMutation(api.mutation("x.jobs.addMaterial"));
     },
+    /** Jobs settings: the pack's settings, each with its value. */
+    useSettings() {
+      return useQuery(api.query("extensionSettings.list", { extension: "jobs" }));
+    },
+    /** Jobs settings: change some of the settings; the host checks each value. */
+    useSaveSettings() {
+      return useMutation(api.mutation("extensionSettings.update"));
+    },
+    /** The currency prices are in (the business's base currency). */
+    useCurrency() {
+      return useQuery(api.query("settings.get", {}));
+    },
+    /** The charge-out rates, by name. */
+    useRates() {
+      return useQuery(
+        api.query("record.list", {
+          object: RATE_OBJECT,
+          sort: { field: "name", direction: "asc" },
+          limit: 100,
+        }),
+      );
+    },
+    /** The fixed prices of the types of work that have one. */
+    useFixedPrices() {
+      return useQuery(api.query("record.list", { object: PRICE_OBJECT, limit: 200 }));
+    },
+    /** Change a rate's price an hour. */
+    useSaveRate() {
+      return useMutation(api.mutation("record.update"));
+    },
   };
 }
 
 /** Every hook the pack has, as a block names the ones it uses (a holding client gives those it may call). */
 export type JobsHooks = ReturnType<typeof allJobsHooks>;
+
+export * from "./crews.ts";
+export * from "./pricing.ts";
+export * from "./settings.ts";
+export * from "./texts.ts";

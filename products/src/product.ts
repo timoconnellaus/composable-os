@@ -7,6 +7,7 @@
 //
 // A product names what packs offer; it declares nothing. The check (check.ts) holds it to what
 // the release's packs really declare.
+import type { Glossary } from "@composable-os/sdk/messages";
 import type { CorePageId } from "./core-pages.ts";
 import type { PlatformPageId } from "./platform-pages.ts";
 import type { SetupEntry } from "./setup.ts";
@@ -127,6 +128,14 @@ export interface Menu {
    */
   leaves?: string[];
   /**
+   * The host's own pages this kind of business does not have (ADR 1440): core page ids
+   * (`suggestedContacts`). The menu puts one in no place, by suggestion either, and the command
+   * palette does not offer it. Nothing else changes: the page, its operations and their
+   * permissions are the host's as before, so a business that adds to the product loses no data.
+   * A page named here is held by no place. Left out: none.
+   */
+  without?: CorePageId[];
+  /**
    * The order and labels of a record page's tabs, by object (`person`, `<pack>.<object>`): each a
    * tab key core or packs name (stage 79 step 9). A page the menu orders lists every key core and
    * the product's packs add to it; a key another pack brings follows, labelled by its words.
@@ -150,6 +159,50 @@ export function isProductTheme(value: unknown): value is ProductTheme {
   return typeof value === "string" && (PRODUCT_THEMES as readonly string[]).includes(value);
 }
 
+/**
+ * What a product may require the owner to choose before setup closes (the setup wizard, ADR
+ * 0167): `timezone`, the organisation's time zone, which its days are counted in; `name`, the
+ * organisation's name.
+ */
+export const SETUP_REQUIREMENTS = ["timezone", "name"] as const;
+
+/** One of the setup requirements: `timezone`, `name`. */
+export type SetupRequirement = (typeof SETUP_REQUIREMENTS)[number];
+
+/**
+ * One line of the "Get started" list a product's setup screen leaves on Today (the owner,
+ * 2026-12-22): something a new business usually does next, never required.
+ */
+export interface GetStartedItem {
+  /** One camelCase word, the item's own in this product: `class`. */
+  key: string;
+  /** What to do, in the business's words: "Add a class". */
+  label: string;
+  /** Where that is done, as the menu says it: "Classes". */
+  in: string;
+  /**
+   * What it opens: the list of one kind of record of a listed pack (`<pack>.<object>`), or the
+   * import of people or organisations from a file.
+   */
+  opens: { list: string } | { import: "person" | "organisation" };
+}
+
+/**
+ * A product's own setup screen (the owner, 2026-12-22): one screen in place of the setup wizard's
+ * steps, asking the business's name, time zone, country and currency (the organisation's general
+ * settings, nothing of its own), then Today with a "Get started" list that can be dismissed.
+ */
+export interface SetupScreen {
+  /** The screen's heading: "Your gym". */
+  title: string;
+  /** The label of the business's name: "Gym name". */
+  nameLabel: string;
+  /** What the name's field says when it is left empty: "Enter the gym's name". */
+  nameMissing: string;
+  /** Today's "Get started" list, in order. Empty: none. */
+  getStarted: readonly GetStartedItem[];
+}
+
 export interface Product {
   /** `gym`, `crm`: what a client names (its `COS_PRODUCT`, stage 81 step 3). */
   id: string;
@@ -161,6 +214,17 @@ export interface Product {
    * (Composable OS). A client's own brand never replaces it; its logo and accent sit over it.
    */
   theme?: ProductTheme;
+  /**
+   * What the owner must choose before the setup wizard closes, completed or skipped (stage 100,
+   * the gym's time zone): the host refuses `setup.finish` until each is chosen, and the wizard
+   * offers no Skip meanwhile. Left out: nothing.
+   */
+  setupRequires?: readonly SetupRequirement[];
+  /**
+   * Its own setup screen, shown in place of the setup wizard's steps (the gym's "Your gym"). Left
+   * out: the wizard.
+   */
+  setupScreen?: SetupScreen;
   /**
    * The packs it runs, each with what it requires. For each, every screen and list that suggests a
    * place, every set-up list and the pack's settings must be held by the menu or named in
@@ -177,8 +241,19 @@ export interface Product {
   retired?: string[];
   menu: Menu;
   /**
-   * The product's own words for what packs name neutrally (stage 78 step 10, ADR 0980), by key.
-   * None yet: the menu's labels are the words a business reads today.
+   * The product's own words for the platform's terms (stage 78 step 10, stage 86 Part H, ADR
+   * 1400), by term key, each for one and for other: `customer: { one: "member", other:
+   * "members" }`. Packs name these things neutrally (`{term:customer}`); every label and message
+   * that refers to a term reads in these words for every business of the product. A term left
+   * out keeps the platform's word. The menu's labels are the product's own words already and are
+   * written out. Left out: the platform's words throughout.
+   */
+  glossary?: Glossary;
+  /**
+   * The product's own words for what a pack leaves to it (ADR 0980 decision 5, ADR 1370 as
+   * amended 2026-12-22), by `<pack>.<key>`: a whole line a pack's screen shows, where a term in
+   * the glossary is not enough ("Want free trials and offers by text?"). `screens.mine` gives
+   * them to the pack's screen, which falls back to its own neutral words. Left out: the pack's.
    */
   words?: Readonly<Record<string, string>>;
   /**
@@ -203,6 +278,13 @@ export interface Product {
    * `checkHistory` refuses a released part in neither `features` nor this.
    */
   retiredFeatures?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Whether a business of this product has Build (ADR 1420; the builder, ADR 1090): the frame's
+   * Build link, the page at `/build`, the builder's chat and the `build.*` operations. Left out:
+   * it has. `false` turns all of it off, in the host: the business keeps what it has published,
+   * and saved views and dashboards are made on their own screens and by the Assistant.
+   */
+  build?: boolean;
 }
 
 /** Declares a product. The check, not this, holds it to the packs. */

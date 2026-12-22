@@ -132,3 +132,9 @@ record that relation points to is one the public reads (a row of its object's pu
 published if it is publishable, meeting its own `when`; one step, no chains; `public` only). The
 Shop's variant is public while it is active and its item is published. See
 [ADR 0689](0689-the-shop-pack-and-public-reads-through-a-public-record.md).
+
+## Amendment, 2026-12-22 (stage 102, ADR 1350)
+A condition may be `{ field, is }`: a boolean field of the record and the value it must have, with
+no `via` and no `in`. `is: false` holds for a record whose box is unticked or was never set;
+`is: true` only for a ticked one. Bookings' class type is public while it is not booked by staff
+only. See [ADR 1350](1350-streams-group-classes.md).

@@ -63,9 +63,18 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
    roles included, because its host operation decides who may (Daily checklists' `tick`), declares
    `anyStaff: true` and no permission; a tool only holders of a grantable core permission should
    call declares `corePermission` (Daily checklists' `history`: `"checklists:write"`).
-   `ctx.caller` says who started a tool (`{ kind: "staff", userId, name }`, a
+   A tool that exists to build or review the product and must never run on a live client
+   declares `testOnly: true`: the host refuses it outside a test environment (local development,
+   a staging client), before it runs (Feedback, ADR 1332). A read that waits for something new (an
+   agent waiting for the next review comment) declares `waits: { until, maxSeconds, everySeconds }`
+   and takes an optional `waitSeconds`: the host runs it again until the answer's `until` key is
+   not empty or the time is up (at most 60 seconds), so the tool itself only reads once and never
+   sleeps (Feedback: `commentWait`).
+   `ctx.caller` says who started a tool (`{ kind: "staff", userId, name, actor }`, a
    customer or the public), from the host and never from the input: record who did something
-   with it (Ticketing: `checkIn` sets `usedBy`). Extensions cannot read users (`user.*` is never
+   with it (Ticketing: `checkIn` sets `usedBy`). `actor` (`human`, `assistant`, `mcp`) tells a
+   person from an agent acting for them at the same account (Feedback's replies), for recording
+   only: who may do what is `humanOnly` and the declared moves. Extensions cannot read users (`user.*` is never
    granted), so keep a name you need to show later on the record.
    A tool open to the public that shows records (an event page) reads them with `public.list`
    and `public.get`, which answer with what the object's `public` declaration allows (see
@@ -127,10 +136,11 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
 8. **Add a dashboard** typed `DashboardDeclaration`: `title`, `description`, `filters`, `widgets`
    (`home: true` on at most one, to make it the default Home). A filter's `id` names its SQL
    parameters (a dateRange `date` binds `:date_from` and `:date_to`; a user filter `owner` binds
-   `:owner`); `:now`, `:today` and `:me` are always there. Each data widget is one read-only
+   `:owner`); `:now`, `:today`, `:zone` and `:me` are always there. Each data widget is one read-only
    `SELECT` over the `rec_*` views (`rec_x_<id>_<object>`, columns in snake_case: `closedAt` is
    `closed_at`), in Postgres's SQL: a parameter's date is `CAST(:today AS date)`, a month
-   `date_trunc('month', …)` or `to_char(x, 'YYYY-MM')`, a flag `true` or `false`, and only the
+   `date_trunc('month', …)` or `to_char(x, 'YYYY-MM')` (of a time, in the business's zone:
+   `timezone(:zone, x)` first, since the statement runs in UTC), a flag `true` or `false`, and only the
    functions the validator allows run (a refused one names what to write instead; Leads:
    `converted-this-month`). An object's places (`capacity`) are not columns of its view: join
    `rec_capacity` on `object_type` and `record_id` for `places`, `held`, `taken` and
@@ -245,6 +255,11 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
   an undeclared write or notification is flagged; the declarations are what people approve.
 - **Side effects go inside `step.do`.** `run` is replayed from the start on every resume, and
   only a `step.do` result is stored; a write outside it would happen again.
+- **"Today" is the organisation's day, never UTC's.** `new Date().toISOString().slice(0, 10)` is
+  yesterday for a Sydney business until mid-morning. `businessDay(ctx)` answers today's date in
+  the organisation's time zone (Leads and Lifecycle do), and `businessZone(ctx)` the zone alone,
+  for `dateIn(instant, zone)` (Equipment does). Both read `settings.get`: list it in
+  `permissions.operations`, and in the `calls` of an automation's step.
 - **Tests are required.** At least one per tool and one per automation, with `createTestHost`,
   and every automation test asserts `run.undeclared` is empty.
 

@@ -18,6 +18,7 @@ import {
   makeWeekDifferent,
   movePhaseRun,
   type ProgramsHooks,
+  phasePublishedHolders,
   removePhaseRun,
   setPhaseLength,
   weekTiles,
@@ -125,8 +126,12 @@ const programsWords = (n: number) =>
   t(n === 1 ? "gym.classBuilder.oneProgram" : "gym.classBuilder.manyPrograms", { n });
 
 /** The phases, as `x.programs.phaseList` gives them. */
-export function usePhaseList(programs: Pick<ProgramsHooks, "usePhases">): PhaseInfo[] {
-  return programs.usePhases().data?.phases ?? [];
+export function usePhaseList(
+  programs: Pick<ProgramsHooks, "usePhases">,
+  /** Asked only of whoever may read them: a coach, who writes one person's programs, reads none. */
+  enabled = true,
+): PhaseInfo[] {
+  return programs.usePhases(enabled).data?.phases ?? [];
 }
 
 // --- PhaseLabel --------------------------------------------------------------------------------------
@@ -388,7 +393,31 @@ function EditorFields({
       });
       onDone();
     } catch (e) {
+      // A published program still uses it (ADR 1340): nothing was changed, and no replacement
+      // helps until those programs are published again or have ended.
+      const held = phasePublishedHolders(e);
+      if (held) {
+        const names = (list: (string | null)[]) =>
+          list.map((title) => title ?? t("gym.classBuilder.aProgram")).join(", ");
+        setDeleting(false);
+        setFault(
+          [
+            held.publishAgain.length
+              ? t("gym.classBuilder.phasePublished", { programs: names(held.publishAgain) })
+              : "",
+            held.running.length
+              ? t("gym.classBuilder.phaseRunning", { programs: names(held.running) })
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+        );
+        return;
+      }
       setFault(e instanceof Error ? e.message : String(e));
+      // In use after all (a program named it since the list was read): the tool or the host says
+      // which programs (ADR 1340), and the coach picks the phase that replaces it.
+      if (!deleting && inUse(e)) setDeleting(true);
     }
   };
 
@@ -480,6 +509,13 @@ function EditorFields({
       </div>
     </div>
   );
+}
+
+/** Whether a delete was refused because programs use the phase (the tool's or the host's words). */
+function inUse(error: unknown): boolean {
+  const details = (error as { details?: unknown } | null)?.details;
+  const text = details === undefined ? "" : JSON.stringify(details);
+  return text.includes('"reason":"in_use"') || text.includes('"programs":[');
 }
 
 // --- PhaseMenu ---------------------------------------------------------------------------------------

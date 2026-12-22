@@ -7,7 +7,9 @@ import type { DashboardDeclaration } from "@composable-os/sdk";
 
 const IN = (column: string) => `${column} >= :paid_from AND ${column} < :paid_to`;
 /** The Monday of the week a timestamp column is in, as a date (the stats tool's weeks too). */
-export const WEEK = (column: string) => `to_char(date_trunc('week', ${column}), 'YYYY-MM-DD')`;
+/** The Monday a time's week starts on, in a zone (a parameter: `:zone`, or `?` in query.sql). */
+export const WEEK = (column: string, zone: string) =>
+  `to_char(date_trunc('week', timezone(${zone}, ${column})), 'YYYY-MM-DD')`;
 /** A course's or a bundle's paid lines in the period, with what they sold. */
 const LINES = `FROM rec_order_line l JOIN rec_order o ON o.id = l.order_id
   WHERE l.object_type IN ('courses.course', 'courses.bundle') AND o.state IN ('paid', 'part_paid')
@@ -75,7 +77,7 @@ WHERE p.state = 'done' AND ${IN("p.done_at")}`,
       type: "bar",
       title: "Revenue by month",
       description: "Paid line totals per month, by course or bundle.",
-      sql: `SELECT to_char(o.paid_at, 'YYYY-MM') AS month, l.title AS item,
+      sql: `SELECT to_char(timezone(:zone, o.paid_at), 'YYYY-MM') AS month, l.title AS item,
   sum(l.line_total) / 100.0 AS revenue FROM rec_order_line l JOIN rec_order o ON o.id = l.order_id
   WHERE l.object_type IN ('courses.course', 'courses.bundle') AND o.state IN ('paid', 'part_paid')
   AND o.paid_at >= :paid_from AND o.paid_at < :paid_to
@@ -103,9 +105,9 @@ WHERE e.status = 'active' GROUP BY c.id, c.title ORDER BY value DESC, label LIMI
       type: "line",
       title: "Lessons done by week",
       description: "Lessons marked done per week of the period.",
-      sql: `SELECT to_char(date_trunc('week', p.done_at), 'YYYY-MM-DD') AS week, count(*) AS done
+      sql: `SELECT to_char(date_trunc('week', timezone(:zone, p.done_at)), 'YYYY-MM-DD') AS week, count(*) AS done
 FROM rec_x_courses_progress p WHERE p.state = 'done' AND p.done_at >= :paid_from AND p.done_at < :paid_to
-GROUP BY date_trunc('week', p.done_at) ORDER BY week`,
+GROUP BY date_trunc('week', timezone(:zone, p.done_at)) ORDER BY week`,
       mapping: { x: "week", y: ["done"] },
       layout: { w: 6, h: 2 },
     },

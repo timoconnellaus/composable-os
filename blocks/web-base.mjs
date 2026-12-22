@@ -28,6 +28,7 @@ export const COMPONENTS = [
   "alert-dialog",
   "avatar",
   "badge",
+  "board",
   "button",
   "card",
   "checkbox",
@@ -35,6 +36,7 @@ export const COMPONENTS = [
   "empty",
   "empty-state",
   "field",
+  "field-need",
   "input",
   "item",
   "item-sheet",
@@ -50,6 +52,7 @@ export const COMPONENTS = [
   "schedule",
   "picker",
   "radio-group",
+  "sale-page",
   "record",
   "select",
   "separator",
@@ -72,6 +75,7 @@ export const COMPONENTS = [
   "today",
   "pressable",
   "week",
+  "weekly-times",
   "told-card",
   "at-width",
   "set-line",
@@ -84,15 +88,26 @@ export const COMPONENTS = [
   "page-header",
   "plan-grid",
   "side-panel",
+  "side-dock",
   "step-track",
   "to-check",
   "option-card",
   "popover",
   "search-select",
+  "place-inputs",
+  "address-field",
+  "conversation",
+  "message-writer",
 ];
 
 /** The hooks of packages/ui a block may use (no part of a screen): one block, `ui-hooks`. */
-export const HOOKS = ["use-edit-in-place", "use-forget-on-leave", "use-mobile", "use-return-focus"];
+export const HOOKS = [
+  "use-edit-in-place",
+  "use-forget-on-leave",
+  "use-mobile",
+  "use-return-focus",
+  "use-scroll-focus",
+];
 
 /** What the app has that a block never imports: a client app has its own. */
 const PROVIDED = new Set(["react", "react-dom"]);
@@ -117,6 +132,11 @@ export function asBlock(source, { components = COMPONENTS, versions = uiPackage.
     if (specifier === "@composable-os/ui/lib/utils") {
       dependsOn.add("ui-utils");
       return `${keyword}"../ui-utils/utils.ts"`;
+    }
+    // What the place inputs know of countries and time zones: the ui-places block.
+    if (specifier === "@composable-os/ui/lib/places") {
+      dependsOn.add("ui-places");
+      return `${keyword}"../ui-places/places.ts"`;
     }
     const component = /^@composable-os\/ui\/components\/([a-z-]+)$/.exec(specifier)?.[1];
     if (component) {
@@ -166,6 +186,12 @@ export function webBase() {
   const utils = asBlock(readFileSync(join(ui, "lib", "utils.ts"), "utf8"), {});
   out.set("ui-utils/utils.ts", utils.text);
   out.set("ui-utils/block.json", block("ui-utils", ["utils.ts"], utils.packages, utils.dependsOn));
+  const places = asBlock(readFileSync(join(ui, "lib", "places.ts"), "utf8"), {});
+  out.set("ui-places/places.ts", places.text);
+  out.set(
+    "ui-places/block.json",
+    block("ui-places", ["places.ts"], places.packages, places.dependsOn),
+  );
   const hooks = HOOKS.map((name) => {
     const made = asBlock(readFileSync(join(ui, "hooks", `${name}.ts`), "utf8"), {});
     out.set(`ui-hooks/${name}.ts`, made.text);

@@ -94,6 +94,7 @@ export function checkObjectByHand(
     checkByHandTool(m, at, form, asked, contract);
     if (Object.keys(set).length) contract(`${at}.set`, "A form a tool backs sets nothing itself");
   }
+  if (form.times) checkByHandTimes(at, form, object, asked, contract);
   for (const [field, spec] of Object.entries(object.fields)) {
     if (form.tool) break;
     if (
@@ -153,6 +154,39 @@ export function checkObjectByHand(
     for (const [theirs, ours] of Object.entries(by)) {
       if (!target.fields[theirs]) contract(path, `"${theirs}" is not a field of ${relation.to}`);
       if (!asked.has(ours)) contract(path, `"${ours}" is not a field the form asks`);
+    }
+  }
+}
+
+const WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+/** The weekly times asked as rows: the form asks each field, and each is of the kind a row draws. */
+function checkByHandTimes(
+  at: string,
+  form: NonNullable<ObjectManifest["byHand"]>,
+  object: ObjectManifest,
+  asked: ReadonlySet<string>,
+  contract: (path: string, message: string) => void,
+): void {
+  const times = form.times;
+  if (!times) return;
+  if (form.tool) {
+    contract(`${at}.times`, "Each row is a record of its own: a form a tool backs has no `times`");
+  }
+  for (const [part, name] of Object.entries(times)) {
+    const path = `${at}.times.${part}`;
+    const field = object.fields[name];
+    if (!field || !asked.has(name)) {
+      contract(path, `"${name}" is not a field the form asks`);
+    } else if (part === "weekdays") {
+      const days = new Set(field.options?.map((o) => o.value));
+      if (field.type !== "multiSelect" || days.size !== 7 || !WEEK.every((d) => days.has(d))) {
+        contract(path, `"${name}" must be a multiSelect of the seven days, ${WEEK.join(", ")}`);
+      }
+    } else if (part === "time" && (field.type !== "text" || field.format !== "timeOfDay")) {
+      contract(path, `"${name}" must be a text field with format "timeOfDay"`);
+    } else if (part === "length" && field.type !== "number") {
+      contract(path, `"${name}" must be a number of minutes`);
     }
   }
 }

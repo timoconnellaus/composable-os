@@ -2,6 +2,160 @@
   "version": "v1",
   "operations": [
     {
+      "name": "address.pick",
+      "description": "The parts of an address a person picked from address.suggest: its lines, city, region, postcode and country, in the shape every address is stored in. Give the same session as the suggest calls. A null address with a status other than ok means the parts are typed by hand. Read-only: it saves nothing.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{8,300}$",
+            "description": "A suggestion's id"
+          },
+          "session": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]{8,300}$",
+            "description": "A random id for this one address (a version 4 UUID), made where it is typed: the same for every suggest call and the pick that ends them, and a new one for the next address."
+          },
+          "language": {
+            "description": "The language for a suggestion's words (BCP-47): en-AU",
+            "type": "string",
+            "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$"
+          }
+        },
+        "required": ["id", "session"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["ok", "off", "limited", "unavailable"],
+            "description": "ok: the provider answered. off: this host has no address lookup. limited: too many lookups for now. unavailable: the provider could not answer. For all but ok, type the address."
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "line1": {
+                    "type": ["string", "null"]
+                  },
+                  "line2": {
+                    "type": ["string", "null"]
+                  },
+                  "city": {
+                    "type": ["string", "null"]
+                  },
+                  "region": {
+                    "description": "The region's code where the host has the country's list (NSW), else its name",
+                    "type": ["string", "null"]
+                  },
+                  "postalCode": {
+                    "type": ["string", "null"]
+                  },
+                  "country": {
+                    "description": "ISO 3166-1 alpha-2: AU",
+                    "type": ["string", "null"]
+                  }
+                },
+                "required": ["line1", "line2", "city", "region", "postalCode", "country"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["status", "address"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "address.suggest",
+      "description": "Addresses that match what a person has typed so far, for an address field: up to five, each with an id to give address.pick. An empty list with a status other than ok means the address is typed by hand (no lookup on this host, too many lookups for now, or the provider could not answer); it is never an error. Suggestions are for showing while the person types and are not to be kept. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200,
+            "description": "What is typed so far"
+          },
+          "session": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]{8,300}$",
+            "description": "A random id for this one address (a version 4 UUID), made where it is typed: the same for every suggest call and the pick that ends them, and a new one for the next address."
+          },
+          "countries": {
+            "description": "Look only in these countries (ISO codes): the business's own, or a delivery's",
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2
+            }
+          },
+          "language": {
+            "description": "The language for a suggestion's words (BCP-47): en-AU",
+            "type": "string",
+            "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$"
+          }
+        },
+        "required": ["input", "session"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["ok", "off", "limited", "unavailable"],
+            "description": "ok: the provider answered. off: this host has no address lookup. limited: too many lookups for now. unavailable: the provider could not answer. For all but ok, type the address."
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "main": {
+                  "type": "string",
+                  "description": "12 Smith Street"
+                },
+                "detail": {
+                  "type": "string",
+                  "description": "Richmond VIC, Australia"
+                }
+              },
+              "required": ["id", "main", "detail"],
+              "additionalProperties": false
+            }
+          },
+          "attribution": {
+            "description": "Whose suggestions these are, shown with the list as it is: Google Maps",
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["status", "suggestions", "attribution"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "agreement.guestVersions",
       "description": "The words a visitor buying without an account is asked to agree to: each version named (by the versionId of an agreements_due refusal from a buying call), as it will be recorded: its title, body, tick label, health questions and how it is agreed to. Only the version in effect of a live document attached somewhere and asked of everyone; any other id (an older version, one scheduled for later) is left out. The business's text, never anyone's personal data. Read-only.",
       "risk": "read",
@@ -1022,6 +1176,430 @@
       "invalidates": []
     },
     {
+      "name": "invoice.checkout",
+      "description": "Open the payment provider's own page to pay an invoice from its link, and get its address to send the customer to: give the invoice's id and the link's token (or, for a quote's deposit invoice, the quote's id and token). The host says what is charged: what the invoice still owes, or, when the business allowed part payments, a part of it of at least the set minimum (`amount`, in the currency's minor unit). The customer comes back to `returnUrl`, which must be on one of the deployment's listed sites; coming back marks nothing paid: only the provider's confirmation does, and it is applied once. An invoice that owes nothing is refused, so it is never paid twice.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The invoice's id (inv_…)"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the link, as the customer's email gave it"
+          },
+          "quoteId": {
+            "description": "For a quote's deposit invoice: the quote's id, with the quote's own token. Without it the token is one of the invoice's own links",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "returnUrl": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Where the customer comes back to"
+          },
+          "amount": {
+            "description": "Only where part payments are allowed: how much to pay now, in minor units",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["id", "token", "returnUrl"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The provider's payment page"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["full", "deposit", "balance", "part"]
+          },
+          "expiresAt": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["url", "amount", "currency", "kind", "expiresAt"],
+        "additionalProperties": false
+      },
+      "invalidates": ["invoice.view"]
+    },
+    {
+      "name": "invoice.view",
+      "description": "See one invoice from its link, as its customer: give the invoice's id and the link's token (or, for the deposit invoice a quote's acceptance issued, the quote's id and the quote's token). Returns the invoice as issued (the lines, the tax, the total, the due date, the business's bank details), what has been paid and what is still owed, and whether it can be paid online. The link opens that invoice only, from issue until 90 days after it is paid or credited in full; never a draft or a void invoice, and never once the business withdraws its links. A wrong id, a wrong token and an old link are all not found. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The invoice's id (inv_…)"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the link, as the customer's email gave it"
+          },
+          "quoteId": {
+            "description": "For a quote's deposit invoice: the quote's id, with the quote's own token. Without it the token is one of the invoice's own links",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["id", "token"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": ["string", "null"]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "taxMode": {
+            "type": "string",
+            "enum": ["exclusive", "inclusive"]
+          },
+          "billTo": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": ["string", "null"]
+              },
+              "address": {
+                "type": ["string", "null"]
+              },
+              "taxNumber": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["name", "address", "taxNumber"],
+            "additionalProperties": false
+          },
+          "siteAddress": {
+            "type": ["string", "null"]
+          },
+          "title": {
+            "type": ["string", "null"]
+          },
+          "notes": {
+            "type": ["string", "null"]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "position": {
+                  "type": "number"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": ["string", "null"]
+                },
+                "unitPrice": {
+                  "type": "number"
+                },
+                "taxRate": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "rate": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["label", "rate"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "discount": {
+                  "type": "number",
+                  "description": "What a discount took off this line, in minor units; 0 for none"
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "deduction": {
+                  "type": "boolean",
+                  "description": "A line that takes off what was paid before (a deposit)"
+                }
+              },
+              "required": [
+                "position",
+                "description",
+                "quantity",
+                "unit",
+                "unitPrice",
+                "taxRate",
+                "discount",
+                "net",
+                "tax",
+                "total",
+                "deduction"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "netTotal": {
+            "type": "number"
+          },
+          "taxTotal": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "taxByRate": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "rate": {
+                  "type": "number"
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                }
+              },
+              "required": ["key", "label", "rate", "net", "tax", "total"],
+              "additionalProperties": false
+            }
+          },
+          "business": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The business's name, as its customers know it"
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "legalName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "addressLines": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "taxNumber": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "taxNumberLabel": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What the business's tax number is called on its documents"
+                  }
+                },
+                "required": ["legalName", "addressLines", "taxNumber", "taxNumberLabel"],
+                "additionalProperties": false
+              },
+              "bank": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    }
+                  },
+                  "required": ["label", "value"],
+                  "additionalProperties": false
+                },
+                "description": "For a bank transfer, as the business entered them"
+              },
+              "footer": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["name", "details", "bank", "footer"],
+            "additionalProperties": false
+          },
+          "state": {
+            "type": "string",
+            "enum": ["issued", "sent", "part_paid", "paid", "credited"]
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["standard", "deposit", "final"]
+          },
+          "issuedOn": {
+            "type": ["string", "null"]
+          },
+          "dueOn": {
+            "type": ["string", "null"]
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": ["string", "null"]
+                  },
+                  "acceptedAt": {
+                    "type": ["string", "null"]
+                  }
+                },
+                "required": ["number", "acceptedAt"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The quote it bills, when it came from one"
+          },
+          "money": {
+            "type": "object",
+            "properties": {
+              "paid": {
+                "type": "number"
+              },
+              "credited": {
+                "type": "number"
+              },
+              "balance": {
+                "type": "number",
+                "description": "What is still owed, in minor units"
+              }
+            },
+            "required": ["paid", "credited", "balance"],
+            "additionalProperties": false
+          },
+          "allowPartPayments": {
+            "type": "boolean"
+          },
+          "payOnline": {
+            "type": "boolean",
+            "description": "Whether it can be paid on this page: something is owed and payments are online"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "currency",
+          "taxMode",
+          "billTo",
+          "siteAddress",
+          "title",
+          "notes",
+          "lines",
+          "netTotal",
+          "taxTotal",
+          "total",
+          "taxByRate",
+          "business",
+          "state",
+          "kind",
+          "issuedOn",
+          "dueOn",
+          "quote",
+          "money",
+          "allowPartPayments",
+          "payOnline"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "me.agreements.accept",
       "description": "Agree to a version of a document, as a signed-in customer: for yourself, or with forPersonId for a child linked to you. Give the name you type, a signature for a document agreed to by drawing, and every answer for a health form. Recorded for good and never changed. Refused for yourself when a parent or guardian agrees for you.",
       "risk": "write",
@@ -1153,6 +1731,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2039,6 +2619,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2076,6 +2658,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2117,6 +2701,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2225,6 +2811,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2414,6 +3002,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2666,6 +3256,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2673,6 +3265,288 @@
         "my.get",
         "my.list"
       ]
+    },
+    {
+      "name": "me.documents.get",
+      "description": "Read one note the business shared with you (or with a child linked to you), or one you sent: its text and the names of its files. Opening a shared note marks it as seen, so it is no longer listed as new. A note that is not shared with you now is not found.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^act_.*",
+            "description": "The document's id"
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "The kind of note, as the business names it"
+          },
+          "title": {
+            "description": "The note's subject, when it has one",
+            "type": ["string", "null"]
+          },
+          "person": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "self": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "name", "self"],
+            "additionalProperties": false,
+            "description": "Whose it is: you (self), or a child linked to you"
+          },
+          "at": {
+            "type": "string",
+            "description": "When it was shared with you, or when you sent it"
+          },
+          "sent": {
+            "type": "boolean",
+            "description": "True when you sent it yourself"
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "Shared with you and not opened yet"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The name it was uploaded with"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "width": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "height": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "name", "type", "bytes", "width", "height", "createdAt"],
+              "additionalProperties": false
+            }
+          },
+          "text": {
+            "description": "The note's text, as Markdown",
+            "type": ["string", "null"]
+          },
+          "sections": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["label", "text"],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A note written from a template: its sections, as their labels were"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "person",
+          "at",
+          "sent",
+          "isNew",
+          "files",
+          "text",
+          "sections"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.documents.list",
+      "description": "The notes and files the business shared with you, as a signed-in customer, and the files you sent, newest first: yours, and those of a child linked to you. Each says its kind, whose it is, when it was shared, whether you have opened it and the names of its files. Open one with me.documents.get to read it. Something the business stops sharing leaves this list at once. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "The kind of note, as the business names it"
+                },
+                "title": {
+                  "description": "The note's subject, when it has one",
+                  "type": ["string", "null"]
+                },
+                "person": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "self": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["id", "name", "self"],
+                  "additionalProperties": false,
+                  "description": "Whose it is: you (self), or a child linked to you"
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When it was shared with you, or when you sent it"
+                },
+                "sent": {
+                  "type": "boolean",
+                  "description": "True when you sent it yourself"
+                },
+                "isNew": {
+                  "type": "boolean",
+                  "description": "Shared with you and not opened yet"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The name it was uploaded with"
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "width": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "height": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "name", "type", "bytes", "width", "height", "createdAt"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["id", "kind", "title", "person", "at", "sent", "isNew", "files"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["items"],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "me.email.change",
@@ -2717,6 +3591,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2768,6 +3644,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2936,6 +3814,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2993,6 +3873,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3031,6 +3913,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3077,6 +3961,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3275,6 +4161,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3312,6 +4200,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3411,6 +4301,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -5972,7 +6864,7 @@
     },
     {
       "name": "quote.accept",
-      "description": "Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once. A quote past its valid-until cannot be accepted.",
+      "description": "Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once and emailed with its PDF. A quote past its valid-until cannot be accepted.",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -6095,7 +6987,7 @@
         "required": ["quoteId", "number", "state", "acceptanceId", "depositInvoice"],
         "additionalProperties": false
       },
-      "invalidates": []
+      "invalidates": ["quote.view"]
     },
     {
       "name": "quote.decline",
@@ -6143,6 +7035,494 @@
           }
         },
         "required": ["quoteId", "number", "state"],
+        "additionalProperties": false
+      },
+      "invalidates": ["quote.view"]
+    },
+    {
+      "name": "quote.view",
+      "description": "See one quote from its link, as its customer: give the quote's id and the link's token. Returns the quote as it was sent (the work, the prices, the tax, the total and the deposit asked on acceptance), whether it can still be accepted or declined, the business's quote terms to agree to, and once it is accepted its deposit invoice and what that still owes. The link opens that quote only, from when it is sent until 90 days after it is accepted, declined or lapsed, and never once the business withdraws it. A wrong id, a wrong token and an old link are all not found. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The quote's id (qt_…)"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the link, as the customer's email gave it"
+          }
+        },
+        "required": ["quoteId", "token"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": ["string", "null"]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "taxMode": {
+            "type": "string",
+            "enum": ["exclusive", "inclusive"]
+          },
+          "billTo": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": ["string", "null"]
+              },
+              "address": {
+                "type": ["string", "null"]
+              },
+              "taxNumber": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["name", "address", "taxNumber"],
+            "additionalProperties": false
+          },
+          "siteAddress": {
+            "type": ["string", "null"]
+          },
+          "title": {
+            "type": ["string", "null"]
+          },
+          "notes": {
+            "type": ["string", "null"]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "position": {
+                  "type": "number"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": ["string", "null"]
+                },
+                "unitPrice": {
+                  "type": "number"
+                },
+                "taxRate": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "rate": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["label", "rate"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "discount": {
+                  "type": "number",
+                  "description": "What a discount took off this line, in minor units; 0 for none"
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "deduction": {
+                  "type": "boolean",
+                  "description": "A line that takes off what was paid before (a deposit)"
+                }
+              },
+              "required": [
+                "position",
+                "description",
+                "quantity",
+                "unit",
+                "unitPrice",
+                "taxRate",
+                "discount",
+                "net",
+                "tax",
+                "total",
+                "deduction"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "netTotal": {
+            "type": "number"
+          },
+          "taxTotal": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "taxByRate": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "rate": {
+                  "type": "number"
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                }
+              },
+              "required": ["key", "label", "rate", "net", "tax", "total"],
+              "additionalProperties": false
+            }
+          },
+          "business": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The business's name, as its customers know it"
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "legalName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "addressLines": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "taxNumber": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "taxNumberLabel": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What the business's tax number is called on its documents"
+                  }
+                },
+                "required": ["legalName", "addressLines", "taxNumber", "taxNumberLabel"],
+                "additionalProperties": false
+              },
+              "bank": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    }
+                  },
+                  "required": ["label", "value"],
+                  "additionalProperties": false
+                },
+                "description": "For a bank transfer, as the business entered them"
+              },
+              "footer": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["name", "details", "bank", "footer"],
+            "additionalProperties": false
+          },
+          "state": {
+            "type": "string",
+            "enum": ["sent", "accepted", "declined", "expired"]
+          },
+          "sentAt": {
+            "type": ["string", "null"]
+          },
+          "validUntil": {
+            "type": ["string", "null"]
+          },
+          "canDecide": {
+            "type": "boolean",
+            "description": "Sent and not past its valid-until: it can still be accepted or declined"
+          },
+          "deposit": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["none", "amount", "percent"]
+              },
+              "value": {
+                "type": ["number", "null"]
+              },
+              "amount": {
+                "type": "number",
+                "description": "What is due on acceptance, in minor units; 0 for none"
+              }
+            },
+            "required": ["kind", "value", "amount"],
+            "additionalProperties": false
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "documentId": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {},
+                "tickLabel": {
+                  "type": "string"
+                },
+                "questions": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "noteOnYes": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["key", "text", "noteOnYes"],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "how": {
+                  "type": "string",
+                  "enum": ["typed", "drawn"]
+                },
+                "effectiveFrom": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "documentId",
+                "number",
+                "kind",
+                "title",
+                "body",
+                "tickLabel",
+                "questions",
+                "how",
+                "effectiveFrom",
+                "hash"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The business's quote terms in effect, to agree to when accepting"
+          },
+          "acceptedAt": {
+            "type": ["string", "null"]
+          },
+          "declinedAt": {
+            "type": ["string", "null"]
+          },
+          "depositInvoice": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": ["string", "null"]
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": ["issued", "sent", "part_paid", "paid", "credited"]
+                  },
+                  "total": {
+                    "type": "number"
+                  },
+                  "dueOn": {
+                    "type": ["string", "null"]
+                  },
+                  "money": {
+                    "type": "object",
+                    "properties": {
+                      "paid": {
+                        "type": "number"
+                      },
+                      "credited": {
+                        "type": "number"
+                      },
+                      "balance": {
+                        "type": "number",
+                        "description": "What is still owed, in minor units"
+                      }
+                    },
+                    "required": ["paid", "credited", "balance"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["id", "number", "state", "total", "dueOn", "money"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Once accepted: the deposit invoice the acceptance issued, when the quote asked"
+          },
+          "payOnline": {
+            "type": "boolean",
+            "description": "Whether the business takes payments online"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "currency",
+          "taxMode",
+          "billTo",
+          "siteAddress",
+          "title",
+          "notes",
+          "lines",
+          "netTotal",
+          "taxTotal",
+          "total",
+          "taxByRate",
+          "business",
+          "state",
+          "sentAt",
+          "validUntil",
+          "canDecide",
+          "deposit",
+          "terms",
+          "acceptedAt",
+          "declinedAt",
+          "depositInvoice",
+          "payOnline"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "settings.timezone",
+      "description": "Get the organisation's time zone (IANA, e.g. Australia/Sydney), the zone its days and weeks are counted in, and whether one was chosen: an organisation that never chose one counts in UTC. Nothing else from the settings. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "description": "The organisation's IANA time zone; UTC when none was chosen"
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "Whether the organisation chose its time zone"
+          }
+        },
+        "required": ["timezone", "chosen"],
         "additionalProperties": false
       },
       "invalidates": []
@@ -6211,6 +7591,23 @@
           },
           "lowAt": {
             "type": ["number", "null"]
+          },
+          "places": {
+            "description": "Staff only, for a thing kept in several places: how many each place holds, by the place's record id; a place holding none is left out",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "place": {
+                  "type": "string"
+                },
+                "onHand": {
+                  "type": "number"
+                }
+              },
+              "required": ["place", "onHand"],
+              "additionalProperties": false
+            }
           },
           "recent": {
             "description": "Staff only: the last five movements, newest first; the rest is stock.movements",
@@ -6292,6 +7689,7 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.mine",
+        "subscription.payments",
         "subscription.portal"
       ]
     },
@@ -6377,6 +7775,7 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.mine",
+        "subscription.payments",
         "subscription.portal"
       ]
     },
@@ -6437,6 +7836,7 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.mine",
+        "subscription.payments",
         "subscription.portal"
       ]
     },
@@ -7264,6 +8664,111 @@
       "invalidates": []
     },
     {
+      "name": "subscription.payments",
+      "description": "One subscription's payments, newest first: each paid period with when the host recorded it paid, what was paid and what of it was refunded since, in minor units. While a payment is failing (past due), `failing` says since when, the period's price that is owed and when what the subscription gives stops if it stays unpaid; null otherwise. The provider retries on its own schedule: its next try and the card are not the host's. A signed-in customer asks about a subscription they pay for only; another's is not found. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Subscription id (sbs_…)"
+          },
+          "limit": {
+            "default": 12,
+            "description": "How many, newest first",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "orderId": {
+                  "type": "string",
+                  "description": "The order written for the paid period"
+                },
+                "paidAt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "What was paid, in the currency's minor unit"
+                },
+                "refunded": {
+                  "type": "number",
+                  "description": "What of it was refunded since, in minor units"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "periodStart": {
+                  "type": ["string", "null"]
+                },
+                "periodEnd": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": [
+                "orderId",
+                "paidAt",
+                "amount",
+                "refunded",
+                "currency",
+                "periodStart",
+                "periodEnd"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "failing": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "since": {
+                    "type": "string",
+                    "description": "When the payment first failed"
+                  },
+                  "accessUntil": {
+                    "type": "string",
+                    "description": "When what the subscription gives stops if it is still unpaid"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "One period's price, in the currency's minor unit"
+                  },
+                  "currency": {
+                    "type": "string"
+                  }
+                },
+                "required": ["since", "accessUntil", "amount", "currency"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["payments", "failing"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "subscription.portal",
       "description": "Open the payment provider's customer portal for the signed-in customer: the card they pay with, their billing details and past invoices. Cancelling and plan changes are not there (subscription.cancel). The address is short-lived and opens in its own page, never a frame.",
       "risk": "read",
@@ -7331,6 +8836,7 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.mine",
+        "subscription.payments",
         "subscription.portal"
       ]
     },
@@ -7536,6 +9042,7 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.mine",
+        "subscription.payments",
         "subscription.portal"
       ]
     },
@@ -7760,6 +9267,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -7940,6 +9449,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -8088,6 +9599,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -8134,6 +9647,35 @@
               },
               "classType": {
                 "type": ["string", "null"]
+              },
+              "stream": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      },
+                      "colour": {
+                        "description": "The stream's colour, by its key (teal, orange)",
+                        "type": ["string", "null"]
+                      },
+                      "icon": {
+                        "description": "The stream's icon, by its key (dumbbell, flame)",
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["id", "name", "colour", "icon"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The stream the class's class type is in; null when it is in none"
               },
               "startsAt": {
                 "description": "When it starts (ISO 8601, UTC)",
@@ -8262,6 +9804,7 @@
               "id",
               "title",
               "classType",
+              "stream",
               "startsAt",
               "endsAt",
               "timeZone",
@@ -8435,6 +9978,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -8450,7 +9995,7 @@
     },
     {
       "name": "x.bookings.mine",
-      "description": "The signed-in member's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, coach, room, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late). With personId, a child's the gym linked to them instead (see family). Only their own and their children's bookings exist here. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "The signed-in member's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, coach, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late). With personId, a child's the gym linked to them instead (see family). Only their own and their children's bookings exist here. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -8543,6 +10088,35 @@
                 },
                 "room": {
                   "type": ["string", "null"]
+                },
+                "stream": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        },
+                        "colour": {
+                          "description": "The stream's colour, by its key (teal, orange)",
+                          "type": ["string", "null"]
+                        },
+                        "icon": {
+                          "description": "The stream's icon, by its key (dumbbell, flame)",
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name", "colour", "icon"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The stream the class's class type is in; null when it is in none"
                 }
               },
               "required": [
@@ -8561,7 +10135,8 @@
                 "timeZone",
                 "classState",
                 "staffMember",
-                "room"
+                "room",
+                "stream"
               ],
               "additionalProperties": false
             }
@@ -8642,6 +10217,35 @@
                 },
                 "classType": {
                   "type": ["string", "null"]
+                },
+                "stream": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        },
+                        "colour": {
+                          "description": "The stream's colour, by its key (teal, orange)",
+                          "type": ["string", "null"]
+                        },
+                        "icon": {
+                          "description": "The stream's icon, by its key (dumbbell, flame)",
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name", "colour", "icon"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The stream the class's class type is in; null when it is in none"
                 },
                 "startsAt": {
                   "description": "When it starts (ISO 8601, UTC)",
@@ -8770,6 +10374,7 @@
                 "id",
                 "title",
                 "classType",
+                "stream",
                 "startsAt",
                 "endsAt",
                 "timeZone",
@@ -8909,6 +10514,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -8920,6 +10527,7 @@
         "x.courses.lesson",
         "x.courses.myCourses",
         "x.courses.plans",
+        "x.courses.reviews",
         "x.courses.startSession"
       ],
       "pack": "courses"
@@ -9259,9 +10867,20 @@
                       },
                       "preview": {
                         "type": "boolean"
+                      },
+                      "about": {
+                        "description": "A line under the title: a session's exercises",
+                        "type": ["string", "null"]
+                      },
+                      "sample": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "A session to try before buying: an exercise and its sets to a line; else empty"
                       }
                     },
-                    "required": ["key", "title", "kind", "duration", "preview"],
+                    "required": ["key", "title", "kind", "duration", "preview", "about", "sample"],
                     "additionalProperties": false
                   }
                 }
@@ -9269,6 +10888,81 @@
               "required": ["key", "title", "lessons"],
               "additionalProperties": false
             }
+          },
+          "forSale": {
+            "type": "boolean",
+            "description": "Whether it is bought on its own now; false: only a membership or plan gives it"
+          },
+          "sale": {
+            "type": "object",
+            "properties": {
+              "whoFor": {
+                "type": ["string", "null"]
+              },
+              "byTheEnd": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "What they can do by the end, a line each"
+              },
+              "equipment": {
+                "type": ["string", "null"]
+              },
+              "minutes": {
+                "description": "Minutes a session",
+                "type": ["number", "null"]
+              },
+              "coachName": {
+                "type": ["string", "null"]
+              },
+              "coachAbout": {
+                "type": ["string", "null"]
+              },
+              "weeks": {
+                "description": "A program's length, where its lessons are sessions",
+                "type": ["number", "null"]
+              },
+              "sessionsPerWeek": {
+                "type": ["number", "null"]
+              }
+            },
+            "required": [
+              "whoFor",
+              "byTheEnd",
+              "equipment",
+              "minutes",
+              "coachName",
+              "coachAbout",
+              "weeks",
+              "sessionsPerWeek"
+            ],
+            "additionalProperties": false,
+            "description": "Its sales page's words, each empty until the business writes it"
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string",
+                  "description": "The first name it is shown under"
+                },
+                "stars": {
+                  "type": "number"
+                },
+                "words": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "by", "stars", "words"],
+              "additionalProperties": false
+            },
+            "description": "Members' reviews, newest first: empty unless the business shows them"
           },
           "currency": {
             "description": "The currency prices are in (ISO 4217), the deployment's one; null until it is set",
@@ -9302,6 +10996,9 @@
           "lessons",
           "description",
           "sections",
+          "forSale",
+          "sale",
+          "reviews",
           "currency",
           "holds",
           "done",
@@ -9422,9 +11119,20 @@
                   },
                   "preview": {
                     "type": "boolean"
+                  },
+                  "about": {
+                    "description": "A line under the title: a session's exercises",
+                    "type": ["string", "null"]
+                  },
+                  "sample": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "A session to try before buying: an exercise and its sets to a line; else empty"
                   }
                 },
-                "required": ["key", "title", "kind", "duration", "preview"],
+                "required": ["key", "title", "kind", "duration", "preview", "about", "sample"],
                 "additionalProperties": false
               },
               {
@@ -9692,6 +11400,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -9703,8 +11413,145 @@
         "x.courses.lesson",
         "x.courses.myCourses",
         "x.courses.plans",
+        "x.courses.reviews",
         "x.courses.startSession"
       ],
+      "pack": "courses"
+    },
+    {
+      "name": "x.courses.reviewWrite",
+      "description": "Write the signed-in customer's review of a course: 1 to 5 stars and, if they like, a few words, shown under their first name. Only someone who holds the course and has done a third of it, once: a second is refused. Everyone reads it once a person at the business publishes it, as it was written. Returns the review. (Extension tool from Courses 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "stars": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "words": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": ["courseId", "stars"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string",
+            "description": "The first name it is shown under"
+          },
+          "stars": {
+            "type": "number"
+          },
+          "words": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["id", "by", "stars", "words"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.courses.catalogue",
+        "x.courses.course",
+        "x.courses.lesson",
+        "x.courses.myCourses",
+        "x.courses.plans",
+        "x.courses.reviews",
+        "x.courses.startSession"
+      ],
+      "pack": "courses"
+    },
+    {
+      "name": "x.courses.reviews",
+      "description": "For a signed-in customer: whether they may review a published course (they hold it, have done a third of it and have not reviewed it), and their own review if they wrote one, with whether the business shows it yet. The reviews everyone reads come with x.courses.course. Read-only. (Extension tool from Courses 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["courseId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "mayWrite": {
+            "type": "boolean"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "by": {
+                    "type": "string",
+                    "description": "The first name it is shown under"
+                  },
+                  "stars": {
+                    "type": "number"
+                  },
+                  "words": {
+                    "type": ["string", "null"]
+                  },
+                  "shown": {
+                    "type": "boolean",
+                    "description": "Published by the business, so everyone reads it"
+                  }
+                },
+                "required": ["id", "by", "stars", "words", "shown"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["mayWrite", "mine"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "courses"
     },
     {
@@ -9754,7 +11601,7 @@
     },
     {
       "name": "x.equipment.reportFaultAsMember",
-      "description": "Report a problem with a piece of equipment, as a signed-in member: which item (one the business lists for members), what is wrong and how bad (safety_risk, not_working, worn). Do not describe an injury: tell a member of staff. The staff are told at once and look at it; nothing is taken out of use by a member's report. One open report per member per item: reporting the same item again while staff have not closed the first answers with it (alreadyReported). An item that is not listed, or not there, is not found. Your reports and their state are in My reports (my.list of equipment.fault). (Extension tool from Equipment 0.2.0.)",
+      "description": "Report a problem with a piece of equipment, as a signed-in member: which item (one the business lists for members), what is wrong and how bad (safety_risk, not_working, worn). Do not describe an injury: tell a member of staff. The staff are told at once and look at it; nothing is taken out of use by a member's report. One open report per member per item: reporting the same item again while staff have not closed the first answers with it (alreadyReported). An item that is not listed, or not there, is not found. Your reports and their state are in My reports (my.list of equipment.fault). (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -9819,6 +11666,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -10081,6 +11930,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -10159,6 +12010,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -10291,6 +12144,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -10642,7 +12497,7 @@
     },
     {
       "name": "x.programs.classToday",
-      "description": "A class type's sessions on a date (default today, UTC), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId: that one class's), with the classes whose number the week lacks in `missing`; a member, who does not read the timetable, gets every session of the week. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A class type's sessions on a date (default today, the gym's day), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId or classId: that one class's), with the classes whose number the week lacks in `missing`. A member gets the session of each class they booked that day (or of the class or weekly class named), read from its weekly class's session number, and none for a class they did not book. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -10663,6 +12518,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "One weekly class (bookings.series): the session it runs"
+          },
+          "classId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "One dated class (bookings.class): the session its weekly class runs that day"
           }
         },
         "required": ["classTypeId"],
@@ -11035,6 +12896,75 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.keyDateSet",
+      "description": "Keep a date for a person by name (Competition, Holiday), or change the one kept: an online program may start so long before or after it. Staff name the person, and anyone who was waiting for this date to start a program is started at once. A member keeps their own (never naming a person), and only a date one of their programs waits for; the programs that waited start a few seconds later. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": ["name", "date"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "started": {
+            "type": "number",
+            "description": "Programs this person was waiting to start, now started"
+          }
+        },
+        "required": ["id", "started"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levels",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.startsMine",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.levelMove",
       "description": "Move a person up one level on a progression, or down one. A member moves only their own: up one, or back down one to undo their own last move up. A coach moves anyone's up or down one (x.programs.levelSet sets any level). The starting level is the coach's to set: with none set, nobody moves it. Writes a move the coaches see. Returns the position. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
@@ -11109,6 +13039,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -11120,6 +13052,7 @@
         "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.startsMine",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -11200,6 +13133,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -11211,6 +13146,7 @@
         "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.startsMine",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -11526,6 +13462,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -11537,13 +13475,14 @@
         "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.startsMine",
         "x.programs.today"
       ],
       "pack": "programs"
     },
     {
       "name": "x.programs.logRemove",
-      "description": "Take back a set logged by mistake (un-tick it): the set with this number of a session's item and exercise. A member takes back their own; a coach a client's (on a class session, naming them). A set that is not logged changes nothing, so a retried call is safe. The row goes to the Trash, where staff can restore it. For staff the Trash is an extension's delete, so the org's approval policy may hold it for a person: `waiting` counts those. Returns how many rows were taken back. (Extension tool from Programs 0.1.0.)",
+      "description": "Take back a set logged by mistake (un-tick it): the set with this number of a session's item and exercise. A member takes back their own; a coach a client's (on a class session, naming them). A set that is not logged changes nothing, so a retried call is safe. The row goes to the Trash, where staff can restore it. A queued class session runs on several days of its week, each day's class its own set: only one day's is taken back (the date given, else the latest day the set was logged), and another day's is kept. For staff the Trash is an extension's delete, so the org's approval policy may hold it for a person: `waiting` counts those. Returns how many rows were taken back. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",
@@ -11575,6 +13514,11 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Staff: the person. A member is always themselves."
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "A queued class session (weekly): the class's date; left out, the latest day it was logged"
           }
         },
         "required": ["sessionId", "item", "exerciseId", "setNumber"],
@@ -11607,6 +13551,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -11618,6 +13564,7 @@
         "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.startsMine",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -11781,6 +13728,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -11792,6 +13741,7 @@
         "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.startsMine",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -12031,6 +13981,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -12042,6 +13994,7 @@
         "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.startsMine",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -12321,8 +14274,86 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.startsMine",
+      "description": "For the signed-in member: the online programs they have that have not started, each with what it waits for (a date of their own by its name, with the date kept if there is one; another program to be finished) or the day it starts. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "waiting": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "assignmentId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "on": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["own", "finish", "gym"]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "name": {
+                  "description": "The date's name, or the other program's title",
+                  "type": ["string", "null"]
+                },
+                "kept": {
+                  "description": "own: the date kept now, when there is one",
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["assignmentId", "title", "on", "name", "kept"],
+              "additionalProperties": false
+            }
+          },
+          "later": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "assignmentId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startDate": {
+                  "type": "string"
+                }
+              },
+              "required": ["assignmentId", "title", "startDate"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["today", "waiting", "later"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.today",
-      "description": "A person's own sessions on a date (default today, UTC: pass the person's local date); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A person's own sessions on a date (default today, the gym's day); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -12502,8 +14533,166 @@
       "pack": "programs"
     },
     {
+      "name": "x.reviews.links",
+      "description": "The public review sites the business listed in Settings (up to three, each a label and an https address), shown to everyone after they answer, happy or not. Read-only. Empty when the business listed none. (Extension tool from Reviews 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": ["label", "url"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["links"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.list",
+      "description": "The reviews the business shows: only those whose author agreed to show them and a person approved, as approved. Newest first, at most 50 a page; `about` narrows to one subject (a class type, a service). Each has its rating, words, the name its author chose, what it is about and its date, and nothing else. Read-only. (Extension tool from Reviews 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "about": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": ["number", "null"]
+                },
+                "words": {
+                  "type": ["string", "null"]
+                },
+                "shownName": {
+                  "type": ["string", "null"]
+                },
+                "about": {
+                  "type": ["string", "null"]
+                },
+                "date": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "rating", "words", "shownName", "about", "date"],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["reviews", "nextCursor"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.withdraw",
+      "description": "Withdraws one of your own reviews: it stops being shown at once and cannot be shown again. For the signed-in customer who wrote it. It cannot be undone. (Extension tool from Reviews 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "reviewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["reviewId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "reviewId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": ["reviewId", "state"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.reviews.links",
+        "x.reviews.list"
+      ],
+      "pack": "reviews"
+    },
+    {
       "name": "x.shop.deliveryOptions",
-      "description": "The ways an online order can reach its buyer, for a checkout's choice: each active post option (its price, free over an amount, the countries it posts to) and each collect option (where to collect). Take it now is for buying at the gym, not here. Prices are in the major unit of `currency`, shown as set: order.quote prices the order with the option chosen, and the host refuses an option that is off or does not post to the address. Read-only. (Extension tool from Shop 0.1.0.)",
+      "description": "The ways an online order can reach its buyer, for a checkout's choice: each active post option (its price, free over an amount, the countries it posts to) and each collect option (where to collect). An option with no price yet is not offered. Take it now is for buying at the gym, not here. Prices are in the major unit of `currency`, shown as set: order.quote prices the order with the option chosen, and the host refuses an option that is off or does not post to the address. Read-only. (Extension tool from Shop 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -13223,6 +15412,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",

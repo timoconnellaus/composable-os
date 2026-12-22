@@ -3,8 +3,10 @@
 // answers them all, by host (`<service>.fake.aws`, `registry.fake.aws`, `source.fake.aws`): the
 // engine's endpoint option points each service at it. What a command does on the box is the test's:
 // `box` is given the script's text and answers as the box would. Nothing here checks a signature.
+
 import { PACKED_RESULT_LINE } from "../aws/box.ts";
 import { RESULT_LINE } from "../aws/ssm.ts";
+import { sha256Hex } from "../hash.ts";
 
 export interface FakeBoxAnswer {
   stdout?: string;
@@ -88,11 +90,6 @@ const json = (body: unknown, status = 200) =>
   });
 const awsError = (type: string, status = 400, message = "") =>
   json({ __type: type, message }, status);
-
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
-  return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 async function sha256Base64(bytes: Uint8Array): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));

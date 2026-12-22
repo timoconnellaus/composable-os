@@ -10,8 +10,10 @@ import {
   holdsPermission,
   loadStaffRights,
   loadSupportGrant,
+  productHasBuild,
   resolveActingUser,
   SUPPORT_EMAIL_DOMAIN,
+  setupGate,
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
 import { createServerFn } from "@tanstack/react-start";
@@ -34,6 +36,7 @@ export const getSession = createServerFn({ method: "GET" }).handler(async ({ con
   // page that showed the full shell anyway would have every call it made refused by the host.
   const rights = user ? await loadStaffRights(db.query, user.id) : null;
   const packRole = rights?.packRole ?? null;
+  const setup = user?.role === "admin" ? await setupFor(db) : { open: false, screen: false };
   return {
     principal,
     user: user ? { id: user.id, role: user.role } : null,
@@ -45,12 +48,19 @@ export const getSession = createServerFn({ method: "GET" }).handler(async ({ con
       user && rights && !packRole
         ? NAV_PERMISSIONS.filter((p) => holdsPermission(user, rights.grants, p))
         : [],
+    // Build (ADR 1090) is for the owner and admins of a business whose product has it (ADR 1420):
+    // the frame draws its Build link from this, and `/build` is not found without it. Decided
+    // here, by the host; the `build.*` operations refuse the same.
+    build: user?.role === "admin" && !packRole && productHasBuild(),
     // A support session (ADR 0212): the app shows a banner with when access ends.
     support: user ? await supportSession(db, user) : null,
     signOutUrl: provider.signOutUrl,
     identityProvider: provider.kind,
-    // The first-run setup wizard (ADR 0167) opens for admins until it is completed or skipped.
-    setupOpen: user?.role === "admin" ? await setupOpen() : false,
+    // Setup (ADR 0167) opens for admins until it is completed or skipped; a product with a setup
+    // screen of its own (the gym's) also while something it requires is not chosen.
+    setupOpen: setup.open,
+    // That screen takes the whole page, without the menu (routes/_app.tsx).
+    setupScreen: setup.screen,
   };
 });
 
@@ -72,17 +82,12 @@ async function supportSession(
   return { staffEmail: grant.staff_email, expiresAt: grant.expires_at };
 }
 
-async function setupOpen(): Promise<boolean> {
+async function setupFor(db: CrmDb): Promise<{ open: boolean; screen: boolean }> {
   try {
-    const row = await requestEnv()
-      .DB.query.selectFrom("core_setup")
-      .select("status")
-      .where("id", "=", 1)
-      .executeTakeFirst();
-    return row?.status === "pending" || row?.status === "in_progress";
+    return await setupGate({ db: db.query });
   } catch {
     // Before migration 0161 there is no wizard.
-    return false;
+    return { open: false, screen: false };
   }
 }
 

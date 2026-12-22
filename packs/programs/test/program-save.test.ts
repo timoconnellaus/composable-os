@@ -27,11 +27,11 @@ describe("a program as data", () => {
     const [monday, thursday] = layout.weeks[0]?.sessions ?? [];
     expect([monday?.day, thursday?.name]).toEqual([undefined, "Thursday"]);
     expect(monday?.warmup).toEqual({
-      text: "Wrists, shoulders and a light forward fold\n- Wrist circles",
-      exercises: [{ exercise: idOf("Scap push ups"), sets: [{ kind: "reps", reps: 10 }] }],
+      text: "Hips, ankles and five easy squats\n- Ankle circles",
+      exercises: [{ exercise: idOf("Leg swings"), sets: [{ kind: "reps", reps: 10 }] }],
     });
     const [a, b] = monday?.blocks ?? [];
-    expect(a).toMatchObject({ label: "A", rounds: 4, roundsText: "Approx 4-7 rounds" });
+    expect(a).toMatchObject({ label: "A", rounds: 4, roundsText: "About 3-5 rounds" });
     const a1 = a?.items[0];
     if (a1?.kind !== "levels") throw new Error("A1 has levels");
     expect(a1.levels.map((l) => [l.level, l.mode])).toEqual([
@@ -42,13 +42,13 @@ describe("a program as data", () => {
     // A name matched case aside; the coach's words kept beside the numbers.
     const one = a1.levels[0];
     if (one?.mode !== "together") throw new Error("level 1 is two together");
-    expect(one.exercises.map((p) => p.exercise)).toEqual([idOf("L sit"), idOf("Planche lean")]);
-    expect(one.exercises[0]?.note).toBe("8-12 sec, legs as straight as possible");
+    expect(one.exercises.map((p) => p.exercise)).toEqual([idOf("Wall sit"), idOf("Calf raise")]);
+    expect(one.exercises[0]?.note).toBe("20-30 sec, knees soft");
     expect(one.exercises[1]?.sets[0]).toEqual({ kind: "hold", seconds: 5, holds: 3 });
     // Notes are the coaches' unless marked for members.
     expect(a1.notes).toEqual([
-      { text: "L sit to planche", members: true },
-      { text: "if this is too hard they can do L-sit walk ups" },
+      { text: "Squat to lunge", members: true },
+      { text: "swap to step-ups when the split squat hurts a knee" },
       { text: "Breathe out on the press", members: true },
     ]);
     expect(a?.items[1]).toEqual({
@@ -56,11 +56,11 @@ describe("a program as data", () => {
       label: "A2",
       exercises: [
         {
-          exercise: idOf("Ring rows"),
-          sets: Array(4).fill({ kind: "reps", reps: 5, tempo: "5050", rpe: 7 }),
+          exercise: idOf("Goblet squat"),
+          sets: Array(4).fill({ kind: "reps", reps: 5, tempo: "4040", rpe: 7 }),
         },
       ],
-      notes: [{ text: "elevate the feet to make it harder" }],
+      notes: [{ text: "hold a heavier bell to make it harder" }],
     });
     // Labels as written, and an item with five levels and an exercise for everyone beside them.
     expect(b?.items.map((i) => i.label)).toEqual(["B1", "B3", "B4"]);
@@ -78,7 +78,7 @@ describe("a program as data", () => {
       if (Array.isArray(value)) value.forEach(walk);
       else if (value && typeof value === "object") {
         const o = value as Record<string, unknown>;
-        // A level of two or three says its mode when read back.
+        // A level of more than one says its mode when read back.
         if (typeof o.level === "number" && Array.isArray(o.exercises) && o.exercises.length > 1) {
           o.mode = o.mode ?? "together";
         }
@@ -96,31 +96,77 @@ describe("a program as data", () => {
     expect(layoutOf(back, bank).layout).toEqual(layout);
   });
 
+  it("keeps a target as the coach wrote it, saved and read back, and five exercises in a level", () => {
+    const data = copy(PROGRAM) as ProgramData;
+    const block = data.weeks[0]?.sessions[0]?.blocks[0];
+    if (!block) throw new Error("the first block");
+    const names = ["Calf raise", "Split squats", "Step-ups", "Box jump", "Reverse lunge"];
+    block.items = [
+      {
+        label: "A1",
+        exercises: [
+          {
+            exercise: "Hollow hold",
+            sets: [{ kind: "time", seconds: 60 }],
+            rx: "45 sec easy, then 4 x 6 sec hard",
+          },
+        ],
+        levels: [
+          {
+            level: 1,
+            mode: "alternatives",
+            exercises: names.map((exercise, i) => ({
+              exercise,
+              sets: [{ kind: "reps" as const, reps: 3 }],
+              // Empty is a target too: nothing shown at this choice.
+              ...(i === 0 ? { rx: "2+1" } : i === 1 ? { rx: "" } : {}),
+            })),
+          },
+        ],
+      },
+    ];
+    const { layout, problems } = layoutOf(data, bank);
+    expect(problems).toEqual([]);
+    const item = layout.weeks[0]?.sessions[0]?.blocks[0]?.items[0];
+    if (item?.kind !== "levels") throw new Error("A1 has levels");
+    expect(item.exercises?.[0]?.rx).toBe("45 sec easy, then 4 x 6 sec hard");
+    const level = item.levels[0];
+    if (level?.mode !== "alternatives") throw new Error("alternatives");
+    expect(level.exercises.map((e) => e.rx)).toEqual(["2+1", "", undefined, undefined, undefined]);
+    // Read, then saved as read: nothing is dropped.
+    const back = dataOf(data, layout);
+    expect(layoutOf(back, bank).layout).toEqual(layout);
+    // A sixth is refused, with where it is.
+    const first = block.items[0]?.levels?.[0];
+    first?.exercises.push({ exercise: "Leg swings", sets: [{ kind: "reps", reps: 3 }] });
+    expect(layoutOf(data, bank).problems.length).toBeGreaterThan(0);
+  });
+
   it("names every problem with where it is, and guesses nothing", () => {
     const data = copy(PROGRAM) as ProgramData;
     const monday = data.weeks[0]?.sessions[0];
     if (!monday) throw new Error("Monday");
     const a1 = monday.blocks[0]?.items[0];
     if (!a1?.levels?.[1]) throw new Error("A1 level 3");
-    a1.levels[1].exercises[1] = { exercise: "Wrist circles", sets: [{ kind: "reps", reps: 10 }] };
+    a1.levels[1].exercises[1] = { exercise: "Ankle circles", sets: [{ kind: "reps", reps: 10 }] };
     // Two levels numbered 3: the layout schema's rule.
     a1.levels.push({
       level: 3,
-      exercises: [{ exercise: "Muscle up", sets: [{ kind: "reps", reps: 1 }] }],
+      exercises: [{ exercise: "Pistol squat", sets: [{ kind: "reps", reps: 1 }] }],
     });
     monday.blocks[1]?.items.push({ label: "B5" });
-    const twice = [...bank, { id: "rec_dup", name: "Ring Rows", measure: "reps" }];
+    const twice = [...bank, { id: "rec_dup", name: "Goblet Squat", measure: "reps" }];
     const { problems } = layoutOf(data, twice);
     expect(problems).toEqual(
       expect.arrayContaining([
         {
           path: "weeks.0.sessions.0.blocks.0.items.0.levels.1.exercises.1.exercise",
           message:
-            'no exercise in the bank is called "Wrist circles": add it to the bank first, or use the bank\'s name for it',
+            'no exercise in the bank is called "Ankle circles": add it to the bank first, or use the bank\'s name for it',
         },
         {
           path: "weeks.0.sessions.0.blocks.0.items.1.exercises.0.exercise",
-          message: '2 exercises in the bank are called "Ring rows": name it by its id',
+          message: '2 exercises in the bank are called "Goblet squat": name it by its id',
         },
         {
           path: "weeks.0.sessions.0.blocks.1.items.3",
@@ -166,7 +212,7 @@ describe("the tools on the test host", () => {
       publishedVersion: number | null;
     }>("programGet", { programId: out.programId });
     expect(read.program.title).toBe("Strength block");
-    expect(read.program.weeks[0]?.sessions[0]?.blocks[0]?.roundsText).toBe("Approx 4-7 rounds");
+    expect(read.program.weeks[0]?.sessions[0]?.blocks[0]?.roundsText).toBe("About 3-5 rounds");
     expect(read.exercises).toContainEqual({ id: idOf("Dragon flag"), name: "Dragon flag" });
     expect(read.publishedVersion).toBeNull();
     // Changed and saved with its id: the same program.
@@ -215,19 +261,17 @@ describe("the tools on the test host", () => {
     const bad = copy(PROGRAM);
     const b1 = bad.weeks[0]?.sessions[0]?.blocks[1]?.items[0]?.exercises?.[0];
     if (!b1) throw new Error("B1");
-    b1.exercise = "Ring push-up variations";
+    b1.exercise = "Lunge variations";
     const dry = await h.runTool<Out>("programSave", { program: bad, dryRun: true });
     expect(dry.outcome).toBe("invalid");
     expect(dry.problems).toEqual([
       {
         path: "weeks.0.sessions.0.blocks.1.items.0.exercises.0.exercise",
         message:
-          'no exercise in the bank is called "Ring push-up variations": add it to the bank first, or use the bank\'s name for it',
+          'no exercise in the bank is called "Lunge variations": add it to the bank first, or use the bank\'s name for it',
       },
     ]);
-    await expect(h.runTool("programSave", { program: bad })).rejects.toThrow(
-      /Ring push-up variations/,
-    );
+    await expect(h.runTool("programSave", { program: bad })).rejects.toThrow(/Lunge variations/);
     expect([...(h.records.get("programs.program")?.values() ?? [])]).toHaveLength(0);
     await expect(
       h.runTool("programSave", { program: PROGRAM, key: "k", programId: "rec_x" }),

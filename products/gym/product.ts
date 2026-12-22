@@ -39,6 +39,17 @@ export const gym = defineProduct({
   // Its staff app's theme, web and phone (design/README.md, A product's theme): the navy frame,
   // the lime main action, round buttons and the bold capital headings.
   theme: "Gym",
+  // The gym's words for what the packs name generally (stage 78 step 10, ADR 1400): a label or a
+  // message that says `{term:customer}` reads "member" in every gym. The menu's labels below are
+  // the gym's words already.
+  glossary: {
+    business: { one: "gym", other: "gyms" },
+    customer: { one: "member", other: "members" },
+    staffmember: { one: "coach", other: "coaches" },
+  },
+  // A gym does not design its own app (ADR 1420): no Build link, page or builder. Saved views and
+  // dashboards stay, made on their own screens.
+  build: false,
   // The first client's packs: what is built for it is the gym product (ADR 1002). Signage (stage
   // 83 step 5) is its screens on the wall.
   packs: [
@@ -47,9 +58,13 @@ export const gym = defineProduct({
     "courses",
     "dailychecks",
     "equipment",
+    // Review comments on the running app (stage 105): its tools run on local development and
+    // staging only, so a live gym never uses it.
+    "feedback",
     "forms",
     "knowledge",
     "memberships",
+    "pipelines",
     "programs",
     "rostering",
     "shop",
@@ -99,7 +114,12 @@ export const gym = defineProduct({
         key: "equipment",
         label: "Equipment",
         icon: "wrench",
-        holds: [{ list: "equipment.item", label: "Equipment" }, { list: "equipment.fault" }],
+        holds: [
+          { list: "equipment.item", label: "Equipment" },
+          { list: "equipment.fault" },
+          { list: "equipment.maintenance" },
+          { list: "equipment.plan" },
+        ],
       },
       {
         key: "programs",
@@ -107,8 +127,15 @@ export const gym = defineProduct({
         icon: "dumbbell",
         holds: [
           { screen: "programs/builder" },
+          // The classes' programs along the weeks, and the blocks and sessions saved to add to
+          // any program (stage 100).
+          { screen: "programs/plan" },
+          { screen: "programs/library" },
           { screen: "programs/bank" },
-          { list: "programs.assignment", label: "Who has what" },
+          // A coach's clients and each one's program (stage 101), where "Who has what" was.
+          { screen: "programs/clients" },
+          // The gym's online programs: when people start and who is on each (stage 101).
+          { screen: "programs/online" },
           // Until the Progressions library is drawn and agreed (stage 93 step 2), its list.
           { list: "programs.progression", label: "Progressions" },
         ],
@@ -119,6 +146,8 @@ export const gym = defineProduct({
         icon: "users",
         holds: [
           { core: "people", label: "Everyone" },
+          { screen: "pipelines/board" },
+          { screen: "pipelines/campaigns" },
           { screen: "memberships/queue" },
           { list: "memberships.membership" },
           { list: "memberships.pass" },
@@ -216,7 +245,8 @@ export const gym = defineProduct({
         label: "People",
         icon: "users-round",
         holds: [
-          { label: "To review", parts: [{ core: "suggestedContacts" }, { core: "duplicates" }] },
+          // Suggested contacts is left out (`without`): its tab was "To review" with Duplicates.
+          { core: "duplicates" },
           { core: "activity", label: "Recent activity" },
         ],
       },
@@ -272,10 +302,15 @@ export const gym = defineProduct({
     ],
     across: ["people", "payments", "reports", "settings"],
     absorbs: { bookings: "timetable" },
+    // What a gym does not have (ADR 1440): Suggested contacts, the companies a business emails
+    // with, grouped by their domain and read from a connected mailbox. A gym's people are its
+    // members, and no mailbox connection ships (ADR 1310 decision 29).
+    without: ["suggestedContacts"],
     settings: {
       classes: {
         packs: ["bookings"],
         lists: [
+          "bookings.stream",
           "bookings.classtype",
           "bookings.room",
           "bookings.staffmember",
@@ -303,12 +338,30 @@ export const gym = defineProduct({
       // Phases and saved warm-ups are kept in the class program builder (ADR 1300).
       "programs.phase",
       "programs.warmup",
+      // The library has its own screen (stage 100).
+      "programs.libraryitem",
+      // Clients has its own screen, which reads who is on what (stage 101).
+      "programs.client",
+      "programs.assignment",
+      // A date kept for a person is set where it is used: the Online screen.
+      "programs.keydate",
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",
+      // Pipelines, their steps and the sources people arrive from are set up on the pipeline
+      // pages (stage 103), never as bare lists.
+      "pipelines.pipeline",
+      "pipelines.step",
+      "pipelines.source",
+      // What moves a card and the pipelines to start from are kept on those pages too.
+      "pipelines.move",
+      "pipelines.template",
       // Team settings is the trades' page for Rostering's settings and duties; a gym sets them on
       // Settings, under Team.
       "rostering/settings",
+      // Hours is for a business whose people work the same hours every week (ADR 1389); a gym
+      // fills shifts on the Roster.
+      "rostering/hours",
     ],
     // A member's page (ADR 1000, U26): what they hold and what needs sorting, what they are booked
     // into (classes, appointments, event tickets), their training (programs, sessions, courses and
@@ -333,6 +386,34 @@ export const gym = defineProduct({
       ],
     },
   },
+  // A gym's own words for what packs name neutrally (ADR 0980 decision 5), by `<pack>.<key>`.
+  words: {
+    "pipelines.offersQuestion": "Want free trials and offers by text?",
+    "pipelines.termsCount": "Accepting the terms for a free trial or a membership counts as a yes.",
+    "pipelines.endingHint": "Joined, Not now",
+  },
   // The set-up records every gym starts with (stage 91): its demo files under them.
   setup,
+  // The gym's time zone is chosen before setup closes (the owner, 2026-12-22): classes, programs
+  // and the screens on the wall count the gym's day in it.
+  // Its name too: the screen marks it required, and the host holds it to that.
+  setupRequires: ["timezone", "name"],
+  // Setup is one screen (the owner, 2026-12-22): the gym's name, time zone, country and currency,
+  // then Today with what a new gym usually does next. None of it is required: some gyms run no
+  // classes.
+  setupScreen: {
+    title: "Your gym",
+    nameLabel: "Gym name",
+    nameMissing: "Enter the gym's name",
+    getStarted: [
+      { key: "class", label: "Add a class", in: "Classes", opens: { list: "bookings.series" } },
+      {
+        key: "plan",
+        label: "Add a membership plan",
+        in: "Members",
+        opens: { list: "memberships.plan" },
+      },
+      { key: "members", label: "Import members", in: "Members", opens: { import: "person" } },
+    ],
+  },
 });

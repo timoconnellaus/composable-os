@@ -5,5 +5,7 @@
 //
 // - `inbox:read`: the Inbox in the nav, and its pages.
 // - `inbox:work`: the inbox's controls (take, assign, file, notes, the reply box, saved replies).
-export const NAV_PERMISSIONS = ["inbox:read", "inbox:work"] as const;
+// - `texts:read`: the Inbox's Texts (a person's texts, stage 98, ADR 1320).
+// - `texts:send`: the box under a person's texts, and saved messages.
+export const NAV_PERMISSIONS = ["inbox:read", "inbox:work", "texts:read", "texts:send"] as const;
 export type NavPermission = (typeof NAV_PERMISSIONS)[number];

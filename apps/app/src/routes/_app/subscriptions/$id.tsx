@@ -21,7 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -523,7 +523,7 @@ function CancelDialog({
   return (
     <Dialog open={when !== null} onOpenChange={(open) => !open && onDone()}>
       <DialogContent>
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
+        <Form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>{when === "now" ? "End it now?" : "Cancel at period end?"}</DialogTitle>
             <DialogDescription>
@@ -532,13 +532,12 @@ function CancelDialog({
                 : `Nothing more is charged; what it gives lasts until ${formatDateTime(s.currentPeriodEnd)}. It can be kept going until then.`}
             </DialogDescription>
           </DialogHeader>
-          <Field className="grid gap-2">
+          <Field need="required" missing="Add a reason" className="grid gap-2">
             <FieldLabel htmlFor="subscription-cancel-reason">Reason</FieldLabel>
             <Input
               id="subscription-cancel-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              required
               maxLength={500}
             />
           </Field>
@@ -547,11 +546,11 @@ function CancelDialog({
             <Button type="button" variant="outline" onClick={onDone}>
               Keep it
             </Button>
-            <Button type="submit" disabled={pending || !reason.trim()}>
+            <Button type="submit" disabled={pending}>
               {when === "now" ? "End now" : "Cancel at period end"}
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );
@@ -596,7 +595,7 @@ function ChangePlanDialog({
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onDone()}>
       <DialogContent>
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
+        <Form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Change plan?</DialogTitle>
             <DialogDescription>
@@ -605,9 +604,9 @@ function ChangePlanDialog({
               period ends, with nothing refunded.
             </DialogDescription>
           </DialogHeader>
-          <Field className="grid gap-2">
+          <Field need="required" missing="Choose a plan" className="grid gap-2">
             <FieldLabel htmlFor="subscription-change-plan">New plan</FieldLabel>
-            <Select value={planId} onValueChange={setPlanId} required>
+            <Select value={planId} onValueChange={setPlanId}>
               <SelectTrigger id="subscription-change-plan" className="w-full">
                 <SelectValue placeholder="Choose a plan" />
               </SelectTrigger>
@@ -620,13 +619,12 @@ function ChangePlanDialog({
               </SelectContent>
             </Select>
           </Field>
-          <Field className="grid gap-2">
+          <Field need="required" missing="Add a reason" className="grid gap-2">
             <FieldLabel htmlFor="subscription-change-reason">Reason</FieldLabel>
             <Input
               id="subscription-change-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              required
               maxLength={500}
             />
           </Field>
@@ -635,11 +633,11 @@ function ChangePlanDialog({
             <Button type="button" variant="outline" onClick={onDone}>
               Keep this plan
             </Button>
-            <Button type="submit" disabled={change.isPending || !planId || !reason.trim()}>
+            <Button type="submit" disabled={change.isPending}>
               Change plan
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );
@@ -681,7 +679,7 @@ function PauseDialog({
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onDone()}>
       <DialogContent>
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
+        <Form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Pause this subscription?</DialogTitle>
             <DialogDescription>
@@ -690,8 +688,8 @@ function PauseDialog({
               one. The plan sets the shortest and longest pause.
             </DialogDescription>
           </DialogHeader>
-          <Field className="grid gap-2">
-            <FieldLabel htmlFor="subscription-pause-from">From (empty: now)</FieldLabel>
+          <Field need="optional" className="grid gap-2">
+            <FieldLabel htmlFor="subscription-pause-from">From (now, if left empty)</FieldLabel>
             <Input
               id="subscription-pause-from"
               type="date"
@@ -699,23 +697,21 @@ function PauseDialog({
               onChange={(e) => setFrom(e.target.value)}
             />
           </Field>
-          <Field className="grid gap-2">
+          <Field need="required" missing="Add the date the pause ends" className="grid gap-2">
             <FieldLabel htmlFor="subscription-pause-until">Until</FieldLabel>
             <Input
               id="subscription-pause-until"
               type="date"
               value={until}
               onChange={(e) => setUntil(e.target.value)}
-              required
             />
           </Field>
-          <Field className="grid gap-2">
+          <Field need="required" missing="Add a reason" className="grid gap-2">
             <FieldLabel htmlFor="subscription-pause-reason">Reason</FieldLabel>
             <Input
               id="subscription-pause-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              required
               maxLength={500}
             />
           </Field>
@@ -724,11 +720,11 @@ function PauseDialog({
             <Button type="button" variant="outline" onClick={onDone}>
               Keep it running
             </Button>
-            <Button type="submit" disabled={pause.isPending || !until || !reason.trim()}>
+            <Button type="submit" disabled={pause.isPending}>
               Pause
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

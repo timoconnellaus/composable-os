@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -81,11 +81,11 @@ export function ConfirmEmailDialog({ open, onClose }: { open: boolean; onClose: 
           <FieldError>A code cannot be sent yet: {status.signInMail.problem}.</FieldError>
         )}
         {sent ? (
-          <form className="grid gap-3" onSubmit={check} aria-label="Enter the confirmation code">
+          <Form className="grid gap-3" onSubmit={check} aria-label="Enter the confirmation code">
             <p className="text-sm text-muted-foreground">
               A six-digit code is on its way to {sent}. It works for five minutes.
             </p>
-            <Field className="grid gap-1.5">
+            <Field need="required" missing="Enter the six-digit code" className="grid gap-1.5">
               <FieldLabel htmlFor="confirm-code">Code</FieldLabel>
               <Input
                 id="confirm-code"
@@ -93,7 +93,6 @@ export function ConfirmEmailDialog({ open, onClose }: { open: boolean; onClose: 
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 pattern="[0-9]{6}"
-                required
               />
             </Field>
             {error && <FieldError>{error}</FieldError>}
@@ -105,7 +104,7 @@ export function ConfirmEmailDialog({ open, onClose }: { open: boolean; onClose: 
                 Confirm
               </Button>
             </DialogFooter>
-          </form>
+          </Form>
         ) : (
           <>
             {error && <FieldError>{error}</FieldError>}

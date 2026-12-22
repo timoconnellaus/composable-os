@@ -16,6 +16,7 @@ import {
   formatMinuteOfDay,
   formatMinutes,
   formatMonth,
+  missingWords,
   momentAt,
   plural,
   sameWallClock,
@@ -206,5 +207,34 @@ describe("counts", () => {
     expect(plural(2, "record")).toBe("2 records");
     expect(plural(0, "setting")).toBe("0 settings");
     expect(plural(3, "row stays", "rows stay")).toBe("3 rows stay");
+  });
+});
+
+describe("a missed field's words", () => {
+  it("are made from the label, in plain words for what to do", () => {
+    expect(missingWords("Mobile number")).toBe("Add a mobile number");
+    expect(missingWords("First name")).toBe("Add a first name");
+    expect(missingWords("Email")).toBe("Add an email");
+    expect(missingWords("Address")).toBe("Add an address");
+    expect(missingWords("Hourly rate")).toBe("Add an hourly rate");
+    expect(missingWords("Unit")).toBe("Add a unit");
+    expect(missingWords("Class", "choose")).toBe("Choose a class");
+    expect(missingWords("Status", "choose")).toBe("Choose a status");
+    expect(missingWords("Owner", "choose")).toBe("Choose an owner");
+  });
+
+  it("keep an acronym's capitals, and give more than one thing no article", () => {
+    expect(missingWords("ABN")).toBe("Add an ABN");
+    expect(missingWords("URL")).toBe("Add a URL");
+    expect(missingWords("Notes")).toBe("Add notes");
+    expect(missingWords("Days and times", "choose")).toBe("Choose days and times");
+  });
+
+  it("answer a question or a long label, and never come out empty", () => {
+    expect(missingWords("What brings you in?")).toBe("Answer this question");
+    expect(missingWords("The best time of day to call you")).toBe("Answer this question");
+    expect(missingWords("Title *")).toBe("Add a title");
+    expect(missingWords("  ")).toBe("Fill this in");
+    expect(missingWords("", "choose")).toBe("Choose one");
   });
 });

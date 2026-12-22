@@ -9,11 +9,10 @@
 // (a reverse). The commit it installs over is read where it is applied (the copy's, or live's at
 // Publish), never kept: a publish refreshes and replays on a fresh copy before live, so what it
 // installs over is known there.
-import type { CrmDb } from "@composable-os/db";
+import { type CrmDb, jsonColumnOr } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import type { SchemaChange } from "../extensions/reconciler.ts";
 import type { BuildUndo } from "../operation.ts";
-import { parseJson } from "./draft.ts";
 
 /** What an `extension` change installs, or (a reverse) disables. */
 export type ExtensionChangeInput =
@@ -29,7 +28,7 @@ export interface InstalledExtension {
 
 /** The change's input, or null when it is not one. */
 export function extensionChangeInput(input: unknown): ExtensionChangeInput | null {
-  const value = (typeof input === "string" ? parseJson(input, null) : input) as Record<
+  const value = (typeof input === "string" ? jsonColumnOr(input, null) : input) as Record<
     string,
     unknown
   > | null;

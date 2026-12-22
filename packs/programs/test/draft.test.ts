@@ -5,20 +5,20 @@ import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import { draftLayout, pickExercises, readBrief } from "../draft.ts";
 import programs from "../index.ts";
-import { LAYOUT_SCHEMA, type Layout } from "../layout.ts";
+import { classProblems, LAYOUT_SCHEMA, type Layout } from "../layout.ts";
 import { BANK } from "./program.ts";
 
 const bank = BANK.map((e) => ({ ...e }));
 
 describe("drafting", () => {
   it("reads a brief, picks only bank exercises, and lays out every week", () => {
-    const plan = readBrief("12 weeks of planche and pike work, 3 sessions a week");
+    const plan = readBrief("12 weeks of squat and lunge work, 3 sessions a week");
     expect(plan).toMatchObject({ weeks: 12, sessionsPerWeek: 3 });
     const chosen = pickExercises(bank, plan.focus);
     expect(chosen.map((e) => e.name).slice(0, 3)).toEqual([
-      "Pike push throughs",
-      "Planche lean",
-      "Straddle planche",
+      "Goblet squat",
+      "Pistol squat",
+      "Reverse lunge",
     ]);
     const layout = draftLayout(plan, chosen);
     expect(layout.weeks).toHaveLength(12);
@@ -36,14 +36,14 @@ describe("the draft tool on the test host", () => {
     const h = createTestHost(programs, {
       validate: { knownObjects: ["bookings.classtype"] },
       records: { "programs.exercise": bank.map((e) => ({ ...e })) },
-      ai: { extract: async () => ({ weeks: 6, sessionsPerWeek: 2, focus: "planche" }) },
+      ai: { extract: async () => ({ weeks: 6, sessionsPerWeek: 2, focus: "squat" }) },
     });
     const out = await h.runTool<{
       programId: string;
       weeks: number;
       sessions: number;
       published: boolean;
-    }>("draft", { brief: "Something for planche" });
+    }>("draft", { brief: "Something for squats" });
     expect(out).toMatchObject({ weeks: 6, sessions: 12, published: false });
     const program = h.records.get("programs.program")?.get(out.programId) as unknown as {
       layout: Layout;
@@ -51,5 +51,28 @@ describe("the draft tool on the test host", () => {
     };
     expect(program.publishedVersion).toBeUndefined();
     expect(h.calls.map((c) => c.operation)).not.toContain("record.publish");
+  });
+});
+
+describe("a class program drafted (issue #907)", () => {
+  it("has numbered sessions with no weekday, which a class program may not hold", async () => {
+    const h = createTestHost(programs, {
+      validate: { knownObjects: ["bookings.classtype"] },
+      records: { "programs.exercise": bank.map((e) => ({ ...e })) },
+      ai: { extract: async () => ({ weeks: 4, sessionsPerWeek: 3, focus: "planche" }) },
+    });
+    const out = await h.runTool<{ programId: string }>("draft", {
+      brief: "Planche for the class",
+      kind: "class",
+    });
+    const program = h.records.get("programs.program")?.get(out.programId) as unknown as {
+      layout: Layout;
+    };
+    expect(program.layout.weeks[0]?.sessions.map((s) => s.day)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(classProblems(program.layout)).toEqual([]);
   });
 });

@@ -12,10 +12,12 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
-| `programs:assign` | [assign](/packs/programs/tools/#assign) |   |   | `programs.staffmember` |   |
+| `programs:assign` | [assign](/packs/programs/tools/#assign), [classNext](/packs/programs/tools/#classnext), [classRefresh](/packs/programs/tools/#classrefresh), [classUnqueue](/packs/programs/tools/#classunqueue) |   |   | `programs.staffmember` |   |
 | `programs:coach` | [today](/packs/programs/tools/#today), [sessionGet](/packs/programs/tools/#sessionget), [logAdd](/packs/programs/tools/#logadd), [logRemove](/packs/programs/tools/#logremove), [logUpdate](/packs/programs/tools/#logupdate), [sessionComplete](/packs/programs/tools/#sessioncomplete), [history](/packs/programs/tools/#history), [progress](/packs/programs/tools/#progress), [standing](/packs/programs/tools/#standing), [bankUsage](/packs/programs/tools/#bankusage), [levelSet](/packs/programs/tools/#levelset), [levelMove](/packs/programs/tools/#levelmove), [levels](/packs/programs/tools/#levels), [levelCounts](/packs/programs/tools/#levelcounts), [levelPick](/packs/programs/tools/#levelpick) |   |   | `programs.staffmember` |   |
 | `programs:bank` | [exercisesUpsert](/packs/programs/tools/#exercisesupsert), [progressionWrite](/packs/programs/tools/#progressionwrite) |   |   | `programs.staffmember` |   |
 | `programs:screen` | [screenClass](/packs/programs/tools/#screenclass) |   |   |   |   |
+| `programs:clients` | [clients](/packs/programs/tools/#clients), [clientProgram](/packs/programs/tools/#clientprogram), [clientRefresh](/packs/programs/tools/#clientrefresh), [clientUndo](/packs/programs/tools/#clientundo), [clientDid](/packs/programs/tools/#clientdid) |   |   |   |   |
+| `programs:online` | [onlineList](/packs/programs/tools/#onlinelist), [onlineStartWaiting](/packs/programs/tools/#onlinestartwaiting), [keyDateSet](/packs/programs/tools/#keydateset) |   |   |   |   |
 
 ## Roles
 

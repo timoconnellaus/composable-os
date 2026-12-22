@@ -1,25 +1,35 @@
-// Week by person (stage 96 step 3): the working week, Monday to Friday, one row a person on the
-// roster's crew places, each day their visits in time order; on a phone, one day at a time, chosen
-// above. The page is generated from the design (week-view.tsx).
+// The week by crew (stage 96 step 3; by crew since stage 104 step 7, ADR 1381): the working week,
+// Monday to Friday, one row a crew (the people who usually go out together) and one a person on no
+// crew, each day their visits in time order; on a phone, one day at a time, chosen above. The page
+// is generated from the design (week-view.tsx).
 //
 // Who goes where is the roster's: each visit is its crew's places on it (shifts of jobs.assignment,
 // ADR 0621), read through Rostering's week. A visit pressed opens beside the week, with its time,
 // crew and customer, and Move a visit from there. A visit with a time agreed and nobody on it yet is
-// given its crew here: the page says which visit, and a person pressed goes on it (assignCrew).
+// given its crew here: the page says which visit, and a row pressed puts its people on it
+// (assignCrew, each person). A visit booked for a whole day says "All day", and which day of its
+// booking it is ("day 2 of 5"); one bar across those days needs a bar in the shared week grid, which
+// is not drawn yet.
 // The client's phone, the visit's history and someone off sick (the Move sheet's) are not drawn.
 
 import { addDays, formatClockRange, formatDay, plural, weekOf } from "@composable-os/client";
 import {
+  type CrewRow,
+  crewPeople,
+  crewsOf,
+  crewsOfWeek,
   type DayVisit,
+  dayBars,
   type JobsHooks,
   type Run,
   runsOfDay,
   type ScheduleShift,
   visitAt,
+  visitIsDone,
   visitOf,
 } from "@composable-os/pack-jobs/client";
 import { type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FieldError } from "../ui-field/field.tsx";
 import { type Moved, MoveVisit, type MovingVisit } from "./move.tsx";
 import { WeekByPersonView } from "./week-view.tsx";
@@ -28,7 +38,9 @@ type Hooks = Pick<RosteringHooks, "useMe" | "useWeek">;
 type Jobs = Pick<
   JobsHooks,
   "useVisits" | "useMoveVisit" | "useJobSummary" | "useAssignCrew" | "useRemoveCrew"
->;
+> &
+  // The crews are the rows; a client without them (an older app) has one row a person.
+  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers" | "useAssignCrewTeam">>;
 type Shift = ScheduleShift & { object: string; kind: { name: string } | null };
 type Press = { onClick: () => void; role: "button"; tabIndex: 0 };
 type Chip = {
@@ -101,6 +113,7 @@ export function ScheduleWeek({
   rostering,
   jobs,
   from,
+  turn,
   choosing,
   onBook,
   onArrange,
@@ -114,6 +127,8 @@ export function ScheduleWeek({
   jobs?: Jobs;
   /** A date in the week to open on; this week in the business's zone by default. */
   from?: string;
+  /** Counts what the page did to the week (a booking, an undo): the week is read again on each. */
+  turn?: number;
   /** A visit to give its crew: a person pressed goes on it. */
   choosing?: Choosing | null;
   /** Book a visit (the Book a visit sheet). */
@@ -145,10 +160,21 @@ export function ScheduleWeek({
     { from: first, to: last ? addDays(last, 1) : last, zone: zoneNow },
     date !== "",
   );
+  const readAgain = () => {
+    void week.refetch?.();
+    void visits?.refetch?.();
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the page says so, not when the queries change
+  useEffect(() => {
+    if (turn) readAgain();
+  }, [turn]);
   const listed = (visits?.data?.items ?? []).map(visitOf);
   const openVisit = opened ? visitAt(opened, listed) : null;
   const summary = jobs?.useJobSummary(openVisit?.job ?? null);
+  const teams = jobs?.useCrews?.();
+  const members = jobs?.useCrewMembers?.();
   const assign = jobs?.useAssignCrew();
+  const assignTeam = jobs?.useAssignCrewTeam?.();
   const remove = jobs?.useRemoveCrew();
   if (me.isPending) return <p aria-busy="true">Loading the week…</p>;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
@@ -158,32 +184,58 @@ export function ScheduleWeek({
   const now = new Date().toISOString();
   const roster = week.data as { shifts: Shift[]; zone: string } | undefined;
   const runsByDay = days.map((day) => (roster ? runsOfDay(roster, day) : []));
-  const people = peopleOfWeek(runsByDay);
+  const crews = crewsOf(teams?.data?.items ?? [], members?.data?.items ?? []);
+  const kinds = new Map(peopleOfWeek(runsByDay).map((p) => [p.account, p.kinds]));
+  const people = crewsOfWeek(runsByDay, crews);
   const shownDay = days.includes(chosenDay ?? "")
     ? (chosenDay as string)
     : (days.find((d) => d === today) ?? first);
   const shownAt = days.indexOf(shownDay);
+  // A job booked for whole days says which of its days each is; the bar across them is not drawn.
+  const dayOfBar = new Map<string, string>();
+  for (const bar of dayBars(listed, days, zone)) {
+    bar.visits.forEach((v, i) => {
+      dayOfBar.set(
+        v.id,
+        bar.visits.length > 1 ? `All day · day ${i + 1} of ${bar.visits.length}` : "All day",
+      );
+    });
+  }
+  const wholeDayWords = (visit: DayVisit) => {
+    const found = visitAt(visit, listed);
+    return found ? (dayOfBar.get(found.id) ?? null) : null;
+  };
   const dayName = (day: string) => formatDay(day, { weekday: "short", year: false });
   const chip = (visit: DayVisit): Chip => ({
     id: visit.key,
-    time: formatClockRange(visit.startsAt, visit.endsAt, zone),
+    time: wholeDayWords(visit) ?? formatClockRange(visit.startsAt, visit.endsAt, zone),
     what: visit.title,
     where: visit.place ?? "",
     state:
       opened?.key === visit.key
         ? "selected"
-        : visit.endsAt !== null && visit.endsAt <= now
+        : visitIsDone(visitAt(visit, listed), visit.endsAt, now)
           ? "done"
           : "default",
     ...(jobs ? { visitChipPress: press(() => setOpened(visit)) } : {}),
   });
-  const choose = async (staffId: string) => {
-    if (!choosing || !assign) return;
+  // The whole row goes on the visit: a crew's usual people, or the one person.
+  const choose = async (staffIds: string[], crewId?: string | null) => {
+    const [first] = staffIds;
+    if (!choosing || !assign || !first) return;
     setRefusal(null);
     try {
-      await assign.mutateAsync({ visitId: choosing.visitId, staffId });
+      // A crew goes on through the host, which leaves off who does not work that day and puts
+      // on all of the rest or none.
+      if (crewId && assignTeam) {
+        await assignTeam.mutateAsync({ visitId: choosing.visitId, crewTeamId: crewId });
+      } else {
+        for (const staffId of staffIds) {
+          await assign.mutateAsync({ visitId: choosing.visitId, staffId });
+        }
+      }
       week.refetch?.();
-      onChosen?.(choosing.visitId, staffId);
+      onChosen?.(choosing.visitId, first);
     } catch (error) {
       setRefusal(rosterRefusal(error).message);
     }
@@ -201,11 +253,22 @@ export function ScheduleWeek({
       setRefusal(rosterRefusal(error).message);
     }
   };
-  const row = (p: PersonWeek) => ({
-    id: p.account,
-    line: p.kinds,
+  const row = (p: CrewRow) => ({
+    id: p.key,
+    // Under a crew's name, who is on it; under a person's, the kinds of work they go to.
+    line: p.crewId ? crewPeople(p) : (kinds.get(p.key) ?? ""),
     name: p.name,
-    ...(choosing && assign ? { personBandPress: press(() => void choose(p.account)) } : {}),
+    ...(choosing && assign && p.people.length
+      ? {
+          personBandPress: press(
+            () =>
+              void choose(
+                p.people.map((m) => m.account),
+                p.crewId,
+              ),
+          ),
+        }
+      : {}),
   });
   const desk = people.map((p) => ({
     ...row(p),

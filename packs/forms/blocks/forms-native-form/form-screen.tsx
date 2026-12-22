@@ -24,7 +24,7 @@ import {
 import { type ComponentType, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
-import { Field } from "../native-base/field.tsx";
+import { Field, OPTIONAL } from "../native-base/field.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -89,7 +89,9 @@ export function NativeQuestion({
     );
   }
   if (item.kind === "paragraph") return <Text>{inlineText(item.content)}</Text>;
-  const required = item.required ? " (required)" : "";
+  // Only an optional question is marked (screen standard E2, ADR 1317), in native-base's words.
+  const need = item.required ? "required" : "optional";
+  const required = item.required ? "" : ` ${OPTIONAL}`;
   const notes = (
     <>
       {item.kind !== "consent" && item.help ? <Text tone="muted">{item.help}</Text> : null}
@@ -160,7 +162,10 @@ export function NativeQuestion({
   return (
     <View style={styles.question}>
       <Field
-        label={`${item.label}${required}`}
+        label={item.label}
+        need={need}
+        // The filler checks the same `required` and says what is wrong in `error`.
+        missing={error ?? ""}
         error={error ?? null}
         value={text}
         onChangeText={(v) => onChange(v)}

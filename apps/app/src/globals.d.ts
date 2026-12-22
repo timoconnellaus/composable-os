@@ -12,11 +12,20 @@ declare module "virtual:cos-screens" {
         Component: unknown;
         createHooks: unknown;
         calls: Readonly<Record<string, readonly string[]>>;
+        /** The other packs the screen reads (`uses`, ADR 1385): each one's hooks, by pack id. */
+        uses?: Readonly<
+          Record<
+            string,
+            { createHooks: unknown; calls: Readonly<Record<string, readonly string[]>> }
+          >
+        >;
       }>
     >
   >;
   /** The screens that draw their own page header (`<pack>/<screen>`): the page draws none. */
   export const OWN_HEADER: readonly string[];
+  /** Each screen's block folder (`<pack>/<screen>` to `bookings-staff-timetable`). */
+  export const SCREEN_BLOCKS: Readonly<Record<string, string>>;
   /** Each screen's page width as its pack's manifest gives it, by `<pack>/<screen>` (ADR 1316). */
   export const SCREEN_WIDTHS: Readonly<Record<string, "wide" | "standard" | "narrow">>;
   /** Every pack's hooks factory by pack id, for the development page (`/blocks`). */

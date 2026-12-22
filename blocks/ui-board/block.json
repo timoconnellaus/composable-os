@@ -1,0 +1,15 @@
+{
+  "name": "ui-board",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "board.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-page-header",
+    "ui-utils"
+  ],
+  "packages": {}
+}

@@ -10,7 +10,7 @@
 // publish is the host's (offered from `access.mine`), and assigning makes its dates in the host.
 // Every value comes through the pack's client.
 
-import { formatClock, formatDay, plural, type ScreenLinks, todayIn } from "@composable-os/client";
+import { formatClock, formatDay, plural, type ScreenLinks } from "@composable-os/client";
 import type { ProgramSetup } from "@composable-os/pack-programs/client";
 import {
   type At,
@@ -20,6 +20,8 @@ import {
   type CopyRule,
   contentsOf,
   copyRulesOf,
+  emptyBlocks,
+  emptyBlockWords,
   endDay,
   equipmentLine,
   exercisesIn,
@@ -90,8 +92,10 @@ import {
 } from "./builder-parts.tsx";
 import { BuilderView } from "./builder-view.tsx";
 import { ClassBuilder, type ClassBuilderHooks } from "./class-builder.tsx";
+import { ClientBuilder, type ClientBuilderHooks } from "./client-builder.tsx";
 import { HistoryView } from "./history-view.tsx";
 import { NewProgram, type NewProgramHooks } from "./new-program.tsx";
+import { OnlineBuilder } from "./online-builder.tsx";
 import { type ListHooks, ProgramList } from "./program-list.tsx";
 import { WeeksView } from "./weeks-view.tsx";
 
@@ -131,6 +135,7 @@ function levelCountsOf(programs: BuilderHooks, programId: string): UseLevelCount
 export type BuilderHooks = ListHooks &
   NewProgramHooks &
   ClassBuilderHooks &
+  ClientBuilderHooks &
   Pick<
     ProgramsHooks,
     | "useAssign"
@@ -141,6 +146,7 @@ export type BuilderHooks = ListHooks &
     | "useClassTypes"
     | "useCreateExercise"
     | "useExercises"
+    | "useGymToday"
     | "usePeople"
     | "usePublish"
     | "usePublishOffered"
@@ -194,8 +200,81 @@ export function ProgramWorkspace({
 
 type View = "sessions" | "weeks" | "history";
 
-/** The open program: the working copy, saved as the coach goes, its versions, publishing and assigning. */
+/**
+ * The open program, in the one builder every kind of program has (stage 101, ADR 1360): the
+ * working copy is read here and handed to the edge its kind has (a class's, a client's or an
+ * online program's), which draws the shared page (program-page.tsx).
+ */
 export function ProgramEditor({
+  programs,
+  programId,
+  backHref,
+  onBack,
+  back,
+  startAt,
+}: {
+  programs: BuilderHooks;
+  programId: string;
+  /** Where "Programs" goes (the list). */
+  backHref?: string | undefined;
+  onBack?: (() => void) | undefined;
+  /** What "back" says when it was opened from another screen: `Clients`, `Online`. */
+  back?: string | undefined;
+  /** The week and session it opens on (each from 0). */
+  startAt?: { week: number; session: number } | undefined;
+}) {
+  const copy = programs.useWorkingCopy(programId);
+  const bankPage = programs.useBank();
+  const remove = programs.useRemoveProgram();
+  const access = programs.useProgramAccess([programId]);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (copy.isPending || bankPage.isPending)
+    return <p aria-busy="true">{t("gym.programs.loadingTheProgram")}</p>;
+  if (copy.error || !copy.layout)
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>{t("gym.programs.weCouldNotLoadThisProgram")}</AlertTitle>
+      </Alert>
+    );
+  const kind = String(copy.program?.values.kind ?? "");
+  const onTrash = access.change.has(programId)
+    ? () =>
+        void remove
+          .mutateAsync({ object: "programs.program", id: programId })
+          .then(() => onBack?.())
+          .catch((error: { message?: string }) =>
+            setProblem(error.message ?? t("gym.programs.notMovedToTrash")),
+          )
+    : undefined;
+  const shared = { programs, programId, copy, backHref, onBack };
+  return (
+    <>
+      {kind === "class" ? (
+        <ClassBuilder {...shared} />
+      ) : kind === "course" ? (
+        <OnlineBuilder {...shared} onTrash={onTrash} back={back} />
+      ) : (
+        <ClientBuilder {...shared} onTrash={onTrash} back={back} startAt={startAt} />
+      )}
+      {problem ? (
+        <Alert
+          variant="destructive"
+          className="fixed bottom-6 left-6 z-50 w-auto max-w-md shadow-lg phone:inset-x-4 phone:left-4"
+          data-cos="part:programs.notMoved"
+        >
+          <AlertTitle>{problem}</AlertTitle>
+        </Alert>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The sheet (stage 96 step 11): the builder a client's and an online program had before stage 101.
+ * The app no longer opens it; it is kept while its agreed frames (gym.figcraft, "Session",
+ * "Weeks", "History") are still drawn from it.
+ */
+export function SheetEditor({
   programs,
   programId,
   backHref,
@@ -228,6 +307,9 @@ export function ProgramEditor({
   // Unknown until the program is read: no class types are asked for before then.
   const forClasses = kind !== "" && kind !== "client";
   const classTypes = programs.useClassTypes(forClasses);
+  // The start dates offered count from the gym's day; none until it is read, so Assign waits.
+  const gymToday = programs.useGymToday();
+  const starts = gymToday ? startDays(gymToday, forClasses) : [];
   // Whose program it is, when it was written for one person, or for which class.
   const ownerId = (copy.program?.values.person as string | null | undefined) ?? "";
   const ownClass = (copy.program?.values.classType as string | null | undefined) ?? "";
@@ -307,19 +389,6 @@ export function ProgramEditor({
       </Alert>
     );
   const layout = copy.layout;
-  // A class program is built in the class builder (stage 93 step 21, ADR 1300); one person's and
-  // online programs keep the sheet.
-  if (kind === "class")
-    return (
-      <ClassBuilder
-        programs={programs}
-        programId={programId}
-        copy={copy}
-        backHref={backHref}
-        onBack={onBack}
-      />
-    );
-
   // The bank's names, once the program's own exercises are read (else a missing one is unknown).
   const entries: BankEntry[] = [...(bankPage.data?.items ?? []), ...(own.data?.items ?? [])].map(
     (e) => ({
@@ -418,6 +487,13 @@ export function ProgramEditor({
   );
 
   const doPublish = async (note?: string) => {
+    // A block may be empty while it is written; a program with one is not published.
+    const empty = emptyBlocks(layout)[0];
+    if (empty) {
+      setSaid(emptyBlockWords(empty));
+      setSheet(null);
+      return;
+    }
     try {
       await copy.saveNow();
       const out = await publish.mutateAsync({
@@ -438,7 +514,7 @@ export function ProgramEditor({
     try {
       const out = await assign.mutateAsync({
         programId,
-        startDate: startDate || (startDays(todayIn(), forClasses)[0]?.value ?? ""),
+        startDate: startDate || (starts[0]?.value ?? ""),
         ...(person ? { personId: person.id } : { classTypeId: classType }),
       });
       setSaid(
@@ -672,7 +748,7 @@ export function ProgramEditor({
       />
     </>
   );
-  const assignStart = startDate || (startDays(todayIn(), forClasses)[0]?.value ?? "");
+  const assignStart = startDate || (starts[0]?.value ?? "");
   return (
     <div className="relative" data-testid="program-builder" data-save={state}>
       <BuilderView
@@ -814,7 +890,7 @@ export function ProgramEditor({
         }
         value2={assignStart}
         selectTriggerSelect={{ value: assignStart, onValueChange: setStartDate }}
-        selectTriggerOptions={startDays(todayIn(), forClasses).map((d) => (
+        selectTriggerOptions={starts.map((d) => (
           <SelectItem key={d.value} value={d.value}>
             {d.label}
           </SelectItem>

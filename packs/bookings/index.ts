@@ -65,6 +65,7 @@ import { adopt, archetypes, defineExtension } from "@composable-os/sdk";
 import { bookingsAutomations } from "./automations.ts";
 import { bookingsDashboards } from "./dashboards.ts";
 import { bookingsRoutineMail } from "./routine-mail.ts";
+import { STREAM_COLOUR_OPTIONS, STREAM_ICON_OPTIONS } from "./streams.ts";
 import {
   book,
   bookAppointment,
@@ -75,8 +76,12 @@ import {
   cancelAppointmentByUs,
   cancelClass,
   cancelFor,
+  classAdd,
   classGet,
   classList,
+  classMove,
+  classTimes,
+  closeGym,
   day,
   excuseAppointment,
   family,
@@ -89,11 +94,13 @@ import {
   mine,
   move,
   moveAppointment,
+  openGym,
   reassignAppointment,
   returnUse,
   roster,
   screenClasses,
   staffMemberDay,
+  streams,
   timetable,
   undoAttended,
 } from "./tools.ts";
@@ -327,12 +334,22 @@ export default defineExtension({
         "booking rules when they differ from the organisation's.",
       navigation: "settings",
       place: { key: "bookings" },
-      // Every signed-in member reads a class type's name and order (a class program assigned to
-      // it, a member's timetable); its rules are read through the class by the host.
-      signedIn: { read: ["name", "order"] },
+      // Anyone reads the name, order and stream of a class type they can book (stage 102, ADR
+      // 1350; the owner, 2026-12-22): the public timetable shows the stream a class is in. One
+      // booked by staff only is not theirs to read; a member staff booked in reads it through
+      // their booking. Its rules are read through the class by the host.
+      public: { read: ["name", "order", "stream"], when: { field: "staffOnly", is: false } },
+      customerVia: {
+        from: "bookings.booking",
+        field: "classType",
+        read: ["name", "order", "stream"],
+      },
       fields: {
         name: { type: "text", label: "Name", required: true },
         order: { type: "number", label: "Order" },
+        // The stream it is in (stage 102, ADR 1350): one at most. A stream deleted leaves its
+        // classes on, in no stream.
+        stream: { type: "relation", label: "Stream", to: "bookings.stream" },
         colour: {
           type: "text",
           label: "Colour",
@@ -416,6 +433,31 @@ export default defineExtension({
         },
       },
     },
+    // A stream (stage 102, ADR 1350): a group of classes ("Strength", "Mobility") with the colour
+    // and icon its classes show in. Staff set classes up inside one; members see its name with a
+    // class. Optional: a class in no stream shows plain.
+    stream: {
+      label: "Stream",
+      plural: "Streams",
+      icon: "layers",
+      titleField: "name",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: { label: "New stream", fields: ["name", "colour", "icon"] },
+      description:
+        "A group of classes (Strength, Mobility, Gymnastics): its name, and the colour and icon " +
+        "its classes show in on the timetable. A class type is in one stream at most.",
+      navigation: "settings",
+      place: { key: "bookings" },
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        colour: { type: "select", label: "Colour", options: STREAM_COLOUR_OPTIONS },
+        icon: { type: "select", label: "Icon", options: STREAM_ICON_OPTIONS },
+        order: { type: "number", label: "Order", min: 0, step: 1, internal: true },
+      },
+      unique: [{ fields: ["name"] }],
+      // Anyone reads a stream's name and look: it is shown with a class on the timetable.
+      public: { read: ["name", "colour", "icon"] },
+    },
     room: {
       label: "Room",
       plural: "Rooms",
@@ -486,6 +528,9 @@ export default defineExtension({
       byHand: {
         label: "New weekly class",
         help: "Makes the class on these days every week, eight weeks ahead.",
+        // One row per time, each with its own days: a class at 6 am and 6 pm is two rows, and
+        // makes two weekly classes (the owner, 2026-12-17).
+        times: { weekdays: "weekdays", time: "time", length: "length" },
         fields: [
           "classType",
           "weekdays",
@@ -583,6 +628,10 @@ export default defineExtension({
         // Never less than the longest window a class type opens booking (ADR 0500, 0505).
         horizonAtLeast: { object: "classtype", field: "opensDays" },
       },
+      // A signed-in member reads an active weekly class's identity alone (the owner, 2026-12-22,
+      // ADR 0402 amended): never its coach, places, times or room. A field another pack adds to it
+      // for members (Programs' session number) joins it with `readWith`.
+      signedIn: { read: [], when: { field: "state", in: ["active"] } },
       indexes: [["state"], ["classType"]],
     },
     // A booked time a coach works (the scheduled archetype, ADR 1140): its title, times, zone,
@@ -706,11 +755,13 @@ export default defineExtension({
         read: CLASS_READ,
         when: { field: "state", in: ["scheduled"] },
       },
-      // A booking's member reads their class whatever its state (a cancelled one says so).
+      // A booking's member reads their class whatever its state (a cancelled one says so), and
+      // the weekly class that made it (`series`, the owner, 2026-12-22, ADR 0402 amended): which
+      // of its program's sessions the class runs is read on it.
       customerVia: {
         from: "bookings.booking",
         field: "class",
-        read: CLASS_READ,
+        read: [...CLASS_READ, "series"],
       },
       indexes: [
         ["startsAt"],
@@ -1121,6 +1172,16 @@ export default defineExtension({
         // windows and rules, and reads their bookings (ADR 0540). The use is the child's: the
         // allowance spends the booking's Person's holders only.
         guardians: { write: true, madeBy: "madeBy" },
+      },
+      // In the member's own calendar (stage 62 step 2, ADR 0891): a booking that holds a place, and
+      // one they came to, with the class type's name, the room and the class's times. A place on
+      // the waitlist is not an event; a cancelled or moved booking drops out on the next fetch.
+      calendarEntry: {
+        starts: "class.startsAt",
+        ends: "class.endsAt",
+        title: "classType.name",
+        place: "class.room.name",
+        live: ["booked", "attended"],
       },
       timelineLinks: ["person"],
       indexes: [["class", "state"], ["person", "state"], ["state"]],
@@ -1793,6 +1854,13 @@ export default defineExtension({
       // A visit is on its class's day, whenever the coach ticks it (or an import records it).
       day: "class.startsAt",
     },
+    appointmentBooked: {
+      label: "Appointment booked",
+      description: "A one-to-one appointment is booked for the person.",
+      object: "appointment",
+      person: "person",
+      enters: ["booked"],
+    },
   },
   // What a business's rules are built from (stage 82, ADR 1020): "no visit in 14 days", "visits in
   // the last 2 weeks under half their usual". The host keeps what each reads; no SQL here.
@@ -2026,6 +2094,12 @@ export default defineExtension({
   tools: {
     timetable,
     classGet,
+    streams,
+    classAdd,
+    classMove,
+    classTimes,
+    closeGym,
+    openGym,
     book,
     buy,
     cancel,
@@ -2091,12 +2165,13 @@ export default defineExtension({
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
     },
     // Today's classes on Today (stage 96 step 7): still to run and done, from the day view. Placed
-    // in no menu: Today lists it (apps/app's TODAY_SCREENS) for whoever reads the day.
+    // in no menu: it leads Today's page (ADR 1410) for whoever reads the day.
     today: {
       label: "Today's classes",
       block: "bookings-today",
       export: "TodayClasses",
       width: "standard",
+      onToday: { lead: true, order: 10 },
       opens: ["day"],
     },
   },

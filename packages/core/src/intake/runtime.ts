@@ -9,6 +9,8 @@
 // moment, keyed by a key derived from the secret (HKDF, its own label), so no caller can make one
 // up. A host with no secret takes no public answers at all, so it needs no key.
 
+import { base64url, sameInConstantTime } from "../digest.ts";
+
 /** Cloudflare's server-side check of a Turnstile token. */
 export const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
@@ -36,20 +38,6 @@ export const NO_INTAKE_RUNTIME: IntakeRuntime = {
 
 const SHOWN_TOKEN = /^v1\.(\d{13})\.([A-Za-z0-9_-]{43})$/;
 const encoder = new TextEncoder();
-
-function base64url(bytes: ArrayBuffer): string {
-  let s = "";
-  for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
-  return btoa(s).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-}
-
-/** Equal strings, compared in time that does not depend on where they differ. */
-function sameText(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
 
 /**
  * The door's runtime for a Worker with `secret` (TURNSTILE_SECRET_KEY, possibly unset). `fetcher`
@@ -111,7 +99,7 @@ export function intakeRuntime(
       const match = SHOWN_TOKEN.exec(token);
       if (!match) return null;
       const [, ms, given] = match as unknown as [string, string, string];
-      if (!sameText(await mac(form, ms), given)) return null;
+      if (!sameInConstantTime(await mac(form, ms), given)) return null;
       return new Date(Number(ms)).toISOString();
     },
   };

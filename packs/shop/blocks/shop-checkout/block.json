@@ -11,10 +11,13 @@
     "order.view",
     "me.agreements.due",
     "me.agreements.accept",
-    "agreement.guestVersions"
+    "agreement.guestVersions",
+    "address.suggest",
+    "address.pick"
   ],
   "files": ["checkout.tsx", "LICENSE"],
   "dependsOn": [
+    "ui-address-field",
     "ui-button",
     "ui-empty-state",
     "ui-field",

@@ -28,6 +28,7 @@
 import { CompiledQuery } from "kysely";
 import type { Bucket } from "./bucket.ts";
 import { clientKey, clientKeyPrefix } from "./client-bindings.ts";
+import { sha256Hex } from "./digest.ts";
 import type { Migration } from "./migrate.ts";
 import type { PostgresBaseline } from "./postgres-files.ts";
 import {
@@ -135,11 +136,6 @@ function exportKeyOf(
     throw new OperatorError("that export is not this client's");
   }
   return key;
-}
-
-async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 type Body = Record<string, unknown> & { action?: string; client?: string };

@@ -29,6 +29,7 @@ import { type HandlerContext, personsTool } from "../operation.ts";
 import { loadStaffRights, personMayCall } from "../pack-roles.ts";
 import { guardStatement } from "../recurring/bookkeeping.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
+import { queueStillInState } from "./still-in-state.ts";
 
 /**
  * The tools that make a move out of `state` when it is guarded (an empty list when only the host
@@ -163,5 +164,7 @@ export async function assertTrashLeavesState(
       .where("record_id", "=", id)
       .executeTakeFirst();
     ctx.write(guardStatement("unmoved", object.name, id, Number(row?.n ?? 0)));
+    // And a move that committed between the caller's read of `state` and that count.
+    queueStillInState(ctx, object, id, state);
   }
 }

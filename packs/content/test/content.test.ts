@@ -121,4 +121,15 @@ describe("the headless entry", () => {
       ),
     ).toBe("21 Nov 2026");
   });
+
+  it("says a post's date as the day it is in the business's time zone", () => {
+    // Nine in the morning on 21 November in Sydney: still the 20th in UTC and in Los Angeles.
+    const post = {
+      object: "content.post",
+      id: "rec_1",
+      values: { date: "2026-11-20T22:00:00.000Z" },
+    };
+    expect(postDate(post, "en-AU", "Australia/Sydney")).toBe("21 Nov 2026");
+    expect(postDate(post, "en-AU", "America/Los_Angeles")).toBe("20 Nov 2026");
+  });
 });

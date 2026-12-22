@@ -35,6 +35,10 @@
   },
   "overrides": [
     {
+      "includes": ["packages/ui/src/components/option-card.tsx"],
+      "linter": { "rules": { "a11y": { "noLabelWithoutControl": "off" } } }
+    },
+    {
       "includes": [
         "blocks/web-*/**",
         "packs/ticketing/blocks/ticketing-events/**",
@@ -81,6 +85,7 @@
         "packs/rostering/blocks/rostering-offers/**",
         "packs/rostering/blocks/rostering-my-availability/**",
         "packs/rostering/blocks/rostering-patterns/**",
+        "packs/rostering/blocks/rostering-hours/**",
         "packs/rostering/blocks/rostering-qualifications/**",
         "packs/rostering/blocks/rostering-away/**",
         "packs/rostering/blocks/rostering-pay/**",
@@ -92,6 +97,7 @@
         "packs/rostering/blocks/rostering-settings/**",
         "packs/dailychecks/blocks/dailychecks-today/**",
         "packs/dailychecks/blocks/dailychecks-history/**",
+        "packs/invoicing/blocks/invoicing-invoices/**",
         "packs/signage/blocks/signage-tv/**",
         "packs/bookings/blocks/bookings-check-in-code/**",
         "packs/signage/blocks/signage-views/**",
@@ -108,7 +114,11 @@
         "apps/screens/parts/**",
         "packs/jobs/blocks/jobs-native-parts/**",
         "packs/jobs/blocks/jobs-work-orders/**",
+        "packs/stockkeeping/blocks/stockkeeping-stock/**",
+        "packs/stockkeeping/blocks/stockkeeping-stocktakes/**",
         "apps/screens/waiting/**",
+        "blocks/test/form-fields.dom.test.tsx",
+        "blocks/test/address-field.dom.test.tsx",
         "blocks/test/return-focus.dom.test.tsx"
       ],
       "linter": { "rules": { "correctness": { "noReactNativeRawText": "off" } } }

@@ -64,3 +64,15 @@ export function inQuietHours(
     ? t >= idle.from && t < idle.until
     : t >= idle.from || t < idle.until;
 }
+
+/** In quiet hours, a key press keeps the screen awake this long. */
+export const AWAKE_MS = 10 * 60_000;
+
+/**
+ * Whether a screen in its quiet hours is asleep: no key for `AWAKE_MS`. `lastKeyAt` and `tvNow`
+ * are both the TV's own clock (`Date.now()`), never the host's time: a TV's clock can be minutes
+ * out, and a press measured against the host's time would never wake a TV whose clock runs slow.
+ */
+export function asleepAt(quiet: boolean, lastKeyAt: number, tvNow: number): boolean {
+  return quiet && tvNow - lastKeyAt > AWAKE_MS;
+}

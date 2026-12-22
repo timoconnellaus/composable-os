@@ -24,5 +24,8 @@ Drawn with dummy data.
 Through its hooks; the host decides what each caller may do.
 
 - [`x.programs.today`](/packs/programs/tools/#today)
+- [`settings.timezone`](/reference/operations/settings/#settingstimezone)
+- [`x.programs.startsMine`](/packs/programs/tools/#startsmine)
+- [`x.programs.keyDateSet`](/packs/programs/tools/#keydateset)
 
 Source: [packs/programs/blocks/programs-native-today](https://github.com/timoconnellaus/composable-os/tree/main/packs/programs/blocks/programs-native-today).

@@ -32,6 +32,8 @@ export interface PressProps extends AriaAttributes {
   disabled?: boolean | undefined;
   ref?: Ref<HTMLButtonElement> | undefined;
   role?: AriaRole | undefined;
+  /** -1 for a press the pointer alone makes, where the keyboard has another way to the same. */
+  tabIndex?: number | undefined;
   id?: string | undefined;
   title?: string | undefined;
   /** The part's name on its outer element, as every part of packages/ui carries it. */

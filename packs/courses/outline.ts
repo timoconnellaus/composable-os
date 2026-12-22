@@ -58,6 +58,22 @@ const common: Record<string, DocumentNode> = {
     integer: true,
     description: "Minutes",
   }),
+  about: optional({
+    type: "text",
+    max: 400,
+    noMarkup: true,
+    description:
+      "A line everyone who may read the course reads under the title: a session's exercises",
+  }),
+  sample: optional({
+    type: "text",
+    max: 2000,
+    multiline: true,
+    noMarkup: true,
+    description:
+      "A session to try before buying, for everyone who may read the course: what it holds, " +
+      "an exercise and its sets to a line",
+  }),
   preview: optional({
     type: "boolean",
     description: "A free preview: everyone who may read the course reads it, and plays its video",
@@ -157,6 +173,10 @@ interface LessonBase {
   key: string;
   title: string;
   duration?: number;
+  /** A line under the title everyone may read. */
+  about?: string;
+  /** A session to try before buying: an exercise and its sets to a line. */
+  sample?: string;
   preview?: boolean;
   sourceId?: string;
 }
@@ -191,7 +211,7 @@ export function asOutline(value: unknown): Outline {
 }
 
 /** Every lesson in order, as the outline holds it (no copies). */
-const allLessons = (outline: Outline): Lesson[] =>
+export const allLessons = (outline: Outline): Lesson[] =>
   outline.sections.flatMap((section) => section.lessons ?? []);
 
 /** Every lesson in order, with its section's key. */

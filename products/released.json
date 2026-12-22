@@ -11,9 +11,11 @@
       "courses",
       "dailychecks",
       "equipment",
+      "feedback",
       "forms",
       "knowledge",
       "memberships",
+      "pipelines",
       "programs",
       "rostering",
       "shop",
@@ -45,6 +47,70 @@
       "content:category:news": {
         "kind": "record",
         "hash": "dgmkm9pmf4zgphkf"
+      },
+      "pipelines:move:trialBooked": {
+        "kind": "record",
+        "hash": "5c2ny87wz6nvgtdp"
+      },
+      "pipelines:move:trialAttended": {
+        "kind": "record",
+        "hash": "wdgyvk1h6ce3dyrx"
+      },
+      "pipelines:move:classBooked": {
+        "kind": "record",
+        "hash": "cf0mns8wp6tqq3rp"
+      },
+      "pipelines:move:appointmentBooked": {
+        "kind": "record",
+        "hash": "8r36dg51amk47948"
+      },
+      "pipelines:move:joined": {
+        "kind": "record",
+        "hash": "48f29z9ga3s6zvf4"
+      },
+      "pipelines:move:membershipEnded": {
+        "kind": "record",
+        "hash": "vw16t62cdpmmwqzh"
+      },
+      "pipelines:template:enquiries": {
+        "kind": "record",
+        "hash": "drvxwq5gb5kvted8"
+      },
+      "pipelines:template:onlineCoaching": {
+        "kind": "record",
+        "hash": "xw0h4k8h32ectjv2"
+      },
+      "pipelines:template:winBack": {
+        "kind": "record",
+        "hash": "t20p3s2dg6tjhryw"
+      },
+      "pipelines:template:memberCheckIn": {
+        "kind": "record",
+        "hash": "ka5be2t4s4hb457v"
+      },
+      "pipelines:source:websiteForm": {
+        "kind": "record",
+        "hash": "ybzp9eq98gdfv8sg"
+      },
+      "pipelines:source:freeTrialBooking": {
+        "kind": "record",
+        "hash": "zzzm4b3axq9ca42z"
+      },
+      "pipelines:source:walkIn": {
+        "kind": "record",
+        "hash": "dd7g88davj45ycrb"
+      },
+      "pipelines:source:phoneCall": {
+        "kind": "record",
+        "hash": "0yer11jb28va3vbd"
+      },
+      "pipelines:source:instagramMessage": {
+        "kind": "record",
+        "hash": "byam27z0xexywjnz"
+      },
+      "pipelines:source:referral": {
+        "kind": "record",
+        "hash": "8vhyn0y1pzfbb8s1"
       }
     }
   },

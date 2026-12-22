@@ -1,0 +1,18 @@
+/* Where the CRM pages place the message writer. The first block is from the message writer
+   mock-ups' pages.css (the campaign); the rest is the card's conversation and a follow-up's text. */
+.mc-as { display: flex; align-items: center; gap: 0.25rem; }
+.mc-as .c-grow { flex: 1; }
+.mc-chat { border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px); overflow: hidden; height: 26rem; display: flex; flex-direction: column; }
+.mc-chat.mc-short { height: auto; }
+.mc-chat.mc-short .mw-thread { min-height: 6rem; max-height: 16rem; }
+.mc-sheet { display: flex; flex-direction: column; height: 100%; min-height: 20rem; margin: 0 -1rem; }
+.mc-sheet .mw-chat, .mc-sheet > .mw-thread { flex: 1; min-height: 0; height: auto; }
+.mc-look .c-cell { color: var(--foreground); }
+.c-names .c-row[data-do] { cursor: pointer; }
+.c-names .c-row[data-do] .c-cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-back { padding: 0.5rem 1rem; border-bottom: 1px solid var(--border); }
+.mc-back-b { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.8125rem; color: var(--muted-foreground); cursor: pointer; }
+.mc-back-b:hover { color: var(--foreground); }
+.mc-back-b svg { width: 1rem; height: 1rem; }
+[data-slot="sheet-body"]:has(> .mc-sheet) { padding-bottom: 0; }
+@media (max-width: 900px) { .mc-chat { height: 20rem; } }

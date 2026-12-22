@@ -173,6 +173,15 @@ if (existsSync(appVars) && !/^STREAM_FAKE=/m.test(readFileSync(appVars, "utf8"))
   );
 }
 
+// Local dev asks no one for addresses: the address field's suggestions come from the fake
+// provider (ADR 1690), in new and existing .dev.vars alike. Never in a deployment.
+if (existsSync(appVars) && !/^ADDRESS_LOOKUP_FAKE=/m.test(readFileSync(appVars, "utf8"))) {
+  writeFileSync(
+    appVars,
+    `${readFileSync(appVars, "utf8").trimEnd()}\n\n# Local only: address suggestions come from the fake provider (no Google key locally).\nADDRESS_LOOKUP_FAKE=true\n`,
+  );
+}
+
 // Local dev is a test environment (ADR 1060): demo data loads here, with its carried clock, in
 // both Workers that run a demo's calls. Never in a deployment of a real client.
 for (const file of [appVars, runnerVars]) {
@@ -206,7 +215,22 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   const { ensureContainer, prepareDevPostgres } = await import("./dev-postgres.mjs");
   ensureContainer();
   const schema = process.env.CI ? null : devSchemaName(root, "dev");
-  if (schema) await prepareDevPostgres({ url: devPostgresUrl(process.env), schema });
+  if (schema) {
+    const url = devPostgresUrl(process.env);
+    const { built } = await prepareDevPostgres({ url, schema });
+    // A schema built now opens on the setup wizard (core_setup is `pending` in the baseline's
+    // seeds). Local dev starts past it, as if the admin chose "Skip setup" (Settings → General
+    // reopens it); COS_DEV_WIZARD=1 keeps it, to work on the wizard itself.
+    if (built && process.env.COS_DEV_WIZARD !== "1") {
+      const { runSql } = await import("./dev-postgres.mjs");
+      await runSql({
+        url,
+        schema,
+        sql: "UPDATE core_setup SET status = 'skipped', completed_at = now() WHERE id = 1 AND status = 'pending'",
+      });
+      console.log("setup wizard skipped (COS_DEV_WIZARD=1 keeps it)");
+    }
+  }
   console.log(`local dev on Postgres${schema ? `: schema ${schema}` : ""}`);
 }
 
@@ -239,6 +263,12 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       "display.ts",
       "exercise-options.ts",
       "timetable.ts",
+      "library.ts",
+      "clients.ts",
+      "client-tools.ts",
+      "online.ts",
+      "online-tools.ts",
+      "automations.ts",
     ].map((file) => [file, readFileSync(join(root, "packs/programs", file), "utf8")]),
   );
   // And Courses (stage 42), which requires Programs, the same way, for its e2e specs.
@@ -252,7 +282,14 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   // Memberships pack is connected (step 4), local dev's Bookings also lets the e2e spec's fixture
   // holder (`bkfixture.pass`) pay; the shipped pack names only the Memberships pack's holders.
   const bookings = Object.fromEntries(
-    ["index.ts", "tools.ts", "automations.ts", "dashboards.ts", "routine-mail.ts"].map((file) => [
+    [
+      "index.ts",
+      "tools.ts",
+      "automations.ts",
+      "dashboards.ts",
+      "routine-mail.ts",
+      "streams.ts",
+    ].map((file) => [
       file,
       readFileSync(join(root, "packs/bookings", file), "utf8").replace(
         'paidBy: ["memberships.membership", "memberships.pass"]',
@@ -269,7 +306,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   );
   // And Rostering (stage 45), which requires nothing, the same way, for its e2e spec.
   const rostering = Object.fromEntries(
-    ["index.ts", "tools.ts"].map((file) => [
+    ["index.ts", "tools.ts", "hours.ts", "hours-tools.ts"].map((file) => [
       file,
       readFileSync(join(root, "packs/rostering", file), "utf8"),
     ]),
@@ -279,6 +316,13 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
     ["index.ts", "tools.ts"].map((file) => [
       file,
       readFileSync(join(root, "packs/dailychecks", file), "utf8"),
+    ]),
+  );
+  // And Invoicing (stage 35 step 10), which requires nothing, the same way: the invoice screens.
+  const invoicing = Object.fromEntries(
+    ["index.ts", "tools.ts"].map((file) => [
+      file,
+      readFileSync(join(root, "packs/invoicing", file), "utf8"),
     ]),
   );
   // And Signage (stage 83 step 5), which requires nothing, the same way: the screens on the wall.
@@ -317,10 +361,17 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       readFileSync(join(root, "packs/shop", file), "utf8"),
     ]),
   );
+  // And Stock (stage 105), which requires nothing, the same way, for its e2e spec.
+  const stockkeeping = Object.fromEntries(
+    ["index.ts", "tools.ts"].map((file) => [
+      file,
+      readFileSync(join(root, "packs/stockkeeping", file), "utf8"),
+    ]),
+  );
   // And Jobs (stage 39), which requires nothing, the same way, for its e2e specs (the customer's
   // approval and sign-off on the business's phone).
   const jobs = Object.fromEntries(
-    ["index.ts", "tools.ts"].map((file) => [
+    ["index.ts", "tools.ts", "pricing.ts", "settings.ts", "trades.ts"].map((file) => [
       file,
       readFileSync(join(root, "packs/jobs", file), "utf8"),
     ]),
@@ -346,20 +397,46 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
     "memberships",
     "rostering",
     "dailychecks",
+    "invoicing",
     "signage",
     "forms",
     "knowledge",
     "shop",
     "jobs",
+    "stockkeeping",
   ];
+  const { host } = await import("../hosts/active.ts");
+  const { loadCatalogue } = await import("../packages/product/src/node.ts");
+  const catalogue = await loadCatalogue();
+  // - Product-shaped (COS_DEV_PRODUCT=gym pnpm dev): the app and the runner run that product (its
+  //   COS_PRODUCT and label, apps/app/node/dev.mjs) and the runner installs its packs at boot, as a
+  //   deployed client of it does. Remembered in .wrangler/cos-product, so a later plain `pnpm dev`
+  //   in this checkout stays on it; COS_DEV_PRODUCT=none goes back to the fixture.
+  const productFile = join(root, "apps/app/.wrangler/cos-product");
+  // The e2e suite's server (COS_E2E_DEV_SERVER) and CI never take a remembered product.
+  const e2e = process.env.COS_E2E_DEV_SERVER === "1" || Boolean(process.env.CI);
+  const askedProduct = process.env.COS_DEV_PRODUCT?.trim();
+  const devProduct =
+    askedProduct === "none"
+      ? ""
+      : askedProduct ||
+        (!e2e && existsSync(productFile) ? readFileSync(productFile, "utf8").trim() : "");
+  if (devProduct && !catalogue.products[devProduct]) {
+    throw new Error(
+      `COS_DEV_PRODUCT=${devProduct}: no such product (${Object.keys(catalogue.products).join(", ")})`,
+    );
+  }
+  if (!e2e) {
+    mkdirSync(dirname(productFile), { recursive: true });
+    writeFileSync(productFile, devProduct);
+  }
+  if (devProduct) console.log(`local product: ${devProduct} (COS_DEV_PRODUCT=none to leave it)`);
   const chosenPacks = (process.env.COS_DEV_PACKS ?? "")
     .split(",")
     .map((p) => p.trim())
     .filter(Boolean);
-  const { host } = await import("../hosts/active.ts");
-  const { loadCatalogue } = await import("../packages/product/src/node.ts");
-  const productPacks =
-    (await loadCatalogue()).products[host.defaultProduct ?? ""]?.packs ?? host.packs;
+  if (!chosenPacks.length && devProduct) chosenPacks.push(...catalogue.products[devProduct].packs);
+  const productPacks = catalogue.products[host.defaultProduct ?? ""]?.packs ?? host.packs;
   const devPacks = chosenPacks.length
     ? chosenPacks
     : productPacks.filter((id) => !DEV_ORG_PACKS.includes(id));
@@ -367,7 +444,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   mkdirSync(dirname(packsFile), { recursive: true });
   writeFileSync(packsFile, devPacks.join(","));
   console.log(
-    `local runner: COS_PACKS=${devPacks.join(",")}${chosenPacks.length ? " (COS_DEV_PACKS)" : ""}`,
+    `local runner: COS_PACKS=${devPacks.join(",")}${process.env.COS_DEV_PACKS?.trim() ? " (COS_DEV_PACKS)" : devProduct ? ` (${devProduct})` : ""}`,
   );
   const asOrgExtension = (id) => !devPacks.includes(id);
   const text = JSON.stringify({
@@ -387,10 +464,12 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       { id: "memberships", version: "0.1.0", optional: true, files: memberships },
       { id: "rostering", version: "0.1.0", optional: true, files: rostering },
       { id: "dailychecks", version: "0.1.0", optional: true, files: dailychecks },
+      { id: "invoicing", version: "0.1.0", optional: true, files: invoicing },
       { id: "signage", version: "0.1.0", optional: true, files: signage },
       { id: "forms", version: "0.1.0", optional: true, files: forms },
       { id: "knowledge", version: "0.1.0", optional: true, files: knowledge },
       { id: "shop", version: "0.1.0", optional: true, files: shop },
+      { id: "stockkeeping", version: "0.1.0", optional: true, files: stockkeeping },
       { id: "jobs", version: "0.1.0", optional: true, files: jobs },
     ].filter((extension) => asOrgExtension(extension.id)),
   });

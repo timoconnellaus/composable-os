@@ -10,10 +10,12 @@
 //
 // Stage 6b adds the `integration` message kind (webhooks, sync events) and its TriggerSource; the
 // consumer dispatches by `kind`, so nothing else changes.
+
 import type { CrmDb } from "@composable-os/db";
 import type { AutomationManifest, AutomationTestStep, RecordEventType } from "@composable-os/sdk";
 import type { Compilable, CompiledQuery } from "kysely";
 import type { FieldDiff } from "../diff.ts";
+import { sha256Hex } from "../digest.ts";
 import type { Actor, Origin, OutsideActor } from "../principals.ts";
 
 /** Automation-caused changes may trigger further automations up to this depth (ADR 0028). */
@@ -94,6 +96,8 @@ export interface RecordEventChange {
   action: RecordEventType;
   /** Updates: changed fields only, before → after (values capped to keep messages small). */
   diff?: FieldDiff;
+  /** The journey signals this change was (ADR 0802), each with its Person: `signal` triggers. */
+  signals?: { id: string; person: string }[];
 }
 
 /** One operation's committed record changes (a chunk of them, for bulk operations). */
@@ -212,6 +216,8 @@ export interface RunCandidate {
     connectionId: string | null;
     payload: unknown;
   };
+  /** signal triggers: which signal, and the record that made it (`AutomationEvent.signal`). */
+  signal?: { id: string; record: { object: string; id: string } };
   /** Delay before the run starts (debounce), seconds. */
   delaySeconds?: number;
 }
@@ -405,10 +411,6 @@ export interface RoutineDeliveryMessage {
 
 /** Workflow instance ids: at most 100 chars of [a-zA-Z0-9_-] (Workflows docs). */
 export async function workflowInstanceId(automationId: string, key: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(`${automationId}\n${key}`),
-  );
-  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const hex = await sha256Hex(`${automationId}\n${key}`);
   return `run-${hex.slice(0, 48)}`;
 }

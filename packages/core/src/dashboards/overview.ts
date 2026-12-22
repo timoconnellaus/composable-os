@@ -2,9 +2,10 @@
 // Home. It lives in code, not the database, so its SQL ships and upgrades with the release; anyone can
 // copy it into an editable dashboard (`dashboard.create` with `copyFrom`).
 //
-// The SQL is Postgres's (stage 67): a month is `to_char(created_at, 'YYYY-MM')` and its first
-// instant `date_trunc('month', …)`, a timestamptz the handle returns as an ISO string; a task's
-// `due_at` is text (a date or an instant), compared as text.
+// The SQL is Postgres's (stage 67). The statement runs in UTC, so a month is the business's:
+// `date_trunc('month', timezone(:zone, created_at))`, a local timestamp, and its first instant
+// `timezone(:zone, …)` of that, a timestamptz the handle returns as an ISO string (ADR 0871);
+// a task's `due_at` is text (a date or an instant), compared as text.
 //
 // Every query walks an index (ADR 0057, packages/core/test/dashboards-rows-read.test.ts):
 // people and organisations by the live created_at indexes (migration 0080), activities by
@@ -119,16 +120,19 @@ export const OVERVIEW_DASHBOARD: {
         title: "People and organisations added",
         sql: [
           "SELECT to_char(bucket, 'YYYY-MM') AS month, series, object, value,",
-          "  bucket AS bucket_start, bucket + interval '1 month' AS bucket_end",
+          "  timezone(:zone, bucket) AS bucket_start,",
+          "  timezone(:zone, bucket + interval '1 month') AS bucket_end",
           "FROM (",
-          "  SELECT date_trunc('month', created_at) AS bucket, 'People' AS series, 'person' AS object,",
+          "  SELECT date_trunc('month', timezone(:zone, created_at)) AS bucket, 'People' AS series,",
+          "    'person' AS object,",
           "    COUNT(*) AS value",
           "  FROM rec_person WHERE created_at >= :date_from AND created_at < :date_to AND (:owner IS NULL OR owner_id = :owner)",
-          "  GROUP BY date_trunc('month', created_at)",
+          "  GROUP BY date_trunc('month', timezone(:zone, created_at))",
           "  UNION ALL",
-          "  SELECT date_trunc('month', created_at), 'Organisations', 'organisation', COUNT(*)",
+          "  SELECT date_trunc('month', timezone(:zone, created_at)), 'Organisations', 'organisation',",
+          "    COUNT(*)",
           "  FROM rec_organisation WHERE created_at >= :date_from AND created_at < :date_to AND (:owner IS NULL OR owner_id = :owner)",
-          "  GROUP BY date_trunc('month', created_at)",
+          "  GROUP BY date_trunc('month', timezone(:zone, created_at))",
           ") AS added",
           "ORDER BY month, series",
         ].join("\n"),

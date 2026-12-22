@@ -69,6 +69,8 @@ describe("core registry", () => {
           "savedReply.list": "inbox:work",
           "savedReply.fill": "inbox:work",
           "inbox.settings.get": "inbox:manage",
+          // Who a campaign's text would go to is read by whoever may send it (ADR 1370).
+          "campaign.check": "texts:send",
         };
         if (op.risk === "read" && readsByName[op.name]) {
           expect(op.permission).toBe(readsByName[op.name]);
@@ -89,6 +91,7 @@ describe("core registry", () => {
             "agreements:manage",
             "agreements:paper",
             "inbox:read",
+            "texts:read",
             "finance:read",
             "records:read",
             "audit:read",
