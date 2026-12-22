@@ -136,6 +136,9 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1000](../../docs/adr/1000-places-and-presets-how-a-business-sees-the-admin.md): places and presets.
 - [ADR 1002](../../docs/adr/1002-products-built-once-added-to-or-bespoke.md): products built once, added to, or bespoke.
 - [ADR 1160](../../docs/adr/1160-a-product-holds-its-whole-composition.md): a product holds its whole composition.
+- [ADR 1420](../../docs/adr/1420-a-product-may-turn-build-off.md): the gym has no Build
+  (`build: false` in `product.ts`): no Build link, page or builder, enforced by the host. Saved
+  views and dashboards stay, made from a list's views, from Dashboards and by the Assistant.
 - [ADR 1440](../../docs/adr/1440-a-product-leaves-out-a-host-page.md): a product leaves out one
   of the host's own pages; the gym leaves out Suggested contacts.
 - [ADR 1260](../../docs/adr/1260-a-screen-as-a-records-page.md): a screen as the page of an

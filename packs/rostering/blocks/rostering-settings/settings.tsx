@@ -92,6 +92,8 @@ function pick(
     says: words.says ?? "",
     settingSentencePress: {
       selectTriggerProps: {
+        // The select's name for a screen reader is the sentence it sits in.
+        "aria-label": words.after ? `${words.before} ${words.after}` : words.before,
         value: current,
         onValueChange: (v: string) => save(name, asNumber ? Number(v) : v === "" ? null : v),
       },

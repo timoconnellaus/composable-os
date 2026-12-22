@@ -148,6 +148,9 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   DESK_SECRET: DERIVED("the desk's codes, device credentials and session tokens"),
   SUPPORT_COOKIE_SECRET: DERIVED("the support cookie's MAC, not the staff secret"),
   CLIENT_ADDRESS_SECRET: DERIVED("the HMAC of a client address for rate limits"),
+  CALLBACK_STATE_SECRET: DERIVED(
+    "the MAC of a callback's state, which names the client (ADR 1600)",
+  ),
   GOOGLE_CLIENT_ID: GIVEN("the client's own Google sign-in"),
   GOOGLE_CLIENT_SECRET: GIVEN("the client's own Google sign-in"),
   TYPESAFE_API_KEY: GIVEN("the client's own judge key"),
