@@ -9,6 +9,8 @@
 // without (vitest fails a run that finds no test file), run whole in the last shards: the products
 // suite in shard n-1, the two-client suite in shard n. Every file still runs once.
 // On Namespace's 8 vCPU (Dec 2026) the main suite took ~325 s, products ~142 s, two-client ~92 s.
+// n is three on Namespace and five on GitHub's runners, where the tests take about three times as
+// long (scripts/ci-unit-shards.mjs, RUNNER_SHARDS).
 import { spawnSync } from "node:child_process";
 
 const args = process.argv.slice(2);

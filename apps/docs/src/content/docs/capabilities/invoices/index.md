@@ -60,12 +60,14 @@ business to confirm with its accountant.
 - **Platform code** in `packages/core/src/invoices/`: `drafts.ts` (drafts and their lines),
   `issue.ts` (an invoice issued as an order), `credit.ts` (credit notes and void), `billable.ts`
   (lines taken from billable records), `quotes.ts`
-  (sending, the link, acceptance, the deposit invoice), `schedule.ts` (expiry, each minute), `tax.ts`, `numbering.ts`, `events.ts`, `settings.ts`.
+  (sending, the link, acceptance, the deposit invoice), `links.ts` (the customer's link to a
+  quote and an invoice, and what its token opens), `schedule.ts` (expiry, each minute), `tax.ts`, `numbering.ts`, `events.ts`, `settings.ts`.
   Accepting a quote goes through the agreements code (`packages/core/src/agreements/accept.ts`).
   Money moves only through the order code in `packages/core/src/orders/`: `createOrder` starts the
   order, stage 34's `applyOtherPayment` records a payment, and the existing refund approval gives
   money back.
-- **Tables**: `core_quote` (with its link's `token_hash`), `core_invoice`, `core_credit_note` and their lines,
+- **Tables**: `core_quote` (with its link's `token_hash`), `core_record_link` (an invoice's
+  emailed links, by the hash of each token), `core_invoice`, `core_credit_note` and their lines,
   `core_document_counter`, `core_invoice_event`, `core_credit_note_refund`, `core_billable_claim`
   (one row per billable record an invoice holds, so a second is refused), and `invoice_id` and
   `credited` on `core_order`. Triggers refuse any change to an issued document, any number out of

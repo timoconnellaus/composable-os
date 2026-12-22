@@ -54,6 +54,21 @@ import { fileURLToPath } from "node:url";
  * Keep each under about 15 minutes; add one when a shard passes that.
  */
 export const CORE_SHARDS = 4;
+
+/**
+ * How many shards the runner's suite is split into: three, or what COS_RUNNER_SHARDS says (3 to
+ * 12). CI sets it to five when the fast lane is GitHub's runners (CI_FAST_RUNNER set to
+ * `ubuntu-latest`, .github/workflows/ci.yml), where the same tests take about three times as long
+ * as on Namespace's (22 Dec 2026): each shard then runs two files at once, not three, and the
+ * two more shards make up for it. The job that makes the matrix and the jobs that run it are
+ * given the same number.
+ */
+export function runnerShards(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 3 && n <= 12 ? n : 3;
+}
+export const RUNNER_SHARDS = runnerShards(process.env.COS_RUNNER_SHARDS);
+
 const NAMED = [
   ...Array.from({ length: CORE_SHARDS }, (_, k) => ({
     name: `core ${k + 1}/${CORE_SHARDS}`,
@@ -61,14 +76,14 @@ const NAMED = [
     filter: ["@composable-os/core"],
     args: [`--shard=${k + 1}/${CORE_SHARDS}`],
   })),
-  // The runner in three (apps/runner/scripts/test.mjs): its main suite split by file, the products
-  // suite in the second, the two-client suite and the bundle budget in the third. Whole, it took
-  // ~11 min on the fast lane and set the pace of every run (Dec 2026).
-  ...[1, 2, 3].map((i) => ({
-    name: `runner ${i}/3`,
+  // The runner in three (apps/runner/scripts/test.mjs), or more (RUNNER_SHARDS): its main suite
+  // split by file, the products suite in the last but one, the two-client suite in the last.
+  // Whole, it took ~11 min on the fast lane and set the pace of every run (Dec 2026).
+  ...Array.from({ length: RUNNER_SHARDS }, (_, k) => ({
+    name: `runner ${k + 1}/${RUNNER_SHARDS}`,
     group: "runner",
     filter: ["@composable-os/runner"],
-    args: [`--shard=${i}/3`],
+    args: [`--shard=${k + 1}/${RUNNER_SHARDS}`],
     critical: true,
   })),
   ...[1, 2].map((i) => ({
